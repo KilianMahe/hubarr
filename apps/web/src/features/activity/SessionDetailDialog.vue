@@ -13,6 +13,7 @@ import { openQuickLook } from '../../app/overlays';
 import { useSessionStore } from '../../app/stores/session';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import TerminateSessionDialog from './TerminateSessionDialog.vue';
+import { progressLabel } from './activity-api';
 
 const props = defineProps<{
   session: ActivitySession | null;
@@ -132,9 +133,11 @@ function openMedia(): void {
       </div>
       <div class="mb-4">
         <div class="d-flex text-body-small mb-1">
-          <span>{{ t('activity.detail.progress') }}</span><v-spacer /><span
-            >{{ Math.round(session.progressPercent) }} %</span
-          >
+          <span>{{ t('activity.detail.progress') }}</span><v-spacer /><span>{{
+            progressLabel(session, (position, duration) =>
+              t('activity.progress_minutes', { position, duration }),
+            )
+          }}</span>
         </div>
         <v-progress-linear
           :model-value="session.progressPercent"

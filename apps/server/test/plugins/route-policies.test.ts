@@ -128,6 +128,7 @@ describe('toutes les routes de l’application', () => {
         "GET /api/tableau-de-bord",
         "GET /api/tableau-de-bord/quicklook/:type/:slug/:id",
         "GET /api/tableau-de-bord/quicklook/tmdb/:type/:id",
+        "GET /api/tableau-de-bord/widget/attention",
         "GET /api/tableau-de-bord/widget/disks",
         "GET /api/tableau-de-bord/widget/downloads",
         "GET /api/tableau-de-bord/widget/emby",

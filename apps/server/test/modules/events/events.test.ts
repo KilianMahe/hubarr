@@ -105,6 +105,7 @@ describe('flux temps réel', () => {
     const update = streams[0]?.events.find((e) => e.topic === 'downloads.qbittorrent');
     expect(update?.data).toEqual({
       active: 1,
+      dlSpeed: 0,
       items: [{ hash: H, state: 'downloading', name: 'Dune.2021.1080p', size: 0 }],
     });
     expect(env.app.live.subscribers('downloads.qbittorrent')).toBe(5);
@@ -132,13 +133,20 @@ describe('flux temps réel', () => {
     const cookie = `${SESSION_COOKIE_NAME}=${env.browser.cookie ?? ''}`;
     const stream = await openStream(
       base,
-      '/api/events?topics=downloads.qbittorrent,activity.tautulli,queue.radarr.films,BAD!,health',
+      '/api/events?topics=downloads.qbittorrent,activity.tautulli,queue.radarr.films,BAD!,health,vpn.gluetun,library.counts',
       cookie,
     );
     await stream.waitFor(() => stream.events.length > 0);
     expect(stream.events[0]).toEqual({
       accepted: ['health'],
-      rejected: ['downloads.qbittorrent', 'activity.tautulli', 'queue.radarr.films', 'BAD!'],
+      rejected: [
+        'downloads.qbittorrent',
+        'activity.tautulli',
+        'queue.radarr.films',
+        'BAD!',
+        'vpn.gluetun',
+        'library.counts',
+      ],
     });
     stream.close();
     expect(

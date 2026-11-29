@@ -1,35 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Groupe « Accueil » (lot 11) : Tableau de bord, Découverte, Explorateur,
-// Watchlist et Calendrier gardent leurs URL et sont reliés par des onglets (en
-// haut de page sur grand écran, barre basse sur mobile, `meta.bottomNav`). Un
-// onglet n'apparaît que si sa page est utilisable : Découverte, Explorateur et
-// Watchlist avec TMDB, Calendrier avec Radarr ou Sonarr, chacun visible dans le
-// menu (`sidebar_hide_*`).
+// Pages de l'accueil (lot 11, refonte §3) : Découverte, Explorateur,
+// Collections (plan des écarts D1) et Watchlist sont reliés par des onglets (`DISCOVER_TABS`, `meta.bottomNav`) ;
+// le tableau de bord et le calendrier ont leur entrée dans la navigation. Une
+// page n'est proposée que si elle est utilisable : Découvrir avec TMDB, le
+// calendrier avec Radarr ou Sonarr, chacun visible dans le menu (`sidebar_hide_*`).
 
 import type { BootstrapServices } from '@hubarr/shared';
-import type { RouteLocationNormalizedLoaded } from 'vue-router';
-import {
-  msCalendarToday,
-  msDashboardFill,
-  msExplore,
-  msManageSearch,
-  msStarFill,
-} from '../components/symbols';
+import { msExplore, msManageSearch, msMovie, msStarFill } from '../components/symbols';
 import type { BottomNavItem, BottomNavContext } from './navigation';
 import { isConfigured, isVisibleInSidebar } from './services';
-
-/** Routes du groupe « Accueil » (pages des onglets). */
-export const HOME_ROUTES = new Set([
-  'dashboard',
-  'tmdb',
-  'tmdb-explorer',
-  'tmdb-watchlist',
-  'calendar',
-]);
-
-export function isHomeRoute(route: Pick<RouteLocationNormalizedLoaded, 'name'>): boolean {
-  return typeof route.name === 'string' && HOME_ROUTES.has(route.name);
-}
 
 export function discoverTabVisible(services: BootstrapServices): boolean {
   return isConfigured(services, 'tmdb') && isVisibleInSidebar(services, 'tmdb');
@@ -42,18 +21,14 @@ export function calendarTabVisible(services: BootstrapServices): boolean {
   );
 }
 
-export const HOME_TABS: BottomNavItem[] = [
-  {
-    labelKey: 'sidebar.nav.dashboard',
-    icon: msDashboardFill,
-    to: { name: 'dashboard' },
-    testId: 'home-tab-dashboard',
-  },
+export const DISCOVER_TABS: BottomNavItem[] = [
   {
     labelKey: 'home.tabs.discover',
     icon: msExplore,
     to: { name: 'tmdb' },
     testId: 'home-tab-discover',
+    // « Tout voir » d'une rangée reste dans Découvrir.
+    matches: (route) => route.name === 'tmdb-section',
     visible: ({ services }) => discoverTabVisible(services),
   },
   {
@@ -64,18 +39,18 @@ export const HOME_TABS: BottomNavItem[] = [
     visible: ({ services }) => discoverTabVisible(services),
   },
   {
+    labelKey: 'decouverte.collections.title',
+    icon: msMovie,
+    to: { name: 'tmdb-collections' },
+    testId: 'home-tab-collections',
+    visible: ({ services }) => discoverTabVisible(services),
+  },
+  {
     labelKey: 'decouverte.watchlist.title',
     icon: msStarFill,
     to: { name: 'tmdb-watchlist' },
     testId: 'home-tab-watchlist',
     visible: ({ services }) => discoverTabVisible(services),
-  },
-  {
-    labelKey: 'sidebar.nav.calendar',
-    icon: msCalendarToday,
-    to: { name: 'calendar' },
-    testId: 'home-tab-calendar',
-    visible: ({ services }) => calendarTabVisible(services),
   },
 ];
 

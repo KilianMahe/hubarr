@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // État de santé des services (`GET /api/health/services`), partagé par le menu
-// santé de la barre du haut, les pastilles du tiroir et les paramètres.
+// santé, la carte Services et les pastilles de la barre latérale, et les paramètres.
 // Poussé par le flux temps réel (sujet `health`), sinon relu toutes les 60 s
 // comme l'original (le serveur garde 10 s en cache).
 
-import { servicesHealthResponseSchema } from '@hubarr/shared';
+import {
+  HEALTH_FLAT_SERVICES,
+  SERVICE_SETTINGS,
+  servicesHealthResponseSchema,
+  type ServicesHealthResponse,
+} from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { api } from './api/client';
 import { useLiveQuery } from './live';
@@ -26,4 +31,39 @@ export function useServicesHealth() {
     refetchInterval,
     staleTime: 10_000,
   });
+}
+
+/** Ligne de santé d'un service configuré ou d'une instance (menu et carte Services). */
+export interface HealthRow {
+  key: string;
+  name: string;
+  state: boolean;
+}
+
+/**
+ * Lignes de santé : TMDB, une ligne par instance Radarr/Sonarr (ou le service
+ * sans instance), puis les autres services ; les non configurés sont omis.
+ */
+export function healthRows(data: ServicesHealthResponse): HealthRow[] {
+  const rows: { key: string; name: string; state: boolean | null | undefined }[] = [
+    { key: 'tmdb', name: SERVICE_SETTINGS.tmdb.label, state: data.services.tmdb },
+  ];
+  for (const type of ['radarr', 'sonarr'] as const) {
+    const instances = data.instances[type];
+    if (instances.length === 0)
+      rows.push({ key: type, name: SERVICE_SETTINGS[type].label, state: data.services[type] });
+    else
+      rows.push(
+        ...instances.map((row) => ({
+          key: `${type}:${row.slug}`,
+          name: row.name,
+          state: row.state,
+        })),
+      );
+  }
+  for (const id of HEALTH_FLAT_SERVICES) {
+    if (id !== 'tmdb')
+      rows.push({ key: id, name: SERVICE_SETTINGS[id].label, state: data.services[id] });
+  }
+  return rows.filter((row): row is HealthRow => typeof row.state === 'boolean');
 }

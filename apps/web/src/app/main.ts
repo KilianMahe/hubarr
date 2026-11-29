@@ -4,6 +4,11 @@
 // et montage.
 
 import 'vuetify/styles';
+// Polices auto-hébergées (OFL-1.1, NOTICE.md) : Inter (variable, graisses
+// 100 à 900) pour l'interface, JetBrains Mono 400 et 500 pour les données.
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
 import './theme/theme.css';
 import '../components/ds/design-system.css';
 import { APP_NAME, type ServicesHealthResponse } from '@hubarr/shared';
@@ -14,7 +19,7 @@ import App from './App.vue';
 import { ApiError } from './api/client';
 import { handleSessionError } from './api/errors';
 import { SERVICES_HEALTH_KEY } from './health';
-import { fetchBootstrap, resolveInitialTheme, resolveLocale } from './boot';
+import { fetchBootstrap, resolveLocale } from './boot';
 import { i18n, setLocale } from './plugins/i18n';
 import { createHubarrVuetify } from './plugins/vuetify';
 import { registerServiceWorker } from './pwa';
@@ -24,7 +29,7 @@ import { useSessionStore } from './stores/session';
 
 const bootstrap = await fetchBootstrap();
 await setLocale(resolveLocale(window.location.search, bootstrap));
-const vuetify = createHubarrVuetify(resolveInitialTheme(bootstrap));
+const vuetify = createHubarrVuetify();
 
 const pinia = createPinia();
 useSessionStore(pinia).hydrate(bootstrap);

@@ -2,28 +2,32 @@
 
 Le calendrier (`/calendrier`, onglet **Calendrier** de l'[**Accueil**](./premier-demarrage.md#accueil)) réunit les sorties de films (cinéma, numérique, physique) de toutes vos instances Radarr et les épisodes de toutes vos instances Sonarr, sur 90 jours avant et après aujourd'hui. Un même film suivi par deux instances (1080p et 4K, par exemple) n'apparaît qu'une fois.
 
-## Vues et filtres
+## Mois et liste du jour
 
-- **Mois**, **Semaine** et **Jour** (agenda détaillé) ; la vue choisie est mémorisée par le navigateur. Une adresse comme `/calendrier?view=day&date=2026-11-25` ouvre directement un jour.
-- Dans le mois, cliquez sur un jour pour lister ses sorties sous la grille (le calendrier reste en vue mois) ; le jour choisi est encadré, le numéro du jour actuel s'affiche en couleur d'accent ; les titres affichés dans une case ne sont qu'un aperçu, les sorties s'ouvrent depuis la liste. **Sur mobile**, le mois affiche une pastille de couleur par sortie. La semaine s'affiche en liste, un bloc par jour.
-- Filtres par **type** (cinéma, numérique, physique, épisodes, chacun avec son icône) et par **statut de téléchargement**.
-- Un clic sur un événement ouvre son aperçu rapide.
+- La **carte du mois** n'affiche aucun titre : chaque jour porte un point par type présent — **jaune** pour les films, **bleu** pour les épisodes — et l'étiquette **Nouv. saison** quand une saison commence ce jour-là. La grille reste lisible avec des centaines de sorties par mois ; les lecteurs d'écran annoncent le détail de chaque jour. Le numéro du jour actuel est en couleur d'accent ; le jour choisi est encadré.
+- Cliquez sur un jour pour afficher ses sorties dans la **liste du jour**, à droite sur grand écran, sous la grille sur mobile : une carte par sortie avec une barre de la couleur du type, l'affiche, le titre, le type de sortie (cinéma, numérique, physique) ou le code et le titre de l'épisode, l'heure et l'instance, et l'état à droite. Les films d'abord, puis les épisodes par heure de diffusion, toutes listées. Plusieurs épisodes d'une même série le même jour partagent une carte (plage d'épisodes, par exemple `3x01 – 3x04`, et nombre d'épisodes) : cliquez dessus pour déplier une carte par épisode. Le premier épisode d'une saison porte la mention **Nouvelle saison**.
+- **Aujourd'hui**, **Précédent** et **Suivant** changent de mois. Une adresse comme `/calendrier?date=2026-11-25` ouvre directement un jour.
+- Un clic sur une sortie ouvre son aperçu rapide.
+
+## Filtres
+
+- **Tout · Films · Épisodes**, en haut de la page.
+- **Filtres** ouvre un panneau avec les **statuts**, les **instances** (si vous en avez plusieurs), **Masquer les non suivis** (coché par défaut) et les **sorties de films** (cinéma, numérique, physique). Le bouton compte les filtres actifs ; **Réinitialiser** revient aux réglages par défaut. Le navigateur mémorise vos filtres.
+- Sur mobile, le bouton de filtre à côté du titre ouvre une feuille du bas avec le type, les filtres et l'adresse iCal.
 
 Si une instance ne répond pas, une bannière l'indique sans masquer les autres. Un service que vous n'utilisez pas (aucune instance active) n'affiche jamais de bannière.
 
-## Couleurs
+## États
 
-Chaque sortie a la couleur de son **statut de téléchargement** ; les filtres de statut servent de légende :
+Chaque sortie affiche son **statut de téléchargement**, par un point de couleur et son libellé :
 
 | Couleur | Statut     | Signification                                                                                                                                                                                                           |
 | ------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vert    | Téléchargé | Le fichier est présent.                                                                                                                                                                                                 |
-| Orange  | En cours   | Le film ou l'épisode est dans la file de l'instance.                                                                                                                                                                    |
-| Rouge   | Manquant   | Sorti (ou diffusé) et suivi, sans fichier. Pour un film, « sorti » suit sa disponibilité minimale dans Radarr : annoncé, en salle, ou sorti (sortie numérique ou physique, à défaut 90 jours après la sortie en salle). |
+| Accent  | En cours   | Le film ou l'épisode est dans la file de l'instance.                                                                                                                                                                    |
+| Orange  | Manquant   | Sorti (ou diffusé) et suivi, sans fichier. Pour un film, « sorti » suit sa disponibilité minimale dans Radarr : annoncé, en salle, ou sorti (sortie numérique ou physique, à défaut 90 jours après la sortie en salle). |
 | Bleu    | À venir    | Suivi, pas encore sorti.                                                                                                                                                                                                |
-| Gris    | Non suivi  | Non suivi et sans fichier.                                                                                                                                                                                              |
-
-Le type de sortie (cinéma, numérique, physique, épisode) est indiqué par son icône et son libellé.
+| Gris    | Non suivi  | Non suivi et sans fichier (masqué par défaut).                                                                                                                                                                          |
 
 ## Abonnement iCal
 

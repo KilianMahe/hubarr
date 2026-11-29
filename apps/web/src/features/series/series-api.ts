@@ -6,13 +6,11 @@ import { queryString } from '../movies/movies-api';
 import {
   arrCommandStatusSchema,
   arrSystemResponseSchema,
-  queueImportResponseSchema,
   seriesBlocklistPageSchema,
   seriesHistoryPageSchema,
   seriesQueueItemSchema,
   wantedEpisodePageSchema,
   type QueueDeleteRequest,
-  type QueueImportRequest,
   episodeFileSchema,
   episodeFileUpdateResponseSchema,
   episodeSchema,
@@ -185,10 +183,6 @@ export const seriesApi = {
     api.post(`${base(slug)}/queue/${queueId}/delete`, body, okResponseSchema),
   queueGrab: (slug: string, queueId: number) =>
     api.post(`${base(slug)}/queue/${queueId}/grab`, undefined, okResponseSchema),
-  queueGrabBulk: (slug: string, ids: number[]) =>
-    api.post(`${base(slug)}/queue/grab/bulk`, { ids }, okResponseSchema),
-  queueImport: (slug: string, body: QueueImportRequest) =>
-    api.post(`${base(slug)}/queue/import`, body, queueImportResponseSchema),
   queueRefresh: (slug: string) =>
     api.post(`${base(slug)}/queue/refresh`, undefined, okResponseSchema),
   missing: (slug: string, page: number, signal?: AbortSignal) =>

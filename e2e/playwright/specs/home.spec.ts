@@ -1,21 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Accueil à onglets (lot 11) : Tableau de bord, Découverte, Explorateur,
-// Watchlist et Calendrier gardent leurs URL ; onglets en haut de page sur desktop, barre basse sur
-// mobile ; une seule entrée « Accueil » dans le tiroir.
+// Accueil (lot 11, refonte §3) : Tableau de bord, Découverte, Explorateur,
+// Watchlist et Calendrier gardent leurs URL. Sur desktop, la barre latérale a
+// une entrée par page (Découvrir garde ses onglets) ; sur mobile, barre basse
+// (Calendrier compris ; Téléchargements dans Plus).
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('accueil : navigation entre les onglets', async ({ page, isMobile }) => {
+/** Entrée de la barre latérale (desktop) ou de la page Plus (mobile). */
+async function navItem(page: Page, isMobile: boolean, key: string) {
+  if (isMobile) {
+    await page.getByTestId('mobile-nav-more').click();
+    return page.getByTestId('more-view').locator(`[data-drawer-item="${key}"]`);
+  }
+  return page.getByTestId('nav-drawer').locator(`[data-drawer-item="${key}"]`);
+}
+
+test('accueil : navigation entre les pages', async ({ page, isMobile }) => {
   await page.goto('/tableau-de-bord');
   await expect(page.getByTestId('dashboard-view')).toBeVisible();
+  await expect(page.getByTestId(isMobile ? 'nav-drawer' : 'mobile-nav')).toHaveCount(0);
 
-  const tabs = isMobile ? page.getByTestId('service-bottom-nav') : page.getByTestId('home-tabs');
-  await expect(page.getByTestId(isMobile ? 'home-tabs' : 'service-bottom-nav')).toHaveCount(0);
-
-  await tabs.getByTestId('home-tab-discover').click();
+  await (await navItem(page, isMobile, 'tmdb')).click();
   await expect(page).toHaveURL(/\/decouverte$/);
   await expect(page.getByTestId('discover-view')).toBeVisible();
 
+  // Onglets de Découvrir : sous le titre (mobile) ou sous l'en-tête (desktop).
+  const tabs = page.getByTestId(isMobile ? 'route-tabs' : 'home-tabs');
   await tabs.getByTestId('home-tab-explorer').click();
   await expect(page).toHaveURL(/\/decouverte\/explorer$/);
   await expect(page.getByTestId('explorer-view')).toBeVisible();
@@ -24,25 +34,32 @@ test('accueil : navigation entre les onglets', async ({ page, isMobile }) => {
   await expect(page).toHaveURL(/\/decouverte\/watchlist$/);
   await expect(page.getByTestId('watchlist-view')).toBeVisible();
 
-  await tabs.getByTestId('home-tab-calendar').click();
+  // Calendrier : barre du bas sur mobile.
+  if (isMobile) await page.getByTestId('mobile-nav-calendar').click();
+  else await (await navItem(page, isMobile, 'calendar')).click();
   await expect(page).toHaveURL(/\/calendrier$/);
   await expect(page.getByTestId('calendar-view')).toBeVisible();
 
-  await tabs.getByTestId('home-tab-dashboard').click();
+  if (isMobile) await page.getByTestId('mobile-nav-home').click();
+  else await (await navItem(page, isMobile, 'sidebar.nav.home')).click();
   await expect(page).toHaveURL(/\/tableau-de-bord$/);
   await expect(page.getByTestId('dashboard-view')).toBeVisible();
 });
 
-test('accueil : une entrée « Accueil » dans le tiroir', async ({ page, isMobile }) => {
+test('barre latérale : Accueil, Découvrir et Calendrier, entrée active', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Barre latérale propre au grand écran');
   await page.goto('/calendrier');
   await expect(page.getByTestId('calendar-view')).toBeVisible();
-  if (isMobile) await page.getByTestId('nav-toggle').click();
   const drawer = page.getByTestId('nav-drawer');
   const home = drawer.locator('[data-drawer-item="sidebar.nav.home"]');
+  const calendar = drawer.locator('[data-drawer-item="calendar"]');
   await expect(home).toHaveText('Accueil');
-  await expect(home).toHaveClass(/v-list-item--active/);
-  await expect(drawer.locator('[data-drawer-item="tmdb"]')).toHaveCount(0);
-  await expect(drawer.locator('[data-drawer-item="calendar"]')).toHaveCount(0);
+  await expect(calendar).toHaveClass(/v-list-item--active/);
+  await expect(home).not.toHaveClass(/v-list-item--active/);
+  await expect(drawer.locator('[data-drawer-item="tmdb"]')).toHaveText('Découvrir');
 
   await home.click();
   await expect(page).toHaveURL(/\/tableau-de-bord$/);

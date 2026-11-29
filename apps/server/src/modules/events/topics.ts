@@ -21,10 +21,13 @@ import type { TopicSpec } from '../../live/hub';
 import { sharedActivity } from '../activity/routes';
 import { servicesHealth } from '../health/routes';
 import { getInstanceBySlug } from '../instances/instances';
+import { libraryCounts } from '../media/library-counts';
 import { sharedMovieQueue, sharedSeriesQueue } from '../media/queue';
 import { apiKeyServiceClient } from '../services/clients';
 import { isServiceConfigured } from '../services/config';
 import { accessScope } from '../users/access-scope';
+import { EMPTY_GLUETUN } from '../../integrations/torrents/gluetun';
+import { gluetunClient } from '../torrents/clients';
 import { torrentSummary } from '../torrents/live';
 import { sharedUsenetQueue } from '../usenet/routes';
 
@@ -36,6 +39,8 @@ export const TOPIC_INTERVALS = {
   usenet: 3_000,
   queue: 5_000,
   seerr: 60_000,
+  library: 300_000,
+  vpn: 60_000,
 } as const;
 
 export const TOPIC_PATTERN = /^[a-z]+(?:\.[a-z0-9_-]+){0,2}$/;
@@ -52,6 +57,9 @@ export function sharedKeysFor(url: string): string[] | 'all' {
   for (const id of TORRENTS) if (path.startsWith(`/api/${id}/`)) return [`torrents.${id}`];
   const usenet = /^\/api\/usenet\/(sabnzbd|nzbget)\//.exec(path);
   if (usenet?.[1]) return [`usenet.${usenet[1]}.queue`];
+  if (path.startsWith('/api/jellyseerr/')) return ['seerr.requested'];
+  // Indexeur modifié, désactivé ou testé : le bloc « À traiter » de l'accueil se relit.
+  if (path.startsWith('/api/prowlarr/')) return ['dashboard.attention'];
   const queue = /^\/api\/medias\/([^/]+)\/(films|series)\//.exec(path);
   if (queue?.[1] && queue[2])
     return [`queue.${queue[2] === 'films' ? 'radarr' : 'sonarr'}.${queue[1]}`];
@@ -81,7 +89,10 @@ export function resolveTopic(app: FastifyInstance, name: string, user: AuthUser)
     return {
       name,
       intervalMs: TOPIC_INTERVALS.usenet,
-      load: async () => ({ active: (await sharedUsenetQueue(app, id)).active }),
+      load: async () => {
+        const queue = await sharedUsenetQueue(app, id);
+        return { active: queue.active, dlSpeed: queue.paused ? 0 : queue.speed };
+      },
     };
   }
   if (kind === 'downloads' && b === undefined) {
@@ -97,6 +108,23 @@ export function resolveTopic(app: FastifyInstance, name: string, user: AuthUser)
       intervalMs: TOPIC_INTERVALS.queue,
       load: () => (a === 'radarr' ? sharedMovieQueue(app, row) : sharedSeriesQueue(app, row)),
     };
+  }
+  // État du VPN (Gluetun) pour l'indicateur de débit de l'accueil (plan des écarts B3).
+  if (name === 'vpn.gluetun') {
+    if (!readable('gluetun')) return null;
+    return {
+      name,
+      intervalMs: TOPIC_INTERVALS.vpn,
+      load: async () => {
+        const summary = (await gluetunClient(app)?.summary()) ?? EMPTY_GLUETUN;
+        return { ok: summary.ok, country: summary.country, city: summary.city };
+      },
+    };
+  }
+  if (name === 'library.counts') {
+    // Au moins une bibliothèque lisible par le compte.
+    if (scope.instances('radarr').length + scope.instances('sonarr').length === 0) return null;
+    return { name, intervalMs: TOPIC_INTERVALS.library, load: () => libraryCounts(app) };
   }
   if (name === 'seerr.pending') {
     if (!readable('seerr')) return null;

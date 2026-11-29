@@ -61,6 +61,8 @@ export const tmdbCardSchema = z.object({
   libId: nullableNumber,
   /** Instance Radarr/Sonarr qui possède le titre (lien vers sa fiche). */
   libSlug: nullableString,
+  /** Demandé à Seerr, pas encore en bibliothèque (« Demandé ») ; absent sans Seerr. */
+  requested: z.boolean().optional(),
 });
 export type TmdbCard = z.infer<typeof tmdbCardSchema>;
 
@@ -351,6 +353,23 @@ export const collectionSchema = z.object({
   results: z.array(tmdbCardSchema),
 });
 export type TmdbCollection = z.infer<typeof collectionSchema>;
+
+/** Collection de l'onglet « Collections » (plan des écarts D1) : films possédés sur le total. */
+export const discoverCollectionSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  poster: nullableString,
+  total: z.number(),
+  owned: z.number(),
+});
+export type DiscoverCollection = z.infer<typeof discoverCollectionSchema>;
+export const discoverCollectionsSchema = z.object({
+  /** Collections des films de vos bibliothèques Radarr. */
+  owned: z.array(discoverCollectionSchema),
+  /** Collections des films tendance de la semaine. */
+  trending: z.array(discoverCollectionSchema),
+});
+export type DiscoverCollections = z.infer<typeof discoverCollectionsSchema>;
 
 export const personHitSchema = z.object({
   id: z.number(),

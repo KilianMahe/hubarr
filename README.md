@@ -12,6 +12,9 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="AGPL-3.0-or-later license" /></a>
   <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/v/naroner/hubarr?label=docker%20hub&sort=semver" alt="Docker Hub" /></a>
+  <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/pulls/naroner/hubarr?label=pulls" alt="Docker pulls" /></a>
+  <a href="https://hub.docker.com/r/naroner/hubarr/tags"><img src="https://img.shields.io/docker/image-size/naroner/hubarr/latest?label=image%20size" alt="Docker image size" /></a>
+  <a href="https://github.com/KilianMahe/hubarr/commits/main"><img src="https://img.shields.io/github/last-commit/KilianMahe/hubarr?label=last%20commit" alt="Last commit" /></a>
   <img src="https://img.shields.io/badge/languages-FR%20%7C%20EN-6366f1" alt="French and English" />
 </p>
 
@@ -110,6 +113,12 @@ The documentation is embedded in the image and served by Hubarr at **`/docs`** (
 ## Under the hood
 
 Node.js 24, Fastify 5, zod, Drizzle ORM and SQLite on the server; Vue 3, Vuetify 4, TanStack Query and vue-i18n in the interface; strict TypeScript end to end, with contracts shared between server and interface. Vitest and Playwright tests (desktop and mobile) against the production image. Details in the [technical architecture](docs/architecture.md).
+
+## A personal project
+
+Hubarr is first and foremost a project I build for my own use: it follows my needs and my own media stack. I share it in case it is useful to others, and I am open to feedback and improvements: bug reports, suggestions and ideas are welcome in the [issues](https://github.com/KilianMahe/hubarr/issues).
+
+Hubarr is developed with the help of AI ([Claude Code](https://claude.com/claude-code)), under my direction: I decide what to build, test each change by hand, and every change goes through the same checks (strict typing, linting, Vitest and Playwright tests).
 
 ## Contributing
 

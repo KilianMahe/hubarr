@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pages Sonarr (P3a.3) : logique de la file d'attente (doublons « déjà
-// importés », motifs d'import, séries sorties) et vues montées (file avec
-// nettoyage et import, manquants, cutoff, historique, liste de blocage, système).
+// Pages Sonarr (P3a.3) : logique de la file d'attente (séries sorties) et vues
+// montées (file et ses actions par ligne, manquants, cutoff, historique, liste
+// de blocage, système).
 
 import type { SeriesQueueItem } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
-import {
-  classifyQueueWarnings,
-  formatImportReasons,
-  seriesLeftQueue,
-} from '../src/features/series/series-queue';
+import { seriesLeftQueue } from '../src/features/series/series-queue';
 import { settle } from './helpers';
 import { cleanupMounted, clickIn, mountSeries } from './series-fixtures';
 
@@ -46,44 +42,14 @@ function queueItem(id: number, overrides: Partial<SeriesQueueItem> = {}): Series
 }
 
 describe('logique de la file', () => {
-  it('doublons « déjà importés » et imports en attente', () => {
-    const { stale, blocked } = classifyQueueWarnings([
-      queueItem(1),
-      queueItem(2, {
-        trackedStatus: 'warning',
-        statusMessages: [{ title: 'x.mkv', messages: ['Episode file already imported at …'] }],
-      }),
-      queueItem(3, {
-        trackedStatus: 'warning',
-        statusMessages: [{ title: 'y.mkv', messages: ['Invalid season or episode'] }],
-      }),
-      queueItem(4, { trackedStatus: 'error', statusMessages: [] }),
-    ]);
-    expect(stale.map((item) => item.id)).toEqual([2]);
-    expect(blocked.map((item) => item.id)).toEqual([3, 4]);
-  });
-
-  it('motifs regroupés, préfixe du fichier retiré, trois au plus', () => {
-    expect(
-      formatImportReasons([
-        'a.mkv: Invalid season or episode',
-        'b.mkv: Invalid season or episode',
-        'c.mkv: Existing file',
-        'no preview for X',
-        'd.mkv: Sample',
-        'e.mkv: Locked',
-      ]),
-    ).toBe('2× Invalid season or episode, Existing file, no preview for X, +2 more');
-  });
-
   it('séries sorties de la file', () => {
     expect(seriesLeftQueue(new Set([1, 2]), [queueItem(1, { seriesId: 2 })])).toEqual([1]);
   });
 });
 
 describe('File d’attente', () => {
-  it('éléments, puis import des bloqués avec bilan et motifs', async () => {
-    const { wrapper, fetch } = await mountSeries('/medias/sonarr/series', {
+  it('éléments sans action groupée ; « Gérer l’import » sur chaque ligne ouvre la gestion', async () => {
+    const { wrapper } = await mountSeries('/medias/sonarr/series', {
       'GET /api/medias/sonarr/series/queue': () => ({
         body: [
           queueItem(1),
@@ -93,58 +59,38 @@ describe('File d’attente', () => {
           }),
         ],
       }),
-      'POST /api/medias/sonarr/series/queue/import': () => ({
-        body: {
-          ok: true,
-          cmdId: 3,
-          imported: 1,
-          skipped: 1,
-          reasons: ['E03.mkv: Existing file'],
-        },
-      }),
+      'GET /api/medias/sonarr/series/queue/1/manual-import': () => ({ body: { files: [] } }),
     });
     expect(wrapper.find('[data-test="series-queue-count"]').text()).toBe('2');
     await wrapper.find('[data-test="series-queue-toggle"]').trigger('click');
     expect(wrapper.findAll('[data-test="series-queue-row"]')).toHaveLength(2);
-    expect(wrapper.find('[data-test="series-queue-warnings"]').text()).toContain(
-      t('media.series.queue.warning_imports_pending', { count: 1 }),
-    );
-    await wrapper.find('[data-test="series-queue-import"]').trigger('click');
+    // Plus d'import ni de nettoyage groupés.
+    expect(wrapper.find('[data-test="series-queue-warnings"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="series-queue-import"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="series-queue-clean"]').exists()).toBe(false);
+    // Gestion de l'import sur toutes les lignes, y compris sans problème.
+    const manage = wrapper.findAll('[data-test="queue-row-manage"]');
+    expect(manage).toHaveLength(2);
+    await manage[0]?.trigger('click');
     await settle();
-    const call = fetch.calls.find((c) => c.url.endsWith('/queue/import'));
-    expect(call?.body).toEqual({ items: [{ path: '/dl/2', downloadId: 'hash2' }] });
-    expect(call?.headers['x-csrf-token']).toBe('csrf-1');
-    expect(wrapper.find('[data-test="series-banner"]').text()).toBe(
-      t('media.series.queue.import_partial_tpl', {
-        IMPORTED: 1,
-        TOTAL: 2,
-        SKIPPED: 1,
-        REASONS: 'Existing file',
-      }),
-    );
+    expect(document.querySelector('[data-test="queue-manage"]')).not.toBeNull();
   });
 
-  it('onglet « File d’attente » (V18) : dépliée, fiche de la série, actualiser et scanner', async () => {
+  it('onglet « File d’attente » (V18) : dépliée, fiche de la série, actualiser et scanner en un bouton', async () => {
     const { wrapper, fetch } = await mountSeries('/medias/sonarr/series/file-attente', {
       'GET /api/medias/sonarr/series/queue': () => ({ body: [queueItem(1)] }),
       'POST /api/medias/sonarr/series/2/refresh': () => ({ body: { ok: true, cmdId: 5 } }),
-      'POST /api/medias/sonarr/series/2/rescan': () => ({ body: { ok: true, cmdId: 6 } }),
     });
     expect(wrapper.find('[data-test="series-queue-toggle"]').exists()).toBe(false);
     expect(wrapper.findAll('[data-test="series-queue-row"]')).toHaveLength(1);
     expect(wrapper.get('[data-test="series-queue-open"]').attributes('href')).toBe(
       '/medias/sonarr/series/2',
     );
-    await wrapper.get('[data-test="series-queue-refresh"]').trigger('click');
-    await wrapper.get('[data-test="series-queue-rescan"]').trigger('click');
+    await wrapper.get('[data-test="queue-refresh-scan"]').trigger('click');
     await settle();
     const posts = fetch.calls.filter((call) => call.method === 'POST').map((call) => call.url);
-    expect(posts).toEqual(
-      expect.arrayContaining([
-        '/api/medias/sonarr/series/2/refresh',
-        '/api/medias/sonarr/series/2/rescan',
-      ]),
-    );
+    expect(posts).toContain('/api/medias/sonarr/series/2/refresh');
+    expect(posts).not.toContain('/api/medias/sonarr/series/2/rescan');
   });
 
   it('onglet « File d’attente » vide : message dédié', async () => {
@@ -181,6 +127,7 @@ describe('Pages de l’instance', () => {
               id: 7,
               seriesId: 2,
               seriesTitle: 'Severance',
+              poster: 'https://artworks.thetvdb.com/severance.jpg',
               seasonNumber: 2,
               episodeNumber: 5,
               title: 'Trojan’s Horse',
@@ -201,6 +148,10 @@ describe('Pages de l’instance', () => {
     });
     expect(wrapper.find('[data-test="sonarr-nav"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="missing-row"]').text()).toContain('S02E05');
+    // Affiche de la série à côté de son titre.
+    expect(
+      wrapper.find('[data-test="missing-row"] [data-test="series-poster"]').attributes('src'),
+    ).toBe('https://artworks.thetvdb.com/severance.jpg');
     expect(wrapper.find('[data-test="arr-pager"]').text()).toContain(
       t('media.series_missing.pagination_summary_tpl', { page: 1, total: 3 }),
     );

@@ -17,7 +17,6 @@ import {
   msSchedule,
   msSearch,
   msTable,
-  msUploadFile,
   msViewHeadline,
 } from '../../components/symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
@@ -36,9 +35,9 @@ import PullToRefresh from '../../components/ds/PullToRefresh.vue';
 import StatusChip from '../../components/ds/StatusChip.vue';
 import ViewModeMenu from '../../components/ds/ViewModeMenu.vue';
 import type { ViewModeOption } from '../../components/ds/types';
-import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
-import { fileToBase64 } from '../downloads/torrents-api';
+import UsenetAddDialog from './UsenetAddDialog.vue';
+import UsenetDetailDialog from './UsenetDetailDialog.vue';
 import UsenetHistoryList from './UsenetHistoryList.vue';
 import {
   USENET_FILTERS,
@@ -54,7 +53,7 @@ import {
 } from './usenet';
 import { useLiveQuery } from '../../app/live';
 import StatTile from '../../components/ds/StatTile.vue';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import PageHeader from '../../components/ds/PageHeader.vue';
 import { vWrite } from '../../app/access';
 
 const route = useRoute();
@@ -189,27 +188,14 @@ function bulk(verb: 'pause' | 'resume'): void {
 
 // Fiche.
 const detail = ref<UsenetDownload | null>(null);
-const detailOpen = computed({
-  get: () => detail.value !== null,
-  set: (value: boolean) => {
-    if (!value) detail.value = null;
-  },
-});
 const failText = (item: UsenetDownload) => {
   const key = nzbgetFailKey(client.value, item.fail);
   return key !== null && i18n.te(key) ? t(key) : item.fail;
 };
 
-// Ajout.
+// Ajout (fenêtre partagée avec la page Téléchargements).
 const addOpen = ref(false);
-const addUrls = ref('');
-const addCategory = ref<string | null>(null);
-const addFiles = ref<File[]>([]);
-const adding = ref(false);
-const fileInput = ref<HTMLInputElement | null>(null);
 function openAdd(): void {
-  addUrls.value = '';
-  addFiles.value = [];
   addOpen.value = true;
 }
 // FAB du service (barre basse, mobile, P5b.4) : `?action=add`.
@@ -225,36 +211,6 @@ async function pullRefresh(): Promise<void> {
   } finally {
     pulling.value = false;
   }
-}
-async function submitAdd(): Promise<void> {
-  const urls = addUrls.value
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
-  if (urls.length === 0 && addFiles.value.length === 0) {
-    notify.error('usenet.modal_add.required');
-    return;
-  }
-  adding.value = true;
-  const trimmed = addCategory.value?.trim();
-  const category = trimmed === undefined || trimmed === '' ? null : trimmed;
-  let ok = true;
-  try {
-    if (addFiles.value.length > 0) {
-      const files = await Promise.all(
-        addFiles.value.map(async (file) => ({
-          name: file.name,
-          content: await fileToBase64(file),
-        })),
-      );
-      ok = (await run(() => api.value.addFiles(files, category), 'usenet.toast.added')) && ok;
-    }
-    for (const url of urls)
-      ok = (await run(() => api.value.addUrl(url, category), 'usenet.toast.added')) && ok;
-  } finally {
-    adding.value = false;
-  }
-  if (ok) addOpen.value = false;
 }
 
 const sortItems = computed(() =>
@@ -303,7 +259,7 @@ const statusColor = (item: UsenetDownload) =>
 <template>
   <v-container fluid :data-test="`usenet-${client}`">
     <ServiceDownBanner :service="client" />
-    <ServiceHeader
+    <PageHeader
       :service="client"
       :title="label"
       :subtitle="t('usenet.count_tpl', { count: queue.data.value?.items.length ?? 0 })"
@@ -313,7 +269,7 @@ const statusColor = (item: UsenetDownload) =>
           t('usenet.count_tpl', { count: queue.data.value?.items.length ?? 0 })
         }}</span>
       </template>
-    </ServiceHeader>
+    </PageHeader>
     <div class="d-flex flex-wrap align-center ga-2 mb-3">
       <v-chip v-if="queue.data.value?.paused" size="small" color="warning" label>{{
         t('usenet.stats.paused')
@@ -643,147 +599,18 @@ const statusColor = (item: UsenetDownload) =>
       </v-card>
     </v-slide-y-reverse-transition>
 
-    <ResponsiveDialog v-model="detailOpen" :title="detail?.name ?? ''" :max-width="560">
-      <v-table v-if="detail" density="compact" data-test="usenet-detail">
-        <tbody>
-          <tr>
-            <th>{{ t('usenet.modal_detail.status') }}</th>
-            <td>
-              {{ t(`usenet.status.${detail.status}`) }}
-              <span class="text-muted"
-                >({{ detail.rawStatus || t('usenet.modal_detail.none') }})</span
-              >
-            </td>
-          </tr>
-          <tr>
-            <th>{{ t('usenet.modal_detail.category') }}</th>
-            <td>{{ detail.category || t('usenet.modal_detail.none') }}</td>
-          </tr>
-          <tr>
-            <th>{{ t('usenet.modal_detail.size') }}</th>
-            <td>{{ format.bytes(detail.size) }}</td>
-          </tr>
-          <tr>
-            <th>{{ t('usenet.modal_detail.remaining') }}</th>
-            <td>{{ format.bytes(detail.remaining) }}</td>
-          </tr>
-          <tr>
-            <th>{{ t('usenet.modal_detail.progress') }}</th>
-            <td>{{ detail.percentage.toFixed(1) }}%</td>
-          </tr>
-          <tr>
-            <th>{{ t('usenet.modal_detail.speed') }}</th>
-            <td>
-              {{ detail.speed > 0 ? format.speed(detail.speed) : t('usenet.modal_detail.none') }}
-            </td>
-          </tr>
-          <tr>
-            <th>{{ t('usenet.modal_detail.eta') }}</th>
-            <td>{{ formatEta(detail.eta) }}</td>
-          </tr>
-          <tr>
-            <th>{{ t('usenet.modal_detail.id') }}</th>
-            <td>
-              <code>{{ detail.id }}</code>
-            </td>
-          </tr>
-          <tr v-if="failText(detail)">
-            <th>{{ t('usenet.modal_detail.fail') }}</th>
-            <td class="text-error">{{ failText(detail) }}</td>
-          </tr>
-        </tbody>
-      </v-table>
-      <template #actions>
-        <v-btn
-          v-if="detail"
-          v-write
-          color="error"
-          variant="tonal"
-          @click="askDelete([detail.id])"
-          >{{ t('usenet.actions.delete') }}</v-btn
-        >
-        <v-btn variant="text" @click="detail = null">{{ t('common.action.close') }}</v-btn>
-      </template>
-    </ResponsiveDialog>
-
-    <ResponsiveDialog v-model="addOpen" :title="t('usenet.modal_add.title')" :max-width="600">
-      <div data-test="usenet-add">
-        <v-textarea
-          v-model="addUrls"
-          :label="t('usenet.modal_add.urls_label')"
-          :placeholder="t('usenet.modal_add.urls_placeholder')"
-          :hint="t('usenet.modal_add.urls_hint')"
-          persistent-hint
-          rows="3"
-          auto-grow
-          data-test="usenet-add-urls"
-        />
-        <div class="text-caption text-muted mt-4 mb-1">{{ t('usenet.modal_add.file_label') }}</div>
-        <v-sheet
-          border
-          rounded
-          class="pa-4 text-center cursor-pointer"
-          @click="fileInput?.click()"
-          @dragover.prevent
-          @drop.prevent="
-            addFiles.push(...Array.from(($event as DragEvent).dataTransfer?.files ?? []))
-          "
-        >
-          <v-icon :icon="msUploadFile" size="28" />
-          <div class="text-body-medium">{{ t('usenet.modal_add.drop_text') }}</div>
-          <div class="text-caption text-muted">{{ t('usenet.modal_add.drop_browse') }}</div>
-          <input
-            ref="fileInput"
-            type="file"
-            accept=".nzb"
-            multiple
-            hidden
-            @change="
-              addFiles.push(...Array.from(($event.target as HTMLInputElement).files ?? []));
-              ($event.target as HTMLInputElement).value = '';
-            "
-          />
-        </v-sheet>
-        <v-list v-if="addFiles.length > 0" density="compact">
-          <v-list-item
-            v-for="(file, index) in addFiles"
-            :key="index"
-            :title="file.name"
-            :subtitle="format.bytes(file.size)"
-          >
-            <template #append>
-              <v-btn
-                :icon="msDelete"
-                size="small"
-                variant="text"
-                :aria-label="t('usenet.modal_add.file_remove_title')"
-                @click="addFiles.splice(index, 1)"
-              />
-            </template>
-          </v-list-item>
-        </v-list>
-        <v-combobox
-          v-model="addCategory"
-          :items="overview.data.value?.categories ?? []"
-          :label="t('usenet.modal_add.category_label')"
-          :placeholder="t('usenet.modal_add.category_placeholder')"
-          clearable
-          density="compact"
-          class="mt-3"
-        />
-      </div>
-      <template #actions>
-        <v-btn variant="text" @click="addOpen = false">{{ t('usenet.modal_add.cancel') }}</v-btn>
-        <v-btn
-          color="service"
-          variant="flat"
-          :loading="adding"
-          data-test="usenet-add-submit"
-          @click="submitAdd"
-          >{{ t('usenet.modal_add.submit') }}</v-btn
-        >
-      </template>
-    </ResponsiveDialog>
+    <UsenetDetailDialog
+      :client="client"
+      :item="detail"
+      @close="detail = null"
+      @delete="(id) => askDelete([id])"
+    />
+    <UsenetAddDialog
+      v-model="addOpen"
+      :client="client"
+      :categories="overview.data.value?.categories ?? []"
+      @added="refresh"
+    />
 
     <ConfirmDialog
       v-model="deleteOpen"

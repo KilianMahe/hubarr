@@ -15,6 +15,7 @@ import {
 import { useMutation } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import { useDisplay } from 'vuetify';
 import { VBottomSheet, VDialog } from 'vuetify/components';
 import { ApiError, validationMessages } from '../../app/api/client';
@@ -220,25 +221,18 @@ const submit = useMutation({
                 :data-test="`permission-${row.key}`"
               >
                 <span class="text-body-medium text-truncate">{{ row.label }}</span>
-                <v-btn-toggle
+                <SegmentedControl
                   :model-value="levelOf(row.key)"
-                  mandatory
-                  density="compact"
-                  variant="outlined"
-                  divided
-                  color="primary"
+                  :options="
+                    choices.map((choice) => ({
+                      value: choice,
+                      label: t(`users.level.${choice}`),
+                      dataTest: `permission-${row.key}-${choice}`,
+                    }))
+                  "
                   :aria-label="row.label"
                   @update:model-value="(value: Choice) => setLevel(row.key, value)"
-                >
-                  <v-btn
-                    v-for="choice in choices"
-                    :key="choice"
-                    :value="choice"
-                    size="small"
-                    :data-test="`permission-${row.key}-${choice}`"
-                    >{{ t(`users.level.${choice}`) }}</v-btn
-                  >
-                </v-btn-toggle>
+                />
               </div>
             </div>
           </div>

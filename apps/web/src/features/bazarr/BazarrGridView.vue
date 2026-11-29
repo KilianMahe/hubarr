@@ -8,6 +8,7 @@ import type { BazarrCard } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import { useRouter } from 'vue-router';
 import { posterUrl } from '../movies/movie-display';
 import BazarrPage from './BazarrPage.vue';
@@ -87,23 +88,16 @@ const chip = (card: BazarrCard) =>
             style="max-width: 240px"
             data-test="bazarr-grid-search"
           />
-          <v-btn-toggle
+          <SegmentedControl
             v-model="filters.segment"
-            mandatory
-            density="compact"
-            variant="outlined"
-            divided
-            color="service-text"
-          >
-            <v-btn
-              v-for="segment in SEGMENTS"
-              :key="segment.value"
-              :value="segment.value"
-              size="small"
-              :data-test="`bazarr-segment-${segment.value}`"
-              >{{ t(`bazarr.filter.${segment.key}`) }}</v-btn
-            >
-          </v-btn-toggle>
+            :options="
+              SEGMENTS.map((segment) => ({
+                value: segment.value,
+                label: t(`bazarr.filter.${segment.key}`),
+                dataTest: `bazarr-segment-${segment.value}`,
+              }))
+            "
+          />
           <v-filter-select
             v-if="grid.data.value.languages.length > 0"
             v-model="filters.lang"

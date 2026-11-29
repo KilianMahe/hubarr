@@ -5,6 +5,9 @@
 
 import {
   SEERR_PERMISSION_TREE,
+  type SeerrDestinationServer,
+  type SeerrRequest,
+  seerrDestinationsSchema,
   seerrAboutSchema,
   seerrJellyfinUsersSchema,
   seerrLogsSchema,
@@ -24,6 +27,7 @@ import {
 } from '@hubarr/shared';
 import { z } from 'zod';
 import { api } from '../../app/api/client';
+import type { StatusKind } from '../../components/ds/status';
 
 const BASE = '/api/jellyseerr';
 const qs = (params: Record<string, string | number>) =>
@@ -42,6 +46,8 @@ export const seerrApi = {
     api.post(`${BASE}/request/${id}/${action}`, {}, seerrOkSchema),
   editRequest: (id: number, body: Record<string, unknown>) =>
     api.post(`${BASE}/request/${id}/edit`, body, seerrOkDataSchema),
+  destinations: (type: 'radarr' | 'sonarr', signal?: AbortSignal) =>
+    api.get(`${BASE}/service/${type}/servers`, seerrDestinationsSchema, signal),
   serviceInfo: (type: 'radarr' | 'sonarr', signal?: AbortSignal) =>
     api.get(`${BASE}/service/${type}`, seerrServiceInfoSchema, signal),
   usersList: (signal?: AbortSignal) => api.get(`${BASE}/users`, z.array(seerrObjectSchema), signal),
@@ -177,4 +183,89 @@ export const STATUS_KEYS: Record<string, string> = {
   approved: 'jellyseerr.status.request.approved',
   pending: 'jellyseerr.status.request.pending',
   unknown: 'common.labels.unknown',
+};
+
+/** Destination d'une demande : serveur Radarr/Sonarr de Seerr et profil de qualité. */
+export interface SeerrDestination {
+  serverId: number;
+  profileId: number | null;
+}
+
+/**
+ * Destination préremplie : celle de la demande si son serveur existe, sinon
+ * le serveur par défaut de la même définition (4K pour une demande en 4K),
+ * avec son profil actif.
+ */
+export function defaultDestination(
+  request: SeerrRequest,
+  servers: readonly SeerrDestinationServer[],
+): SeerrDestination | null {
+  const serverId = field<number | null>(request, 'serverId', null);
+  const own = serverId === null ? undefined : servers.find((srv) => srv.id === serverId);
+  const is4k = field<boolean>(request, 'is4k', false);
+  const pool = servers.filter((srv) => srv.is4k === is4k);
+  const server =
+    own ??
+    pool.find((srv) => srv.isDefault) ??
+    pool[0] ??
+    servers.find((srv) => srv.isDefault) ??
+    servers[0];
+  if (server === undefined) return null;
+  const profileId = field<number | null>(request, 'profileId', null);
+  return {
+    serverId: server.id,
+    profileId:
+      own !== undefined && profileId !== null
+        ? profileId
+        : (server.activeProfileId ?? server.profiles[0]?.id ?? null),
+  };
+}
+
+/**
+ * Corps de la modification à enregistrer avant l'approbation quand la
+ * destination choisie diffère de celle préremplie ; `null` sinon. Le dossier
+ * racine suit le serveur : celui de la demande s'il ne change pas, sinon le
+ * dossier actif du nouveau serveur.
+ */
+export function destinationEdit(
+  request: SeerrRequest,
+  chosen: SeerrDestination,
+  servers: readonly SeerrDestinationServer[],
+): Record<string, unknown> | null {
+  const preset = defaultDestination(request, servers);
+  if (
+    preset !== null &&
+    preset.serverId === chosen.serverId &&
+    preset.profileId === chosen.profileId
+  )
+    return null;
+  const server = servers.find((srv) => srv.id === chosen.serverId);
+  const sameServer = field<number | null>(request, 'serverId', null) === chosen.serverId;
+  return {
+    mediaType: request.type,
+    serverId: chosen.serverId,
+    profileId: chosen.profileId,
+    rootFolder: sameServer
+      ? field<string | null>(request, 'rootFolder', server?.activeDirectory ?? null)
+      : (server?.activeDirectory ?? null),
+    userId: field<number | null>(field(request, 'requestedBy', {}), 'id', null),
+    ...(request.type === 'tv'
+      ? {
+          seasons: (field<unknown[]>(request, 'seasons', []) as Record<string, unknown>[])
+            .map((s) => Number(s.seasonNumber))
+            .filter((n) => Number.isFinite(n)),
+        }
+      : {}),
+  };
+}
+
+/** Point d'état (`StatusDot`) d'une demande. */
+export const REQUEST_STATUS_KINDS: Record<string, StatusKind> = {
+  declined: 'error',
+  available: 'downloaded',
+  partially_available: 'downloading',
+  processing: 'downloading',
+  approved: 'upcoming',
+  pending: 'missing',
+  unknown: 'unmonitored',
 };

@@ -93,6 +93,22 @@ const libraryCalls = (calls: FakeCall[]) =>
   );
 
 describe('SeriesView', () => {
+  it('« Seuil qualité » en onglet ; filtres actifs en puces supprimables', async () => {
+    const { router } = await mountSeries('/medias/sonarr/series?network=HBO');
+    expect(document.querySelector('[data-test="active-filter-network"]')?.textContent).toContain(
+      'HBO',
+    );
+    document
+      .querySelector<HTMLElement>('[data-test="active-filter-network"] .v-chip__close')
+      ?.click();
+    await settle();
+    expect(router.currentRoute.value.query.network).toBeUndefined();
+    expect(document.querySelector('[data-test="status-collections"]')).toBeNull();
+    document.querySelector<HTMLElement>('[data-test="status-cutoff"]')?.click();
+    await settle();
+    expect(router.currentRoute.value.name).toBe('sonarr-cutoff');
+  });
+
   it('statistiques, avertissement et séries ; prochains épisodes dans leur onglet (V17)', async () => {
     const { wrapper } = await mountSeries(
       '/medias/sonarr/series',
@@ -126,7 +142,8 @@ describe('SeriesView', () => {
       },
       { seriesView: 'extended' },
     );
-    expect(wrapper.find('[data-test="series-stats"]').text()).toContain('42.5');
+    expect(wrapper.get('[data-test="page-header"] .page-header__meta').text()).toContain('42.5');
+    expect(wrapper.get('[data-test="status-continuing"]').text()).toContain('2');
     expect(wrapper.find('[data-test="series-warning"]').text()).toBe(
       t('media.import.blocked_warning', { count: 2 }),
     );

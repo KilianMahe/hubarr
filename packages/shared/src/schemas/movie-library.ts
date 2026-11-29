@@ -305,6 +305,20 @@ export const rootFolderSummarySchema = z.object({
 });
 export type RootFolderSummary = z.infer<typeof rootFolderSummarySchema>;
 
+/** En-tête d'une bibliothèque Radarr/Sonarr : version de l'instance, dossiers racine. */
+export const libraryInfoSchema = z.object({
+  version: z.string().nullable(),
+  rootFolders: z.array(rootFolderSummarySchema),
+});
+export type LibraryInfo = z.infer<typeof libraryInfoSchema>;
+
+/** Nombre d'éléments par instance (menu latéral) ; `null` : instance injoignable. */
+export const libraryCountsSchema = z.object({
+  radarr: z.record(z.string(), z.number().nullable()),
+  sonarr: z.record(z.string(), z.number().nullable()),
+});
+export type LibraryCounts = z.infer<typeof libraryCountsSchema>;
+
 export const arrTagSchema = z.object({ id: z.number(), label: z.string() });
 export type ArrTag = z.infer<typeof arrTagSchema>;
 

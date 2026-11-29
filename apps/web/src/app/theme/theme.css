@@ -11,3 +11,32 @@
   background-color: rgba(var(--v-theme-topbar), var(--v-topbar-opacity));
   backdrop-filter: blur(12px);
 }
+
+/* Typographie et mesures du thème (design/refonte/DESIGN.md §2) : Inter pour
+   l'interface, JetBrains Mono pour les données (chiffres, débits, tailles,
+   codes d'épisode, noms de releases, URL, versions), polices auto-hébergées
+   (`main.ts`). Vuetify lit `--v-font-body` et `--v-font-heading`. */
+:root {
+  --hb-font-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --hb-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --v-font-body: var(--hb-font-ui);
+  --v-font-heading: var(--hb-font-ui);
+
+  --hb-radius-chip: 8px;
+  --hb-radius-control: 10px;
+  --hb-radius-menu: 12px;
+  --hb-radius-card: 16px;
+
+  --hb-control-height: 40px;
+  --hb-control-height-touch: 44px;
+}
+
+body {
+  font-family: var(--hb-font-ui);
+}
+
+/* Données : police mono et chiffres de largeur fixe (colonnes alignées). */
+.mono {
+  font-family: var(--hb-font-mono);
+  font-variant-numeric: tabular-nums;
+}

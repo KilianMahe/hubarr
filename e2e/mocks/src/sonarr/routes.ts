@@ -630,7 +630,6 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
     return {};
   });
   app.post('/api/v3/queue/grab/:id', async () => ({}));
-  app.post('/api/v3/queue/grab/bulk', async () => ({}));
   app.get('/api/v3/manualimport', async (request) => {
     const downloadId = (request.query as { downloadId?: string }).downloadId;
     const item = state.queue.find((candidate) => candidate.downloadId === downloadId);

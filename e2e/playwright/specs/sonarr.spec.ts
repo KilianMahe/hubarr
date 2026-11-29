@@ -33,10 +33,11 @@ test('bibliothèque : filtre, fiche et suivi', async ({ page }) => {
   await expect(detail.getByTestId('series-title')).toHaveText('Brume (2016)');
   await expect(detail.getByTestId('episode-row')).toHaveCount(4);
 
-  const monitor = detail.getByTestId('series-monitor');
-  await expect(monitor).toHaveText('Ne plus suivre');
+  // Rangée d'actions du bandeau (desktop) ou barre d'actions fixe (mobile, bouton carré nommé).
+  const monitor = page.getByTestId('series-monitor');
+  await expect(monitor).toHaveAccessibleName('Ne plus suivre');
   await monitor.click();
-  await expect(monitor).toHaveText('Suivre');
+  await expect(monitor).toHaveAccessibleName('Suivre');
 
   // Fiche en page (D130, page n° 195) : « Retour » ramène à la bibliothèque.
   await expect(page).toHaveURL(/\/series\/\d+$/);
@@ -80,14 +81,31 @@ test('fiche : recherche d’un épisode puis recherche interactive de la saison'
   await expect(page.getByTestId('series-queue-count')).not.toHaveText('1', { timeout: 15_000 });
 });
 
-test('file d’attente : import d’un téléchargement bloqué', async ({ page }) => {
+test('fiche : informations d’un épisode en modale, avec le chemin du fichier', async ({ page }) => {
+  await page.goto(`${SERIES_LIBRARY}?open=1`);
+  const detail = page.getByTestId('series-detail');
+  await expect(detail.getByTestId('series-title')).toHaveText('Les Veilleurs (2021)');
+  // Saison 2 : E6, E5 manquants, puis E4 téléchargé.
+  await detail.getByTestId('episode-row').nth(2).getByTestId('episode-open').click();
+  const info = page.getByTestId('episode-info');
+  await expect(info).toBeVisible();
+  await expect(info.getByTestId('episode-info-path')).toContainText(
+    '/tv/Les Veilleurs/Season 02/Les Veilleurs - S02E04.mkv',
+  );
+  await expect(info.getByTestId('episode-info-quality')).toContainText('WEBDL-1080p');
+  await page.getByTestId('dialog-close').click();
+  await expect(info).toBeHidden();
+});
+
+test('file d’attente : actions par ligne, sans import groupé', async ({ page }) => {
   await openLibrary(page);
   await expect(page.getByTestId('series-queue-count')).toHaveText('1');
   await page.getByTestId('series-queue-toggle').click();
-  await expect(page.getByTestId('series-queue-warnings')).toContainText('import en attente');
-  await page.getByTestId('series-queue-import').click();
-  await expect(page.getByTestId('series-banner')).toContainText('importé');
-  await expect(page.getByTestId('series-queue')).toBeHidden({ timeout: 15_000 });
+  const row = page.getByTestId('series-queue-row');
+  await expect(row.getByTestId('queue-refresh-scan')).toBeVisible();
+  await expect(row.getByTestId('queue-row-manage')).toBeVisible();
+  await expect(page.getByTestId('series-queue-warnings')).toHaveCount(0);
+  await expect(page.getByTestId('series-queue-import')).toHaveCount(0);
 });
 
 test('ajout d’une série depuis la recherche', async ({ page, isMobile }) => {
@@ -138,6 +156,12 @@ test('page d’une série (n° 195) : la fiche en page', async ({ page }) => {
   await page.goto(`${SERIES_LIBRARY}/2`);
   await expect(page).toHaveURL(/\/series\/2$/);
   await expect(page.getByTestId('series-title')).toHaveText('Brume (2016)');
+  // Onglets (plan des écarts C1) : historique en frise, réglages en ligne.
+  await page.getByTestId('detail-tab-historique').click();
+  await expect(page).toHaveURL(/onglet=historique/);
+  await expect(page.getByTestId('series-history')).toBeVisible();
+  await page.getByTestId('detail-tab-reglages').click();
+  await expect(page.getByTestId('series-settings')).toBeVisible();
 });
 
 test('onglets « Prochains » et « File d’attente » (P5c.6, V17, V18)', async ({
@@ -157,6 +181,8 @@ test('onglets « Prochains » et « File d’attente » (P5c.6, V17, V18)', asyn
   });
   await expect(page).toHaveURL(/\/series\/file-attente$/);
   await expect(page.getByTestId('series-queue-row').first()).toBeVisible();
-  await page.getByTestId('series-queue-rescan').first().click();
+  await page.getByTestId('queue-page-reload').click();
+  await expect(page.getByTestId('series-queue-row').first()).toBeVisible();
+  await page.getByTestId('queue-refresh-scan').first().click();
   await expect(page.getByText(/Commande lancée/)).toBeVisible();
 });

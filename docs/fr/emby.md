@@ -1,6 +1,11 @@
 # Connecter Emby
 
-Hubarr lit les sessions de votre serveur [Emby](https://emby.media) pour le widget d'activité du tableau de bord : lectures en cours, Direct Play ou transcodage, bande passante répartie entre réseau local et Internet. Emby n'a pas de page propre dans Hubarr.
+Hubarr lit les sessions de votre serveur [Emby](https://emby.media) : lectures en cours, Direct Play ou transcodage, bande passante répartie entre réseau local et Internet. Elles s'affichent dans le widget d'activité du tableau de bord et sur la page **Emby** (`/emby`), troisième source du sélecteur **Activité** à côté de Tautulli et Tracearr.
+
+## Page Emby
+
+- **En cours de lecture** : une ligne de résumé, puis une carte par lecture (affiche, titre, utilisateur et lecteur, mode de lecture, codecs et qualité, progression en minutes, **42 / 112 min**), poussées par le flux temps réel ; un clic ouvre son détail.
+- **Derniers ajouts** : les 16 derniers films et épisodes ajoutés à Emby, avec leur ancienneté ; un clic ouvre l'aperçu rapide quand Emby connaît la fiche TMDB. La liste est relue au plus une fois par minute.
 
 ## Configurer le service
 

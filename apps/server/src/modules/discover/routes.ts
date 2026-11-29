@@ -17,6 +17,7 @@
 import {
   collectionSchema,
   collectionSearchSchema,
+  discoverCollectionsSchema,
   discoverFilterQuerySchema,
   discoverHomeSchema,
   discoverSectionSchema,
@@ -87,6 +88,8 @@ import { animeDiscoverParams } from '../search/ranker';
 import { smartSearch } from './smart-search';
 import { suggestionRows } from './suggestions';
 import { tmdbClient } from './tmdb';
+import { withRequested } from './requested';
+import { discoverCollections } from './collections';
 
 const config = { service: 'tmdb' as const };
 const typeParams = z.object({ type: tmdbMediaTypeSchema, id: z.coerce.number().int().positive() });
@@ -302,8 +305,9 @@ async function watchedSuggestions(
 export const discoverRoutes: FastifyPluginAsync = async (instance) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const tmdb = () => tmdbClient(instance);
-  const libraryIndex = (client: TmdbClient, scope: AccessScope) =>
-    buildLibraryIndex(instance, client, scope);
+  // Titres demandés à Seerr joints à l'index (« Demandé », plan des écarts D1).
+  const libraryIndex = async (client: TmdbClient, scope: AccessScope) =>
+    withRequested(instance, await buildLibraryIndex(instance, client, scope), scope);
 
   // n° 550 : accueil de la découverte (données de la page d'origine).
   app.get(
@@ -674,6 +678,13 @@ export const discoverRoutes: FastifyPluginAsync = async (instance) => {
           })),
       };
     },
+  );
+
+  // Onglet « Collections » (plan des écarts D1).
+  app.get(
+    '/api/decouverte/collections',
+    { config, schema: { response: { 200: discoverCollectionsSchema } } },
+    async (request) => discoverCollections(instance, tmdb(), request.access),
   );
 
   // n° 561 : une collection.

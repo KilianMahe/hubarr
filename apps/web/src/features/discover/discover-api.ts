@@ -5,6 +5,7 @@
 import {
   collectionSchema,
   collectionSearchSchema,
+  discoverCollectionsSchema,
   discoverHomeSchema,
   folderSuggestionsSchema,
   genresResponseSchema,
@@ -24,11 +25,13 @@ import {
   POPULAR_YEAR_MIN,
   type DiscoverSection,
   type LibStatusValue,
+  type TmdbCard,
   type TmdbMediaType,
   type WatchlistToggleRequest,
 } from '@hubarr/shared';
 import { z } from 'zod';
 import { api } from '../../app/api/client';
+import type { StatusKind } from '../../components/ds/status';
 
 const qs = (params: Record<string, string | number | boolean | undefined | null>) =>
   new URLSearchParams(
@@ -104,6 +107,8 @@ export const discoverApi = {
     api.get(`/api/decouverte/recherche?${qs({ ...params })}`, smartSearchSchema, signal),
   collectionSearch: (q: string, signal?: AbortSignal) =>
     api.get(`/api/decouverte/collection/search?${qs({ q })}`, collectionSearchSchema, signal),
+  collections: (signal?: AbortSignal) =>
+    api.get('/api/decouverte/collections', discoverCollectionsSchema, signal),
   collection: (id: number, signal?: AbortSignal) =>
     api.get(`/api/decouverte/collection/${id}`, collectionSchema, signal),
   personSearch: (q: string, signal?: AbortSignal) =>
@@ -144,6 +149,51 @@ export function libStatusColor(status: LibStatusValue | null): string {
       return 'error';
     default:
       return 'success';
+  }
+}
+
+/**
+ * État en bibliothèque d'une affiche (refonte §4 Découvrir) : point
+ * `StatusDot` et clé du libellé ; « Demandé » pour un titre demandé à Seerr
+ * (plan des écarts D1), « Absent » pour un autre titre hors bibliothèque.
+ */
+/** Titre de chaque section TMDB (rangées et page « Tout voir »). */
+export const SECTION_TITLES: Record<DiscoverSection, string> = {
+  trending: 'decouverte.section.trending',
+  'trending-movies': 'decouverte.section.trending',
+  'trending-tv': 'decouverte.section.trending',
+  'popular-movies': 'decouverte.section.popular_movies',
+  'popular-tv': 'decouverte.section.popular_tv',
+  upcoming: 'decouverte.section.upcoming',
+  'on-air': 'decouverte.section.on_air',
+  'top-movies': 'decouverte.section.top_movies',
+  'top-tv': 'decouverte.section.top_tv',
+  'now-playing': 'decouverte.section.trending',
+  'airing-today': 'decouverte.section.on_air',
+};
+
+export function cardStatus(card: Pick<TmdbCard, 'inLibrary' | 'libStatus' | 'requested'>): {
+  kind: StatusKind;
+  key: string;
+} {
+  const prefix = 'decouverte.card.status_short';
+  if (!card.inLibrary && card.requested === true)
+    return { kind: 'queued', key: `${prefix}.requested` };
+  if (!card.inLibrary) return { kind: 'unmonitored', key: `${prefix}.absent` };
+  switch (card.libStatus) {
+    case 'missing':
+      return { kind: 'missing', key: `${prefix}.missing` };
+    case 'announced':
+    case 'inCinemas':
+      return { kind: 'upcoming', key: `${prefix}.${card.libStatus}` };
+    case 'partial':
+      return { kind: 'downloading', key: `${prefix}.partial` };
+    case 'unmonitored':
+      return { kind: 'unmonitored', key: `${prefix}.unmonitored` };
+    case 'downloaded':
+      return { kind: 'downloaded', key: `${prefix}.downloaded` };
+    default:
+      return { kind: 'downloaded', key: `${prefix}.default` };
   }
 }
 

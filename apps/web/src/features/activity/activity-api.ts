@@ -5,6 +5,7 @@
 import {
   activitySchema,
   chartSchema,
+  embyLatestSchema,
   tautulliHistorySchema,
   tautulliLibrariesSchema,
   tautulliMetadataSchema,
@@ -12,13 +13,17 @@ import {
   tautulliUserNamesSchema,
   tautulliUsersSchema,
   tracearrChartsSchema,
+  tracearrComparisonSchema,
   tracearrHistorySchema,
   tracearrStatsSchema,
   tracearrUserDetailSchema,
   tracearrUsersSchema,
   arrOkSchema,
+  type Activity,
+  type ActivitySession,
   type Chart,
   type TerminateSessionRequest,
+  type TracearrComparisonPeriod,
 } from '@hubarr/shared';
 import { api } from '../../app/api/client';
 
@@ -54,6 +59,11 @@ export const tautulliApi = {
     api.get(`/api/tautulli/metadata/${ratingKey}`, tautulliMetadataSchema, signal),
 };
 
+export const embyApi = {
+  activity: (signal?: AbortSignal) => api.get('/api/emby/activity', activitySchema, signal),
+  latest: (signal?: AbortSignal) => api.get('/api/emby/latest', embyLatestSchema, signal),
+};
+
 export const tracearrApi = {
   activity: (signal?: AbortSignal) => api.get('/api/tracearr/now-playing', activitySchema, signal),
   stats: (signal?: AbortSignal) => api.get('/api/tracearr/stats', tracearrStatsSchema, signal),
@@ -70,6 +80,8 @@ export const tracearrApi = {
       signal,
     ),
   users: (signal?: AbortSignal) => api.get('/api/tracearr/users', tracearrUsersSchema, signal),
+  comparison: (period: TracearrComparisonPeriod, signal?: AbortSignal) =>
+    api.get(`/api/tracearr/comparison?period=${period}`, tracearrComparisonSchema, signal),
   user: (key: string, signal?: AbortSignal) =>
     api.get(`/api/tracearr/users/${encodeURIComponent(key)}`, tracearrUserDetailSchema, signal),
   /** Arrête une lecture en cours (admins), avec un message facultatif pour le spectateur. */
@@ -82,6 +94,101 @@ export const tracearrApi = {
 };
 
 /** Couleurs des séries (thème) : une par série, dans l'ordre. */
+/**
+ * Couleur d'une série de graphique : films en accent, séries en orange
+ * (DESIGN.md §4 Activité), d'après le nom donné par Tautulli ou Tracearr ;
+ * les autres séries suivent `SERIES_COLORS`.
+ */
+export function seriesColor(name: string, index: number): string {
+  if (/^(movies?|films?)$/i.test(name.trim())) return 'primary';
+  if (/^(tv|tv shows?|shows?|séries?|series|episodes?|épisodes?)$/i.test(name.trim()))
+    return 'warning';
+  return SERIES_COLORS[index % SERIES_COLORS.length] ?? 'primary';
+}
+
+const mbpsOf = (kbps: number) => Math.round((kbps / 1000) * 10) / 10;
+
+/** Mode de lecture d'une session : clé i18n et teinte de la pastille. */
+export function sessionDecision(
+  session: Pick<ActivitySession, 'transcodeDecision'>,
+): { key: string; tone: 'success' | 'info' | 'warning' } | null {
+  switch (session.transcodeDecision) {
+    case 'transcode':
+      return { key: 'dashboard.plex.decision.transcode', tone: 'warning' };
+    case 'copy':
+      return { key: 'dashboard.plex.decision.direct_stream', tone: 'info' };
+    case 'direct play':
+      return { key: 'dashboard.plex.decision.direct_play', tone: 'success' };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Progression en minutes (« 42 / 112 min ») quand la durée est connue, sinon
+ * en pourcentage (« 37 % »).
+ */
+export function progressLabel(
+  session: ActivitySession,
+  minutes: (position: number, duration: number) => string,
+): string {
+  const duration = session.durationMs ?? null;
+  const offset = session.viewOffsetMs ?? null;
+  if (duration !== null && duration > 0 && offset !== null) {
+    return minutes(Math.floor(offset / 60_000), Math.round(duration / 60_000));
+  }
+  return `${Math.round(session.progressPercent)} %`;
+}
+
+/** Détails techniques en une ligne : « hevc → h264 · eac3 · 1080p · 6 Mbps · WAN ». */
+export function sessionTech(session: ActivitySession, mbpsUnit: string): string {
+  const codec = (source: string | null, stream: string | null) =>
+    source === null
+      ? null
+      : stream !== null && stream !== source
+        ? `${source} → ${stream}`
+        : source;
+  return [
+    codec(session.videoCodec, session.streamVideoCodec),
+    codec(session.audioCodec, session.streamAudioCodec),
+    session.quality,
+    session.dynamicRange,
+    session.bandwidthKbps > 0 ? `${mbpsOf(session.bandwidthKbps)} ${mbpsUnit}` : null,
+    session.location?.toUpperCase() ?? null,
+  ]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' · ');
+}
+
+/** Résumé des lectures en cours : compteurs et débit (LAN · WAN), nuls omis. */
+export function activitySummary(
+  activity: Activity,
+  t: (key: string, values?: Record<string, unknown>) => string,
+): string {
+  const bandwidth = activity.bandwidth;
+  return [
+    t('activity.summary.streams', { count: activity.streamCount }),
+    activity.directPlayCount > 0
+      ? t('activity.summary.direct_play', { count: activity.directPlayCount })
+      : null,
+    activity.directStreamCount > 0
+      ? t('activity.summary.direct_stream', { count: activity.directStreamCount })
+      : null,
+    activity.transcodeCount > 0
+      ? t('activity.summary.transcode', { count: activity.transcodeCount })
+      : null,
+    bandwidth && bandwidth.totalKbps > 0
+      ? t('activity.summary.bandwidth', {
+          total: mbpsOf(bandwidth.totalKbps),
+          lan: mbpsOf(bandwidth.lanKbps),
+          wan: mbpsOf(bandwidth.wanKbps),
+        })
+      : (activity.totalBitrate ?? null),
+  ]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' · ');
+}
+
 export const SERIES_COLORS = [
   'primary',
   'info',

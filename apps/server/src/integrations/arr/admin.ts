@@ -32,6 +32,7 @@ export type ProviderResource = keyof typeof PROVIDER_RESOURCES;
 export const SIMPLE_RESOURCES = {
   qualityProfiles: '/api/v3/qualityprofile',
   delayProfiles: '/api/v3/delayprofile',
+  releaseProfiles: '/api/v3/releaseprofile',
   customFormats: '/api/v3/customformat',
   autoTags: '/api/v3/autotagging',
   tags: '/api/v3/tag',

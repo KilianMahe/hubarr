@@ -253,6 +253,25 @@ export const seerrServiceInfoSchema = z.looseObject({
   rootFolders: z.array(seerrObjectSchema).optional(),
 });
 
+/**
+ * Destinations d'une demande (refonte « Demandes ») : serveurs Radarr ou
+ * Sonarr configurés dans Seerr, avec leurs profils et dossiers racine.
+ */
+export const seerrDestinationServerSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  is4k: z.boolean(),
+  isDefault: z.boolean(),
+  activeProfileId: z.number().nullable(),
+  activeDirectory: z.string().nullable(),
+  profiles: z.array(z.object({ id: z.number(), name: z.string() })),
+  rootFolders: z.array(z.string()),
+});
+export type SeerrDestinationServer = z.infer<typeof seerrDestinationServerSchema>;
+export const seerrDestinationsSchema = z.object({
+  servers: z.array(seerrDestinationServerSchema),
+});
+
 export const seerrCreateUserSchema = z.object({
   email: z.string().max(320),
   password: z.string().max(1024),

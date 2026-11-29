@@ -14,3 +14,15 @@ export interface ViewModeOption<V extends string> {
   icon: string;
   label: string;
 }
+
+/** Segment de `SegmentedControl` : libellé, icône, ou les deux (icône seule : `ariaLabel` requis). */
+export interface SegmentedOption<V extends string | number> {
+  value: V;
+  label?: string;
+  icon?: string;
+  /** Nom accessible d'un segment sans libellé visible. */
+  ariaLabel?: string;
+  /** Point de couleur (CSS) devant le libellé : repère de type, décoratif. */
+  dot?: string;
+  dataTest?: string;
+}

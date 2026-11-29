@@ -31,13 +31,20 @@ test('bibliothèque : filtre, fiche et suivi', async ({ page, isMobile }) => {
   await content.getByText('Orbite Basse II', { exact: true }).first().click();
   const detail = page.getByTestId('movie-detail');
   await expect(detail.getByTestId('movie-title')).toHaveText('Orbite Basse II (2022)');
+  // Onglets dans l'URL (plan des écarts C1) : informations techniques dans
+  // « Fichiers », équipe dans « Distribution ».
+  await detail.getByTestId('detail-tab-fichiers').click();
+  await expect(page).toHaveURL(/onglet=fichiers/);
   await expect(detail.getByTestId('movie-techinfo')).toContainText('WEBDL-2160p');
-  await expect(detail).toContainText('Inès Morel');
+  await detail.getByTestId('detail-tab-distribution').click();
+  await expect(detail.getByTestId('movie-crew')).toContainText('Inès Morel');
+  await detail.getByTestId('detail-tab-apercu').click();
 
-  const monitor = detail.getByTestId('movie-monitor');
-  await expect(monitor).toHaveText('Ne plus suivre');
+  // Rangée d'actions du bandeau (desktop) ou barre d'actions fixe (mobile, bouton carré nommé).
+  const monitor = page.getByTestId('movie-monitor');
+  await expect(monitor).toHaveAccessibleName('Ne plus suivre');
   await monitor.click();
-  await expect(monitor).toHaveText('Suivre');
+  await expect(monitor).toHaveAccessibleName('Suivre');
 
   // Fiche en page (D130) : « Retour » ramène à la bibliothèque filtrée.
   await expect(page).toHaveURL(/\/films\/\d+$/);
@@ -54,7 +61,7 @@ test('fiche : recherche interactive et grab, le film entre dans la file', async 
   await expect(page).toHaveURL(/\/films\/7$/);
   const detail = page.getByTestId('movie-detail');
   await expect(detail.getByTestId('movie-title')).toHaveText('Minuit à Valparaíso (2023)');
-  await detail.getByTestId('movie-interactive').click();
+  await page.getByTestId('movie-interactive').click();
   // Releases en feuille (bottom sheet sur mobile, dialogue sur desktop).
   const releases = page.getByTestId('movie-releases');
   await expect(releases.getByTestId('release-row')).toHaveCount(3);
@@ -120,6 +127,19 @@ test('pages de l’instance : manquants, historique, collections, système', asy
   await openServicePage(page, isMobile, { nav, tab: 'Manquants', bottomLabel: 'Manquants' });
   await expect(page).toHaveURL(/\/films\/manquants$/);
   await expect(page.getByTestId('missing-row').first()).toBeVisible();
+  // Tri par titre puis recherche : l'URL porte les critères, la liste suit.
+  const titles = page.getByTestId('missing-row').locator('.v-list-item-title a');
+  await page.getByTestId('missing-sort').click();
+  await page.getByRole('option', { name: 'Titre (A → Z)' }).click();
+  await expect(page).toHaveURL(/sort=title-asc/);
+  const sorted = await titles.allTextContents();
+  expect(sorted).toEqual(
+    [...sorted].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
+  );
+  const first = sorted[0] ?? '';
+  await page.getByTestId('missing-search-field').locator('input').fill(first);
+  await expect(page).toHaveURL(/q=/);
+  await expect(titles.first()).toHaveText(first);
 
   // Mobile : l'historique est dans « Serveur » (P5c.6, D143).
   await openServicePage(page, isMobile, { nav, tab: 'Historique', serverItem: 'radarr-history' });
@@ -142,7 +162,7 @@ test('pages de l’instance : manquants, historique, collections, système', asy
   await expect(page.getByTestId('system-health')).toContainText('Un indexeur ne répond pas');
 });
 
-test('onglet « File d’attente » : fiche du film, actualiser (P5c.6, V18)', async ({
+test('onglet « File d’attente » : fiche du film, actualiser la liste, actualiser et scanner (P5c.6, V18)', async ({
   page,
   isMobile,
 }) => {
@@ -154,8 +174,23 @@ test('onglet « File d’attente » : fiche du film, actualiser (P5c.6, V18)', a
   });
   await expect(page).toHaveURL(/\/films\/file-attente$/);
   await expect(page.getByTestId('queue-item').first()).toBeVisible();
-  await page.getByTestId('queue-refresh').first().click();
+  await page.getByTestId('queue-page-reload').click();
+  await expect(page.getByTestId('queue-item').first()).toBeVisible();
+  await expect(page.getByTestId('queue-import')).toHaveCount(0);
+  await expect(page.getByTestId('queue-grab-all')).toHaveCount(0);
+  await page.getByTestId('queue-refresh-scan').first().click();
   await expect(page.getByText(/Commande lancée/)).toBeVisible();
   await page.getByTestId('queue-open').first().click();
   await expect(page).toHaveURL(/\/films\/\d+$/);
+});
+
+test('bibliothèque : onglet « Seuil qualité », filtres actifs en puces', async ({ page }) => {
+  await page.goto(`${LIBRARY}?genre=Drama`);
+  const chips = page.getByTestId('active-filters');
+  await expect(chips).toContainText('Drama');
+  await page.getByTestId('active-filters-clear').click();
+  await expect(chips).toBeHidden();
+  await expect(page).not.toHaveURL(/genre=/);
+  await page.getByTestId('status-cutoff').first().click();
+  await expect(page).toHaveURL(/\/films\/cutoff/);
 });

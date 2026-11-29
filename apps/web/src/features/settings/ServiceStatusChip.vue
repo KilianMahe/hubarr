@@ -1,9 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Puce d'état d'un service dans les paramètres (`svc-status` d'origine).
+// État d'un service dans les paramètres (refonte « Salle de contrôle »,
+// DESIGN.md §4 Réglages) : point de couleur et libellé (« En ligne »,
+// « Injoignable »…), comme partout ailleurs.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useDisplay } from 'vuetify';
+import StatusDot from '../../components/ds/StatusDot.vue';
+import type { StatusKind } from '../../components/ds/status';
 import type { HealthState } from './service-status';
 
 const props = defineProps<{
@@ -11,55 +14,56 @@ const props = defineProps<{
   disabled: boolean;
   probe: boolean;
   health: HealthState;
+  /** Temps de réponse (ms), affiché après « En ligne ». */
+  latency?: number | null | undefined;
 }>();
 const { t } = useI18n();
-const { xs } = useDisplay();
 
-const chip = computed((): { key: string; color: string } | null => {
-  if (!props.saved) return { key: 'admin.services.state.new', color: 'muted' };
-  if (props.disabled) return { key: 'admin.services.state.disabled', color: 'muted' };
+const state = computed((): { key: string; kind: StatusKind } | null => {
+  if (!props.saved) return { key: 'admin.services.state.new', kind: 'unmonitored' };
+  if (props.disabled) return { key: 'admin.services.state.disabled', kind: 'paused' };
   if (!props.probe) return null;
   switch (props.health) {
     case 'checking':
-      return { key: 'admin.services.state.checking', color: 'muted' };
+      return { key: 'admin.services.state.checking', kind: 'queued' };
     case 'up':
-      return { key: 'admin.services.state.up', color: 'success' };
+      return { key: 'admin.services.state.up', kind: 'downloaded' };
     case 'down':
-      return { key: 'admin.services.state.down', color: 'error' };
+      return { key: 'admin.services.state.down', kind: 'error' };
     case 'unknown':
-      return { key: 'admin.services.state.unknown', color: 'muted' };
+      return { key: 'admin.services.state.unknown', kind: 'unmonitored' };
   }
   return null;
 });
 </script>
 
 <template>
-  <!-- Très petit écran : pastille seule, libellé en infobulle et pour les lecteurs d'écran (R2). -->
-  <span
-    v-if="chip && xs"
-    class="status-dot flex-shrink-0 me-2"
-    :class="`bg-${chip.color}`"
-    role="img"
-    :aria-label="t(chip.key)"
-    :title="t(chip.key)"
+  <StatusDot
+    v-if="state"
+    :status="state.kind"
+    :label="
+      health === 'up' && probe && latency != null && !disabled && saved
+        ? `${t(state.key)} · ${t('admin.services.latency', { ms: latency })}`
+        : t(state.key)
+    "
+    class="service-state flex-shrink-0 me-2"
+    data-test="service-state"
   />
-  <v-chip
-    v-else-if="chip"
-    :color="chip.color"
-    size="small"
-    variant="tonal"
-    class="flex-shrink-0 me-2"
-    label
-  >
-    {{ t(chip.key) }}
-  </v-chip>
 </template>
 
 <style scoped>
-.status-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.service-state {
+  font-size: 0.8125rem;
+}
+/* Très petit écran : le point seul (le libellé reste lu, R2). */
+@media (max-width: 599px) {
+  .service-state :deep(.status-dot__label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 </style>

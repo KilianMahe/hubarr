@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { getInstanceBySlug, listEnabledInstances } from '../instances/instances';
+import { isHealthyStatus } from './service-health';
 import { diagnose, savedValues } from '../services/diagnose';
 import type { AccessScope } from '../users/access-scope';
 
@@ -37,26 +38,39 @@ export interface HealthRoutesOptions {
  * État de chaque service et de chaque instance Radarr/Sonarr active (menu
  * santé, tiroir, paramètres, flux temps réel `health`).
  */
+/** Latence arrondie à la milliseconde. */
+const latencyOf = (ms: number | null) => (ms === null ? null : Math.round(ms));
+
 export async function servicesHealth(
   app: FastifyInstance,
   now: () => number = Date.now,
 ): Promise<ServicesHealthResponse> {
   const monitor = app.serviceHealth;
-  const flat = await Promise.all(
+  const results = await Promise.all(
     HEALTH_FLAT_SERVICES.map(
-      async (service) => [service, await monitor.isHealthy(service)] as const,
+      async (service) => [service, await monitor.statusFor(service)] as const,
     ),
   );
+  const flat = results.map(
+    ([service, result]) => [service, isHealthyStatus(result.status)] as const,
+  );
   const services: Record<string, boolean | null> = Object.fromEntries(flat);
+  const latency: Record<string, number | null> = Object.fromEntries(
+    results.map(([service, result]) => [service, latencyOf(result.latencyMs)]),
+  );
   const instances: ServicesHealthResponse['instances'] = { radarr: [], sonarr: [] };
   for (const type of ['radarr', 'sonarr'] as const) {
     const rows = listEnabledInstances(app.db, type);
     instances[type] = await Promise.all(
-      rows.map(async (row) => ({
-        slug: row.slug,
-        name: row.name,
-        state: await monitor.isHealthy(type, row.slug),
-      })),
+      rows.map(async (row) => {
+        const result = await monitor.statusFor(type, row.slug);
+        return {
+          slug: row.slug,
+          name: row.name,
+          state: isHealthyStatus(result.status),
+          latencyMs: latencyOf(result.latencyMs),
+        };
+      }),
     );
     // État du service = ET de ses instances (rouge dès qu'une est injoignable).
     const states = instances[type].map((row) => row.state).filter((state) => state !== null);
@@ -70,6 +84,7 @@ export async function servicesHealth(
   const known = all.filter((state) => state !== null);
   return {
     services,
+    latency,
     instances,
     ok: known.filter(Boolean).length,
     total: known.length,
@@ -104,9 +119,14 @@ export function scopeHealth(
     ...instances.radarr.map((row) => row.state),
     ...instances.sonarr.map((row) => row.state),
   ].filter((state) => state !== null);
+  const latency =
+    health.latency === undefined
+      ? undefined
+      : Object.fromEntries(Object.entries(health.latency).filter(([id]) => id in services));
   return {
     ...health,
     services,
+    ...(latency === undefined ? {} : { latency }),
     instances,
     ok: known.filter(Boolean).length,
     total: known.length,

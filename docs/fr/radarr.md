@@ -10,7 +10,7 @@ Hubarr pilote une ou plusieurs instances [Radarr](https://radarr.video) (v4 ou v
 4. **Tester** vérifie la connexion ; enregistrez.
 5. Facultatif : choisissez le **profil de qualité par défaut**, proposé à chaque ajout de film.
 
-L'identifiant URL (slug) de l'instance apparaît dans les adresses : `/medias/<slug>/films`. Avec plusieurs instances, chacune a son entrée dans le menu latéral.
+L'identifiant URL (slug) de l'instance apparaît dans les adresses : `/medias/<slug>/films`. Avec plusieurs instances, chacune a sa ligne sous **Films** dans le menu latéral, avec son carré de couleur. Le menu latéral indique aussi le nombre de films de chaque instance, actualisé toutes les cinq minutes depuis le cache de la bibliothèque.
 
 ::: tip Accès réseau
 Hubarr interroge Radarr depuis son conteneur : `localhost` désigne Hubarr lui-même. Utilisez le nom du service Docker ou l'adresse de la machine hôte. Les adresses de votre réseau local sont acceptées.
@@ -18,10 +18,12 @@ Hubarr interroge Radarr depuis son conteneur : `localhost` désigne Hubarr lui-m
 
 ## Bibliothèque
 
-La page **Films** présente les statistiques de la bibliothèque, la **file d'attente** (repliable, actualisée toutes les deux secondes) et les avertissements de Radarr (aucun indexeur actif, problèmes de santé, imports bloqués). Chaque avertissement se ferme d'une croix : il reste masqué sur cet appareil tant que son texte ne change pas.
+L'en-tête de la page **Films** donne le nom de l'instance, le nombre de films, la taille de la bibliothèque et l'état de l'instance, puis, sur ordinateur, la version de Radarr, le dossier racine (**+N** s'il y en a plusieurs) et son espace libre ; avec plusieurs instances, le sélecteur à côté de **Films** (contrôle segmenté sur mobile) change d'instance sur la même page. La page présente ensuite la **file d'attente** (repliable, actualisée toutes les deux secondes) et les avertissements de Radarr (aucun indexeur actif, problèmes de santé, imports bloqués). Chaque avertissement se ferme d'une croix : il reste masqué sur cet appareil tant que son texte ne change pas.
 
-- **Recherche et filtres** : statut (suivis, téléchargés, manquants, non suivis), qualité, genre, langue, tri. Les critères sont gardés dans l'adresse de la page : un marque-page retrouve la même sélection.
-- **Vues** : grille, mur d'affiches, liste détaillée, tableau ou étagères par statut, à choisir dans le menu **Affichage** (le même sur ordinateur et sur mobile). La page s'ouvre sur la vue choisie dans votre **profil** (par défaut, grille sur ordinateur et liste détaillée sur mobile) ; une vue choisie dans le menu ne vaut que pour la visite en cours.
+- **Onglets de statut** (tous, suivis, téléchargés, manquants, non suivis), avec les compteurs que fournit Radarr ; celui des manquants est orange. **Cutoff qualité** et **Collections** ferment la rangée et ouvrent ces pages de l'instance. Sur mobile, ce sont des puces qui défilent.
+- **Recherche et filtres** : qualité, genre, langue et tri sont dans un panneau ouvert par **Filtres** (sa pastille compte les filtres actifs ; il s'ouvre de lui-même quand un filtre est actif). Chaque filtre actif s'affiche en puce sous la barre d'outils (**Qualité : Bluray-1080p**…), retirée par sa croix ; **Tout effacer** les retire ensemble. Les critères sont gardés dans l'adresse de la page : un marque-page retrouve la même sélection.
+- **Vues** : grille, mur d'affiches, liste détaillée, tableau ou étagères par statut, à choisir avec les boutons à icône à côté des filtres sur ordinateur, ou le menu **Affichage** sur mobile. La page s'ouvre sur la vue choisie dans votre **profil** (par défaut, grille sur ordinateur et liste détaillée sur mobile) ; une vue choisie dans le menu ne vaut que pour la visite en cours.
+- **Affiches** : le titre, puis un point avec le statut et l'année sous chaque affiche ; sur mobile, seulement le point et le titre. La qualité figure dans l'info-bulle.
 - **Marque-page** d'une affiche : suivre ou ne plus suivre le film sans ouvrir sa fiche.
 - **Ajouter** : recherche d'un film par titre. Chaque résultat propose **Voir** (sa fiche TMDB, ou sa fiche Hubarr si le film est déjà dans Radarr) et **Ajouter**, qui ouvre le formulaire : le film en tête, puis ses réglages en deux groupes, **Bibliothèque** (dossier racine, profil de qualité) et **Suivi** (recherche automatique). Le compte rendu de l'ajout reste affiché, avec **Voir** pour ouvrir la fiche du film. **Retour** revient aux résultats en conservant la recherche ; la croix ferme la fenêtre. Après l'ajout, Hubarr suit la recherche de Radarr pendant une minute. Avant toute saisie, la fenêtre propose les films tendance de la semaine (si TMDB est configuré) : un clic lance la recherche du titre et ouvre son formulaire. Le bouton **Ajouter** d'une fiche TMDB ouverte par **Voir** mène aussi au formulaire.
 - **Mode sélection** : modifier (suivi, profil, disponibilité, dossier racine), étiqueter, renommer les fichiers ou supprimer plusieurs films à la fois. Sur ordinateur, Maj+clic sélectionne une plage.
@@ -30,15 +32,27 @@ La page **Films** présente les statistiques de la bibliothèque, la **file d'at
 
 ### File d'attente
 
-La file a son onglet, **File d'attente** (`/medias/<slug>/films/file-attente`) ; elle reste aussi en tête de la bibliothèque, repliée. Dans l'onglet, le titre d'un film ouvre sa fiche, et chaque ligne propose **Actualiser** et **Scanner** pour son film.
+La file a son onglet, **File d'attente** (`/medias/<slug>/films/file-attente`) ; elle reste aussi en tête de la bibliothèque, repliée. Dans l'onglet, le titre d'un film ouvre sa fiche, et **Actualiser la liste** demande à Radarr de relire ses clients de téléchargement, puis relit la file.
 
-Chaque téléchargement montre sa progression, son état (en cours, en attente d'import, import bloqué…) et les messages de Radarr. Vous pouvez **forcer l'import** d'un téléchargement bloqué, **forcer le téléchargement** d'un élément retardé ou le **supprimer** (en le retirant aussi du client de téléchargement, ou en l'ajoutant à la liste de blocage). Quand un film quitte la file, la bibliothèque est mise à jour.
+Chaque téléchargement montre sa progression, son état (en cours, en attente d'import, import bloqué…) et les messages de Radarr. Chaque ligne propose :
 
-Un import bloqué, un avertissement ou une erreur a aussi un bouton **Gérer l'import** (icône de clé) : il ouvre la même fenêtre que le tableau de bord, pour corriger le film, la qualité et les langues de chaque fichier avant un import manuel, ou retirer le téléchargement (voir [Imports bloqués](./tableau-de-bord#imports-bloques)).
+- **Actualiser & scanner** : Radarr relit les informations du film et analyse ses fichiers sur le disque ;
+- **Gérer l'import** (icône de clé, en orange sur un import bloqué, un avertissement ou une erreur) : la même fenêtre que le tableau de bord, pour corriger le film, la qualité et les langues de chaque fichier avant un import manuel, ou retirer le téléchargement (voir [Imports bloqués](./tableau-de-bord#imports-bloques)) ;
+- **forcer le téléchargement** d'un élément retardé, et le **supprimer** (en le retirant aussi du client de téléchargement, ou en l'ajoutant à la liste de blocage).
+
+Aucune action ne porte sur toute la file : chaque téléchargement se traite sur sa ligne. Quand un film quitte la file, la bibliothèque est mise à jour.
 
 ## Fiche d'un film
 
-Un clic sur un film ouvre sa **page**. Sur ordinateur, une colonne à gauche reste visible pendant le défilement : affiche, état (téléchargé, manquant, pas encore disponible, avec le suivi, la qualité et la taille), actions et chiffres clés (notes, qualité, taille). À droite : titre, durée, genres et liens, puis des cartes (synopsis, fichier, détails, historique, distribution, suggestions) ; la suppression est repliée en bas. Sur mobile, l'affiche et le titre partagent la première ligne, suivis de l'état, des actions et des chiffres. Son adresse, `/medias/<slug>/films/<id>`, peut être partagée ou mise en favori ; les anciennes adresses en `?open=<id>` y mènent toujours. Les sections longues (releases, modification, fichiers, historique complet) s'ouvrent en panneau, par le bas sur mobile.
+Un clic sur un film ouvre sa **page**. Un bandeau légèrement teinté réunit le retour, le fil d'Ariane (**Films / ● instance / titre**, sur ordinateur), l'affiche, la pastille d'état (téléchargé, manquant, pas encore disponible, avec le suivi, la qualité et la taille), le titre, la durée, les genres, les liens et les chiffres clés (date de sortie, notes, qualité, taille) en police mono : **Sortie** donne la sortie au cinéma, à défaut la première sortie numérique ou physique ; un film pas encore sorti affiche **Sortie annoncée** avec la prochaine date annoncée et son type (cinéma, numérique, physique), puis les actions sur ordinateur : **Rechercher**, **Recherche interactive**, **Suivre**, et l'actualisation en icône. Des onglets suivent, gardés dans l'adresse (`?onglet=historique`…) et défilants sur mobile :
+
+- **Aperçu** : synopsis et sous-titres, le fichier (ou, sans fichier, pourquoi et ce que Radarr fera), les derniers évènements de l'historique, la distribution en puces avatar (photo ou initiales, personnage ; **Tout voir** au-delà de 12) et les suggestions ;
+- **Fichiers** : informations techniques, extras, renommage et gestion des fichiers ;
+- **Historique** : tous les évènements en frise (un point coloré selon le type d'évènement, l'ancienneté, puis la qualité, l'indexeur et le client de téléchargement en police mono, et la release), et la liste de blocage du film ;
+- **Distribution** : distribution et équipe ;
+- **Réglages** : le formulaire de modification, les titres alternatifs et la suppression.
+
+Sur mobile, l'affiche et le titre partagent le bandeau, et une barre fixe en bas remplace la barre du bas : **Rechercher**, puis la recherche interactive et le suivi en boutons carrés, l'actualisation et la modification (onglet **Réglages**) dans son menu **⋮**. Son adresse, `/medias/<slug>/films/<id>`, peut être partagée ou mise en favori ; les anciennes adresses en `?open=<id>` y mènent toujours. Les releases s'ouvrent en panneau, par le bas sur mobile.
 
 - **Rechercher** : Radarr interroge ses indexeurs ; si rien n'est retenu, Hubarr interroge directement les indexeurs et télécharge la meilleure release acceptée par le profil.
 - **Recherche interactive** : toutes les releases trouvées (jusqu'à 90 secondes), les plus pertinentes d'abord (acceptées, puis le classement de Radarr lui-même : qualité, score des formats personnalisés, protocole, priorité de l'indexeur, seeders), triables par colonne (un troisième clic sur un en-tête revient à la pertinence), avec le détail du score des formats personnalisés et la raison d'un refus ; téléchargez celle de votre choix.
@@ -51,7 +65,7 @@ Un clic sur un film ouvre sa **page**. Sur ordinateur, une colonne à gauche res
 
 ## Pages de l'instance
 
-Sur ordinateur, les onglets en haut de chaque page mènent aux autres pages. Sur mobile, la barre du bas donne accès à **Films**, **Manquants**, **File d'attente** et **Serveur** ; ce dernier onglet regroupe l'historique, les autres pages et les commandes de l'instance (tout actualiser, synchronisation RSS, rechercher tous les manquants). Le bouton central **+** ajoute un film depuis n'importe quelle page de l'instance.
+Sur ordinateur, les onglets en haut de chaque page mènent aux autres pages. Sur mobile, les onglets sous le titre donnent accès à **Films**, **Manquants**, **File d'attente** et **Serveur** ; ce dernier onglet regroupe l'historique, les autres pages et les commandes de l'instance (tout actualiser, synchronisation RSS, rechercher tous les manquants). Le bouton flottant **+** ajoute un film depuis n'importe quelle page de l'instance.
 
 | Page        | Contenu                                                                               |
 | ----------- | ------------------------------------------------------------------------------------- |
@@ -62,7 +76,7 @@ Sur ordinateur, les onglets en haut de chaque page mènent aux autres pages. Sur
 | Collections | Collections TMDb, suivi, films absents à ajouter                                      |
 | Système     | Version, santé, espace disque, clients de téléchargement, indexeurs, journaux récents |
 
-L'historique et la liste de blocage montrent d'abord les plus récents ; un clic sur un en-tête (date, film, et pour la liste de blocage source et indexeur) trie la colonne, un second l'inverse, et le champ de recherche filtre par titre de film. Le cutoff se filtre par titre et par profil de qualité, les collections par titre et par état (suivies, non suivies, avec des films manquants). Ces critères restent dans l'adresse de la page.
+L'historique et la liste de blocage montrent d'abord les plus récents ; un clic sur un en-tête (date, film, et pour la liste de blocage source et indexeur) trie la colonne, un second l'inverse, et le champ de recherche filtre par titre de film. Les manquants se filtrent par titre, profil de qualité et état (sortis, en salles, annoncés), et se trient par date de sortie, date d'ajout, titre ou année (sortie la plus récente d'abord par défaut) ; **Rechercher tous les manquants** porte toujours sur tous les films manquants de l'instance. Le cutoff se filtre par titre et par profil de qualité, les collections par titre et par état (suivies, non suivies, avec des films manquants). Ces critères restent dans l'adresse de la page.
 
 ## En cas de problème
 

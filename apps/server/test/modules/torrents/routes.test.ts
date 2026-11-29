@@ -329,6 +329,25 @@ describe('qBittorrent', () => {
     expect((await current.browser.get(`/api/qbittorrent/torrent/${H2}`)).statusCode).toBe(404);
   });
 
+  it('dossiers proposés à l’ajout : dossier par défaut, dossier des catégories', async () => {
+    const current = await open();
+    qbitBasics(current.upstream.qbittorrent);
+    current.upstream.qbittorrent.on('GET /api/v2/app/preferences', {
+      body: { save_path: '/downloads' },
+    });
+    current.upstream.qbittorrent.on('GET /api/v2/torrents/categories', {
+      body: {
+        movies: { name: 'movies', savePath: '/downloads/movies' },
+        tv: { name: 'tv', savePath: '' },
+      },
+    });
+    const defaults = (await current.browser.get('/api/qbittorrent/add-defaults')).json<unknown>();
+    expect(defaults).toEqual({
+      savePath: '/downloads',
+      categoryPaths: { movies: '/downloads/movies' },
+    });
+  });
+
   it('VPN : Gluetun et synchronisation du port ; sans Gluetun, carte vide', async () => {
     let current = await open();
     qbitBasics(current.upstream.qbittorrent);
@@ -397,6 +416,7 @@ describe('qBittorrent', () => {
     qbitBasics(current.upstream.qbittorrent);
     expect((await current.browser.get('/api/qbittorrent/poll-summary')).json()).toEqual({
       active: 1,
+      dlSpeed: 10,
       items: [{ hash: H, state: 'downloading', name: 'Dune.2021.1080p', size: 0 }],
     });
   });
@@ -452,6 +472,13 @@ describe('Transmission', () => {
       return { body: { result: 'success', arguments: {} } };
     });
   }
+
+  it('dossier proposé à l’ajout : download-dir de la session', async () => {
+    const current = await open();
+    setup(current.upstream.transmission);
+    const defaults = (await current.browser.get('/api/transmission/add-defaults')).json<unknown>();
+    expect(defaults).toEqual({ savePath: '/dl', categoryPaths: {} });
+  });
 
   it('jeton de session (409 → rejeu), Basic, liste et labels', async () => {
     const current = await open();
@@ -532,6 +559,19 @@ describe('Deluge', () => {
     deluge.on('POST /json#label.get_labels', { body: { result: ['movies', 'tv'], error: null } });
     return () => logins;
   }
+
+  it('dossier proposé à l’ajout : download_location du démon', async () => {
+    const current = await open();
+    setup(current.upstream.deluge);
+    current.upstream.deluge.on('POST /json#core.get_config_value', {
+      body: { result: '/data/torrents', error: null },
+    });
+    const defaults = (await current.browser.get('/api/deluge/add-defaults')).json<unknown>();
+    expect(defaults).toEqual({ savePath: '/data/torrents', categoryPaths: {} });
+    expect(
+      current.upstream.deluge.callsTo('POST /json#core.get_config_value')[0]?.body,
+    ).toMatchObject({ params: ['download_location'] });
+  });
 
   it('connexion, démon relié (web.connect), labels', async () => {
     const current = await open();

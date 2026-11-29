@@ -18,7 +18,7 @@ Derrière un proxy qui authentifie à la place de qBittorrent (ou avec l'option 
 - **Badge de catégorie** : une catégorie Radarr (`movies`, `films`, `radarr`) ou Sonarr (`tv`, `series`, `sonarr`…) est cliquable et ouvre la fiche du film ou de la série correspondante dans Hubarr, toutes instances confondues.
 - **Sélection** : cases à cocher (Maj+clic pour une plage), puis reprendre, mettre en pause, vérifier, changer de catégorie ou supprimer (avec ou sans les fichiers).
 - **Fiche d'un torrent** : propriétés, fichiers (priorité modifiable), trackers et pairs ; pause ou reprise, vérification, réannonce, suppression. Le panneau **Plus d'actions** donne le démarrage forcé, le téléchargement séquentiel, les premières et dernières pièces d'abord, le renommage, la catégorie et les limites de vitesse du torrent.
-- **Ajouter** : liens magnet ou URL `.torrent` (un par ligne), fichiers `.torrent` par glisser-déposer, catégorie, dossier de destination, démarrage immédiat ou en pause. Les adresses des métadonnées cloud sont refusées.
+- **Ajouter** : liens magnet ou URL `.torrent` (un par ligne), fichiers `.torrent` par glisser-déposer, catégorie, dossier de destination (proposé comme dans qBittorrent : son dossier par défaut, ou celui de la catégorie choisie), démarrage immédiat ou en pause. Les adresses des métadonnées cloud sont refusées.
 - **Limites de vitesse** : limites globales en Mo/s (vide = illimité) et bascule des limites alternatives.
 
 ## En cas de problème

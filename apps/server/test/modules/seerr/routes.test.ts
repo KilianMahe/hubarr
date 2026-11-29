@@ -314,6 +314,32 @@ describe('réglages', () => {
     expect((await b.get('/api/jellyseerr/service/radarr')).json()).toMatchObject({
       profiles: [{ id: 4 }],
     });
+    // Destinations : chaque serveur, ses profils et dossiers, sans secret.
+    const servers: unknown = (await b.get('/api/jellyseerr/service/radarr/servers')).json();
+    expect(servers).toEqual({
+      servers: [
+        {
+          id: 0,
+          name: 'Radarr 0',
+          is4k: false,
+          isDefault: false,
+          activeProfileId: null,
+          activeDirectory: null,
+          profiles: [],
+          rootFolders: [],
+        },
+        {
+          id: 1,
+          name: 'Radarr',
+          is4k: false,
+          isDefault: true,
+          activeProfileId: null,
+          activeDirectory: null,
+          profiles: [{ id: 4, name: 'HD' }],
+          rootFolders: [],
+        },
+      ],
+    });
   });
 
   it('tâches : planification requise ; règles : création ou modification selon l’id', async () => {

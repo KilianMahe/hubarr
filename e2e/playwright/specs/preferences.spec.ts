@@ -14,12 +14,15 @@ test.beforeEach(async ({ request }) => {
 
 async function choose(page: Page, field: string, option: RegExp | string): Promise<void> {
   await page.getByTestId(field).click();
-  await page
+  const listbox = page.locator('.v-overlay--active [role="listbox"]');
+  await listbox
     .getByRole(
       'option',
       typeof option === 'string' ? { name: option, exact: true } : { name: option },
     )
     .click();
+  // Menu refermé avant le champ suivant (sinon deux listes ouvertes à la fois).
+  await expect(listbox).toHaveCount(0);
 }
 
 async function savePreferences(page: Page): Promise<void> {

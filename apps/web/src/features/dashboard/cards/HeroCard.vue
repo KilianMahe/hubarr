@@ -1,33 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Bandeau (`_hero.html.twig`) : salutation et horloge affichées aussitôt, puis
-// mise en avant (film de la bibliothèque avec fanart, sinon tendance TMDB) et
-// statistiques (films, séries, sorties à 7 jours) chargées à part, en tuiles
-// sous le bandeau.
-import { dayInZone, hourInZone } from '@hubarr/shared';
-import { msCalendarToday, msMovie, msStarFill, msTv } from '../../../components/symbols';
+// Section « Mise en avant » de l'accueil (ancien bandeau `_hero.html.twig`,
+// refonte §4 : la salutation et l'horloge sont passées dans l'en-tête de la
+// page, les sorties à 7 jours dans les indicateurs) : titre mis en avant (film
+// de la bibliothèque avec fanart, sinon tendance TMDB) et compteurs de la
+// bibliothèque (films, séries). Section déplaçable et masquable.
+import { msMovie, msStarFill, msTv } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
-import { useFormat } from '../../../app/format';
 import StatTile from '../../../components/ds/StatTile.vue';
 import { openQuickLook } from '../../../app/overlays';
-import { useSessionStore } from '../../../app/stores/session';
-import { dashboardApi, greetingKey, weekdayKey } from '../dashboard-api';
+import { dashboardApi } from '../dashboard-api';
 
 const { t } = useI18n();
-const format = useFormat();
-const session = useSessionStore();
-const now = ref(new Date());
-const clock = setInterval(() => (now.value = new Date()), 30_000);
-onBeforeUnmount(() => {
-  clearInterval(clock);
-});
-
-const tz = computed(() => session.preferences.display_timezone);
-const greeting = computed(() => t(greetingKey(hourInZone(now.value, tz.value) ?? 12)));
-const weekday = computed(() => t(weekdayKey(dayInZone(now.value, tz.value) ?? '2026-01-05')));
 // Mise en avant tirée au hasard par le serveur : relue à chaque visite du
 // tableau de bord, mais plus au retour sur l'onglet ni toutes les 45 s, ce qui
 // changeait l'image de fond (et la redécodait) sous les yeux (P5d.1, V22).
@@ -48,17 +35,12 @@ const stats = computed(() => [
     value: hero.data.value?.stats.series,
     key: 'dashboard.hero.stats.series',
   },
-  {
-    icon: msCalendarToday,
-    value: hero.data.value?.upcomingCount,
-    key: 'dashboard.hero.stats.upcoming_7d',
-  },
 ]);
 </script>
 
 <template>
-  <div class="mb-6" data-test="dashboard-hero">
-    <v-card rounded="xl" class="hero" :class="{ 'hero--compact': mdAndUp }">
+  <div v-if="spot || hero.data.value" data-test="dashboard-hero">
+    <v-card v-if="spot" class="hero" :class="{ 'hero--compact': mdAndUp }">
       <v-img
         :src="spot?.url ?? ''"
         cover
@@ -68,14 +50,6 @@ const stats = computed(() => [
         class="text-white"
       >
         <div class="hero-body d-flex flex-column h-100">
-          <div>
-            <div class="text-label-large">
-              {{ weekday }} · {{ format.date(now) }} · {{ format.time(now) }}
-            </div>
-            <h1 :class="mdAndUp ? 'text-headline-small' : 'text-headline-medium'">
-              {{ greeting }}, {{ session.user?.displayName }}
-            </h1>
-          </div>
           <div v-if="spot" class="hero-spot">
             <div class="hero-spot__title">
               <v-chip size="small" variant="flat" color="primary">{{
@@ -123,7 +97,7 @@ const stats = computed(() => [
       </v-img>
     </v-card>
     <!-- Statistiques sous le bandeau (maquette P0, P5b.1 D1) -->
-    <div class="hero-stats mt-3">
+    <div class="hero-stats" :class="{ 'mt-3': spot }">
       <StatTile
         v-for="s in stats"
         :key="s.key"
@@ -139,7 +113,7 @@ const stats = computed(() => [
 <style scoped>
 .hero-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .hero-body {

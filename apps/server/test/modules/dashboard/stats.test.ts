@@ -18,23 +18,38 @@ describe('octets par jour', () => {
   it('30 jours jusqu’à aujourd’hui, jour de fin dans le fuseau, hors période ignoré', () => {
     const days = bytesPerDay(
       [
-        { completedAt: sec('2026-11-22T10:00:00Z'), bytes: 5 },
-        { completedAt: sec('2026-11-22T11:00:00Z'), bytes: 7 },
+        { client: 'qbittorrent', completedAt: sec('2026-11-22T10:00:00Z'), bytes: 5 },
+        { client: 'sabnzbd', completedAt: sec('2026-11-22T11:00:00Z'), bytes: 7 },
+        { client: 'qbittorrent', completedAt: sec('2026-11-22T12:00:00Z'), bytes: 1 },
         // 23 h 30 UTC le 20 = 00 h 30 le 21 à Paris.
-        { completedAt: sec('2026-11-20T23:30:00Z'), bytes: 3 },
-        { completedAt: sec('2026-10-01T12:00:00Z'), bytes: 100 },
-        { completedAt: null, bytes: 100 },
-        { completedAt: sec('2026-11-22T10:00:00Z'), bytes: 0 },
+        { client: 'qbittorrent', completedAt: sec('2026-11-20T23:30:00Z'), bytes: 3 },
+        { client: 'qbittorrent', completedAt: sec('2026-10-01T12:00:00Z'), bytes: 100 },
+        { client: 'qbittorrent', completedAt: null, bytes: 100 },
+        { client: 'qbittorrent', completedAt: sec('2026-11-22T10:00:00Z'), bytes: 0 },
       ],
       '2026-11-22',
       'Europe/Paris',
     );
     expect(days).toHaveLength(30);
     expect(days[0]?.day).toBe('2026-10-24');
-    expect(days.at(-1)).toEqual({ day: '2026-11-22', bytes: 12 });
-    expect(days.find((d) => d.day === '2026-11-21')?.bytes).toBe(3);
-    expect(days.find((d) => d.day === '2026-11-20')?.bytes).toBe(0);
-    expect(days.reduce((sum, d) => sum + d.bytes, 0)).toBe(15);
+    // Détail par client, du plus gros au plus petit.
+    expect(days.at(-1)).toEqual({
+      day: '2026-11-22',
+      bytes: 13,
+      count: 3,
+      clients: [
+        { id: 'sabnzbd', bytes: 7, count: 1 },
+        { id: 'qbittorrent', bytes: 6, count: 2 },
+      ],
+    });
+    expect(days.find((d) => d.day === '2026-11-21')).toMatchObject({ bytes: 3, count: 1 });
+    expect(days.find((d) => d.day === '2026-11-20')).toEqual({
+      day: '2026-11-20',
+      bytes: 0,
+      count: 0,
+      clients: [],
+    });
+    expect(days.reduce((sum, d) => sum + d.bytes, 0)).toBe(16);
   });
 });
 
@@ -204,8 +219,21 @@ describe('routes', () => {
     ).json<DashboardDownloads>();
     expect(body.available).toBe(true);
     expect(body.days).toHaveLength(30);
-    expect(body.days.at(-1)).toEqual({ day: '2026-11-22', bytes: 5 * GIB });
-    expect(body.days.at(-2)).toEqual({ day: '2026-11-21', bytes: 2 * GIB });
+    expect(body.days.at(-1)).toEqual({
+      day: '2026-11-22',
+      bytes: 5 * GIB,
+      count: 2,
+      clients: [
+        { id: 'qbittorrent', bytes: 4 * GIB, count: 1 },
+        { id: 'sabnzbd', bytes: GIB, count: 1 },
+      ],
+    });
+    expect(body.days.at(-2)).toEqual({
+      day: '2026-11-21',
+      bytes: 2 * GIB,
+      count: 1,
+      clients: [{ id: 'sabnzbd', bytes: 2 * GIB, count: 1 }],
+    });
     expect(body.total).toBe(7 * GIB);
     expect(body.average).toBe(Math.round((7 * GIB) / 30));
     expect(body.clients).toEqual([

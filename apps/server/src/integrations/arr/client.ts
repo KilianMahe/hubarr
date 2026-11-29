@@ -45,7 +45,6 @@ export type ArrCommonPaths = Pick<
   | '/api/v3/queue/status'
   | '/api/v3/queue/bulk'
   | '/api/v3/queue/grab/{id}'
-  | '/api/v3/queue/grab/bulk'
   | '/api/v3/blocklist/{id}'
   | '/api/v3/blocklist/bulk'
   | '/api/v3/history/failed/{id}'
@@ -214,13 +213,6 @@ export class ArrClient<P> {
   async grabQueueItem(id: number): Promise<unknown> {
     return this.common.post('/api/v3/queue/grab/{id}', {
       params: { id },
-      timeoutMs: ARR_ACTION_TIMEOUT_MS,
-    });
-  }
-
-  async bulkGrabQueue(ids: readonly number[]): Promise<unknown> {
-    return this.common.post('/api/v3/queue/grab/bulk', {
-      body: { ids: [...ids] },
       timeoutMs: ARR_ACTION_TIMEOUT_MS,
     });
   }

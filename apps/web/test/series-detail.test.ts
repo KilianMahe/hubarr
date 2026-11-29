@@ -8,6 +8,7 @@ import type { Episode, EpisodeFile, SeriesDetail, SeriesRelease } from '@hubarr/
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import {
+  episodeInfoRows,
   episodeStatus,
   fileRowsOf,
   historyEventLabel,
@@ -203,6 +204,44 @@ describe('logique de la fiche', () => {
     expect(historyEventLabel(t, 'weird')).toBe('weird');
   });
 
+  it('informations d’un épisode : chemin complet, médias, formats signés', () => {
+    const rows = episodeInfoRows(
+      file(10, {
+        path: '/tv/Severance/Season 01/E10.mkv',
+        qualityVersion: 2,
+        customFormats: ['FR'],
+        customFormatScore: -20,
+        dateAdded: '2024-01-02T10:00:00Z',
+        mediaInfo: {
+          videoCodec: 'x265',
+          videoBitDepth: 10,
+          videoDynamicRange: 'HDR',
+          videoFps: 23.976,
+          resolution: '1920x1080',
+          runTime: '52:10',
+          scanType: null,
+          audioCodec: 'EAC3',
+          audioChannels: 5.1,
+          audioLanguages: 'French / English',
+          subtitles: 'French',
+        },
+      }),
+    );
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    expect(rows[0]).toEqual({ key: 'path', text: '/tv/Severance/Season 01/E10.mkv' });
+    expect(byKey.get('quality')?.chips).toEqual(['WEBDL-1080p v2']);
+    expect(byKey.get('video')?.text).toBe('x265 · 1920x1080 · 24fps · 10bit · HDR');
+    expect(byKey.get('audio')?.text).toBe('EAC3 · 5.1ch');
+    expect(byKey.get('languages')?.chips).toEqual(['French']);
+    expect(byKey.get('formats')).toEqual({ key: 'formats', chips: ['FR'], score: -20 });
+    expect(byKey.get('size')?.bytes).toBe(1_073_741_824);
+    expect(byKey.get('added')?.text).toBe('2024-01-02T10:00:00Z');
+    // Sans chemin absolu : le chemin relatif ; sans infos média : pas de ligne vidéo.
+    const minimal = episodeInfoRows(file(11, { customFormatScore: 0, languages: [] }));
+    expect(minimal.map((row) => row.key)).toEqual(['path', 'quality', 'size', 'group']);
+    expect(minimal[0]?.text).toBe('Season 01/E11.mkv');
+  });
+
   it('gestionnaire : métadonnées et réattribution distinguées ; saison sans épisode refusée', () => {
     const episodes = [episode(1, { hasFile: true, episodeFileId: 10 }), episode(2)];
     const [original] = fileRowsOf([file(10)], episodes);
@@ -275,6 +314,32 @@ describe('Fiche série', () => {
     expect(dialog?.textContent).toContain(t('media.series.detail.season_tpl', { n: 1 }));
   });
 
+  it('onglets : Saisons, Fichiers, Historique, Réglages ; sans TMDB, pas de Distribution', async () => {
+    const { router } = await mountSeries(
+      '/medias/sonarr/series/2',
+      detailRoutes({ 'GET /api/medias/sonarr/series/2/history': () => ({ body: [] }) }),
+    );
+    expect(
+      [...document.querySelectorAll('[data-test^="detail-tab-"]')].map((tab) =>
+        tab.getAttribute('data-test'),
+      ),
+    ).toEqual([
+      'detail-tab-saisons',
+      'detail-tab-fichiers',
+      'detail-tab-historique',
+      'detail-tab-reglages',
+    ]);
+    clickIn('[data-test="detail-tab-fichiers"]');
+    await settle();
+    expect(router.currentRoute.value.query).toEqual({ onglet: 'fichiers' });
+    expect(document.querySelector('[data-test="series-files-tab"]')).not.toBeNull();
+    clickIn('[data-test="detail-tab-historique"]');
+    await settle();
+    expect(document.querySelector('[data-test="series-history"]')?.textContent).toContain(
+      t('media.series.detail.no_history'),
+    );
+  });
+
   it('un épisode dans la file de Sonarr est « en téléchargement », pas manquant', async () => {
     let queue: unknown[] = [
       { seriesId: 2, episodeId: 3, size: 100, sizeleft: 58 },
@@ -321,18 +386,20 @@ describe('Fiche série', () => {
     expect(status()?.textContent.trim()).toBe(t('media.series_detail.episode.status_missing'));
   });
 
-  it('mobile : recherche et actualisation dans la page, le reste dans le speed-dial', async () => {
+  it('mobile : barre d’actions fixe (recherche, suivi), le reste dans « Plus »', async () => {
     const happy = (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM;
     const width = window.innerWidth;
     happy.setViewport({ width: 412, height: 900 });
     try {
       await mountSeries('/medias/sonarr/series/2', detailRoutes());
-      const detail = document.querySelector('[data-test="series-detail"]');
-      for (const id of ['series-monitor', 'series-search-missing', 'series-refresh'])
-        expect(detail?.querySelector(`[data-test="${id}"]`), id).not.toBeNull();
-      expect(detail?.querySelector('[data-test="series-edit-open"]')).toBeNull();
-      clickIn('[data-test="series-speed-dial"]');
+      const bar = document.querySelector('[data-test="action-bar"]');
+      for (const id of ['series-monitor', 'series-search-missing'])
+        expect(bar?.querySelector(`[data-test="${id}"]`), id).not.toBeNull();
+      expect(document.querySelector('[data-test="series-edit-open"]')).toBeNull();
+      clickIn('[data-test="action-bar-more"]');
       await settle();
+      for (const id of ['series-refresh', 'series-rename-open', 'series-files-open'])
+        expect(document.querySelector(`[data-test="${id}"]`), id).not.toBeNull();
       expect(document.querySelector('[data-test="series-edit-open"]')).not.toBeNull();
       expect(document.querySelectorAll('[data-test="series-search-missing"]')).toHaveLength(1);
     } finally {
@@ -345,6 +412,38 @@ describe('Fiche série', () => {
     expect(router.currentRoute.value.name).toBe('sonarr-series');
     expect(document.querySelector('[data-test="series-title"]')?.textContent).toContain(
       'Severance',
+    );
+  });
+
+  it('un clic sur un épisode ouvre ses informations, avec le chemin du fichier', async () => {
+    await mountSeries(
+      '/medias/sonarr/series/2',
+      detailRoutes({
+        'GET /api/medias/sonarr/series/2/episodes': () => ({
+          body: [
+            episode(1, {
+              seasonNumber: 2,
+              hasFile: true,
+              episodeFileId: 10,
+              overview: 'Mark découvre la vérité.',
+            }),
+          ],
+        }),
+        'GET /api/medias/sonarr/series/2/files': () => ({
+          body: [file(10, { path: '/tv/Severance/Season 02/S02E01.mkv' })],
+        }),
+      }),
+    );
+    expect(document.querySelector('[data-test="episode-info"]')).toBeNull();
+    clickIn('[data-test="episode-open"]');
+    await settle();
+    const info = document.querySelector('[data-test="episode-info"]');
+    expect(info?.textContent).toContain('Mark découvre la vérité.');
+    expect(document.querySelector('[data-test="episode-info-path"]')?.textContent).toContain(
+      '/tv/Severance/Season 02/S02E01.mkv',
+    );
+    expect(document.querySelector('[data-test="episode-info-quality"]')?.textContent).toContain(
+      'WEBDL-1080p',
     );
   });
 
@@ -472,7 +571,7 @@ describe('Fiche série', () => {
         }),
       }),
     );
-    clickIn('[data-test="series-edit-open"]');
+    clickIn('[data-test="detail-tab-reglages"]');
     await settle();
     clickIn('[data-test="series-edit-save"]');
     await settle();
@@ -497,6 +596,9 @@ describe('Fiche série', () => {
         'POST /api/medias/sonarr/series/2/delete': () => ({ body: { ok: true } }),
       }),
     );
+    // Suppression dans l'onglet Réglages (plan des écarts C1).
+    clickIn('[data-test="detail-tab-reglages"]');
+    await settle();
     clickIn('[data-test="series-delete"]');
     await settle();
     clickIn('[data-test="bulk-delete-files"] input');
@@ -552,7 +654,6 @@ describe('Fiche série en lecture seule (droit de lecture sur l’instance)', ()
       'episode-interactive',
     ])
       expect(hiddenByWrite($(id)), id).toBe(true);
-    expect(hiddenByWrite($('series-delete')?.closest('.detail-more'))).toBe(true);
     // Suivi de la saison et de l'épisode : visible, non modifiable.
     expect($('season-monitor')?.hasAttribute('disabled')).toBe(true);
     expect($('episode-monitor')?.hasAttribute('disabled')).toBe(true);
@@ -562,5 +663,10 @@ describe('Fiche série en lecture seule (droit de lecture sur l’instance)', ()
     expect(hiddenByWrite($('season-history'))).toBe(false);
     for (const id of ['season-interactive', 'season-files', 'season-rename'])
       expect(hiddenByWrite($(id)), id).toBe(true);
+    // Onglet Réglages : édition et suppression masquées.
+    clickIn('[data-test="detail-tab-reglages"]');
+    await settle();
+    expect(hiddenByWrite($('series-settings'))).toBe(true);
+    expect(hiddenByWrite($('series-delete')?.closest('.detail-more'))).toBe(true);
   });
 });

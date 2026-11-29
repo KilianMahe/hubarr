@@ -1,74 +1,128 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Mise en page d'une fiche (film, série ; maquette B du lot 6) : bandeau
-// (image de fond, bouton retour), puis deux
-// colonnes sur grand écran. À gauche, une colonne fixe au défilement :
-// affiche, puis `aside` (état, actions, chiffres clés). À droite : titre (h1,
-// seul titre de l'écran), `meta` (métadonnées, genres, liens), puis le
-// contenu. Sur mobile, l'affiche réduite et le titre se partagent la première
-// ligne, `aside` suit, puis le contenu.
-import { msArrowBack } from '../symbols';
+// Mise en page d'une fiche (film, série ; design/refonte/DESIGN.md §4) :
+// bandeau légèrement teinté (`tone` : film ou série, image de fond très
+// estompée) avec retour et fil d'Ariane « Films / ● Instance / Titre » (grand
+// écran), affiche, puis `status` (pastilles d'état), le titre (h1, seul titre
+// de l'écran), `meta` (année, durée, genres, notes) et `actions` (rangée de
+// boutons, grand écran : sur mobile, la barre d'actions fixe les porte).
+// `tabs` (onglets de la fiche, plan des écarts C1) suit le bandeau, sur toute
+// la largeur ; le contenu vient ensuite.
+import { instanceColor } from '@hubarr/shared';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
+import { useSessionStore } from '../../app/stores/session';
+import { useHubarrTheme } from '../../app/theme/controller';
+import { msArrowBack } from '../symbols';
+import ServiceDot from './ServiceDot.vue';
 
-defineProps<{
+const props = defineProps<{
   title: string;
   fanart?: string | null;
   poster?: string | null;
   titleTest?: string;
   backTest?: string;
+  /** Teinte du bandeau : film ou série. */
+  tone?: 'movie' | 'series';
+  /** Instance de la fiche (fil d'Ariane). */
+  service?: 'radarr' | 'sonarr';
+  slug?: string;
 }>();
 const emit = defineEmits<{ back: [] }>();
 const { t } = useI18n();
+const { smAndDown } = useDisplay();
+const session = useSessionStore();
+const theme = useHubarrTheme();
+
+const crumb = computed(() => {
+  if (!props.service || !props.slug) return null;
+  const rows = session.services.instances[props.service].filter((row) => row.enabled);
+  const index = rows.findIndex((row) => row.slug === props.slug);
+  return {
+    family: t(props.service === 'radarr' ? 'sidebar.nav.films' : 'sidebar.nav.series'),
+    name: rows[index]?.name ?? props.slug,
+    color: instanceColor(props.service, Math.max(index, 0), theme.dark.value, rows[index]?.color),
+    to: { name: props.service, params: { slug: props.slug } },
+  };
+});
 </script>
 
 <template>
-  <div class="detail-layout" :class="{ 'detail-layout--art': fanart }">
-    <div class="detail-layout__band">
+  <div
+    class="detail-layout"
+    :class="[`detail-layout--${tone ?? 'movie'}`, { 'detail-layout--art': fanart }]"
+  >
+    <section class="detail-layout__hero">
       <img v-if="fanart" :src="fanart" alt="" class="detail-layout__fanart" />
-      <v-btn
-        :icon="msArrowBack"
-        variant="text"
-        size="small"
-        class="detail-layout__back"
-        :aria-label="t('common.action.back')"
-        :title="t('common.action.back')"
-        :data-test="backTest ?? 'detail-back'"
-        @click="emit('back')"
-      />
-    </div>
-    <div class="detail-layout__grid">
-      <aside class="detail-layout__aside">
-        <div class="detail-layout__poster">
-          <img v-if="poster" :src="poster" :alt="title" />
+      <div class="detail-layout__inner">
+        <div class="detail-layout__top">
+          <v-btn
+            :icon="msArrowBack"
+            variant="text"
+            size="small"
+            class="detail-layout__back"
+            :aria-label="t('common.action.back')"
+            :title="t('common.action.back')"
+            :data-test="backTest ?? 'detail-back'"
+            @click="emit('back')"
+          />
+          <nav
+            v-if="crumb && !smAndDown"
+            class="detail-layout__crumb text-muted"
+            :aria-label="t('media.detail.breadcrumb')"
+          >
+            <router-link :to="crumb.to" class="detail-layout__crumb-link">{{
+              crumb.family
+            }}</router-link>
+            <span aria-hidden="true">/</span>
+            <router-link :to="crumb.to" class="detail-layout__crumb-link text-link">
+              <ServiceDot :color="crumb.color" />{{ crumb.name }}
+            </router-link>
+            <span aria-hidden="true">/</span>
+            <span class="detail-layout__crumb-current" aria-current="page">{{ title }}</span>
+          </nav>
         </div>
-        <div class="detail-layout__side">
-          <slot name="aside" />
-        </div>
-      </aside>
-      <div class="detail-layout__main">
-        <div class="detail-layout__heading">
-          <h1 class="text-headline-small detail-layout__title" :data-test="titleTest">
-            <slot name="title">{{ title }}</slot>
-          </h1>
-          <slot name="meta" />
-        </div>
-        <div class="detail-layout__content">
-          <slot />
+        <div class="detail-layout__head">
+          <div class="detail-layout__poster">
+            <img v-if="poster" :src="poster" :alt="title" />
+          </div>
+          <div class="detail-layout__heading">
+            <div v-if="$slots.status" class="detail-layout__status"><slot name="status" /></div>
+            <h1 class="detail-layout__title" :data-test="titleTest">
+              <slot name="title">{{ title }}</slot>
+            </h1>
+            <div class="detail-layout__meta"><slot name="meta" /></div>
+            <div v-if="$slots.actions && !smAndDown" class="detail-layout__actions">
+              <slot name="actions" />
+            </div>
+          </div>
         </div>
       </div>
+    </section>
+    <div v-if="$slots.tabs" class="detail-layout__tabs">
+      <div class="detail-layout__tabs-inner"><slot name="tabs" /></div>
+    </div>
+    <div class="detail-layout__content">
+      <slot />
     </div>
   </div>
 </template>
 
 <style scoped>
 .detail-layout {
+  --hero-tint: rgb(var(--v-theme-error));
   padding-bottom: 32px;
 }
-.detail-layout__band {
+.detail-layout--series {
+  --hero-tint: rgb(var(--v-theme-primary));
+}
+/* Bandeau : fond de page légèrement teinté, image de fond très estompée. */
+.detail-layout__hero {
   position: relative;
-  height: 160px;
   overflow: hidden;
-  background: rgb(var(--v-theme-surface-alt, var(--v-theme-surface)));
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  background: color-mix(in srgb, var(--hero-tint) 7%, rgb(var(--v-theme-background)));
 }
 .detail-layout__fanart {
   position: absolute;
@@ -77,101 +131,133 @@ const { t } = useI18n();
   height: 100%;
   object-fit: cover;
   object-position: center 25%;
+  opacity: 0.14;
 }
-.detail-layout--art .detail-layout__band::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.6));
-}
-.detail-layout__back {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 1;
-}
-.detail-layout--art .detail-layout__back {
-  color: #fff;
-}
-.detail-layout__grid {
+.detail-layout__inner {
   position: relative;
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 24px;
   max-width: 1240px;
-  margin: -100px auto 0;
-  padding: 0 16px;
+  margin: 0 auto;
+  padding: 12px 36px 32px;
 }
-.detail-layout__aside {
-  position: sticky;
-  top: 16px;
-  align-self: start;
+.detail-layout__top {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-left: -8px;
 }
-.detail-layout__side {
+.detail-layout__crumb {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+.detail-layout__crumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.detail-layout__crumb-link:hover,
+.detail-layout__crumb-link:focus-visible {
+  text-decoration: underline;
+}
+.detail-layout__crumb-current {
+  overflow: hidden;
+  color: rgb(var(--v-theme-on-surface));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-layout__head {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 32px;
+  align-items: end;
+  margin-top: 12px;
 }
 .detail-layout__poster {
   width: 100%;
   aspect-ratio: 2 / 3;
-  border-radius: 12px;
   overflow: hidden;
-  background: rgba(var(--v-theme-on-surface), 0.08);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  border-radius: 14px;
+  background: rgb(var(--v-theme-surface-alt));
 }
 .detail-layout__poster img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
 }
 .detail-layout__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
-  padding-top: 116px;
-  margin-bottom: 16px;
+}
+.detail-layout__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .detail-layout__title {
-  margin: 0 0 6px;
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
+.detail-layout__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.detail-layout__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.detail-layout__tabs {
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.detail-layout__tabs-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 36px;
+}
+.detail-layout__content {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 36px 0;
+}
+/* Mobile : affiche réduite et titre côte à côte, actions dans la barre fixe. */
 @media (max-width: 959px) {
-  .detail-layout__band {
-    height: 96px;
+  .detail-layout__inner {
+    padding: 4px 16px 20px;
   }
-  /* Mobile : affiche et titre côte à côte, puis `aside`, puis le contenu. */
-  .detail-layout__grid {
+  .detail-layout__head {
     grid-template-columns: 112px minmax(0, 1fr);
-    grid-template-areas:
-      'poster heading'
-      'side side'
-      'content content';
-    gap: 14px;
-    margin-top: -48px;
-    padding: 0 12px;
-  }
-  .detail-layout__aside,
-  .detail-layout__main {
-    display: contents;
+    gap: 16px;
+    margin-top: 4px;
   }
   .detail-layout__poster {
-    grid-area: poster;
     border-radius: 10px;
   }
   .detail-layout__heading {
-    grid-area: heading;
-    align-self: end;
-    padding-top: 56px;
-    margin-bottom: 0;
+    gap: 8px;
   }
-  .detail-layout__side {
-    grid-area: side;
+  .detail-layout__title {
+    font-size: 1.5rem;
   }
   .detail-layout__content {
-    grid-area: content;
-    min-width: 0;
+    padding: 16px 16px 0;
+  }
+  .detail-layout__tabs-inner {
+    padding: 0 8px;
   }
 }
 </style>

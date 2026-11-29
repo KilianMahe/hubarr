@@ -10,7 +10,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import UsenetHistoryList from './UsenetHistoryList.vue';
 import { usenetApi, usenetKeys } from './usenet';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import PageHeader from '../../components/ds/PageHeader.vue';
 import EmptyState from '../../components/EmptyState.vue';
 
 const route = useRoute();
@@ -31,7 +31,7 @@ const go = (target: number) => router.push({ query: { ...route.query, page: Stri
 <template>
   <v-container fluid data-test="usenet-history-page">
     <ServiceDownBanner :service="client" />
-    <ServiceHeader
+    <PageHeader
       :service="client"
       :title="label"
       :subtitle="
@@ -47,7 +47,7 @@ const go = (target: number) => router.push({ query: { ...route.query, page: Stri
         :to="{ name: 'usenet', params: { client } }"
         >{{ t('common.action.back') }}</v-btn
       >
-    </ServiceHeader>
+    </PageHeader>
     <v-alert v-if="history.isError.value" type="error" variant="tonal" density="compact">{{
       t('usenet.error_unreachable', { client: label })
     }}</v-alert>

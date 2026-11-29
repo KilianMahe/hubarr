@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Calendrier (`/api/calendrier`, P4.2) : appel et logique d'affichage testée
-// hors composants (filtres, grilles du mois et de la semaine, couleurs,
-// titres), portée du JavaScript de `calendrier/index.html.twig`.
+// Calendrier (`/api/calendrier`) : appel et logique d'affichage testée hors
+// composants (refonte « Salle de contrôle », design/refonte/DESIGN.md §4
+// Calendrier) : filtres (type, statuts, instances, non suivis, sous-types de
+// sortie) mémorisés dans le navigateur, grille du mois, résumé d'un jour
+// (points films / épisodes, nouvelle saison) et ordre de la liste du jour.
 
 import {
   CALENDAR_DOWNLOAD_STATUSES,
@@ -10,60 +12,217 @@ import {
   type CalendarDownloadStatus,
   type CalendarEvent,
 } from '@hubarr/shared';
-import { msAlbum, msHelp, msPlayCircle, msTheaters, msTv } from '../../components/symbols';
 import { api } from '../../app/api/client';
+import { browserStorage, storeChoice } from '../../app/view-mode';
 
 export const calendarApi = {
   events: (signal?: AbortSignal) => api.get('/api/calendrier', calendarResponseSchema, signal),
 };
 
-export const CALENDAR_VIEWS = ['month', 'week', 'day'] as const;
-export type CalendarView = (typeof CALENDAR_VIEWS)[number];
-export const VIEW_STORAGE_KEY = 'hubarr.calendar-view';
+/** Filtre de type de l'en-tête (segmenté). */
+export const KIND_FILTERS = ['all', 'film', 'episode'] as const;
+export type KindFilter = (typeof KIND_FILTERS)[number];
 
-export const TYPE_FILTERS = ['all', 'cinema', 'digital', 'physical', 'episode'] as const;
-export type TypeFilter = (typeof TYPE_FILTERS)[number];
-export const STATUS_FILTERS = ['all', ...CALENDAR_DOWNLOAD_STATUSES] as const;
-export type StatusFilter = (typeof STATUS_FILTERS)[number];
+/** Sous-types de sortie d'un film (panneau Filtres). */
+export const RELEASE_FILTERS = ['cinema', 'digital', 'physical'] as const;
+export type ReleaseFilter = (typeof RELEASE_FILTERS)[number];
 
 /**
- * Couleur d'un statut de téléchargement : couleur du thème Vuetify (suit le
- * thème clair ou sombre), pour `color=` des composants.
+ * Filtres du calendrier. Une liste vide ne filtre pas (tous les statuts,
+ * toutes les instances, tous les sous-types).
  */
-export const STATUS_COLORS: Record<CalendarDownloadStatus, string> = {
-  downloaded: 'success',
-  downloading: 'warning',
-  missing: 'error',
-  upcoming: 'info',
-  unmonitored: 'muted',
-};
+export interface CalendarFilters {
+  kind: KindFilter;
+  statuses: CalendarDownloadStatus[];
+  instances: string[];
+  releases: ReleaseFilter[];
+  hideUnmonitored: boolean;
+}
 
-/** Même couleur en CSS (liserés, pastilles). */
-export const statusCss = (status: CalendarDownloadStatus) =>
-  `rgb(var(--v-theme-${STATUS_COLORS[status]}))`;
+export const defaultFilters = (): CalendarFilters => ({
+  kind: 'all',
+  statuses: [],
+  instances: [],
+  releases: [],
+  hideUnmonitored: true,
+});
 
-/** Icône d'un type de sortie (le type n'a plus de couleur, P5 lot 2). */
-export const RELEASE_ICONS: Record<CalendarEvent['releaseType'], string> = {
-  cinema: msTheaters,
-  digital: msPlayCircle,
-  physical: msAlbum,
-  episode: msTv,
-  unknown: msHelp,
-};
+export const FILTERS_STORAGE_KEY = 'hubarr.calendar-filters';
 
-export function matchEvent(ev: CalendarEvent, type: TypeFilter, status: StatusFilter): boolean {
-  if (type !== 'all') {
-    if (type === 'episode' ? ev.type !== 'episode' : ev.releaseType !== type) return false;
+const pick = <T extends string>(value: unknown, allowed: readonly T[]): T[] =>
+  Array.isArray(value) ? allowed.filter((item) => value.includes(item)) : [];
+
+/** Filtres mémorisés ; valeur absente, illisible ou inconnue → défauts. */
+export function readStoredFilters(store: Storage | null = browserStorage()): CalendarFilters {
+  const fallback = defaultFilters();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(store?.getItem(FILTERS_STORAGE_KEY) ?? 'null');
+  } catch {
+    return fallback;
   }
-  return status === 'all' || ev.downloadStatus === status;
+  if (typeof raw !== 'object' || raw === null) return fallback;
+  const value = raw as Record<string, unknown>;
+  return {
+    kind: KIND_FILTERS.find((k) => k === value.kind) ?? fallback.kind,
+    statuses: pick(value.statuses, CALENDAR_DOWNLOAD_STATUSES),
+    instances: Array.isArray(value.instances)
+      ? value.instances.filter((slug): slug is string => typeof slug === 'string')
+      : [],
+    releases: pick(value.releases, RELEASE_FILTERS),
+    hideUnmonitored:
+      typeof value.hideUnmonitored === 'boolean' ? value.hideUnmonitored : fallback.hideUnmonitored,
+  };
 }
 
-/** Titre court d'un événement : le film, ou « Série S01E02 ». */
-export function eventTitle(ev: CalendarEvent): string {
-  if (ev.type === 'film') return ev.title;
-  const pad = (n: number | null) => String(n ?? 0).padStart(2, '0');
-  return `${ev.seriesTitle ?? ''} S${pad(ev.season)}E${pad(ev.episode)}`;
+export function storeFilters(filters: CalendarFilters, store: Storage | null = browserStorage()) {
+  storeChoice(FILTERS_STORAGE_KEY, JSON.stringify(filters), store);
 }
+
+/**
+ * Nombre de groupes actifs du panneau Filtres (compteur du bouton) : statuts,
+ * instances, sous-types, « Masquer les non suivis ». Le type a son segmenté.
+ */
+export function activeFilterCount(f: CalendarFilters): number {
+  return (
+    Number(f.statuses.length > 0) +
+    Number(f.instances.length > 0) +
+    Number(f.releases.length > 0) +
+    Number(f.hideUnmonitored)
+  );
+}
+
+export function matchEvent(ev: CalendarEvent, f: CalendarFilters): boolean {
+  if (f.kind !== 'all' && ev.type !== f.kind) return false;
+  // Le statut « Non suivi » coché explicitement l'emporte sur « Masquer les non suivis ».
+  if (
+    f.hideUnmonitored &&
+    ev.downloadStatus === 'unmonitored' &&
+    !f.statuses.includes('unmonitored')
+  )
+    return false;
+  if (f.statuses.length > 0 && !f.statuses.includes(ev.downloadStatus)) return false;
+  if (f.instances.length > 0 && !f.instances.includes(ev.instanceSlug)) return false;
+  if (f.releases.length > 0 && ev.type === 'film') {
+    return (f.releases as string[]).includes(ev.releaseType);
+  }
+  return true;
+}
+
+/** Première diffusion d'une saison (hors épisodes spéciaux, saison 0). */
+export const isSeasonPremiere = (ev: CalendarEvent) =>
+  ev.type === 'episode' && ev.episode === 1 && (ev.season ?? 0) > 0;
+
+/** Code d'épisode « 1x08 ». */
+export const episodeCode = (ev: CalendarEvent) =>
+  `${ev.season ?? 0}x${String(ev.episode ?? 0).padStart(2, '0')}`;
+
+export interface DaySummary {
+  films: number;
+  episodes: number;
+  premiere: boolean;
+}
+
+export function summarize(events: readonly CalendarEvent[]): DaySummary {
+  let films = 0;
+  let episodes = 0;
+  let premiere = false;
+  for (const ev of events) {
+    if (ev.type === 'film') films += 1;
+    else episodes += 1;
+    premiere ||= isSeasonPremiere(ev);
+  }
+  return { films, episodes, premiere };
+}
+
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Minutes depuis minuit d'un instant dans le fuseau d'affichage (−1 sans heure). */
+export function minutesInZone(iso: string | null, timezone: string): number {
+  const date = iso === null ? null : new Date(iso);
+  if (date === null || Number.isNaN(date.getTime())) return -1;
+  let formatter = timeFormatters.get(timezone);
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat('en-GB', {
+      hour: 'numeric',
+      minute: 'numeric',
+      hourCycle: 'h23',
+      timeZone: timezone,
+    });
+    timeFormatters.set(timezone, formatter);
+  }
+  let minutes = 0;
+  for (const part of formatter.formatToParts(date)) {
+    if (part.type === 'hour') minutes += Number(part.value) * 60;
+    if (part.type === 'minute') minutes += Number(part.value);
+  }
+  return minutes;
+}
+
+/**
+ * Liste d'un jour : films d'abord, puis épisodes par heure de diffusion
+ * **affichée** (fuseau d'affichage) : le jour d'un épisode est sa date de
+ * diffusion locale de Sonarr, l'instant UTC ne suit donc pas l'ordre des heures.
+ */
+export function sortDay(events: readonly CalendarEvent[], timezone = 'UTC'): CalendarEvent[] {
+  return events
+    .map((ev, i) => ({ ev, i, time: minutesInZone(ev.airDateUtc, timezone) }))
+    .sort((a, b) => {
+      if (a.ev.type !== b.ev.type) return a.ev.type === 'film' ? -1 : 1;
+      return a.time - b.time || a.i - b.i;
+    })
+    .map(({ ev }) => ev);
+}
+
+/** Ligne de la liste du jour : une sortie seule, ou les épisodes d'une série. */
+export type DayItem =
+  | { kind: 'single'; key: string; event: CalendarEvent }
+  | { kind: 'group'; key: string; events: CalendarEvent[] };
+
+/**
+ * Regroupe les épisodes d'une même série (même instance) d'une liste déjà
+ * triée : le groupe prend la place de son premier épisode, ses épisodes sont
+ * classés par saison et numéro. Un épisode seul reste une sortie simple.
+ */
+export function groupDay(sorted: readonly CalendarEvent[]): DayItem[] {
+  const groups = new Map<string, CalendarEvent[]>();
+  const order: (string | CalendarEvent)[] = [];
+  for (const ev of sorted) {
+    if (ev.type !== 'episode' || ev.id === null) {
+      order.push(ev);
+      continue;
+    }
+    const key = `series-${ev.instanceSlug}-${ev.id}`;
+    const list = groups.get(key);
+    if (list) list.push(ev);
+    else {
+      groups.set(key, [ev]);
+      order.push(key);
+    }
+  }
+  return order.map((entry): DayItem => {
+    if (typeof entry !== 'string') return { kind: 'single', key: eventKey(entry), event: entry };
+    const events = groups.get(entry) ?? [];
+    const [first] = events;
+    if (events.length === 1 && first) return { kind: 'single', key: eventKey(first), event: first };
+    const byNumber = [...events].sort(
+      (a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0),
+    );
+    return { kind: 'group', key: entry, events: byNumber };
+  });
+}
+
+/** Codes extrêmes d'un groupe : « 3x01 – 3x04 ». */
+export function episodeRange(events: readonly CalendarEvent[]): string {
+  const first = events[0];
+  const last = events[events.length - 1];
+  if (!first || !last) return '';
+  return first === last ? episodeCode(first) : `${episodeCode(first)} – ${episodeCode(last)}`;
+}
+
+/** Clé stable d'un événement (liste et tests). */
+export const eventKey = (ev: CalendarEvent) =>
+  `${ev.type}-${ev.instanceSlug}-${ev.id}-${ev.releaseType}-${ev.season}-${ev.episode}`;
 
 /** Lundi de la semaine d'un jour « AAAA-MM-JJ ». */
 export function startOfWeek(day: string): string {
@@ -100,4 +259,15 @@ export function byDay(events: readonly CalendarEvent[]): Map<string, CalendarEve
     map.set(ev.date, list);
   }
   return map;
+}
+
+/** Libellé d'un jour dans la langue de l'interface : « Vendredi 27 novembre ». */
+export function dayHeading(day: string, locale: string, short = false): string {
+  const text = new Intl.DateTimeFormat(locale, {
+    weekday: short ? 'short' : 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T12:00:00Z`));
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 }

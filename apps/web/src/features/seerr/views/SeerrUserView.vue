@@ -4,7 +4,9 @@
 // n° 74, 77-82) : onglets paramètres généraux (nom, e-mail, Discord, langue,
 // régions, quotas), mot de passe (8 caractères, confirmation), permissions
 // (arbre de l'original : parents, prérequis, 4K), notifications (Discord,
-// Telegram, Pushbullet, Pushover), demandes récentes ; suppression.
+// Telegram, Pushbullet, Pushover), demandes récentes ; suppression. Retour
+// à la liste au-dessus des onglets, comme sur la fiche Tracearr ; chaque
+// formulaire a un bouton « Annuler » qui rétablit les valeurs enregistrées.
 import { SEERR_PERMISSION_TREE } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
@@ -14,6 +16,7 @@ import { apiErrorText } from '../../../app/api/error-text';
 import { useNotifyStore } from '../../../app/stores/notify';
 import { fillLegacy } from '../../../app/legacy-template';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
+import { msArrowBack } from '../../../components/symbols';
 import SeerrPage from '../SeerrPage.vue';
 import {
   STATUS_COLORS,
@@ -83,37 +86,57 @@ const permissions = ref(0);
 const password = ref('');
 const confirm = ref('');
 const deleteOpen = ref(false);
-watch(
-  () => detail.data.value,
-  (data) => {
-    if (!data) return;
-    const s = data.settings;
-    Object.assign(general, {
-      username: field<string | null>(s, 'username', null),
-      email: field<string | null>(s, 'email', null),
-      discordId: field<string | null>(s, 'discordId', null),
-      locale: field<string | null>(s, 'locale', null),
-      discoverRegion: field<string | null>(s, 'discoverRegion', null),
-      originalLanguage: field<string | null>(s, 'originalLanguage', null),
-      streamingRegion: field<string | null>(s, 'streamingRegion', null),
-      movieQuotaLimit: field<number | null>(s, 'movieQuotaLimit', null),
-      movieQuotaDays: field<number | null>(s, 'movieQuotaDays', null),
-      tvQuotaLimit: field<number | null>(s, 'tvQuotaLimit', null),
-      tvQuotaDays: field<number | null>(s, 'tvQuotaDays', null),
-    });
-    const n = data.notifications;
-    Object.assign(notifs, {
-      discordId: field<string | null>(n, 'discordId', null),
-      telegramChatId: field<string | null>(n, 'telegramChatId', null),
-      telegramSendSilently: field<boolean>(n, 'telegramSendSilently', false),
-      pushbulletAccessToken: field<string | null>(n, 'pushbulletAccessToken', null),
-      pushoverApplicationToken: field<string | null>(n, 'pushoverApplicationToken', null),
-      pushoverUserKey: field<string | null>(n, 'pushoverUserKey', null),
-    });
-    permissions.value = data.user.permissions ?? 0;
-  },
-  { immediate: true },
-);
+// Valeurs enregistrées de chaque formulaire, pour « Annuler » et l'état modifié.
+const saved = reactive({ general: '', notifs: '' });
+function resetGeneral(): void {
+  const s = detail.data.value?.settings;
+  Object.assign(general, {
+    username: field<string | null>(s, 'username', null),
+    email: field<string | null>(s, 'email', null),
+    discordId: field<string | null>(s, 'discordId', null),
+    locale: field<string | null>(s, 'locale', null),
+    discoverRegion: field<string | null>(s, 'discoverRegion', null),
+    originalLanguage: field<string | null>(s, 'originalLanguage', null),
+    streamingRegion: field<string | null>(s, 'streamingRegion', null),
+    movieQuotaLimit: field<number | null>(s, 'movieQuotaLimit', null),
+    movieQuotaDays: field<number | null>(s, 'movieQuotaDays', null),
+    tvQuotaLimit: field<number | null>(s, 'tvQuotaLimit', null),
+    tvQuotaDays: field<number | null>(s, 'tvQuotaDays', null),
+  });
+  saved.general = JSON.stringify(general);
+}
+function resetNotifs(): void {
+  const n = detail.data.value?.notifications;
+  Object.assign(notifs, {
+    discordId: field<string | null>(n, 'discordId', null),
+    telegramChatId: field<string | null>(n, 'telegramChatId', null),
+    telegramSendSilently: field<boolean>(n, 'telegramSendSilently', false),
+    pushbulletAccessToken: field<string | null>(n, 'pushbulletAccessToken', null),
+    pushoverApplicationToken: field<string | null>(n, 'pushoverApplicationToken', null),
+    pushoverUserKey: field<string | null>(n, 'pushoverUserKey', null),
+  });
+  saved.notifs = JSON.stringify(notifs);
+}
+function resetPermissions(): void {
+  permissions.value = detail.data.value?.user.permissions ?? 0;
+}
+function load(): void {
+  if (!detail.data.value) return;
+  resetGeneral();
+  resetNotifs();
+  resetPermissions();
+}
+watch(() => detail.data.value, load, { immediate: true });
+const dirty = computed(() => ({
+  general: JSON.stringify(general) !== saved.general,
+  password: password.value !== '' || confirm.value !== '',
+  perms: permissions.value !== (detail.data.value?.user.permissions ?? 0),
+  notifs: JSON.stringify(notifs) !== saved.notifs,
+}));
+function cancelPassword(): void {
+  password.value = '';
+  confirm.value = '';
+}
 const regions = computed(() =>
   (detail.data.value?.regions ?? []).map((r) => ({
     value: text(r.iso_3166_1),
@@ -179,6 +202,17 @@ const passwordError = computed(() =>
         data-test="seerr-user-delete"
         @click="deleteOpen = true"
         >{{ t('jellyseerr.common.delete') }}</v-btn
+      >
+    </template>
+    <template #top>
+      <v-btn
+        :to="{ name: 'seerr-users' }"
+        :prepend-icon="msArrowBack"
+        variant="text"
+        size="small"
+        class="mb-2 ms-n2"
+        data-test="seerr-user-back"
+        >{{ t('jellyseerr.nav.users') }}</v-btn
       >
     </template>
     <template v-if="detail.data.value">
@@ -269,13 +303,22 @@ const passwordError = computed(() =>
                   density="compact"
               /></v-col>
             </v-row>
-            <v-btn
-              color="service"
-              variant="flat"
-              data-test="seerr-user-save"
-              @click="saveGeneral"
-              >{{ t('jellyseerr.common.save_changes') }}</v-btn
-            >
+            <div class="d-flex ga-2">
+              <v-btn
+                variant="text"
+                :disabled="!dirty.general"
+                data-test="seerr-user-cancel"
+                @click="resetGeneral"
+                >{{ t('jellyseerr.common.cancel') }}</v-btn
+              >
+              <v-btn
+                color="service"
+                variant="flat"
+                data-test="seerr-user-save"
+                @click="saveGeneral"
+                >{{ t('jellyseerr.common.save_changes') }}</v-btn
+              >
+            </div>
           </v-card>
         </v-window-item>
         <v-window-item value="password">
@@ -297,21 +340,24 @@ const passwordError = computed(() =>
               density="compact"
               :error-messages="passwordError ? [t(passwordError)] : []"
             />
-            <v-btn
-              color="service"
-              variant="flat"
-              :disabled="password === '' || passwordError !== null"
-              @click="
-                run(
-                  () => seerrApi.userAction(id, 'password', { password }),
-                  () => {
-                    password = '';
-                    confirm = '';
-                  },
-                )
-              "
-              >{{ t('jellyseerr.user_detail.save_password') }}</v-btn
-            >
+            <div class="d-flex ga-2">
+              <v-btn
+                variant="text"
+                :disabled="!dirty.password"
+                data-test="seerr-password-cancel"
+                @click="cancelPassword"
+                >{{ t('jellyseerr.common.cancel') }}</v-btn
+              >
+              <v-btn
+                color="service"
+                variant="flat"
+                :disabled="password === '' || passwordError !== null"
+                @click="
+                  run(() => seerrApi.userAction(id, 'password', { password }), cancelPassword)
+                "
+                >{{ t('jellyseerr.user_detail.save_password') }}</v-btn
+              >
+            </div>
           </v-card>
         </v-window-item>
         <v-window-item value="perms">
@@ -346,14 +392,22 @@ const passwordError = computed(() =>
                 @update:model-value="permissions = togglePermission(permissions, node.bit)"
               />
             </template>
-            <v-btn
-              color="service"
-              variant="flat"
-              class="mt-3"
-              data-test="seerr-perms-save"
-              @click="run(() => seerrApi.userAction(id, 'permissions', { permissions }))"
-              >{{ t('jellyseerr.common.save_changes') }}</v-btn
-            >
+            <div class="d-flex ga-2 mt-3">
+              <v-btn
+                variant="text"
+                :disabled="!dirty.perms"
+                data-test="seerr-perms-cancel"
+                @click="resetPermissions"
+                >{{ t('jellyseerr.common.cancel') }}</v-btn
+              >
+              <v-btn
+                color="service"
+                variant="flat"
+                data-test="seerr-perms-save"
+                @click="run(() => seerrApi.userAction(id, 'permissions', { permissions }))"
+                >{{ t('jellyseerr.common.save_changes') }}</v-btn
+              >
+            </div>
           </v-card>
         </v-window-item>
         <v-window-item value="notifs">
@@ -390,12 +444,21 @@ const passwordError = computed(() =>
               :label="t('jellyseerr.user_detail.notif_pushover_user_label')"
               density="compact"
             />
-            <v-btn
-              color="service"
-              variant="flat"
-              @click="run(() => seerrApi.userAction(id, 'notifications', { ...notifs }))"
-              >{{ t('jellyseerr.common.save_changes') }}</v-btn
-            >
+            <div class="d-flex ga-2">
+              <v-btn
+                variant="text"
+                :disabled="!dirty.notifs"
+                data-test="seerr-notifs-cancel"
+                @click="resetNotifs"
+                >{{ t('jellyseerr.common.cancel') }}</v-btn
+              >
+              <v-btn
+                color="service"
+                variant="flat"
+                @click="run(() => seerrApi.userAction(id, 'notifications', { ...notifs }))"
+                >{{ t('jellyseerr.common.save_changes') }}</v-btn
+              >
+            </div>
           </v-card>
         </v-window-item>
         <v-window-item value="requests">

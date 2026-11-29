@@ -11,20 +11,27 @@ test.beforeEach(async ({ request }) => {
   await request.post(`${MOCKS_URL}/seerr/__reset`);
 });
 
-test('demandes : filtre « en attente » et approbation', async ({ page }) => {
+test('demandes : en attente par défaut, destination préremplie, approbation', async ({ page }) => {
   await page.goto('/jellyseerr');
-  await expect(page.getByTestId('seerr-request')).toHaveCount(3);
-  await expect(page.getByTestId('seerr-request').first()).toContainText('Orbite Basse');
-  await page.getByTestId('seerr-filter-pending').click();
-  await expect(page).toHaveURL(/filter=pending/);
+  await expect(page.getByTestId('seerr-filter-pending')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('seerr-request')).toHaveCount(2);
+  const destination = page.getByTestId('seerr-destination').first();
+  await expect(destination).toContainText('Radarr E2E');
+  await expect(destination).toContainText('HD-1080p');
   await page.getByTestId('seerr-approve').first().click();
   await expect(page.getByTestId('seerr-request')).toHaveCount(1);
+  await page.getByTestId('seerr-filter-all').click();
+  await expect(page).toHaveURL(/filter=all/);
+  await expect(page.getByTestId('seerr-request')).toHaveCount(3);
+  await expect(page.getByTestId('seerr-request').first()).toContainText('Orbite Basse');
 });
 
 test('utilisateurs : création puis permissions d’un utilisateur', async ({ page }) => {
   await page.goto('/jellyseerr/utilisateurs');
   await expect(page.getByTestId('seerr-user-row')).toHaveCount(3);
+  // Sur mobile, création et import sont dans le menu ⋮ de l'en-tête.
+  const more = page.getByTestId('seerr-users-more');
+  if (await more.isVisible()) await more.click();
   await page.getByTestId('seerr-user-create').click();
   await page.getByTestId('seerr-create-email').locator('input').fill('dave@seerr.test');
   await page.getByTestId('seerr-create-password').locator('input').fill('motdepasse-e2e');

@@ -4,7 +4,10 @@
 // événement de fond (`toast: false`), affiché aussi en toast bref par
 // `AppSnackbar`. Les messages sont des clés i18n, jamais du texte en dur.
 // L'historique vit dans le navigateur (`localStorage`, par utilisateur, les
-// 50 derniers), synchronisé entre onglets par l'événement `storage`.
+// 50 derniers), synchronisé entre onglets par l'événement `storage`. Les
+// confirmations d'enregistrement (« Enregistré », « Profil mis à jour »…) et
+// de lancement (« Commande lancée », « Vérification lancée »…) ne sont qu'un
+// toast : elles n'ont rien à faire dans l'historique (un échec y reste).
 
 import type { MessageValues } from '@hubarr/shared';
 import { defineStore } from 'pinia';
@@ -40,6 +43,18 @@ export interface NotifyOptions {
 
 export const HISTORY_LIMIT = 50;
 export const historyStorageKey = (userId: number) => `hubarr.notifications.${userId}`;
+
+/**
+ * Confirmation passagère : succès dont la clé se termine par un segment
+ * d'enregistrement, `saved` ou `updated` (`admin.flash.saved`,
+ * `decouverte.watchlist.notes_saved_toast`, `flash.profile.updated`…), ou de
+ * lancement, `started` ou `launched` (`server.command_started`,
+ * `bazarr.auto.started`, `qbittorrent.toast.recheck_started`…).
+ */
+export function isTransientConfirmation(kind: NotifyKind, key: string): boolean {
+  const last = key.slice(key.lastIndexOf('.') + 1);
+  return kind === 'success' && /(^|_)(saved|updated|started|launched)(_|$)/.test(last);
+}
 
 const KINDS = new Set<string>(['success', 'error', 'info']);
 
@@ -92,7 +107,8 @@ export const useNotifyStore = defineStore('notify', () => {
 
   function push(kind: NotifyKind, key: string, values?: MessageValues, options?: NotifyOptions) {
     const extra = values ? { values } : {};
-    if (options?.history !== false && storageKey.value) {
+    const logged = options?.history ?? !isTransientConfirmation(kind, key);
+    if (logged && storageKey.value) {
       const entry: NotificationEntry = {
         id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
         key,

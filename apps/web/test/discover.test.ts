@@ -1,20 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Découverte (P4.4), calendrier (P4.2) et recherche globale (P4.5) : logique
-// pure et écrans montés (recherche avec correction, fiche par l'URL,
-// watchlist, ajout rapide, calendrier et bannière, résultats de la barre du
-// haut).
+// Découverte (P4.4) et recherche globale (P4.5) : logique pure et écrans
+// montés (recherche avec correction, fiche par l'URL, watchlist, ajout
+// rapide, résultats de la barre du haut). Le calendrier : `calendar.test.ts`.
 
-import type { BootstrapServices, CalendarEvent, OnlineSearchHit, TmdbCard } from '@hubarr/shared';
+import type { BootstrapServices, OnlineSearchHit, TmdbCard } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { i18n, setLocale } from '../src/app/plugins/i18n';
+import { setLocale } from '../src/app/plugins/i18n';
+import { overlays } from '../src/app/overlays';
 import {
-  eventTitle,
-  matchEvent,
-  monthGrid,
-  startOfWeek,
-} from '../src/features/calendar/calendar-api';
-import {
+  cardStatus,
   countdownDays,
   effectiveDiscoverTab,
   explorerYearBounds,
@@ -81,6 +76,22 @@ describe('logique', () => {
     expect(countdownDays('2026-11-25', now)).toBe(3);
     expect(countdownDays('2020-01-01', now)).toBeNull();
     expect(countdownDays('2028-01-01', now)).toBeNull();
+    // État des affiches : « Absent » hors bibliothèque, sinon l'état de l'instance.
+    expect(cardStatus({ inLibrary: false, libStatus: null })).toEqual({
+      kind: 'unmonitored',
+      key: 'decouverte.card.status_short.absent',
+    });
+    expect(cardStatus({ inLibrary: true, libStatus: 'missing' }).kind).toBe('missing');
+    expect(cardStatus({ inLibrary: true, libStatus: 'inCinemas' }).kind).toBe('upcoming');
+    expect(cardStatus({ inLibrary: true, libStatus: null }).kind).toBe('downloaded');
+    // Demandé à Seerr (plan des écarts D1) ; un titre possédé garde son état.
+    expect(cardStatus({ inLibrary: false, libStatus: null, requested: true })).toEqual({
+      kind: 'queued',
+      key: 'decouverte.card.status_short.requested',
+    });
+    expect(cardStatus({ inLibrary: true, libStatus: 'missing', requested: true }).kind).toBe(
+      'missing',
+    );
     expect(posterPathOf('https://image.tmdb.org/t/p/w342/abc.jpg')).toBe('/abc.jpg');
     expect(posterPathOf(null)).toBeNull();
   });
@@ -108,40 +119,6 @@ describe('logique', () => {
     expect(explorerYearBounds(1990, null)).toEqual({ year_min: 1990, year_max: 1999 });
     expect(explorerYearBounds(null, 2024)).toEqual({ year_min: 2024, year_max: 2024 });
     expect(explorerYearBounds(1990, 2024)).toEqual({ year_min: 2024, year_max: 2024 });
-  });
-
-  it('calendrier : filtres, titres, grille du mois commençant le lundi', () => {
-    const film = {
-      type: 'film',
-      releaseType: 'digital',
-      title: 'X',
-      hasFile: false,
-      monitored: true,
-      downloadStatus: 'missing',
-    } as CalendarEvent;
-    const ep = {
-      type: 'episode',
-      releaseType: 'episode',
-      seriesTitle: 'Show',
-      season: 1,
-      episode: 2,
-      hasFile: true,
-      monitored: true,
-      downloadStatus: 'downloaded',
-    } as CalendarEvent;
-    expect(matchEvent(film, 'digital', 'all')).toBe(true);
-    expect(matchEvent(film, 'episode', 'all')).toBe(false);
-    // Filtre de statut : statut de téléchargement calculé par le serveur.
-    expect(matchEvent(ep, 'all', 'downloaded')).toBe(true);
-    expect(matchEvent(ep, 'all', 'missing')).toBe(false);
-    expect(matchEvent(film, 'all', 'missing')).toBe(true);
-    expect(matchEvent(film, 'digital', 'upcoming')).toBe(false);
-    expect(eventTitle(ep)).toBe('Show S01E02');
-    expect(startOfWeek('2026-11-22')).toBe('2026-11-16');
-    const grid = monthGrid(2026, 10);
-    expect(grid[0]?.day).toBe('2026-10-26');
-    expect(grid.length % 7).toBe(0);
-    expect(grid.filter((c) => c.inMonth)).toHaveLength(30);
   });
 
   it('recherches récentes et ajout rapide sans TMDB', () => {
@@ -186,11 +163,11 @@ function discoverRoutes(extra: Record<string, FakeHandler> = {}): Record<string,
             libSlug: 'films',
           }),
         ],
-        popMovies: [],
         popTv: [],
         upcoming: [],
         onAir: [],
         topMovies: [card(71, { title: 'Top Movie' })],
+        popMovies: [card(72, { title: 'Asked Movie', requested: true })],
         topTv: [],
       },
     }),
@@ -297,7 +274,9 @@ describe('découverte', () => {
     mounted.push(wrapper);
     await settle();
     // « Pour vous » par défaut : seules ses requêtes partent.
-    expect(wrapper.get('[data-test="discover-tab-pour-vous"]').classes()).toContain('text-primary');
+    expect(wrapper.get('[data-test="discover-tab-pour-vous"]').attributes('aria-pressed')).toBe(
+      'true',
+    );
     expect(calls.some((c) => c.url === '/api/decouverte')).toBe(false);
     expect(calls.some((c) => c.url.includes('/api/decouverte/annee/'))).toBe(false);
     expect(wrapper.find('[data-test="discover-by-year"]').exists()).toBe(false);
@@ -339,9 +318,81 @@ describe('découverte', () => {
     expect(wrapper.text()).toContain('Hero Movie');
     expect(wrapper.text()).toContain('Trending One');
     expect(wrapper.text()).not.toContain('Top Movie');
+    // « Demandé » sur l'affiche ; « Tout voir » mène à la section entière (D1).
+    expect(document.querySelector('[data-test="media-card-movie-72"]')?.textContent).toContain(
+      'Requested',
+    );
+    expect(
+      document.querySelector('[data-test="discover-row-popular-movies"] a')?.getAttribute('href'),
+    ).toContain('decouverte/section/popular-movies');
     expect(calls.some((c) => c.url.startsWith('/api/decouverte/mes-recommandations'))).toBe(false);
     expect(calls.some((c) => c.url.startsWith('/api/decouverte/regardes'))).toBe(false);
     expect(calls.some((c) => c.url.startsWith('/api/decouverte/dossiers'))).toBe(false);
+  });
+
+  it('onglet Collections : vos collections et celles des tendances ; une collection s’ouvre', async () => {
+    const { calls } = fakeFetch(
+      discoverRoutes({
+        'GET /api/decouverte/collections': () => ({
+          body: {
+            owned: [{ id: 10, name: 'Saga', poster: null, total: 3, owned: 2 }],
+            trending: [{ id: 20, name: 'Autre', poster: null, total: 2, owned: 0 }],
+          },
+        }),
+        'GET /api/decouverte/collection/10': () => ({
+          body: { name: 'Saga', poster: null, results: [card(501, { title: 'Saga 1' })] },
+        }),
+      }),
+    );
+    const { wrapper } = await mountApp(
+      '/decouverte/collections',
+      bootstrapOf({ user: ADMIN, services }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    expect(document.querySelector('[data-test="collections-owned"]')?.textContent).toContain(
+      '2 / 3 movies',
+    );
+    expect(document.querySelector('[data-test="collections-trending"]')?.textContent).toContain(
+      'Autre',
+    );
+    document.querySelector<HTMLElement>('[data-test="collection-tile"]')?.click();
+    await settle();
+    expect(calls.some((c) => c.url === '/api/decouverte/collection/10')).toBe(true);
+    expect(document.body.textContent).toContain('Saga 1');
+  });
+
+  it('« Tout voir » : section entière en grille, page suivante', async () => {
+    const { calls } = fakeFetch(
+      discoverRoutes({
+        'GET /api/decouverte/section/top-movies': (call) => {
+          const page = Number(new URL(call.url, 'http://x').searchParams.get('page'));
+          return {
+            body: {
+              page,
+              totalPages: 2,
+              totalResults: 2,
+              results: [card(800 + page, { title: `Top ${page}` })],
+            },
+          };
+        },
+      }),
+    );
+    const { wrapper } = await mountApp(
+      '/decouverte/section/top-movies',
+      bootstrapOf({ user: ADMIN, services }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    expect(document.querySelector('[data-test="page-title"]')?.textContent).toBe(
+      'Top-rated movies',
+    );
+    expect(wrapper.text()).toContain('Top 1');
+    document.querySelector<HTMLElement>('[data-test="section-more"]')?.click();
+    await settle();
+    expect(wrapper.text()).toContain('Top 2');
+    expect(calls.some((c) => c.url === '/api/decouverte/section/top-movies?page=2')).toBe(true);
+    expect(document.querySelector('[data-test="section-more"]')).toBeNull();
   });
 
   it('sans compte Tracearr ni dossier : pas de rangée vide', async () => {
@@ -355,7 +406,9 @@ describe('découverte', () => {
     mounted.push(wrapper);
     await settle();
     // « Pour vous » n'a rien à montrer : « Tendances » s'affiche.
-    expect(wrapper.get('[data-test="discover-tab-tendances"]').classes()).toContain('text-primary');
+    expect(wrapper.get('[data-test="discover-tab-tendances"]').attributes('aria-pressed')).toBe(
+      'true',
+    );
     expect(wrapper.text()).toContain('Hero Movie');
     expect(wrapper.find('[data-test="discover-watched"]').exists()).toBe(false);
     expect(wrapper.find('[data-test="discover-folder"]').exists()).toBe(false);
@@ -402,6 +455,13 @@ describe('découverte', () => {
     expect(wrapper.find('[data-test="media-card-movie-2"] [data-test="lib-status"]').exists()).toBe(
       true,
     );
+    // « À la une » : ajout direct dans l'instance par défaut (une seule : pas de menu).
+    const spotlight = wrapper.get('[data-test="discover-spotlight"]');
+    expect(spotlight.text()).toContain('Hero Movie');
+    expect(spotlight.find('[data-test="spotlight-add-menu"]').exists()).toBe(false);
+    await spotlight.get('[data-test="spotlight-add"]').trigger('click');
+    expect(overlays.quickAdd).toEqual({ tmdb: { type: 'movie', id: 1 }, slug: 'films' });
+    overlays.quickAdd = null;
     await wrapper.get('[data-test="discover-search"] input').setValue('interstelar');
     await new Promise((resolve) => setTimeout(resolve, 350));
     await settle();
@@ -496,89 +556,6 @@ describe('découverte', () => {
   });
 });
 
-describe('calendrier', () => {
-  it('vue jour d’après l’URL, bannière Sonarr injoignable, aperçu au clic', async () => {
-    const event: CalendarEvent = {
-      type: 'film',
-      releaseType: 'cinema',
-      date: '2026-11-25',
-      airDateUtc: null,
-      title: 'Matrix',
-      seriesTitle: null,
-      season: null,
-      episode: null,
-      year: 1999,
-      poster: null,
-      fanart: null,
-      overview: 'Neo',
-      status: 'released',
-      hasFile: false,
-      monitored: true,
-      downloadStatus: 'missing',
-      id: 7,
-      runtime: 120,
-      studio: 'WB',
-      network: null,
-      genres: [],
-      certification: null,
-      instanceSlug: 'films',
-      instanceName: 'Films',
-    };
-    fakeFetch({
-      'GET /api/health/services': () => ({
-        body: { services: {}, instances: { radarr: [], sonarr: [] } },
-      }),
-      'GET /api/calendrier': () => ({
-        body: {
-          events: [event],
-          totalFilms: 1,
-          totalEpisodes: 0,
-          radarrFailed: false,
-          sonarrFailed: true,
-          radarrConfigured: true,
-          sonarrConfigured: true,
-        },
-      }),
-      'GET /api/tableau-de-bord/quicklook/movie/films/7': () => ({
-        status: 404,
-        body: { code: 'NOT_FOUND' },
-      }),
-    });
-    const { wrapper } = await mountApp(
-      '/calendrier?view=day&date=2026-11-25',
-      bootstrapOf({ user: ADMIN, services }),
-    );
-    mounted.push(wrapper);
-    await settle();
-    expect(wrapper.get('[data-test="calendar-banner"]').text()).toContain('Sonarr');
-    const events = wrapper.findAll('[data-test="calendar-event"]');
-    expect(events).toHaveLength(1);
-    expect(events[0]?.text()).toContain('Matrix');
-    // Statut de téléchargement : étiquette et liseré de sa couleur (thème).
-    expect(events[0]?.get('[data-test="calendar-event-status"]').text()).toBe(
-      i18n.global.t('calendar.status.missing'),
-    );
-    expect(events[0]?.attributes('style')).toContain('--v-theme-error');
-    // Filtre par statut : « À venir » masque la sortie manquante.
-    await wrapper.get('[data-test="calendar-status-upcoming"]').trigger('click');
-    await settle();
-    expect(wrapper.findAll('[data-test="calendar-event"]')).toHaveLength(0);
-    await wrapper.get('[data-test="calendar-status-all"]').trigger('click');
-    await settle();
-    await wrapper.get('[data-test="view-month"]').trigger('click');
-    await settle();
-    expect(wrapper.find('[data-test="calendar-month"]').text()).toContain('Matrix');
-    expect(localStorage.getItem('hubarr.calendar-view')).toBe('month');
-    // Les sorties de la case ne s'ouvrent pas : le clic choisit le jour.
-    const block = wrapper.get('[data-test="calendar-month"] .cal-block');
-    expect(block.element.tagName).toBe('SPAN');
-    await block.trigger('click');
-    await settle();
-    expect(document.querySelector('[data-test="quicklook"]')).toBeNull();
-    expect(wrapper.find('[data-test="calendar-day"]').text()).toContain('Matrix');
-  });
-});
-
 describe('recherche globale', () => {
   it('bibliothèques puis en ligne, filtre, aperçu au clic', async () => {
     fakeFetch({
@@ -624,7 +601,13 @@ describe('recherche globale', () => {
     const { wrapper } = await mountApp('/profil', bootstrapOf({ user: ADMIN, services }));
     mounted.push(wrapper);
     await settle();
-    await wrapper.get('[data-test="global-search"] input').setValue('matrix');
+    // Bouton « Rechercher… » de la barre latérale, puis champ de la fenêtre.
+    await wrapper.get('[data-test="global-search-open"]').trigger('click');
+    await settle();
+    const input = document.querySelector<HTMLInputElement>('[data-test="global-search"] input');
+    if (!input) throw new Error('champ de recherche absent');
+    input.value = 'matrix';
+    input.dispatchEvent(new Event('input'));
     await new Promise((resolve) => setTimeout(resolve, 350));
     await settle();
     const results = document.querySelector('[data-test="global-search-results"]');

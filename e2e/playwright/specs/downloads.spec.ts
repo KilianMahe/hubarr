@@ -91,10 +91,32 @@ test('NZBGet : suppression confirmée', async ({ page }) => {
   await expect(rows).toHaveCount(2);
 });
 
-test('page Téléchargements : un résumé par client configuré', async ({ page }) => {
+test('page Téléchargements : tous les clients dans une liste, filtre par client', async ({
+  page,
+  isMobile,
+}) => {
+  // L'ancienne adresse mène à la page unifiée.
   await page.goto('/medias/films/telechargements');
+  await expect(page).toHaveURL(/\/telechargements$/);
   for (const id of ['qbittorrent', 'transmission', 'deluge', 'sabnzbd', 'nzbget']) {
-    await expect(page.getByTestId(`downloads-${id}`)).toBeVisible();
+    await expect(page.getByTestId(`downloads-client-${id}`)).toBeVisible();
   }
-  await expect(page.getByTestId('downloads-qbittorrent')).toContainText('Orbite.Basse');
+  const rows = page.getByTestId('download-row');
+  await expect(rows.filter({ hasText: 'Orbite.Basse' }).first()).toBeVisible();
+  await page.getByTestId('downloads-client-qbittorrent').click();
+  await expect(rows.first()).toBeVisible();
+  // Fiche d'un torrent au clic ; ajout avec le dossier proposé par le client.
+  // Sur mobile, un écran de détail (plan des écarts B5) mène à la fiche complète.
+  await page.getByTestId('download-open').first().click();
+  if (isMobile) {
+    await expect(page.getByTestId('torrent-mobile-detail')).toBeVisible();
+    await page.getByTestId('torrent-mobile-details').click();
+  }
+  await expect(page.getByTestId('torrent-detail')).toBeVisible();
+  await page.keyboard.press('Escape');
+  if (isMobile) {
+    await page.getByTestId('torrent-mobile-detail').getByTestId('dialog-close').click();
+  }
+  await page.getByTestId('downloads-add').click();
+  await expect(page.getByTestId('torrent-add-savepath').locator('input')).toHaveValue('/downloads');
 });

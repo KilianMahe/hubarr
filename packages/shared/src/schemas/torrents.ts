@@ -277,6 +277,8 @@ export type TorrentDetail = z.infer<typeof torrentDetailSchema>;
 /** Résumé du sondage global (barre latérale, toasts) : transitions utiles. */
 export const torrentPollSummarySchema = z.object({
   active: z.number(),
+  /** Débit de réception total (octets/s) ; menu latéral, plan des écarts B2. */
+  dlSpeed: z.number().optional(),
   items: z.array(
     z.object({ hash: z.string(), state: torrentStateSchema, name: z.string(), size: z.number() }),
   ),
@@ -297,6 +299,35 @@ export const torrentResolveSchema = z.object({
 export type TorrentResolve = z.infer<typeof torrentResolveSchema>;
 
 /** Carte VPN (Gluetun) de la page qBittorrent. */
+/**
+ * Dossiers proposés à l'ajout d'un torrent, comme l'interface web du client :
+ * dossier par défaut et, par catégorie (qBittorrent), son dossier propre.
+ */
+export const torrentAddDefaultsSchema = z.object({
+  savePath: nullableString,
+  categoryPaths: z.record(z.string(), z.string()),
+});
+export type TorrentAddDefaults = z.infer<typeof torrentAddDefaultsSchema>;
+
+/**
+ * Disque du dossier de téléchargement (plan des écarts B4) : point de montage
+ * vu par Radarr/Sonarr qui le contient, avec sa capacité ; `null` sans
+ * correspondance (seul l'espace libre du client est alors connu).
+ */
+export const torrentDiskSchema = z.object({
+  savePath: nullableString,
+  mount: z.object({ path: z.string(), totalSpace: z.number(), freeSpace: z.number() }).nullable(),
+});
+export type TorrentDisk = z.infer<typeof torrentDiskSchema>;
+
+/** État du VPN poussé par le flux (`vpn.gluetun`), indicateur de débit de l'accueil. */
+export const vpnStatusSchema = z.object({
+  ok: z.boolean(),
+  country: z.string().nullable(),
+  city: z.string().nullable(),
+});
+export type VpnStatus = z.infer<typeof vpnStatusSchema>;
+
 export const torrentVpnSchema = z.object({
   ok: z.boolean(),
   status: nullableString,

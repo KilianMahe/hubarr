@@ -5,6 +5,7 @@
 // mise en avant) ; cartes indépendantes et masquées sans service.
 
 import type {
+  DashboardAttention,
   DashboardHealth,
   DashboardHero,
   DashboardPage,
@@ -167,6 +168,34 @@ describe('cartes', () => {
     expect(recent.json<DashboardRecent>().items.map((i) => i.type)).toEqual(['series']);
     const hero = (await env.browser.get('/api/tableau-de-bord/widget/hero')).json<DashboardHero>();
     expect(hero.stats).toEqual({ films: null, series: 1 });
+  });
+
+  it('« À traiter » : manquants surveillés par instance, sources injoignables ignorées', async () => {
+    env = await mediaEnv();
+    env.up.radarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 12 } });
+    env.up.radarr4k.on('GET /api/v3/wanted/missing', { status: 500, text: 'boom' });
+    env.up.sonarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 0 } });
+    const body = (
+      await env.browser.get('/api/tableau-de-bord/widget/attention')
+    ).json<DashboardAttention>();
+    expect(body).toEqual({
+      missing: [{ service: 'radarr', slug: env.radarr.slug, name: 'Films', count: 12 }],
+      indexers: null,
+    });
+  });
+
+  it('« À traiter » : un compte ne voit que les instances qu’il peut lire', async () => {
+    env = await mediaEnv({
+      role: 'user',
+      permissions: ({ sonarr }) => ({ [`sonarr:${sonarr.slug}`]: 'read' }),
+    });
+    env.up.radarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 12 } });
+    env.up.radarr4k.on('GET /api/v3/wanted/missing', { body: { totalRecords: 1 } });
+    env.up.sonarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 3 } });
+    const body = (
+      await env.browser.get('/api/tableau-de-bord/widget/attention')
+    ).json<DashboardAttention>();
+    expect(body.missing.map((row) => row.slug)).toEqual([env.sonarr.slug]);
   });
 
   it('cartes masquées sans service (bibliothèques, Seerr, TMDB, Transmission, Emby, activité)', async () => {

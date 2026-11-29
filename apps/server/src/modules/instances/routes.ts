@@ -6,6 +6,7 @@
 import {
   instanceCreateRequestSchema,
   instanceListResponseSchema,
+  instanceMenuRequestSchema,
   instanceTestResponseSchema,
   instanceTypeSchema,
   instanceUpdateRequestSchema,
@@ -27,6 +28,8 @@ import {
   listInstances,
   setDefaultInstance,
   setInstanceEnabled,
+  instanceInMenu,
+  setInstanceInMenu,
   toPublicInstance,
   updateInstance,
   type InstanceRow,
@@ -55,7 +58,9 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
 
   const list = (type: InstanceType): InstanceListResponse => ({
     type,
-    instances: listInstances(app.db, type).map(toPublicInstance),
+    instances: listInstances(app.db, type).map((row) =>
+      toPublicInstance(row, instanceInMenu(app.db, row)),
+    ),
   });
   const find = (id: number): InstanceRow => {
     const row = findInstanceById(app.db, id);
@@ -134,6 +139,18 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
     async (request) => {
       const row = find(request.params.id);
       setInstanceEnabled(app.db, row, !row.enabled);
+      afterMutation();
+      return list(row.type as InstanceType);
+    },
+  );
+
+  // Affichage dans le menu latéral, par instance (remplace le réglage du service).
+  app.post(
+    '/api/admin/instances/:id/menu',
+    { schema: { params: idParams, body: instanceMenuRequestSchema, ...listResponse } },
+    async (request) => {
+      const row = find(request.params.id);
+      setInstanceInMenu(app.db, row, request.body.visible);
       afterMutation();
       return list(row.type as InstanceType);
     },

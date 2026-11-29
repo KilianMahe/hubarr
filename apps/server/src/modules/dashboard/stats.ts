@@ -15,31 +15,53 @@ import {
   addDays,
   dayInZone,
   type DashboardDisks,
+  type DashboardDownloads,
+  type DownloadClientId,
 } from '@hubarr/shared';
 
-/** Élément terminé : fin (secondes Unix) et taille (octets). */
+/** Élément terminé : client, fin (secondes Unix) et taille (octets). */
 export interface CompletedItem {
+  client: DownloadClientId;
   completedAt: number | null;
   bytes: number;
 }
 
-/** Octets par jour de fin, des `days` derniers jours (aujourd'hui compris), du plus ancien au plus récent. */
+type DownloadDay = DashboardDownloads['days'][number];
+
+/**
+ * Octets et éléments par jour de fin, des `days` derniers jours (aujourd'hui
+ * compris), du plus ancien au plus récent, avec le détail par client (pour
+ * l'infobulle du graphique).
+ */
 export function bytesPerDay(
   items: readonly CompletedItem[],
   today: string,
   timezone: string,
   days = DOWNLOAD_STATS_DAYS,
-): { day: string; bytes: number }[] {
+): DownloadDay[] {
   const first = addDays(today, -(days - 1));
-  const totals = new Map<string, number>();
-  for (let i = 0; i < days; i += 1) totals.set(addDays(first, i), 0);
+  const totals = new Map<string, DownloadDay>();
+  for (let i = 0; i < days; i += 1) {
+    const day = addDays(first, i);
+    totals.set(day, { day, bytes: 0, count: 0, clients: [] });
+  }
   for (const item of items) {
     if (item.completedAt === null || item.completedAt <= 0 || !(item.bytes > 0)) continue;
     const day = dayInZone(item.completedAt * 1000, timezone);
     const current = day === null ? undefined : totals.get(day);
-    if (day !== null && current !== undefined) totals.set(day, current + item.bytes);
+    if (current === undefined) continue;
+    current.bytes += item.bytes;
+    current.count += 1;
+    const client = current.clients.find((c) => c.id === item.client);
+    if (client) {
+      client.bytes += item.bytes;
+      client.count += 1;
+    } else current.clients.push({ id: item.client, bytes: item.bytes, count: 1 });
   }
-  return [...totals.entries()].map(([day, bytes]) => ({ day, bytes }));
+  return [...totals.values()].map((d) => ({
+    ...d,
+    clients: d.clients.sort((a, b) => b.bytes - a.bytes),
+  }));
 }
 
 /** Début (secondes Unix) de la période : un jour de marge pour les fuseaux. */

@@ -12,19 +12,24 @@ import MediaListItem from '../../components/ds/MediaListItem.vue';
 import MetaLine from '../../components/ds/MetaLine.vue';
 import StatusChip from '../../components/ds/StatusChip.vue';
 import SessionCard from './SessionCard.vue';
+import { activitySummary } from './activity-api';
 
 const props = defineProps<{
   activity: Activity | undefined;
-  service: 'tautulli' | 'tracearr';
+  service: 'tautulli' | 'tracearr' | 'emby';
   emptyKey: string;
   compact?: boolean;
+  /** Titre de la section (« En cours de lecture »), suivi du résumé en mono. */
+  title?: string | undefined;
 }>();
 const emit = defineEmits<{ open: [session: ActivitySession] }>();
 const { t } = useI18n();
 const errorKey = (error: string) =>
   props.service === 'tautulli'
     ? `dashboard.plex.error.${error}`
-    : `dashboard.plex.error_tracearr.${error}`;
+    : props.service === 'emby'
+      ? `dashboard.emby.error.${error}`
+      : `dashboard.plex.error_tracearr.${error}`;
 const mbps = (kbps: number) => Math.round((kbps / 1000) * 10) / 10;
 function decisionOf(session: ActivitySession): { key: string; color: string } | null {
   switch (session.transcodeDecision) {
@@ -112,46 +117,47 @@ const titleOf = (session: ActivitySession) =>
       </div>
     </template>
     <template v-else>
-      <div class="d-flex flex-wrap ga-2 mb-3 text-body-small">
-        <v-chip size="small" label
-          >{{ activity.streamCount }} {{ t('dashboard.plex.streams') }}</v-chip
-        >
-        <v-chip size="small" label color="success">{{
-          t('dashboard.plex.summary.direct_play', { count: activity.directPlayCount })
-        }}</v-chip>
-        <v-chip size="small" label color="info">{{
-          t('dashboard.plex.summary.direct_stream', { count: activity.directStreamCount })
-        }}</v-chip>
-        <v-chip size="small" label color="warning">{{
-          t('dashboard.plex.summary.transcode', { count: activity.transcodeCount })
-        }}</v-chip>
-        <v-chip v-if="activity.bandwidth" size="small" label
-          >{{ t('dashboard.plex.bandwidth.total') }} {{ mbps(activity.bandwidth.totalKbps) }}
-          {{ t('dashboard.plex.mbps') }} ({{ t('dashboard.plex.bandwidth.lan') }}
-          {{ mbps(activity.bandwidth.lanKbps) }} · {{ t('dashboard.plex.bandwidth.wan') }}
-          {{ mbps(activity.bandwidth.wanKbps) }})</v-chip
-        >
-        <v-chip v-else-if="activity.totalBitrate" size="small" label>{{
-          activity.totalBitrate
-        }}</v-chip>
+      <div class="activity-head">
+        <h2 v-if="title" class="activity-head__title">{{ title }}</h2>
+        <span class="activity-head__summary mono" data-test="activity-summary">{{
+          activitySummary(activity, t)
+        }}</span>
       </div>
       <EmptyState v-if="activity.sessions.length === 0" :title="t(emptyKey)" />
-      <v-row v-else density="compact">
-        <v-col
+      <div v-else class="activity-grid">
+        <SessionCard
           v-for="(session, i) in activity.sessions"
           :key="session.sessionKey ?? i"
-          cols="12"
-          md="6"
-          xl="4"
-        >
-          <SessionCard :session="session" @open="emit('open', session)" />
-        </v-col>
-      </v-row>
+          :session="session"
+          @open="emit('open', session)"
+        />
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
+.activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.activity-head__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.activity-head__summary {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.activity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+}
 .activity-rows {
   margin: 0 -16px;
 }

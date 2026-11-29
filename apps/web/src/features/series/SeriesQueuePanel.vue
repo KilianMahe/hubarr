@@ -3,23 +3,14 @@
 // File d'attente de la page Séries (`#queue-card` de `series.html.twig`) :
 // repliée, masquée si vide, compteur ; relue toutes les 2 s (suspendue onglet
 // caché), `RefreshMonitoredDownloads` un tour sur trois. Ligne : série et
-// épisode, qualité, progression, statut et premier message ; forcer le
-// téléchargement (délai, file), supprimer (client, sans liste de blocage).
-// Bandeau des éléments en avertissement : nettoyer les « déjà importés »,
-// importer les autres (aperçu de Sonarr) avec le bilan et ses motifs.
+// épisode, qualité, progression, statut et premier message ; « Actualiser et
+// scanner » la série et « Gérer l'import » (import manuel détaillé, retrait ;
+// `QueueRowActions`), forcer le téléchargement (délai, file), supprimer
+// (client, sans liste de blocage). Pas d'action groupée.
 // `standalone` (onglet « File d'attente », P5c.6, V18) : toujours dépliée,
-// affichée même vide ; la série mène à sa fiche ; « Actualiser » et
-// « Scanner » la série depuis la ligne. Un élément bloqué, en avertissement ou
-// en erreur ouvre la gestion de l'import (import manuel détaillé, retrait).
+// affichée même vide.
 import type { SeriesQueueItem } from '@hubarr/shared';
-import {
-  msBuild,
-  msClose,
-  msDownload,
-  msFolderOpen,
-  msKeyboardArrowDown,
-  msRefresh,
-} from '../../components/symbols';
+import { msClose, msDownload, msKeyboardArrowDown } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -27,7 +18,8 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import { mediaDetailLocation } from '../../app/media-links';
 import QueueItemDialog from '../dashboard/QueueItemDialog.vue';
-import { isManageable, queueRow, type DashboardQueueRow } from '../dashboard/dashboard-queue';
+import QueueRowActions from '../dashboard/QueueRowActions.vue';
+import { queueRow, type DashboardQueueRow } from '../dashboard/dashboard-queue';
 import { queueActions, queueProgress } from '../movies/queue';
 import { seriesSize } from './library';
 import { seriesApi, seriesKeys } from './series-api';
@@ -35,15 +27,12 @@ import {
   SERIES_QUEUE_POLL_MS,
   SERIES_QUEUE_REFRESH_EVERY,
   SERIES_QUEUE_TONE_COLORS,
-  classifyQueueWarnings,
-  formatImportReasons,
   seriesIdsOf,
   seriesLeftQueue,
   seriesQueueTone,
   statusMessagesText,
 } from './series-queue';
 import { useLiveQuery } from '../../app/live';
-import { useNotifyStore } from '../../app/stores/notify';
 import { vWrite } from '../../app/access';
 
 const props = defineProps<{ slug: string; standalone?: boolean }>();
@@ -54,7 +43,6 @@ const emit = defineEmits<{
   notice: [type: 'success' | 'warning' | 'error', text: string];
 }>();
 const { t } = useI18n();
-const notify = useNotifyStore();
 
 let tick = 0;
 const queue = useQuery({
@@ -85,25 +73,8 @@ watch(items, (list) => {
   previous = seriesIdsOf(list);
 });
 
-const warnings = computed(() => classifyQueueWarnings(items.value));
 const busy = ref<Record<string, boolean>>({});
 const refetch = () => queue.refetch();
-
-/** Actualiser ou scanner la série d'une ligne (V18). */
-async function seriesCommand(item: SeriesQueueItem, kind: 'refresh' | 'rescan'): Promise<void> {
-  if (item.seriesId === null) return;
-  const key = `${kind}${item.id ?? item.seriesId}`;
-  const name = `${t(`media.queue_page.${kind}`)} · ${item.seriesTitle}`;
-  busy.value = { ...busy.value, [key]: true };
-  try {
-    await (kind === 'refresh' ? seriesApi.refresh : seriesApi.rescan)(props.slug, item.seriesId);
-    notify.success('server.command_started', { name });
-  } catch {
-    notify.error('server.command_error', { name });
-  } finally {
-    busy.value = { ...busy.value, [key]: false };
-  }
-}
 
 async function grab(item: SeriesQueueItem): Promise<void> {
   if (item.id === null) return;
@@ -136,70 +107,11 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
-const cleanOpen = ref(false);
-const cleaning = ref(false);
-async function cleanStale(): Promise<void> {
-  cleaning.value = true;
-  const targets = warnings.value.stale.flatMap((item) => (item.id === null ? [] : [item.id]));
-  await Promise.allSettled(
-    targets.map((id) =>
-      seriesApi.queueDelete(props.slug, id, { removeFromClient: true, blocklist: false }),
-    ),
-  );
-  cleaning.value = false;
-  await refetch();
-}
-
-const importing = ref(false);
-async function importBlocked(): Promise<void> {
-  importing.value = true;
-  const payload = warnings.value.blocked
-    .map((item) => ({ path: item.outputPath ?? '', downloadId: item.downloadId ?? '' }))
-    .filter((item) => item.path !== '' || item.downloadId !== '');
-  try {
-    const result = await seriesApi.queueImport(props.slug, { items: payload });
-    const total = result.imported + result.skipped;
-    const reasons = formatImportReasons(result.reasons);
-    if (result.ok && result.imported > 0 && result.skipped === 0) {
-      emit(
-        'notice',
-        'success',
-        t('media.series.queue.import_done_tpl', { IMPORTED: result.imported }),
-      );
-      setTimeout(() => void refetch(), 3_000);
-    } else if (result.imported > 0) {
-      emit(
-        'notice',
-        'warning',
-        t('media.series.queue.import_partial_tpl', {
-          IMPORTED: result.imported,
-          TOTAL: total,
-          SKIPPED: result.skipped,
-          REASONS: reasons,
-        }),
-      );
-      setTimeout(() => void refetch(), 3_000);
-    } else {
-      emit(
-        'notice',
-        'error',
-        total > 0
-          ? t('media.series.queue.import_none_tpl', { TOTAL: total, REASONS: reasons })
-          : t('media.series.queue.error'),
-      );
-    }
-  } catch {
-    emit('notice', 'error', t('media.series.queue.error'));
-  } finally {
-    importing.value = false;
-  }
-}
-
 // Gestion de l'import : la ligne survit à la fermeture (animation du dialogue).
 const managed = ref<DashboardQueueRow | null>(null);
 const manageOpen = ref(false);
-function manage(item: SeriesQueueItem): void {
-  managed.value = queueRow('sonarr', props.slug, '', item);
+function manage(row: DashboardQueueRow): void {
+  managed.value = row;
   manageOpen.value = true;
 }
 
@@ -244,49 +156,6 @@ function statusLabel(item: SeriesQueueItem): string {
       }}</v-chip>
     </button>
     <template v-if="expanded && items.length > 0">
-      <v-alert
-        v-if="warnings.stale.length > 0 || warnings.blocked.length > 0"
-        type="warning"
-        variant="tonal"
-        density="compact"
-        rounded="0"
-        data-test="series-queue-warnings"
-      >
-        <div class="d-flex flex-wrap align-center ga-2">
-          <span>
-            <strong v-if="warnings.stale.length > 0">{{
-              t('media.series.queue.warning_already_imported', { count: warnings.stale.length })
-            }}</strong>
-            <template v-if="warnings.stale.length > 0 && warnings.blocked.length > 0"> + </template>
-            <strong v-if="warnings.blocked.length > 0" class="text-error">{{
-              t('media.series.queue.warning_imports_pending', { count: warnings.blocked.length })
-            }}</strong>
-          </span>
-          <v-spacer />
-          <v-btn
-            v-if="warnings.stale.length > 0"
-            v-write
-            size="small"
-            color="warning"
-            variant="flat"
-            :loading="cleaning"
-            data-test="series-queue-clean"
-            @click="cleanOpen = true"
-            >{{ t('media.series.queue.clean_duplicates', { count: warnings.stale.length }) }}</v-btn
-          >
-          <v-btn
-            v-if="warnings.blocked.length > 0"
-            v-write
-            size="small"
-            color="service"
-            variant="flat"
-            :loading="importing"
-            data-test="series-queue-import"
-            @click="importBlocked"
-            >{{ t('media.series.queue.import_files', { count: warnings.blocked.length }) }}</v-btn
-          >
-        </div>
-      </v-alert>
       <v-table density="compact" class="series-queue__table">
         <thead>
           <tr>
@@ -345,42 +214,7 @@ function statusLabel(item: SeriesQueueItem): string {
               </div>
             </td>
             <td class="text-end text-no-wrap series-queue__actions">
-              <template v-if="standalone && item.seriesId !== null">
-                <v-btn
-                  v-write
-                  :icon="msRefresh"
-                  size="small"
-                  variant="text"
-                  :loading="busy[`refresh${item.id ?? item.seriesId}`]"
-                  :aria-label="t('media.queue_page.refresh')"
-                  :title="t('media.queue_page.refresh')"
-                  data-test="series-queue-refresh"
-                  @click="seriesCommand(item, 'refresh')"
-                />
-                <v-btn
-                  v-write
-                  :icon="msFolderOpen"
-                  size="small"
-                  variant="text"
-                  :loading="busy[`rescan${item.id ?? item.seriesId}`]"
-                  :aria-label="t('media.queue_page.rescan')"
-                  :title="t('media.queue_page.rescan')"
-                  data-test="series-queue-rescan"
-                  @click="seriesCommand(item, 'rescan')"
-                />
-              </template>
-              <v-btn
-                v-if="isManageable(item)"
-                v-write
-                :icon="msBuild"
-                size="small"
-                variant="text"
-                color="warning"
-                :aria-label="t('dashboard.queue.manage.open', { title: item.seriesTitle })"
-                :title="t('dashboard.queue.manage.open', { title: item.seriesTitle })"
-                data-test="series-queue-manage"
-                @click="manage(item)"
-              />
+              <QueueRowActions :row="queueRow('sonarr', slug, '', item)" @manage="manage" />
               <v-btn
                 v-if="queueActions(item).grab"
                 v-write
@@ -415,11 +249,6 @@ function statusLabel(item: SeriesQueueItem): string {
       v-model="deleteOpen"
       :message="t('media.series.queue.confirm_delete')"
       @confirm="confirmDelete"
-    />
-    <ConfirmDialog
-      v-model="cleanOpen"
-      :message="t('media.series.queue.confirm_clean', { count: warnings.stale.length })"
-      @confirm="cleanStale"
     />
   </v-card>
 </template>

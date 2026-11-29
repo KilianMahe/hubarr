@@ -12,6 +12,7 @@
 //   étiquettes 15 s (la liste est relue toutes les 3 s).
 
 import {
+  type TorrentAddDefaults,
   TORRENT_CAPABILITIES,
   type Torrent,
   type TorrentDetail,
@@ -229,6 +230,21 @@ export class QBittorrentClient implements TorrentClient {
 
   async categories(): Promise<string[]> {
     return (await this.#loadMeta()).categories;
+  }
+
+  async addDefaults(): Promise<TorrentAddDefaults> {
+    const [prefs, categories] = await Promise.all([
+      this.http.get('/api/v2/app/preferences'),
+      this.http.get('/api/v2/torrents/categories'),
+    ]);
+    const categoryPaths: Record<string, string> = {};
+    if (isRecord(categories)) {
+      for (const [name, value] of Object.entries(categories)) {
+        const path = isRecord(value) ? str(value.savePath) : '';
+        if (path !== '') categoryPaths[name] = path;
+      }
+    }
+    return { savePath: (isRecord(prefs) ? str(prefs.save_path) : '') || null, categoryPaths };
   }
 
   async tags(): Promise<string[]> {

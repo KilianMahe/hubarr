@@ -469,6 +469,9 @@ async function addMovie(movie: CollectionMovie): Promise<void> {
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.9));
 }
 .collection-thumb {
+  /* Écart avec le titre : l'emplacement `prepend` n'en ajoute pas à une image. */
+  flex: none;
+  margin-inline-end: 12px;
   width: 32px;
   height: 48px;
   border-radius: 4px;

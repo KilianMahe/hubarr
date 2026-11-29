@@ -1,26 +1,38 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Utilisateurs Seerr (`jellyseerr/users.html.twig`, routes n° 73, 75-77) :
-// recherche, tableau (nom, e-mail, rôle, demandes, inscription), création
+// recherche, une carte par utilisateur comme pour Tracearr (`UserCard` : nom,
+// e-mail, demandes, inscription, rôle), création
 // d'un utilisateur local, import depuis Jellyfin (utilisateurs non encore
 // importés), suppression confirmée (ni le propriétaire ni un admin), lien
-// vers la fiche.
+// vers la fiche. Sur mobile, création et import passent dans un menu ⋮.
 import type { SeerrUser } from '@hubarr/shared';
-import { msDelete, msInput, msPersonAdd } from '../../../components/symbols';
+import {
+  msDelete,
+  msGroup,
+  msInput,
+  msMoreVert,
+  msPersonAdd,
+  msSearch,
+} from '../../../components/symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
 import { apiErrorText } from '../../../app/api/error-text';
 import { useFormat } from '../../../app/format';
 import { fillLegacy } from '../../../app/legacy-template';
 import { useNotifyStore } from '../../../app/stores/notify';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import ResponsiveDialog from '../../../components/ResponsiveDialog.vue';
+import EmptyState from '../../../components/EmptyState.vue';
+import UserCard from '../../../components/ds/UserCard.vue';
 import SeerrPage from '../SeerrPage.vue';
 import { field, seerrApi, text } from '../seerr-api';
 
 const { t } = useI18n();
 const format = useFormat();
+const { smAndDown } = useDisplay();
 const notify = useNotifyStore();
 const queryClient = useQueryClient();
 const users = useQuery({
@@ -90,87 +102,125 @@ async function importUsers(): Promise<void> {
     :error="users.isError.value"
   >
     <template #actions>
-      <v-btn
-        :prepend-icon="msPersonAdd"
-        variant="tonal"
-        data-test="seerr-user-create"
-        @click="createOpen = true"
-        >{{ t('jellyseerr.users.create_user') }}</v-btn
-      >
-      <v-btn
-        :prepend-icon="msInput"
-        variant="tonal"
-        data-test="seerr-user-import"
-        @click="importOpen = true"
-        >{{ t('jellyseerr.users.import_jellyfin') }}</v-btn
-      >
+      <!-- Sur mobile, un menu ⋮ : deux boutons à libellé ne tiennent pas à côté du titre. -->
+      <v-menu v-if="smAndDown" location="bottom end">
+        <template #activator="{ props: menu }">
+          <v-btn
+            v-bind="menu"
+            :icon="msMoreVert"
+            variant="text"
+            :aria-label="t('common.action.more_actions')"
+            data-test="seerr-users-more"
+          />
+        </template>
+        <v-list density="compact">
+          <v-list-item
+            :prepend-icon="msPersonAdd"
+            :title="t('jellyseerr.users.create_user')"
+            data-test="seerr-user-create"
+            @click="createOpen = true"
+          />
+          <v-list-item
+            :prepend-icon="msInput"
+            :title="t('jellyseerr.users.import_jellyfin')"
+            data-test="seerr-user-import"
+            @click="importOpen = true"
+          />
+        </v-list>
+      </v-menu>
+      <template v-else>
+        <v-btn
+          :prepend-icon="msPersonAdd"
+          variant="tonal"
+          data-test="seerr-user-create"
+          @click="createOpen = true"
+          >{{ t('jellyseerr.users.create_user') }}</v-btn
+        >
+        <v-btn
+          :prepend-icon="msInput"
+          variant="tonal"
+          data-test="seerr-user-import"
+          @click="importOpen = true"
+          >{{ t('jellyseerr.users.import_jellyfin') }}</v-btn
+        >
+      </template>
     </template>
-    <v-filter-field
-      v-model="search"
-      :placeholder="t('jellyseerr.users.search_placeholder')"
-      density="compact"
-      hide-details
-      clearable
-      class="mb-3"
-      style="max-width: 360px"
+    <div class="d-flex align-center flex-wrap ga-2 mb-3">
+      <h2 class="text-title-medium">{{ t('jellyseerr.users.page_title') }}</h2>
+      <v-chip size="small" variant="tonal">{{ (users.data.value?.users ?? []).length }}</v-chip>
+      <v-spacer />
+      <v-filter-field
+        v-if="(users.data.value?.users ?? []).length > 6"
+        v-model="search"
+        :prepend-inner-icon="msSearch"
+        :placeholder="t('jellyseerr.users.search_placeholder')"
+        :aria-label="t('jellyseerr.users.search_placeholder')"
+        density="compact"
+        hide-details
+        clearable
+        class="seerr-users__search"
+        data-test="seerr-users-search"
+      />
+    </div>
+    <EmptyState
+      v-if="(users.data.value?.users ?? []).length === 0"
+      :icon="msGroup"
+      :title="t('jellyseerr.users.empty')"
+      inline
     />
-    <v-card variant="flat" border>
-      <v-table density="compact" hover>
-        <thead>
-          <tr>
-            <th>{{ t('jellyseerr.users.col_user') }}</th>
-            <th>{{ t('jellyseerr.users.col_perms') }}</th>
-            <th>{{ t('jellyseerr.users.col_requests') }}</th>
-            <th>{{ t('jellyseerr.users.col_registered') }}</th>
-            <th class="text-end" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="user in shown" :key="user.id" data-test="seerr-user-row">
-            <td>
-              <router-link
-                v-if="user.id !== 1"
-                :to="{ name: 'seerr-user', params: { id: user.id } }"
-                >{{ user.displayName || user.email }}</router-link
-              >
-              <span v-else>{{ user.displayName || user.email }}</span>
-              <div class="text-caption text-muted">{{ user.email }}</div>
-            </td>
-            <td>
-              <v-chip
-                size="x-small"
-                label
-                :color="
-                  user.role === 'admin' ? 'error' : user.role === 'manager' ? 'warning' : undefined
-                "
-                >{{
-                  t(`jellyseerr.user_detail.role_${user.role === 'limited' ? 'user' : user.role}`)
-                }}</v-chip
-              >
-            </td>
-            <td>{{ field(user, 'requestCount', 0) }}</td>
-            <td class="text-no-wrap">
-              {{ field(user, 'createdAt', null) ? format.date(field(user, 'createdAt', '')) : '—' }}
-            </td>
-            <td class="text-end">
-              <v-btn
-                v-if="deletable(user)"
-                :icon="msDelete"
-                size="small"
-                variant="text"
-                color="error"
-                :aria-label="t('jellyseerr.users.action_delete')"
-                data-test="seerr-user-delete"
-                @click="
-                  deleteTarget = user;
-                  deleteOpen = true;
-                "
-              />
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-    </v-card>
+    <div v-else class="seerr-users__grid">
+      <UserCard
+        v-for="user in shown"
+        :key="user.id"
+        :name="user.displayName || user.email || null"
+        :subtitle="user.displayName ? (user.email ?? null) : null"
+        :to="user.id !== 1 ? { name: 'seerr-user', params: { id: user.id } } : undefined"
+        :label="user.displayName || user.email || ''"
+        :stats="[
+          {
+            label: t('jellyseerr.users.col_requests'),
+            value: String(field(user, 'requestCount', 0)),
+          },
+          {
+            label: t('jellyseerr.users.col_registered'),
+            value: field(user, 'createdAt', null)
+              ? (format.date(field(user, 'createdAt', '')) ?? '—')
+              : '—',
+          },
+        ]"
+        data-test="seerr-user-row"
+      >
+        <template v-if="deletable(user)" #action>
+          <v-btn
+            :icon="msDelete"
+            size="small"
+            variant="text"
+            color="error"
+            :aria-label="t('jellyseerr.users.action_delete')"
+            data-test="seerr-user-delete"
+            @click.prevent.stop="
+              deleteTarget = user;
+              deleteOpen = true;
+            "
+          />
+        </template>
+        <div class="mt-3">
+          <v-chip
+            size="x-small"
+            label
+            :color="
+              user.role === 'admin' ? 'error' : user.role === 'manager' ? 'warning' : undefined
+            "
+            >{{
+              t(`jellyseerr.user_detail.role_${user.role === 'limited' ? 'user' : user.role}`)
+            }}</v-chip
+          >
+        </div>
+      </UserCard>
+    </div>
+    <p v-if="shown.length === 0 && (users.data.value?.users ?? []).length > 0" class="text-muted">
+      {{ t('jellyseerr.users.no_match') }}
+    </p>
 
     <ConfirmDialog
       v-model="deleteOpen"
@@ -254,3 +304,14 @@ async function importUsers(): Promise<void> {
     </ResponsiveDialog>
   </SeerrPage>
 </template>
+
+<style scoped>
+.seerr-users__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.seerr-users__search {
+  max-width: 260px;
+}
+</style>

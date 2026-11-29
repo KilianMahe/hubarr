@@ -3,7 +3,8 @@
 // Films manquants (`media/films_missing.html.twig`) : films suivis sans fichier,
 // 50 par page. Rechercher un film (suivi de la commande sur la ligne), ne plus
 // le suivre (ligne barrée), rechercher tous les manquants (bandeau de
-// progression « Film x/n — titre », bilan des téléchargements).
+// progression « Film x/n — titre », bilan des téléchargements). Recherche,
+// profil, état de sortie et tri portés par l'URL (`useMissingList`).
 import type { MissingMovie } from '@hubarr/shared';
 import { msBookmarkRemove, msSearch } from '../../components/symbols';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
@@ -18,7 +19,8 @@ import { reportedDownloads, searchedTitle } from './library';
 import { posterUrl } from './movie-display';
 import { moviesApi, moviesKeys } from './movies-api';
 import { useArrCommand } from './useArrCommand';
-import { useRoutePage } from './useRoutePage';
+import { useMissingList } from './useArrList';
+import MissingFilters from './MissingFilters.vue';
 import { mediaDetailLocation } from '../../app/media-links';
 import EmptyState from '../../components/EmptyState.vue';
 import { vWrite } from '../../app/access';
@@ -26,16 +28,32 @@ import { vWrite } from '../../app/access';
 const { t } = useI18n();
 const format = useFormat();
 const commands = useArrCommand();
-const { slug, page, setPage } = useRoutePage();
+const { slug, query, params, setPage, setProfile, setStatus, setSort, search } = useMissingList();
+const page = computed(() => query.value.page);
 
 const missing = useQuery({
-  queryKey: computed(() => moviesKeys.page(slug.value, 'missing', String(page.value))),
-  queryFn: ({ signal }) => moviesApi.missing(slug.value, page.value, signal),
+  queryKey: computed(() =>
+    moviesKeys.page(slug.value, 'missing', new URLSearchParams(params.value).toString()),
+  ),
+  queryFn: ({ signal }) => moviesApi.missing(slug.value, params.value, signal),
   placeholderData: keepPreviousData,
   retry: false,
 });
 const records = computed(() => missing.data.value?.records ?? []);
 const total = computed(() => missing.data.value?.totalRecords ?? 0);
+// Tous les manquants de l'instance, sans filtre : « Rechercher tous les manquants ».
+const allMissing = computed(() => missing.data.value?.allRecords ?? 0);
+const filtered = computed(
+  () => query.value.q !== '' || query.value.profile > 0 || query.value.status !== 'all',
+);
+// Profils de qualité de l'instance (filtre).
+const config = useQuery({
+  queryKey: computed(() => moviesKeys.config(slug.value)),
+  queryFn: ({ signal }) => moviesApi.config(slug.value, signal),
+  staleTime: 60_000,
+  retry: false,
+});
+const profiles = computed(() => config.data.value?.qualityProfiles ?? []);
 
 const unavailable = (movie: MissingMovie) =>
   movie.status === 'announced' || movie.status === 'inCinemas';
@@ -123,14 +141,14 @@ async function unmonitor(): Promise<void> {
 const searchAllOpen = ref(false);
 const searchingAll = ref(false);
 function askSearchAll(): void {
-  if (total.value === 0) {
+  if (allMissing.value === 0) {
     banner.value = { type: 'warning', text: t('media.films_missing.no_missing') };
     return;
   }
   searchAllOpen.value = true;
 }
 async function searchAll(): Promise<void> {
-  const count = total.value;
+  const count = allMissing.value;
   searchingAll.value = true;
   banner.value = { type: 'info', text: t('media.films_missing.searching_for', { count }) };
   try {
@@ -214,6 +232,16 @@ async function searchAll(): Promise<void> {
         >{{ t('media.films_missing.search_all') }}</v-btn
       >
     </div>
+    <MissingFilters
+      v-model:search="search"
+      :profiles="profiles"
+      :profile="query.profile"
+      :status="query.status"
+      :sort="query.sort"
+      @update:profile="setProfile"
+      @update:status="setStatus"
+      @update:sort="setSort"
+    />
     <v-alert
       v-if="banner"
       :type="banner.type"
@@ -235,7 +263,17 @@ async function searchAll(): Promise<void> {
       border
       :class="{ 'opacity-60': missing.isPlaceholderData.value }"
     >
-      <EmptyState v-if="records.length === 0" inline :title="t('media.films_missing.empty')" />
+      <EmptyState
+        v-if="records.length === 0"
+        inline
+        :title="
+          query.q
+            ? t('media.arr_lists.no_match', { q: query.q })
+            : filtered
+              ? t('media.arr_lists.no_match_filters')
+              : t('media.films_missing.empty')
+        "
+      />
       <v-list v-else lines="two" class="py-0">
         <v-list-item
           v-for="movie in records"
@@ -321,7 +359,7 @@ async function searchAll(): Promise<void> {
 
     <ConfirmDialog
       v-model="searchAllOpen"
-      :message="t('media.films_missing.confirm_search_all', { count: total })"
+      :message="t('media.films_missing.confirm_search_all', { count: allMissing })"
       :confirm-label="t('media.films_missing.search_all')"
       @confirm="searchAll"
     />
@@ -336,6 +374,9 @@ async function searchAll(): Promise<void> {
 
 <style scoped>
 .radarr-poster {
+  /* Écart avec le titre : l'emplacement `prepend` n'en ajoute pas à une image. */
+  flex: none;
+  margin-inline-end: 12px;
   width: 36px;
   height: 54px;
   border-radius: 4px;

@@ -10,6 +10,7 @@
 // (-1 = illimité).
 
 import {
+  type TorrentAddDefaults,
   TORRENT_CAPABILITIES,
   type Torrent,
   type TorrentDetail,
@@ -268,6 +269,11 @@ export class DelugeClient implements TorrentClient {
 
   async version(): Promise<string> {
     return str(await this.#call('daemon.get_version'));
+  }
+
+  async addDefaults(): Promise<TorrentAddDefaults> {
+    const config = await this.#call('core.get_config_value', ['download_location']);
+    return { savePath: str(config) || null, categoryPaths: {} };
   }
 
   async torrents(): Promise<Torrent[]> {

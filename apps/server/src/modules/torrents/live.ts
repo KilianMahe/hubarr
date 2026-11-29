@@ -23,6 +23,7 @@ export async function torrentSummary(
   const torrents = await sharedTorrents(app, id);
   return {
     active: torrents.filter((t) => t.state === 'downloading').length,
+    dlSpeed: torrents.reduce((sum, t) => sum + (t.dlSpeed > 0 ? t.dlSpeed : 0), 0),
     items: torrents
       .filter((t) => ['completed', 'error', 'downloading', 'seeding'].includes(t.state))
       .map((t) => ({ hash: t.hash, state: t.state, name: t.name, size: t.size })),

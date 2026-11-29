@@ -16,12 +16,11 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { Db } from '../../db/client';
-import { listInstances } from '../instances/instances';
+import { colorOf, instanceInMenu, listInstances } from '../instances/instances';
 import { isServiceConfigured, isServiceDisabled } from '../services/config';
 import { readResolvedPreferences } from '../settings/preferences';
 import { readSidebarVisibility } from '../settings/routes';
 import { SETTING_KEYS, getSetting } from '../settings/settings';
-import { readTheme } from '../theme/theme';
 import type { AccessScope } from '../users/access-scope';
 import { readUserPreferences } from '../users/users';
 
@@ -46,11 +45,13 @@ export function readBootstrapServices(db: Db, scope?: AccessScope): BootstrapSer
   const instances = (type: 'radarr' | 'sonarr') =>
     listInstances(db, type)
       .filter((row) => visible(type, row.slug))
-      .map(({ slug, name, enabled, isDefault }) => ({
-        slug,
-        name,
-        enabled,
-        isDefault,
+      .map((row) => ({
+        slug: row.slug,
+        name: row.name,
+        enabled: row.enabled,
+        isDefault: row.isDefault,
+        color: colorOf(row),
+        inMenu: instanceInMenu(db, row),
       }));
   return {
     states: Object.fromEntries(
@@ -90,7 +91,6 @@ export const bootstrapRoutes: FastifyPluginAsync<BootstrapRoutesOptions> = async
         // Sans session : ni version ni préférences de l'installation, fuseau du
         // serveur compris (le client les relit après la connexion).
         version: request.user === null ? '' : options.version,
-        theme: readTheme(app.db),
         services:
           request.user === null || !app.setup.isCompleted()
             ? NO_SERVICES

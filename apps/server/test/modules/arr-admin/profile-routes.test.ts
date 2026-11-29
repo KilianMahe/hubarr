@@ -125,6 +125,55 @@ describe.each(ARR_KINDS)('profils (%s)', (kind) => {
     expect((await env.browser.post(env.url('/profils-delai/4/supprimer'))).statusCode).toBe(200);
   });
 
+  it('profils de release : termes en liste, indexeurs, tri par nom ; CRUD', async () => {
+    env.upstream.on('GET', '/api/v3/releaseprofile', [
+      { id: 2, name: 'x265', enabled: true, required: ['x265', 'HEVC'], ignored: [], indexerId: 0 },
+      { id: 1, name: 'Anciens', required: 'FRENCH, MULTi', ignored: null, tags: [3] },
+    ]);
+    env.upstream.on('GET', '/api/v3/indexer', [{ id: 7, name: 'Torznab' }]);
+    const list = await env.browser.get(env.url('/profils-release'));
+    expect(list.json()).toMatchObject({
+      profiles: [
+        { id: 1, name: 'Anciens', required: ['FRENCH', 'MULTi'], ignored: [] },
+        { id: 2, name: 'x265', required: ['x265', 'HEVC'] },
+      ],
+      indexers: [{ id: 7, name: 'Torznab' }],
+    });
+    env.upstream.on('POST', '/api/v3/releaseprofile', { id: 4, name: 'Nouveau' });
+    env.upstream.on('PUT', '/api/v3/releaseprofile/4', { id: 4, ignored: ['CAM'] });
+    env.upstream.on('DELETE', '/api/v3/releaseprofile/4');
+    const created = await env.browser.post(env.url('/profils-release/ajouter'), {
+      name: 'Nouveau',
+      required: ['FRENCH'],
+      ignored: [],
+      indexerId: 7,
+    });
+    expect(created.statusCode).toBe(200);
+    expect(env.upstream.callsTo('POST', '/api/v3/releaseprofile')[0]?.body).toMatchObject({
+      required: ['FRENCH'],
+      indexerId: 7,
+    });
+    const updated = await env.browser.post(env.url('/profils-release/4/modifier'), {
+      required: [],
+      ignored: ['CAM'],
+    });
+    expect(updated.json()).toMatchObject({ id: 4, ignored: ['CAM'] });
+    // Terme vide refusé.
+    const invalid = await env.browser.post(env.url('/profils-release/ajouter'), {
+      required: [' '],
+      ignored: [],
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect((await env.browser.post(env.url('/profils-release/4/supprimer'))).statusCode).toBe(200);
+  });
+
+  it('profils de release : indexeurs illisibles, liste quand même', async () => {
+    env.upstream.on('GET', '/api/v3/releaseprofile', []);
+    env.upstream.on('GET', '/api/v3/indexer', {}, 500);
+    const list = await env.browser.get(env.url('/profils-release'));
+    expect(list.json()).toEqual({ profiles: [], indexers: [] });
+  });
+
   it('formats : liste, modèles de conditions, CRUD', async () => {
     env.upstream.on('GET', '/api/v3/customformat', [{ id: 1, name: 'Remux', specifications: [] }]);
     env.upstream.on('GET', '/api/v3/customformat/schema', [

@@ -8,7 +8,6 @@ import { SUPPORTED_LOCALES } from '../constants/i18n';
 import { authUserSchema } from './auth';
 import { displayValuesSchema } from './preferences';
 import { userPreferencesSchema } from './profile';
-import { resolvedThemeSchema } from './theme';
 
 /** État d'un service pour le shell (tiroir, gardes du routeur). */
 export const bootstrapServiceSchema = z.object({
@@ -23,6 +22,10 @@ export const bootstrapInstanceSchema = z.object({
   name: z.string(),
   enabled: z.boolean(),
   isDefault: z.boolean(),
+  /** Couleur de repère choisie (palette), `null` : couleur par défaut. */
+  color: z.string().nullable().optional(),
+  /** Affichée dans le menu latéral. */
+  inMenu: z.boolean().optional(),
 });
 
 export const bootstrapServicesSchema = z.object({
@@ -46,8 +49,6 @@ export const bootstrapResponseSchema = z.object({
   locale: z.enum(SUPPORTED_LOCALES),
   /** Version de l'image (`HUBARR_VERSION`) ; vide sans session. */
   version: z.string(),
-  /** Thème actif (`display_theme` + `display_theme_color`), résolu en couleurs. */
-  theme: resolvedThemeSchema,
   /** Services configurés et instances ; vide sans session authentifiée. */
   services: bootstrapServicesSchema,
   /**

@@ -11,6 +11,9 @@ import {
   cutoffParams,
   cutoffQueryFrom,
   foldTitle,
+  missingFiltered,
+  missingParams,
+  missingQueryFrom,
   titleMatches,
 } from '../src';
 
@@ -48,6 +51,18 @@ describe('critères des listes *arr', () => {
     expect(cutoffParams(query)).toEqual({ q: 'star', profile: '4' });
     expect(cutoffFiltered(query)).toBe(true);
     expect(cutoffFiltered(cutoffQueryFrom({ profile: 'abc' }))).toBe(false);
+  });
+
+  it('manquants : état et tri en plus ; défauts omis de l’URL', () => {
+    const query = missingQueryFrom({ status: 'announced', sort: 'title-asc', profile: '2' });
+    expect(query).toEqual({ page: 1, q: '', profile: 2, status: 'announced', sort: 'title-asc' });
+    expect(missingParams(query)).toEqual({ profile: '2', status: 'announced', sort: 'title-asc' });
+    const plain = missingQueryFrom({ status: 'deleted', sort: 'size', page: '2' });
+    expect(plain).toMatchObject({ status: 'all', sort: 'release-desc', page: 2 });
+    expect(missingParams(plain)).toEqual({ page: '2' });
+    expect(missingFiltered(plain)).toBe(false);
+    expect(missingFiltered({ ...plain, sort: 'release-asc' })).toBe(true);
+    expect(missingFiltered({ ...plain, status: 'released' })).toBe(true);
   });
 
   it('titres comparés sans casse ni accents', () => {

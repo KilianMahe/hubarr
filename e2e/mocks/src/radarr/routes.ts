@@ -474,7 +474,6 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
     return {};
   });
   app.post('/api/v3/queue/grab/:id', async () => ({}));
-  app.post('/api/v3/queue/grab/bulk', async () => ({}));
 
   // ── Manquants, cutoff, historique, liste de blocage ──────────────────────
   app.get('/api/v3/wanted/missing', async (request) =>

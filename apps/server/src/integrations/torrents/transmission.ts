@@ -7,6 +7,7 @@
 // limites de Transmission sont en Kio/s (0 = illimité via `…Limited`).
 
 import {
+  type TorrentAddDefaults,
   TORRENT_CAPABILITIES,
   type Torrent,
   type TorrentDetail,
@@ -200,6 +201,11 @@ export class TransmissionClient implements TorrentClient {
       .filter((t): t is Record<string, unknown> => isRecord(t) && typeof t.hashString === 'string')
       .map(normalizeTransmissionTorrent)
       .sort((a, b) => (b.addedOn ?? 0) - (a.addedOn ?? 0));
+  }
+
+  async addDefaults(): Promise<TorrentAddDefaults> {
+    const info = await this.#call('session-get', { fields: ['download-dir'] });
+    return { savePath: str(info['download-dir']) || null, categoryPaths: {} };
   }
 
   async stats(torrents: Torrent[]): Promise<TorrentStats> {

@@ -1,14 +1,26 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Distribution ou équipe d'un film : bandeau horizontal de cartes (photo TMDB,
-// nom, rôle). Le marque-page « Suivre cet artiste » arrive avec le suivi de
-// personnes (P2.6) via le slot `action`.
+// Distribution ou équipe d'une fiche en puces avatar (plan des écarts C2) :
+// photo TMDB (ou initiales), nom, rôle. Avec `limit`, les premières puces
+// seulement, puis « Tout voir (N) » (`more`). Le marque-page « Suivre cet
+// artiste » (P2.6) passe par le slot `action`.
 import type { MovieCredit } from '@hubarr/shared';
-import ScrollRow from '../../components/ScrollRow.vue';
-import { msPersonFill } from '../../components/symbols';
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { initials } from '../../app/avatar';
 import { posterUrl } from './movie-display';
 
-defineProps<{ people: { person: MovieCredit; role: string }[] }>();
+const props = defineProps<{
+  people: { person: MovieCredit; role: string }[];
+  limit?: number;
+}>();
+const emit = defineEmits<{ more: [] }>();
+const { t } = useI18n();
+
+const shown = computed(() =>
+  props.limit === undefined ? props.people : props.people.slice(0, props.limit),
+);
+const hidden = computed(() => props.people.length - shown.value.length);
 
 /** Photo TMDB en `w185` (l'original chargeait l'image d'origine). */
 function photo(url: string | null): string | null {
@@ -17,53 +29,95 @@ function photo(url: string | null): string | null {
 </script>
 
 <template>
-  <ScrollRow item-width="84px" role="list">
-    <div v-for="(entry, index) in people" :key="index" class="movie-credits__card" role="listitem">
-      <div class="movie-credits__photo">
+  <div class="credits" role="list">
+    <div
+      v-for="(entry, index) in shown"
+      :key="index"
+      class="credits__chip"
+      role="listitem"
+      data-test="credit-chip"
+    >
+      <span class="credits__avatar">
         <img
           v-if="photo(entry.person.image)"
-          :src="photo(entry.person.image)!"
+          :src="photo(entry.person.image) ?? ''"
           :alt="entry.person.personName"
           loading="lazy"
         />
-        <v-icon v-else :icon="msPersonFill" size="28" color="muted" />
-        <slot name="action" :person="entry.person" />
-      </div>
-      <div class="text-body-small font-weight-medium movie-credits__name">
-        {{ entry.person.personName }}
-      </div>
-      <div class="text-label-small text-muted movie-credits__name">{{ entry.role }}</div>
+        <template v-else>{{ initials(entry.person.personName) }}</template>
+      </span>
+      <span class="credits__text">
+        <span class="credits__name">{{ entry.person.personName }}</span>
+        <span v-if="entry.role" class="credits__role">{{ entry.role }}</span>
+      </span>
+      <slot name="action" :person="entry.person" />
     </div>
-  </ScrollRow>
+    <v-btn
+      v-if="hidden > 0"
+      variant="text"
+      size="small"
+      class="credits__more"
+      data-test="credits-more"
+      @click="emit('more')"
+      >{{ t('media.detail.see_all_count', { count: people.length }) }}</v-btn
+    >
+  </div>
 </template>
 
 <style scoped>
-.movie-credits__card {
-  text-align: center;
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
-.movie-credits__photo {
+.credits__chip {
   position: relative;
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 6px;
-  border-radius: 50%;
-  background: rgba(var(--v-theme-on-surface), 0.08);
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 260px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
 }
-.movie-credits__photo img {
+.credits__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-surface-alt));
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.credits__avatar img {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
   object-fit: cover;
 }
-.movie-credits__name {
+.credits__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.credits__name,
+.credits__role {
   overflow: hidden;
   text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
+}
+.credits__name {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.credits__role {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
 }
 </style>

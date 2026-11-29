@@ -171,8 +171,6 @@ export const moviesApi = {
   // ── Pages Radarr (P2.7) ──
   refreshDownloads: (slug: string) =>
     api.post(`${base(slug)}/command/refresh-downloads`, undefined, okResponseSchema),
-  queueImport: (slug: string, queueId: number) =>
-    api.post(`${base(slug)}/queue/${queueId}/import`, undefined, commandStartedResponseSchema),
   manualImportPreview: (slug: string, queueId: number, signal?: AbortSignal) =>
     api.get(`${base(slug)}/queue/${queueId}/manual-import`, movieManualImportPreviewSchema, signal),
   manualImport: (slug: string, queueId: number, body: MovieManualImportRequest) =>
@@ -181,10 +179,8 @@ export const moviesApi = {
     api.post(`${base(slug)}/queue/${queueId}/delete`, body, okResponseSchema),
   queueGrab: (slug: string, queueId: number) =>
     api.post(`${base(slug)}/queue/${queueId}/grab`, undefined, okResponseSchema),
-  queueGrabBulk: (slug: string, ids: number[]) =>
-    api.post(`${base(slug)}/queue/grab/bulk`, { ids }, okResponseSchema),
-  missing: (slug: string, page: number, signal?: AbortSignal) =>
-    api.get(`${base(slug)}/manquants?page=${page}`, missingPageSchema, signal),
+  missing: (slug: string, params: Record<string, string>, signal?: AbortSignal) =>
+    api.get(`${base(slug)}/manquants${queryString(params)}`, missingPageSchema, signal),
   searchAllMissing: (slug: string) =>
     api.post(`${base(slug)}/recherche-manquants`, undefined, commandStartedResponseSchema),
   // Critères de liste (page, tri, recherche, filtres) déjà sérialisés (P5c.5).

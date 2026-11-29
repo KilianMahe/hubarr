@@ -1,19 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Entrées de service du tiroir (barre latérale de `base.html.twig`) : services
-// configurés, visibles dans le menu (`sidebar_hide_*`), et réservés aux admins
-// quand leur contrôleur l'était. Radarr/Sonarr : une entrée par instance active
-// s'il y en a plusieurs. Regroupés par famille. Découverte et Calendrier sont
-// des onglets du groupe « Accueil » (lot 11, `home-tabs.ts`), hors de ces sections.
+// Entrées de la barre latérale (design/refonte/DESIGN.md §3) : services
+// configurés, visibles dans le menu (`sidebar_hide_*`) et lisibles par le
+// compte, rangés par usage et non plus par famille de services :
+// - en tête : Accueil, Découvrir, Calendrier, Demandes ;
+// - BIBLIOTHÈQUE : Films (Radarr), Séries (Sonarr), une ligne par instance
+//   active, ou un lien direct s'il n'y en a qu'une ;
+// - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité.
+// Un groupe qui ne garde qu'une entrée devient un lien direct vers elle.
 
 import {
-  SERVICES,
-  SERVICE_FAMILIES,
+  instanceColor,
   type BootstrapServices,
-  type ServiceFamily,
   type ServiceId,
   type ServicesHealthResponse,
 } from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
+import {
+  msCalendarMonth,
+  msDownload,
+  msExplore,
+  msHomeFill,
+  msInbox,
+  msMovie,
+  msPlayCircle,
+  msRadar,
+  msTranslate,
+  msTv,
+} from '../components/symbols';
+import { calendarTabVisible, discoverTabVisible } from './home-tabs';
 import {
   SERVICE_PAGES,
   isConfigured,
@@ -22,74 +36,217 @@ import {
   serviceLabel,
 } from './services';
 
+/** Compteur affiché à droite d'une entrée (relu par la barre latérale). */
+export type SidebarBadge = 'seerr' | 'streams' | 'download' | 'library';
+
 export interface DrawerServiceItem {
+  /** Identifiant stable (`data-drawer-item`) : clé i18n, service ou `service:slug`. */
   key: string;
-  service: ServiceId;
   /** Texte affiché (nom du service ou de l'instance) ; sinon `labelKey`. */
   label?: string;
   labelKey?: string;
-  to: RouteLocationRaw;
+  /** Icône des entrées de premier niveau. */
+  icon?: string;
+  /** Service de l'entrée (repère de couleur des lignes filles, santé). */
+  service?: ServiceId;
+  /** Couleur de repère imposée (instances). */
+  color?: { dark: string; light: string };
+  to?: RouteLocationRaw;
   /** Slug de l'instance (pastille de santé propre). */
   instance?: string;
-  /** Entrées filles (instances multiples). */
+  /** Entrée active sur ces routes aussi (Découvrir et ses onglets). */
+  activeRoutes?: ReadonlySet<string>;
+  badge?: SidebarBadge;
+  /** Entrées filles (groupe repliable). */
   children?: DrawerServiceItem[];
 }
 
 export interface DrawerServiceSection {
-  titleKey: string;
+  /** Clé i18n de l'intitulé ; `null` : section de tête, sans titre. */
+  titleKey: string | null;
   items: DrawerServiceItem[];
 }
 
-const FAMILY_ORDER: Record<ServiceFamily, ServiceId[]> = Object.fromEntries(
-  SERVICE_FAMILIES.map((family) => [
-    family,
-    (Object.keys(SERVICES) as ServiceId[]).filter((id) => SERVICES[id].family === family),
-  ]),
-) as Record<ServiceFamily, ServiceId[]>;
+/** Routes de Découvrir (l'entrée reste active sur ses onglets). */
+export const DISCOVER_ROUTES: ReadonlySet<string> = new Set([
+  'tmdb',
+  'tmdb-explorer',
+  'tmdb-watchlist',
+]);
 
-function itemFor(services: BootstrapServices, id: ServiceId): DrawerServiceItem | null {
+const DOWNLOAD_CLIENTS: ServiceId[] = [
+  'qbittorrent',
+  'transmission',
+  'deluge',
+  'sabnzbd',
+  'nzbget',
+];
+/** Page unifiée et pages des clients : l'entrée Téléchargements y reste active. */
+const DOWNLOAD_ROUTES: ReadonlySet<string> = new Set([
+  'downloads',
+  'qbittorrent',
+  'transmission',
+  'deluge',
+  'usenet',
+  'usenet-history',
+]);
+const ACTIVITY_SOURCES: ServiceId[] = ['tautulli', 'tracearr', 'emby'];
+
+function shown(services: BootstrapServices, id: ServiceId): boolean {
+  return isConfigured(services, id) && isVisibleInSidebar(services, id);
+}
+
+/** Ligne d'un service (client de téléchargement, source d'activité). */
+function serviceRow(
+  services: BootstrapServices,
+  id: ServiceId,
+  badge?: SidebarBadge,
+): DrawerServiceItem | null {
   const page = SERVICE_PAGES[id];
-  if (page === undefined) return null;
-  if (id === 'radarr' || id === 'sonarr') {
-    const enabled = services.instances[id].filter((row) => row.enabled);
-    const to = serviceIndexLocation(services, id);
-    if (to === null) return null;
-    const base: DrawerServiceItem = { key: id, service: id, label: serviceLabel(id), to };
-    if (enabled.length < 2)
-      return { ...base, ...(enabled[0] ? { instance: enabled[0].slug } : {}) };
-    return {
-      ...base,
-      children: enabled.map((row) => ({
-        key: `${id}:${row.slug}`,
-        service: id,
-        label: row.name,
-        instance: row.slug,
-        to: { name: page.route, params: { slug: row.slug } },
-      })),
-    };
-  }
   const to = serviceIndexLocation(services, id);
-  if (to === null) return null;
+  if (page === undefined || to === null) return null;
   return {
     key: id,
     service: id,
     ...(page.labelKey === undefined ? { label: serviceLabel(id) } : { labelKey: page.labelKey }),
     to,
+    ...(badge ? { badge } : {}),
   };
 }
 
-/** Sections du tiroir : services configurés (lisibles par le compte) et visibles. */
-export function buildDrawerSections(services: BootstrapServices): DrawerServiceSection[] {
-  const shown = (id: ServiceId) => isConfigured(services, id) && isVisibleInSidebar(services, id);
-
-  const sections: DrawerServiceSection[] = [];
-  for (const family of SERVICE_FAMILIES) {
-    const items = FAMILY_ORDER[family]
-      .filter((id) => id !== 'tmdb' && shown(id))
-      .map((id) => itemFor(services, id))
-      .filter((item): item is DrawerServiceItem => item !== null);
-    if (items.length > 0) sections.push({ titleKey: `sidebar.family.${family}`, items });
+/**
+ * Groupe repliable : ses lignes, ou un lien direct (libellé et icône du
+ * groupe) vers sa seule ligne.
+ */
+function group(
+  key: string,
+  labelKey: string,
+  icon: string,
+  rows: DrawerServiceItem[],
+  badge?: SidebarBadge,
+): DrawerServiceItem | null {
+  const [first] = rows;
+  if (first === undefined) return null;
+  const extra = badge ? { badge } : {};
+  if (rows.length === 1) {
+    const { label: _label, labelKey: _labelKey, children: _children, ...rest } = first;
+    return { ...rest, key: first.key, labelKey, icon, ...extra };
   }
+  return { key, labelKey, icon, children: rows, ...extra };
+}
+
+/** Bibliothèque Radarr ou Sonarr : une ligne par instance active, avec sa couleur. */
+function library(services: BootstrapServices, id: 'radarr' | 'sonarr'): DrawerServiceItem | null {
+  if (!shown(services, id)) return null;
+  const route = SERVICE_PAGES[id]?.route ?? id;
+  // Couleur : rang parmi les instances actives (comme les autres écrans), puis
+  // seules les instances « dans le menu » sont gardées.
+  const rows = services.instances[id]
+    .filter((row) => row.enabled)
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => row.inMenu !== false)
+    .map<DrawerServiceItem>(({ row, index }) => ({
+      key: `${id}:${row.slug}`,
+      service: id,
+      label: row.name,
+      color: {
+        dark: instanceColor(id, index, true, row.color),
+        light: instanceColor(id, index, false, row.color),
+      },
+      instance: row.slug,
+      to: { name: route, params: { slug: row.slug } },
+      badge: 'library',
+    }));
+  const labelKey = id === 'radarr' ? 'sidebar.nav.films' : 'sidebar.nav.series';
+  const icon = id === 'radarr' ? msMovie : msTv;
+  const item = group(id, labelKey, icon, rows);
+  // Lien direct : la clé reste celle du service (`data-drawer-item="radarr"`).
+  return item && rows.length === 1 ? { ...item, key: id } : item;
+}
+
+/** Sections de la barre latérale pour les services du compte. */
+export function buildDrawerSections(services: BootstrapServices): DrawerServiceSection[] {
+  const head: DrawerServiceItem[] = [
+    {
+      key: 'sidebar.nav.home',
+      labelKey: 'sidebar.nav.home',
+      icon: msHomeFill,
+      to: { name: 'dashboard' },
+    },
+  ];
+  if (discoverTabVisible(services))
+    head.push({
+      key: 'tmdb',
+      labelKey: 'sidebar.nav.discover',
+      icon: msExplore,
+      to: { name: 'tmdb' },
+      activeRoutes: DISCOVER_ROUTES,
+    });
+  if (calendarTabVisible(services))
+    head.push({
+      key: 'calendar',
+      labelKey: 'sidebar.nav.calendar',
+      icon: msCalendarMonth,
+      to: { name: 'calendar' },
+    });
+  if (shown(services, 'seerr'))
+    head.push({
+      key: 'seerr',
+      labelKey: 'sidebar.nav.requests',
+      icon: msInbox,
+      service: 'seerr',
+      to: { name: 'seerr' },
+      badge: 'seerr',
+    });
+
+  const libraryItems = [library(services, 'radarr'), library(services, 'sonarr')];
+
+  // Téléchargements : la page unifiée (refonte §4), active aussi sur la page de
+  // chaque client ; compteur des téléchargements actifs de tous les clients.
+  const downloads: DrawerServiceItem | null = DOWNLOAD_CLIENTS.some((id) => shown(services, id))
+    ? {
+        key: 'downloads',
+        labelKey: 'sidebar.nav.downloads',
+        icon: msDownload,
+        to: { name: 'downloads' },
+        activeRoutes: DOWNLOAD_ROUTES,
+        badge: 'download',
+      }
+    : null;
+  const single = (id: ServiceId, labelKey: string, icon: string) =>
+    shown(services, id)
+      ? group(
+          id,
+          labelKey,
+          icon,
+          [serviceRow(services, id)].filter((i) => i !== null),
+        )
+      : null;
+  const activity = group(
+    'activity',
+    'sidebar.nav.activity',
+    msPlayCircle,
+    ACTIVITY_SOURCES.filter((id) => shown(services, id))
+      .map((id) => serviceRow(services, id))
+      .filter((item): item is DrawerServiceItem => item !== null),
+    'streams',
+  );
+  const pipelineItems = [
+    downloads,
+    single('prowlarr', 'sidebar.nav.indexers', msRadar),
+    single('bazarr', 'sidebar.nav.subtitles', msTranslate),
+    activity,
+  ];
+
+  const sections: DrawerServiceSection[] = [{ titleKey: null, items: head }];
+  const present = (items: (DrawerServiceItem | null)[]) =>
+    items.filter((item): item is DrawerServiceItem => item !== null);
+  const libraryShown = present(libraryItems);
+  if (libraryShown.length > 0)
+    sections.push({ titleKey: 'sidebar.section.library', items: libraryShown });
+  const pipelineShown = present(pipelineItems);
+  if (pipelineShown.length > 0)
+    sections.push({ titleKey: 'sidebar.section.pipeline', items: pipelineShown });
   return sections;
 }
 
@@ -98,7 +255,7 @@ export function healthColor(
   health: ServicesHealthResponse | undefined,
   item: Pick<DrawerServiceItem, 'service' | 'instance'>,
 ): string | null {
-  if (health === undefined) return null;
+  if (health === undefined || item.service === undefined) return null;
   let state: boolean | null | undefined;
   if ((item.service === 'radarr' || item.service === 'sonarr') && item.instance !== undefined) {
     state = health.instances[item.service].find((row) => row.slug === item.instance)?.state;

@@ -66,7 +66,7 @@ Pour chaque instance Radarr ou Sonarr : bibliothèque filtrable et triable (gril
 
 ### Téléchargements
 
-Une seule vue pour les trois clients torrent et une pour les deux clients Usenet : compteurs par état, vitesses, liste paginée et filtrée côté serveur, sélection multiple, actions groupées, fiche détaillée (fichiers, trackers, pairs), ajout par lien ou fichier, limites de vitesse. Le nom d'un torrent lié à un film ou une série renvoie vers sa fiche. La carte VPN (Gluetun) affiche l'IP publique et le port transféré.
+La page **Téléchargements** (`/telechargements`) rassemble tous les clients dans une seule liste : débits de réception et d'envoi, espace libre (avec une jauge de la capacité du disque quand Radarr ou Sonarr voient le disque du dossier de téléchargement) et VPN en tête, filtres par client (avec compteurs ; masqué quand un seul client est configuré), état (dont **Actifs** : ce qui envoie ou reçoit) et catégorie, et un tri (actifs d'abord, ajout récent, nom, progression, taille, débits, fin la plus proche), puis un tableau (une liste compacte sur mobile) avec le nom de la release, l'état, le client, la progression, la taille, les débits, la fin estimée et la date d'ajout (torrents et SABnzbd ; NZBGet ne la donne pas), et un bouton pause ou reprise par ligne. Le filtre d'état et le tri partent des choix de votre **profil** (filtre d'état des torrents, tri des téléchargements). Un clic sur un torrent ouvre sa fiche (fichiers, trackers, pairs, actions, suppression) ; sur mobile, il ouvre d'abord un écran de détail : nom, progression en grand avec l'état, débits et fin estimée, film ou série lié (catégorie Radarr ou Sonarr), taille, seeds et pairs, ratio, catégorie, date d'ajout et dossier, avec une barre en bas pour mettre en pause ou reprendre, forcer le démarrage (qBittorrent), ouvrir la fiche complète et supprimer ; **Ajouter** et **Limite de débit** ouvrent les mêmes fenêtres que la page du client, pour le client filtré ou celui choisi dans un menu (**Ajouter** couvre aussi SABnzbd et NZBGet : liens NZB et fichiers `.nzb`, avec une catégorie) ; un élément Usenet ouvre sa fiche (état, tailles, progression, débit, fin, motif d'échec) avec **Supprimer** ; à l'ajout, le dossier de destination est proposé comme dans l'interface web du client (son dossier par défaut, ou celui de la catégorie choisie). **Tout mettre en pause** et **Tout reprendre** agissent sur le client filtré, ou sur tous les clients. Chaque client garde sa page, avec une vue pour les trois clients torrent et une pour les deux clients Usenet : compteurs par état, vitesses, liste paginée et filtrée côté serveur, sélection multiple, actions groupées, fiche détaillée (fichiers, trackers, pairs), ajout par lien ou fichier, limites de vitesse. Le nom d'un torrent lié à un film ou une série renvoie vers sa fiche. La carte VPN (Gluetun) affiche l'IP publique et le port transféré. Sur toutes les pages, l'entrée **Téléchargements** du menu latéral affiche en vert le débit de réception total de tous les clients pendant un téléchargement, poussé par le flux temps réel (sans requête supplémentaire).
 
 ### Indexeurs et sous-titres
 
@@ -88,7 +88,7 @@ Tautulli, Tracearr et Emby : lectures en cours (qualité, transcodage, débit), 
 
 ### Paramètres
 
-Réservés à l'administrateur : connexion et test des services, instances Radarr/Sonarr, préférences d'affichage (page d'accueil, formats, fuseau), thème (17 palettes, accent, clair ou sombre), mise en page du tableau de bord, langues des services, export et import de la configuration. Détails : [Paramètres](./parametres.md).
+Réservés à l'administrateur : connexion et test des services, instances Radarr/Sonarr, préférences d'affichage (page d'accueil, formats, fuseau), mise en page du tableau de bord, langues des services, export et import de la configuration. Détails : [Paramètres](./parametres.md).
 
 ## Parcours types
 
@@ -109,9 +109,9 @@ Réservés à l'administrateur : connexion et test des services, instances Radar
 - **Mutations** : toute action qui modifie un état (ajout, suppression, approbation…) exige une session valide et un jeton anti-CSRF.
 - **Données** : Hubarr ne stocke que sa propre configuration, ses comptes et la watchlist. Les bibliothèques, files et historiques restent dans les services et sont relus (avec un cache court) à chaque consultation.
 
-## Langues, thèmes et accessibilité
+## Langues, thème et accessibilité
 
-L'interface est disponible en **français** et en **anglais**. Le thème est sombre par défaut, avec 17 palettes, une couleur d'accent et un mode clair ; chaque service a sa couleur d'accent dans ses propres écrans. L'interface se manipule au clavier et respecte les contrastes recommandés.
+L'interface est disponible en **français** et en **anglais**. Hubarr a un thème unique, sombre par défaut, avec une variante claire : le bouton clair/sombre du bas du menu latéral (de la page **Plus** sur mobile) passe de l'une à l'autre, et le choix est mémorisé par chaque navigateur. Chaque service est repéré par un petit carré de couleur devant son nom. L'interface utilise la police Inter, et JetBrains Mono pour les chiffres et les noms de releases, toutes deux servies par Hubarr lui-même. L'interface se manipule au clavier et respecte les contrastes recommandés.
 
 ## Origine
 

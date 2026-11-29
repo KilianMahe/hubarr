@@ -62,6 +62,7 @@ export function toCard(
     libStatus: lib?.status ?? null,
     libId: lib?.id ?? null,
     libSlug: lib?.slug ?? null,
+    ...(index.requested ? { requested: lib === null && index.requested.has(`${type}_${id}`) } : {}),
   };
 }
 

@@ -54,8 +54,10 @@ describe('SABnzbd', () => {
       cat: 'tv',
       timeleft: '0:01:05',
       labels: ['Patienter 12 sec'],
+      time_added: 1_764_000_000,
     });
     expect(item).toMatchObject({
+      addedAt: 1_764_000_000,
       size: 11_010_048,
       remaining: 5_242_880,
       percentage: 52,

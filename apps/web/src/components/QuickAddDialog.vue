@@ -64,9 +64,15 @@ const done = ref(false);
 const error = ref<string | null>(null);
 const isFilm = computed(() => media.value?.type === 'film');
 
-/** Instance préselectionnée : la par défaut, sinon la première. */
-function pickCandidate(candidates: AddCandidate[]): string | null {
-  return (candidates.find((c) => c.isDefault) ?? candidates[0])?.slug ?? null;
+/** Instance préselectionnée : celle demandée, sinon la par défaut, sinon la première. */
+function pickCandidate(candidates: AddCandidate[], wanted?: string): string | null {
+  return (
+    (
+      candidates.find((c) => c.slug === wanted) ??
+      candidates.find((c) => c.isDefault) ??
+      candidates[0]
+    )?.slug ?? null
+  );
 }
 
 watch(
@@ -96,7 +102,7 @@ watch(
       }
     }
     if (media.value) {
-      slug.value = pickCandidate(media.value.candidates);
+      slug.value = pickCandidate(media.value.candidates, input.slug);
       if (media.value.type === 'serie') form.seriesType = media.value.seriesType;
     }
   },

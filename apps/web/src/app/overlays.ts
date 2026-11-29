@@ -7,8 +7,10 @@
 import type { DashboardRef, ResolvedMedia, TmdbMediaType } from '@hubarr/shared';
 import { reactive } from 'vue';
 
-export type QuickAddInput =
-  { tmdb: { type: TmdbMediaType; id: number } } | { media: ResolvedMedia };
+/** `slug` : instance choisie d'avance (menu « Ajouter à ▾ » de la découverte). */
+export type QuickAddInput = (
+  { tmdb: { type: TmdbMediaType; id: number } } | { media: ResolvedMedia }
+) & { slug?: string };
 
 export const overlays = reactive({
   quickLook: null as DashboardRef | null,

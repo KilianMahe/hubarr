@@ -10,10 +10,11 @@ Hubarr affiche l'activité de votre serveur Plex grâce à [Tautulli](https://ta
 
 ## La page
 
-- **En cours** : une carte par lecture (affiche, titre, utilisateur, lecteur, état, Direct Play / Direct Stream / transcodage, qualité, codecs, bande passante, progression), relue toutes les 10 secondes ; un clic ouvre la fiche du titre (résumé, genres, réalisation, distribution, caractéristiques du fichier).
+- **En-tête** : la page s'intitule **Activité** ; quand Tracearr ou Emby est aussi configuré, un sélecteur **Tautulli · Tracearr · Emby** (selon les services configurés) en haut à droite (sous le titre sur mobile) passe d'une source à l'autre.
+- **En cours de lecture** : une ligne de résumé (flux, direct play, transcodages, débit avec LAN et WAN), puis une carte par lecture (affiche, titre, utilisateur et lecteur, pastille **Direct Play** verte, **Direct Stream** bleue ou **Transcodage** orange, codecs, qualité, débit et réseau en chasse fixe, progression en minutes, **42 / 112 min**, ou en pourcentage si la durée est inconnue), relue toutes les 10 secondes ; un clic ouvre la fiche du titre (résumé, genres, réalisation, distribution, caractéristiques du fichier).
 - **Filtres** : période (7, 30 ou 90 jours), métrique (nombre de lectures ou durée) et utilisateur ; ils s'appliquent aux statistiques et aux graphiques.
-- **Statistiques** : films et séries les plus regardés et les plus populaires, utilisateurs et plateformes les plus actifs, flux simultanés maximum.
-- **Graphiques** : lectures dans le temps (par type de média ou de flux), par heure, par jour de la semaine, par plateforme, par résolution source et de flux, par utilisateur, et flux simultanés.
+- **Statistiques** : quatre tuiles (film le plus vu, série la plus vue, utilisateur le plus actif, pic de flux simultanés, avec le jour et l'heure du pic) et le graphique **Lectures par jour de la semaine**, films en couleur d'accent et séries en orange ; sous **Détails**, films et séries les plus regardés et les plus populaires, utilisateurs et plateformes les plus actifs, flux simultanés maximum.
+- **Graphiques** : lectures dans le temps (par type de média ou de flux), par heure, par plateforme, par résolution source et de flux, par utilisateur, et flux simultanés. Chaque graphique a une échelle de valeurs ; le survol d'une barre (ou un appui) donne ses valeurs par série et leur total.
 - **Historique** : 25 lectures, puis **Charger plus** ; **Bibliothèques** et **Utilisateurs**.
 
 Les affiches passent par Hubarr : votre navigateur ne contacte jamais Tautulli ni Plex directement.

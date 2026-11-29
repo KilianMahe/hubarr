@@ -5,15 +5,16 @@ import {
   DASHBOARD_SECTIONS,
   SERVICE_IDS,
   defaultDisplayValues,
-  resolveTheme,
   type FlatServiceId,
   type FlatServiceState,
+  type ScheduledTask,
   type ServiceInstance,
   type ServicesHealthResponse,
   type SettingsResponse,
 } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
+import { useNotifyStore } from '../src/app/stores/notify';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, setViewportWidth, settle } from './helpers';
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
@@ -62,7 +63,6 @@ function settingsOf(
     systemTimezone: 'Europe/Paris',
     timezones: ['Europe/Paris', 'UTC'],
     dashboard: DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
-    theme: resolveTheme(undefined, undefined),
     backup: { exportable: 0, skipped: 0 },
     about: {
       version: '1.2.3',
@@ -134,6 +134,11 @@ describe('paramètres : services', () => {
     expect(prowlarr.text()).toContain(t('admin.services.secret_saved'));
     expect(wrapper.get('[data-service-card="tmdb"]').text()).toContain(
       t('admin.services.state.new'),
+    );
+    // En-tête : « N connectés sur M » ; état en point (plus de puce).
+    expect(wrapper.get('[data-test="services-count"]').text()).toMatch(/^1 connected out of \d+$/);
+    expect(prowlarr.get('[data-test="service-state"]').attributes('data-status')).toBe(
+      'downloaded',
     );
   });
 
@@ -212,6 +217,12 @@ describe('paramètres : instances', () => {
     const panel = wrapper.get('[data-service-card="radarr"]');
     expect(panel.text()).toContain(t('admin.services.instances_count', { count: 1 }));
     expect(panel.text()).toContain(t('admin.instances.badge.default'));
+    // Ligne d'instance : URL, « Tester » à libellé.
+    const row = panel.get('[data-instance-row="1"]');
+    expect(row.find('.inst-row__url').exists()).toBe(true);
+    expect(row.get('[data-test="instance-test"]').text()).toBe(t('admin.services.test'));
+    // Instance injoignable : l'en-tête du service le signale.
+    expect(panel.get('[data-test="service-state"]').attributes('data-status')).toBe('error');
 
     await panel.get('[data-test="instance-add"]').trigger('click');
     await settle();
@@ -228,6 +239,68 @@ describe('paramètres : instances', () => {
       url: 'http://r4k',
     });
     expect(wrapper.get('[data-service-card="radarr"]').text()).toContain('Radarr 4K');
+  });
+
+  it('couleur d’une instance : choisie dans la palette, envoyée, affichée', async () => {
+    const colored = instance({ color: 'sky' });
+    const { wrapper, fake } = await open(settingsOf({}, { radarr: [instance()] }), {
+      'POST /api/admin/instances/1/edit': () => ({
+        body: { type: 'radarr', instances: [colored] },
+      }),
+      'GET /api/medias/radarr/films/quality-profiles': () => ({ body: [] }),
+    });
+    const row = wrapper.get('[data-instance-row="1"]');
+    await row.get('[data-test="instance-edit"]').trigger('click');
+    await settle();
+    const dialog = must(document.body.querySelector('[data-test="instance-dialog-radarr"]'));
+    expect(
+      must(dialog.querySelector('[data-test="instance-color-default"]')).getAttribute(
+        'aria-checked',
+      ),
+    ).toBe('true');
+    must(dialog.querySelector<HTMLElement>('[data-test="instance-color-sky"]')).click();
+    await settle();
+    must(dialog.querySelector('form')).dispatchEvent(new Event('submit'));
+    await settle();
+    expect(
+      fake.calls.find((item) => item.url === '/api/admin/instances/1/edit')?.body,
+    ).toMatchObject({ color: 'sky' });
+    const mark = wrapper.get('[data-instance-row="1"] .inst-row__mark');
+    expect(mark.attributes('style')).toMatch(/background/);
+  });
+
+  it('« Dans le menu » par instance et latence affichée', async () => {
+    const hidden = instance({ inMenu: false });
+    const { wrapper, fake } = await open(settingsOf({}, { radarr: [instance({ inMenu: true })] }), {
+      'POST /api/admin/instances/1/menu': () => ({
+        body: { type: 'radarr', instances: [hidden] },
+      }),
+      'GET /api/health/services': () => ({
+        body: {
+          ...HEALTH,
+          latency: { prowlarr: 38 },
+          instances: {
+            radarr: [{ slug: 'radarr', name: 'Radarr', state: true, latencyMs: 41 }],
+            sonarr: [],
+          },
+        },
+      }),
+    });
+    const row = wrapper.get('[data-instance-row="1"]');
+    expect(row.text()).toContain(t('admin.services.latency', { ms: 41 }));
+    const box = row.get('[data-test="instance-in-menu"] input');
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    await box.trigger('click');
+    await settle();
+    expect(fake.calls.find((item) => item.url === '/api/admin/instances/1/menu')?.body).toEqual({
+      visible: false,
+    });
+    expect(
+      (
+        wrapper.get('[data-instance-row="1"] [data-test="instance-in-menu"] input')
+          .element as HTMLInputElement
+      ).checked,
+    ).toBe(false);
   });
 
   it('affiche l’erreur de validation renvoyée par le serveur', async () => {
@@ -295,6 +368,73 @@ describe('paramètres : administration des services (P5c.4, D140)', () => {
   });
 });
 
+describe('paramètres : tâches planifiées', () => {
+  const TASK: ScheduledTask = {
+    id: 'sonarr_tba_refresh',
+    enabled: false,
+    intervalMinutes: 60,
+    running: false,
+    lastRun: null,
+    nextRunAt: null,
+  };
+
+  it('affiche la tâche désactivée, puis l’active', async () => {
+    const enabled = { ...TASK, enabled: true, nextRunAt: '2026-11-18T13:00:00.000Z' };
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        'GET /api/admin/settings/tasks': () => ({ body: { tasks: [TASK] } }),
+        'POST /api/admin/settings/tasks/sonarr_tba_refresh/save': () => ({ body: enabled }),
+      },
+      '#section-tasks',
+    );
+    const card = wrapper.get('[data-task="sonarr_tba_refresh"]');
+    expect(card.text()).toContain(t('admin.tasks.sonarr_tba_refresh.title'));
+    expect(card.text()).toContain(t('admin.tasks.never_run'));
+    expect(card.text()).toContain(t('admin.tasks.not_scheduled'));
+    expect(card.text()).toContain(t('admin.tasks.every_hours', { count: 1 }));
+    const toggle = card.get<HTMLInputElement>('[data-test="task-enabled"] input');
+    expect(toggle.element.checked).toBe(false);
+
+    await toggle.setValue(true);
+    await settle();
+    const call = fake.calls.find(
+      (item) => item.url === '/api/admin/settings/tasks/sonarr_tba_refresh/save',
+    );
+    expect(call?.body).toEqual({ enabled: true });
+    expect(call?.headers['x-csrf-token']).toBe('csrf-1');
+    expect(card.text()).not.toContain(t('admin.tasks.not_scheduled'));
+  });
+
+  it('« Lancer maintenant » affiche le bilan du passage', async () => {
+    const done: ScheduledTask = {
+      ...TASK,
+      lastRun: { at: '2026-11-18T12:00:00.000Z', processed: 2, failed: ['Séries 4K'] },
+    };
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        'GET /api/admin/settings/tasks': () => ({ body: { tasks: [TASK] } }),
+        'POST /api/admin/settings/tasks/sonarr_tba_refresh/run': () => ({ body: done }),
+      },
+      '#section-tasks',
+    );
+    const card = wrapper.get('[data-task="sonarr_tba_refresh"]');
+    await card.get('[data-test="task-run"]').trigger('click');
+    await settle();
+    expect(
+      fake.calls.some((item) => item.url === '/api/admin/settings/tasks/sonarr_tba_refresh/run'),
+    ).toBe(true);
+    const status = card.get('[data-test="task-status"]').text();
+    expect(status).toContain(t('admin.tasks.sonarr_tba_refresh.processed', { count: 2 }));
+    expect(status).toContain(t('admin.tasks.failed', { names: 'Séries 4K' }));
+    // « Passage terminé » : toast seulement, pas dans le centre de notifications.
+    const notify = useNotifyStore();
+    expect(notify.queue.map((item) => item.key)).toContain('admin.tasks.run_done');
+    expect(notify.history.map((entry) => entry.key)).not.toContain('admin.tasks.run_done');
+  });
+});
+
 describe('paramètres : à propos', () => {
   it('l’ancre ouvre l’onglet et affiche la version', async () => {
     const { wrapper } = await open(settingsOf(), {}, '#section-about');
@@ -308,23 +448,30 @@ describe('paramètres sur mobile (lot 3)', () => {
     setViewportWidth(desktopWidth);
   });
 
-  it('sections dans la barre basse, section nommée dans la barre du haut', async () => {
+  it('groupes en onglets sous le titre, section nommée en sous-titre', async () => {
     setViewportWidth(412);
     const { wrapper, router } = await open(settingsOf(), {}, '#section-about');
     const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
-    expect($('[data-test="service-bottom-nav"]')).not.toBeNull();
+    expect($('[data-test="route-tabs"]')).not.toBeNull();
+    expect($('[data-test="mobile-nav-more"]')?.classList).toContain('v-btn--active');
     // Plus d'onglets dans la page.
     expect(wrapper.find('.settings-layout .v-tabs').exists()).toBe(false);
-    expect($('[data-test="tab-about"]')?.classList).toContain('v-btn--active');
-    expect($('[data-test="topbar-title"]')?.textContent.trim()).toBe(
-      `${t('admin.page.title')} · ${t('admin.nav.about')}`,
+    // « À propos » est dans le groupe « Système », actif.
+    expect($('[data-test="tab-group-system"]')?.getAttribute('aria-current')).toBe('page');
+    expect($('[data-test="tab-about"]')).toBeNull();
+    expect($('[data-test="page-header"] .page-header__meta')?.textContent.trim()).toBe(
+      t('admin.nav.about'),
     );
+    // Le groupe « Interface » ouvre ses sections dans un menu.
+    $('[data-test="tab-group-interface"]')?.click();
+    await settle();
     $('[data-test="tab-display"]')?.click();
     await settle();
     expect(router.currentRoute.value.hash).toBe('#section-display');
-    expect($('[data-test="tab-display"]')?.classList).toContain('v-btn--active');
-    expect($('[data-test="topbar-title"]')?.textContent.trim()).toBe(
-      `${t('admin.page.title')} · ${t('admin.nav.display')}`,
+    expect($('[data-test="tab-group-interface"]')?.getAttribute('aria-current')).toBe('page');
+    expect($('[data-test="tab-group-system"]')?.getAttribute('aria-current')).toBeNull();
+    expect($('[data-test="page-header"] .page-header__meta')?.textContent.trim()).toBe(
+      t('admin.nav.display'),
     );
   });
 });

@@ -12,7 +12,6 @@
 import type { ArrSort } from '../radarr/client';
 import type { CalendarEpisode, Series, SeriesQueueItem } from '@hubarr/shared';
 import { ArrClient } from '../arr/client';
-import { isUpstreamError } from '../http';
 import { normalizeCalendarEntry, normalizeSeries, normalizeSeriesQueueRecord } from './normalize';
 import type {
   SonarrBlocklistResourcePage,
@@ -45,26 +44,6 @@ export interface SeriesRemovalOptions {
   deleteFiles?: boolean;
   /** Ajouter la série aux exclusions des listes d'import. */
   addImportExclusion?: boolean;
-}
-
-/** Élément de la file à importer : dossier de sortie et/ou identifiant du téléchargement. */
-export interface QueueImportItem {
-  path: string;
-  downloadId: string;
-}
-
-/** Bilan d'un import manuel depuis la file (`manualImportFromQueueItems`). */
-export interface ManualImportOutcome {
-  ok: boolean;
-  cmdId: number | null;
-  imported: number;
-  skipped: number;
-  /** Une raison par fichier ignoré (« fichier : motif »), comme l'original. */
-  reasons: string[];
-}
-
-function basename(path: string): string {
-  return path.split('/').filter(Boolean).pop() ?? path;
 }
 
 const BY_DATE_DESC: ArrSort = { key: 'date', direction: 'descending' };
@@ -309,6 +288,23 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
     return page?.records ?? [];
   }
 
+  /**
+   * File d'attente complète, page par page (tâche des imports bloqués par un
+   * titre TBA) ; `maxPages` borne la lecture d'une file démesurée.
+   */
+  async rawQueueAll(pageSize = 100, maxPages = 20): Promise<SonarrQueueResource[]> {
+    const records: SonarrQueueResource[] = [];
+    for (let page = 1; page <= maxPages; page += 1) {
+      const result = await this.api.get('/api/v3/queue', {
+        query: { page, pageSize, includeSeries: false, includeEpisode: false },
+      });
+      const batch = result?.records ?? [];
+      records.push(...batch);
+      if (batch.length < pageSize || records.length >= (result?.totalRecords ?? 0)) break;
+    }
+    return records;
+  }
+
   async queue(): Promise<SeriesQueueItem[]> {
     return (await this.rawQueue()).map(normalizeSeriesQueueRecord);
   }
@@ -515,102 +511,5 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
       );
     }
     return [];
-  }
-
-  /**
-   * Import manuel d'éléments de la file (`manualImportFromQueueItems`) : chaque
-   * téléchargement (dédoublonné par `downloadId`, sinon par chemin) passe par
-   * l'aperçu de Sonarr, qui reconnaît les épisodes ; seuls les fichiers sans
-   * refus et avec au moins un épisode sont importés, par une seule commande
-   * `ManualImport` en mode `auto`. Un aperçu en échec compte comme « aucun aperçu ».
-   */
-  async manualImportFromQueueItems(
-    items: readonly QueueImportItem[],
-  ): Promise<ManualImportOutcome> {
-    const files: Record<string, unknown>[] = [];
-    let skipped = 0;
-    const reasons: string[] = [];
-
-    // Sonarr v4 découpe un téléchargement en un élément par épisode, tous avec
-    // le même `downloadId` : sans dédoublonnage, N éléments donneraient N × N fichiers.
-    const unique = new Map<string, QueueImportItem>();
-    for (const item of items) {
-      const path = item.path.trim();
-      const downloadId = item.downloadId.trim();
-      if (path === '' && downloadId === '') {
-        skipped += 1;
-        reasons.push('empty item');
-        continue;
-      }
-      const key = downloadId !== '' ? `dl:${downloadId}` : `path:${path}`;
-      if (!unique.has(key)) unique.set(key, { path, downloadId });
-    }
-
-    for (const { path, downloadId } of unique.values()) {
-      let candidates: SonarrManualImportResource[];
-      try {
-        candidates = await this.manualImportPreview(
-          path === '' ? null : path,
-          downloadId === '' ? null : downloadId,
-          false,
-        );
-      } catch (error) {
-        if (!isUpstreamError(error)) throw error;
-        candidates = [];
-      }
-      const label = path !== '' ? basename(path) : `downloadId ${downloadId.slice(0, 8)}`;
-      if (candidates.length === 0) {
-        skipped += 1;
-        reasons.push(`no preview for ${label}`);
-        continue;
-      }
-      for (const candidate of candidates) {
-        const name = basename(candidate.path ?? (path !== '' ? path : label));
-        const rejection = candidate.rejections?.[0];
-        if (rejection !== undefined) {
-          skipped += 1;
-          reasons.push(`${name}: ${rejection.reason ?? 'rejected'}`);
-          continue;
-        }
-        const episodes = candidate.episodes ?? [];
-        if (episodes.length === 0) {
-          skipped += 1;
-          reasons.push(`${name}: no episode match`);
-          continue;
-        }
-        // L'aperçu a fait le travail (qualité, langues, groupe, formats) : on le renvoie tel quel.
-        files.push({
-          path: candidate.path ?? path,
-          folderName: candidate.folderName ?? null,
-          seriesId: candidate.series?.id ?? null,
-          episodeIds: episodes.map((episode) => episode.id ?? 0),
-          releaseGroup: candidate.releaseGroup ?? null,
-          quality: candidate.quality ?? null,
-          languages: candidate.languages ?? [],
-          indexerFlags: candidate.indexerFlags ?? 0,
-          releaseType: candidate.releaseType ?? null,
-          downloadId: candidate.downloadId ?? (downloadId !== '' ? downloadId : null),
-          customFormats: candidate.customFormats ?? [],
-          customFormatScore: candidate.customFormatScore ?? 0,
-        });
-      }
-    }
-
-    if (files.length === 0) {
-      return { ok: false, cmdId: null, imported: 0, skipped, reasons };
-    }
-    try {
-      const command = await this.sendCommand('ManualImport', { importMode: 'auto', files });
-      return { ok: true, cmdId: command.id ?? null, imported: files.length, skipped, reasons };
-    } catch (error) {
-      if (!isUpstreamError(error)) throw error;
-      return {
-        ok: false,
-        cmdId: null,
-        imported: 0,
-        skipped: skipped + files.length,
-        reasons: [...reasons, 'Sonarr command rejected'],
-      };
-    }
   }
 }

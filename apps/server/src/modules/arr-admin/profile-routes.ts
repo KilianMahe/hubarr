@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Administration *arr, profils (P3b.2) : qualité (profils, définitions,
-// limites), profils de délai, formats personnalisés, auto-tags, étiquettes.
+// limites), profils de délai, profils de release, formats personnalisés,
+// auto-tags, étiquettes.
 // Port de `RadarrController`/`SonarrController::quality*`, `delayProfile*`,
 // `customFormat*`, `autoTag*`, `tag*`.
 //
@@ -21,6 +22,9 @@ import {
   customFormatSaveSchema,
   customFormatSchema,
   delayProfileSchema,
+  releaseProfileSaveSchema,
+  releaseProfileSchema,
+  releaseProfilesPageSchema,
   qualityDefinitionSchema,
   qualityDefinitionsSaveSchema,
   qualityLimitsSchema,
@@ -202,6 +206,34 @@ export function registerProfileRoutes(instance: FastifyInstance, ctx: AdminConte
     path: SIMPLE_RESOURCES.delayProfiles,
     save: delayProfileSchema,
     item: delayProfileSchema,
+  });
+
+  // ── Profils de release ─────────────────────────────────────────────────────
+
+  // Absent de l'original : profils (par nom) et indexeurs pour choisir le leur.
+  app.get(
+    `${base}/profils-release`,
+    { config, schema: { params: slugParams, response: { 200: releaseProfilesPageSchema } } },
+    async (request) => {
+      const client = ctx.clientOf(request);
+      const [profiles, indexers] = await Promise.all([
+        client.list(SIMPLE_RESOURCES.releaseProfiles),
+        client.list('/api/v3/indexer').catch(() => []),
+      ]);
+      return {
+        profiles: validItems(releaseProfileSchema, profiles).sort((a, b) =>
+          (a.name ?? '').localeCompare(b.name ?? ''),
+        ),
+        indexers: namedRefs(indexers),
+      };
+    },
+  );
+
+  crudRoutes(instance, ctx, {
+    segment: 'profils-release',
+    path: SIMPLE_RESOURCES.releaseProfiles,
+    save: releaseProfileSaveSchema,
+    item: releaseProfileSchema,
   });
 
   // ── Formats personnalisés ──────────────────────────────────────────────────

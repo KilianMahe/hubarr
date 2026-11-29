@@ -1,14 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Carte « Préférences d'affichage » du profil : mode d'ouverture des
-// bibliothèques Radarr et Sonarr, mode et filtre de la liste des torrents.
+// bibliothèques Radarr et Sonarr, mode et filtre de la liste des torrents, tri
+// de la page Téléchargements.
 // Préférences du compte, appliquées à chaque ouverture de la page ; seules les
 // lignes des services configurés sont proposées.
 import {
+  DOWNLOAD_SORTS,
   LIBRARY_VIEW_MODES,
   TORRENT_CLIENTS,
   TORRENT_FILTERS,
   TORRENT_VIEWS,
+  USENET_CLIENTS,
   userPreferencesSchema,
   type UserPreferences,
 } from '@hubarr/shared';
@@ -35,7 +38,11 @@ const sonarr = computed(() => isConfigured(session.services, 'sonarr'));
 const torrents = computed(() =>
   TORRENT_CLIENTS.some((client) => isConfigured(session.services, client)),
 );
-const visible = computed(() => radarr.value || sonarr.value || torrents.value);
+// Page Téléchargements : un client torrent ou Usenet.
+const downloads = computed(
+  () => torrents.value || USENET_CLIENTS.some((client) => isConfigured(session.services, client)),
+);
+const visible = computed(() => radarr.value || sonarr.value || downloads.value);
 
 const libraryItems = (section: 'films' | 'series') => [
   { value: 'auto', title: t('profile.preferences.view_auto') },
@@ -49,6 +56,10 @@ const torrentViewItems = computed(() =>
 );
 const torrentFilterItems = computed(() =>
   TORRENT_FILTERS.map((filter) => ({ value: filter, title: t(`qbittorrent.filters.${filter}`) })),
+);
+
+const downloadSortItems = computed(() =>
+  DOWNLOAD_SORTS.map((value) => ({ value, title: t(`downloads.unified.sorts.${value}`) })),
 );
 
 const save = useMutation({
@@ -108,6 +119,14 @@ const save = useMutation({
               />
             </v-col>
           </template>
+          <v-col v-if="downloads" cols="12" sm="6">
+            <v-select
+              v-model="form.downloadsSort"
+              :items="downloadSortItems"
+              :label="t('profile.preferences.downloads_sort')"
+              data-test="pref-downloads-sort"
+            />
+          </v-col>
         </v-row>
       </v-card-text>
       <v-card-actions class="justify-end px-4 pb-4">

@@ -8,7 +8,7 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import BazarrNav from './BazarrNav.vue';
 import WarmingPanel from './WarmingPanel.vue';
 import { SERVICE_SETTINGS } from '@hubarr/shared';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import PageHeader from '../../components/ds/PageHeader.vue';
 
 defineProps<{ loading?: boolean; error?: boolean; warming?: boolean; title?: string }>();
 const emit = defineEmits<{ reload: [] }>();
@@ -18,13 +18,13 @@ const { t } = useI18n();
 <template>
   <v-container fluid data-test="bazarr-page">
     <ServiceDownBanner service="bazarr" />
-    <ServiceHeader
+    <PageHeader
       service="bazarr"
       :title="SERVICE_SETTINGS.bazarr.label"
       :subtitle="title ?? t('bazarr.subtitle')"
     >
       <template v-if="$slots.actions" #default><slot name="actions" /></template>
-    </ServiceHeader>
+    </PageHeader>
     <BazarrNav />
     <v-alert
       v-if="error"

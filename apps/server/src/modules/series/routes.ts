@@ -25,6 +25,7 @@ import {
   parseSeriesLibraryQuery,
   qualityProfileSummarySchema,
   rootFolderSummarySchema,
+  libraryInfoSchema,
   seriesAddRequestSchema,
   seriesAddResponseSchema,
   seriesBulkDeleteRequestSchema,
@@ -41,6 +42,7 @@ import {
 } from '@hubarr/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { libraryInfo } from '../arr/library-info';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { isUpstreamError } from '../../integrations/http';
@@ -349,6 +351,13 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
         id: profile.id ?? 0,
         name: profile.name ?? '',
       })),
+  );
+
+  // En-tête de la bibliothèque (version, dossiers racine), plan des écarts A3.
+  app.get(
+    `${SONARR_BASE}/info`,
+    { config, schema: { params: slugParams, response: { 200: libraryInfoSchema } } },
+    async (request) => libraryInfo(`sonarr:${request.params.slug}`, clientOf(request)),
   );
 
   // n° 224 : dossiers racine.

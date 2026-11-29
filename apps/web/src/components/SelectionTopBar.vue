@@ -1,0 +1,40 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<script setup lang="ts">
+// Barre contextuelle d'une sélection multiple sur mobile (E3, DESIGN.md §5
+// `SelectionBar`) : sortie de la sélection, nombre d'éléments sélectionnés,
+// « tout sélectionner ». Les actions restent en bas (`BulkActionBar`).
+import { useI18n } from 'vue-i18n';
+import type { SelectionState } from '../app/service-chrome';
+import { msClose, msSelectAll } from './symbols';
+
+defineProps<{ selection: SelectionState }>();
+const { t } = useI18n();
+</script>
+
+<template>
+  <v-app-bar color="surface-active" flat density="comfortable" data-test="selection-bar">
+    <template #prepend>
+      <v-btn
+        :icon="msClose"
+        :aria-label="t('common.ds.clear_selection')"
+        data-test="selection-bar-clear"
+        @click="selection.clear()"
+      />
+    </template>
+    <v-app-bar-title>
+      <span class="text-title-medium" role="status" data-test="selection-bar-count">{{
+        t('common.ds.selected', { count: selection.count })
+      }}</span>
+    </v-app-bar-title>
+    <template #append>
+      <v-btn
+        v-if="selection.selectAll"
+        :icon="msSelectAll"
+        :aria-label="selection.selectAllLabel ?? t('common.ds.select_all')"
+        :title="selection.selectAllLabel ?? t('common.ds.select_all')"
+        data-test="selection-bar-all"
+        @click="selection.selectAll()"
+      />
+    </template>
+  </v-app-bar>
+</template>

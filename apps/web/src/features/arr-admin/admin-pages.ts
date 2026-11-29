@@ -18,6 +18,7 @@ import {
   msEditDocument,
   msEditSquare,
   msFilterAlt,
+  msFilterList,
   msFolderShared,
   msFolderSpecial,
   msHourglassTop,
@@ -163,6 +164,15 @@ const PAGES: readonly AdminPageSpec[] = [
     icon: msHourglassTop,
     group: 'profiles',
     view: 'DelayProfilesView',
+  },
+  {
+    id: 'release-profiles',
+    segment: 'profils-release',
+    prefix: 'release_profiles',
+    labelKey: 'media.item.release_profiles',
+    icon: msFilterList,
+    group: 'profiles',
+    view: 'ReleaseProfilesView',
   },
   {
     id: 'custom-formats',

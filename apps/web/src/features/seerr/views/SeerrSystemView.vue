@@ -8,6 +8,7 @@ import { SEERR_RELEASE_SECTIONS } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SegmentedControl from '../../../components/ds/SegmentedControl.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiErrorText } from '../../../app/api/error-text';
 import { useFormat } from '../../../app/format';
@@ -165,19 +166,18 @@ const levelColor = (level: unknown) =>
     </template>
 
     <template v-if="section === 'logs' && logs.data.value">
-      <v-btn-toggle
+      <SegmentedControl
         :model-value="logFilter"
-        density="compact"
-        variant="outlined"
-        mandatory
+        :options="[
+          { value: '', label: t('jellyseerr.settings.logs.level_all') },
+          ...['debug', 'info', 'warn', 'error'].map((level) => ({
+            value: level,
+            label: t(`jellyseerr.settings.logs.level_${level}`),
+          })),
+        ]"
         class="mb-3"
         @update:model-value="(v: string) => router.push({ query: { filter: v, page: '1' } })"
-      >
-        <v-btn value="">{{ t('jellyseerr.settings.logs.level_all') }}</v-btn>
-        <v-btn v-for="level in ['debug', 'info', 'warn', 'error']" :key="level" :value="level">{{
-          t(`jellyseerr.settings.logs.level_${level}`)
-        }}</v-btn>
-      </v-btn-toggle>
+      />
       <p v-if="logs.data.value.logs.length === 0" class="text-muted">
         {{ t('jellyseerr.settings.logs.none') }}
       </p>

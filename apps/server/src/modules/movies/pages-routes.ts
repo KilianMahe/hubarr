@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pages Radarr (P2.7) : file d'attente (import forcé, suppression, grab),
+// Pages Radarr (P2.7) : file d'attente (import manuel, suppression, grab),
 // manquants et leur recherche, cutoff, historique, liste de blocage,
 // collections et système (`MediaController::filmQueue*`, `filmsMissing`,
 // `filmsCutoff`, `filmsHistory`, `filmsBlocklist`, `filmBlocklist*`,
@@ -18,7 +18,11 @@ import {
   arrSystemResponseSchema,
   cutoffFiltered,
   cutoffQueryFrom,
+  missingFiltered,
+  missingQueryFrom,
   titleMatches,
+  type MissingMovie,
+  type MissingSort,
   blocklistPageSchema,
   collectionMonitorRequestSchema,
   collectionMonitorResponseSchema,
@@ -60,7 +64,6 @@ import {
   boundInstance,
   clientOf,
   invalidateLibrary,
-  positiveInt,
   rawQuery,
   scalar,
   slugParams,
@@ -79,7 +82,6 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
 
   const config = RADARR_CONFIG;
   const radarrOf = (request: Parameters<typeof clientOf>[1]) => clientOf(instance, request);
-  const pageOf = (query: Record<string, unknown>) => positiveInt(query.page, 1);
   /** Ids des films dont le titre contient la recherche (bibliothèque en cache). */
   const movieIdsMatching = async (request: Parameters<typeof clientOf>[1], search: string) => {
     const row = boundInstance(request);
@@ -102,32 +104,6 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
     async (request) => {
       await radarrOf(request).sendCommand('RefreshMonitoredDownloads');
       return { ok: true as const };
-    },
-  );
-
-  // n° 173 : forcer l'import d'un téléchargement bloqué (import manuel du dossier de sortie).
-  app.post(
-    `${base}/queue/:queueId/import`,
-    { config, schema: { params: queueParams, response: { 200: commandStartedResponseSchema } } },
-    async (request) => {
-      const radarr = radarrOf(request);
-      const { queueId } = request.params;
-      const raw = (await radarr.rawQueue()).find((item) => item.id === queueId);
-      if (raw === undefined || (raw.outputPath ?? '') === '' || raw.movieId === undefined) {
-        throw new ApiError(404, 'NOT_FOUND', {
-          service: 'radarr',
-          details: { reason: 'media.api.queue_item_not_found' },
-        });
-      }
-      const cmdId = await radarr.manualImport([
-        {
-          path: raw.outputPath,
-          movieId: raw.movieId,
-          quality: raw.quality ?? null,
-          languages: raw.languages ?? [{ id: 1, name: 'English' }],
-        },
-      ]);
-      return { ok: true as const, cmdId };
     },
   );
 
@@ -211,22 +187,12 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
     },
   );
 
-  // n° 176 : forcer le téléchargement de plusieurs éléments.
-  app.post(
-    `${base}/queue/grab/bulk`,
-    {
-      config,
-      schema: { params: slugParams, body: idsRequestSchema, response: { 200: okResponseSchema } },
-    },
-    async (request) => {
-      await radarrOf(request).bulkGrabQueue(request.body.ids);
-      return { ok: true as const };
-    },
-  );
-
   // ── Manquants, cutoff ───────────────────────────────────────────────────────
 
   // n° 135 : films suivis sans fichier (page `/medias/{slug}/films/manquants`).
+  // Recherche par titre, profil, état de sortie et tri : l'API `wanted/missing`
+  // n'offre rien de tout cela de façon sûre, la liste complète est donc lue,
+  // filtrée et triée ici, puis paginée (comme le cutoff filtré).
   app.get(
     `${base}/manquants`,
     {
@@ -235,18 +201,22 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) => {
       const radarr = radarrOf(request);
-      const page = pageOf(request.query);
+      const query = missingQueryFrom(request.query);
+      const filtered = missingFiltered(query);
       const [missing, profiles] = await Promise.all([
-        radarr.missing(page, RADARR_PAGE_SIZE),
+        radarr.missing(filtered ? 1 : query.page, filtered ? CUTOFF_FETCH_MAX : RADARR_PAGE_SIZE),
         radarr.qualityProfiles(),
       ]);
       const profileNames = new Map(profiles.map((profile) => [profile.id, profile.name ?? null]));
-      return {
-        records: (missing.records ?? []).flatMap((movie: RadarrMovieResource) =>
-          movie.id === undefined
-            ? []
-            : [
-                {
+      const rows = (missing.records ?? []).flatMap((movie: RadarrMovieResource) =>
+        movie.id === undefined ||
+        (query.profile > 0 && movie.qualityProfileId !== query.profile) ||
+        (query.status !== 'all' && movie.status !== query.status) ||
+        !titleMatches(movie.title ?? '', query.q)
+          ? []
+          : [
+              {
+                movie: {
                   id: movie.id,
                   title: movie.title ?? '—',
                   year: movie.year ?? null,
@@ -254,13 +224,23 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
                   qualityProfile: profileNames.get(movie.qualityProfileId) ?? null,
                   releaseDate: isoDate(movie.digitalRelease) ?? isoDate(movie.inCinemas),
                   poster: imageUrl(movie, 'poster'),
-                },
-              ],
-        ),
-        totalRecords: missing.totalRecords ?? 0,
-        page,
-        pageSize: RADARR_PAGE_SIZE,
-      };
+                } satisfies MissingMovie,
+                sortTitle: movie.sortTitle ?? movie.title ?? '',
+                added: isoDate(movie.added),
+              },
+            ],
+      );
+      const allRecords = missing.totalRecords ?? 0;
+      if (!filtered)
+        return {
+          records: rows.map((row) => row.movie),
+          totalRecords: allRecords,
+          page: query.page,
+          pageSize: RADARR_PAGE_SIZE,
+          allRecords,
+        };
+      const sorted = sortMissing(rows, query.sort).map((row) => row.movie);
+      return { ...paginate(sorted, query.page, RADARR_PAGE_SIZE), allRecords };
     },
   );
 
@@ -484,3 +464,36 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
     },
   );
 };
+
+interface MissingRow {
+  movie: MissingMovie;
+  sortTitle: string;
+  added: string | null;
+}
+
+/** Tri des manquants ; valeurs absentes en dernier, puis par titre. */
+export function sortMissing(rows: readonly MissingRow[], sort: MissingSort): MissingRow[] {
+  const [key, direction] = sort.split('-') as [string, 'asc' | 'desc'];
+  const value = (row: MissingRow): string | number | null =>
+    key === 'release'
+      ? row.movie.releaseDate
+      : key === 'added'
+        ? row.added
+        : key === 'year'
+          ? row.movie.year
+          : row.sortTitle.toLowerCase();
+  const byTitle = (a: MissingRow, b: MissingRow) =>
+    a.sortTitle.localeCompare(b.sortTitle, undefined, { sensitivity: 'base' });
+  return [...rows].sort((a, b) => {
+    const left = value(a);
+    const right = value(b);
+    if (left === right) return byTitle(a, b);
+    if (left === null) return 1;
+    if (right === null) return -1;
+    const order =
+      typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right), undefined, { sensitivity: 'base' });
+    return direction === 'asc' ? order : -order;
+  });
+}

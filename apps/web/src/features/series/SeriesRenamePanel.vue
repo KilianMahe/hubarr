@@ -172,6 +172,6 @@ async function rename(): Promise<void> {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: monospace;
+  font-family: var(--hb-font-mono);
 }
 </style>

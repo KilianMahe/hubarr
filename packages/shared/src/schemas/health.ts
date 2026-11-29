@@ -40,11 +40,15 @@ export const instanceHealthSchema = z.object({
   slug: z.string(),
   name: z.string(),
   state: healthStateSchema,
+  /** Temps de réponse de la dernière sonde (ms), `null` sans réponse. */
+  latencyMs: z.number().nullable().optional(),
 });
 
 /** `GET /api/health/services` (menu santé de la barre du haut, tiroir, paramètres). */
 export const servicesHealthResponseSchema = z.object({
   services: z.record(z.string(), healthStateSchema),
+  /** Temps de réponse de la dernière sonde par service (ms), `null` sans réponse. */
+  latency: z.record(z.string(), z.number().nullable()).optional(),
   instances: z.object({
     radarr: z.array(instanceHealthSchema),
     sonarr: z.array(instanceHealthSchema),

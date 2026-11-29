@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Accueil à onglets (lot 11) : Tableau de bord, Découverte, Explorateur,
-// Watchlist, Calendrier reliés par des onglets (haut de page sur grand écran, barre basse sur mobile), une
-// entrée « Accueil » dans le tiroir, URL et page d'accueil inchangées.
+// Pages de l'accueil (lot 11, refonte §3) : Découverte, Explorateur et
+// Watchlist reliés par des onglets ; tableau de bord et calendrier dans la
+// navigation (barre latérale, barre du bas mobile) ; URL et page d'accueil inchangées.
 import type { BootstrapServices } from '@hubarr/shared';
 import { defaultDisplayValues } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { useRoute } from 'vue-router';
-import { HOME_TABS, visibleBottomNav } from '../src/app/home-tabs';
+import { DISCOVER_TABS, visibleBottomNav } from '../src/app/home-tabs';
 import { bottomNavActive } from '../src/app/navigation';
 import { setLocale } from '../src/app/plugins/i18n';
 import { RADARR_BOTTOM_NAV } from '../src/features/movies/radarr-pages';
@@ -42,24 +42,20 @@ function servicesOf(overrides: Partial<BootstrapServices> = {}): BootstrapServic
 type Route = ReturnType<typeof useRoute>;
 const routeNamed = (name: string) => ({ name }) as unknown as Route;
 const names = (services: BootstrapServices, isAdmin = true) =>
-  visibleBottomNav(HOME_TABS, { services, isAdmin }).map((item) => item.to.name);
+  visibleBottomNav(DISCOVER_TABS, { services, isAdmin }).map((item) => item.to.name);
 
-describe('onglets de l’accueil', () => {
-  it('n’affiche que les pages utilisables', () => {
+describe('onglets de Découvrir', () => {
+  it('seulement avec TMDB configuré et visible', () => {
     expect(names(servicesOf())).toEqual([
-      'dashboard',
       'tmdb',
       'tmdb-explorer',
+      'tmdb-collections',
       'tmdb-watchlist',
-      'calendar',
     ]);
     const noTmdb = servicesOf();
     noTmdb.states.tmdb = { configured: false, disabled: false };
-    expect(names(noTmdb)).toEqual(['dashboard', 'calendar']);
-    expect(names(servicesOf({ sidebar: { tmdb: false, calendar: false } }))).toEqual([]);
-    // Un seul onglet restant : pas de barre.
-    const onlyDashboard = servicesOf({ states: {} });
-    expect(names(onlyDashboard)).toEqual([]);
+    expect(names(noTmdb)).toEqual([]);
+    expect(names(servicesOf({ sidebar: { tmdb: false } }))).toEqual([]);
   });
 
   it('laisse intactes les barres sans condition (services)', () => {
@@ -70,48 +66,53 @@ describe('onglets de l’accueil', () => {
 
   it('explorateur et watchlist ont chacun leur onglet', () => {
     const active = (name: string) =>
-      HOME_TABS.filter((item) => bottomNavActive(item, routeNamed(name))).map(
+      DISCOVER_TABS.filter((item) => bottomNavActive(item, routeNamed(name))).map(
         (item) => item.to.name,
       );
     expect(active('tmdb')).toEqual(['tmdb']);
     expect(active('tmdb-explorer')).toEqual(['tmdb-explorer']);
     expect(active('tmdb-watchlist')).toEqual(['tmdb-watchlist']);
-    expect(active('calendar')).toEqual(['calendar']);
+    expect(active('tmdb-collections')).toEqual(['tmdb-collections']);
+    expect(active('tmdb-section')).toEqual(['tmdb']);
+    expect(active('calendar')).toEqual([]);
   });
 });
 
 describe('shell', () => {
-  it('grand écran : onglets en haut, entrée « Accueil » active sur ses pages', async () => {
+  it('grand écran : une entrée par page dans la barre latérale, onglets de Découvrir seuls', async () => {
     fakeFetch({});
     const { wrapper, router } = await mountApp(
       '/calendrier',
       bootstrapOf({ user: ADMIN, services: servicesOf() }),
     );
     await settle();
-    const tabs = wrapper.get('[data-test="home-tabs"]');
-    expect(tabs.findAll('.v-tab').map((tab) => tab.text())).toEqual([
-      'Dashboard',
-      'Discover',
-      'Explorer',
-      'Watchlist',
-      'Calendar',
-    ]);
-    expect(tabs.get('[data-test="home-tab-calendar"]').classes()).toContain('v-tab--selected');
+    expect(wrapper.find('[data-test="home-tabs"]').exists()).toBe(false);
     expect(wrapper.find('[data-test="service-bottom-nav"]').exists()).toBe(false);
-
-    const home = wrapper.get('[data-drawer-item="sidebar.nav.home"]');
-    expect(home.text()).toBe('Home');
-    expect(home.classes()).toContain('v-list-item--active');
-    // Découverte et Calendrier ne sont plus des entrées du tiroir.
-    expect(wrapper.find('[data-drawer-item="tmdb"]').exists()).toBe(false);
-    expect(wrapper.find('[data-drawer-item="calendar"]').exists()).toBe(false);
+    const calendar = wrapper.get('[data-drawer-item="calendar"]');
+    expect(calendar.text()).toBe('Calendar');
+    expect(calendar.classes()).toContain('v-list-item--active');
+    expect(wrapper.get('[data-drawer-item="sidebar.nav.home"]').classes()).not.toContain(
+      'v-list-item--active',
+    );
 
     await router.push('/decouverte/watchlist');
     await settle();
+    const tabs = wrapper.get('[data-test="home-tabs"]');
+    expect(tabs.findAll('.v-tab').map((tab) => tab.text())).toEqual([
+      'Discover',
+      'Explorer',
+      'Collections',
+      'Watchlist',
+    ]);
     expect(wrapper.get('[data-test="home-tab-watchlist"]').classes()).toContain('v-tab--selected');
     expect(wrapper.get('[data-test="home-tab-discover"]').classes()).not.toContain(
       'v-tab--selected',
     );
+    // Découvrir reste active sur ses onglets.
+    expect(wrapper.get('[data-drawer-item="tmdb"]').classes()).toContain('v-list-item--active');
+
+    await router.push('/tableau-de-bord');
+    await settle();
     expect(wrapper.get('[data-drawer-item="sidebar.nav.home"]').classes()).toContain(
       'v-list-item--active',
     );
@@ -124,22 +125,46 @@ describe('shell', () => {
     );
   });
 
-  it('mobile : barre basse à cinq onglets, sans onglets en haut', async () => {
+  it('mobile : barre du bas globale, onglets de Découvrir sous le titre', async () => {
     setViewportWidth(412);
     fakeFetch({});
-    const { wrapper } = await mountApp(
+    const { wrapper, router } = await mountApp(
       '/tableau-de-bord',
       bootstrapOf({ user: ADMIN, services: servicesOf() }),
     );
     await settle();
-    const bar = wrapper.get('[data-test="service-bottom-nav"]');
-    expect(
-      ['dashboard', 'discover', 'explorer', 'watchlist', 'calendar'].map((tab) =>
-        bar.find(`[data-test="home-tab-${tab}"]`).exists(),
-      ),
-    ).toEqual([true, true, true, true, true]);
-    expect(bar.get('[data-test="home-tab-dashboard"]').classes()).toContain('v-btn--active');
-    expect(wrapper.find('[data-test="home-tabs"]').exists()).toBe(false);
+    const bar = wrapper.get('[data-test="mobile-nav"]');
+    expect(bar.findAll('.v-btn').map((item) => item.attributes('data-test'))).toEqual([
+      'mobile-nav-home',
+      'mobile-nav-films',
+      'mobile-nav-calendar',
+      'mobile-nav-more',
+    ]);
+    expect(bar.get('[data-test="mobile-nav-home"]').classes()).toContain('v-btn--active');
+    expect(wrapper.find('[data-test="route-tabs"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="nav-drawer"]').exists()).toBe(false);
+
+    await router.push('/decouverte/explorer');
+    await settle();
+    const tabs = wrapper.get('[data-test="route-tabs"]');
+    expect(tabs.findAll('a').map((tab) => tab.attributes('data-test'))).toEqual([
+      'home-tab-discover',
+      'home-tab-explorer',
+      'home-tab-collections',
+      'home-tab-watchlist',
+    ]);
+    expect(tabs.get('[data-test="home-tab-explorer"]').attributes('aria-current')).toBe('page');
+    expect(wrapper.get('[data-test="mobile-nav-more"]').classes()).toContain('v-btn--active');
+    expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true);
+
+    // Calendrier : entrée de la barre du bas (plus dans Plus) ; Téléchargements dans Plus.
+    await router.push('/calendrier');
+    await settle();
+    expect(wrapper.get('[data-test="mobile-nav-calendar"]').classes()).toContain('v-btn--active');
+    await router.push('/plus');
+    await settle();
+    const more = wrapper.get('[data-test="more-view"]');
+    expect(more.find('[data-drawer-item="calendar"]').exists()).toBe(false);
   });
 
   it('la page d’accueil choisie (`/`) reste servie', async () => {

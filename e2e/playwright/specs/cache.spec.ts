@@ -71,7 +71,8 @@ test('cache persistant : vidé à la déconnexion', async ({ page, isMobile }) =
   await expect(page.getByTestId('movies-content')).toBeVisible();
   await expect.poll(() => persistedKeys(page)).not.toEqual([]);
 
-  if (isMobile) await page.getByTestId('nav-toggle').click();
+  // Déconnexion : bas de la barre latérale, ou page Plus sur mobile.
+  if (isMobile) await page.getByTestId('mobile-nav-more').click();
   await page.getByTestId('drawer-logout').click();
   await expect(page).toHaveURL(/\/login/);
   await expect.poll(() => persistedKeys(page)).toEqual([]);

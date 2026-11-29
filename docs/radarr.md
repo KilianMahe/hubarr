@@ -10,7 +10,7 @@ Hubarr drives one or more [Radarr](https://radarr.video) instances (v4 or v5, AP
 4. **Test** checks the connection; save.
 5. Optional: choose the **default quality profile**, offered whenever you add a movie.
 
-The instance URL identifier (slug) appears in addresses: `/medias/<slug>/films`. With several instances, each one has its own entry in the side menu.
+The instance URL identifier (slug) appears in addresses: `/medias/<slug>/films`. With several instances, each one has its own line under **Films** in the side menu, with its colour square. The side menu also shows how many movies each instance holds, refreshed every five minutes from the library cache (no extra call while the list is fresh).
 
 ::: tip Network access
 Hubarr queries Radarr from its own container: `localhost` means Hubarr itself. Use the Docker service name or the host address. Addresses on your local network are accepted.
@@ -18,10 +18,12 @@ Hubarr queries Radarr from its own container: `localhost` means Hubarr itself. U
 
 ## Library
 
-The **Movies** page shows library statistics, the **download queue** (collapsible, refreshed every two seconds) and Radarr warnings (no active indexer, health issues, blocked imports). Each warning can be closed with its cross: it stays hidden on this device as long as its text does not change.
+The **Movies** page header shows the instance name, the movie count, the library size and whether the instance responds, then, on a computer, the Radarr version, the root folder (**+N** when there are several) and its free space; with several instances, the selector next to **Films** (a segmented control on mobile) switches instance on the same page. The page then shows the **download queue** (collapsible, refreshed every two seconds) and Radarr warnings (no active indexer, health issues, blocked imports). Each warning can be closed with its cross: it stays hidden on this device as long as its text does not change.
 
-- **Search and filters**: status (monitored, downloaded, missing, unmonitored), quality, genre, language, sort. Criteria are kept in the page address: a bookmark brings back the same selection.
-- **Views**: grid, poster wall, detailed list, table or shelves by status, picked from the **Display** menu (the same on computer and mobile). The page opens on the view chosen in your **profile** (by default, grid on a computer and detailed list on mobile); a view picked from the menu only lasts for the current visit.
+- **Status tabs** (all, monitored, downloaded, missing, unmonitored), with the counts Radarr provides; the missing count is orange. **Quality cutoff** and **Collections** close the row and open those pages of the instance. On mobile they are chips you can scroll.
+- **Search and filters**: quality, genre, language and sort sit in a panel opened by **Filters** (its badge counts the active filters; it opens by itself when a filter is active). Each active filter shows as a chip under the toolbar (**Quality: Bluray-1080p**…), removed by its cross; **Clear all** removes them together. Criteria are kept in the page address: a bookmark brings back the same selection.
+- **Views**: grid, poster wall, detailed list, table or shelves by status, picked from the icon buttons next to the filters on a computer, or the **Display** menu on mobile. The page opens on the view chosen in your **profile** (by default, grid on a computer and detailed list on mobile); a view picked from the menu only lasts for the current visit.
+- **Posters**: the title, then a dot with the status and the year under each poster; on mobile, just the dot and the title. The quality shows in the tooltip.
 - **Bookmark** on a poster: monitor or unmonitor the movie without opening it.
 - **Add**: search a movie by title. Each result offers **View** (its TMDB page, or its Hubarr page when the movie is already in Radarr) and **Add**, which opens the form: the movie at the top, then its settings in two groups, **Library** (root folder, quality profile) and **Monitoring** (automatic search). The result of the addition stays in view, with **View** to open the movie's page. **Back** returns to the results with your search kept; the cross closes the window. After adding, Hubarr follows Radarr's search for a minute. Before you type, the window suggests this week's trending movies (when TMDB is configured): a click searches the title and opens its form. The **Add** button of a TMDB page opened with **View** also leads to the form.
 - **Selection mode**: edit (monitoring, profile, availability, root folder), tag, rename files or delete several movies at once. On desktop, Shift+click selects a range.
@@ -30,15 +32,27 @@ The **Movies** page shows library statistics, the **download queue** (collapsibl
 
 ### Download queue
 
-The queue has its own tab, **Queue** (`/medias/<slug>/films/file-attente`); it also stays at the top of the library, collapsed. In the tab, a movie title opens its page, and each line offers **Refresh** and **Scan** for its movie.
+The queue has its own tab, **Queue** (`/medias/<slug>/films/file-attente`); it also stays at the top of the library, collapsed. In the tab, a movie title opens its page, and **Refresh the list** asks Radarr to check its download clients again, then reloads the queue.
 
-Each download shows its progress, its state (downloading, import pending, import blocked…) and Radarr's messages. You can **force the import** of a blocked download, **force the download** of a delayed item or **remove** it (also removing it from the download client, or adding it to the blocklist). When a movie leaves the queue, the library is updated.
+Each download shows its progress, its state (downloading, import pending, import blocked…) and Radarr's messages. Each line offers:
 
-A blocked import, warning or error also gets a **Manage import** button (wrench icon): it opens the same window as the dashboard, to fix the movie, quality and languages of each file before a manual import, or to remove the download (see [Blocked imports](./dashboard#blocked-imports)).
+- **Refresh & scan**: Radarr reloads the movie's information and scans its files on disk;
+- **Manage import** (wrench icon, in orange on a blocked import, warning or error): the same window as the dashboard, to fix the movie, quality and languages of each file before a manual import, or to remove the download (see [Blocked imports](./dashboard#blocked-imports));
+- **force the download** of a delayed item, and **remove** it (also removing it from the download client, or adding it to the blocklist).
+
+There is no action on the whole queue: each download is handled on its own line. When a movie leaves the queue, the library is updated.
 
 ## Movie page
 
-Clicking a movie opens its **page**. On a computer, a column on the left stays in view while you scroll: poster, status (downloaded, missing, not yet available, with monitoring, quality and size), actions and key figures (ratings, quality, size). On the right: title, runtime, genres and links, then cards (overview, file, details, history, cast, suggestions); deleting is folded at the bottom. On mobile, the poster and title share the first row, followed by the status, actions and figures. Its address, `/medias/<slug>/films/<id>`, can be shared or bookmarked; older `?open=<id>` addresses still lead there. Long sections (releases, edit, files, full history) open in a panel, from the bottom on mobile.
+Clicking a movie opens its **page**. A lightly tinted banner holds the back button, the breadcrumb (**Films / ● instance / title**, on a computer), the poster, the status pill (downloaded, missing, not yet available, with monitoring, quality and size), the title, runtime, genres, links and key figures (release date, ratings, quality, size) in monospace: **Released** gives the theatrical release, or failing that the first digital or physical release; a movie not out yet shows **Expected** with the next announced date and its type (cinema, digital, physical), then the actions on a computer: **Search**, **Interactive search**, **Monitor**, and refresh as an icon. Tabs follow, kept in the address (`?onglet=historique`…) and scrollable on mobile:
+
+- **Overview**: overview and subtitles, the file (or, without one, why and what Radarr will do), the last history events, the cast as avatar chips (photo or initials, character; **See all** beyond 12) and the suggestions;
+- **Files**: technical details, extras, naming and file management;
+- **History**: every event as a timeline (a dot coloured by event type, how long ago, then quality, indexer and download client in monospace, and the release), and the movie's blocklist;
+- **Cast**: cast and crew;
+- **Settings**: the edit form, alternative titles and deletion.
+
+On mobile, the poster and title share the banner, and a bar fixed at the bottom replaces the bottom bar: **Search**, then interactive search and monitoring as square buttons, and refresh and edit (the **Settings** tab) in its **⋮** menu. Its address, `/medias/<slug>/films/<id>`, can be shared or bookmarked; older `?open=<id>` addresses still lead there. Releases open in a panel, from the bottom on mobile.
 
 - **Search**: Radarr queries its indexers; when nothing is grabbed, Hubarr queries the indexers directly and downloads the best release accepted by the profile.
 - **Interactive search**: every release found (up to 90 seconds), most relevant first (accepted releases, then the ranking of Radarr itself: quality, custom format score, protocol, indexer priority, seeders), sortable by column (a third click on a header goes back to relevance), with the custom format score breakdown and rejection reasons; download the one you want.
@@ -51,7 +65,7 @@ Clicking a movie opens its **page**. On a computer, a column on the left stays i
 
 ## Instance pages
 
-On a computer, the tabs at the top of each page lead to the other pages. On mobile, the bottom bar gives access to **Movies**, **Missing**, **Queue** and **Server**; the latter gathers the history, the other pages and the instance commands (refresh all, RSS sync, search all missing). The central **+** button adds a movie from any page of the instance.
+On a computer, the tabs at the top of each page lead to the other pages. On mobile, the tabs under the title give access to **Movies**, **Missing**, **Queue** and **Server**; the latter gathers the history, the other pages and the instance commands (refresh all, RSS sync, search all missing). The floating **+** button adds a movie from any page of the instance.
 
 | Page        | Content                                                                  |
 | ----------- | ------------------------------------------------------------------------ |
@@ -62,7 +76,7 @@ On a computer, the tabs at the top of each page lead to the other pages. On mobi
 | Collections | TMDb collections, monitoring, missing movies to add                      |
 | System      | Version, health, disk space, download clients, indexers, recent logs     |
 
-History and blocklist show the most recent entries first; clicking a header (date, movie, and for the blocklist source and indexer) sorts by that column, a second click reverses it, and the search field filters by movie title. Cutoff can be filtered by title and quality profile, collections by title and state (monitored, unmonitored, with missing movies). These criteria stay in the page address.
+History and blocklist show the most recent entries first; clicking a header (date, movie, and for the blocklist source and indexer) sorts by that column, a second click reverses it, and the search field filters by movie title. Missing movies can be filtered by title, quality profile and state (released, in theatres, announced), and sorted by release date, date added, title or year (newest release first by default); **Search all missing** always covers every missing movie of the instance. Cutoff can be filtered by title and quality profile, collections by title and state (monitored, unmonitored, with missing movies). These criteria stay in the page address.
 
 ## Troubleshooting
 

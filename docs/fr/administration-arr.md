@@ -11,7 +11,7 @@ Les pages de configuration et de système d'une instance s'ouvrent depuis **Para
 | Activité     | Commandes ; Calendrier (Sonarr)                                                                                |
 | Recherché    | Import de bibliothèque                                                                                         |
 | Découverte   | Suggestions (Radarr), Exclusions                                                                               |
-| Profils      | Qualité, Profils de délai, Formats personnalisés, Filtres personnalisés                                        |
+| Profils      | Qualité, Profils de délai, Profils de release, Formats personnalisés, Filtres personnalisés                    |
 | Intégrations | Indexeurs, Clients de téléchargement, Listes d'import, Notifications                                           |
 | Général      | Auto-tags, Tags, Renommer (Radarr), Gestion des médias, Interface, Dossiers racine, Chemins distants, Metadata |
 | Système      | Général (hôte), Tâches, Logs, Stats, Parser un titre, Sauvegardes, Mises à jour                                |
@@ -37,6 +37,7 @@ Hubarr n'affiche jamais un mot de passe ni une clé d'API enregistrés : le cham
 
 - **Qualité** : profils (nom, mise à niveau, langue pour Radarr, scores minimum et seuil des formats personnalisés, score de chaque format, qualités cochées et ordonnées par glisser-déposer ou flèches, seuil parmi les qualités cochées) et **définitions** (titre, tailles minimum, préférée et maximum en Gio par heure, avec la taille d'un film de 60, 90 et 120 minutes), enregistrées ensemble.
 - **Profils de délai** : protocoles, délais Usenet et torrent, contournement ; les étiquettes se choisissent par leur nom. Le profil par défaut ne se supprime pas.
+- **Profils de release** : termes que le titre de la release doit contenir (au moins un) ou ne doit pas contenir, saisis comme des étiquettes (`/regex/i` accepté), indexeur concerné (tous par défaut) et étiquettes (sans étiquette, toutes les séries ou tous les films) ; un profil peut être désactivé.
 - **Formats personnalisés** et **auto-tags** : conditions choisies parmi les types de l'instance (titre de la release, taille, genre…), avec inversion et caractère requis.
 - **Filtres personnalisés** : filtres de l'interface de l'instance, conditions en JSON.
 

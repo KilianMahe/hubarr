@@ -1,30 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thème Vuetify, bascule du mode classique et script du premier rendu (P0.10).
-import {
-  ensureContrast,
-  THEME_MODE_STORAGE_KEY,
-  hslToHex,
-  mixHex,
-  serviceAccentColors,
-  resolveTheme,
-  type ResolvedTheme,
-} from '@hubarr/shared';
+// Thème Vuetify, bascule clair/sombre et script du premier rendu.
+import { DARK_PALETTE, LIGHT_PALETTE, THEME_MODE_STORAGE_KEY } from '@hubarr/shared';
+import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { h } from 'vue';
+import { VBtn, VCard, VSelect, VTextField } from 'vuetify/components';
 import themeInitSource from '../public/theme-init.js?raw';
 import { createHubarrVuetify } from '../src/app/plugins/vuetify';
 import { readThemeMode, syncDocument, writeThemeMode } from '../src/app/theme/mode';
 import {
   THEME_NAMES,
-  activeThemeName,
-  type BaseTheme,
   definitionFor,
   themeDefinitions,
-  withBase,
+  themeName,
 } from '../src/app/theme/vuetify-theme';
-
-const classic = resolveTheme(undefined, undefined);
-const midnight = resolveTheme('midnight', undefined);
-const latte = resolveTheme('catppuccin_latte', 'pink');
 
 /** `Storage` en mémoire, éventuellement défaillant (navigation privée). */
 function memoryStorage(initial: Record<string, string> = {}, failing = false): Storage {
@@ -51,11 +40,6 @@ function memoryStorage(initial: Record<string, string> = {}, failing = false): S
   };
 }
 
-function palette(theme: ResolvedTheme) {
-  if (theme.kind !== 'preset') throw new Error('préréglage attendu');
-  return theme.palette;
-}
-
 beforeEach(() => {
   document.documentElement.removeAttribute('data-theme-mode');
   document.head.querySelector('meta[name="theme-color"]')?.remove();
@@ -66,76 +50,54 @@ afterEach(() => {
 });
 
 describe('traduction en thème Vuetify', () => {
-  it('reporte fond, surfaces, primaire, états et bordures', () => {
-    const definition = definitionFor(palette(midnight), midnight.primary);
-    expect(definition).toEqual({
-      dark: true,
-      colors: {
-        background: '#111111',
-        surface: '#1c1c1c',
-        'surface-alt': '#161616',
-        sidebar: '#0d0d0d',
-        topbar: '#111111',
-        // Indigo #6366f1 éclairci jusqu'à 4,5:1 sur les cartes (P5.5).
-        primary: ensureContrast('#6366f1', '#1c1c1c'),
-        ...serviceAccentColors(palette(midnight), midnight.primary, null),
-        'on-background': palette(midnight).text,
-        'on-surface': palette(midnight).text,
-        muted: palette(midnight).textMuted,
-        success: hslToHex(142, 71, 45),
-        error: hslToHex(0, 84, 60),
-      },
-      variables: {
-        'border-color': '#ffffff',
-        'border-opacity': 0.08,
-        'topbar-opacity': 0.95,
-      },
+  it('reporte fonds, textes, accent, états et bordures', () => {
+    const { dark, colors, variables } = definitionFor(DARK_PALETTE);
+    expect(dark).toBe(true);
+    expect(colors).toMatchObject({
+      background: '#0b0c0e',
+      'on-background': '#ecedef',
+      surface: '#131417',
+      'on-surface': '#ecedef',
+      'surface-alt': '#1a1b20',
+      'surface-active': '#1e1f29',
+      sidebar: '#0e0f12',
+      control: '#26282e',
+      subtle: '#b6b9c0',
+      muted: '#9a9da5',
+      faint: '#8e929b',
+      primary: '#8b8cf8',
+      'on-primary': '#0b0c0e',
+      'accent-soft': '#2a2b45',
+      warning: '#f5b544',
+      'warning-soft': '#2a2418',
+      info: '#60a5fa',
+    });
+    expect(variables).toEqual({
+      'border-color': '#ffffff',
+      'border-opacity': 0.09,
+      'topbar-opacity': 0.92,
     });
   });
 
-  it('ajoute l’accent du service affiché', () => {
-    const definition = definitionFor(palette(midnight), midnight.primary, 'radarr');
-    expect(definition.colors.service).toBe('#fbbf24');
-    expect(definition.colors['service-bar']).not.toBe(definition.colors.topbar);
+  it('plus de teinte par service : les couleurs `service*` reprennent l’accent', () => {
+    for (const palette of [DARK_PALETTE, LIGHT_PALETTE]) {
+      const { colors } = definitionFor(palette);
+      expect(colors.service).toBe(palette.primary);
+      expect(colors['on-service']).toBe(palette.onPrimary);
+      expect(colors['service-text']).toBe(palette.primary);
+      expect(colors['service-bar']).toBe(palette.topbar);
+      expect(colors['service-container']).toBe(palette.accentSoft);
+      expect(colors['on-service-container']).toBe(palette.onAccentSoft);
+    }
   });
 
-  it('mode classique : texte et états laissés au framework, texte secondaire opaque en emphase moyenne', () => {
-    if (classic.kind !== 'classic') throw new Error('classique attendu');
-    const definition = definitionFor(classic.light, classic.primary);
-    expect(definition.colors).not.toHaveProperty('on-surface');
-    expect(definition.colors).not.toHaveProperty('success');
-
-    const base: BaseTheme = {
-      colors: { 'on-surface': '#000000', success: '#4caf50' },
-      variables: { 'medium-emphasis-opacity': 0.6 },
-    };
-    const merged = withBase(definition, base);
-    expect(merged.colors).toMatchObject({
-      background: '#f4f6fb',
-      success: '#4caf50',
-      // 60 % de noir sur #f4f6fb.
-      muted: mixHex('#000000', '#f4f6fb', 0.6),
-    });
-  });
-
-  it('classique : deux variantes ; préréglage : la même palette sous les deux noms', () => {
-    const classicDefs = themeDefinitions(classic);
-    expect(classicDefs[THEME_NAMES.dark].dark).toBe(true);
-    expect(classicDefs[THEME_NAMES.light].dark).toBe(false);
-
-    const latteDefs = themeDefinitions(latte);
-    expect(latteDefs[THEME_NAMES.dark]).toEqual(latteDefs[THEME_NAMES.light]);
-    // Rose #ec4899 assombri jusqu'à 4,5:1 sur les cartes claires (P5.5).
-    expect(latteDefs[THEME_NAMES.light].colors.primary).toBe(
-      ensureContrast('#ec4899', latte.kind === 'preset' ? latte.palette.surface : '#ffffff'),
-    );
-  });
-
-  it('nom actif : variante choisie en classique, clarté du préréglage sinon', () => {
-    expect(activeThemeName(classic, 'dark')).toBe(THEME_NAMES.dark);
-    expect(activeThemeName(classic, 'light')).toBe(THEME_NAMES.light);
-    expect(activeThemeName(latte, 'dark')).toBe(THEME_NAMES.light);
-    expect(activeThemeName(midnight, 'light')).toBe(THEME_NAMES.dark);
+  it('deux thèmes, un par variante', () => {
+    const definitions = themeDefinitions();
+    expect(definitions[THEME_NAMES.dark].dark).toBe(true);
+    expect(definitions[THEME_NAMES.light].dark).toBe(false);
+    expect(definitions[THEME_NAMES.light].colors.background).toBe('#f6f7f9');
+    expect(themeName('dark')).toBe(THEME_NAMES.dark);
+    expect(themeName('light')).toBe(THEME_NAMES.light);
   });
 });
 
@@ -151,54 +113,38 @@ describe('variante enregistrée', () => {
   });
 
   it('se reporte sur <html> et sur la balise theme-color', () => {
-    syncDocument('light', palette(latte));
+    syncDocument('light', LIGHT_PALETTE);
     expect(document.documentElement.getAttribute('data-theme-mode')).toBe('light');
     expect(document.documentElement.style.colorScheme).toBe('light');
     const meta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    expect(meta?.content).toBe(palette(latte).background);
+    expect(meta?.content).toBe(LIGHT_PALETTE.background);
   });
 });
 
 describe('contrôleur de thème', () => {
-  it('mode classique : bascule entre les variantes et la mémorise', () => {
+  it('sombre par défaut ; bascule entre les variantes et la mémorise', () => {
     const storage = memoryStorage();
-    const { theme } = createHubarrVuetify(classic, { storage });
-    expect(theme.toggleable.value).toBe(true);
+    const { theme } = createHubarrVuetify({ storage });
     expect(theme.dark.value).toBe(true);
     expect(document.documentElement.getAttribute('data-theme-mode')).toBe('dark');
+    expect(document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe(
+      DARK_PALETTE.background,
+    );
 
     theme.toggle();
     expect(theme.mode.value).toBe('light');
     expect(theme.dark.value).toBe(false);
     expect(storage.getItem(THEME_MODE_STORAGE_KEY)).toBe('light');
     expect(document.documentElement.getAttribute('data-theme-mode')).toBe('light');
+    expect(document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe(
+      LIGHT_PALETTE.background,
+    );
   });
 
   it('reprend la variante enregistrée au démarrage', () => {
     const storage = memoryStorage({ [THEME_MODE_STORAGE_KEY]: 'light' });
-    const { theme } = createHubarrVuetify(classic, { storage });
+    const { theme } = createHubarrVuetify({ storage });
     expect(theme.dark.value).toBe(false);
-  });
-
-  it('préréglage : palette fixe, bascule sans effet', () => {
-    const storage = memoryStorage();
-    const { theme } = createHubarrVuetify(latte, { storage });
-    expect(theme.toggleable.value).toBe(false);
-    expect(theme.dark.value).toBe(false);
-    theme.toggle();
-    expect(theme.mode.value).toBe('dark');
-    expect(theme.dark.value).toBe(false);
-    expect(storage.getItem(THEME_MODE_STORAGE_KEY)).toBeNull();
-  });
-
-  it('applique un nouveau thème sans recharger', () => {
-    const { theme } = createHubarrVuetify(classic, { storage: memoryStorage() });
-    theme.apply(latte);
-    expect(theme.toggleable.value).toBe(false);
-    expect(theme.theme.value.primary).toBe('#ec4899');
-    expect(document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content).toBe(
-      palette(latte).background,
-    );
   });
 });
 
@@ -227,32 +173,26 @@ describe('theme-init.js (avant le premier rendu)', () => {
   });
 });
 
-describe('accessibilité des thèmes (P5.5)', () => {
-  it('texte, texte secondaire et primaire à 4,5:1 sur les cartes, pour chaque thème', async () => {
-    const shared = await import('@hubarr/shared');
-    const { definitionFor } = await import('../src/app/theme/vuetify-theme');
-    const failures: string[] = [];
-    const check = (name: string, color: string | undefined, background: string) => {
-      if (color !== undefined && shared.contrastRatio(color, background) < 4.5) {
-        failures.push(
-          `${name} ${color}/${background} = ${shared.contrastRatio(color, background).toFixed(2)}`,
-        );
-      }
-    };
-    for (const choice of shared.THEME_CHOICES) {
-      for (const accent of ['theme_default', 'red', 'yellow'] as const) {
-        const theme = shared.resolveTheme(choice, accent);
-        const palettes = theme.kind === 'classic' ? [theme.dark, theme.light] : [theme.palette];
-        for (const palette of palettes) {
-          const colors = definitionFor(palette, theme.primary).colors;
-          const label = `${choice}/${accent}/${palette.dark ? 'sombre' : 'clair'}`;
-          check(`${label} texte`, colors['on-surface'], palette.surface);
-          check(`${label} secondaire`, colors.muted, palette.surface);
-          check(`${label} secondaire/fond`, colors.muted, palette.background);
-          check(`${label} primaire`, colors.primary, palette.surface);
-        }
-      }
+describe('defaults des composants (DESIGN.md §6)', () => {
+  const global = { plugins: [createHubarrVuetify({ storage: memoryStorage() }).plugin] };
+
+  it('boutons pleins, cartes sans ombre avec bordure', () => {
+    const button = mount(() => h(VBtn, null, () => 'OK'), { global });
+    expect(button.classes()).toContain('v-btn--variant-flat');
+    const card = mount(() => h(VCard, null, () => 'Carte'), { global });
+    expect(card.classes()).toEqual(expect.arrayContaining(['v-card--flat', 'v-card--border']));
+  });
+
+  it('champs de formulaire à contour, compacts', () => {
+    for (const component of [VTextField, VSelect]) {
+      const field = mount(() => h(component, { label: 'Champ' }), { global });
+      expect(field.classes()).toContain('v-input--density-compact');
+      expect(field.find('.v-field').classes()).toContain('v-field--variant-outlined');
     }
-    expect(failures).toEqual([]);
+  });
+
+  it('une prop explicite l’emporte sur le défaut', () => {
+    const button = mount(() => h(VBtn, { variant: 'text' }, () => 'OK'), { global });
+    expect(button.classes()).toContain('v-btn--variant-text');
   });
 });

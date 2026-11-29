@@ -5,6 +5,7 @@
 // `TmdbClientFailureCacheTest`, `TmdbClientRegionPriorityTest`).
 
 import type {
+  DiscoverCollections,
   FolderSuggestions,
   PopularByYear,
   ResolvedMedia,
@@ -18,7 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { tracearrWatch, users } from '../../../src/db/schema';
 import { regionPriority } from '../../../src/integrations/tmdb/client';
 import { applyServicePatch } from '../../../src/modules/services/config';
-import { mediaEnv, movie, series, type MediaEnv } from '../media-env';
+import { ORIGINS, mediaEnv, movie, series, type MediaEnv } from '../media-env';
 
 let env: MediaEnv | undefined;
 afterEach(async () => {
@@ -109,6 +110,72 @@ describe('garde et sections', () => {
     });
     await env.browser.get('/api/decouverte/genres/movie');
     expect(calls).toBe(2);
+  });
+});
+
+describe('demandes Seerr et collections (plan des écarts D1)', () => {
+  it('« Demandé » : demandes ouvertes seulement, lecture partagée ; sans Seerr, champ absent', async () => {
+    env = await mediaEnv();
+    env.up.tmdb.on('GET /3/movie/popular', () =>
+      tmdbPage([777, 778, 779].map((id) => ({ id, title: `Film ${id}` }))),
+    );
+    const before = (
+      await env.browser.get('/api/decouverte/section/popular-movies')
+    ).json<TmdbPage>();
+    expect(before.results[0]).not.toHaveProperty('requested');
+
+    applyServicePatch(env.database.db, 'seerr', { url: ORIGINS.seerr, apiKey: 's-key' });
+    let calls = 0;
+    env.up.seerr.on('GET /api/v1/request', () => {
+      calls += 1;
+      return {
+        body: {
+          results: [
+            { status: 1, media: { status: 2, mediaType: 'movie', tmdbId: 777 } },
+            { status: 3, media: { status: 1, mediaType: 'movie', tmdbId: 778 } },
+            { status: 2, media: { status: 5, mediaType: 'movie', tmdbId: 779 } },
+          ],
+        },
+      };
+    });
+    env.app.live.invalidateAll();
+    const page = (await env.browser.get('/api/decouverte/section/popular-movies')).json<TmdbPage>();
+    expect(page.results.map((card) => card.requested)).toEqual([true, false, false]);
+    await env.browser.get('/api/decouverte/section/popular-movies');
+    expect(calls).toBe(1);
+  });
+
+  it('collections : celles des films possédés, puis celles des tendances', async () => {
+    env = await mediaEnv();
+    env.up.radarr.on('GET /api/v3/movie', {
+      body: [
+        movie(1, { tmdbId: 501, collection: { tmdbId: 10, title: 'Saga' } }),
+        movie(2, { tmdbId: 502, collection: { tmdbId: 10, title: 'Saga' } }),
+        movie(3, { tmdbId: 600 }),
+      ],
+    });
+    env.up.tmdb.on('GET /3/collection/10', {
+      body: { name: 'Saga', poster_path: '/s.jpg', parts: [{ id: 501 }, { id: 502 }, { id: 503 }] },
+    });
+    env.up.tmdb.on('GET /3/trending/movie/week', tmdbPage([{ id: 900 }, { id: 501 }]));
+    env.up.tmdb.on('GET /3/movie/900', { body: { id: 900, belongs_to_collection: { id: 20 } } });
+    env.up.tmdb.on('GET /3/movie/501', { body: { id: 501, belongs_to_collection: { id: 10 } } });
+    env.up.tmdb.on('GET /3/collection/20', {
+      body: { name: 'Autre', poster_path: null, parts: [{ id: 900 }, { id: 901 }] },
+    });
+    const data = (await env.browser.get('/api/decouverte/collections')).json<DiscoverCollections>();
+    expect(data).toEqual({
+      owned: [
+        {
+          id: 10,
+          name: 'Saga',
+          poster: 'https://image.tmdb.org/t/p/w342/s.jpg',
+          total: 3,
+          owned: 2,
+        },
+      ],
+      trending: [{ id: 20, name: 'Autre', poster: null, total: 2, owned: 0 }],
+    });
   });
 });
 

@@ -1,8 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Bouton d'action principal d'un service sur mobile (P5b.4, D131) : au centre
-// de la barre basse, ou flottant en bas à droite quand le service n'a pas
-// d'onglets. Avec des actions, il devient un speed-dial (fiches film et série,
+// Bouton d'action principal d'un service sur mobile (P5b.4, D131) : flottant
+// en bas à droite, au-dessus de la barre du bas (`aboveNav`). Avec des actions, il devient un speed-dial (fiches film et série,
 // D130) : les actions s'empilent au-dessus, libellées. `variant` explicite :
 // la barre basse impose sinon la variante texte à ses boutons.
 import { msClose } from './symbols';
@@ -10,7 +9,7 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { FabAction, FabSpec } from '../app/service-chrome';
 
-const props = defineProps<{ fab: FabSpec; floating?: boolean }>();
+const props = defineProps<{ fab: FabSpec; floating?: boolean; aboveNav?: boolean }>();
 const { t } = useI18n();
 const open = ref(false);
 
@@ -21,7 +20,10 @@ function run(action: FabAction): void {
 </script>
 
 <template>
-  <div class="service-fab" :class="{ 'service-fab--floating': floating }">
+  <div
+    class="service-fab"
+    :class="{ 'service-fab--floating': floating, 'service-fab--above-nav': aboveNav }"
+  >
     <v-speed-dial
       v-if="props.fab.actions && props.fab.actions.length > 0"
       v-model="open"
@@ -81,6 +83,9 @@ function run(action: FabAction): void {
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 1004;
+}
+.service-fab--above-nav {
+  bottom: calc(80px + env(safe-area-inset-bottom));
 }
 .service-fab__btn {
   width: 64px;

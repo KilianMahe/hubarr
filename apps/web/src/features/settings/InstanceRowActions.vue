@@ -12,6 +12,8 @@ defineProps<{
   row: ServiceInstance;
   testing: boolean;
   showToggle?: boolean;
+  /** Grand écran : « Tester » et « Modifier » en boutons à libellé (refonte §4 Réglages). */
+  labelled?: boolean;
   /** Page de paramètres de l'instance (instance activée seulement). */
   settingsTo?: RouteLocationRaw | undefined;
 }>();
@@ -19,6 +21,7 @@ const emit = defineEmits<{
   test: [];
   setDefault: [];
   toggle: [];
+  menu: [];
   edit: [];
   remove: [];
 }>();
@@ -37,7 +40,28 @@ const { t } = useI18n();
       size="small"
       :data-test="`instance-settings-${row.slug}`"
     />
+    <template v-if="labelled">
+      <v-btn
+        variant="outlined"
+        size="small"
+        class="ms-1"
+        :loading="testing"
+        data-test="instance-test"
+        @click="emit('test')"
+        >{{ t('admin.services.test') }}</v-btn
+      >
+      <v-btn
+        variant="outlined"
+        size="small"
+        class="ms-2"
+        :aria-label="t('admin.instances.action.edit')"
+        data-test="instance-edit"
+        @click="emit('edit')"
+        >{{ t('common.action.edit') }}</v-btn
+      >
+    </template>
     <v-btn
+      v-else
       :icon="msBolt"
       :aria-label="t('admin.services.test')"
       :title="t('admin.services.test')"
@@ -79,6 +103,23 @@ const { t } = useI18n();
           </template>
         </v-list-item>
         <v-list-item
+          v-if="showToggle"
+          :title="t('admin.instances.in_menu')"
+          data-test="instance-in-menu"
+          @click="emit('menu')"
+        >
+          <template #append>
+            <v-switch
+              :model-value="row.inMenu !== false"
+              color="primary"
+              density="compact"
+              hide-details
+              readonly
+            />
+          </template>
+        </v-list-item>
+        <v-list-item
+          v-if="!labelled"
           :prepend-icon="msEdit"
           :title="t('admin.instances.action.edit')"
           @click="emit('edit')"

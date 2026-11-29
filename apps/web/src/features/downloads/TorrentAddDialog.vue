@@ -3,15 +3,18 @@
 // Ajout de torrents (`qbt-modal-add` de l'original) : liens (un par ligne),
 // fichiers `.torrent` par glisser-déposer ou parcourir (les autres sont
 // ignorés avec un message), catégorie (si le client la gère), dossier
-// (Hubarr), démarrage ou pause. Fichiers envoyés d'abord, puis les liens ;
+// (proposé comme dans l'interface web du client : son dossier par défaut, ou
+// celui de la catégorie choisie tant qu'il n'a pas été modifié à la main),
+// démarrage ou pause. Fichiers envoyés d'abord, puis les liens ;
 // le dialogue se ferme si tout est parti.
 import { TORRENT_CAPABILITIES, type TorrentClientId } from '@hubarr/shared';
 import { msClose, msUploadFile } from '../../components/symbols';
+import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { apiErrorText } from '../../app/api/error-text';
 import { useFormat } from '../../app/format';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
-import { fileToBase64, torrentsApi } from './torrents-api';
+import { fileToBase64, torrentKeys, torrentsApi } from './torrents-api';
 import { useTorrentI18n } from './use-torrent-i18n';
 
 const props = defineProps<{ client: TorrentClientId; categories: string[] }>();
@@ -30,11 +33,36 @@ const sending = ref(false);
 const dragging = ref(false);
 const input = ref<HTMLInputElement | null>(null);
 
+// Dossiers proposés par le client (relus à chaque ouverture).
+const defaults = useQuery({
+  queryKey: computed(() => torrentKeys.addDefaults(props.client)),
+  queryFn: ({ signal }) => torrentsApi(props.client).addDefaults(signal),
+  enabled: open,
+  staleTime: 0,
+  retry: false,
+});
+/** Dossier proposé : celui de la catégorie, sinon le dossier par défaut du client. */
+const proposed = computed(() => {
+  const data = defaults.data.value;
+  if (!data) return '';
+  return (category.value ? data.categoryPaths[category.value] : undefined) ?? data.savePath ?? '';
+});
+// Le champ suit la proposition tant que l'utilisateur ne l'a pas modifié.
+const pathEdited = ref(false);
+watch(proposed, (value) => {
+  if (!pathEdited.value) savepath.value = value;
+});
+function onPathInput(value: string): void {
+  savepath.value = value;
+  pathEdited.value = value !== proposed.value;
+}
+
 watch(open, (value) => {
   if (!value) return;
   urls.value = '';
   files.value = [];
-  savepath.value = '';
+  pathEdited.value = false;
+  savepath.value = proposed.value;
 });
 
 function addFiles(list: FileList | null): void {
@@ -59,7 +87,9 @@ async function submit(): Promise<void> {
   const api = torrentsApi(props.client);
   const options = {
     ...(caps.value.setCategory && category.value ? { category: category.value } : {}),
-    ...(savepath.value.trim() ? { savepath: savepath.value.trim() } : {}),
+    // Dossier envoyé seulement s'il a été modifié : sinon le client applique
+    // sa règle (même dossier, gestion automatique de qBittorrent conservée).
+    ...(pathEdited.value && savepath.value.trim() ? { savepath: savepath.value.trim() } : {}),
     paused: paused.value,
   };
   let ok = true;
@@ -169,9 +199,12 @@ async function submit(): Promise<void> {
         </v-col>
         <v-col cols="12" :sm="caps.setCategory ? 6 : 12">
           <v-text-field
-            v-model="savepath"
+            :model-value="savepath"
             :label="tk('modal_add.savepath_label')"
+            :loading="defaults.isFetching.value"
             density="compact"
+            data-test="torrent-add-savepath"
+            @update:model-value="onPathInput"
           />
         </v-col>
       </v-row>

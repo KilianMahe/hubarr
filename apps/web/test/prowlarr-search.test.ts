@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Prowlarr, recherche et grab (P3c.2) : tri et carte montée.
+// Prowlarr, recherche et grab (P3c.2) : tri et carte montée, sur l'onglet
+// « Recherche » (plan des écarts D3).
 
 import type { ProwlarrRelease } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -65,7 +66,7 @@ describe('tri des résultats', () => {
 
 describe('carte de recherche', () => {
   it('recherche, compte, lien http(s) seulement, grab', async () => {
-    const { fetch } = await mountProwlarr('/prowlarr', {
+    const { fetch } = await mountProwlarr('/prowlarr/recherche', {
       'GET /api/prowlarr': () => ({ body: overview([indexer(1)]) }),
       'GET /api/prowlarr/search': () => ({
         body: [
@@ -75,6 +76,8 @@ describe('carte de recherche', () => {
       }),
       'POST /api/prowlarr/grab': () => ({ body: { ok: true } }),
     });
+    expect(document.querySelector('[data-test="prowlarr-search-page"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="prowlarr-indexers"]')).toBeNull();
     type('[data-test="prowlarr-search-input"]', 'dune');
     await settle();
     click('[data-test="prowlarr-search-submit"]');

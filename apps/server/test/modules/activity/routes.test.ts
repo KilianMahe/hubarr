@@ -5,6 +5,7 @@
 import type {
   Activity,
   Chart,
+  TracearrComparison,
   TracearrHistory,
   TracearrUser,
   TracearrUserDetail,
@@ -298,6 +299,106 @@ describe('Tracearr', () => {
     expect((await current.browser.get('/api/tracearr/users/a%20b')).statusCode).toBe(404);
   });
 
+  it('comparaison : historique parcouru jusqu’au début de la période, par utilisateur et plateforme', async () => {
+    const current = await open();
+    const pool = current.agent.get(TRACEARR);
+    const seen: string[] = [];
+    pool
+      .intercept({ path: (p) => p.startsWith('/api/v1/public/users'), method: 'GET' })
+      .reply(200, {
+        data: [
+          { id: 'u1', username: 'alice', displayName: 'Alice', sessionCount: 3 },
+          { id: 'u2', username: 'bob', sessionCount: 2 },
+        ],
+      })
+      .persist();
+    const HOUR = 3_600_000;
+    const row = (user: string, hoursAgo: number, extra: Record<string, unknown>) => ({
+      user: { id: user, username: user === 'u1' ? 'alice' : 'bob' },
+      startedAt: new Date(Date.now() - hoursAgo * HOUR).toISOString(),
+      durationMs: 1_800_000,
+      ...extra,
+    });
+    pool
+      .intercept({ path: (p) => p.startsWith('/api/v2/public/history'), method: 'GET' })
+      .reply((options) => {
+        const query = new URL(options.path, TRACEARR).searchParams;
+        seen.push(`${query.get('since') === null ? 'all' : 'since'}:${query.get('cursor') ?? ''}`);
+        // Tracearr ignore ici `since` : Hubarr s'arrête seul au début de la période.
+        const page = query.get('cursor') ?? '';
+        const data =
+          page === ''
+            ? [
+                row('u1', 1, { mediaType: 'movie', platform: 'Plex Web' }),
+                row('u2', 2, { mediaType: 'episode', platform: 'Android TV' }),
+                row('u1', 3, { mediaType: 'episode', platform: 'Android TV' }),
+              ]
+            : page === 'c2'
+              ? [
+                  row('u1', 24 * 10, { mediaType: 'movie', platform: 'Plex Web' }),
+                  row('u2', 24 * 20, { mediaType: 'movie', platform: 'Roku' }),
+                ]
+              : [row('u2', 24 * 400, { mediaType: 'movie', platform: 'Roku' })];
+        return {
+          statusCode: 200,
+          data: JSON.stringify({
+            data,
+            meta: { nextCursor: page === '' ? 'c2' : page === 'c2' ? 'c3' : null },
+          }),
+          responseOptions: { headers: { 'content-type': 'application/json' } },
+        };
+      })
+      .persist();
+
+    // 7 jours : arrêt après la page qui dépasse le début de la période.
+    const week = (
+      await current.browser.get('/api/tracearr/comparison?period=7d')
+    ).json<TracearrComparison>();
+    expect(seen).toEqual(['since:', 'since:c2']);
+    expect(JSON.stringify(week)).not.toMatch(/"u[12]"/);
+    expect(week).toMatchObject({
+      period: '7d',
+      totals: { plays: 3, watchTimeMs: 5_400_000 },
+      scannedRows: 5,
+      truncated: false,
+    });
+    expect(week.users.map((u) => [u.displayName, u.plays, u.movies, u.episodes])).toEqual([
+      ['Alice', 2, 1, 1],
+      ['bob', 1, 0, 1],
+    ]);
+    expect(week.users[0]?.key).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(week.users[0]?.platforms).toEqual([
+      { name: 'Android TV', plays: 1, watchTimeMs: 1_800_000 },
+      { name: 'Plex Web', plays: 1, watchTimeMs: 1_800_000 },
+    ]);
+    expect(week.platforms.map((p) => [p.name, p.plays])).toEqual([
+      ['Android TV', 2],
+      ['Plex Web', 1],
+    ]);
+
+    // Depuis le début : tout l'historique, sans `since`.
+    seen.length = 0;
+    const all = (
+      await current.browser.get('/api/tracearr/comparison?period=all')
+    ).json<TracearrComparison>();
+    expect(seen).toEqual(['all:', 'all:c2', 'all:c3']);
+    expect(all.totals.plays).toBe(6);
+    expect(all.users.map((u) => [u.displayName, u.plays])).toEqual([
+      ['Alice', 3],
+      ['bob', 3],
+    ]);
+
+    // Gardée en cache ; période inconnue → 30 jours.
+    seen.length = 0;
+    await current.browser.get('/api/tracearr/comparison?period=7d');
+    expect(seen).toEqual([]);
+    const fallback = (
+      await current.browser.get('/api/tracearr/comparison?period=decade')
+    ).json<TracearrComparison>();
+    expect(fallback.period).toBe('30d');
+    expect(fallback.totals.plays).toBe(5);
+  });
+
   it('graphiques : forme neutre en cas d’échec', async () => {
     const current = await open();
     current.agent
@@ -385,5 +486,31 @@ describe('Emby', () => {
     });
     expect((await current.browser.get('/api/emby/quicklook/zz')).statusCode).toBe(400);
     expect((await current.browser.get('/api/emby/image?item=..%2Fx')).statusCode).toBe(404);
+  });
+
+  it('derniers ajouts : triés par Emby, lus une fois par minute ; panne → liste vide', async () => {
+    const current = await open();
+    const pool = current.agent.get(EMBY);
+    pool
+      .intercept({
+        path: (p) => p.startsWith('/emby/Items?') && p.includes('SortBy=DateCreated'),
+        method: 'GET',
+      })
+      .reply(200, { Items: [{ Id: '5', Type: 'Movie', Name: 'Film' }] });
+    const first = await current.browser.get('/api/emby/latest');
+    expect(first.json()).toEqual([
+      expect.objectContaining({ id: '5', title: 'Film', poster: 'api/emby/image?item=5' }),
+    ]);
+    // Lecture partagée : le second appel ne relit pas Emby (l'intercepteur est consommé).
+    expect((await current.browser.get('/api/emby/latest')).json()).toHaveLength(1);
+  });
+
+  it('derniers ajouts : Emby injoignable → liste vide', async () => {
+    const current = await open();
+    current.agent
+      .get(EMBY)
+      .intercept({ path: (p) => p.startsWith('/emby/Items?'), method: 'GET' })
+      .reply(500, 'boom');
+    expect((await current.browser.get('/api/emby/latest')).json()).toEqual([]);
   });
 });

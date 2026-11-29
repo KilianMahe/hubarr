@@ -31,7 +31,7 @@ import {
 } from '../../features/activity/tracearr-nav';
 import { SEERR_BOTTOM_NAV } from '../../features/seerr/seerr-nav';
 import { SETTINGS_BOTTOM_NAV } from '../../features/settings/sections';
-import { HOME_TABS } from '../home-tabs';
+import { DISCOVER_TABS } from '../home-tabs';
 import { SONARR_BOTTOM_NAV, SONARR_FAB } from '../../features/series/sonarr-pages';
 import { USENET_BOTTOM_NAV, USENET_FAB } from '../../features/usenet/usenet-nav';
 import type { BottomNavItem, RouteFab } from '../navigation';
@@ -161,6 +161,13 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('../../features/home/HomeView.vue'),
         meta: { titleKey: 'common.labels.welcome' },
       },
+      // Page « Plus » de la barre du bas mobile (refonte, étape 3b).
+      {
+        path: 'plus',
+        name: 'more',
+        component: () => import('../../features/more/MoreView.vue'),
+        meta: { titleKey: 'sidebar.mobile.more' },
+      },
       {
         path: 'profil',
         name: 'profile',
@@ -183,7 +190,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'tableau-de-bord',
         name: 'dashboard',
         component: () => import('../../features/dashboard/DashboardView.vue'),
-        meta: { titleKey: 'dashboard.title', bottomNav: HOME_TABS },
+        meta: { titleKey: 'dashboard.title' },
       },
       {
         // Route n° 70 : les admins vont aux services des paramètres, les autres à l'accueil.
@@ -200,20 +207,36 @@ export const routes: RouteRecordRaw[] = [
           serviceIndex: true,
           service: 'tmdb',
           titleKey: 'sidebar.nav.discovery',
-          bottomNav: HOME_TABS,
+          bottomNav: DISCOVER_TABS,
         },
       },
       {
         path: 'decouverte/explorer',
         name: 'tmdb-explorer',
         component: () => import('../../features/discover/ExplorerView.vue'),
-        meta: { service: 'tmdb', titleKey: 'decouverte.explorer.title', bottomNav: HOME_TABS },
+        meta: { service: 'tmdb', titleKey: 'decouverte.explorer.title', bottomNav: DISCOVER_TABS },
+      },
+      {
+        path: 'decouverte/section/:section',
+        name: 'tmdb-section',
+        component: () => import('../../features/discover/SectionView.vue'),
+        meta: { service: 'tmdb', titleKey: 'sidebar.nav.discovery', bottomNav: DISCOVER_TABS },
+      },
+      {
+        path: 'decouverte/collections',
+        name: 'tmdb-collections',
+        component: () => import('../../features/discover/CollectionsView.vue'),
+        meta: {
+          service: 'tmdb',
+          titleKey: 'decouverte.collections.title',
+          bottomNav: DISCOVER_TABS,
+        },
       },
       {
         path: 'decouverte/watchlist',
         name: 'tmdb-watchlist',
         component: () => import('../../features/discover/WatchlistView.vue'),
-        meta: { service: 'tmdb', titleKey: 'decouverte.watchlist.title', bottomNav: HOME_TABS },
+        meta: { service: 'tmdb', titleKey: 'decouverte.watchlist.title', bottomNav: DISCOVER_TABS },
       },
       {
         path: 'calendrier',
@@ -222,7 +245,6 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           titleKey: 'sidebar.nav.calendar',
           requiresAnyService: ['radarr', 'sonarr'],
-          bottomNav: HOME_TABS,
         },
       },
       {
@@ -611,11 +633,13 @@ export const routes: RouteRecordRaw[] = [
       },
       // Route n° 231 : page Téléchargements agrégée (l'original redirigeait vers qBittorrent).
       {
-        path: 'medias/:slug/telechargements',
+        path: 'telechargements',
         name: 'downloads',
         component: () => import('../../features/downloads/DownloadsView.vue'),
         meta: { titleKey: 'qbittorrent.page_title' },
       },
+      // Ancienne adresse de la page agrégée (route n° 231) : la page unifiée.
+      { path: 'medias/:slug/telechargements', redirect: { name: 'downloads' } },
       // Tautulli et Tracearr (P3e) : ouverts à tous les utilisateurs, comme l'original.
       {
         path: 'tautulli',
@@ -668,6 +692,13 @@ export const routes: RouteRecordRaw[] = [
         component,
         meta: { service: 'bazarr', titleKey, bottomNav: BAZARR_TABS },
       })),
+      // Emby (plan des écarts D2) : lectures en cours et derniers ajouts.
+      {
+        path: 'emby',
+        name: 'emby',
+        component: () => import('../../features/activity/EmbyView.vue'),
+        meta: { serviceIndex: true, service: 'emby', titleKey: 'activity.emby.title' },
+      },
       // Tracearr (P3e) : ouvert à tous ; un onglet par partie (P5c.7, V9, D143).
       ...TRACEARR_SECTIONS.map((section): RouteRecordRaw => ({
         path: TRACEARR_ROUTES[section].path,

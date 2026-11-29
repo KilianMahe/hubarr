@@ -14,10 +14,12 @@ Hubarr interroge Prowlarr depuis son conteneur : `localhost` désigne Hubarr lui
 
 ## Indexeurs
 
-La page **Prowlarr** affiche les compteurs (indexeurs, actifs, en erreur, torrent, usenet, applications), les problèmes signalés par Prowlarr et la liste des indexeurs : protocole, confidentialité, priorité, RSS et recherche, catégories, requêtes, grabs, échecs, santé et date d'ajout. Un filtre limite la liste aux indexeurs actifs, désactivés, torrent ou usenet.
+Les pages de Prowlarr forment quatre onglets : **Indexeurs**, **Recherche**, **Historique** et **Applications**.
+
+La page **Indexeurs** donne les compteurs sous son titre (indexeurs, actifs, applications synchronisées) et **Rechercher**, **Tester tout**, **Synchroniser les apps** et **Ajouter** à droite (dans un menu **⋯** sur mobile). Chaque problème signalé par Prowlarr est un bandeau teinté avec **Voir les journaux** (administrateurs) et **Tester**. Le tableau des indexeurs montre le nom avec sa confidentialité et sa définition, le protocole, les capacités (RSS · Search), la priorité, les requêtes, les grabs, les échecs (en rouge au-delà de zéro) et un point d'état ; les indexeurs désactivés sont estompés. Un filtre limite la liste aux indexeurs actifs, désactivés, torrent ou usenet.
 
 - **Ajouter** : choisissez une définition dans le catalogue (recherche sans accents, filtres par protocole, confidentialité, langue et catégorie), puis renseignez le nom, le profil d'application, la priorité, la redirection, les étiquettes (créées à la volée) et les champs propres à l'indexeur. **Tester** avant d'ajouter.
-- **Ligne d'un indexeur** : modifier, tester, activer ou désactiver, supprimer. Le nom ouvre sa **fiche** : détails, capacités de recherche, catégories et historique récent.
+- **Ligne d'un indexeur** : le menu **⋯** la modifie, la teste, l'active ou la désactive, ou la supprime (interrupteur et boutons sur les cartes mobiles). Le nom ouvre sa **fiche** : description, capacités de recherche, catégories et historique récent.
 - **Tester tout** : chaque indexeur actif est testé ; ceux en échec sont nommés avec leur motif.
 - **Synchroniser les applications** : pousse les indexeurs vers Radarr, Sonarr… et suit la commande jusqu'à sa fin.
 - **Sélection** : cochez des indexeurs pour les activer, les désactiver, changer leur profil, leur priorité ou leurs étiquettes, ou les supprimer d'un coup.
@@ -26,7 +28,11 @@ Les mots de passe et clés des indexeurs ne sont jamais envoyés au navigateur :
 
 ## Recherche
 
-La carte **Recherche** interroge tous les indexeurs actifs (ou un seul) à partir de deux caractères. Les résultats (titre, indexeur, taille, seeds, âge) se trient par colonne ; le titre mène à la page de l'indexeur quand il en donne une. **Récupérer** envoie la release au client de téléchargement configuré pour l'indexeur.
+L'onglet **Recherche** interroge tous les indexeurs actifs (ou un seul) à partir de deux caractères. Les résultats (titre, indexeur, taille, seeds, âge) se trient par colonne ; le titre mène à la page de l'indexeur quand il en donne une. **Récupérer** envoie la release au client de téléchargement configuré pour l'indexeur.
+
+## Applications
+
+L'onglet **Applications** affiche une tuile par application vers laquelle Prowlarr synchronise ses indexeurs (Radarr, Sonarr…), puis les profils de synchronisation, en lecture seule. Un administrateur les gère par **Gérer**, qui ouvre les paramètres de Prowlarr décrits plus bas.
 
 ## Paramètres et système
 

@@ -4,7 +4,12 @@
 import { z } from 'zod';
 import { PASSWORD_MIN_LENGTH } from '../constants/auth';
 import { MEDIA_TYPES } from '../constants/domain';
-import { DISPLAY_NAME_MAX_LENGTH, LIBRARY_VIEW_MODES, TORRENT_VIEWS } from '../constants/profile';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  DOWNLOAD_SORTS,
+  LIBRARY_VIEW_MODES,
+  TORRENT_VIEWS,
+} from '../constants/profile';
 import { authUserSchema } from './auth';
 import { TORRENT_FILTERS } from './torrents';
 
@@ -82,6 +87,8 @@ export const userPreferencesSchema = z.object({
   seriesView: z.enum(['auto', ...LIBRARY_VIEW_MODES]),
   torrentsView: z.enum(TORRENT_VIEWS),
   torrentsFilter: z.enum(TORRENT_FILTERS),
+  /** Tri par défaut de la page Téléchargements. */
+  downloadsSort: z.enum(DOWNLOAD_SORTS),
 });
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
@@ -90,6 +97,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   seriesView: 'auto',
   torrentsView: 'table',
   torrentsFilter: 'all',
+  downloadsSort: 'activity',
 };
 
 /**

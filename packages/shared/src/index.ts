@@ -17,9 +17,11 @@ export {
   AVATAR_MAX_BYTES,
   AVATAR_MIME_TYPES,
   DISPLAY_NAME_MAX_LENGTH,
+  DOWNLOAD_SORTS,
   LIBRARY_VIEW_MODES,
   TORRENT_VIEWS,
   type AvatarMimeType,
+  type DownloadSort,
   type LibraryViewMode,
   type TorrentView,
 } from './constants/profile';
@@ -84,31 +86,26 @@ export {
   type UserPreferences,
 } from './schemas/profile';
 export {
+  DARK_PALETTE,
   DEFAULT_THEME_MODE,
+  LIGHT_PALETTE,
   THEME_MODES,
   THEME_MODE_STORAGE_KEY,
-  resolvedThemeSchema,
-  themePaletteSchema,
-  type ResolvedTheme,
+  paletteFor,
   type ThemeMode,
   type ThemePalette,
-} from './schemas/theme';
+} from './theme/palette';
+export { contrastRatio, readableOn, relativeLuminance } from './theme/color-math';
 export {
-  clamp,
-  contrastRatio,
-  ensureContrast,
-  hslToHex,
-  hslToRgbTuple,
-  mixHex,
-  readableOn,
-  relativeLuminance,
-  type Hsl,
-} from './theme/color-math';
-export {
-  SERVICE_ACCENTS,
-  serviceAccentColors,
-  type ServiceAccentColors,
-} from './theme/service-accents';
+  INSTANCE_COLORS,
+  INSTANCE_COLOR_IDS,
+  INSTANCE_PALETTE,
+  SERVICE_COLORS,
+  instanceColor,
+  isInstanceColorId,
+  type InstanceColorId,
+  serviceColor,
+} from './theme/service-colors';
 export {
   SERVICES,
   SERVICE_FAMILIES,
@@ -135,30 +132,6 @@ export {
   type UserPermissions,
   type UserUpdateRequest,
 } from './schemas/users';
-export {
-  CLASSIC_THEME,
-  DEFAULT_THEME,
-  DEFAULT_THEME_PRESET,
-  THEME_CHOICES,
-  THEME_PRESETS,
-  THEME_PRESET_KEYS,
-  isThemePresetKey,
-  themeLabelKey,
-  type ThemeChoice,
-  type ThemePreset,
-  type ThemePresetKey,
-} from './theme/presets';
-export {
-  ACCENT_CHOICES,
-  ACCENT_COLORS,
-  CLASSIC_ACCENT,
-  DEFAULT_ACCENT,
-  THEME_DEFAULT_ACCENT,
-  isAccentColor,
-  type AccentChoice,
-  type AccentColor,
-} from './theme/accents';
-export { resolvePresetPalette, resolveTheme } from './theme/resolve';
 export {
   DIAGNOSIS_CATEGORIES,
   INSTANCE_TYPES,
@@ -187,6 +160,8 @@ export {
   instanceTestResponseSchema,
   instanceTypeSchema,
   instanceUpdateRequestSchema,
+  instanceMenuRequestSchema,
+  instanceColorIdSchema,
   okResponseSchema,
   serviceIdSchema,
   serviceInstanceSchema,
@@ -248,6 +223,7 @@ export {
   dayInZone,
   formatDate,
   formatDateTime,
+  formatDayTime,
   formatTime,
   hourInZone,
   type DateTimePreferences,
@@ -307,6 +283,10 @@ export {
   parseMovieLibraryQuery,
   qualityProfileSummarySchema,
   rootFolderSummarySchema,
+  libraryInfoSchema,
+  type LibraryInfo,
+  libraryCountsSchema,
+  type LibraryCounts,
   withoutPagination,
   type ApplyTagsMode,
   type ArrCommandStatus,
@@ -350,3 +330,4 @@ export * from './schemas/calendar';
 export * from './schemas/search';
 export * from './schemas/dashboard';
 export * from './schemas/logs';
+export * from './schemas/tasks';

@@ -3,7 +3,6 @@
 // flèche par côté seulement s'il reste à voir, défilement des trois quarts de
 // la largeur visible, attributs portés par la piste.
 
-import { resolveTheme } from '@hubarr/shared';
 import { mount } from '@vue/test-utils';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
@@ -11,7 +10,7 @@ import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { createHubarrVuetify } from '../src/app/plugins/vuetify';
 import ScrollRow from '../src/components/ScrollRow.vue';
 
-const vuetify = createHubarrVuetify(resolveTheme(undefined, undefined));
+const vuetify = createHubarrVuetify();
 const global = { plugins: [i18n, vuetify.plugin] };
 
 beforeAll(async () => {

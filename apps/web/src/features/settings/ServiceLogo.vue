@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Pastille d'un service : initiale sur la teinte du service (logos définitifs
-// à venir, ATTRIBUTION.md ; maquettes P0.11).
-import { SERVICE_ACCENTS, SERVICE_SETTINGS, readableOn, type ServiceId } from '@hubarr/shared';
+// Pastille d'un service : initiale sur sa couleur de repère (logos définitifs
+// à venir, ATTRIBUTION.md).
+import { SERVICE_SETTINGS, readableOn, serviceColor, type ServiceId } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useHubarrTheme } from '../../app/theme/controller';
 
 const props = withDefaults(defineProps<{ service: ServiceId; size?: number }>(), { size: 36 });
 const theme = useHubarrTheme();
-const color = computed(() => SERVICE_ACCENTS[props.service][theme.dark.value ? 'dark' : 'light']);
+const color = computed(() => serviceColor(props.service, theme.dark.value));
 const text = computed(() => readableOn(color.value));
 </script>
 

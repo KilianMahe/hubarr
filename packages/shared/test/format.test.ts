@@ -13,6 +13,7 @@ import {
   sizeParts,
   formatDate,
   formatDateTime,
+  formatDayTime,
   formatSpeed,
   formatTime,
   byteUnits,
@@ -48,6 +49,12 @@ describe('dates et heures', () => {
   it('date et heure jointes', () => {
     expect(formatDateTime(at, { ...paris, dateFormat: 'iso' })).toBe('2026-04-21 · 14:30');
     expect(formatDateTime(at, { ...paris, dateFormat: 'iso' }, true)).toBe('2026-04-21 · 14:30:07');
+  });
+
+  it('jour court et heure, dans la langue et le fuseau', () => {
+    expect(formatDayTime(at, paris, 'fr')).toBe('mar. 21 avr. 14:30');
+    expect(formatDayTime(at, { ...paris, timeFormat: '12h' }, 'en')).toBe('Tue, Apr 21 2:30 PM');
+    expect(formatDayTime(null, paris, 'fr')).toBeNull();
   });
 
   it('valeur absente ou invalide → null ; fuseau invalide toléré', () => {

@@ -10,6 +10,7 @@ import { i18n } from '../src/app/plugins/i18n';
 import {
   HISTORY_LIMIT,
   historyStorageKey,
+  isTransientConfirmation,
   readHistory,
   useNotifyStore,
 } from '../src/app/stores/notify';
@@ -32,11 +33,11 @@ describe('store des notifications', () => {
 
   it('consigne chaque message dans l’historique, le plus récent en tête, et le persiste', () => {
     const notify = useNotifyStore();
-    notify.success('admin.flash.saved');
+    notify.success('users.flash.deleted');
     notify.error('error.generic.message');
     expect(notify.history.map((entry) => entry.key)).toEqual([
       'error.generic.message',
-      'admin.flash.saved',
+      'users.flash.deleted',
     ]);
     expect(notify.unread).toBe(2);
     expect(notify.queue).toHaveLength(2);
@@ -52,10 +53,33 @@ describe('store des notifications', () => {
     expect(notify.queue.map((item) => item.key)).toEqual(['common.labels.copied']);
   });
 
+  it('confirmations d’enregistrement et de lancement : toast seulement, hors du centre', () => {
+    const notify = useNotifyStore();
+    notify.success('jellyseerr.common.saved');
+    notify.success('decouverte.watchlist.notes_saved_toast');
+    notify.success('flash.profile.preferences_updated');
+    notify.success('server.command_started', { name: 'RSS Sync' });
+    notify.success('admin.flash.saved', undefined, { history: true });
+    notify.error('flash.profile.avatar_upload_failed');
+    expect(notify.queue).toHaveLength(6);
+    expect(notify.history.map((entry) => entry.key)).toEqual([
+      'flash.profile.avatar_upload_failed',
+      'admin.flash.saved',
+    ]);
+    expect(isTransientConfirmation('success', 'users.flash.saved')).toBe(true);
+    expect(isTransientConfirmation('success', 'users.flash.deleted')).toBe(false);
+    expect(isTransientConfirmation('error', 'admin.flash.saved')).toBe(false);
+    // Lancement d'une commande : toast seulement ; son échec reste consigné.
+    expect(isTransientConfirmation('success', 'server.command_started')).toBe(true);
+    expect(isTransientConfirmation('success', 'bazarr.auto.started')).toBe(true);
+    expect(isTransientConfirmation('success', 'prowlarr.updates.install_launched')).toBe(true);
+    expect(isTransientConfirmation('error', 'server.command_error')).toBe(false);
+  });
+
   it('toasts désactivés : l’historique garde tout', () => {
     useSessionStore().setPreferences({ ...defaultDisplayValues(), display_toasts: '0' });
     const notify = useNotifyStore();
-    notify.success('admin.flash.saved');
+    notify.success('users.flash.deleted');
     expect(notify.queue).toHaveLength(0);
     expect(notify.history).toHaveLength(1);
   });
@@ -76,7 +100,7 @@ describe('store des notifications', () => {
   });
 
   it('historique propre à chaque utilisateur, relu au rechargement', () => {
-    useNotifyStore().success('admin.flash.saved');
+    useNotifyStore().success('users.flash.deleted');
     setActivePinia(createPinia());
     useSessionStore().hydrate(bootstrapOf({ user: { ...ADMIN, id: 2 } }));
     expect(useNotifyStore().history).toEqual([]);
@@ -110,7 +134,7 @@ describe('centre de notifications (barre du haut)', () => {
     const { wrapper } = await mountApp('/profil', bootstrapOf({ user: ADMIN }));
     await settle();
     const notify = useNotifyStore();
-    notify.success('admin.flash.saved');
+    notify.success('users.flash.deleted');
     notify.error('downloads.toast.errored', { name: 'Film.mkv' }, { toast: false });
     await settle();
     expect(wrapper.get('[data-test="notification-badge"]').text()).toContain('2');

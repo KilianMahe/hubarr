@@ -11,11 +11,12 @@
 // Usenet, file d'attente d'une instance) invalide sa lecture partagée : la
 // relecture suivante montre aussitôt l'effet de l'action.
 
-import type { ServicesHealthResponse } from '@hubarr/shared';
+import type { LibraryCounts, ServicesHealthResponse } from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
+import { scopeLibraryCounts } from '../media/library-counts';
 import { scopeHealth } from '../health/routes';
 import { resolveTopic, sharedKeysFor } from './topics';
 
@@ -97,7 +98,11 @@ export const eventsRoutes: FastifyPluginAsync = async (instance) => {
       // Le sujet `health` est commun à tous : chacun n'en reçoit que ce qu'il peut lire.
       const scope = request.access;
       const view = (name: string, data: unknown) =>
-        name === 'health' ? scopeHealth(data as ServicesHealthResponse, scope) : data;
+        name === 'health'
+          ? scopeHealth(data as ServicesHealthResponse, scope)
+          : name === 'library.counts'
+            ? scopeLibraryCounts(data as LibraryCounts, scope)
+            : data;
       const unsubscribe = specs.map((spec) =>
         instance.live.subscribe(spec, (data) => {
           write(

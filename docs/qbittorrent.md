@@ -18,7 +18,7 @@ Behind a proxy that authenticates instead of qBittorrent (or with "Bypass authen
 - **Category badge**: a Radarr category (`movies`, `films`, `radarr`) or Sonarr category (`tv`, `series`, `sonarr`…) is clickable and opens the matching movie or series in Hubarr, across all instances.
 - **Selection**: checkboxes (Shift+click for a range), then resume, pause, recheck, change category or delete (with or without files).
 - **Torrent details**: properties, files (editable priority), trackers and peers; pause or resume, recheck, reannounce, delete. The **More actions** panel offers force start, sequential download, first and last pieces first, rename, category and per-torrent speed limits.
-- **Add**: magnet links or `.torrent` URLs (one per line), `.torrent` files by drag and drop, category, save path, start now or paused. Cloud metadata addresses are refused.
+- **Add**: magnet links or `.torrent` URLs (one per line), `.torrent` files by drag and drop, category, save path (proposed as in qBittorrent: its default folder, or the folder of the chosen category), start now or paused. Cloud metadata addresses are refused.
 - **Speed limits**: global limits in MB/s (empty = unlimited) and the alternative speed limits toggle.
 
 ## Troubleshooting

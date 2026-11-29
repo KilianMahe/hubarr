@@ -9,6 +9,7 @@
 
 import type {
   Torrent,
+  TorrentAddDefaults,
   TorrentCapabilities,
   TorrentClientId,
   TorrentDetail,
@@ -32,6 +33,8 @@ export interface TorrentClient {
   stats(torrents: Torrent[]): Promise<TorrentStats>;
   /** Catégories (ou labels) connues, pour les filtres et l'ajout. */
   categories(torrents: Torrent[]): Promise<string[]>;
+  /** Dossiers proposés à l'ajout : dossier par défaut, dossier de chaque catégorie. */
+  addDefaults(): Promise<TorrentAddDefaults>;
   tags(torrents: Torrent[]): Promise<string[]>;
   /** Fiche d'un torrent, `null` s'il est inconnu du client. */
   detail(hash: string): Promise<TorrentDetail | null>;

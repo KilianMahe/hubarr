@@ -14,9 +14,14 @@ test.beforeEach(async ({ request }) => {
   }
 });
 
-test('tableau de bord : bandeau, cartes, aperçu rapide d’un ajout récent', async ({ page }) => {
+test('tableau de bord : salutation, indicateurs, À traiter, cartes, aperçu rapide d’un ajout récent', async ({
+  page,
+}) => {
   await page.goto('/tableau-de-bord');
-  await expect(page.getByTestId('dashboard-hero')).toContainText('Admin E2E');
+  await expect(page.getByTestId('page-title')).toContainText('Admin E2E');
+  await expect(page.getByTestId('home-stat-queues')).toBeVisible();
+  await expect(page.getByTestId('attention-card')).toBeVisible();
+  // Mise en avant : section de l'accueil, compteurs de la bibliothèque.
   await expect(page.getByTestId('hero-stat').first().locator('.stat-tile__value')).not.toHaveText(
     '—',
   );
@@ -32,41 +37,46 @@ test('tableau de bord : bandeau, cartes, aperçu rapide d’un ajout récent', a
   );
 });
 
-test('calendrier : sorties dédoublonnées, vue jour, flux iCal', async ({
+test('calendrier : grille à points, liste du jour, filtres, flux iCal', async ({
   page,
   request,
   isMobile,
 }) => {
-  await page.goto('/calendrier');
-  await page.getByTestId('view-day').click();
-  await expect(page.getByTestId('calendar-day')).toBeVisible();
-  await page.getByTestId('view-month').click();
-  if (isMobile) {
-    // Mobile (P5c.3, V12) : une pastille par sortie, le jour touché listé sous la grille.
-    const month = page.getByTestId('calendar-month');
-    await expect(month.locator('.cal-dot').first()).toBeVisible();
-    await month.locator('[role="button"]:has(.cal-dot)').first().click();
-    await expect(page.getByTestId('calendar-month-day')).not.toContainText('Rien de prévu');
-  } else {
-    const month = page.getByTestId('calendar-month');
-    await expect(month).toContainText('Orbite Basse III');
-    // Desktop (P5d.5, V26) : un clic sur un jour met à jour la liste du dessous, sans changer de vue.
-    // Les sorties de la case ne s'ouvrent pas : un clic dessus choisit le jour.
-    await month.locator('.cal-block', { hasText: 'Orbite Basse III' }).first().click();
-    await expect(month).toBeVisible();
-    await expect(page.getByTestId('quicklook')).toBeHidden();
-    await expect(page.getByTestId('calendar-day')).toContainText('Orbite Basse III');
-  }
-  // Couleur par statut de téléchargement : Cartographes (hier) est dans la file.
+  // Cartographes (hier) est dans la file : « En cours ».
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  await page.goto(`/calendrier?view=day&date=${yesterday}`);
-  const queued = page.getByTestId('calendar-event').filter({ hasText: 'Cartographes' });
-  await expect(queued.getByTestId('calendar-event-status')).toHaveText(
-    'En cours de téléchargement',
-  );
-  await page.getByTestId('calendar-status-downloaded').click();
+  await page.goto(`/calendrier?date=${yesterday}`);
+  const month = page.getByTestId('calendar-month');
+  // La grille ne montre aucun titre : des points, le détail dans la liste du jour.
+  await expect(month.getByTestId('calendar-cell').locator('.cal-dot').first()).toBeVisible();
+  await expect(month).not.toContainText('Cartographes');
+  const day = page.getByTestId('calendar-day');
+  const queued = day.getByTestId('calendar-event').filter({ hasText: 'Cartographes' });
+  await expect(queued.getByTestId('calendar-event-status')).toHaveText('En cours');
+  // Un autre jour, puis retour : la liste suit la case choisie.
+  await month.locator(`[data-day="${yesterday.slice(0, 7)}-01"]`).click();
+  if (yesterday.slice(8) !== '01') await expect(queued).toBeHidden();
+  await month.locator(`[data-day="${yesterday}"]`).click();
+  await expect(month.locator(`[data-day="${yesterday}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(queued).toBeVisible();
+  // Filtres : menu sur grand écran, feuille du bas sur mobile.
+  await page.getByTestId('calendar-filters-open').click();
+  const panel = page.getByTestId('calendar-filters');
+  await panel.getByTestId('calendar-status-downloaded').locator('input').check();
   await expect(queued).toBeHidden();
-  await page.getByTestId('calendar-status-all').click();
+  await panel.getByTestId('calendar-filters-reset').click();
+  await expect(queued).toBeVisible();
+  if (isMobile) {
+    await panel.getByTestId('calendar-kind-episode').click();
+    await expect(queued).toBeHidden();
+    await panel.getByTestId('calendar-kind-all').click();
+    await page.keyboard.press('Escape');
+  } else {
+    await page.keyboard.press('Escape');
+    await page.getByTestId('calendar-kind-episode').click();
+    await expect(queued).toBeHidden();
+    await page.getByTestId('calendar-kind-all').click();
+  }
+  await expect(queued).toBeVisible();
   const ics = await request.get('/calendrier.ics');
   expect(ics.status()).toBe(200);
   expect(ics.headers()['content-type']).toContain('text/calendar');
@@ -100,6 +110,7 @@ test('découverte : fiche par l’URL, watchlist, puis page Watchlist', async ({
 
 test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier racine, par année', async ({
   page,
+  isMobile,
 }) => {
   // alice a vu « Orbite Basse » (TMDB 9001) et des épisodes des « Veilleurs ».
   await page.goto('/profil');
@@ -112,7 +123,10 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
     const requests: string[] = [];
     page.on('request', (r) => requests.push(new URL(r.url()).pathname));
     await page.goto('/decouverte');
-    await expect(page.getByTestId('discover-tab-pour-vous')).toHaveClass(/text-primary/);
+    await expect(page.getByTestId('discover-tab-pour-vous')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     const watched = page.getByTestId('discover-watched');
     await expect(watched).toContainText('Nébuleuse');
     await expect(watched.getByTestId('media-card-movie-9001')).toHaveCount(0);
@@ -133,6 +147,18 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
     await expect(
       byYear.getByTestId('media-card-movie-9001').getByTestId('lib-status'),
     ).toBeVisible();
+
+    // « Masquer ce que j'ai » : même vue, sans les titres possédés (mobile : feuille des filtres).
+    if (isMobile) await page.getByTestId('discover-filters-open').click();
+    await page.getByTestId('discover-hide-owned').getByRole('checkbox').check();
+    await expect(byYear.getByTestId('media-card-movie-9001')).toHaveCount(0);
+    await expect(byYear).toBeVisible();
+    await expect(page.getByTestId('discover-tabs')).toBeVisible();
+    await expect(page.getByTestId('search-results')).toHaveCount(0);
+    await page.getByTestId('discover-hide-owned').getByRole('checkbox').uncheck();
+    await expect(byYear.getByTestId('media-card-movie-9001')).toBeVisible();
+    if (isMobile) await page.keyboard.press('Escape');
+
     await byYear.getByTestId('by-year-tv').click();
     await expect(byYear).toContainText('Les Veilleurs');
 
@@ -144,7 +170,10 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
     await page.getByTestId('discover-tab-mieux-notes').click();
     await expect(page).toHaveURL(/onglet=mieux-notes/);
     await page.reload();
-    await expect(page.getByTestId('discover-tab-mieux-notes')).toHaveClass(/text-primary/);
+    await expect(page.getByTestId('discover-tab-mieux-notes')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByText('Films les mieux notés')).toBeVisible();
   } finally {
     await page.goto('/profil');
@@ -153,7 +182,9 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
   }
 });
 
-test('explorateur : filtre par année précise, qui remplace la décennie', async ({ page }) => {
+test('explorateur : filtre par année précise, qui remplace la décennie, et masquer ce que j’ai', async ({
+  page,
+}) => {
   await page.goto('/decouverte/explorer');
   await page.getByText('Années 1990').click();
   await page.getByTestId('explorer-year').click();
@@ -164,10 +195,17 @@ test('explorateur : filtre par année précise, qui remplace la décennie', asyn
   expect(url.searchParams.get('year_min')).toBe('2020');
   expect(url.searchParams.get('year_max')).toBe('2020');
   await expect(page.getByTestId('media-card-movie-9801')).toBeVisible();
+
+  // « Masquer ce que j'ai » : les films du faux Radarr disparaissent, sans requête.
+  await expect(page.getByTestId('media-card-movie-9001')).toBeVisible();
+  await page.getByTestId('explorer-hide-owned').getByRole('checkbox').check();
+  await expect(page.getByTestId('media-card-movie-9001')).toHaveCount(0);
+  await expect(page.getByTestId('media-card-movie-9801')).toBeVisible();
 });
 
 test('animés : type de l’explorateur (séries par défaut) et filtre de la recherche', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/decouverte/explorer');
   await page.getByTestId('explorer-type-anime').click();
@@ -187,6 +225,7 @@ test('animés : type de l’explorateur (séries par défaut) et filtre de la re
   request = page.waitForRequest(
     (r) => r.url().includes('/api/decouverte/recherche') && r.url().includes('anime=1'),
   );
+  if (isMobile) await page.getByTestId('discover-filters-open').click();
   await page.getByTestId('discover-type-anime').click();
   url = new URL((await request).url());
   expect(url.searchParams.get('type')).toBe('all');
@@ -217,15 +256,29 @@ test('découverte : recherche puis ajout rapide à Radarr', async ({ page }) => 
 });
 
 test('recherche globale : bibliothèque et en ligne', async ({ page, isMobile }) => {
-  await page.goto('/profil');
+  // Barre latérale sur desktop ; page Plus sur mobile.
+  await page.goto(isMobile ? '/plus' : '/profil');
   if (isMobile) {
     await page.getByTestId('global-search-open').click();
     await page.getByRole('dialog').locator('input').fill('orbite');
     await expect(page.getByRole('dialog')).toContainText('Orbite Basse II');
   } else {
+    await page.getByTestId('global-search-open').click();
     await page.getByTestId('global-search').locator('input').fill('orbite');
     await expect(page.getByTestId('global-search-results')).toContainText('Orbite Basse II');
     await page.getByTestId('search-hit-local').first().click();
     await expect(page.getByTestId('quicklook')).toBeVisible();
   }
+});
+
+test('découverte : « Tout voir » d’une rangée, onglet Collections', async ({ page }) => {
+  await page.goto('/decouverte?onglet=tendances');
+  await page.getByTestId('discover-row-popular-movies').getByRole('link').click();
+  await expect(page).toHaveURL(/\/decouverte\/section\/popular-movies$/);
+  await expect(page.getByTestId('section-grid')).toContainText('Orbite Basse');
+  await page.goto('/decouverte/collections');
+  const owned = page.getByTestId('collections-owned');
+  await expect(owned).toContainText('Orbite Basse — la collection');
+  await owned.getByTestId('collection-tile').first().click();
+  await expect(page.getByTestId('media-card-movie-9001')).toBeVisible();
 });

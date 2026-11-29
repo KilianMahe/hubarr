@@ -6,7 +6,7 @@
 // lecture tirée de `PlayMethod`, bande passante répartie entre réseau local
 // et Internet d'après l'adresse distante. Aucune méthode ne lève.
 
-import type { Activity, ActivitySession, QuickLook } from '@hubarr/shared';
+import type { Activity, ActivitySession, EmbyLatestItem, QuickLook } from '@hubarr/shared';
 import { isIP } from 'node:net';
 import { UpstreamError, type HttpClient } from '../http';
 import {
@@ -199,6 +199,9 @@ export function normalizeEmbySession(s: Record<string, unknown>): ActivitySessio
     location: embyLocation(text(s.RemoteEndPoint)),
     bandwidthKbps: kbps,
     progressPercent: runtime > 0 ? clampPercent((position * 100) / runtime) : 0,
+    // Ticks Emby : 10 000 par milliseconde.
+    durationMs: runtime > 0 ? Math.round(runtime / 10_000) : null,
+    viewOffsetMs: runtime > 0 ? Math.round(position / 10_000) : null,
   };
 }
 
@@ -240,6 +243,30 @@ export function tmdbIdFromItem(item: Record<string, unknown>): QuickLook | null 
   return null;
 }
 
+/** Derniers ajouts (`/Items` triés par date d'ajout) : films et épisodes. */
+export function normalizeEmbyLatest(data: unknown): EmbyLatestItem[] {
+  return rows(record(data).Items).flatMap((item) => {
+    const id = text(item.Id);
+    if (id === null || !isEmbyItemId(id)) return [];
+    const type = text(item.Type);
+    const episode = type === 'Episode';
+    return [
+      {
+        id,
+        title: text(item.Name),
+        seriesName: episode ? text(item.SeriesName) : null,
+        year: text(item.ProductionYear),
+        mediaType: type === 'Movie' ? 'movie' : episode ? 'episode' : (type?.toLowerCase() ?? null),
+        poster: embyPoster(episode ? (text(item.SeriesId) ?? id) : id),
+        addedAt: text(item.DateCreated),
+      },
+    ];
+  });
+}
+
+/** Nombre de derniers ajouts lus. */
+export const EMBY_LATEST_LIMIT = 16;
+
 type Response = { ok: true; data: unknown } | { ok: false } | null;
 
 export class EmbyClient {
@@ -274,6 +301,20 @@ export class EmbyClient {
       error: null,
       ...normalizeEmbySessions(response.data),
     };
+  }
+
+  /** Derniers ajouts ; `null` si Emby ne répond pas. */
+  async latest(): Promise<EmbyLatestItem[] | null> {
+    const response = await this.#request('/Items', {
+      Recursive: 'true',
+      SortBy: 'DateCreated',
+      SortOrder: 'Descending',
+      IncludeItemTypes: 'Movie,Episode',
+      IsVirtualItem: 'false',
+      Fields: 'DateCreated,ProductionYear',
+      Limit: String(EMBY_LATEST_LIMIT),
+    });
+    return response?.ok ? normalizeEmbyLatest(response.data) : null;
   }
 
   async #item(id: string): Promise<Record<string, unknown> | null> {

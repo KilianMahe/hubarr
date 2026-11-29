@@ -54,7 +54,7 @@ Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechar
 2. **Configuration** : déclarer le service dans `packages/shared/src/constants/services.ts` (champs, test de connexion).
 3. **Schémas** des endpoints dans `packages/shared/src/schemas/<service>.ts`.
 4. **Module** Fastify dans `apps/server/src/modules/<service>` : routes, garde de service et droits (`guardServiceModule()`, `config.permission`), invalidation du cache après mutation. À l'écran, masquer les actions d'écriture avec `v-write` (ou `useServiceAccess`).
-5. **Écran** dans `apps/web/src/features/<service>`, routes dans `app/router`, entrée du tiroir, clés i18n FR et EN.
+5. **Écran** dans `apps/web/src/features/<service>`, routes dans `app/router`, entrée du menu latéral (`app/drawer.ts`), clés i18n FR et EN.
 6. **Faux service** dans `e2e/mocks/src/<service>` et test Playwright.
 7. **Fiche** dans `docs/` (et `docs/fr/`).
 

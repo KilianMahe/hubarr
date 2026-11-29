@@ -257,15 +257,22 @@ describe('carte des files d’attente', () => {
     });
     const rows = wrapper.findAll('[data-test="dashboard-queue-row"]');
     expect(rows[0]?.attributes('data-manageable')).toBe('true');
-    expect(rows[0]?.attributes('href')).toBeUndefined();
+    expect(rows[0]?.get('[data-test="dashboard-queue-open"]').attributes('href')).toBe(
+      '/medias/films/films/5',
+    );
     expect(rows[0]?.get('[data-test="dashboard-queue-reason"]').text()).toBe(
       'Not an upgrade for existing movie file',
     );
     // Un téléchargement en cours mène à la file d'attente de l'instance.
     expect(rows[1]?.attributes('data-manageable')).toBeUndefined();
-    expect(rows[1]?.attributes('href')).toBe('/medias/films/films/file-attente');
+    expect(rows[1]?.get('[data-test="dashboard-queue-open"]').attributes('href')).toBe(
+      '/medias/films/films/file-attente',
+    );
+    // « Actualiser et scanner » et « Gérer l'import » sur chaque ligne.
+    expect(rows[1]?.find('[data-test="queue-refresh-scan"]').exists()).toBe(true);
+    expect(rows[1]?.find('[data-test="queue-row-manage"]').exists()).toBe(true);
 
-    await rows[0]?.trigger('click');
+    await rows[0]?.get('[data-test="queue-row-manage"]').trigger('click');
     await settle();
     expect($('[data-test="queue-manage"]')).not.toBeNull();
     expect($('[data-test="queue-manage-reasons"]')?.textContent).toContain(
@@ -322,7 +329,7 @@ describe('carte des files d’attente', () => {
       }),
       'POST /api/medias/films/films/queue/9/delete': () => ({ body: { ok: true } }),
     });
-    await wrapper.get('[data-test="dashboard-queue-row"]').trigger('click');
+    await wrapper.get('[data-test="queue-row-manage"]').trigger('click');
     await settle();
     expect($('[data-test="queue-manage-preview-error"]')).not.toBeNull();
     click('[data-test="queue-manage-remove"]');
@@ -378,7 +385,7 @@ describe('carte des files d’attente', () => {
         body: { ok: true, cmdId: null },
       }),
     });
-    await wrapper.get('[data-test="dashboard-queue-row"]').trigger('click');
+    await wrapper.get('[data-test="queue-row-manage"]').trigger('click');
     await settle();
     expect($('[data-test="queue-manage"]')?.textContent).toContain(
       t('dashboard.queue.manage.no_reason'),
@@ -409,7 +416,7 @@ describe('carte des files d’attente', () => {
 });
 
 describe('pages « File d’attente »', () => {
-  it('Radarr : bouton de gestion sur l’import bloqué seulement, dialogue sans lien vers la file', async () => {
+  it('Radarr : gestion sur chaque ligne, sans action groupée ni import forcé, dialogue sans lien vers la file', async () => {
     const { wrapper } = await mountDashboard(radarrServices, {
       'GET /api/medias/films/films/queue': () => ({
         body: [
@@ -429,8 +436,10 @@ describe('pages « File d’attente »', () => {
     });
     await wrapper.vm.$router.push('/medias/films/films/file-attente');
     await settle();
-    const buttons = wrapper.findAll('[data-test="queue-item-manage"]');
-    expect(buttons).toHaveLength(1);
+    const buttons = wrapper.findAll('[data-test="queue-row-manage"]');
+    expect(buttons).toHaveLength(2);
+    expect(wrapper.find('[data-test="queue-import"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="queue-grab-all"]').exists()).toBe(false);
     expect(buttons[0]?.attributes('aria-label')).toBe(
       t('dashboard.queue.manage.open', { title: 'Film' }),
     );
@@ -484,7 +493,7 @@ describe('pages « File d’attente »', () => {
     });
     await wrapper.vm.$router.push('/medias/tv/series/file-attente');
     await settle();
-    await wrapper.get('[data-test="series-queue-manage"]').trigger('click');
+    await wrapper.get('[data-test="queue-row-manage"]').trigger('click');
     await settle();
     expect($('[data-test="queue-manage-reasons"]')?.textContent).toContain('E05.mkv: Sample');
     expect($('[data-test="queue-manage-open"]')).toBeNull();

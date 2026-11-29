@@ -6,6 +6,7 @@
 import {
   ARR_SECRET_MASK,
   type ArrCommandStatus,
+  type DashboardAttention,
   type ProwlarrOverview,
   type ProwlarrTestAll,
   type Provider,
@@ -270,6 +271,31 @@ describe('CRUD des indexeurs', () => {
     // Les secrets ne quittent pas le serveur : ils repartent tels quels vers Prowlarr.
     expect(sent.fields?.find((field) => field.name === 'password')?.value).toBe('secret-1');
     expect((await env.browser.post(env.url('/indexer/8/toggle'))).statusCode).toBe(404);
+  });
+
+  it('« À traiter » de l’accueil : indexeurs actifs en erreur, relus après une bascule', async () => {
+    env = await prowlarrEnv();
+    let enabled = true;
+    env.prowlarr.onCall('GET', '/api/v1/indexer', () => ({
+      status: 200,
+      body: [rawIndexer(1, { enable: enabled }), rawIndexer(2, { enable: false })],
+    }));
+    env.prowlarr.on('GET', '/api/v1/indexerstatus', [
+      { indexerId: 1, disabledTill: '2026-11-22T00:00:00Z' },
+      { indexerId: 2, disabledTill: '2026-11-22T00:00:00Z' },
+    ]);
+    env.prowlarr.on('GET', '/api/v1/indexer/1', rawIndexer(1));
+    env.prowlarr.onCall('PUT', '/api/v1/indexer/1', (call) => {
+      enabled = false;
+      return { status: 202, body: call.body };
+    });
+    const attention = async () =>
+      (await env.browser.get('/api/tableau-de-bord/widget/attention')).json<DashboardAttention>()
+        .indexers;
+    // Indexeur 2 désactivé : ignoré malgré son statut d'erreur.
+    expect(await attention()).toEqual({ failing: 1, names: ['Indexer 1'] });
+    await env.browser.post(env.url('/indexer/1/toggle'));
+    expect(await attention()).toEqual({ failing: 0, names: [] });
   });
 });
 

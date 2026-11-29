@@ -12,15 +12,15 @@ export const SETTING_KEYS = {
   setupCompleted: 'setup_completed',
   /** Langue de l'interface (`en` ou `fr`). */
   displayLanguage: 'display_language',
-  /** Thème : `classic` ou clé d'un préréglage (`THEME_CHOICES`). */
-  displayTheme: 'display_theme',
-  /** Accent : `theme_default` ou couleur nommée (`ACCENT_CHOICES`). */
-  displayThemeColor: 'display_theme_color',
 } as const;
 
 /** Clés construites : visibilité dans le menu, mise en page du dashboard (P1.5). */
 export type DynamicSettingKey =
-  `sidebar_hide_${string}` | `dashboard_${string}` | `display_${string}`;
+  | `sidebar_hide_${string}`
+  | `dashboard_${string}`
+  | `display_${string}`
+  /** Réglages et dernier passage d'une tâche planifiée (`modules/tasks`). */
+  | `task_${string}`;
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS] | DynamicSettingKey;
 
 /** Clé de masquage d'un service ou d'une page interne dans le menu latéral. */

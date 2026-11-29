@@ -57,6 +57,8 @@ import { torrentRoutes } from './modules/torrents/routes';
 import { tracearrWatchRoutes } from './modules/tracearr-watch/routes';
 import { userRoutes } from './modules/users/routes';
 import { TracearrWatchSync, WATCH_SYNC_INTERVAL_MS } from './modules/tracearr-watch/sync';
+import { taskRoutes } from './modules/tasks/routes';
+import { TaskScheduler } from './modules/tasks/scheduler';
 import { usenetRoutes } from './modules/usenet/routes';
 import { webRoutes } from './modules/web/routes';
 import access from './plugins/access';
@@ -82,6 +84,8 @@ declare module 'fastify' {
     logs: LogBuffer;
     /** Synchronisation des lectures Tracearr (« Vu », lot 7). */
     watchSync: TracearrWatchSync;
+    /** Tâches planifiées (Paramètres › Tâches planifiées). */
+    tasks: TaskScheduler;
   }
 }
 
@@ -157,10 +161,15 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const watchSyncInterval = options.watchSyncIntervalMs ?? WATCH_SYNC_INTERVAL_MS;
   const stopWatchSync =
     watchSyncInterval > 0 ? app.watchSync.start(watchSyncInterval) : () => undefined;
+  // Tâches désactivées par défaut : rien n'est planifié tant qu'un admin ne les active pas.
+  app.decorate('tasks', new TaskScheduler(app, options.now));
+  const stopTasks = app.tasks.start();
   app.addHook('onClose', async () => {
     stopMetrics();
     stopWatchSync();
+    stopTasks();
     await app.watchSync.idle();
+    await app.tasks.idle();
     // Les rafraîchissements en cours se terminent avant la fermeture de la base.
     await app.cache.queue.close();
     options.database.close();
@@ -192,6 +201,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
   void app.register(instanceRoutes);
   void app.register(userRoutes);
+  void app.register(taskRoutes);
   void app.register(logsRoutes);
   void app.register(movieRoutes);
   void app.register(movieDetailRoutes);

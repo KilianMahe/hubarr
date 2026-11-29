@@ -3,21 +3,13 @@
 // File d'attente Radarr dans la bibliothèque (`#queue-card` d'origine) : relue
 // toutes les 2 s (et Radarr relit ses clients une fois sur trois), repliée par
 // défaut, masquée quand elle est vide. Par élément : progression ou état
-// d'import, statut, messages d'erreur ; forcer l'import (import manuel suivi,
-// puis retrait de la file et scan du film), forcer le téléchargement,
-// supprimer (client, liste de blocage). Un film qui quitte la file est signalé
-// (`imported`). Un élément bloqué, en avertissement ou en erreur ouvre aussi la
-// gestion de l'import (import manuel détaillé, retrait), comme au tableau de bord.
+// d'import, statut, messages d'erreur ; « Actualiser et scanner » le film et
+// « Gérer l'import » (import manuel détaillé, retrait ; `QueueRowActions`,
+// comme au tableau de bord), forcer le téléchargement, supprimer (client,
+// liste de blocage). Pas d'action groupée. Un film qui quitte la file est
+// signalé (`imported`).
 import type { MovieQueueItem } from '@hubarr/shared';
-import {
-  msBuild,
-  msChevronRight,
-  msDelete,
-  msDownload,
-  msFolderOpen,
-  msRefresh,
-  msWarningFill,
-} from '../../components/symbols';
+import { msChevronRight, msDelete, msDownload, msWarningFill } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -33,30 +25,24 @@ import {
   type ImportedMovie,
   type QueueState,
 } from './queue';
-import { useArrCommand } from './useArrCommand';
 import { useLiveQuery } from '../../app/live';
-import { useNotifyStore } from '../../app/stores/notify';
 import EmptyState from '../../components/EmptyState.vue';
 import { mediaDetailLocation } from '../../app/media-links';
 import QueueItemDialog from '../dashboard/QueueItemDialog.vue';
-import { isManageable, queueRow, type DashboardQueueRow } from '../dashboard/dashboard-queue';
+import QueueRowActions from '../dashboard/QueueRowActions.vue';
+import { queueRow, type DashboardQueueRow } from '../dashboard/dashboard-queue';
 import { vWrite } from '../../app/access';
 
 const props = defineProps<{
   slug: string;
   /** Imports manuels repérés au chargement (commandes en cours). */
   manualImportRunning: boolean;
-  /**
-   * Onglet « File d'attente » (P5c.6, V18) : toujours dépliée, affichée même
-   * vide ; le film mène à sa fiche ; « Actualiser » et « Scanner » le film.
-   */
+  /** Onglet « File d'attente » (P5c.6, V18) : toujours dépliée, affichée même vide. */
   standalone?: boolean;
 }>();
 const emit = defineEmits<{ imported: [movies: ImportedMovie[]] }>();
 const { t } = useI18n();
-const notify = useNotifyStore();
 const format = useFormat();
-const commands = useArrCommand();
 
 let polls = 0;
 const queue = useQuery({
@@ -97,35 +83,10 @@ watch(items, (list) => {
 
 const open = ref(props.standalone);
 
-/** Actualiser ou scanner le film d'une ligne (V18). */
-const commandBusy = ref<Record<string, boolean>>({});
-async function movieCommand(movieId: number, title: string, kind: 'refresh' | 'rescan') {
-  const key = `${kind}${movieId}`;
-  const name = `${t(`media.queue_page.${kind}`)} · ${title}`;
-  commandBusy.value = { ...commandBusy.value, [key]: true };
-  try {
-    await (kind === 'refresh' ? moviesApi.refresh : moviesApi.rescan)(props.slug, movieId);
-    notify.success('server.command_started', { name });
-  } catch {
-    notify.error('server.command_error', { name });
-  } finally {
-    commandBusy.value = { ...commandBusy.value, [key]: false };
-  }
-}
-
 // ── État affiché ────────────────────────────────────────────────────────────
 
-interface ImportRun {
-  status: 'running' | 'done' | 'failed';
-  message: string | null;
-}
-const imports = reactive(new Map<number, ImportRun>());
-const anyImport = computed(
-  () => props.manualImportRunning || [...imports.values()].some((run) => run.status === 'running'),
-);
-
 function stateOf(item: MovieQueueItem): QueueState {
-  return queueState(item, anyImport.value);
+  return queueState(item, props.manualImportRunning);
 }
 const STATE_COLORS: Record<QueueState, string> = {
   importing: 'primary',
@@ -179,40 +140,6 @@ function sizeLine(item: MovieQueueItem): string {
 const busy = reactive(new Set<number>());
 const errors = reactive(new Map<number, string>());
 
-async function forceImport(item: MovieQueueItem): Promise<void> {
-  if (item.id === null) return;
-  const queueId = item.id;
-  imports.set(queueId, { status: 'running', message: null });
-  errors.delete(queueId);
-  try {
-    const started = await moviesApi.queueImport(props.slug, queueId);
-    if (started.cmdId === null) throw new Error('no command');
-    const result = await commands.follow(props.slug, started.cmdId, ({ status }) => {
-      imports.set(queueId, { status: 'running', message: status.message });
-    });
-    if (result.outcome === 'completed') {
-      imports.set(queueId, { status: 'done', message: null });
-      // Retire l'élément sans nouvelle recherche, puis fait scanner le film.
-      void moviesApi
-        .queueDelete(props.slug, queueId, { blocklist: false, skipRedownload: true })
-        .catch(() => undefined);
-      if (item.movieId !== null)
-        void moviesApi.rescan(props.slug, item.movieId).catch(() => undefined);
-      setTimeout(() => void queue.refetch(), 2_000);
-    } else if (result.outcome === 'failed') {
-      imports.set(queueId, {
-        status: 'failed',
-        message: t('media.films.queue.import_failed', {
-          message: result.status.message ?? t('media.films.queue.import_failed_short'),
-        }),
-      });
-    }
-  } catch {
-    imports.delete(queueId);
-    errors.set(queueId, t('media.films.queue.network_error'));
-  }
-}
-
 async function forceGrab(item: MovieQueueItem): Promise<void> {
   if (item.id === null) return;
   busy.add(item.id);
@@ -223,20 +150,6 @@ async function forceGrab(item: MovieQueueItem): Promise<void> {
     errors.set(item.id, t('media.films.queue.error'));
   } finally {
     busy.delete(item.id);
-  }
-}
-
-const delayed = computed(() =>
-  items.value.flatMap((item) => (item.id !== null && queueActions(item).grab ? [item.id] : [])),
-);
-const grabbingAll = ref(false);
-async function forceGrabAll(): Promise<void> {
-  grabbingAll.value = true;
-  try {
-    await moviesApi.queueGrabBulk(props.slug, delayed.value);
-    await queue.refetch();
-  } finally {
-    grabbingAll.value = false;
   }
 }
 
@@ -265,13 +178,9 @@ async function confirmDelete(item: MovieQueueItem): Promise<void> {
 // Gestion de l'import : la ligne survit à la fermeture (animation du dialogue).
 const managed = ref<DashboardQueueRow | null>(null);
 const manageOpen = ref(false);
-function manage(item: MovieQueueItem): void {
-  managed.value = queueRow('radarr', props.slug, '', item);
+function manage(row: DashboardQueueRow): void {
+  managed.value = row;
   manageOpen.value = true;
-}
-
-function runOf(item: MovieQueueItem): ImportRun | undefined {
-  return item.id === null ? undefined : imports.get(item.id);
 }
 </script>
 
@@ -288,9 +197,8 @@ function runOf(item: MovieQueueItem): ImportRun | undefined {
       inline
       :title="t('media.queue_page.empty')"
     />
-    <div v-if="items.length > 0" class="d-flex align-center pa-2 ga-2">
+    <div v-if="items.length > 0 && !standalone" class="d-flex align-center pa-2 ga-2">
       <v-btn
-        v-if="!standalone"
         :prepend-icon="msChevronRight"
         variant="text"
         class="queue-toggle flex-grow-1 justify-start"
@@ -310,22 +218,10 @@ function runOf(item: MovieQueueItem): ImportRun | undefined {
           >{{ items.length }}</v-chip
         >
       </v-btn>
-      <v-btn
-        v-if="delayed.length > 1"
-        v-write
-        :prepend-icon="msDownload"
-        size="small"
-        variant="tonal"
-        color="success"
-        :loading="grabbingAll"
-        data-test="queue-grab-all"
-        @click="forceGrabAll"
-        >{{ t('media.films.queue.action_force_download') }} ({{ delayed.length }})</v-btn
-      >
     </div>
     <v-expand-transition>
       <div v-show="open">
-        <v-divider />
+        <v-divider v-if="!standalone" />
         <div
           v-for="item in items"
           :key="item.id ?? item.title"
@@ -353,52 +249,24 @@ function runOf(item: MovieQueueItem): ImportRun | undefined {
             >
               <v-icon :icon="msWarningFill" size="12" /> {{ message.messages.join('. ') }}
             </div>
-            <template v-if="runOf(item)">
+            <div class="d-flex align-center ga-2 mt-1">
               <v-progress-linear
-                :model-value="100"
-                :color="
-                  runOf(item)?.status === 'failed'
-                    ? 'error'
-                    : runOf(item)?.status === 'done'
-                      ? 'success'
-                      : 'primary'
-                "
-                :indeterminate="runOf(item)?.status === 'running'"
+                :model-value="progressValue(item, stateOf(item))"
+                :color="STATE_COLORS[stateOf(item)]"
+                :indeterminate="stateOf(item) === 'importing'"
                 rounded
                 height="6"
-                class="mt-1"
               />
-              <div
-                class="text-body-small mt-1"
-                :class="runOf(item)?.status === 'failed' ? 'text-error' : ''"
-              >
-                {{
-                  runOf(item)?.status === 'done'
-                    ? t('media.films.queue.import_done_status')
-                    : (runOf(item)?.message ?? t('media.films.queue.importing'))
-                }}
-              </div>
-            </template>
-            <template v-else>
-              <div class="d-flex align-center ga-2 mt-1">
-                <v-progress-linear
-                  :model-value="progressValue(item, stateOf(item))"
-                  :color="STATE_COLORS[stateOf(item)]"
-                  :indeterminate="stateOf(item) === 'importing'"
-                  rounded
-                  height="6"
-                />
-                <span class="text-body-small text-no-wrap">{{
-                  progressLabel(item, stateOf(item))
-                }}</span>
-              </div>
-              <div
-                v-if="!['importing', 'pending', 'blocked', 'completed'].includes(stateOf(item))"
-                class="text-label-small text-muted"
-              >
-                {{ sizeLine(item) }}
-              </div>
-            </template>
+              <span class="text-body-small text-no-wrap">{{
+                progressLabel(item, stateOf(item))
+              }}</span>
+            </div>
+            <div
+              v-if="!['importing', 'pending', 'blocked', 'completed'].includes(stateOf(item))"
+              class="text-label-small text-muted"
+            >
+              {{ sizeLine(item) }}
+            </div>
             <div v-if="item.id !== null && errors.get(item.id)" class="text-body-small text-error">
               {{ errors.get(item.id) }}
             </div>
@@ -411,55 +279,7 @@ function runOf(item: MovieQueueItem): ImportRun | undefined {
             >{{ statusLabel(item, stateOf(item)) }}</v-chip
           >
           <div class="queue-item__actions">
-            <template v-if="standalone && item.movieId !== null">
-              <v-btn
-                v-write
-                :icon="msRefresh"
-                size="small"
-                variant="text"
-                :loading="commandBusy[`refresh${item.movieId}`]"
-                :title="t('media.queue_page.refresh')"
-                :aria-label="t('media.queue_page.refresh')"
-                data-test="queue-refresh"
-                @click="movieCommand(item.movieId, item.title, 'refresh')"
-              />
-              <v-btn
-                v-write
-                :icon="msFolderOpen"
-                size="small"
-                variant="text"
-                :loading="commandBusy[`rescan${item.movieId}`]"
-                :title="t('media.queue_page.rescan')"
-                :aria-label="t('media.queue_page.rescan')"
-                data-test="queue-rescan"
-                @click="movieCommand(item.movieId, item.title, 'rescan')"
-              />
-            </template>
-            <v-btn
-              v-if="isManageable(item)"
-              v-write
-              :icon="msBuild"
-              size="small"
-              variant="text"
-              color="warning"
-              :title="t('dashboard.queue.manage.open', { title: item.title })"
-              :aria-label="t('dashboard.queue.manage.open', { title: item.title })"
-              data-test="queue-item-manage"
-              @click="manage(item)"
-            />
-            <v-btn
-              v-if="queueActions(item).import"
-              v-write
-              :icon="msDownload"
-              size="small"
-              variant="text"
-              color="primary"
-              :loading="runOf(item)?.status === 'running'"
-              :title="t('media.films.queue.action_force_import')"
-              :aria-label="t('media.films.queue.action_force_import')"
-              data-test="queue-import"
-              @click="forceImport(item)"
-            />
+            <QueueRowActions :row="queueRow('radarr', slug, '', item)" @manage="manage" />
             <v-btn
               v-if="queueActions(item).grab"
               v-write

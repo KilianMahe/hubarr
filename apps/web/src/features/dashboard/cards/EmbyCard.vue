@@ -40,7 +40,7 @@ function openSession(item: ActivitySession): void {
     <ActivityPanel
       compact
       :activity="query.data.value?.activity ?? undefined"
-      service="tautulli"
+      service="emby"
       empty-key="dashboard.emby.empty"
       @open="openSession"
     />

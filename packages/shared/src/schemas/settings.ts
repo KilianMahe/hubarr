@@ -7,6 +7,7 @@
 // présence l'est. À l'enregistrement, un secret vide vaut « inchangé ».
 
 import { z } from 'zod';
+import { INSTANCE_COLOR_IDS } from '../theme/service-colors';
 import {
   DIAGNOSIS_CATEGORIES,
   INSTANCE_TYPES,
@@ -20,7 +21,6 @@ import {
   displayPatchSchema,
   displayValuesSchema,
 } from './preferences';
-import { resolvedThemeSchema } from './theme';
 import { exportCountsSchema } from './backup';
 
 const FLAT_SERVICE_IDS = SERVICE_IDS.filter(
@@ -45,6 +45,9 @@ export const flatServiceStateSchema = z.object({
 });
 export type FlatServiceState = z.infer<typeof flatServiceStateSchema>;
 
+/** Couleur de repère choisie pour une instance (palette fixe). */
+export const instanceColorIdSchema = z.enum(INSTANCE_COLOR_IDS);
+
 export const serviceInstanceSchema = z.object({
   id: z.number().int(),
   type: instanceTypeSchema,
@@ -56,6 +59,10 @@ export const serviceInstanceSchema = z.object({
   isDefault: z.boolean(),
   position: z.number().int(),
   defaultQualityProfileId: z.number().int().nullable(),
+  /** Couleur choisie ; `null` : couleur par défaut. */
+  color: instanceColorIdSchema.nullable().optional(),
+  /** Affichée dans le menu latéral. */
+  inMenu: z.boolean().optional(),
 });
 export type ServiceInstance = z.infer<typeof serviceInstanceSchema>;
 
@@ -86,8 +93,6 @@ export const settingsResponseSchema = z.object({
   systemTimezone: z.string(),
   timezones: z.array(z.string()),
   dashboard: dashboardLayoutSchema,
-  /** Thème résolu, à appliquer après un changement de thème ou d'accent. */
-  theme: resolvedThemeSchema,
   backup: exportCountsSchema,
   about: aboutInfoSchema,
 });
@@ -152,6 +157,8 @@ export const instanceCreateRequestSchema = z.object({
   /** Vide : tiré du nom. */
   slug: instanceSlug.optional(),
   enabled: z.boolean().optional(),
+  /** Absent : inchangée ; `null` : couleur par défaut. */
+  color: instanceColorIdSchema.nullable().optional(),
 });
 export type InstanceCreateRequest = z.infer<typeof instanceCreateRequestSchema>;
 
@@ -164,6 +171,9 @@ export const instanceUpdateRequestSchema = instanceCreateRequestSchema.extend({
   defaultQualityProfileId: z.number().int().positive().nullable().optional(),
 });
 export type InstanceUpdateRequest = z.infer<typeof instanceUpdateRequestSchema>;
+
+/** Affichage d'une instance dans le menu latéral. */
+export const instanceMenuRequestSchema = z.object({ visible: z.boolean() });
 
 /** Réponse des mutations : les instances du type concerné, à jour. */
 export const instanceListResponseSchema = z.object({

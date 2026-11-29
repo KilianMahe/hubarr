@@ -1,28 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Navigation du shell. Le tiroir regroupe les services par famille (PLAN §4.1,
-// maquettes P0.11) ; les entrées de service, avec leur pastille de santé,
-// arrivent avec la configuration des services et leur santé (P1.2, P1.4).
+// Navigation du shell : liens annexes de la barre latérale (ses entrées de
+// service sont dans `drawer.ts`) et onglets des barres basses mobiles.
 
 import { SOURCE_CODE_URL, type BootstrapServices } from '@hubarr/shared';
-import { msCode, msHomeFill, msMenuBook, msSettingsFill } from '../components/symbols';
+import { msCode, msMenuBook } from '../components/symbols';
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router';
-import { HOME_ROUTES } from './home-tabs';
 
+/** Lien hors de la SPA (documentation, code source). */
 export interface NavItem {
   labelKey: string;
   icon: string;
-  to?: RouteLocationRaw;
-  /** Lien hors de la SPA (documentation, code source). */
-  href?: string;
-  requiresAdmin?: boolean;
-  /** Entrée active sur ces routes aussi (groupe « Accueil »), au lieu de sa seule page. */
-  activeRoutes?: ReadonlySet<string>;
-}
-
-export interface NavSection {
-  /** Clé i18n de l'intitulé ; `null` : section sans titre. */
-  titleKey: string | null;
-  items: NavItem[];
+  href: string;
 }
 
 /** Contexte d'affichage d'un onglet (services configurés, rôle). */
@@ -63,6 +51,20 @@ export interface BottomNavMenuItem {
   labelKey: string;
   icon: string;
   to: RouteLocationRaw;
+  /** Remplace l'entrée de l'historique (sections d'une même page). */
+  replace?: boolean;
+  /** `data-test` de l'entrée ; par défaut `admin-link-<id>`. */
+  testId?: string;
+  /** Entrée active ; par défaut, quand la route courante porte le nom `id`. */
+  active?: (route: RouteLocationNormalizedLoaded) => boolean;
+}
+
+/** Entrée de menu active sur la route courante. */
+export function bottomNavMenuActive(
+  entry: BottomNavMenuItem,
+  route: RouteLocationNormalizedLoaded,
+): boolean {
+  return entry.active?.(route) ?? route.name === entry.id;
 }
 
 /** Onglet actif : sa page, une page de son menu, ou une page qu'il revendique (`matches`). */
@@ -74,7 +76,7 @@ export function bottomNavActive(
     route.name === item.to.name && (item.to.hash === undefined || route.hash === item.to.hash);
   return (
     own ||
-    item.menu?.some((entry) => entry.id === route.name) === true ||
+    item.menu?.some((entry) => bottomNavMenuActive(entry, route)) === true ||
     item.matches?.(route) === true
   );
 }
@@ -99,24 +101,6 @@ export interface ArrPage {
   icon: string;
 }
 
-// « Accueil » (lot 11) : une entrée pour le groupe Tableau de bord, Découverte
-// et Calendrier, reliés par des onglets ; elle ouvre le tableau de bord et reste
-// active sur les trois. La page d'accueil choisie reste servie par `/` et par
-// le logo.
-export const DRAWER_SECTIONS: NavSection[] = [
-  {
-    titleKey: null,
-    items: [
-      {
-        labelKey: 'sidebar.nav.home',
-        icon: msHomeFill,
-        to: { name: 'dashboard' },
-        activeRoutes: HOME_ROUTES,
-      },
-    ],
-  },
-];
-
 /** Documentation embarquée : anglais à la racine, français sous `fr/` (relatif à `<base>`). */
 export const DOCS_HREF = 'docs/';
 
@@ -125,14 +109,8 @@ export function docsHref(locale: string): string {
   return locale.startsWith('fr') ? `${DOCS_HREF}fr/` : DOCS_HREF;
 }
 
-export const DRAWER_FOOTER: NavItem[] = [
-  {
-    labelKey: 'sidebar.footer.settings',
-    icon: msSettingsFill,
-    to: { name: 'settings' },
-    requiresAdmin: true,
-  },
+/** Liens annexes du bas de la barre latérale (lien « Code source » toujours visible : AGPL-3.0). */
+export const SIDEBAR_LINKS: NavItem[] = [
   { labelKey: 'footer.help', icon: msMenuBook, href: DOCS_HREF },
-  // Lien « Code source » toujours visible (AGPL-3.0, CLAUDE.md).
   { labelKey: 'footer.source_code', icon: msCode, href: SOURCE_CODE_URL },
 ];

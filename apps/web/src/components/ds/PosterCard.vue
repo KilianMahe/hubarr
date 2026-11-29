@@ -1,19 +1,23 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Carte d'affiche (grilles et murs) : puce d'état en clair en haut à gauche,
-// action en haut à droite (slot `action`), qualité en bas à droite, badges en
-// bas à gauche (slot `badges`), barre de progression facultative ; légende
-// titre + sous-titre sauf en mode `compact`. Coins sans chevauchement (F3).
+// Carte d'affiche (grilles et murs, design/refonte/DESIGN.md §4 et §5) :
+// affiche 2:3 sans badge d'état ni de qualité ; sous l'affiche, le titre puis
+// le point d'état et son libellé, et l'année (mono). Sur mobile, le point
+// précède le titre et la ligne d'état disparaît. Barre de progression accent
+// en bas de l'affiche ; action en haut à droite (slot `action`, suivi),
+// badges en bas à gauche (slot `badges` : sous-titres, « Vu »). En sélection,
+// les affiches non sélectionnées s'estompent, la sélection est encadrée
+// d'accent avec une coche. Mur (`compact`) : point d'état sur l'affiche.
 import { msCheck } from '../symbols';
-import QualityChip from './QualityChip.vue';
-import StatusChip from './StatusChip.vue';
+import StatusDot from './StatusDot.vue';
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string;
     subtitle?: string | null;
     image?: string | null;
     status?: { label: string; color: string; title?: string } | null;
+    /** Qualité du fichier : plus affichée sur l'affiche, reprise dans l'info-bulle. */
     quality?: string | null;
     progress?: number | null;
     compact?: boolean;
@@ -23,68 +27,73 @@ withDefaults(
   { subtitle: null, image: null, status: null, quality: null, progress: null },
 );
 const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent] }>();
+const tooltip = [props.title, props.subtitle, props.quality].filter(Boolean).join(' · ');
 </script>
 
 <template>
   <div
     class="poster-card"
-    :class="{ 'poster-card--selected': selected, 'poster-card--compact': compact }"
+    :class="{
+      'poster-card--selected': selected,
+      'poster-card--compact': compact,
+      'poster-card--dimmed': selectMode && !selected,
+    }"
     data-test="poster-card"
   >
     <button
       type="button"
       class="poster-card__hit"
       :aria-pressed="selectMode ? selected : undefined"
-      :title="subtitle ? `${title} (${subtitle})` : title"
+      :title="tooltip"
       @click="selectMode ? emit('select', $event) : emit('open')"
     >
       <div class="poster-card__poster">
         <img v-if="image" :src="image" :alt="title" loading="lazy" />
         <div v-else class="poster-card__no-poster text-body-small">{{ title }}</div>
-        <StatusChip
-          v-if="status && !compact"
-          overlay
-          class="poster-card__status"
-          :label="status.label"
-          :color="status.color"
-          :title="status.title"
-        />
         <span
-          v-else-if="status"
+          v-if="status && compact"
           class="poster-card__dot"
           :class="`bg-${status.color}`"
           role="img"
           :aria-label="status.title ?? status.label"
           :title="status.title ?? status.label"
         />
-        <QualityChip
-          v-if="quality && !compact"
-          overlay
-          :quality="quality"
-          class="poster-card__quality"
-        />
-        <v-progress-linear
-          v-if="progress !== null"
-          :model-value="progress"
-          color="service"
-          height="4"
-          absolute
-          location="bottom"
-          class="poster-card__progress"
-        />
+        <span v-if="progress !== null" class="poster-card__progress" aria-hidden="true">
+          <span :style="{ width: `${Math.max(0, Math.min(100, progress))}%` }" />
+        </span>
         <span v-if="selectMode" class="poster-card__check" aria-hidden="true">
           <v-icon v-if="selected" :icon="msCheck" size="16" />
         </span>
       </div>
       <div v-if="!compact" class="poster-card__caption">
-        <div class="text-body-medium font-weight-medium text-truncate">{{ title }}</div>
-        <div class="text-body-small text-muted text-truncate">{{ subtitle ?? '—' }}</div>
+        <div class="poster-card__title">
+          <span
+            v-if="status"
+            class="poster-card__title-dot"
+            :class="`bg-${status.color}`"
+            aria-hidden="true"
+          />
+          <span class="text-truncate">{{ title }}</span>
+        </div>
+        <div class="poster-card__meta">
+          <StatusDot
+            v-if="status"
+            :label="status.label"
+            :color="status.color"
+            :title="status.title"
+            class="poster-card__status"
+            data-test="status-chip"
+          />
+          <span v-if="subtitle" class="poster-card__year mono">{{ subtitle }}</span>
+        </div>
       </div>
     </button>
     <div v-if="$slots.badges && !selectMode" class="poster-card__badges">
       <slot name="badges" />
     </div>
-    <div v-if="$slots.action" class="poster-card__action"><slot name="action" /></div>
+    <div v-if="$slots.action && !selectMode" class="poster-card__action">
+      <slot name="action" />
+    </div>
   </div>
 </template>
 
@@ -92,11 +101,15 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
 .poster-card {
   position: relative;
   min-width: 0;
+  transition: opacity 0.15s;
+}
+.poster-card--dimmed {
+  opacity: 0.55;
 }
 .poster-card__hit {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   padding: 0;
@@ -107,24 +120,29 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
   font: inherit;
   text-align: left;
 }
+.poster-card__hit:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+  border-radius: 12px;
+}
 .poster-card__poster {
   position: relative;
   aspect-ratio: 2 / 3;
   border-radius: 12px;
   overflow: hidden;
   background: rgb(var(--v-theme-surface-alt));
-  outline: 3px solid transparent;
-  outline-offset: -3px;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   transition: outline-color 0.15s;
 }
 .poster-card--selected .poster-card__poster {
-  outline-color: rgb(var(--v-theme-service));
+  outline-color: rgb(var(--v-theme-primary));
 }
 .poster-card__poster img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
 }
 .poster-card__no-poster {
   display: flex;
@@ -134,61 +152,118 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
   padding: 8px;
   text-align: center;
 }
-.poster-card__status {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  max-width: calc(100% - 44px);
-}
 .poster-card__dot {
   position: absolute;
   top: 8px;
   left: 8px;
   width: 10px;
   height: 10px;
-  border-radius: 50%;
   border: 2px solid rgba(0, 0, 0, 0.45);
+  border-radius: 50%;
 }
-.poster-card__quality {
-  position: absolute;
-  right: 6px;
-  bottom: 8px;
-  max-width: calc(100% - 44px);
-}
-.poster-card__check {
+/* Progression : barre accent de 4 px posée en bas de l'affiche. */
+.poster-card__progress {
   position: absolute;
   right: 8px;
   bottom: 8px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  left: 8px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.poster-card__progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: rgb(var(--v-theme-primary));
+}
+.poster-card__check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid rgba(255, 255, 255, 0.7);
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
   background: rgba(0, 0, 0, 0.35);
-  color: rgb(var(--v-theme-on-service));
+  color: rgb(var(--v-theme-on-primary));
 }
 .poster-card--selected .poster-card__check {
-  background: rgb(var(--v-theme-service));
-  border-color: rgb(var(--v-theme-service));
+  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary));
 }
 .poster-card__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
+.poster-card__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.poster-card__title-dot {
+  display: none;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.poster-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.poster-card__status {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.poster-card__year {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.6875rem;
+}
+/* Mobile (grille de 3 colonnes) : point devant le titre, sans ligne d'état. */
+@media (max-width: 599px) {
+  .poster-card__title {
+    font-size: 0.8125rem;
+  }
+  .poster-card__title-dot {
+    display: inline-block;
+  }
+  .poster-card__meta {
+    display: none;
+  }
+}
 .poster-card__badges {
+  position: absolute;
+  left: 6px;
+  /* Bas gauche de l'affiche, au-dessus de la légende (2 lignes). */
+  bottom: 56px;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   max-width: calc(100% - 12px);
-  position: absolute;
-  left: 6px;
-  /* Au-dessus de la légende (2 lignes) : bas gauche de l'affiche. */
-  bottom: 54px;
-  z-index: 2;
 }
 .poster-card--compact .poster-card__badges {
   bottom: 8px;
+}
+@media (max-width: 599px) {
+  .poster-card__badges {
+    bottom: 34px;
+  }
 }
 .poster-card__action {
   position: absolute;

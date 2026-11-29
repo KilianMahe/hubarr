@@ -3,11 +3,13 @@
 // Page des indexeurs Prowlarr (`prowlarr/index.html.twig`, route n° 238) :
 // tuiles, santé, liste des indexeurs (tableau sur grand écran, cartes sur
 // mobile) avec filtre, test, bascule, modification, suppression ; tester
-// tout, synchroniser les applications, ajouter ; fiche d'un indexeur ;
-// applications connectées. Hubarr ajoute la sélection et les actions en
-// masse ; recherche multi-indexeurs et grab (P3c.2).
+// tout, synchroniser les applications, ajouter ; fiche d'un indexeur.
+// Hubarr ajoute la sélection et les actions en masse (P3c.2). La recherche
+// multi-indexeurs et les applications ont leurs onglets (plan des écarts D3).
 import {
   PROWLARR_INDEXER_FILTERS,
+  SERVICE_SETTINGS,
+  serviceColor,
   type ProwlarrIndexer,
   type ProwlarrIndexerBulkRequest,
   type ProwlarrIndexerFilter,
@@ -18,10 +20,12 @@ import {
   msCheck,
   msClose,
   msDelete,
-  msDoneAll,
   msEdit,
+  msMoreVert,
   msScience,
-  msSync,
+  msSearch,
+  msBlock,
+  msCheckCircle,
   msWarning,
 } from '../../components/symbols';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
@@ -41,7 +45,6 @@ import IndexerBulkDialog from './IndexerBulkDialog.vue';
 import IndexerDialog from './IndexerDialog.vue';
 import IndexerInfoDialog from './IndexerInfoDialog.vue';
 import ProwlarrNav from './ProwlarrNav.vue';
-import ProwlarrSearchCard from './ProwlarrSearchCard.vue';
 import {
   filterIndexers,
   indexerHealth,
@@ -50,13 +53,19 @@ import {
   withIndexerEnabled,
 } from './indexers';
 import { prowlarrApi, prowlarrKeys } from './prowlarr-api';
-import StatTile from '../../components/ds/StatTile.vue';
+import ServiceDot from '../../components/ds/ServiceDot.vue';
+import StatusDot from '../../components/ds/StatusDot.vue';
+import type { StatusKind } from '../../components/ds/status';
+import { useSessionStore } from '../../app/stores/session';
+import { useHubarrTheme } from '../../app/theme/controller';
 import { vWrite } from '../../app/access';
 
 const { t } = useI18n();
 const format = useFormat();
 const { mdAndDown, smAndDown } = useDisplay();
 const queryClient = useQueryClient();
+const session = useSessionStore();
+const theme = useHubarrTheme();
 const confirm = useConfirmAction();
 
 const overview = useQuery({
@@ -297,27 +306,36 @@ function bulkDelete(): void {
 
 // ── Affichage ────────────────────────────────────────────────────────────────
 
-const tiles = computed(() => {
-  const totals = data.value?.totals;
-  return [
-    { key: 'indexers', value: totals?.total ?? 0, color: 'service-text' },
-    { key: 'active', value: totals?.enabled ?? 0, color: 'success' },
-    { key: 'failing', value: totals?.failing ?? 0, color: 'error' },
-    { key: 'torrent', value: totals?.torrent ?? 0, color: 'primary' },
-    { key: 'usenet', value: totals?.usenet ?? 0, color: 'info' },
-    { key: 'apps', value: data.value?.applications.length ?? 0, color: 'success' },
-  ];
+/** Sous-titre : « Prowlarr · 3 indexeurs · 2 actifs · 4 applications synchronisées ». */
+const subtitle = computed(() => {
+  const parts: string[] = [SERVICE_SETTINGS.prowlarr.label];
+  const current = data.value;
+  if (current) {
+    parts.push(t('prowlarr.index.summary_indexers', { count: current.totals.total }));
+    parts.push(t('prowlarr.index.summary_active', { count: current.totals.enabled }));
+    parts.push(t('prowlarr.index.summary_apps', { count: current.applications.length }));
+  }
+  return parts.join(' · ');
 });
+const HEALTH_KINDS: Record<'ok' | 'error' | 'disabled', StatusKind> = {
+  ok: 'downloaded',
+  error: 'error',
+  disabled: 'unmonitored',
+};
+const capabilities = (indexer: ProwlarrIndexer) =>
+  [indexer.supportsRss ? 'RSS' : null, indexer.supportsSearch ? 'Search' : null]
+    .filter((part) => part !== null)
+    .join(' · ');
 const privacyKey = (privacy: string | null) =>
   privacy === 'private'
     ? 'prowlarr.index.privacy_private'
     : privacy === 'semiPrivate'
       ? 'prowlarr.index.privacy_semi'
       : 'prowlarr.index.privacy_public';
-const privacyColor = (privacy: string | null) =>
-  privacy === 'private' ? 'error' : privacy === 'semiPrivate' ? 'warning' : 'success';
 const protocolLabel = (protocol: string) =>
   protocol === 'torrent' ? 'Torrent' : protocol === 'usenet' ? 'Usenet' : protocol;
+const privacyColor = (privacy: string | null) =>
+  privacy === 'private' ? 'error' : privacy === 'semiPrivate' ? 'warning' : 'success';
 const protocolColor = (protocol: string) =>
   protocol === 'torrent' ? 'primary' : protocol === 'usenet' ? 'info' : undefined;
 const healthTitle = (indexer: ProwlarrIndexer) =>
@@ -335,57 +353,78 @@ const testColor = (id: number) =>
 <template>
   <v-container fluid class="prowlarr-indexers" data-test="prowlarr-indexers">
     <ServiceDownBanner service="prowlarr" />
-    <ProwlarrNav />
-
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <h2 class="text-title-medium">{{ t('prowlarr.index.indexers_card_title') }}</h2>
-      <v-chip v-if="data" size="small" variant="tonal">{{ data.indexers.length }}</v-chip>
-      <v-spacer />
-      <v-btn
-        v-write
-        variant="text"
-        size="small"
-        :prepend-icon="msDoneAll"
-        :loading="testingAll"
-        :title="t('prowlarr.index.test_all_title')"
-        :disabled="data === null"
-        data-test="prowlarr-test-all"
-        @click="testAll"
-        >{{ t('prowlarr.index.test_all_btn') }}</v-btn
-      >
-      <v-btn
-        v-write
-        variant="text"
-        size="small"
-        :prepend-icon="msSync"
-        :loading="sync.running && sync.label === null"
-        :disabled="data === null || sync.running"
-        :title="t('prowlarr.index.sync_apps_title')"
-        data-test="prowlarr-sync"
-        @click="syncApps"
-        >{{ sync.label ?? t('prowlarr.index.sync_apps_btn') }}</v-btn
-      >
-      <v-filter-select
-        v-model="filter"
-        :items="filterItems"
-        variant="outlined"
-        density="compact"
-        hide-details
-        style="max-width: 170px"
-        data-test="prowlarr-filter"
-      />
-      <v-btn
-        v-if="!smAndDown"
-        v-write
-        color="service"
-        size="small"
-        :prepend-icon="msAdd"
-        :disabled="data === null"
-        data-test="prowlarr-add"
-        @click="openEditor(null)"
-        >{{ t('prowlarr.common.add') }}</v-btn
-      >
-    </div>
+    <ProwlarrNav>
+      <template #subtitle>
+        <span class="d-inline-flex align-center ga-2" data-test="prowlarr-subtitle">
+          <ServiceDot :color="serviceColor('prowlarr', theme.dark.value)" />
+          <span>{{ subtitle }}</span>
+        </span>
+      </template>
+      <template #actions>
+        <v-menu v-if="smAndDown" location="bottom end">
+          <template #activator="{ props: menu }">
+            <v-btn
+              v-write
+              v-bind="menu"
+              :icon="msMoreVert"
+              variant="text"
+              :disabled="data === null"
+              :aria-label="t('prowlarr.index.page_actions')"
+              data-test="prowlarr-page-more"
+            />
+          </template>
+          <v-list density="compact">
+            <v-list-item data-test="prowlarr-test-all" @click="testAll">
+              <v-list-item-title>{{ t('prowlarr.index.test_all_btn') }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item :disabled="sync.running" data-test="prowlarr-sync" @click="syncApps">
+              <v-list-item-title>{{
+                sync.label ?? t('prowlarr.index.sync_apps_long')
+              }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+        <template v-else>
+          <v-btn
+            variant="text"
+            :prepend-icon="msSearch"
+            :to="{ name: 'prowlarr-search' }"
+            data-test="prowlarr-search-link"
+            >{{ t('prowlarr.index.search_btn') }}</v-btn
+          >
+          <v-btn
+            v-write
+            variant="outlined"
+            :loading="testingAll"
+            :title="t('prowlarr.index.test_all_title')"
+            :disabled="data === null"
+            data-test="prowlarr-test-all"
+            @click="testAll"
+            >{{ t('prowlarr.index.test_all_btn') }}</v-btn
+          >
+          <v-btn
+            v-write
+            variant="outlined"
+            :loading="sync.running && sync.label === null"
+            :disabled="data === null || sync.running"
+            :title="t('prowlarr.index.sync_apps_title')"
+            data-test="prowlarr-sync"
+            @click="syncApps"
+            >{{ sync.label ?? t('prowlarr.index.sync_apps_long') }}</v-btn
+          >
+        </template>
+        <v-btn
+          v-if="!smAndDown"
+          v-write
+          color="primary"
+          :prepend-icon="msAdd"
+          :disabled="data === null"
+          data-test="prowlarr-add"
+          @click="openEditor(null)"
+          >{{ t('prowlarr.common.add') }}</v-btn
+        >
+      </template>
+    </ProwlarrNav>
 
     <v-alert
       v-if="feedback"
@@ -410,50 +449,58 @@ const testColor = (id: number) =>
     <v-progress-linear v-else-if="overview.isPending.value" indeterminate color="service" />
 
     <template v-if="data">
-      <!-- Tuiles -->
-      <div class="prowlarr-indexers__tiles mb-4">
-        <StatTile
-          v-for="tile in tiles"
-          :key="tile.key"
-          :value="tile.value"
-          :label="t(`prowlarr.index.stats_${tile.key}`)"
-          :color="tile.color"
-          :data-test="`prowlarr-tile-${tile.key}`"
+      <!-- Santé : bandeau teinté par alerte, avec journaux et test -->
+      <div v-if="data.health.length > 0" class="mb-4" data-test="prowlarr-health">
+        <div
+          v-for="(item, index) in data.health"
+          :key="index"
+          class="health-banner"
+          :class="{ 'health-banner--error': item.type === 'error' }"
+        >
+          <span class="health-banner__icon"><v-icon :icon="msWarning" size="18" /></span>
+          <div class="health-banner__text">
+            <div class="health-banner__title">{{ item.message }}</div>
+            <div v-if="item.source" class="health-banner__source">{{ item.source }}</div>
+          </div>
+          <div class="health-banner__actions">
+            <v-btn
+              v-if="session.isAdmin"
+              variant="outlined"
+              size="small"
+              :to="{ name: 'prowlarr-logs' }"
+              data-test="prowlarr-health-logs"
+              >{{ t('prowlarr.index.view_logs') }}</v-btn
+            >
+            <v-btn
+              v-write
+              color="warning"
+              variant="flat"
+              size="small"
+              :loading="testingAll"
+              data-test="prowlarr-health-test"
+              @click="testAll"
+              >{{ t('prowlarr.common.test') }}</v-btn
+            >
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex align-center ga-2 mb-3">
+        <v-filter-select
+          v-model="filter"
+          :items="filterItems"
+          variant="outlined"
+          density="compact"
+          hide-details
+          :aria-label="t('prowlarr.index.filter_label')"
+          style="max-width: 180px"
+          data-test="prowlarr-filter"
         />
       </div>
 
-      <!-- Santé -->
-      <v-card
-        v-if="data.health.length > 0"
-        variant="flat"
-        border
-        class="mb-4"
-        data-test="prowlarr-health"
-      >
-        <v-card-title class="text-title-medium d-flex align-center ga-2">
-          <v-icon :icon="msWarning" color="warning" size="small" />
-          {{ t('prowlarr.index.health_title') }}
-          <v-chip size="x-small" color="warning" variant="tonal">{{ data.health.length }}</v-chip>
-        </v-card-title>
-        <v-card-text>
-          <v-alert
-            v-for="(item, index) in data.health"
-            :key="index"
-            :type="item.type === 'error' ? 'error' : 'warning'"
-            variant="tonal"
-            density="compact"
-            border="start"
-            class="mb-2"
-          >
-            <div class="text-body-medium">{{ item.message }}</div>
-            <div v-if="item.source" class="text-body-small text-muted">{{ item.source }}</div>
-          </v-alert>
-        </v-card-text>
-      </v-card>
-
       <!-- Indexeurs : tableau (grand écran) -->
-      <v-card v-if="!mdAndDown" variant="flat" border class="mb-4">
-        <v-table density="compact" class="prowlarr-indexers__table">
+      <div v-if="!mdAndDown" class="idx-table mb-6">
+        <v-table density="comfortable">
           <thead>
             <tr>
               <th style="width: 40px">
@@ -467,25 +514,22 @@ const testColor = (id: number) =>
                   @update:model-value="toggleAll"
                 />
               </th>
-              <th>{{ t('prowlarr.index.col_name') }}</th>
+              <th>{{ t('prowlarr.index.col_indexer') }}</th>
               <th>{{ t('prowlarr.index.col_protocol') }}</th>
-              <th>{{ t('prowlarr.index.col_privacy') }}</th>
-              <th>{{ t('prowlarr.index.col_priority') }}</th>
-              <th>{{ t('prowlarr.index.col_functions') }}</th>
-              <th>{{ t('prowlarr.index.col_categories') }}</th>
-              <th>{{ t('prowlarr.index.col_queries') }}</th>
-              <th>{{ t('prowlarr.index.col_grabs') }}</th>
-              <th>{{ t('prowlarr.index.col_failures') }}</th>
-              <th>{{ t('prowlarr.index.col_health') }}</th>
-              <th>{{ t('prowlarr.index.col_added') }}</th>
-              <th class="text-end">{{ t('prowlarr.index.col_actions') }}</th>
+              <th>{{ t('prowlarr.index.col_capabilities') }}</th>
+              <th class="text-end">{{ t('prowlarr.index.col_priority') }}</th>
+              <th class="text-end">{{ t('prowlarr.index.col_queries') }}</th>
+              <th class="text-end">{{ t('prowlarr.index.col_grabs') }}</th>
+              <th class="text-end">{{ t('prowlarr.index.col_failures') }}</th>
+              <th>{{ t('prowlarr.index.col_state') }}</th>
+              <th style="width: 48px"></th>
             </tr>
           </thead>
           <tbody>
             <tr
               v-for="indexer in indexers"
               :key="indexer.id"
-              :class="{ 'prowlarr-indexers__row--off': !indexer.enabled }"
+              :class="{ 'idx-row--off': !indexer.enabled }"
               data-test="prowlarr-indexer-row"
             >
               <td>
@@ -501,133 +545,103 @@ const testColor = (id: number) =>
               <td>
                 <a
                   href="#"
-                  class="font-weight-medium text-service-text text-decoration-none"
+                  class="idx-name"
                   data-test="prowlarr-indexer-name"
                   @click.prevent="openInfo(indexer.id)"
                   >{{ indexer.name }}</a
                 >
-                <div v-if="indexer.definitionName" class="text-body-small text-muted">
-                  {{ indexer.definitionName }}
+                <div class="idx-sub">
+                  {{
+                    [t(privacyKey(indexer.privacy)), indexer.definitionName]
+                      .filter((part) => part)
+                      .join(' · ')
+                  }}
                 </div>
               </td>
+              <td>{{ protocolLabel(indexer.protocol) }}</td>
               <td>
-                <v-chip
-                  size="x-small"
-                  label
-                  variant="tonal"
-                  :color="protocolColor(indexer.protocol)"
-                  >{{ protocolLabel(indexer.protocol) }}</v-chip
-                >
+                <span v-if="capabilities(indexer)" class="idx-caps mono">{{
+                  capabilities(indexer)
+                }}</span>
               </td>
-              <td>
-                <v-chip
-                  size="x-small"
-                  label
-                  variant="tonal"
-                  :color="privacyColor(indexer.privacy)"
-                  >{{ t(privacyKey(indexer.privacy)) }}</v-chip
-                >
-              </td>
-              <td class="text-muted">{{ indexer.priority }}</td>
-              <td class="text-no-wrap">
-                <v-chip
-                  size="x-small"
-                  label
-                  variant="tonal"
-                  :color="indexer.supportsRss ? 'success' : undefined"
-                  class="me-1"
-                  >RSS</v-chip
-                >
-                <v-chip
-                  size="x-small"
-                  label
-                  variant="tonal"
-                  :color="indexer.supportsSearch ? 'success' : undefined"
-                  >{{ t('prowlarr.index.info_cap_search') }}</v-chip
-                >
-              </td>
-              <td class="text-muted">{{ indexer.categoryCount }}</td>
-              <td class="text-muted">{{ indexer.counters?.queries ?? '—' }}</td>
-              <td :class="(indexer.counters?.grabs ?? 0) > 0 ? 'text-success' : 'text-muted'">
-                {{ indexer.counters?.grabs ?? 0 }}
-              </td>
-              <td :class="(indexer.counters?.failures ?? 0) > 0 ? 'text-error' : 'text-muted'">
+              <td class="text-end mono">{{ indexer.priority }}</td>
+              <td class="text-end mono">{{ indexer.counters?.queries ?? '—' }}</td>
+              <td class="text-end mono">{{ indexer.counters?.grabs ?? 0 }}</td>
+              <td
+                class="text-end mono"
+                :class="{ 'text-error': (indexer.counters?.failures ?? 0) > 0 }"
+              >
                 {{ indexer.counters?.failures ?? 0 }}
               </td>
               <td>
-                <span
-                  class="prowlarr-indexers__health text-body-small"
-                  :class="`prowlarr-indexers__health--${indexerHealth(indexer)}`"
+                <StatusDot
+                  :status="HEALTH_KINDS[indexerHealth(indexer)]"
+                  :label="t(`prowlarr.index.status_${indexerHealth(indexer)}`)"
                   :title="healthTitle(indexer)"
                   data-test="prowlarr-indexer-health"
-                  >{{ t(`prowlarr.index.status_${indexerHealth(indexer)}`) }}</span
-                >
+                />
               </td>
-              <td class="text-no-wrap text-muted">
-                {{ indexer.added ? format.date(indexer.added) : '—' }}
-              </td>
-              <td class="text-end text-no-wrap">
-                <v-btn
-                  v-write
-                  :icon="msEdit"
-                  variant="text"
-                  size="small"
-                  :aria-label="t('prowlarr.common.edit')"
-                  :title="t('prowlarr.common.edit')"
-                  data-test="prowlarr-indexer-edit"
-                  @click="openEditor(indexer.id)"
-                />
-                <v-btn
-                  v-write
-                  :icon="testIcon(indexer.id)"
-                  :color="testColor(indexer.id)"
-                  variant="text"
-                  size="small"
-                  :loading="rowTests.get(indexer.id) === 'pending'"
-                  :aria-label="t('prowlarr.common.test')"
-                  :title="t('prowlarr.common.test')"
-                  data-test="prowlarr-indexer-test"
-                  @click="testIndexer(indexer)"
-                />
-                <v-btn
-                  v-write
-                  size="x-small"
-                  variant="tonal"
-                  :color="indexer.enabled ? 'success' : 'error'"
-                  :loading="toggling === indexer.id"
-                  :title="
-                    t(
-                      indexer.enabled
-                        ? 'prowlarr.index.toggle_disable_title'
-                        : 'prowlarr.index.toggle_enable_title',
-                    )
-                  "
-                  class="mx-1"
-                  data-test="prowlarr-indexer-toggle"
-                  @click="toggleIndexer(indexer)"
-                  >{{ t(indexer.enabled ? 'prowlarr.common.on' : 'prowlarr.common.off') }}</v-btn
-                >
-                <v-btn
-                  v-write
-                  :icon="msDelete"
-                  variant="text"
-                  color="error"
-                  size="small"
-                  :aria-label="t('prowlarr.common.delete')"
-                  :title="t('prowlarr.common.delete')"
-                  data-test="prowlarr-indexer-delete"
-                  @click="askDelete(indexer.id, indexer.name)"
-                />
+              <td class="text-end">
+                <v-menu location="bottom end">
+                  <template #activator="{ props: menu }">
+                    <v-btn
+                      v-write
+                      v-bind="menu"
+                      :icon="rowTests.has(indexer.id) ? testIcon(indexer.id) : msMoreVert"
+                      :color="testColor(indexer.id)"
+                      :loading="rowTests.get(indexer.id) === 'pending' || toggling === indexer.id"
+                      variant="text"
+                      size="small"
+                      :aria-label="t('prowlarr.index.more_actions', { name: indexer.name })"
+                      data-test="prowlarr-indexer-more"
+                    />
+                  </template>
+                  <v-list density="compact">
+                    <v-list-item
+                      :prepend-icon="msEdit"
+                      data-test="prowlarr-indexer-edit"
+                      @click="openEditor(indexer.id)"
+                      ><v-list-item-title>{{
+                        t('prowlarr.common.edit')
+                      }}</v-list-item-title></v-list-item
+                    >
+                    <v-list-item
+                      :prepend-icon="msScience"
+                      data-test="prowlarr-indexer-test"
+                      @click="testIndexer(indexer)"
+                      ><v-list-item-title>{{
+                        t('prowlarr.common.test')
+                      }}</v-list-item-title></v-list-item
+                    >
+                    <v-list-item
+                      :prepend-icon="indexer.enabled ? msBlock : msCheckCircle"
+                      data-test="prowlarr-indexer-toggle"
+                      @click="toggleIndexer(indexer)"
+                      ><v-list-item-title>{{
+                        t(indexer.enabled ? 'prowlarr.index.disable' : 'prowlarr.index.enable')
+                      }}</v-list-item-title></v-list-item
+                    >
+                    <v-list-item
+                      :prepend-icon="msDelete"
+                      base-color="error"
+                      data-test="prowlarr-indexer-delete"
+                      @click="askDelete(indexer.id, indexer.name)"
+                      ><v-list-item-title>{{
+                        t('prowlarr.common.delete')
+                      }}</v-list-item-title></v-list-item
+                    >
+                  </v-list>
+                </v-menu>
               </td>
             </tr>
             <tr v-if="indexers.length === 0">
-              <td colspan="13" class="text-center text-muted py-6" data-test="prowlarr-empty">
+              <td colspan="10" class="text-center text-muted py-6" data-test="prowlarr-empty">
                 {{ t('prowlarr.index.empty_indexers') }}
               </td>
             </tr>
           </tbody>
         </v-table>
-      </v-card>
+      </div>
 
       <!-- Indexeurs : cartes (mobile) -->
       <div v-else class="mb-4">
@@ -657,10 +671,7 @@ const testColor = (id: number) =>
               @update:model-value="toggleSelected(indexer.id)"
             />
             <div class="flex-grow-1 min-w-0 pt-1" @click="openInfo(indexer.id)">
-              <div
-                class="font-weight-medium text-service-text text-truncate"
-                data-test="prowlarr-indexer-name"
-              >
+              <div class="font-weight-medium text-truncate" data-test="prowlarr-indexer-name">
                 {{ indexer.name }}
               </div>
               <div class="d-flex flex-wrap align-center ga-1 mt-1">
@@ -745,37 +756,6 @@ const testColor = (id: number) =>
           </div>
         </v-card>
       </div>
-
-      <ProwlarrSearchCard :indexers="data.indexers" />
-
-      <!-- Applications connectées -->
-      <v-card variant="flat" border class="mb-4" data-test="prowlarr-apps">
-        <v-card-title class="text-title-medium">{{
-          t('prowlarr.index.apps_card_title')
-        }}</v-card-title>
-        <v-card-text>
-          <p v-if="data.applications.length === 0" class="text-center text-muted">
-            {{ t('prowlarr.index.apps_empty') }}
-          </p>
-          <div v-else class="prowlarr-indexers__apps">
-            <v-sheet
-              v-for="app in data.applications"
-              :key="app.id"
-              border
-              rounded
-              class="d-flex align-center pa-2 ga-2"
-            >
-              <div class="flex-grow-1 min-w-0">
-                <div class="text-body-medium font-weight-medium text-truncate">{{ app.name }}</div>
-                <div class="text-body-small text-muted">{{ app.implementationName ?? '' }}</div>
-              </div>
-              <v-chip size="x-small" color="success" variant="tonal">{{
-                t('prowlarr.index.apps_connected')
-              }}</v-chip>
-            </v-sheet>
-          </div>
-        </v-card-text>
-      </v-card>
     </template>
 
     <!-- Barre de sélection -->
@@ -852,16 +832,90 @@ const testColor = (id: number) =>
 </template>
 
 <style scoped>
-.prowlarr-indexers__tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 12px;
-}
 .prowlarr-indexers__feedback {
   white-space: pre-line;
 }
+.health-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(var(--v-theme-warning), 0.35);
+  border-radius: 14px;
+  background: rgb(var(--v-theme-warning-soft));
+}
+.health-banner + .health-banner {
+  margin-top: 8px;
+}
+.health-banner--error {
+  border-color: rgba(var(--v-theme-error), 0.35);
+  background: rgb(var(--v-theme-error-soft));
+}
+.health-banner__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-warning), 0.16);
+  color: rgb(var(--v-theme-warning));
+}
+.health-banner--error .health-banner__icon {
+  background: rgba(var(--v-theme-error), 0.16);
+  color: rgb(var(--v-theme-error));
+}
+.health-banner__text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.health-banner__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.health-banner__source {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.health-banner__actions {
+  display: flex;
+  gap: 8px;
+}
+.idx-table {
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 16px;
+  background: rgb(var(--v-theme-surface));
+}
+.idx-table :deep(th) {
+  color: rgb(var(--v-theme-muted)) !important;
+  font-size: 0.75rem;
+  font-weight: 500 !important;
+}
+.idx-row--off {
+  opacity: 0.7;
+}
+.idx-name {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.idx-name:hover {
+  text-decoration: underline;
+}
+.idx-sub {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.idx-caps {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(var(--v-theme-surface-alt));
+  font-size: 0.75rem;
+}
 .prowlarr-indexers__row--off {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 .prowlarr-indexers__health::before {
   content: '';
@@ -880,12 +934,7 @@ const testColor = (id: number) =>
   color: rgb(var(--v-theme-error));
 }
 .prowlarr-indexers__health--disabled {
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-}
-.prowlarr-indexers__apps {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px;
+  color: rgb(var(--v-theme-muted));
 }
 .prowlarr-indexers__bulk {
   position: sticky;

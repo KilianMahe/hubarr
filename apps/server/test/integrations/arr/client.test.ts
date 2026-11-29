@@ -199,24 +199,22 @@ describe("file d'attente et liste de blocage", () => {
     });
   });
 
-  it('grab unitaire et groupé', async () => {
+  it('grab unitaire', async () => {
     const { client, fake } = arr();
     fake.on('POST', '/api/v3/queue/grab/9', {});
-    fake.on('POST', '/api/v3/queue/grab/bulk', {});
     await client.grabQueueItem(9);
-    await client.bulkGrabQueue([9, 10]);
-    expect(fake.last().body).toEqual({ ids: [9, 10] });
+    expect(fake.last().path).toBe('/api/v3/queue/grab/9');
   });
 
   it('message de validation de l’instance remonté dans l’erreur', async () => {
     const { client, fake } = arr();
     fake.on(
-      'POST',
-      '/api/v3/queue/grab/bulk',
+      'DELETE',
+      '/api/v3/queue/bulk',
       [{ propertyName: 'Ids', errorMessage: 'must not be empty' }],
       400,
     );
-    const error = (await client.bulkGrabQueue([]).catch((e: unknown) => e)) as UpstreamError;
+    const error = (await client.bulkDeleteQueue([], {}).catch((e: unknown) => e)) as UpstreamError;
     expect(error.kind).toBe('http');
     expect(error.message).toBe('Ids: must not be empty');
   });

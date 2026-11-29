@@ -74,6 +74,7 @@ for (const [name, path, ready] of [
   // Écrans ajoutés ou retouchés en P5d.
   ['utilisateurs Tracearr', '/tracearr/utilisateurs', 'tracearr-users'],
   ['statistiques Tracearr', '/tracearr/statistiques', 'tracearr-quality'],
+  ['comparaison Tracearr', '/tracearr/comparaison', 'tracearr-compare-row'],
   ['paramètres d’un service', '/medias/films/radarr/tags', 'service-settings-nav'],
   ['Transmission', '/transmission', 'torrents-transmission'],
   ['SABnzbd', '/usenet/sabnzbd', 'usenet-row'],
@@ -106,7 +107,7 @@ test('noms accessibles : gestion d’un import bloqué (tableau de bord)', async
   await page.goto('/tableau-de-bord');
   const blocked = page.locator('[data-test="dashboard-queue-row"][data-manageable="true"]');
   await expect(blocked).toHaveCount(1, { timeout: 15_000 });
-  await blocked.click();
+  await blocked.getByTestId('queue-row-manage').click();
   await expect(page.getByTestId('manual-file')).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(await unnamedControls(page)).toEqual([]);

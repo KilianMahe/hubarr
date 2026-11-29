@@ -92,7 +92,7 @@ function open(item: UpcomingItem): void {
         </button>
         <v-btn
           v-if="day.items.length > MAX_SHOWN"
-          :to="{ name: 'calendar', query: { view: 'day', date: day.day } }"
+          :to="{ name: 'calendar', query: { date: day.day } }"
           variant="text"
           size="x-small"
           >{{ t('dashboard.upcoming.more', { count: day.items.length - MAX_SHOWN }) }}</v-btn

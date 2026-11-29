@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Recherche globale (`#global-search-wrap` de `base.html.twig`, routes n° 232
-// et 233) : champ dans la barre du haut sur grand écran, plein écran sur
-// mobile ; Ctrl+K pour y aller. Saisie différée de 300 ms (2 caractères),
+// et 233) : bouton « Rechercher… » de la barre latérale (`sidebar`, DESIGN.md
+// §3) ou loupe de la barre du haut mobile ; fenêtre en haut de l'écran sur
+// grand écran, plein écran sur mobile ; Ctrl+K l'ouvre (barre latérale). Saisie différée de 300 ms (2 caractères),
 // bibliothèques locales puis recherche en ligne Radarr/Sonarr ; filtres
 // Tous / Films / Séries ; recherches récentes (navigateur) ; navigation au
 // clavier. Un résultat ouvre l'aperçu rapide (bibliothèque ou TMDB), ou
@@ -26,12 +27,12 @@ import {
 
 type Hit = (LocalSearchHit & { kind: 'local' }) | (OnlineSearchHit & { kind: 'online' });
 
+const props = defineProps<{ sidebar?: boolean }>();
 const { t } = useI18n();
 const { mdAndUp } = useDisplay();
 const session = useSessionStore();
 
 const term = ref<string | null>('');
-const menu = ref(false);
 const mobileOpen = ref(false);
 const filter = ref<'all' | 'film' | 'serie'>('all');
 const local = ref<LocalSearchHit[]>([]);
@@ -40,19 +41,6 @@ const loading = ref(false);
 const onlineLoading = ref(false);
 const recent = ref<string[]>(loadRecentSearches());
 const selected = ref(-1);
-const field = ref<{ focus: () => void; $el?: Element } | null>(null);
-/**
- * Ancre explicite du menu des résultats (P5c.3, V3) : ouvert par le focus et
- * non par un clic, le menu ne connaissait pas son activateur et s'affichait en
- * haut à gauche de la fenêtre. Il en reprend aussi la largeur.
- */
-const anchorEl = computed(() => field.value?.$el);
-const fieldWidth = ref(520);
-watch(menu, (open) => {
-  const width = anchorEl.value?.getBoundingClientRect().width ?? 0;
-  if (open && width > 0) fieldWidth.value = width;
-});
-
 /** Slug transmis à l'API (instance Radarr par défaut, sinon Sonarr). */
 const slug = computed(
   () =>
@@ -87,7 +75,6 @@ watch(term, () => {
     onlineLoading.value = false;
     return;
   }
-  menu.value = true;
   timer = setTimeout(() => void run(query.value), SEARCH_DEBOUNCE_MS);
 });
 
@@ -122,7 +109,6 @@ function forget(q: string): void {
 }
 
 function choose(hit: Hit): void {
-  menu.value = false;
   mobileOpen.value = false;
   if (hit.kind === 'local') {
     openQuickLook({
@@ -157,20 +143,21 @@ function onKeydown(event: KeyboardEvent): void {
     const hit = hits.value[selected.value];
     if (hit) choose(hit);
   } else if (event.key === 'Escape') {
-    menu.value = false;
+    mobileOpen.value = false;
   }
 }
 function onGlobalKey(event: KeyboardEvent): void {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && available.value) {
     event.preventDefault();
-    if (mdAndUp.value) {
-      field.value?.focus();
-      menu.value = true;
-    } else mobileOpen.value = true;
+    mobileOpen.value = true;
   }
 }
+function openSearch(): void {
+  mobileOpen.value = true;
+}
+// Un seul raccourci : celui de la barre latérale (la loupe mobile n'en a pas).
 onMounted(() => {
-  window.addEventListener('keydown', onGlobalKey);
+  if (props.sidebar) window.addEventListener('keydown', onGlobalKey);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKey);
@@ -182,44 +169,58 @@ const indexOf = (hit: Hit) => hits.value.indexOf(hit);
 
 <template>
   <div v-if="available" class="d-flex align-center">
-    <template v-if="mdAndUp">
-      <!-- Résultats ancrés sous le champ, alignés sur son bord gauche (V3) -->
-      <v-menu
-        v-model="menu"
-        :close-on-content-click="false"
-        :target="anchorEl"
-        location="bottom start"
-        origin="top start"
-        :offset="6"
-        max-height="70vh"
-        :open-on-click="false"
-      >
-        <template #activator="{ props }">
+    <!-- Barre latérale : bouton « Rechercher… Ctrl+K » (DESIGN.md §3) -->
+    <button
+      v-if="sidebar"
+      type="button"
+      class="sidebar-search"
+      :aria-label="t('topbar.search.label')"
+      data-test="global-search-open"
+      @click="openSearch"
+    >
+      <v-icon :icon="msSearch" size="18" />
+      <span class="sidebar-search__label">{{ t('sidebar.search') }}</span>
+      <kbd class="sidebar-search__kbd mono">{{ t('topbar.search.shortcut_hint') }}</kbd>
+    </button>
+    <v-btn
+      v-else
+      :icon="msSearch"
+      :aria-label="t('topbar.search.label')"
+      data-test="global-search-open"
+      @click="openSearch"
+    />
+    <!-- Grand écran : fenêtre en haut de l'écran, résultats groupés -->
+    <v-dialog
+      v-if="mdAndUp"
+      v-model="mobileOpen"
+      max-width="640"
+      scrollable
+      content-class="global-search-dialog"
+    >
+      <v-card>
+        <div class="d-flex align-center pa-3 ga-1">
           <v-text-field
-            v-bind="props"
-            ref="field"
             v-model="term"
-            :placeholder="`${t('topbar.search.placeholder')} (${t('topbar.search.shortcut_hint')})`"
+            autofocus
+            :placeholder="t('topbar.search.placeholder')"
             :aria-label="t('topbar.search.label')"
             :prepend-inner-icon="msSearch"
             :loading="loading"
-            variant="solo-filled"
-            flat
-            density="compact"
             hide-details
             clearable
-            rounded="pill"
-            class="global-search"
             data-test="global-search"
-            @focus="menu = true"
             @keydown="onKeydown"
           />
-        </template>
-        <v-card
-          :width="Math.max(fieldWidth, 360)"
-          max-width="calc(100vw - 32px)"
-          data-test="global-search-results"
-        >
+          <v-btn
+            :icon="msClose"
+            variant="text"
+            :aria-label="t('common.action.close')"
+            data-test="dialog-close"
+            @click="mobileOpen = false"
+          />
+        </div>
+        <v-divider />
+        <v-card-text class="pa-0" data-test="global-search-results">
           <template v-if="query.length < 2">
             <v-list v-if="recent.length" density="compact">
               <v-list-subheader>{{ t('topbar.search.recent') }}</v-list-subheader>
@@ -326,16 +327,10 @@ const indexOf = (hit: Hit) => hits.value.indexOf(hit);
               />
             </v-list>
           </template>
-        </v-card>
-      </v-menu>
-    </template>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
     <template v-else>
-      <v-btn
-        :icon="msSearch"
-        :aria-label="t('topbar.search.label')"
-        data-test="global-search-open"
-        @click="mobileOpen = true"
-      />
       <v-dialog v-model="mobileOpen" fullscreen transition="dialog-bottom-transition">
         <v-card>
           <div class="d-flex align-center pa-2 ga-1">
@@ -410,7 +405,41 @@ const indexOf = (hit: Hit) => hits.value.indexOf(hit);
 </template>
 
 <style scoped>
-.global-search {
-  width: min(520px, 40vw);
+.sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgb(var(--v-theme-control));
+  border-radius: 9px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-muted));
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.sidebar-search:hover {
+  color: rgb(var(--v-theme-on-surface));
+}
+.sidebar-search:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+.sidebar-search__label {
+  flex: 1 1 auto;
+  text-align: left;
+}
+.sidebar-search__kbd {
+  padding: 1px 6px;
+  border: 1px solid rgb(var(--v-theme-control));
+  border-radius: 5px;
+  font-size: 0.6875rem;
+}
+/* Fenêtre de recherche ancrée en haut de l'écran plutôt qu'au centre. */
+:global(.global-search-dialog) {
+  align-self: flex-start;
+  margin-top: 10vh;
 }
 </style>

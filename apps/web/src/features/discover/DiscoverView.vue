@@ -3,7 +3,7 @@
 // Page Découverte (`decouverte/index.html.twig`, routes n° 550 à 558).
 //
 // - Recherche (`/decouverte/recherche`) : requête différée de 300 ms, type,
-//   genre, note minimale, tri, « masquer ce que j'ai » ; meilleur résultat,
+//   genre, note minimale, tri ; meilleur résultat,
 //   personne la plus connue, personnes, grille, « vouliez-vous dire » et
 //   correction automatique (lien « chercher plutôt » pour la requête exacte) ;
 //   sans requête mais avec des filtres : exploration paginée (« Charger plus »).
@@ -15,12 +15,25 @@
 //   séries), « Par année » (sélecteur d'année, films ou séries). Seules les
 //   requêtes de l'onglet affiché partent ; sans onglet dans l'URL, « Pour
 //   vous », ou « Tendances » s'il n'a rien à montrer.
+// - « Masquer ce que j'ai » : ne change pas de vue ; retire des rangées de
+//   l'accueil comme des résultats de recherche les titres déjà en bibliothèque.
 // - Fiche par `?detail=movie/603`, filmographie d'une personne.
+// Refonte « Salle de contrôle » (DESIGN.md §4 Découvrir) : bloc « À la une »
+// compact (n° 1 des tendances, ajout scindé par instance), sous-onglets en
+// puces, affiches avec leur état en bibliothèque.
 import type { SearchPerson, SmartSearch, TmdbCard } from '@hubarr/shared';
-import { msExplore, msSearch } from '../../components/symbols';
+import { msExplore, msFilterList, msSearch } from '../../components/symbols';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
+import { VBottomSheet } from 'vuetify/components';
+import DialogTitle from '../../components/DialogTitle.vue';
+import FilterChips from '../../components/ds/FilterChips.vue';
+import DiscoverFilters from './DiscoverFilters.vue';
+import DiscoverHeader from './DiscoverHeader.vue';
+import DiscoverSpotlight from './DiscoverSpotlight.vue';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import { useRoute, useRouter } from 'vue-router';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
@@ -46,6 +59,10 @@ const detail = useRouteDetail();
 const openCard = (card: TmdbCard) => {
   detail.value = { type: card.type, id: card.id };
 };
+const hideOwned = ref(false);
+/** Cartes affichées : sans celles déjà en bibliothèque si on les masque. */
+const shown = (cards: readonly TmdbCard[]): TmdbCard[] =>
+  hideOwned.value ? cards.filter((card) => !card.inLibrary) : [...cards];
 
 // ── Sous-onglets ────────────────────────────────────────────────────────────
 const route = useRoute();
@@ -93,7 +110,9 @@ const recs = useQuery({
   enabled: forYouEnabled,
 });
 const recsTab = ref<'results' | 'movies' | 'tv'>('results');
-const recsCards = computed(() => recs.data.value?.[recsTab.value] ?? []);
+const recsCards = computed(() => shown(recs.data.value?.[recsTab.value] ?? []));
+const watchedCards = computed(() => shown(watched.data.value?.results ?? []));
+const recentCards = computed(() => shown(recent.value));
 // Lot 8 : lectures récentes (Tracearr), dossiers racine, populaires par année.
 const watched = useQuery({
   queryKey: ['discover', 'watched'],
@@ -120,18 +139,32 @@ const byYear = useQuery({
   placeholderData: keepPreviousData,
   enabled: computed(() => tab.value === 'par-annee'),
 });
-const byYearCards = computed(() => byYear.data.value?.[yearTab.value] ?? []);
+const byYearCards = computed(() => shown(byYear.data.value?.[yearTab.value] ?? []));
+// Rangée de l'accueil, son titre et sa section TMDB (« Tout voir »).
 const TRENDING_SECTIONS = [
-  ['trending', 'decouverte.section.trending'],
-  ['popMovies', 'decouverte.section.popular_movies'],
-  ['popTv', 'decouverte.section.popular_tv'],
-  ['upcoming', 'decouverte.section.upcoming'],
-  ['onAir', 'decouverte.section.on_air'],
+  ['trending', 'decouverte.section.trending', 'trending'],
+  ['popMovies', 'decouverte.section.popular_movies', 'popular-movies'],
+  ['popTv', 'decouverte.section.popular_tv', 'popular-tv'],
+  ['upcoming', 'decouverte.section.upcoming', 'upcoming'],
+  ['onAir', 'decouverte.section.on_air', 'on-air'],
 ] as const;
 const TOP_SECTIONS = [
-  ['topMovies', 'decouverte.section.top_movies'],
-  ['topTv', 'decouverte.section.top_tv'],
+  ['topMovies', 'decouverte.section.top_movies', 'top-movies'],
+  ['topTv', 'decouverte.section.top_tv', 'top-tv'],
 ] as const;
+/** « À la une » : n° 1 des films tendance, à défaut des séries. */
+const spotlight = computed(
+  () =>
+    [home.data.value?.heroMovie ?? null, home.data.value?.heroTv ?? null].find(
+      (hero): hero is TmdbCard => hero !== null && shown([hero]).length > 0,
+    ) ?? null,
+);
+const { smAndDown } = useDisplay();
+/** Largeur des affiches des rangées : trois par écran sur mobile. */
+const cardWidth = computed(() => (smAndDown.value ? 112 : 150));
+const tabOptions = computed(() =>
+  DISCOVER_TABS.map((value) => ({ value, label: t(TAB_LABELS[value]) })),
+);
 const sections = computed(() => (tab.value === 'mieux-notes' ? TOP_SECTIONS : TRENDING_SECTIONS));
 
 // ── Consultés récemment ─────────────────────────────────────────────────────
@@ -176,7 +209,6 @@ interface SearchState {
   genre: number;
   vote: number;
   sort: NonNullable<SmartSearchParams['sort']>;
-  hideOwned: boolean;
   exact: boolean;
 }
 const search = reactive<SearchState>({
@@ -185,12 +217,18 @@ const search = reactive<SearchState>({
   genre: 0,
   vote: 0,
   sort: 'relevance',
-  hideOwned: false,
   exact: false,
 });
-const filtersActive = computed(
-  () => search.type !== 'all' || search.genre > 0 || search.vote > 0 || search.hideOwned,
+const filtersOpen = ref(false);
+/** Filtres actifs (badge du bouton mobile). */
+const filterCount = computed(
+  () =>
+    Number(search.type !== 'all') +
+    Number(search.genre > 0) +
+    Number(search.vote > 0) +
+    Number(hideOwned.value),
 );
+const filtersActive = computed(() => search.type !== 'all' || search.genre > 0 || search.vote > 0);
 const active = computed(() => (search.q ?? '').trim().length >= 2 || filtersActive.value);
 const result = ref<SmartSearch | null>(null);
 const page = ref(1);
@@ -220,7 +258,7 @@ async function run(append = false): Promise<void> {
         sort: search.sort,
         genre: search.genre || undefined,
         vote_min: search.vote || undefined,
-        hide_owned: search.hideOwned,
+        hide_owned: hideOwned.value,
         exact: search.exact,
         page: page.value,
       },
@@ -241,7 +279,7 @@ function schedule(): void {
   timer = setTimeout(() => void run(), 300);
 }
 watch(
-  () => [search.type, search.genre, search.vote, search.sort, search.hideOwned],
+  () => [search.type, search.genre, search.vote, search.sort, hideOwned.value],
   () => void run(),
 );
 function reset(): void {
@@ -251,7 +289,6 @@ function reset(): void {
     genre: 0,
     vote: 0,
     sort: 'relevance',
-    hideOwned: false,
     exact: false,
   });
   result.value = null;
@@ -337,72 +374,83 @@ const initials = (name: string) =>
 
 <template>
   <v-container fluid class="py-4" data-test="discover-view">
+    <DiscoverHeader :title="t('sidebar.nav.discover')" :subtitle="t('decouverte.via_tmdb')" />
     <ServiceDownBanner service="tmdb" />
 
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
+    <div class="discover-toolbar">
       <v-filter-field
         ref="input"
         v-model="search.q"
         :placeholder="t('decouverte.srch.placeholder')"
+        :aria-label="t('decouverte.srch.placeholder')"
         :prepend-inner-icon="msSearch"
-        :hint="t('decouverte.srch.shortcut')"
-        variant="solo-filled"
-        flat
+        density="compact"
+        variant="outlined"
         clearable
         hide-details
-        density="comfortable"
-        class="flex-grow-1"
-        style="min-width: 240px"
+        class="discover-toolbar__search"
         data-test="discover-search"
         @update:model-value="schedule"
         @keydown.enter="run()"
       />
-    </div>
-    <div class="d-flex flex-wrap align-center ga-2 mb-4">
-      <v-btn-toggle v-model="search.type" mandatory density="compact" variant="outlined" divided>
-        <v-btn value="all">{{ t('decouverte.filters.all') }}</v-btn>
-        <v-btn value="movie">{{ t('decouverte.filters.movies') }}</v-btn>
-        <v-btn value="tv">{{ t('decouverte.filters.series') }}</v-btn>
-        <v-btn value="anime" data-test="discover-type-anime">{{
-          t('decouverte.filters.anime')
-        }}</v-btn>
-      </v-btn-toggle>
-      <v-filter-select
-        v-model="search.genre"
-        :items="genreItems"
-        density="compact"
-        hide-details
-        variant="outlined"
-        style="max-width: 200px"
-        :label="t('decouverte.filters.genre')"
-      />
-      <v-filter-select
-        v-model="search.vote"
-        :items="voteItems"
-        density="compact"
-        hide-details
-        variant="outlined"
-        style="max-width: 160px"
-        :label="t('decouverte.srch.rating')"
-      />
-      <v-filter-select
-        v-model="search.sort"
-        :items="sortItems"
-        density="compact"
-        hide-details
-        variant="outlined"
-        style="max-width: 200px"
-        :label="t('decouverte.filters.sort')"
-      />
-      <v-switch
-        v-model="search.hideOwned"
-        :label="t('decouverte.srch.hide_owned')"
-        density="compact"
-        hide-details
+      <!-- Mobile : filtres en feuille du bas (§4 bis). -->
+      <v-badge
+        v-if="smAndDown"
+        :content="filterCount"
+        :model-value="filterCount > 0"
         color="primary"
+      >
+        <v-btn
+          :icon="msFilterList"
+          variant="outlined"
+          :aria-label="t('decouverte.filters.drawer_title')"
+          :title="t('decouverte.filters.drawer_title')"
+          data-test="discover-filters-open"
+          @click="filtersOpen = true"
+        />
+      </v-badge>
+      <v-btn v-if="active && smAndDown" variant="text" @click="reset">{{
+        t('decouverte.filters.reset')
+      }}</v-btn>
+    </div>
+    <div v-if="!smAndDown" class="d-flex flex-wrap align-center ga-2 mb-4">
+      <DiscoverFilters
+        v-model:type="search.type"
+        v-model:genre="search.genre"
+        v-model:vote="search.vote"
+        v-model:sort="search.sort"
+        v-model:hide-owned="hideOwned"
+        :genre-items="genreItems"
+        :vote-items="voteItems"
+        :sort-items="sortItems"
       />
       <v-btn v-if="active" variant="text" @click="reset">{{ t('decouverte.filters.reset') }}</v-btn>
     </div>
+    <VBottomSheet v-else v-model="filtersOpen">
+      <v-card>
+        <DialogTitle :title="t('decouverte.filters.drawer_title')" @close="filtersOpen = false" />
+        <v-card-text>
+          <DiscoverFilters
+            v-model:type="search.type"
+            v-model:genre="search.genre"
+            v-model:vote="search.vote"
+            v-model:sort="search.sort"
+            v-model:hide-owned="hideOwned"
+            :genre-items="genreItems"
+            :vote-items="voteItems"
+            :sort-items="sortItems"
+            stacked
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-btn variant="text" @click="reset">{{ t('decouverte.filters.reset') }}</v-btn>
+          <v-spacer />
+          <v-btn color="primary" variant="flat" @click="filtersOpen = false">{{
+            t('decouverte.filters.apply')
+          }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </VBottomSheet>
 
     <!-- Résultats de la recherche -->
     <template v-if="active">
@@ -516,7 +564,7 @@ const initials = (name: string) =>
           :icon="msSearch"
           :title="
             t(
-              filtersActive
+              filtersActive || hideOwned
                 ? 'decouverte.search.no_filter_results'
                 : 'decouverte.search.no_results',
             )
@@ -532,23 +580,15 @@ const initials = (name: string) =>
 
     <!-- Accueil, en sous-onglets -->
     <template v-else>
-      <v-chip-group
+      <FilterChips
         :model-value="tab"
-        mandatory
-        selected-class="text-primary"
-        class="mb-2"
+        :options="tabOptions"
+        test-prefix="discover-tab"
+        :label="t('sidebar.nav.discover')"
+        class="mb-4"
         data-test="discover-tabs"
         @update:model-value="selectTab"
-      >
-        <v-chip
-          v-for="value in DISCOVER_TABS"
-          :key="value"
-          :value="value"
-          filter
-          :data-test="`discover-tab-${value}`"
-          >{{ t(TAB_LABELS[value]) }}</v-chip
-        >
-      </v-chip-group>
+      />
 
       <v-alert
         v-if="homeEnabled && home.data.value?.error"
@@ -557,39 +597,11 @@ const initials = (name: string) =>
         class="mb-4"
         >{{ t('decouverte.search.search_error') }}</v-alert
       >
-      <v-row
-        v-if="
-          tab === 'tendances' &&
-          home.data.value &&
-          (home.data.value.heroMovie || home.data.value.heroTv)
-        "
-        class="mb-2"
-      >
-        <v-col
-          v-for="(hero, i) in [home.data.value.heroMovie, home.data.value.heroTv]"
-          :key="i"
-          cols="12"
-          md="6"
-        >
-          <v-card v-if="hero" rounded="xl" @click="openCard(hero)">
-            <v-img
-              :src="hero.backdrop ?? ''"
-              height="200"
-              cover
-              gradient="to bottom, rgba(0,0,0,0), rgba(0,0,0,.85)"
-              class="align-end"
-            >
-              <div class="pa-4 text-white">
-                <div class="text-label-medium">
-                  {{ t(i === 0 ? 'decouverte.hero.movie' : 'decouverte.hero.tv') }}
-                </div>
-                <div class="text-headline-small">{{ hero.title }}</div>
-                <div class="text-body-small hero-overview">{{ hero.overview }}</div>
-              </div>
-            </v-img>
-          </v-card>
-        </v-col>
-      </v-row>
+      <DiscoverSpotlight
+        v-if="tab === 'tendances' && spotlight"
+        :card="spotlight"
+        @open="openCard"
+      />
 
       <template v-if="tab === 'pour-vous'">
         <MediaRow
@@ -602,65 +614,62 @@ const initials = (name: string) =>
             v-for="card in recsCards"
             :key="`${card.type}-${card.id}`"
             :card="card"
-            width="150"
+            :width="cardWidth"
             @open="openCard"
           />
         </MediaRow>
-        <v-btn-toggle
+        <SegmentedControl
           v-if="recs.data.value?.seeds"
           v-model="recsTab"
-          mandatory
-          density="compact"
-          variant="text"
+          :options="[
+            { value: 'results', label: t('decouverte.filters.all') },
+            { value: 'movies', label: t('decouverte.filters.movies') },
+            { value: 'tv', label: t('decouverte.filters.series') },
+          ]"
           class="mt-n4 mb-4"
-        >
-          <v-btn value="results" size="small">{{ t('decouverte.filters.all') }}</v-btn>
-          <v-btn value="movies" size="small">{{ t('decouverte.filters.movies') }}</v-btn>
-          <v-btn value="tv" size="small">{{ t('decouverte.filters.series') }}</v-btn>
-        </v-btn-toggle>
+        />
 
         <MediaRow
-          v-if="
-            (watched.isFetching.value && !watched.data.value) ||
-            (watched.data.value?.results.length ?? 0) > 0
-          "
+          v-if="(watched.isFetching.value && !watched.data.value) || watchedCards.length > 0"
           :title="t('decouverte.section.watched.title')"
           :subtitle="t('decouverte.section.watched.subtitle')"
           :loading="watched.isFetching.value && !watched.data.value"
           data-test="discover-watched"
         >
           <MediaCard
-            v-for="card in watched.data.value?.results ?? []"
+            v-for="card in watchedCards"
             :key="`${card.type}-${card.id}`"
             :card="card"
-            width="150"
+            :width="cardWidth"
             @open="openCard"
           />
         </MediaRow>
 
         <MediaRow
-          v-for="folder in folders.data.value?.folders ?? []"
+          v-for="folder in (folders.data.value?.folders ?? []).filter(
+            (f) => shown(f.results).length > 0,
+          )"
           :key="folder.key"
           :title="t('decouverte.section.folder.title', { folder: folder.label })"
           :subtitle="t('decouverte.section.folder.subtitle', { instance: folder.instance })"
           data-test="discover-folder"
         >
           <MediaCard
-            v-for="card in folder.results"
+            v-for="card in shown(folder.results)"
             :key="`${card.type}-${card.id}`"
             :card="card"
-            width="150"
+            :width="cardWidth"
             @open="openCard"
           />
         </MediaRow>
 
-        <section v-if="recent.length" class="mb-2">
+        <section v-if="recentCards.length" class="mb-2">
           <MediaRow :title="t('decouverte.recent.title')">
             <MediaCard
-              v-for="card in recent"
+              v-for="card in recentCards"
               :key="`${card.type}-${card.id}`"
               :card="card"
-              width="150"
+              :width="cardWidth"
               @open="openCard"
             />
           </MediaRow>
@@ -688,14 +697,17 @@ const initials = (name: string) =>
         data-test="discover-by-year"
       >
         <template #actions>
-          <v-btn-toggle v-model="yearTab" mandatory density="compact" variant="text">
-            <v-btn value="movies" size="small" data-test="by-year-movies">{{
-              t('decouverte.filters.movies')
-            }}</v-btn>
-            <v-btn value="tv" size="small" data-test="by-year-tv">{{
-              t('decouverte.filters.series')
-            }}</v-btn>
-          </v-btn-toggle>
+          <SegmentedControl
+            v-model="yearTab"
+            :options="[
+              {
+                value: 'movies',
+                label: t('decouverte.filters.movies'),
+                dataTest: 'by-year-movies',
+              },
+              { value: 'tv', label: t('decouverte.filters.series'), dataTest: 'by-year-tv' },
+            ]"
+          />
           <v-filter-select
             v-model="year"
             :items="YEARS"
@@ -711,23 +723,26 @@ const initials = (name: string) =>
           v-for="card in byYearCards"
           :key="`${card.type}-${card.id}`"
           :card="card"
-          width="150"
+          :width="cardWidth"
           @open="openCard"
         />
       </MediaRow>
 
       <MediaRow
-        v-for="[key, title] in homeEnabled ? sections : []"
-        v-show="home.isFetching.value || (home.data.value?.[key].length ?? 0) > 0"
+        v-for="[key, title, section] in homeEnabled ? sections : []"
+        v-show="home.isFetching.value || shown(home.data.value?.[key] ?? []).length > 0"
         :key="key"
         :title="t(title)"
+        :to="{ name: 'tmdb-section', params: { section } }"
+        :link-label="t('decouverte.section.see_all')"
+        :data-test="`discover-row-${section}`"
         :loading="home.isFetching.value && !home.data.value"
       >
         <MediaCard
-          v-for="card in home.data.value?.[key] ?? []"
+          v-for="card in shown(home.data.value?.[key] ?? [])"
           :key="`${card.type}-${card.id}`"
           :card="card"
-          width="150"
+          :width="cardWidth"
           @open="openCard"
         />
       </MediaRow>
@@ -739,13 +754,27 @@ const initials = (name: string) =>
 </template>
 
 <style scoped>
+.discover-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.discover-toolbar__search {
+  flex: 1 1 auto;
+  max-width: 560px;
+}
+@media (max-width: 959px) {
+  .discover-toolbar__search {
+    max-width: none;
+  }
+}
 .media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 12px;
 }
-.best-overview,
-.hero-overview {
+.best-overview {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   line-clamp: 3;

@@ -8,6 +8,8 @@ import { msDelete, msEditNote, msMovie, msStarFill, msTv } from '../../component
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import DiscoverHeader from './DiscoverHeader.vue';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
@@ -117,13 +119,17 @@ const remove = useMutation({
 
 <template>
   <v-container fluid class="py-4" data-test="watchlist-view">
+    <DiscoverHeader :title="t('decouverte.watchlist.title')" />
     <ServiceDownBanner service="tmdb" />
     <div class="d-flex flex-wrap align-center ga-2 mb-4">
-      <v-btn-toggle v-model="typeFilter" mandatory density="compact" variant="outlined" divided>
-        <v-btn value="all">{{ t('decouverte.watchlist.filter_all') }}</v-btn>
-        <v-btn value="movie">{{ t('decouverte.watchlist.filter_movies') }}</v-btn>
-        <v-btn value="tv">{{ t('decouverte.watchlist.filter_tv') }}</v-btn>
-      </v-btn-toggle>
+      <SegmentedControl
+        v-model="typeFilter"
+        :options="[
+          { value: 'all', label: t('decouverte.watchlist.filter_all') },
+          { value: 'movie', label: t('decouverte.watchlist.filter_movies') },
+          { value: 'tv', label: t('decouverte.watchlist.filter_tv') },
+        ]"
+      />
       <v-filter-field
         v-model="term"
         :placeholder="t('decouverte.watchlist.search_placeholder')"

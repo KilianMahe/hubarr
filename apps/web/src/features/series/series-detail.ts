@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Logique pure de la fiche série (`#modal-serie`, P3a.2) : saisons et
-// épisodes, étiquettes des releases, évènements de l'historique, infobulle des
-// informations média, lignes du gestionnaire de fichiers et leurs changements.
+// épisodes, étiquettes des releases, évènements de l'historique, informations
+// d'un épisode (modale), lignes du gestionnaire de fichiers et leurs changements.
 
 import type {
   Episode,
@@ -134,41 +134,81 @@ export function monitorRange(
 /** État d'un bouton de recherche de la fiche (épisode ou saison). */
 export type SearchState = 'running' | 'done';
 
-// ── Infos média ─────────────────────────────────────────────────────────────
+// ── Informations d'un épisode ───────────────────────────────────────────────
 
-/** Lignes de l'infobulle d'un épisode téléchargé (`d_ei_*` d'origine). */
-export function mediaInfoLines(t: Translate, file: EpisodeFile, size: string): string[] {
-  const lines: string[] = [];
+export type EpisodeInfoKey =
+  | 'path'
+  | 'quality'
+  | 'video'
+  | 'audio'
+  | 'audio_languages'
+  | 'languages'
+  | 'subtitles'
+  | 'runtime'
+  | 'size'
+  | 'group'
+  | 'formats'
+  | 'added';
+
+export interface EpisodeInfoRow {
+  key: EpisodeInfoKey;
+  /** Texte simple ; `chips` pour les listes (langues, formats). */
+  text?: string;
+  chips?: string[];
+  /** Score des formats personnalisés (`+120`, `-50`). */
+  score?: number;
+  bytes?: number;
+}
+
+const joined = (parts: readonly (string | null | undefined | false)[]) =>
+  parts.filter(Boolean).join(' · ');
+
+/** Lignes de la modale d'un épisode téléchargé (seulement les champs connus). */
+export function episodeInfoRows(file: EpisodeFile): EpisodeInfoRow[] {
   const media = file.mediaInfo;
-  if (file.quality) lines.push(t('media.series.detail.episode_info_path') + file.quality.name);
-  if (media?.videoCodec) {
-    lines.push(
-      t('media.series.detail.episode_info_video') +
-        [
-          media.videoCodec,
-          media.videoBitDepth ? `${media.videoBitDepth}bit` : null,
-          media.videoDynamicRange,
-        ]
-          .filter(Boolean)
-          .join(' '),
-    );
+  const rows: EpisodeInfoRow[] = [];
+  const path = file.path ?? file.relativePath;
+  if (path) rows.push({ key: 'path', text: path });
+  if (file.quality) {
+    const version = file.qualityVersion > 1 ? ` v${file.qualityVersion}` : '';
+    rows.push({ key: 'quality', chips: [file.quality.name + version] });
   }
-  if (media?.resolution)
-    lines.push(t('media.series.detail.episode_info_resolution') + media.resolution);
+  if (media?.videoCodec || media?.resolution) {
+    rows.push({
+      key: 'video',
+      text: joined([
+        media.videoCodec,
+        media.resolution,
+        media.videoFps ? `${media.videoFps.toFixed(0)}fps` : null,
+        media.videoBitDepth ? `${media.videoBitDepth}bit` : null,
+        media.videoDynamicRange,
+        media.scanType,
+      ]),
+    });
+  }
   if (media?.audioCodec) {
-    lines.push(
-      t('media.series.detail.episode_info_audio') +
-        media.audioCodec +
-        (media.audioChannels ? ` ${media.audioChannels}ch` : ''),
-    );
+    rows.push({
+      key: 'audio',
+      text: joined([media.audioCodec, media.audioChannels ? `${media.audioChannels}ch` : null]),
+    });
   }
-  if (media?.audioLanguages)
-    lines.push(t('media.series.detail.episode_info_tracks') + media.audioLanguages);
-  if (media?.subtitles) lines.push(t('media.series.detail.episode_info_subs') + media.subtitles);
-  if (file.size > 0) lines.push(t('media.series.detail.episode_info_size') + size);
-  if (file.releaseGroup)
-    lines.push(t('media.series.detail.episode_info_group') + file.releaseGroup);
-  return lines;
+  if (media?.audioLanguages) rows.push({ key: 'audio_languages', text: media.audioLanguages });
+  if (file.languages.length > 0) {
+    rows.push({ key: 'languages', chips: file.languages.map((language) => language.name) });
+  }
+  if (media?.subtitles) rows.push({ key: 'subtitles', text: media.subtitles });
+  if (media?.runTime) rows.push({ key: 'runtime', text: media.runTime });
+  if (file.size > 0) rows.push({ key: 'size', bytes: file.size });
+  if (file.releaseGroup) rows.push({ key: 'group', text: file.releaseGroup });
+  if (file.customFormats.length > 0 || file.customFormatScore !== 0) {
+    rows.push({
+      key: 'formats',
+      chips: file.customFormats,
+      ...(file.customFormatScore !== 0 ? { score: file.customFormatScore } : {}),
+    });
+  }
+  if (file.dateAdded) rows.push({ key: 'added', text: file.dateAdded });
+  return rows;
 }
 
 // ── Releases ────────────────────────────────────────────────────────────────

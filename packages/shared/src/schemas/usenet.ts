@@ -53,6 +53,8 @@ export const usenetDownloadSchema = z.object({
   wait: nullableNumber,
   /** Fin du téléchargement (secondes Unix), historique seulement. */
   completedAt: nullableNumber,
+  /** Ajout à la file (secondes Unix) : SABnzbd seulement, NZBGet ne le donne pas. */
+  addedAt: nullableNumber.optional(),
 });
 export type UsenetDownload = z.infer<typeof usenetDownloadSchema>;
 

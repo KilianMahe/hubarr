@@ -92,6 +92,8 @@ export interface LibraryIndex {
   movie: Map<number, LibraryEntry>;
   /** Clés `tvdb_<id>` et `tmdb_<id>`. */
   tv: Map<string, LibraryEntry>;
+  /** Titres demandés à Seerr (`movie_<tmdbId>`, `tv_<tmdbId>`), quand la page les montre. */
+  requested?: Set<string>;
 }
 
 export function movieLibStatus(movie: Movie): LibStatus {

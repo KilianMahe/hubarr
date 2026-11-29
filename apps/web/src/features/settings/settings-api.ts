@@ -44,6 +44,8 @@ export const instanceActions = {
     api.post(`/api/admin/instances/${id}/edit`, body, instanceListResponseSchema),
   remove: (id: number) =>
     api.post(`/api/admin/instances/${id}/delete`, undefined, instanceListResponseSchema),
+  menu: (id: number, visible: boolean) =>
+    api.post(`/api/admin/instances/${id}/menu`, { visible }, instanceListResponseSchema),
   setDefault: (id: number) =>
     api.post(`/api/admin/instances/${id}/set-default`, undefined, instanceListResponseSchema),
   toggle: (id: number) =>
@@ -77,15 +79,21 @@ export function servicesFromSettings(settings: SettingsResponse): BootstrapServi
     };
   }
   const instances = (type: InstanceType) =>
-    settings.instances[type].map(({ slug, name, enabled, isDefault }) => ({
+    settings.instances[type].map(({ slug, name, enabled, isDefault, color, inMenu }) => ({
       slug,
       name,
       enabled,
       isDefault,
+      color: color ?? null,
+      inMenu: inMenu !== false,
     }));
+  // Radarr/Sonarr : dans le menu dès qu'une instance y est (réglage par instance).
+  const inMenu = (type: InstanceType) =>
+    settings.instances[type].length === 0 ||
+    settings.instances[type].some((row) => row.inMenu !== false);
   return {
     states,
     instances: { radarr: instances('radarr'), sonarr: instances('sonarr') },
-    sidebar: settings.sidebar,
+    sidebar: { ...settings.sidebar, radarr: inMenu('radarr'), sonarr: inMenu('sonarr') },
   };
 }

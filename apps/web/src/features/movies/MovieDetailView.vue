@@ -6,13 +6,13 @@
 //
 // En-tête sur l'image de fond (affiche, titre, statut, métadonnées, notes,
 // genres, liens), rangée d'actions (suivi, recherche automatique et
-// interactive, actualisation), puis cartes : retour d'action, synopsis
-// repliable et sous-titres, fichier (informations techniques, extras,
-// renommage, gestion des fichiers), détails (titres alternatifs, édition),
-// historique résumé (historique complet et liste de blocage en feuille),
-// distribution et équipe, suppression. Les sections longues (releases,
-// édition, fichiers, historique) s'ouvrent en bottom sheet sur mobile et en
-// dialogue sur desktop (`ResponsiveDialog`).
+// interactive, actualisation), puis onglets dans l'URL (`?onglet=`, plan des
+// écarts C1) : Aperçu (synopsis et sous-titres, fichier, historique récent,
+// distribution, suggestions), Fichiers (informations techniques, extras,
+// renommage, gestion des fichiers), Historique (frise, liste de blocage),
+// Distribution (distribution et équipe en puces), Réglages (édition, titres
+// alternatifs, suppression). Les releases s'ouvrent en bottom sheet sur mobile
+// et en dialogue sur desktop (`ResponsiveDialog`).
 import type {
   ArrRelease,
   MovieCredit,
@@ -31,7 +31,6 @@ import {
   msError,
   msGridView,
   msHistory,
-  msInfo,
   msRefresh,
   msSchedule,
   msSearch,
@@ -42,7 +41,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { ApiError } from '../../app/api/client';
-import { useServiceFab } from '../../app/service-chrome';
+import { useActionBar } from '../../app/service-chrome';
 import { useFormat } from '../../app/format';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
@@ -52,6 +51,8 @@ import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailFacts from '../../components/ds/DetailFacts.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
+import DetailTabs from '../../components/ds/DetailTabs.vue';
+import { useDetailTab } from '../../app/detail-tab';
 import ReleaseList from '../../components/ReleaseList.vue';
 import type { GrabState } from '../../components/release-sort';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
@@ -73,6 +74,7 @@ import {
   type SearchOutcome,
   formatRuntime,
   ratingsOf,
+  releaseInfo,
   statusBadges,
   techRows,
   type BadgeKind,
@@ -212,8 +214,14 @@ const extras = useQuery({
   retry: false,
 });
 
-// Panneaux repliables : historique et liste de blocage chargés à l'ouverture.
-const panels = ref<string[]>([]);
+// Onglets de la fiche (plan des écarts C1), gardés dans l'URL.
+const TAB_VALUES = ['apercu', 'fichiers', 'historique', 'distribution', 'reglages'] as const;
+const tab = useDetailTab(TAB_VALUES);
+const tabs = computed(() =>
+  TAB_VALUES.map((value) => ({ value, label: t(`media.detail.tabs.${value}`) })),
+);
+/** Distribution de l'aperçu : les premières puces, puis « Tout voir ». */
+const CAST_PREVIEW = 12;
 const history = useQuery({
   queryKey: computed(() => moviesKeys.movieSection(props.value.slug, id.value, 'history')),
   queryFn: ({ signal }) => moviesApi.history(props.value.slug, id.value, signal),
@@ -223,10 +231,10 @@ const history = useQuery({
 const blocklist = useQuery({
   queryKey: computed(() => moviesKeys.movieSection(props.value.slug, id.value, 'blocklist')),
   queryFn: ({ signal }) => moviesApi.movieBlocklist(props.value.slug, id.value, signal),
-  enabled: computed(() => open.value && panels.value.includes('blocklist')),
+  enabled: computed(() => open.value && tab.value === 'historique'),
   retry: false,
 });
-const configWanted = computed(() => open.value && panels.value.includes('edit'));
+const configWanted = computed(() => open.value && tab.value === 'reglages');
 const config = useQuery({
   queryKey: computed(() => moviesKeys.config(props.value.slug)),
   queryFn: ({ signal }) => moviesApi.config(props.value.slug, signal),
@@ -253,6 +261,10 @@ const tmdbUrl = computed(() =>
 const ratings = computed(() => (movie.value ? ratingsOf(movie.value) : { imdb: null, tmdb: null }));
 const badges = computed(() => (movie.value ? statusBadges(movie.value) : []));
 const tech = computed(() => (movie.value ? techRows(movie.value) : []));
+/** Fichier de l'aperçu : chemin, qualité et taille. */
+const techSummary = computed(() =>
+  tech.value.filter((row) => row.key === 'path' || row.key === 'quality' || row.key === 'size'),
+);
 const cast = computed(() =>
   castOf(credits.data.value ?? []).map((person) => ({ person, role: person.character ?? '' })),
 );
@@ -312,7 +324,22 @@ const stateDetail = computed(() => {
 const facts = computed(() => {
   const value = movie.value;
   if (!value) return [];
+  // Date de sortie, ou date annoncée (et son type) si le film n'est pas sorti.
+  const release = releaseInfo(value);
   return [
+    release === null
+      ? { key: 'release', label: '', value: null }
+      : release.released
+        ? {
+            key: 'release',
+            label: t('media.detail.release'),
+            value: format.date(release.date),
+          }
+        : {
+            key: 'release',
+            label: t('media.detail.release_announced'),
+            value: `${format.date(release.date) ?? ''} · ${t(`calendar.event.type_${release.kind}`)}`,
+          },
     { key: 'imdb', label: 'IMDb', value: ratings.value.imdb },
     { key: 'tmdb', label: 'TMDB', value: ratings.value.tmdb },
     { key: 'quality', label: t('media.page.quality'), value: value.quality },
@@ -396,11 +423,10 @@ const busy = reactive({
   edit: false,
 });
 
-// Nouvelle fiche : panneaux refermés, retours effacés.
+// Nouvelle fiche : retours effacés.
 watch(
   () => props.value.movieId,
   () => {
-    panels.value = [];
     feedback.value = null;
     clearTimeout(feedbackTimer);
     releasesPanel.open = false;
@@ -770,28 +796,56 @@ async function saveEdit(
     busy.edit = false;
   }
 }
-function closePanel(name: string): void {
-  panels.value = panels.value.filter((panel) => panel !== name);
-}
-/** Ouvre ou ferme la feuille d'une section. */
-function setPanel(name: string, value: boolean): void {
-  if (value) panels.value = [...panels.value.filter((panel) => panel !== name), name];
-  else closePanel(name);
-}
 const overviewOpen = ref(false);
 
-// Mobile (P5b.4) : les actions restent dans la page (rangée d'actions) ;
-// le bouton central de la barre basse ouvre l'édition.
+// Mobile (refonte §4 bis) : barre d'actions fixe — recherche, recherche
+// interactive, suivi ; actualisation et réglages (onglet) dans « Plus ».
 const { smAndDown } = useDisplay();
-useServiceFab(() =>
+useActionBar(() =>
   smAndDown.value && movie.value
     ? {
-        icon: msEdit,
-        label: t('media.films.detail.edit'),
-        testId: 'movie-edit-fab',
-        onClick: () => {
-          setPanel('edit', true);
+        primary: {
+          icon: msSearch,
+          label: t('media.films.detail.search'),
+          testId: 'movie-search',
+          loading: busy.search,
+          onClick: () => void runSearch(),
         },
+        items: [
+          {
+            icon: msGridView,
+            label: t('media.films.detail.interactive_search'),
+            testId: 'movie-interactive',
+            loading: releasesPanel.loading,
+            onClick: () => void openReleases(),
+          },
+          {
+            icon: movie.value.monitored ? msBookmarkFill : msBookmark,
+            label: t(
+              movie.value.monitored ? 'media.films.detail.unfollow' : 'media.films.detail.follow',
+            ),
+            testId: 'movie-monitor',
+            loading: busy.monitor,
+            pressed: movie.value.monitored,
+            onClick: () => void toggleMonitor(),
+          },
+        ],
+        more: [
+          {
+            icon: msRefresh,
+            label: t('media.films.detail.refresh_scan'),
+            testId: 'movie-refresh',
+            onClick: () => void runRefresh(),
+          },
+          {
+            icon: msEdit,
+            label: t('media.films.detail.edit'),
+            testId: 'movie-edit-fab',
+            onClick: () => {
+              tab.value = 'reglages';
+            },
+          },
+        ],
       }
     : null,
 );
@@ -813,6 +867,9 @@ function onFilesChanged(): void {
       :poster="poster"
       title-test="movie-title"
       back-test="movie-detail-close"
+      tone="movie"
+      service="radarr"
+      :slug="props.slug"
       @back="goBack"
     >
       <template #title
@@ -841,10 +898,11 @@ function onFilesChanged(): void {
             >TMDB</a
           >
         </div>
+        <DetailFacts v-if="movie" :facts="facts" />
       </template>
 
-      <template v-if="movie" #aside>
-        <!-- État : disponibilité, suivi, qualité et taille du fichier -->
+      <!-- État : disponibilité, suivi, qualité et taille du fichier -->
+      <template v-if="movie" #status>
         <DetailState
           :color="BADGES[mainBadge].color"
           :icon="STATE_ICONS[mainBadge]"
@@ -853,53 +911,55 @@ function onFilesChanged(): void {
           :tip="badgeTip(mainBadge)"
           data-test="movie-badges"
         />
-        <!-- Actions : recherche en premier, suivi (état explicite, G2), actualisation -->
-        <div class="detail-actions">
-          <v-btn
-            v-write
-            :prepend-icon="msSearch"
-            color="service"
-            variant="flat"
-            :loading="busy.search"
-            data-test="movie-search"
-            @click="runSearch"
-            >{{ t('media.films.detail.search') }}</v-btn
-          >
-          <div class="detail-actions__list">
-            <v-btn
-              v-write
-              :prepend-icon="movie.monitored ? msBookmarkFill : msBookmark"
-              variant="text"
-              :aria-pressed="movie.monitored"
-              :loading="busy.monitor"
-              data-test="movie-monitor"
-              @click="toggleMonitor"
-              >{{
-                t(movie.monitored ? 'media.films.detail.unfollow' : 'media.films.detail.follow')
-              }}</v-btn
-            >
-            <v-btn
-              v-write
-              :prepend-icon="msGridView"
-              variant="text"
-              :loading="releasesPanel.loading"
-              data-test="movie-interactive"
-              @click="openReleases"
-              >{{ t('media.films.detail.interactive_search') }}</v-btn
-            >
-            <v-btn
-              v-write
-              :prepend-icon="msRefresh"
-              variant="text"
-              :loading="busy.refresh"
-              data-test="movie-refresh"
-              @click="runRefresh"
-              >{{ t('media.films.detail.refresh_scan') }}</v-btn
-            >
-          </div>
-        </div>
+      </template>
+      <!-- Actions (grand écran ; sur mobile, la barre d'actions fixe) : recherche
+           d'abord, recherche interactive, suivi (état explicite, G2), actualisation. -->
+      <template v-if="movie" #actions>
+        <v-btn
+          v-write
+          :prepend-icon="msSearch"
+          color="primary"
+          variant="flat"
+          :loading="busy.search"
+          data-test="movie-search"
+          @click="runSearch"
+          >{{ t('media.films.detail.search') }}</v-btn
+        >
+        <v-btn
+          v-write
+          :prepend-icon="msGridView"
+          variant="outlined"
+          :loading="releasesPanel.loading"
+          data-test="movie-interactive"
+          @click="openReleases"
+          >{{ t('media.films.detail.interactive_search') }}</v-btn
+        >
+        <v-btn
+          v-write
+          :prepend-icon="movie.monitored ? msBookmarkFill : msBookmark"
+          variant="outlined"
+          :aria-pressed="movie.monitored"
+          :loading="busy.monitor"
+          data-test="movie-monitor"
+          @click="toggleMonitor"
+          >{{
+            t(movie.monitored ? 'media.films.detail.unfollow' : 'media.films.detail.follow')
+          }}</v-btn
+        >
+        <v-btn
+          v-write
+          :icon="msRefresh"
+          variant="outlined"
+          :loading="busy.refresh"
+          :aria-label="t('media.films.detail.refresh_scan')"
+          :title="t('media.films.detail.refresh_scan')"
+          data-test="movie-refresh"
+          @click="runRefresh"
+        />
+      </template>
 
-        <DetailFacts :facts="facts" />
+      <template v-if="movie" #tabs>
+        <DetailTabs v-model="tab" :tabs="tabs" />
       </template>
 
       <EmptyState v-if="notFound" :icon="msError" :title="t('media.api.movie_not_found')" />
@@ -928,34 +988,130 @@ function onFilesChanged(): void {
           </div>
         </v-alert>
 
-        <div class="detail-page__cards">
-          <!-- Synopsis repliable, sous-titres -->
-          <DetailCard :title="t('media.films.detail.synopsis')">
-            <p
-              class="text-body-medium detail-overview"
-              :class="{ 'detail-overview--clamped': !overviewOpen }"
-            >
-              {{ movie.overview || t('media.films.detail.no_synopsis') }}
-            </p>
-            <v-btn
-              v-if="(movie.overview ?? '').length > 280"
-              variant="text"
-              size="small"
-              class="px-0"
-              @click="overviewOpen = !overviewOpen"
-              >{{ t(overviewOpen ? 'common.action.close' : 'common.action.view_more') }}</v-btn
-            >
-            <MovieSubtitles :radarr-id="id" />
-            <p v-if="movie.studio" class="text-body-small text-muted mb-0">
-              {{ t('media.films.detail.studio_prefix') }}{{ movie.studio }}
-            </p>
-          </DetailCard>
+        <!-- Aperçu : synopsis, fichier, historique récent, distribution, suggestions -->
+        <template v-if="tab === 'apercu'">
+          <div class="detail-page__cards">
+            <DetailCard :title="t('media.films.detail.synopsis')" class="detail-page__wide">
+              <p
+                class="text-body-medium detail-overview"
+                :class="{ 'detail-overview--clamped': !overviewOpen }"
+              >
+                {{ movie.overview || t('media.films.detail.no_synopsis') }}
+              </p>
+              <v-btn
+                v-if="(movie.overview ?? '').length > 280"
+                variant="text"
+                size="small"
+                class="px-0"
+                @click="overviewOpen = !overviewOpen"
+                >{{ t(overviewOpen ? 'common.action.close' : 'common.action.view_more') }}</v-btn
+              >
+              <MovieSubtitles :radarr-id="id" />
+              <p v-if="movie.studio" class="text-body-small text-muted mb-0">
+                {{ t('media.films.detail.studio_prefix') }}{{ movie.studio }}
+              </p>
+            </DetailCard>
 
-          <!-- Fichier : informations techniques, extras, renommage, gestion -->
+            <DetailCard
+              :title="t('media.detail.file')"
+              :icon="msDescription"
+              data-test="movie-file-card"
+            >
+              <dl v-if="techSummary.length > 0" class="movie-page__tech">
+                <template v-for="row in techSummary" :key="row.key">
+                  <dt class="text-muted">{{ techLabel(row.key) }}</dt>
+                  <dd>
+                    <code v-if="row.key === 'path'" class="text-body-small">{{ row.text }}</code>
+                    <template v-else-if="row.chips">{{ row.chips.join(', ') }}</template>
+                    <template v-else-if="row.bytes !== undefined">{{
+                      format.bytes(row.bytes)
+                    }}</template>
+                    <template v-else>{{ row.text }}</template>
+                  </dd>
+                </template>
+              </dl>
+              <div v-else class="movie-page__empty" data-test="movie-file-empty">
+                <div class="text-body-medium font-weight-medium">
+                  {{ t('media.detail.no_file_title') }}
+                </div>
+                <p class="text-body-small text-muted mb-0">
+                  {{
+                    t(
+                      movie.monitored
+                        ? 'media.detail.no_file_monitored'
+                        : 'media.detail.no_file_unmonitored',
+                    )
+                  }}
+                </p>
+              </div>
+              <v-btn
+                variant="text"
+                size="small"
+                class="px-0 mt-2"
+                :append-icon="msChevronRight"
+                data-test="movie-goto-files"
+                @click="tab = 'fichiers'"
+                >{{ t('media.films.detail.manage_files') }}</v-btn
+              >
+            </DetailCard>
+
+            <DetailCard
+              :title="t('media.films.detail.history')"
+              :icon="msHistory"
+              data-test="movie-history-card"
+            >
+              <v-progress-linear v-if="history.isPending.value" indeterminate color="service" />
+              <p
+                v-else-if="history.isError.value || (history.data.value ?? []).length === 0"
+                class="text-body-medium text-muted"
+              >
+                {{ t('media.films.detail.no_history') }}
+              </p>
+              <MovieHistoryTimeline v-else :items="(history.data.value ?? []).slice(0, 3)" />
+              <v-btn
+                variant="text"
+                size="small"
+                class="px-0"
+                :append-icon="msChevronRight"
+                data-test="movie-goto-history"
+                @click="tab = 'historique'"
+                >{{ t('common.action.view_all') }}</v-btn
+              >
+            </DetailCard>
+          </div>
+
+          <section v-if="cast.length > 0" class="mt-6" data-test="movie-cast-summary">
+            <h2 class="movie-page__section">{{ t('media.films.detail.cast') }}</h2>
+            <MovieCredits :people="cast" :limit="CAST_PREVIEW" @more="tab = 'distribution'">
+              <template #action="{ person }">
+                <button
+                  v-if="person.personTmdbId !== null"
+                  v-write
+                  type="button"
+                  class="movie-page__follow"
+                  :class="{ 'movie-page__follow--on': isFollowed(person) }"
+                  :aria-pressed="isFollowed(person)"
+                  :title="t('media.films.detail.bookmark_artist')"
+                  :aria-label="followLabel(person)"
+                  data-test="person-follow"
+                  @click="toggleFollow(person)"
+                >
+                  <v-icon :icon="isFollowed(person) ? msBookmarkFill : msBookmark" size="16" />
+                </button>
+              </template>
+            </MovieCredits>
+          </section>
+
+          <DetailSuggestions type="movie" :tmdb-id="movie.tmdbId" class="mt-6" />
+        </template>
+
+        <!-- Fichiers : informations techniques, extras, renommage, gestion -->
+        <template v-else-if="tab === 'fichiers'">
           <DetailCard
             :title="t('media.films.detail.file_info')"
             :icon="msDescription"
-            data-test="movie-file-card"
+            class="mb-4"
+            data-test="movie-files-tab"
           >
             <dl v-if="tech.length > 0" class="movie-page__tech" data-test="movie-techinfo">
               <template v-for="row in tech" :key="row.key">
@@ -994,19 +1150,121 @@ function onFilesChanged(): void {
               :movie="movie"
               @renamed="reloadMovie"
             />
-            <v-btn
-              v-write
-              variant="tonal"
-              size="small"
-              :append-icon="msChevronRight"
-              data-test="panel-files"
-              @click="setPanel('files', true)"
-              >{{ t('media.films.detail.manage_files') }}</v-btn
-            >
           </DetailCard>
+          <DetailCard v-write :title="t('media.films.detail.manage_files')" data-test="panel-files">
+            <MovieFilesPanel
+              :slug="props.slug"
+              :movie="movie"
+              @changed="onFilesChanged"
+              @rename="renameCard?.rename()"
+            />
+          </DetailCard>
+        </template>
 
-          <!-- Détails : titres alternatifs, édition -->
-          <DetailCard :title="t('decouverte.action.details')" :icon="msInfo">
+        <!-- Historique : frise complète, liste de blocage -->
+        <div v-else-if="tab === 'historique'" class="detail-page__cards">
+          <DetailCard
+            :title="t('media.films.detail.history')"
+            :icon="msHistory"
+            data-test="movie-history-full"
+          >
+            <v-progress-linear v-if="history.isPending.value" indeterminate color="service" />
+            <p
+              v-else-if="history.isError.value || (history.data.value ?? []).length === 0"
+              class="text-body-medium text-muted mb-0"
+            >
+              {{ t('media.films.detail.no_history') }}
+            </p>
+            <MovieHistoryTimeline v-else :items="history.data.value ?? []" />
+          </DetailCard>
+          <DetailCard :title="t('media.films_blocklist.title')" data-test="movie-blocklist">
+            <v-progress-linear v-if="blocklist.isPending.value" indeterminate color="service" />
+            <p
+              v-else-if="blocklist.isError.value || (blocklist.data.value ?? []).length === 0"
+              class="text-body-medium text-muted mb-0"
+            >
+              {{ t('media.films_blocklist.empty') }}
+            </p>
+            <v-list v-else density="compact" class="py-0">
+              <v-list-item
+                v-for="item in blocklist.data.value ?? []"
+                :key="item.id"
+                :title="item.sourceTitle ?? '—'"
+                :subtitle="
+                  [
+                    item.quality,
+                    item.indexer,
+                    item.message,
+                    item.date ? format.dateTime(item.date) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                "
+              />
+            </v-list>
+          </DetailCard>
+        </div>
+
+        <!-- Distribution et équipe -->
+        <template v-else-if="tab === 'distribution'">
+          <v-progress-linear v-if="credits.isPending.value" indeterminate color="service" />
+          <p v-else-if="cast.length === 0 && crew.length === 0" class="text-body-medium text-muted">
+            {{ t('media.films.detail.no_cast') }}
+          </p>
+          <template v-else>
+            <section v-if="cast.length > 0" data-test="movie-cast">
+              <h2 class="movie-page__section">{{ t('media.films.detail.cast') }}</h2>
+              <MovieCredits :people="cast">
+                <template #action="{ person }">
+                  <button
+                    v-if="person.personTmdbId !== null"
+                    v-write
+                    type="button"
+                    class="movie-page__follow"
+                    :class="{ 'movie-page__follow--on': isFollowed(person) }"
+                    :aria-pressed="isFollowed(person)"
+                    :title="t('media.films.detail.bookmark_artist')"
+                    :aria-label="followLabel(person)"
+                    data-test="person-follow"
+                    @click="toggleFollow(person)"
+                  >
+                    <v-icon :icon="isFollowed(person) ? msBookmarkFill : msBookmark" size="16" />
+                  </button>
+                </template>
+              </MovieCredits>
+            </section>
+            <section v-if="crew.length > 0" class="mt-6" data-test="movie-crew">
+              <h2 class="movie-page__section">{{ t('media.films.detail.crew') }}</h2>
+              <MovieCredits :people="crew">
+                <template #action="{ person }">
+                  <button
+                    v-if="person.personTmdbId !== null"
+                    v-write
+                    type="button"
+                    class="movie-page__follow"
+                    :class="{ 'movie-page__follow--on': isFollowed(person) }"
+                    :aria-pressed="isFollowed(person)"
+                    :title="t('media.films.detail.bookmark_artist')"
+                    :aria-label="followLabel(person)"
+                    data-test="person-follow"
+                    @click="toggleFollow(person)"
+                  >
+                    <v-icon :icon="isFollowed(person) ? msBookmarkFill : msBookmark" size="16" />
+                  </button>
+                </template>
+              </MovieCredits>
+            </section>
+          </template>
+        </template>
+
+        <!-- Réglages : édition (profil, suivi, dossier, étiquettes), titres, suppression -->
+        <template v-else>
+          <DetailCard
+            v-write
+            :title="t('media.films.detail.edit_modify')"
+            :icon="msEdit"
+            data-test="panel-edit"
+          >
             <v-alert
               v-if="editFeedback"
               :type="editFeedback.type"
@@ -1016,154 +1274,82 @@ function onFilesChanged(): void {
               data-test="movie-edit-feedback"
               >{{ editFeedback.text }}</v-alert
             >
-            <div class="d-flex flex-wrap ga-2">
-              <v-btn
-                v-write
-                variant="tonal"
-                size="small"
-                :prepend-icon="msEdit"
-                data-test="panel-edit"
-                @click="setPanel('edit', true)"
-                >{{ t('media.films.detail.edit_modify') }}</v-btn
-              >
-              <v-btn
-                v-if="movie.alternateTitles.length > 0"
-                variant="text"
-                size="small"
-                :append-icon="msChevronRight"
-                @click="setPanel('titles', true)"
-                >{{ t('media.films.detail.titles') }}</v-btn
-              >
-            </div>
+            <MovieEditPanel
+              :slug="props.slug"
+              :movie="movie"
+              :config="config.data.value"
+              :saving="busy.edit"
+              @save="saveEdit"
+              @update-path="(path) => saveEdit({ path }, t('media.films.banner.path_update'))"
+              @delete="deleteDialogOpen = true"
+              @cancel="tab = 'apercu'"
+            />
           </DetailCard>
-
-          <!-- Historique résumé : l'historique complet et la liste de blocage en feuille -->
           <DetailCard
-            :title="t('media.films.detail.history')"
-            :icon="msHistory"
-            data-test="movie-history-card"
+            v-if="movie.alternateTitles.length > 0"
+            :title="t('media.films.detail.titles')"
+            class="mt-4"
           >
-            <v-progress-linear v-if="history.isPending.value" indeterminate color="service" />
-            <p
-              v-else-if="history.isError.value || (history.data.value ?? []).length === 0"
-              class="text-body-medium text-muted"
-            >
-              {{ t('media.films.detail.no_history') }}
-            </p>
-            <MovieHistoryTimeline v-else :items="(history.data.value ?? []).slice(0, 3)" />
-            <div class="d-flex flex-wrap ga-2 mt-2">
-              <v-btn
-                variant="text"
-                size="small"
-                :append-icon="msChevronRight"
-                data-test="panel-history"
-                @click="setPanel('history', true)"
-                >{{ t('common.action.view_all') }}</v-btn
-              >
-              <v-btn
-                variant="text"
-                size="small"
-                :append-icon="msChevronRight"
-                data-test="panel-blocklist"
-                @click="setPanel('blocklist', true)"
-                >{{ t('media.films_blocklist.title') }}</v-btn
-              >
-            </div>
+            <v-table density="compact">
+              <thead>
+                <tr>
+                  <th>{{ t('media.films.detail.alt_title') }}</th>
+                  <th>{{ t('media.films.detail.source') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(alt, index) in movie.alternateTitles" :key="index">
+                  <td>{{ alt.title || '—' }}</td>
+                  <td>
+                    <v-chip size="x-small" variant="tonal">{{ alt.sourceType || '—' }}</v-chip>
+                  </td>
+                </tr>
+              </tbody>
+            </v-table>
           </DetailCard>
-        </div>
-
-        <!-- Distribution et équipe -->
-        <DetailCard :title="t('media.films.detail.cast')" class="mt-4">
-          <v-progress-linear v-if="credits.isPending.value" indeterminate color="service" />
-          <p v-else-if="cast.length === 0" class="text-body-medium text-muted mb-0">
-            {{ t('media.films.detail.no_cast') }}
-          </p>
-          <MovieCredits v-else :people="cast">
-            <template #action="{ person }">
-              <button
-                v-if="person.personTmdbId !== null"
-                v-write
-                type="button"
-                class="movie-page__follow"
-                :class="{ 'movie-page__follow--on': isFollowed(person) }"
-                :aria-pressed="isFollowed(person)"
-                :title="t('media.films.detail.bookmark_artist')"
-                :aria-label="followLabel(person)"
-                data-test="person-follow"
-                @click="toggleFollow(person)"
-              >
-                <v-icon :icon="isFollowed(person) ? msBookmarkFill : msBookmark" size="16" />
-              </button>
-            </template>
-          </MovieCredits>
-          <template v-if="crew.length > 0">
-            <h3 class="text-title-small mt-4 mb-2">{{ t('media.films.detail.crew') }}</h3>
-            <MovieCredits :people="crew">
-              <template #action="{ person }">
-                <button
-                  v-if="person.personTmdbId !== null"
-                  v-write
-                  type="button"
-                  class="movie-page__follow"
-                  :class="{ 'movie-page__follow--on': isFollowed(person) }"
-                  :aria-pressed="isFollowed(person)"
-                  :title="t('media.films.detail.bookmark_artist')"
-                  :aria-label="followLabel(person)"
-                  data-test="person-follow"
-                  @click="toggleFollow(person)"
+          <!-- Suppression : repliée, boutons lisibles en entier (G2) -->
+          <v-expansion-panels v-write variant="accordion" class="mt-4 detail-more">
+            <v-expansion-panel elevation="0" rounded="lg" eager>
+              <v-expansion-panel-title>
+                <span class="d-flex align-center ga-2 text-error"
+                  ><v-icon :icon="msDelete" size="18" />{{ t('common.action.delete') }}</span
                 >
-                  <v-icon :icon="isFollowed(person) ? msBookmarkFill : msBookmark" size="16" />
-                </button>
-              </template>
-            </MovieCredits>
-          </template>
-        </DetailCard>
-
-        <!-- Suggestions TMDB : recommandations et similaires -->
-        <DetailSuggestions type="movie" :tmdb-id="movie.tmdbId" class="mt-4" />
-
-        <!-- Suppression : repliée, boutons lisibles en entier (G2) -->
-        <v-expansion-panels v-write variant="accordion" class="mt-4 detail-more">
-          <v-expansion-panel elevation="0" rounded="lg" eager>
-            <v-expansion-panel-title>
-              <span class="d-flex align-center ga-2 text-error"
-                ><v-icon :icon="msDelete" size="18" />{{ t('common.action.delete') }}</span
-              >
-            </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <div class="d-flex flex-wrap ga-2">
-                <v-btn
-                  color="warning"
-                  variant="tonal"
-                  size="small"
-                  :disabled="busy.delete"
-                  data-test="movie-delete-radarr"
-                  @click="askDelete('radarr')"
-                  >{{ t('media.films.detail.remove_from_radarr') }}</v-btn
-                >
-                <v-btn
-                  v-if="movie.hasFile"
-                  color="error"
-                  variant="tonal"
-                  size="small"
-                  :disabled="busy.delete"
-                  data-test="movie-delete-file"
-                  @click="askDelete('file')"
-                  >{{ t('media.films.detail.delete_file') }}</v-btn
-                >
-                <v-btn
-                  color="error"
-                  variant="tonal"
-                  size="small"
-                  :disabled="busy.delete"
-                  data-test="movie-delete-all"
-                  @click="askDelete('all')"
-                  >{{ t('media.films.detail.delete_all') }}</v-btn
-                >
-              </div>
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-        </v-expansion-panels>
+              </v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <div class="d-flex flex-wrap ga-2">
+                  <v-btn
+                    color="warning"
+                    variant="tonal"
+                    size="small"
+                    :disabled="busy.delete"
+                    data-test="movie-delete-radarr"
+                    @click="askDelete('radarr')"
+                    >{{ t('media.films.detail.remove_from_radarr') }}</v-btn
+                  >
+                  <v-btn
+                    v-if="movie.hasFile"
+                    color="error"
+                    variant="tonal"
+                    size="small"
+                    :disabled="busy.delete"
+                    data-test="movie-delete-file"
+                    @click="askDelete('file')"
+                    >{{ t('media.films.detail.delete_file') }}</v-btn
+                  >
+                  <v-btn
+                    color="error"
+                    variant="tonal"
+                    size="small"
+                    :disabled="busy.delete"
+                    data-test="movie-delete-all"
+                    @click="askDelete('all')"
+                    >{{ t('media.films.detail.delete_all') }}</v-btn
+                  >
+                </div>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
+        </template>
       </template>
     </DetailLayout>
 
@@ -1201,104 +1387,6 @@ function onFilesChanged(): void {
       </template>
     </ResponsiveDialog>
 
-    <ResponsiveDialog
-      :model-value="panels.includes('edit')"
-      :title="t('media.films.detail.edit_modify')"
-      :max-width="720"
-      @update:model-value="(v: boolean) => setPanel('edit', v)"
-    >
-      <MovieEditPanel
-        v-if="movie"
-        :slug="props.slug"
-        :movie="movie"
-        :config="config.data.value"
-        :saving="busy.edit"
-        @save="saveEdit"
-        @update-path="(path) => saveEdit({ path }, t('media.films.banner.path_update'))"
-        @delete="deleteDialogOpen = true"
-        @cancel="closePanel('edit')"
-      />
-    </ResponsiveDialog>
-
-    <ResponsiveDialog
-      :model-value="panels.includes('files')"
-      :title="t('media.films.detail.manage_files')"
-      :max-width="1000"
-      @update:model-value="(v: boolean) => setPanel('files', v)"
-    >
-      <MovieFilesPanel
-        v-if="movie"
-        :slug="props.slug"
-        :movie="movie"
-        @changed="onFilesChanged"
-        @rename="renameCard?.rename()"
-      />
-    </ResponsiveDialog>
-
-    <ResponsiveDialog
-      :model-value="panels.includes('titles')"
-      :title="t('media.films.detail.titles')"
-      @update:model-value="(v: boolean) => setPanel('titles', v)"
-    >
-      <v-table v-if="movie" density="compact">
-        <thead>
-          <tr>
-            <th>{{ t('media.films.detail.alt_title') }}</th>
-            <th>{{ t('media.films.detail.source') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(alt, index) in movie.alternateTitles" :key="index">
-            <td>{{ alt.title || '—' }}</td>
-            <td>
-              <v-chip size="x-small" variant="tonal">{{ alt.sourceType || '—' }}</v-chip>
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-    </ResponsiveDialog>
-
-    <ResponsiveDialog
-      :model-value="panels.includes('history')"
-      :title="t('media.films.detail.history')"
-      :max-width="720"
-      @update:model-value="(v: boolean) => setPanel('history', v)"
-    >
-      <MovieHistoryTimeline :items="(history.data.value ?? []).slice(0, 15)" />
-    </ResponsiveDialog>
-
-    <ResponsiveDialog
-      :model-value="panels.includes('blocklist')"
-      :title="t('media.films_blocklist.title')"
-      :max-width="720"
-      @update:model-value="(v: boolean) => setPanel('blocklist', v)"
-    >
-      <v-progress-linear v-if="blocklist.isPending.value" indeterminate color="service" />
-      <p
-        v-else-if="blocklist.isError.value || (blocklist.data.value ?? []).length === 0"
-        class="text-body-medium text-muted"
-      >
-        {{ t('media.films_blocklist.empty') }}
-      </p>
-      <v-list v-else density="compact" class="py-0">
-        <v-list-item
-          v-for="item in blocklist.data.value ?? []"
-          :key="item.id"
-          :title="item.sourceTitle ?? '—'"
-          :subtitle="
-            [
-              item.quality,
-              item.indexer,
-              item.message,
-              item.date ? format.dateTime(item.date) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          "
-        />
-      </v-list>
-    </ResponsiveDialog>
-
     <ConfirmDialog
       v-model="deleteConfirmOpen"
       :message="deleteMessage"
@@ -1329,17 +1417,24 @@ function onFilesChanged(): void {
   overflow-wrap: anywhere;
 }
 .movie-page__follow {
-  position: absolute;
-  top: -4px;
-  right: -4px;
   display: inline-flex;
-  padding: 3px;
+  flex: none;
+  padding: 4px;
   border: 0;
   border-radius: 50%;
   cursor: pointer;
   color: rgba(var(--v-theme-on-surface), 0.6);
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  background: transparent;
+}
+.movie-page__section {
+  margin: 0 0 12px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.movie-page__empty {
+  padding: 16px;
+  border: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 12px;
 }
 .movie-page__follow--on {
   color: rgb(var(--v-theme-service-text));

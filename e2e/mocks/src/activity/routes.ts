@@ -101,6 +101,8 @@ export const tautulliMock: FastifyPluginAsync = async (app) => {
               location: 'lan',
               bandwidth: 12000,
               progress_percent: 37,
+              duration: 6_720_000,
+              view_offset: 2_520_000,
             },
           ],
         });
@@ -140,7 +142,10 @@ export const tautulliMock: FastifyPluginAsync = async (app) => {
             stat_id: 'top_users',
             rows: [{ friendly_name: 'alice', total_plays: 25, total_duration: 90_000 }],
           },
-          { stat_id: 'most_concurrent', rows: [{ title: 'Flux simultanés', count: 3 }] },
+          {
+            stat_id: 'most_concurrent',
+            rows: [{ title: 'Flux simultanés', count: 3, started: 1_795_811_400 }],
+          },
         ]);
       case 'get_plays_by_date':
         return ok(chart(['Movies', 'TV']));
@@ -361,8 +366,14 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
                 tmdbId: 1000 + i,
                 user: { id: 'u1', username: 'alice' },
                 platform: 'Plex Web',
+                product: 'Plex Web',
+                player: 'Firefox',
+                resolution: '1080p',
+                isTranscode: i % 2 === 0,
+                bitrate: 8000,
               }),
           startedAt: new Date(Date.UTC(2026, 10, 20, 20) - i * 3_600_000).toISOString(),
+          stoppedAt: new Date(Date.UTC(2026, 10, 20, 21) - i * 3_600_000).toISOString(),
           durationMs: 3_600_000,
           totalDurationMs: 3_600_000,
           progressMs: 3_600_000,
@@ -421,9 +432,31 @@ export const embyMock: FastifyPluginAsync = async (app) => {
       },
     },
   ]);
-  app.get('/emby/Items', async () => ({
-    Items: [{ Id: '3001', Type: 'Movie', ProviderIds: { Tmdb: '303' } }],
-  }));
+  app.get<{ Querystring: { SortBy?: string } }>('/emby/Items', async (request) =>
+    // Derniers ajouts (tri par date d'ajout), sinon fiche d'un élément (aperçu rapide).
+    request.query.SortBy === 'DateCreated'
+      ? {
+          Items: [
+            {
+              Id: '3001',
+              Type: 'Movie',
+              Name: 'Le Phare des Brumes',
+              ProductionYear: 2018,
+              DateCreated: '2026-11-20T18:00:00.0000000Z',
+            },
+            {
+              Id: '3002',
+              Type: 'Episode',
+              Name: 'La Relève',
+              SeriesName: 'Marées Hautes',
+              SeriesId: '3100',
+              ProductionYear: 2026,
+              DateCreated: '2026-11-19T08:30:00.0000000Z',
+            },
+          ],
+        }
+      : { Items: [{ Id: '3001', Type: 'Movie', ProviderIds: { Tmdb: '303' } }] },
+  );
   app.get('/emby/Items/:id/Images/Primary', async (_request, reply) =>
     reply.type('image/png').send(PIXEL),
   );

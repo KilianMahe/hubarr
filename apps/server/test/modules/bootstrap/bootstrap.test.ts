@@ -4,7 +4,6 @@ import {
   DEFAULT_USER_PREFERENCES,
   SESSION_COOKIE_NAME,
   defaultDisplayValues,
-  resolveTheme,
   type BootstrapResponse,
 } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
@@ -37,7 +36,6 @@ describe('GET /api/bootstrap', () => {
       locale: 'en',
       // Ni version ni préférences de l'installation sans session.
       version: '',
-      theme: resolveTheme(undefined, undefined),
       services: { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} },
       preferences: defaultDisplayValues(),
       userPreferences: DEFAULT_USER_PREFERENCES,
@@ -102,7 +100,14 @@ describe('GET /api/bootstrap', () => {
     expect(services.states.seerr).toEqual({ configured: false, disabled: true });
     expect(services.states.radarr).toEqual({ configured: true, disabled: false });
     expect(services.instances.radarr).toEqual([
-      { slug: 'radarr-4k', name: 'Radarr 4K', enabled: true, isDefault: true },
+      {
+        slug: 'radarr-4k',
+        name: 'Radarr 4K',
+        enabled: true,
+        isDefault: true,
+        color: null,
+        inMenu: true,
+      },
     ]);
     expect(services.sidebar).toMatchObject({ calendar: false, tmdb: true });
     // Ni clé ni URL de service dans le bootstrap.
@@ -147,18 +152,6 @@ describe('GET /api/bootstrap', () => {
     setSetting(database.db, SETTING_KEYS.displayLanguage, 'zz');
     expect((await app.inject({ method: 'GET', url: '/api/bootstrap' })).json()).toMatchObject({
       locale: 'en',
-    });
-    await app.close();
-  });
-
-  it('renvoie le thème et l’accent choisis', async () => {
-    const database = await createTestDatabase();
-    const app = buildApp({ dataDir: UNUSED_DATA_DIR, database });
-    setSetting(database.db, SETTING_KEYS.displayTheme, 'nord');
-    setSetting(database.db, SETTING_KEYS.displayThemeColor, 'orange');
-    const body = (await app.inject({ method: 'GET', url: '/api/bootstrap' })).json<unknown>();
-    expect(body).toMatchObject({
-      theme: { kind: 'preset', key: 'nord', accent: 'orange', primary: '#f59e0b' },
     });
     await app.close();
   });

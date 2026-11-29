@@ -6,11 +6,13 @@
 //
 // En-tête sur l'image de fond (affiche, statut, titre, chaîne · année · durée
 // · certification · note, genres), rangée d'actions (suivi, recherche des
-// manquants, actualisation, renommage, fichiers, édition), puis cartes :
-// retour d'action, synopsis repliable, saisons (téléchargés, taille,
-// manquants, puis saisons et épisodes), historique, suppression.
-// Historique, fichiers, renommage, édition et recherche interactive
-// s'ouvrent en feuille (bottom sheet sur mobile, dialogue sur desktop).
+// manquants, actualisation, renommage, fichiers, édition), puis onglets dans
+// l'URL (`?onglet=`, plan des écarts C1) : Saisons (synopsis, résumé, saisons
+// et épisodes, suggestions), Fichiers (gestion des fichiers de la série),
+// Historique (frise), Distribution (TMDB, si configuré), Réglages (édition,
+// suppression). Les sections d'une saison (fichiers, renommage, historique),
+// le renommage de la série et la recherche interactive s'ouvrent en feuille
+// (bottom sheet sur mobile, dialogue sur desktop).
 import { formatGb } from '../../app/format';
 import type {
   Episode,
@@ -20,11 +22,9 @@ import type {
   SeriesRelease,
 } from '@hubarr/shared';
 import {
-  msBoltFill,
   msBookmark,
   msBookmarkFill,
   msCheckCircle,
-  msChevronRight,
   msDelete,
   msDownload,
   msEdit,
@@ -45,7 +45,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { ApiError } from '../../app/api/client';
 import { useLiveQuery } from '../../app/live';
-import { useServiceFab } from '../../app/service-chrome';
+import { useActionBar } from '../../app/service-chrome';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
@@ -55,6 +55,12 @@ import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailFacts from '../../components/ds/DetailFacts.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
+import DetailTabs from '../../components/ds/DetailTabs.vue';
+import { useDetailTab } from '../../app/detail-tab';
+import { isConfigured } from '../../app/services';
+import { useSessionStore } from '../../app/stores/session';
+import { discoverApi } from '../discover/discover-api';
+import MovieCredits from '../movies/MovieCredits.vue';
 import WatchedBadge from '../activity/WatchedBadge.vue';
 import { showEpisodes, useWatched, watchedCount, watchedProgress } from '../activity/watched';
 import DetailSuggestions from '../discover/DetailSuggestions.vue';
@@ -154,15 +160,55 @@ watch(queued, (current, previous) => {
       queryKey: seriesKeys.seriesSection(props.value.slug, id.value, section),
     });
 });
-const configWanted = ref(false);
+
+const series = computed<SeriesDetail | undefined>(() => detail.data.value);
+
+// ── Onglets (plan des écarts C1), gardés dans l'URL ─────────────────────────
+const session = useSessionStore();
+/** Distribution lue sur TMDB (Sonarr n'en donne pas) : onglet seulement avec TMDB. */
+const castAvailable = computed(
+  () =>
+    isConfigured(session.services, 'tmdb') &&
+    series.value?.tmdbId !== undefined &&
+    series.value.tmdbId !== null &&
+    series.value.tmdbId > 0,
+);
+const tabValues = computed(() =>
+  (['saisons', 'fichiers', 'historique', 'distribution', 'reglages'] as const).filter(
+    (value) => value !== 'distribution' || castAvailable.value,
+  ),
+);
+const tab = useDetailTab(tabValues);
+const tabs = computed(() =>
+  tabValues.value.map((value) => ({ value, label: t(`media.detail.tabs.${value}`) })),
+);
+const tmdbCast = useQuery({
+  queryKey: computed(() => ['discover', 'detail', 'tv', series.value?.tmdbId ?? 0] as const),
+  queryFn: ({ signal }) => discoverApi.detail('tv', series.value?.tmdbId ?? 0, signal),
+  enabled: computed(() => castAvailable.value && tab.value === 'distribution'),
+  staleTime: 300_000,
+  retry: false,
+});
+const cast = computed(() =>
+  (tmdbCast.data.value?.cast ?? []).map((person) => ({
+    person: {
+      personName: person.name,
+      personTmdbId: null,
+      character: person.character,
+      job: null,
+      department: null,
+      type: 'cast' as const,
+      image: person.profile,
+    },
+    role: person.character,
+  })),
+);
 const config = useQuery({
   queryKey: computed(() => seriesKeys.config(props.value.slug)),
   queryFn: ({ signal }) => seriesApi.config(props.value.slug, signal),
-  enabled: computed(() => open.value && configWanted.value),
+  enabled: computed(() => open.value && tab.value === 'reglages'),
   staleTime: 60_000,
 });
-
-const series = computed<SeriesDetail | undefined>(() => detail.data.value);
 // Épisodes vus par l'utilisateur connecté (Tracearr, lot 7).
 const watchedIndex = useWatched();
 const watchedEpisodes = computed(() =>
@@ -391,10 +437,9 @@ async function deleteFile(): Promise<void> {
 
 type ReleaseTarget = { kind: 'episode'; episode: Episode } | { kind: 'season'; season: number };
 type Panel =
-  | { kind: 'history'; season: number | null }
-  | { kind: 'files'; season: number | null }
+  | { kind: 'history'; season: number }
+  | { kind: 'files'; season: number }
   | { kind: 'rename'; season: number | null }
-  | { kind: 'edit' }
   | { kind: 'releases'; target: ReleaseTarget };
 const panel = ref<Panel | null>(null);
 
@@ -405,13 +450,9 @@ const panelTitle = computed(() => {
     case 'history':
       return t('media.series.detail.history');
     case 'files':
-      return value.season === null
-        ? t('media.series.detail.filemanager_title')
-        : t('media.series.detail.filemanager_season_title_tpl', { n: value.season });
+      return t('media.series.detail.filemanager_season_title_tpl', { n: value.season });
     case 'rename':
       return t('media.series.detail.rename_files');
-    case 'edit':
-      return t('media.series.detail.edit_series_tpl', { title: title.value });
     case 'releases':
       return value.target.kind === 'season'
         ? t('media.series.detail.releases_season_tpl', { n: value.target.season })
@@ -433,7 +474,6 @@ const history = useQuery({
 });
 
 function openPanel(next: Panel): void {
-  if (next.kind === 'edit') configWanted.value = true;
   if (next.kind === 'releases') void loadReleases(next.target);
   panel.value = next;
 }
@@ -496,7 +536,6 @@ async function saveEdit(changes: SeriesEditRequest): Promise<void> {
     const { series: updated } = await seriesApi.edit(props.value.slug, id.value, changes);
     queryClient.setQueryData(seriesKeys.series(props.value.slug, id.value), updated);
     showBanner('success', t('media.series.detail.series_updated'));
-    panel.value = null;
     emitChanged();
   } catch (error) {
     showBanner('error', t('media.series.detail.save_error_tpl', { error: errorText(error) }));
@@ -580,13 +619,39 @@ const facts = computed(() => {
 // place du FAB d'ajout ; recherche et actualisation restent dans la rangée
 // d'actions, avec le suivi.
 const { smAndDown } = useDisplay();
-useServiceFab(() =>
+// Mobile (refonte §4 bis) : barre d'actions fixe — recherche des manquants,
+// suivi ; actualisation, renommage, fichiers et édition dans « Plus ».
+useActionBar(() =>
   smAndDown.value && series.value
     ? {
-        icon: msBoltFill,
-        label: t('common.ds.actions'),
-        testId: 'series-speed-dial',
-        actions: [
+        primary: {
+          icon: msSearch,
+          label: t('media.series.detail.search_monitored'),
+          testId: 'series-search-missing',
+          loading: busy.search,
+          onClick: () => void searchMissing(),
+        },
+        items: [
+          {
+            icon: series.value.monitored ? msBookmarkFill : msBookmark,
+            label: t(
+              series.value.monitored
+                ? 'media.series.detail.unmonitor'
+                : 'media.series.detail.monitor',
+            ),
+            testId: 'series-monitor',
+            loading: busy.monitor,
+            pressed: series.value.monitored,
+            onClick: () => void toggleMonitor(),
+          },
+        ],
+        more: [
+          {
+            icon: msRefresh,
+            label: t('media.series.detail.refresh_scan'),
+            testId: 'series-refresh',
+            onClick: () => void refresh(),
+          },
           {
             icon: msEditSquare,
             label: t('media.series.detail.rename_files'),
@@ -600,7 +665,7 @@ useServiceFab(() =>
             label: t('media.series.detail.manage_files'),
             testId: 'series-files-open',
             onClick: () => {
-              openPanel({ kind: 'files', season: null });
+              tab.value = 'fichiers';
             },
           },
           {
@@ -608,7 +673,7 @@ useServiceFab(() =>
             label: t('media.series.detail.modify'),
             testId: 'series-edit-open',
             onClick: () => {
-              openPanel({ kind: 'edit' });
+              tab.value = 'reglages';
             },
           },
         ],
@@ -626,6 +691,9 @@ useServiceFab(() =>
       :poster="poster"
       title-test="series-title"
       back-test="series-detail-close"
+      tone="series"
+      service="sonarr"
+      :slug="props.slug"
       @back="goBack"
     >
       <template #title
@@ -664,90 +732,71 @@ useServiceFab(() =>
             series.certification
           }}</v-chip>
         </div>
-        <div v-if="series && series.genres.length > 0" class="d-flex flex-wrap ga-1 mt-2">
+        <div v-if="series && series.genres.length > 0" class="d-flex flex-wrap ga-1">
           <v-chip v-for="genre in series.genres" :key="genre" size="x-small" variant="tonal">{{
             genre
           }}</v-chip>
         </div>
+        <DetailFacts v-if="series" :facts="facts" />
       </template>
 
-      <template v-if="series" #aside>
-        <!-- État : épisodes présents, suivi, statut de diffusion, taille -->
+      <!-- État : épisodes présents, suivi, statut de diffusion, taille -->
+      <template v-if="series && progress" #status>
         <DetailState
-          v-if="progress"
           :color="progress.percent === 100 ? 'success' : 'warning'"
           :icon="progress.percent === 100 ? msCheckCircle : msError"
           :title="t('media.page.episodes', { files: progress.files, total: progress.total })"
           :subtitle="stateDetail"
         />
-        <!-- Actions : recherche en premier, suivi (état explicite), actualisation, gestion -->
-        <div class="detail-actions">
-          <v-btn
-            v-write
-            :prepend-icon="msSearch"
-            color="service"
-            variant="flat"
-            :loading="busy.search"
-            data-test="series-search-missing"
-            @click="searchMissing"
-            >{{ t('media.series.detail.search_monitored') }}</v-btn
-          >
-          <div class="detail-actions__list">
-            <v-btn
-              v-write
-              :prepend-icon="series.monitored ? msBookmarkFill : msBookmark"
-              variant="text"
-              :aria-pressed="series.monitored"
-              :loading="busy.monitor"
-              data-test="series-monitor"
-              @click="toggleMonitor"
-              >{{
-                t(
-                  series.monitored
-                    ? 'media.series.detail.unmonitor'
-                    : 'media.series.detail.monitor',
-                )
-              }}</v-btn
-            >
-            <v-btn
-              v-write
-              :prepend-icon="msRefresh"
-              variant="text"
-              :loading="busy.refresh"
-              data-test="series-refresh"
-              @click="refresh"
-              >{{ t('media.series.detail.refresh_scan') }}</v-btn
-            >
-            <!-- Mobile : renommage, fichiers et édition dans le speed-dial -->
-            <template v-if="!smAndDown">
-              <v-btn
-                v-write
-                :prepend-icon="msEditSquare"
-                variant="text"
-                data-test="series-rename-open"
-                @click="openPanel({ kind: 'rename', season: null })"
-                >{{ t('media.series.detail.rename_files') }}</v-btn
-              >
-              <v-btn
-                v-write
-                :prepend-icon="msFileCopy"
-                variant="text"
-                data-test="series-files-open"
-                @click="openPanel({ kind: 'files', season: null })"
-                >{{ t('media.series.detail.manage_files') }}</v-btn
-              >
-              <v-btn
-                v-write
-                :prepend-icon="msEdit"
-                variant="text"
-                data-test="series-edit-open"
-                @click="openPanel({ kind: 'edit' })"
-                >{{ t('media.series.detail.modify') }}</v-btn
-              >
-            </template>
-          </div>
-        </div>
-        <DetailFacts :facts="facts" />
+      </template>
+      <!-- Actions (grand écran ; sur mobile, la barre d'actions fixe) : recherche
+           d'abord, suivi (état explicite), renommage, actualisation ; fichiers et
+           édition ont leurs onglets. -->
+      <template v-if="series" #actions>
+        <v-btn
+          v-write
+          :prepend-icon="msSearch"
+          color="primary"
+          variant="flat"
+          :loading="busy.search"
+          data-test="series-search-missing"
+          @click="searchMissing"
+          >{{ t('media.series.detail.search_monitored') }}</v-btn
+        >
+        <v-btn
+          v-write
+          :prepend-icon="series.monitored ? msBookmarkFill : msBookmark"
+          variant="outlined"
+          :aria-pressed="series.monitored"
+          :loading="busy.monitor"
+          data-test="series-monitor"
+          @click="toggleMonitor"
+          >{{
+            t(series.monitored ? 'media.series.detail.unmonitor' : 'media.series.detail.monitor')
+          }}</v-btn
+        >
+        <v-btn
+          v-write
+          :prepend-icon="msEditSquare"
+          variant="outlined"
+          data-test="series-rename-open"
+          @click="openPanel({ kind: 'rename', season: null })"
+          >{{ t('media.series.detail.rename_files') }}</v-btn
+        >
+        <v-btn
+          v-write
+          :icon="msRefresh"
+          variant="outlined"
+          :loading="busy.refresh"
+          :aria-label="t('media.series.detail.refresh_scan')"
+          :title="t('media.series.detail.refresh_scan')"
+          data-test="series-refresh"
+          @click="refresh"
+        />
+      </template>
+
+      <template v-if="series" #tabs>
+        <DetailTabs v-model="tab" :tabs="tabs" />
       </template>
 
       <EmptyState v-if="notFound" :icon="msError" :title="t('media.api.series_not_found')" />
@@ -776,7 +825,8 @@ useServiceFab(() =>
           </div>
         </v-alert>
 
-        <div class="detail-page__cards">
+        <!-- Saisons : synopsis, résumé, saisons et épisodes, suggestions -->
+        <div v-if="tab === 'saisons'" class="detail-page__cards">
           <DetailCard :title="t('media.series.detail.synopsis')" class="detail-page__wide">
             <p
               class="text-body-medium detail-overview"
@@ -858,33 +908,63 @@ useServiceFab(() =>
 
           <!-- Suggestions TMDB : recommandations et similaires -->
           <DetailSuggestions type="tv" :tmdb-id="series.tmdbId" class="detail-page__wide" />
+        </div>
 
-          <!-- Historique résumé : l'historique complet en feuille -->
+        <!-- Fichiers de la série -->
+        <DetailCard
+          v-else-if="tab === 'fichiers'"
+          v-write
+          :title="t('media.series.detail.filemanager_title')"
+          data-test="series-files-tab"
+        >
+          <SeriesFileManager
+            :slug="props.slug"
+            :series-id="series.id"
+            :season="null"
+            @saved="onPanelSaved"
+          />
+        </DetailCard>
+
+        <!-- Historique : frise complète -->
+        <DetailCard
+          v-else-if="tab === 'historique'"
+          :title="t('media.series.detail.history')"
+          :icon="msHistory"
+          data-test="series-history-card"
+        >
+          <SeriesHistoryPanel :items="history.data.value" :season="null" />
+        </DetailCard>
+
+        <!-- Distribution (TMDB) -->
+        <section v-else-if="tab === 'distribution'" data-test="series-cast">
+          <v-progress-linear v-if="tmdbCast.isPending.value" indeterminate color="service" />
+          <p v-else-if="cast.length === 0" class="text-body-medium text-muted">
+            {{ t('media.films.detail.no_cast') }}
+          </p>
+          <MovieCredits v-else :people="cast" />
+        </section>
+
+        <!-- Réglages : édition (profil, suivi, dossier, étiquettes), suppression -->
+        <template v-else>
           <DetailCard
-            :title="t('media.series.detail.history')"
-            :icon="msHistory"
-            data-test="series-history-card"
+            v-write
+            :title="t('media.series.detail.modify')"
+            :icon="msEdit"
+            data-test="series-settings"
           >
-            <template #actions>
-              <v-btn
-                variant="text"
-                size="small"
-                :append-icon="msChevronRight"
-                data-test="series-history-open"
-                @click="openPanel({ kind: 'history', season: null })"
-                >{{ t('common.action.view_all') }}</v-btn
-              >
-            </template>
-            <v-progress-linear v-if="history.isPending.value" indeterminate color="service" />
-            <SeriesHistoryPanel
-              v-else
-              :items="(history.data.value ?? []).slice(0, 3)"
-              :season="null"
+            <SeriesEditPanel
+              :slug="props.slug"
+              :series="series"
+              :config="config.data.value"
+              :saving="busy.saving"
+              @save="saveEdit"
+              @update-path="updatePath"
+              @delete="deleteOpen = true"
+              @cancel="tab = 'saisons'"
             />
           </DetailCard>
-
           <!-- Suppression, repliée -->
-          <v-expansion-panels v-write variant="accordion" class="detail-page__wide detail-more">
+          <v-expansion-panels v-write variant="accordion" class="mt-4 detail-more">
             <v-expansion-panel elevation="0" rounded="lg" eager>
               <v-expansion-panel-title>
                 <span class="d-flex align-center ga-2 text-error"
@@ -904,7 +984,7 @@ useServiceFab(() =>
               </v-expansion-panel-text>
             </v-expansion-panel>
           </v-expansion-panels>
-        </div>
+        </template>
       </template>
     </DetailLayout>
 
@@ -934,17 +1014,6 @@ useServiceFab(() =>
           :series-id="series.id"
           :season="panel.season"
           @done="onPanelSaved"
-        />
-        <SeriesEditPanel
-          v-else-if="panel.kind === 'edit'"
-          :slug="props.slug"
-          :series="series"
-          :config="config.data.value"
-          :saving="busy.saving"
-          @save="saveEdit"
-          @update-path="updatePath"
-          @delete="deleteOpen = true"
-          @cancel="panel = null"
         />
         <div v-else-if="panel.kind === 'releases'" data-test="series-releases">
           <div v-if="releases.loading" class="d-flex align-center ga-2 pa-3 text-body-small">

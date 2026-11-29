@@ -15,6 +15,8 @@ import type {
   Chart,
   QuickLook,
   TracearrCharts,
+  TracearrComparison,
+  TracearrComparisonPeriod,
   TracearrHistory,
   TracearrStats,
   TracearrUserDetail,
@@ -159,6 +161,8 @@ export function normalizeTracearrStream(
     location: null,
     bandwidthKbps: bitrate,
     progressPercent: duration > 0 ? clampPercent((progress / duration) * 100) : 0,
+    durationMs: duration > 0 ? duration : null,
+    viewOffsetMs: duration > 0 ? progress : null,
   };
 }
 
@@ -301,6 +305,21 @@ export function normalizeTracearrHistory(
     const total = int(r.totalDurationMs);
     const progress = int(r.progressMs);
     const started = parseDate(text(r.startedAt));
+    const stopped = parseDate(text(r.stoppedAt));
+    const video = text(r.videoDecision);
+    const audio = text(r.audioDecision);
+    const product = text(r.product);
+    const device = text(r.device);
+    const bitrate = int(r.bitrate);
+    // Mode de lecture comme pour une lecture en cours, s'il est connu.
+    const decision =
+      r.isTranscode === true
+        ? 'transcode'
+        : video === 'copy' || audio === 'copy'
+          ? 'copy'
+          : r.isTranscode === false || video !== null || audio !== null
+            ? 'direct play'
+            : null;
     return {
       quickLook: quickLook(r, showTmdb),
       title: fullTitle(r),
@@ -316,6 +335,16 @@ export function normalizeTracearrHistory(
       durationMs: int(r.durationMs),
       watched: r.watched === true,
       percentComplete: total > 0 ? clampPercent((progress / total) * 100) : 0,
+      stoppedAt: stopped === null ? null : Math.floor(stopped.getTime() / 1000),
+      totalDurationMs: total > 0 ? total : null,
+      product,
+      player: text(r.player),
+      device: device !== null && device === product ? null : device,
+      quality: text(r.resolution) ?? text(r.quality),
+      transcodeDecision: decision,
+      videoDecision: video,
+      audioDecision: audio,
+      bitrateKbps: bitrate > 0 ? bitrate : null,
     };
   });
 }
@@ -392,6 +421,109 @@ export function tracearrUserStats(rows: TracearrHistory['rows']): TracearrUserDe
       rows.map((r) => r.showTitle ?? r.title),
       5,
     ),
+  };
+}
+
+// ── Comparaison des utilisateurs ────────────────────────────────────────────
+
+/** Lignes d'historique parcourues au plus pour une comparaison (100 par page). */
+export const COMPARISON_SCAN_MAX = 5_000;
+/** Comparaison gardée en cache (l'historique entier peut être parcouru). */
+export const COMPARISON_TTL_MS = 600_000;
+/** Durée de chaque période en jours ; `null` : depuis le début. */
+export const COMPARISON_DAYS: Record<TracearrComparisonPeriod, number | null> = {
+  '7d': 7,
+  '30d': 30,
+  '1y': 365,
+  all: null,
+};
+
+type PlatformUsage = TracearrComparison['platforms'][number];
+
+function addUsage(map: Map<string, PlatformUsage>, name: string, durationMs: number): void {
+  const usage = map.get(name) ?? { name, plays: 0, watchTimeMs: 0 };
+  usage.plays += 1;
+  usage.watchTimeMs += durationMs;
+  map.set(name, usage);
+}
+
+const byPlays = (a: { plays: number; name: string }, b: { plays: number; name: string }) =>
+  b.plays - a.plays || a.name.localeCompare(b.name);
+
+/**
+ * Comparaison des utilisateurs : lectures de `rows` regroupées par
+ * utilisateur (jeton, sinon nom ; une lecture sans l'un ni l'autre est
+ * ignorée), les plus actifs d'abord, avec leurs plateformes. `names` donne le nom affiché de chaque jeton (liste des
+ * utilisateurs), à défaut celui de l'historique.
+ */
+export function tracearrComparison(
+  rows: TracearrHistory['rows'],
+  period: TracearrComparisonPeriod,
+  names: ReadonlyMap<string, string>,
+  scan: { scannedRows: number; truncated: boolean },
+): TracearrComparison {
+  interface Acc {
+    key: string | null;
+    displayName: string;
+    plays: number;
+    watchTimeMs: number;
+    movies: number;
+    episodes: number;
+    lastSeen: number;
+    platforms: Map<string, PlatformUsage>;
+  }
+  const users = new Map<string, Acc>();
+  const platforms = new Map<string, PlatformUsage>();
+  let plays = 0;
+  let watchTimeMs = 0;
+  for (const row of rows) {
+    const name = (row.userKey === null ? null : names.get(row.userKey)) ?? row.userDisplayName;
+    const id = row.userKey ?? (name === null ? null : `name:${name}`);
+    if (id === null) continue;
+    const acc = users.get(id) ?? {
+      key: row.userKey,
+      displayName: name ?? '—',
+      plays: 0,
+      watchTimeMs: 0,
+      movies: 0,
+      episodes: 0,
+      lastSeen: 0,
+      platforms: new Map<string, PlatformUsage>(),
+    };
+    acc.plays += 1;
+    acc.watchTimeMs += row.durationMs;
+    if (row.mediaType === 'movie') acc.movies += 1;
+    if (row.mediaType === 'episode') acc.episodes += 1;
+    acc.lastSeen = Math.max(acc.lastSeen, row.watchedAt);
+    const platform = row.platform ?? '—';
+    addUsage(acc.platforms, platform, row.durationMs);
+    addUsage(platforms, platform, row.durationMs);
+    plays += 1;
+    watchTimeMs += row.durationMs;
+    users.set(id, acc);
+  }
+  return {
+    period,
+    users: [...users.values()]
+      .map((acc) => ({
+        key: acc.key,
+        displayName: acc.displayName,
+        plays: acc.plays,
+        watchTimeMs: acc.watchTimeMs,
+        movies: acc.movies,
+        episodes: acc.episodes,
+        lastSeen: acc.lastSeen,
+        platforms: [...acc.platforms.values()].sort(byPlays),
+      }))
+      .sort(
+        (a, b) =>
+          b.plays - a.plays ||
+          b.watchTimeMs - a.watchTimeMs ||
+          a.displayName.localeCompare(b.displayName),
+      ),
+    platforms: [...platforms.values()].sort(byPlays),
+    totals: { plays, watchTimeMs },
+    ...scan,
   };
 }
 
@@ -696,6 +828,84 @@ export class TracearrClient {
       scannedRows: scanned,
       truncated: cursor !== null,
     };
+  }
+
+  /**
+   * Comparaison des utilisateurs sur une période : l'API publique n'a pas
+   * d'agrégat par utilisateur, on parcourt donc l'historique (v2 avec `since`
+   * et curseur, sinon v1 page par page), du plus récent au plus ancien,
+   * jusqu'au début de la période ou `COMPARISON_SCAN_MAX` lignes. Gardée
+   * `COMPARISON_TTL_MS` ; une panne donne une comparaison vide, non gardée.
+   */
+  async comparison(
+    period: TracearrComparisonPeriod,
+    nowMs = Date.now(),
+  ): Promise<TracearrComparison> {
+    const cacheKey = `tracearr.comparison.${period}`;
+    const hit = this.cache?.get(cacheKey);
+    if (hit !== undefined) return hit as TracearrComparison;
+    const days = COMPARISON_DAYS[period];
+    const sinceMs = days === null ? null : nowMs - days * 86_400_000;
+    const sinceSec = sinceMs === null ? 0 : Math.floor(sinceMs / 1000);
+    const found: TracearrHistory['rows'] = [];
+    let scanned = 0;
+    let more = false;
+    let failed = false;
+    /** Ajoute une page ; vrai s'il faut lire la suivante. */
+    const take = (page: TracearrHistory['rows'], hasNext: boolean): boolean => {
+      scanned += page.length;
+      found.push(...page.filter((row) => row.watchedAt >= sinceSec));
+      const oldest = page.reduce((min, row) => Math.min(min, row.watchedAt), Infinity);
+      const reachedStart = sinceMs !== null && oldest < sinceSec;
+      more = hasNext && !reachedStart;
+      return more && scanned < COMPARISON_SCAN_MAX;
+    };
+
+    let cursor: string | null = null;
+    let v1 = false;
+    for (;;) {
+      const response = await this.#v2Request('/history', {
+        pageSize: '100',
+        ...(sinceMs !== null ? { since: new Date(sinceMs).toISOString() } : {}),
+        ...(cursor !== null ? { cursor } : {}),
+      });
+      if (response === false) {
+        v1 = true;
+        break;
+      }
+      if (!response?.ok) {
+        failed = scanned === 0;
+        break;
+      }
+      const next = text(record(response.data.meta).nextCursor);
+      cursor = next !== null && isCursor(next) ? next : null;
+      if (!take(normalizeTracearrHistory(response.data, null), cursor !== null)) break;
+    }
+    if (v1) {
+      for (let page = 1; ; page += 1) {
+        const response = await this.#v1('/history', { page: String(page), pageSize: '100' });
+        if (!response?.ok) {
+          failed = scanned === 0;
+          break;
+        }
+        const total = int(record(response.data.meta).total);
+        if (!take(normalizeTracearrHistory(response.data, null), page * 100 < total)) break;
+      }
+    }
+
+    const users = await this.#v1('/users', { page: '1', pageSize: '100' });
+    const names = new Map<string, string>();
+    if (users?.ok === true) {
+      for (const user of normalizeTracearrUsers(users.data, new Map())) {
+        if (user.key !== null && user.displayName !== null) names.set(user.key, user.displayName);
+      }
+    }
+    const result = tracearrComparison(found, period, names, {
+      scannedRows: scanned,
+      truncated: more,
+    });
+    if (!failed) this.cache?.set(cacheKey, result, COMPARISON_TTL_MS);
+    return result;
   }
 
   /**

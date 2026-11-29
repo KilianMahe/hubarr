@@ -102,6 +102,61 @@ export function cutoffFiltered(query: CutoffQuery): boolean {
   return query.q !== '' || query.profile > 0;
 }
 
+// ── Films manquants ─────────────────────────────────────────────────────────
+
+/** État de sortie d'un film manquant ; `all` : tous. */
+export const MISSING_STATUSES = ['all', 'released', 'inCinemas', 'announced'] as const;
+export type MissingStatus = (typeof MISSING_STATUSES)[number];
+
+/** Tris des manquants (colonne et sens) ; le premier est le défaut (ordre de Radarr). */
+export const MISSING_SORTS = [
+  'release-desc',
+  'release-asc',
+  'added-desc',
+  'added-asc',
+  'title-asc',
+  'year-desc',
+  'year-asc',
+] as const;
+export type MissingSort = (typeof MISSING_SORTS)[number];
+
+export interface MissingQuery {
+  page: number;
+  q: string;
+  /** Profil de qualité (id) ; 0 : tous. */
+  profile: number;
+  status: MissingStatus;
+  sort: MissingSort;
+}
+
+export const DEFAULT_MISSING_QUERY: MissingQuery = {
+  page: 1,
+  q: '',
+  profile: 0,
+  status: 'all',
+  sort: 'release-desc',
+};
+
+export function missingQueryFrom(raw: Record<string, RawQueryValue>): MissingQuery {
+  return {
+    ...cutoffQueryFrom(raw),
+    status: oneOf(MISSING_STATUSES, firstQueryValue(raw.status)) ?? 'all',
+    sort: oneOf(MISSING_SORTS, firstQueryValue(raw.sort)) ?? 'release-desc',
+  };
+}
+
+export function missingParams(query: MissingQuery): Record<string, string> {
+  const params = cutoffParams(query);
+  if (query.status !== 'all') params.status = query.status;
+  if (query.sort !== 'release-desc') params.sort = query.sort;
+  return params;
+}
+
+/** Manquants filtrés ou triés autrement ? Le serveur lit alors toute la liste avant de paginer. */
+export function missingFiltered(query: MissingQuery): boolean {
+  return cutoffFiltered(query) || query.status !== 'all' || query.sort !== 'release-desc';
+}
+
 // ── Recherche par titre ─────────────────────────────────────────────────────
 
 /** Texte comparable : minuscules, sans accents ni espaces superflus. */

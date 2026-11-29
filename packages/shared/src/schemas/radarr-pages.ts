@@ -33,7 +33,10 @@ export const missingMovieSchema = z.object({
   poster: nullableString,
 });
 export type MissingMovie = z.infer<typeof missingMovieSchema>;
-export const missingPageSchema = paged(missingMovieSchema);
+export const missingPageSchema = paged(missingMovieSchema).extend({
+  /** Films manquants de l'instance, sans filtre (« Rechercher tous les manquants »). */
+  allRecords: z.number(),
+});
 export type MissingPage = z.infer<typeof missingPageSchema>;
 
 export const cutoffMovieSchema = z.object({

@@ -3,16 +3,13 @@
 // sections du tableau de bord (`DashboardSections`). Source unique des valeurs
 // permises et des valeurs par défaut : le serveur valide, le front affiche.
 
-import { ACCENT_CHOICES } from '../theme/accents';
-import { THEME_CHOICES } from '../theme/presets';
-
-export type DisplayOptionType = 'select' | 'switch' | 'timezone' | 'color' | 'theme';
+export type DisplayOptionType = 'select' | 'switch' | 'timezone';
 
 export interface DisplayOptionSpec {
   type: DisplayOptionType;
   /** Valeur par défaut (chaîne, comme en base dans l'original). */
   default: string;
-  /** Valeurs permises (`select`, `color`, `theme`). */
+  /** Valeurs permises (`select`). */
   options?: readonly string[];
   /** Clé i18n du libellé. */
   labelKey: string;
@@ -56,19 +53,6 @@ export const DISPLAY_OPTIONS = {
     options: ['24h', '12h'],
     labelKey: 'admin.display.time_format.label',
   },
-  display_theme_color: {
-    type: 'color',
-    default: 'theme_default',
-    options: ACCENT_CHOICES,
-    labelKey: 'admin.display.theme_color.label',
-  },
-  display_theme: {
-    type: 'theme',
-    default: 'classic',
-    options: THEME_CHOICES,
-    labelKey: 'admin.display.theme.label',
-    helpKey: 'admin.display.theme.help',
-  },
   display_qbit_refresh: {
     type: 'select',
     default: '2',
@@ -96,12 +80,6 @@ export const DISPLAY_OPTIONS = {
     options: ['auto', 'tautulli', 'tracearr'],
     labelKey: 'admin.display.activity_source.label',
     helpKey: 'admin.display.activity_source.help',
-  },
-  display_ui_density: {
-    type: 'select',
-    default: 'comfortable',
-    options: ['comfortable', 'compact'],
-    labelKey: 'admin.display.ui_density.label',
   },
   display_page_size: {
     type: 'select',
@@ -155,22 +133,30 @@ export function displayOptionLabelKey(key: DisplayOptionKey, value: string): str
 /** Langues de métadonnées TMDB proposées dans la section « Langues » de l'original. */
 export const LANGUAGES_SECTION_METADATA = ['fr-FR', 'en-US'] as const;
 
-/** Sections du tableau de bord, dans l'ordre par défaut (`DashboardSections`). */
+/**
+ * Sections du tableau de bord, dans l'ordre par défaut (`DashboardSections`) :
+ * celui de l'accueil de la refonte (design/refonte/DESIGN.md §4) — files
+ * d'attente, semaine, tendances et volume téléchargé d'abord. Une section
+ * ajoutée se range à la fin des dispositions déjà enregistrées
+ * (`readDashboardLayout`).
+ */
 export const DASHBOARD_SECTIONS = [
-  'upcoming',
-  // Files d'attente Radarr et Sonarr (P5d.1, V21).
+  // Files d'attente Radarr et Sonarr (P5d.1, V21) : « En cours » de l'accueil.
   'queue',
+  'upcoming',
+  'trending',
   // Statistiques des admins (lot 13) : Go téléchargés par jour, espace disque.
   'downloads',
-  'disks',
   'requests',
-  'health',
   'plex',
+  'health',
+  'disks',
   'emby',
   'transmission',
   'watchlist',
-  'trending',
   'recent',
+  // Mise en avant d'un titre et compteurs de la bibliothèque (ancien bandeau, refonte §4).
+  'hero',
 ] as const;
 export type DashboardSection = (typeof DASHBOARD_SECTIONS)[number];
 

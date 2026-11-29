@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Démarrage de la SPA : état initial (`GET /api/bootstrap`), puis langue et thème.
+// Démarrage de la SPA : état initial (`GET /api/bootstrap`), puis langue.
 // Le client API typé et les stores (session, préférences) reprendront ce
 // chargement en P0.12.
 
 import {
   DEFAULT_LOCALE,
   bootstrapResponseSchema,
-  resolveTheme,
   type BootstrapResponse,
   type Locale,
-  type ResolvedTheme,
 } from '@hubarr/shared';
 import { appUrl } from './base-path';
 import { localeFromQuery } from './plugins/i18n';
@@ -37,9 +35,4 @@ export async function fetchBootstrap(
  */
 export function resolveLocale(search: string, bootstrap: BootstrapResponse | null): Locale {
   return localeFromQuery(search) ?? bootstrap?.locale ?? DEFAULT_LOCALE;
-}
-
-/** Thème du bootstrap ; sans serveur, le mode classique par défaut (comme `/api/theme.css`). */
-export function resolveInitialTheme(bootstrap: BootstrapResponse | null): ResolvedTheme {
-  return bootstrap?.theme ?? resolveTheme(undefined, undefined);
 }

@@ -5,6 +5,7 @@
 // (liste chargée à l'ouverture ; à défaut, la valeur enregistrée reste choisie).
 import {
   SERVICE_SETTINGS,
+  type InstanceColorId,
   type InstanceListResponse,
   type InstanceType,
   type ServiceInstance,
@@ -19,10 +20,16 @@ import { z } from 'zod';
 import { ApiError, api } from '../../app/api/client';
 import DialogTitle from '../../components/DialogTitle.vue';
 import PasswordField from '../../components/PasswordField.vue';
+import InstanceColorPicker from './InstanceColorPicker.vue';
 import { instanceActions } from './settings-api';
 
 const open = defineModel<boolean>({ required: true });
-const props = defineProps<{ type: InstanceType; instance: ServiceInstance | null }>();
+const props = defineProps<{
+  type: InstanceType;
+  instance: ServiceInstance | null;
+  /** Couleur par défaut de l'instance (aperçu de « Par défaut »). */
+  defaultColor: string;
+}>();
 const emit = defineEmits<{ saved: [list: InstanceListResponse] }>();
 
 const { t } = useI18n();
@@ -35,6 +42,7 @@ const form = reactive({
   slug: '',
   enabled: true,
   qualityProfile: '',
+  color: null as InstanceColorId | null,
 });
 const errors = ref<{ key: string; reason: string }[]>([]);
 
@@ -75,6 +83,7 @@ watch(open, (visible) => {
     slug: current?.slug ?? '',
     enabled: current?.enabled ?? true,
     qualityProfile: current?.defaultQualityProfileId?.toString() ?? '',
+    color: current?.color ?? null,
   });
   profiles.value = [];
   if (current !== null) void loadProfiles(current);
@@ -100,6 +109,7 @@ const submit = useMutation({
       apiKey: form.apiKey,
       slug: form.slug,
       enabled: form.enabled,
+      color: form.color,
     };
     return props.instance === null
       ? instanceActions.add(props.type, base)
@@ -166,6 +176,7 @@ const submit = useMutation({
             autocomplete="off"
             class="mb-2"
           />
+          <InstanceColorPicker v-model="form.color" :default-color="defaultColor" />
           <v-switch
             v-model="form.enabled"
             :label="t('admin.instances.col.enabled')"

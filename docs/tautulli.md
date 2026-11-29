@@ -10,10 +10,11 @@ Hubarr shows your Plex server's activity through [Tautulli](https://tautulli.com
 
 ## The page
 
-- **Now playing**: one card per stream (poster, title, user, player, state, Direct Play / Direct Stream / transcode, quality, codecs, bandwidth, progress), refreshed every 10 seconds; click to open the title's details (summary, genres, directors, cast, file details).
+- **Header**: the page is titled **Activity**; when Tracearr or Emby is also set up, a **Tautulli · Tracearr · Emby** switch (the services set up) at the top right (under the title on mobile) moves from one source to the other.
+- **Now playing**: a summary line (streams, direct play, transcodes, bandwidth with LAN and WAN), then one card per stream (poster, title, user and player, a green **Direct Play**, blue **Direct Stream** or orange **Transcode** pill, codecs, quality, bitrate and network in monospace, progress in minutes, **42 / 112 min**, or as a percentage when the length is unknown), refreshed every 10 seconds; click to open the title's details (summary, genres, directors, cast, file details).
 - **Filters**: period (7, 30 or 90 days), metric (play count or duration) and user; they apply to statistics and charts.
-- **Statistics**: most watched and most popular movies and shows, most active users and platforms, most concurrent streams.
-- **Charts**: plays over time (by media or stream type), by hour, by day of week, by platform, by source and stream resolution, by user, and concurrent streams.
+- **Statistics**: four tiles (most watched movie, most watched show, most active user, peak concurrent streams, with the day and time of the peak) and the **Plays by day of the week** chart, movies in the accent colour and shows in orange; under **Details**, most watched and most popular movies and shows, most active users and platforms, most concurrent streams.
+- **Charts**: plays over time (by media or stream type), by hour, by platform, by source and stream resolution, by user, and concurrent streams. Each chart has a value scale; hover a bar (or tap it) to see its values per series and their total.
 - **History**: 25 plays, then **Load more**; **Libraries** and **Users**.
 
 Posters go through Hubarr: your browser never contacts Tautulli or Plex directly.

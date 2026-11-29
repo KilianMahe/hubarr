@@ -24,6 +24,7 @@ import {
   INSTANCE_TYPES,
   SERVICE_IDS,
   isDisplayOptionKey,
+  isInstanceColorId,
   isInstanceType,
   isServiceId,
   type FlatServiceId,
@@ -37,6 +38,7 @@ import {
   apiKeyOf,
   clearInstanceCredentials,
   createInstance,
+  colorOf,
   defaultQualityProfileIdOf,
   getInstanceBySlug,
   listInstances,
@@ -119,6 +121,7 @@ export function buildExport(db: Db, now: Date = new Date()): ConfigExport {
       position: row.position,
       is_default: row.isDefault,
       default_quality_profile_id: defaultQualityProfileIdOf(row),
+      color: colorOf(row),
     })),
   );
   return {
@@ -288,6 +291,8 @@ export async function applyImport(
     const profile = raw.default_quality_profile_id;
     const defaultQualityProfileId =
       typeof profile === 'number' && Number.isInteger(profile) && profile > 0 ? profile : null;
+    // Couleur absente ou inconnue : inchangée (ancien fichier d'export).
+    const color = isInstanceColorId(raw.color) ? raw.color : undefined;
     try {
       const existing = getInstanceBySlug(db, type, slug);
       if (existing !== null) {
@@ -295,7 +300,7 @@ export async function applyImport(
         const updated = await updateInstance(
           db,
           existing,
-          { name, url, slug, enabled, position, defaultQualityProfileId },
+          { name, url, slug, enabled, position, defaultQualityProfileId, color },
           options,
         );
         if (!sameOrigin(existing.url, url)) clearInstanceCredentials(db, updated);
@@ -303,7 +308,7 @@ export async function applyImport(
         await createInstance(
           db,
           type,
-          { name, url, slug, enabled, position, defaultQualityProfileId },
+          { name, url, slug, enabled, position, defaultQualityProfileId, color },
           options,
         );
       }

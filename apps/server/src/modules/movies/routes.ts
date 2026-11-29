@@ -29,6 +29,7 @@ import {
   parseMovieLibraryQuery,
   qualityProfileSummarySchema,
   rootFolderSummarySchema,
+  libraryInfoSchema,
   withoutPagination,
   type ArrCommandStatus,
   type LibraryWarning,
@@ -36,6 +37,7 @@ import {
 } from '@hubarr/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { libraryInfo } from '../arr/library-info';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { ArrCommand } from '../../integrations/arr/client';
 import { isUpstreamError } from '../../integrations/http';
@@ -296,6 +298,12 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
       schema: { params: slugParams, response: { 200: z.array(qualityProfileSummarySchema) } },
     },
     async (request) => qualityProfiles(clientOf(request)),
+  );
+
+  app.get(
+    `${base}/info`,
+    { config, schema: { params: slugParams, response: { 200: libraryInfoSchema } } },
+    async (request) => libraryInfo(`radarr:${request.params.slug}`, clientOf(request)),
   );
 
   app.get(

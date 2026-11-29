@@ -48,6 +48,12 @@ test('fiche série', async ({ page }, info) => {
   await capture(page, info, '3b-serie', page.getByTestId('series-detail'), true);
 });
 
+test('téléchargements unifiés', async ({ page }, info) => {
+  await page.goto('/telechargements');
+  await expect(page.getByTestId('download-row').first()).toBeVisible();
+  await capture(page, info, '18-downloads', page.getByTestId('downloads-page'));
+});
+
 test('qBittorrent', async ({ page }, info) => {
   await page.goto('/qbittorrent');
   await capture(page, info, '4-qbittorrent', page.getByTestId('torrent-row').first());
@@ -66,8 +72,11 @@ test('réglages', async ({ page }, info) => {
 test('tiroir', async ({ page }, info) => {
   await page.goto(LIBRARY);
   await expect(page.getByTestId('movies-content')).toBeVisible();
-  if (info.project.name === 'mobile') await page.getByTestId('nav-toggle').click();
-  await capture(page, info, '7-drawer', page.getByTestId('nav-drawer'));
+  // Mobile : la page Plus tient lieu de menu.
+  if (info.project.name === 'mobile') {
+    await page.getByTestId('mobile-nav-more').click();
+    await capture(page, info, '7-drawer', page.getByTestId('more-view'));
+  } else await capture(page, info, '7-drawer', page.getByTestId('nav-drawer'));
 });
 
 // Habillage mobile (P5b.4) : onglet « Serveur », actions de la fiche,
@@ -100,27 +109,33 @@ test('sélection par appui long (mobile)', async ({ page, isMobile }, info) => {
 });
 
 // Évolutions d'usage (P5c) : écrans retouchés, captures de référence.
-test('P5c recherche globale ancrée sous le champ (desktop)', async ({ page, isMobile }, info) => {
-  test.skip(isMobile, 'Champ de la barre du haut propre au grand écran');
+test('recherche globale depuis la barre latérale (desktop)', async ({ page, isMobile }, info) => {
+  test.skip(isMobile, 'Bouton de la barre latérale propre au grand écran');
   await page.goto('/tableau-de-bord');
   await expect(page.getByTestId('dashboard-view')).toBeVisible();
-  const field = page.getByTestId('global-search');
-  await field.locator('input').fill('ma');
+  await page.getByTestId('global-search-open').click();
+  await page.getByTestId('global-search').locator('input').fill('ma');
   const results = page.getByTestId('global-search-results');
   await expect(results).toBeVisible();
-  // Bord gauche des résultats aligné sur celui du champ, juste en dessous (V3).
-  const [fieldBox, resultsBox] = [await field.boundingBox(), await results.boundingBox()];
-  if (fieldBox === null || resultsBox === null) throw new Error('boîtes invisibles');
-  expect(Math.abs(resultsBox.x - fieldBox.x)).toBeLessThan(4);
-  expect(resultsBox.y - (fieldBox.y + fieldBox.height)).toBeLessThan(16);
-  await capture(page, info, '11-search', results);
+  await capture(page, info, '11-search', page.getByRole('dialog'));
 });
 
-test('P5c calendrier, mois puis semaine', async ({ page }, info) => {
-  await page.goto('/calendrier?view=month');
-  await capture(page, info, '12-calendar-month', page.getByTestId('calendar-month'), true);
-  await page.getByTestId('view-week').click();
-  await capture(page, info, '13-calendar-week', page.getByTestId('calendar-week'), true);
+test('calendrier : grille à points et liste du jour', async ({ page }, info) => {
+  // Hier : Cartographes, dans la file (liste du jour non vide).
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/calendrier?date=${yesterday}`);
+  await expect(page.getByTestId('calendar-event').first()).toBeVisible();
+  await expect(page.getByTestId('calendar-cell').locator('.cal-dot').first()).toBeVisible();
+  await capture(page, info, '12-calendar', page.getByTestId('calendar-day'), true);
+});
+
+test('découvrir : « À la une » et affiches avec leur état', async ({ page }, info) => {
+  await page.goto('/decouverte?onglet=tendances');
+  const spotlight = page.getByTestId('discover-spotlight');
+  await expect(spotlight).toBeVisible();
+  await expect(page.getByTestId('discover-tab-tendances')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lib-status').first()).toBeVisible();
+  await capture(page, info, '13-discover', spotlight);
 });
 
 test('P5c ajout de film sans recherche saisie', async ({ page }, info) => {
@@ -145,7 +160,7 @@ test('P5d paramètres d’un service, onglets groupes puis pages', async ({
   isMobile,
 }, info) => {
   await openServiceAdmin(page, 'radarr', 'instance-settings-films', 'radarr-tags');
-  if (isMobile) await expect(page.getByTestId('topbar-title')).toHaveText('Radarr · Tags');
+  if (isMobile) await expect(page.getByTestId('arr-admin-title')).toHaveText('Tags');
   else await expect(page.getByTestId('admin-link-radarr-tags')).toHaveClass(/v-tab--selected/);
   await page.screenshot({
     path: `screenshots/${info.project.name}/15-service-settings.png`,
@@ -163,4 +178,52 @@ test('P5d Tracearr, utilisateurs puis statistiques', async ({ page }, info) => {
     path: `screenshots/${info.project.name}/17-tracearr-stats.png`,
     fullPage: true,
   });
+});
+
+test('activité : source, lectures en cours, tuiles et lectures par jour', async ({
+  page,
+}, info) => {
+  await page.goto('/tautulli');
+  await expect(page.getByTestId('activity-source')).toBeVisible();
+  await expect(page.getByTestId('activity-tiles')).toBeVisible();
+  await capture(page, info, '19-activity', page.getByTestId('session-card').first(), true);
+});
+
+test('indexeurs : santé et tableau', async ({ page }, info) => {
+  await page.goto('/prowlarr');
+  await expect(page.getByTestId('prowlarr-health')).toBeVisible();
+  await capture(page, info, '20-indexers', page.getByTestId('prowlarr-indexer-row').first());
+});
+
+test('téléchargements : écran de détail sur mobile', async ({ page, isMobile }, info) => {
+  test.skip(!isMobile, 'Mobile seulement');
+  await page.goto('/telechargements');
+  await page
+    .getByTestId('download-row')
+    .filter({ hasText: 'BluRay' })
+    .first()
+    .getByTestId('download-open')
+    .click();
+  await capture(page, info, '21-download-detail', page.getByTestId('torrent-mobile-detail'));
+});
+
+test('Seerr : utilisateurs en cartes', async ({ page }, info) => {
+  await page.goto('/jellyseerr/utilisateurs');
+  await expect(page.getByTestId('seerr-user-row').first()).toBeVisible();
+  await capture(page, info, '22-seerr-users', page.getByTestId('seerr-page'));
+});
+
+test('Seerr : fiche utilisateur, retour et annulation', async ({ page }) => {
+  await page.goto('/jellyseerr/utilisateurs');
+  await page.locator('[data-test="seerr-user-row"][data-linked="true"]').first().click();
+  const cancel = page.getByTestId('seerr-user-cancel');
+  await expect(cancel).toBeDisabled();
+  const name = page.locator('.v-window input').first();
+  const initial = await name.inputValue();
+  await name.fill(`${initial} modifié`);
+  await expect(cancel).toBeEnabled();
+  await cancel.click();
+  await expect(name).toHaveValue(initial);
+  await page.getByTestId('seerr-user-back').click();
+  await expect(page).toHaveURL(/\/jellyseerr\/utilisateurs$/);
 });

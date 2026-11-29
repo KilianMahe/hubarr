@@ -184,6 +184,7 @@ describe('POST /api/profil/preferences', () => {
     seriesView: 'shelf',
     torrentsView: 'compact',
     torrentsFilter: 'downloading',
+    downloadsSort: 'added',
   } as const;
 
   it('enregistre les préférences du compte, relues par le bootstrap', async () => {

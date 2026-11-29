@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // En-tête de la page affichée (P5b.3, écart E5 « un seul titre par écran ») :
-// un `ServiceHeader` monté s'y inscrit. Sur mobile, la barre du haut affiche
-// alors son titre et son sous-titre et l'en-tête de la page ne garde que ses
-// actions ; sur grand écran, la barre du haut n'affiche plus de titre.
+// un `PageHeader` monté s'y inscrit. Le shell s'en sert pour savoir si la page
+// a son propre en-tête (sinon il affiche lui-même les onglets du service sur mobile).
 
 import { onUnmounted, reactive, watchEffect } from 'vue';
 

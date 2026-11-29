@@ -9,6 +9,7 @@ import { episodeCode, rasterContentType } from '../../../src/integrations/activi
 import {
   embyLocation,
   isEmbyItemId,
+  normalizeEmbyLatest,
   normalizeEmbySessions,
   tmdbIdFromItem,
 } from '../../../src/integrations/activity/emby';
@@ -31,6 +32,7 @@ import {
   normalizeTracearrStats,
   normalizeTracearrStreams,
   normalizeTracearrUsers,
+  tracearrComparison,
 } from '../../../src/integrations/activity/tracearr';
 
 describe('source de l’activité', () => {
@@ -75,6 +77,8 @@ describe('Tautulli', () => {
     user: 'alice@plex',
     ip_address: '10.0.0.1',
     progress_percent: '140',
+    duration: '6720000',
+    view_offset: '2520000',
     bandwidth: '8000',
     transcode_decision: 'transcode',
     stream_video_dynamic_range: 'HDR10',
@@ -102,6 +106,8 @@ describe('Tautulli', () => {
       poster: 'api/tautulli/image?img=%2Flibrary%2Fmetadata%2F40%2Fthumb%2F1',
       userDisplayName: 'alice',
       progressPercent: 100,
+      durationMs: 6_720_000,
+      viewOffsetMs: 2_520_000,
       dynamicRange: 'HDR10',
       bandwidthKbps: 8000,
     });
@@ -191,7 +197,10 @@ describe('Tautulli', () => {
         stat_id: 'popular_tv',
         rows: [{ title: 'S', users_watched: 4, grandparent_thumb: '/library/s' }],
       },
-      { stat_id: 'most_concurrent', rows: [{ title: 'Simultanés', count: 3 }] },
+      {
+        stat_id: 'most_concurrent',
+        rows: [{ title: 'Simultanés', count: 3, started: '1795811400' }],
+      },
       'garbage',
     ]);
     expect(stats.topMovies[0]).toMatchObject({
@@ -202,7 +211,9 @@ describe('Tautulli', () => {
     });
     expect(stats.topUsers[0]).toEqual({ userDisplayName: 'alice', plays: 9, duration: 60 });
     expect(stats.popularShows[0]).toMatchObject({ usersWatched: 4 });
-    expect(stats.mostConcurrent).toEqual([{ title: 'Simultanés', count: 3 }]);
+    expect(stats.mostConcurrent).toEqual([
+      { title: 'Simultanés', count: 3, started: 1_795_811_400 },
+    ]);
     expect(normalizeTautulliStats([]).topMovies).toEqual([]);
   });
 
@@ -283,6 +294,8 @@ describe('Tracearr', () => {
       transcodeDecision: 'transcode',
       device: null,
       progressPercent: 25,
+      durationMs: 1000,
+      viewOffsetMs: 250,
     });
     expect(movie?.poster).toBe(`api/tracearr/image?server=${SERVER}&img=%2Flibrary%2F1%2Fthumb`);
     expect(JSON.stringify(movie)).not.toContain('1.2.3.4');
@@ -372,6 +385,40 @@ describe('Tracearr', () => {
       quickLook: { type: 'movie', id: 7 },
     });
     expect(JSON.stringify(row)).not.toContain('u1');
+    // Sans détail technique : champs nuls, mode de lecture inconnu.
+    expect(row).toMatchObject({ transcodeDecision: null, bitrateKbps: null, stoppedAt: null });
+    const [detailed] = normalizeTracearrHistory(
+      {
+        data: [
+          {
+            media_type: 'movie',
+            media_title: 'F',
+            started_at: '2026-11-20T10:00:00Z',
+            stopped_at: '2026-11-20T11:30:00Z',
+            total_duration_ms: 6_000_000,
+            product: 'Plex Web',
+            device: 'Plex Web',
+            player: 'Firefox',
+            resolution: '1080p',
+            is_transcode: true,
+            bitrate: 8000,
+            ip_address: '1.2.3.4',
+          },
+        ],
+      },
+      null,
+    );
+    expect(detailed).toMatchObject({
+      stoppedAt: Math.floor(Date.parse('2026-11-20T11:30:00Z') / 1000),
+      totalDurationMs: 6_000_000,
+      product: 'Plex Web',
+      device: null,
+      player: 'Firefox',
+      quality: '1080p',
+      transcodeDecision: 'transcode',
+      bitrateKbps: 8000,
+    });
+    expect(JSON.stringify(detailed)).not.toContain('1.2.3.4');
     const seen = lastSeenByUser({
       data: [
         { user: { id: 'u1' }, startedAt: '2026-11-20T10:00:00Z' },
@@ -387,6 +434,100 @@ describe('Tracearr', () => {
       plays: 4,
       trustScore: 90,
       lastSeen: Date.parse('2026-11-20T10:00:00Z') / 1000,
+    });
+  });
+
+  it('comparaison : regroupée par jeton (sinon par nom), nom de la liste des utilisateurs, plus actifs d’abord', () => {
+    const base = {
+      quickLook: null,
+      title: null,
+      year: null,
+      poster: null,
+      serverName: null,
+      showTitle: null,
+      watched: true,
+      percentComplete: 100,
+    };
+    const rows = [
+      {
+        ...base,
+        userKey: 'k1',
+        userDisplayName: 'alice',
+        mediaType: 'movie',
+        platform: 'Web',
+        watchedAt: 10,
+        durationMs: 100,
+      },
+      {
+        ...base,
+        userKey: 'k1',
+        userDisplayName: 'alice',
+        mediaType: 'episode',
+        platform: null,
+        watchedAt: 30,
+        durationMs: 50,
+      },
+      {
+        ...base,
+        userKey: null,
+        userDisplayName: 'carol',
+        mediaType: 'episode',
+        platform: 'TV',
+        watchedAt: 20,
+        durationMs: 400,
+      },
+      {
+        ...base,
+        userKey: null,
+        userDisplayName: 'carol',
+        mediaType: 'movie',
+        platform: 'TV',
+        watchedAt: 25,
+        durationMs: 400,
+      },
+      {
+        ...base,
+        userKey: 'k2',
+        userDisplayName: 'dan',
+        mediaType: 'movie',
+        platform: 'Web',
+        watchedAt: 5,
+        durationMs: 10,
+      },
+      {
+        ...base,
+        userKey: null,
+        userDisplayName: null,
+        mediaType: 'movie',
+        platform: 'Web',
+        watchedAt: 5,
+        durationMs: 10,
+      },
+    ];
+    const result = tracearrComparison(rows, '30d', new Map([['k1', 'Alice']]), {
+      scannedRows: 9,
+      truncated: true,
+    });
+    // Égalité de lectures : la durée départage (carol avant Alice).
+    expect(result.users.map((u) => [u.key, u.displayName, u.plays, u.watchTimeMs])).toEqual([
+      [null, 'carol', 2, 800],
+      ['k1', 'Alice', 2, 150],
+      ['k2', 'dan', 1, 10],
+    ]);
+    expect(result.users[1]).toMatchObject({ movies: 1, episodes: 1, lastSeen: 30 });
+    // Égalité : ordre alphabétique.
+    expect(result.users[1]?.platforms.map((p) => p.name)).toEqual(['—', 'Web']);
+    expect(result.platforms).toEqual([
+      { name: 'TV', plays: 2, watchTimeMs: 800 },
+      { name: 'Web', plays: 2, watchTimeMs: 110 },
+      { name: '—', plays: 1, watchTimeMs: 50 },
+    ]);
+    expect(result).toMatchObject({
+      period: '30d',
+      // La lecture sans utilisateur est ignorée.
+      totals: { plays: 5, watchTimeMs: 960 },
+      scannedRows: 9,
+      truncated: true,
     });
   });
 
@@ -409,13 +550,13 @@ describe('Emby', () => {
     Client: 'Emby Web',
     DeviceName: 'Chrome',
     RemoteEndPoint: '192.168.1.10',
-    PlayState: { PlayMethod: 'DirectPlay', PositionTicks: 25, IsPaused: false },
+    PlayState: { PlayMethod: 'DirectPlay', PositionTicks: 18_000_000_000, IsPaused: false },
     NowPlayingItem: {
       Id: 'abcdef0123456789abcdef0123456789',
       Type: 'Movie',
       Name: 'Film',
       ProductionYear: 2020,
-      RunTimeTicks: 100,
+      RunTimeTicks: 72_000_000_000,
       Bitrate: 8_000_000,
       MediaStreams: [
         { Type: 'Video', Codec: 'hevc', Width: 3840, Height: 2160, VideoRange: 'HDR' },
@@ -459,6 +600,8 @@ describe('Emby', () => {
       quality: '4K',
       dynamicRange: 'HDR',
       progressPercent: 25,
+      durationMs: 7_200_000,
+      viewOffsetMs: 1_800_000,
       location: 'lan',
       poster: 'api/emby/image?item=abcdef0123456789abcdef0123456789',
     });
@@ -473,6 +616,8 @@ describe('Emby', () => {
     });
     expect(JSON.stringify(activity)).not.toContain('192.168.1.10');
     expect(normalizeEmbySessions('garbage')).toMatchObject({ streamCount: 0, sessions: [] });
+    // Sans durée connue : pas de minutes, le pourcentage reste.
+    expect(episode?.durationMs).toBeNull();
   });
 
   it('identifiants, adresse, fiche TMDB', () => {
@@ -487,5 +632,46 @@ describe('Emby', () => {
       id: 603,
     });
     expect(tmdbIdFromItem({ Type: 'Episode', ProviderIds: { Tmdb: '1' } })).toBeNull();
+  });
+});
+
+describe('Emby, derniers ajouts', () => {
+  it('films et épisodes ; identifiant invalide ignoré ; affiche de la série', () => {
+    expect(
+      normalizeEmbyLatest({
+        Items: [
+          {
+            Id: '3001',
+            Type: 'Movie',
+            Name: 'Film',
+            ProductionYear: 2018,
+            DateCreated: '2026-11-20T18:00:00Z',
+          },
+          { Id: '3002', Type: 'Episode', Name: 'Ep', SeriesName: 'Série', SeriesId: '3100' },
+          { Id: '../x', Type: 'Movie', Name: 'Piège' },
+          'garbage',
+        ],
+      }),
+    ).toEqual([
+      {
+        id: '3001',
+        title: 'Film',
+        seriesName: null,
+        year: '2018',
+        mediaType: 'movie',
+        poster: 'api/emby/image?item=3001',
+        addedAt: '2026-11-20T18:00:00Z',
+      },
+      {
+        id: '3002',
+        title: 'Ep',
+        seriesName: 'Série',
+        year: null,
+        mediaType: 'episode',
+        poster: 'api/emby/image?item=3100',
+        addedAt: null,
+      },
+    ]);
+    expect(normalizeEmbyLatest(null)).toEqual([]);
   });
 });

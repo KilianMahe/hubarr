@@ -48,7 +48,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import BulkActionBar from '../../components/ds/BulkActionBar.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
 import PullToRefresh from '../../components/ds/PullToRefresh.vue';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import PageHeader from '../../components/ds/PageHeader.vue';
 import ViewModeMenu from '../../components/ds/ViewModeMenu.vue';
 import type { FilterChipOption, ViewModeOption } from '../../components/ds/types';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
@@ -411,7 +411,7 @@ const tagOptions = computed(() => [
 <template>
   <v-container fluid :data-test="`torrents-${client}`">
     <ServiceDownBanner :service="client" />
-    <ServiceHeader :service="client" :title="title" :subtitle="subtitle">
+    <PageHeader :service="client" :title="title" :subtitle="subtitle">
       <v-btn
         v-if="mdAndUp"
         v-write
@@ -442,7 +442,7 @@ const tagOptions = computed(() => [
         data-test="torrent-resume-all"
         @click="resumeAll"
       />
-    </ServiceHeader>
+    </PageHeader>
 
     <v-alert
       v-if="list.isError.value && !list.data.value"

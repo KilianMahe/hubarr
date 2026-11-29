@@ -28,6 +28,8 @@ export const wantedEpisodeSchema = z.object({
   id: z.number(),
   seriesId: nullableNumber,
   seriesTitle: z.string(),
+  /** Affiche de la série (URL distante, comme la bibliothèque). */
+  poster: nullableString.optional(),
   seasonNumber: z.number(),
   episodeNumber: z.number(),
   title: nullableString,
@@ -61,35 +63,3 @@ export const seriesBlocklistPageSchema = paged(seriesBlocklistItemSchema);
 export type SeriesBlocklistPage = z.infer<typeof seriesBlocklistPageSchema>;
 
 // ── File d'attente ──────────────────────────────────────────────────────────
-
-/** Import des téléchargements bloqués : dossier de sortie et/ou identifiant du téléchargement. */
-export const queueImportRequestSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        path: z.string().max(4096).default(''),
-        downloadId: z.string().max(255).default(''),
-      }),
-    )
-    .max(1_000)
-    .refine(
-      (items) => items.some((item) => item.path.trim() !== '' || item.downloadId.trim() !== ''),
-      {
-        message: 'media.api.no_file',
-      },
-    ),
-});
-export type QueueImportRequest = z.input<typeof queueImportRequestSchema>;
-
-/**
- * Bilan de l'import (`manualImportFromQueueItems`) : `ok` faux quand rien
- * n'est parti ; `reasons` donne une raison par fichier ignoré (texte de Sonarr).
- */
-export const queueImportResponseSchema = z.object({
-  ok: z.boolean(),
-  cmdId: nullableNumber,
-  imported: z.number(),
-  skipped: z.number(),
-  reasons: z.array(z.string()),
-});
-export type QueueImportResponse = z.infer<typeof queueImportResponseSchema>;

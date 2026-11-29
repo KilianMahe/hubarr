@@ -13,10 +13,17 @@
 // - clé d'API vide à l'édition : inchangée ;
 // - URL refusée si la garde SSRF la bloque (schéma, hôte, lien local).
 
-import { isInstanceType, type InstanceType, type ServiceInstance } from '@hubarr/shared';
+import {
+  isInstanceColorId,
+  isInstanceType,
+  type InstanceColorId,
+  type InstanceType,
+  type ServiceInstance,
+} from '@hubarr/shared';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import type { DbExecutor } from '../../db/client';
 import { serviceInstances } from '../../db/schema';
+import { getSetting, sidebarHideKey } from '../settings/settings';
 import { urlBlockedReason, type HostResolver } from '../../integrations/http/url-guard';
 
 export type InstanceRow = typeof serviceInstances.$inferSelect;
@@ -69,8 +76,33 @@ export function defaultQualityProfileIdOf(row: InstanceRow): number | null {
   return typeof value === 'number' && Number.isInteger(value) ? value : null;
 }
 
+/** Couleur de repère choisie (palette), `null` : couleur par défaut. */
+export function colorOf(row: InstanceRow): InstanceColorId | null {
+  const value = row.options.color;
+  return isInstanceColorId(value) ? value : null;
+}
+
+/**
+ * Instance affichée dans le menu latéral : son réglage propre
+ * (`options.sidebar`) s'il existe, sinon l'ancien réglage du service
+ * (`sidebar_hide_radarr`…), conservé pour les configurations existantes.
+ */
+export function instanceInMenu(db: DbExecutor, row: InstanceRow): boolean {
+  const own = row.options.sidebar;
+  if (typeof own === 'boolean') return own;
+  return getSetting(db, sidebarHideKey(row.type)) !== true;
+}
+
+/** Affiche ou masque une instance dans le menu latéral. */
+export function setInstanceInMenu(db: DbExecutor, row: InstanceRow, visible: boolean): void {
+  db.update(serviceInstances)
+    .set({ options: { ...row.options, sidebar: visible }, updatedAt: new Date() })
+    .where(eq(serviceInstances.id, row.id))
+    .run();
+}
+
 /** Vue publique d'une instance (sans la clé d'API). */
-export function toPublicInstance(row: InstanceRow): ServiceInstance {
+export function toPublicInstance(row: InstanceRow, inMenu = true): ServiceInstance {
   return {
     id: row.id,
     type: row.type as InstanceType,
@@ -82,6 +114,8 @@ export function toPublicInstance(row: InstanceRow): ServiceInstance {
     isDefault: row.isDefault,
     position: row.position,
     defaultQualityProfileId: defaultQualityProfileIdOf(row),
+    color: colorOf(row),
+    inMenu,
   };
 }
 
@@ -139,6 +173,8 @@ export interface InstanceInput {
   slug?: string | null | undefined;
   enabled?: boolean | undefined;
   position?: number | null | undefined;
+  /** `undefined` : inchangée ; `null` : couleur par défaut. */
+  color?: InstanceColorId | null | undefined;
 }
 
 export interface InstanceStoreOptions {
@@ -190,10 +226,12 @@ export async function createInstance(
       name,
       url,
       credentials: apiKey === '' ? {} : { apiKey },
-      options:
-        input.defaultQualityProfileId == null
+      options: {
+        ...(input.defaultQualityProfileId == null
           ? {}
-          : { defaultQualityProfileId: input.defaultQualityProfileId },
+          : { defaultQualityProfileId: input.defaultQualityProfileId }),
+        ...(input.color == null ? {} : { color: input.color }),
+      },
       enabled: input.enabled ?? true,
       isDefault: existing.length === 0,
       position: input.position ?? autoPosition,
@@ -241,6 +279,10 @@ export async function updateInstance(
   if (input.defaultQualityProfileId !== undefined) {
     if (input.defaultQualityProfileId === null) delete instanceOptions.defaultQualityProfileId;
     else instanceOptions.defaultQualityProfileId = input.defaultQualityProfileId;
+  }
+  if (input.color !== undefined) {
+    if (input.color === null) delete instanceOptions.color;
+    else instanceOptions.color = input.color;
   }
   const [row] = db
     .update(serviceInstances)

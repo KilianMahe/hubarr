@@ -11,7 +11,6 @@ import { useI18n } from 'vue-i18n';
 import { ApiError, api, validationMessages } from '../../app/api/client';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
-import { useHubarrTheme } from '../../app/theme/controller';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import { SETTINGS_KEY, fetchSettings } from './settings-api';
 
@@ -19,7 +18,6 @@ defineProps<{ settings: SettingsResponse }>();
 const { t } = useI18n();
 const notify = useNotifyStore();
 const session = useSessionStore();
-const theme = useHubarrTheme();
 const queryClient = useQueryClient();
 
 const input = ref<HTMLInputElement | null>(null);
@@ -53,7 +51,6 @@ const upload = useMutation({
       queryKey: SETTINGS_KEY,
       queryFn: () => fetchSettings(),
     });
-    theme.apply(next.theme);
     session.setPreferences({
       ...next.display,
       display_timezone:

@@ -163,8 +163,8 @@ test('téléchargements', async ({ page }, info) => {
 
 test('calendrier', async ({ page, isMobile }, info) => {
   test.skip(isMobile, 'Desktop seulement');
-  await open(page, '/calendrier?view=month');
-  await shoot(page, info, 'calendar', page.getByTestId('calendar-month'));
+  await open(page, '/calendrier');
+  await shoot(page, info, 'calendar', page.getByTestId('calendar-cell').locator('.cal-dot'));
 });
 
 test('découverte', async ({ page, isMobile }, info) => {
@@ -198,10 +198,9 @@ test('paramètres', async ({ page, isMobile }, info) => {
   await shoot(page, info, 'settings', page.getByTestId('tab-services'));
 });
 
-test('tiroir (mobile)', async ({ page, isMobile }, info) => {
+test('page Plus (mobile)', async ({ page, isMobile }, info) => {
   test.skip(!isMobile, 'Mobile seulement');
-  await open(page, '/tableau-de-bord');
-  await expect(page.getByTestId('dashboard-view')).toBeVisible();
-  await page.getByTestId('nav-toggle').click();
-  await shoot(page, info, 'drawer', page.getByTestId('nav-drawer'));
+  await open(page, '/plus');
+  await expect(page.getByTestId('more-view')).toBeVisible();
+  await shoot(page, info, 'drawer', page.getByTestId('more-view'));
 });

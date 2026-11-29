@@ -49,7 +49,7 @@ import { DATABASE_FILE } from '../../db/migrate';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardAdminModule } from '../../plugins/access';
-import { listInstances, toPublicInstance } from '../instances/instances';
+import { instanceInMenu, listInstances, toPublicInstance } from '../instances/instances';
 import {
   applyServicePatch,
   hasRequiredFields,
@@ -57,7 +57,6 @@ import {
   readAllServiceConfigs,
 } from '../services/config';
 import { diagnose } from '../services/diagnose';
-import { readTheme } from '../theme/theme';
 import { countUsers } from '../users/users';
 import { applyImport, buildExport, exportCounts, parseImport } from './backup';
 import { loadLanguages, saveLanguages } from './languages';
@@ -83,7 +82,14 @@ export const SIDEBAR_IDS: readonly string[] = [...SERVICE_IDS, ...INTERNAL_FEATU
 /** Visibilité dans le menu : seul `sidebar_hide_<id>` à vrai masque. */
 export function readSidebarVisibility(db: Db): Record<string, boolean> {
   return Object.fromEntries(
-    SIDEBAR_IDS.map((id) => [id, getSetting(db, sidebarHideKey(id)) !== true]),
+    SIDEBAR_IDS.map((id) => [
+      id,
+      // Radarr/Sonarr : visible dès qu'une instance est dans le menu (réglage par instance).
+      id === 'radarr' || id === 'sonarr'
+        ? listInstances(db, id).length === 0 ||
+          listInstances(db, id).some((row) => instanceInMenu(db, row))
+        : getSetting(db, sidebarHideKey(id)) !== true,
+    ]),
   );
 }
 
@@ -112,7 +118,7 @@ export function instancesByType(db: Db): SettingsResponse['instances'] {
   return Object.fromEntries(
     INSTANCE_TYPES.map((type: InstanceType) => [
       type,
-      listInstances(db, type).map(toPublicInstance),
+      listInstances(db, type).map((row) => toPublicInstance(row, instanceInMenu(db, row))),
     ]),
   ) as SettingsResponse['instances'];
 }
@@ -148,7 +154,6 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
     systemTimezone: systemTimezone(),
     timezones: listTimezones(),
     dashboard: readDashboardLayout(app.db),
-    theme: readTheme(app.db),
     backup: exportCounts(app.db),
     about: {
       version: options.version,

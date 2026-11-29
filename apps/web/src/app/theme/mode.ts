@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Variante du mode classique (sombre ou claire), propre à chaque navigateur
-// comme le `tablerTheme` d'origine, et reflets dans le document : attribut lu
-// par `/api/theme.css` (le même que pose `public/theme-init.js` avant le
-// premier rendu) et `<meta name="theme-color">` (barre d'état sur mobile).
+// Variante du thème (sombre ou claire), propre à chaque navigateur, et reflets
+// dans le document : attribut lu par `/api/theme.css` (le même que pose
+// `public/theme-init.js` avant le premier rendu) et `<meta name="theme-color">`
+// (barre d'état sur mobile).
 
 import {
   DEFAULT_THEME_MODE,

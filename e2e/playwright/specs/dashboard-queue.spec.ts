@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Gestion d'un import bloqué depuis le tableau de bord, contre le faux Sonarr :
-// motif sous la ligne, la ligne ouvre la gestion, fichier reconnu coché,
+// motif sous la ligne, « Gérer l'import » ouvre la gestion, fichier reconnu coché,
 // import manuel suivi jusqu'à la sortie de la file ; même gestion depuis la
 // page « File d'attente » de Sonarr.
 
@@ -19,7 +19,11 @@ test('tableau de bord : import manuel d’un téléchargement bloqué', async ({
   await expect(blocked).toHaveCount(1, { timeout: 15_000 });
   await expect(blocked.getByTestId('dashboard-queue-reason')).toHaveText('Unable to parse episode');
 
-  await blocked.click();
+  // « Actualiser la liste » garde la ligne.
+  await card.getByTestId('queue-reload').click();
+  await expect(blocked).toHaveCount(1);
+  await expect(blocked.getByTestId('queue-refresh-scan')).toBeVisible();
+  await blocked.getByTestId('queue-row-manage').click();
   const dialog = page.getByTestId('queue-manage');
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('queue-manage-reasons')).toContainText('Unable to parse episode');
@@ -37,7 +41,7 @@ test('tableau de bord : import manuel d’un téléchargement bloqué', async ({
 
 test('file d’attente Sonarr : import manuel depuis la ligne bloquée', async ({ page }) => {
   await page.goto('/medias/series/series/file-attente');
-  const manage = page.getByTestId('series-queue-manage');
+  const manage = page.getByTestId('series-queue-row').getByTestId('queue-row-manage');
   await expect(manage).toHaveCount(1, { timeout: 15_000 });
   await manage.click();
   const dialog = page.getByTestId('queue-manage');

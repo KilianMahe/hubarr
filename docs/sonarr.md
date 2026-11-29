@@ -10,7 +10,7 @@ Hubarr drives one or more [Sonarr](https://sonarr.tv) instances (v4, API v3): se
 4. **Test** checks the connection; save.
 5. Optional: pick the **default quality profile**, offered whenever you add a series.
 
-The instance URL identifier (slug) appears in addresses: `/medias/<slug>/series`. With several instances, each one gets its own entry in the side menu.
+The instance URL identifier (slug) appears in addresses: `/medias/<slug>/series`. With several instances, each one gets its own line under **Series** in the side menu, with its colour square. The side menu also shows how many series each instance holds, refreshed every five minutes from the library cache.
 
 ::: tip Network access
 Hubarr calls Sonarr from its own container: `localhost` means Hubarr itself. Use the Docker service name or the host machine address.
@@ -18,10 +18,11 @@ Hubarr calls Sonarr from its own container: `localhost` means Hubarr itself. Use
 
 ## Library
 
-The **Series** page shows statistics (total, continuing, ended, size), the **download queue**, the **upcoming episodes** of the next 14 days (collapsible card) and Sonarr warnings (health issues, blocked imports). Each warning can be closed with its cross: it stays hidden on this device as long as its text does not change.
+The **Series** page header shows the instance name, the series count, the library size and whether the instance responds, then, on a computer, the Sonarr version, the root folder (**+N** when there are several) and its free space; with several instances, the selector next to **Series** (a segmented control on mobile) switches instance on the same page. The page then shows the **download queue**, the **upcoming episodes** of the next 14 days (collapsible card) and Sonarr warnings (health issues, blocked imports). Each warning can be closed with its cross: it stays hidden on this device as long as its text does not change.
 
-- **Search and filters**: status (monitored, continuing, ended, anime, unmonitored, missing episodes), genre, network, sort (including progress). The criteria are kept in the page address.
-- **Views**: grid, poster wall, detailed list, table or shelves (continuing, anime, ended, upcoming, unmonitored). A poster's dot shows its state: complete, up to date, missing episodes, upcoming or unmonitored; the bar shows episode progress. The **Display** menu (the same on computer and mobile) switches views. The page opens on the view chosen in your **profile** (by default, grid on a computer and detailed list on mobile); a view picked from the menu only lasts for the current visit.
+- **Status tabs** (all, monitored, continuing, ended, anime, unmonitored, missing episodes), with the counts Sonarr provides; **Quality cutoff** closes the row and opens that page of the instance. On mobile they are chips you can scroll.
+- **Search and filters**: genre, network and sort (including progress) sit in a panel opened by **Filters** (its badge counts the active filters). Each active filter shows as a removable chip under the toolbar, with **Clear all**. The criteria are kept in the page address.
+- **Views**: grid, poster wall, detailed list, table or shelves (continuing, anime, ended, upcoming, unmonitored). A poster's dot shows its state: complete, up to date, missing episodes, upcoming or unmonitored; the bar shows episode progress. The icon buttons next to the filters (the **Display** menu on mobile) switch views. The page opens on the view chosen in your **profile** (by default, grid on a computer and detailed list on mobile); a view picked from the menu only lasts for the current visit.
 - **Bookmark** on a poster: monitor or unmonitor the series without opening it.
 - **Add**: search a series by title. Each result offers **View** (its TMDB page, or its Hubarr page when the series is already in Sonarr) and **Add**, which opens the form, in two groups: **Library** (root folder, quality profile, type: standard, daily, anime) and **Monitoring** (episodes to monitor, season folders, search for missing episodes, tags). The result of the addition stays in view, with **View** to open the series page. **Back** returns to the results with your search kept; the cross closes the window. Before you type, the window suggests this week's trending series (when TMDB is configured): a click searches the title and opens its form. The **Add** button of a TMDB page opened with **View** also leads to the form.
 - **Selection mode**: edit (monitoring, profile, type, root folder, season folders), tag, rename files or delete several series at once. On desktop, Shift+click selects a range.
@@ -34,19 +35,26 @@ The **Upcoming** tab (`/medias/<slug>/series/prochains`) lists the episodes of t
 
 ### Download queue
 
-The queue has its own tab, **Queue** (`/medias/<slug>/series/file-attente`); it also stays at the top of the library, collapsed. In the tab, a series name opens its page, and each line offers **Refresh** (reload information) and **Scan** (analyse files on disk) for its series.
+The queue has its own tab, **Queue** (`/medias/<slug>/series/file-attente`); it also stays at the top of the library, collapsed. In the tab, a series name opens its page, and **Refresh the list** asks Sonarr to check its download clients again, then reloads the queue.
 
-Each download shows the series and episode, its progress, its state and Sonarr's messages. You can **force the download** of a delayed item or **remove** it (it is also removed from the download client). A blocked import, warning or error also gets a **Manage import** button (wrench icon): it opens the same window as the dashboard, to fix the series, season, episodes, quality and languages of each file before a manual import, or to remove the download with the options of your choice (see [Blocked imports](./dashboard#blocked-imports)). When items are in warning, a banner offers to:
+Each download shows the series and episode, its progress, its state and Sonarr's messages. Each line offers:
 
-- **clean duplicates**: downloads whose files are all "already imported";
-- **import the files** of the others: Sonarr matches each download's episodes, then Hubarr starts the import and reports the outcome (files imported, skipped and why).
+- **Refresh & scan**: Sonarr reloads the series information and scans its files on disk;
+- **Manage import** (wrench icon, in orange on a blocked import, warning or error): the same window as the dashboard, to fix the series, season, episodes, quality and languages of each file before a manual import, or to remove the download with the options of your choice (see [Blocked imports](./dashboard#blocked-imports));
+- **force the download** of a delayed item, and **remove** it (it is also removed from the download client).
+
+There is no action on the whole queue: each download is handled on its own line.
+
+### Imports blocked by a TBA title
+
+Sonarr does not import a recently aired episode whose title is still "TBA" (or empty): the download stays in the queue until Sonarr's own _Refresh Series_ task, every 12 hours, fetches the real title. The scheduled task **Sonarr imports blocked by a TBA title** works around this wait: at each run, Hubarr looks through the queue of each enabled Sonarr instance and starts **Refresh & Scan** on the series of each download blocked for that reason; Sonarr then retries the import on its own. The task is **disabled by default**: an administrator turns it on and picks its frequency (every hour by default) under **Settings › Scheduled tasks** (see [Settings](./settings.md#scheduled-tasks)). It only acts when such a download exists, and records the refreshed series in the logs.
 
 ## Series page
 
-Clicking a series opens its **page**, at `/medias/<slug>/series/<id>` (older `?open=<id>` addresses still lead there). On a computer, a column on the left stays in view while you scroll: poster, status (episodes present, monitoring, airing status), actions and key figures (rating, seasons, size). On the right: title, network, genres, then cards (overview, seasons with downloaded episodes, size and missing count, suggestions, history); deleting is folded at the bottom. On mobile, the poster and title share the first row, followed by the status, actions and figures. Interactive search, renaming, files, edit and full history open in a panel, from the bottom on mobile.
+Clicking a series opens its **page**, at `/medias/<slug>/series/<id>` (older `?open=<id>` addresses still lead there). A lightly tinted banner holds the back button, the breadcrumb (**Series / ● instance / title**, on a computer), the poster, the status pill (episodes present, monitoring), the title, airing status, network, genres and key figures (rating, seasons, size) in monospace, then the actions on a computer: **Search missing**, **Monitor**, renaming, and refresh as an icon. Tabs follow, kept in the address (`?onglet=historique`…) and scrollable on mobile: **Seasons** (overview, downloaded episodes, size and missing count, seasons and episodes, suggestions), **Files** (file management for the whole series), **History** (a timeline: dot coloured by event type, episode, how long ago, quality and indexer in monospace, release), **Cast** (read from TMDB, shown only when TMDB is configured) and **Settings** (the edit form and deletion). On mobile, a bar fixed at the bottom replaces the bottom bar: **Search missing**, monitoring as a square button, and refresh, renaming, files and edit in its **⋮** menu. Interactive search, renaming and a season's files or history open in a panel, from the bottom on mobile.
 
 - **Search missing**: monitored episodes already aired without a file; a season missing entirely is searched as a pack.
-- **Seasons and episodes**: the latest season is open, and within each season the latest episode comes first. Each season shows its episodes present and progress, with monitoring and search at hand; interactive search, file management, renaming and history are in its **⋮** menu. Each episode's number takes the colour of its status: downloaded (green), downloading or waiting for import, with its progress (in the Sonarr queue, accent colour), missing (orange), upcoming (blue), not monitored (grey). For each episode: monitoring (Shift+click for a range), quality, score, technical details, search, interactive search and file deletion.
+- **Seasons and episodes**: the latest season is open, and within each season the latest episode comes first. Each season shows its episodes present and progress, with monitoring and search at hand; interactive search, file management, renaming and history are in its **⋮** menu. Each episode's number takes the colour of its status: downloaded (green), downloading or waiting for import, with its progress (in the Sonarr queue, accent colour), missing (orange), upcoming (blue), not monitored (grey). For each episode: monitoring (Shift+click for a range), quality, score, search, interactive search and file deletion. Clicking an episode's title opens its **details**: air date, status, overview and, when downloaded, the file's full path (with a copy button), quality, video, audio, languages, subtitles, size, release group, custom formats and date added.
 - **Interactive search** for an episode or a season: releases most relevant first (accepted ones, then the ranking of Sonarr itself), sortable by column, with the season or episodes they cover and the TVDB numbering when it differs.
 - **Rename files**: current and new names, to tick.
 - **Manage files**: season and episode (reassign a file), quality, languages, group, release type and indexer flags, editable row by row or for a selection.
@@ -56,15 +64,15 @@ Clicking a series opens its **page**, at `/medias/<slug>/series/<id>` (older `?o
 
 ## Instance pages
 
-On a computer, the tabs at the top of each page lead to the other pages. On mobile, the bottom bar gives access to **Series**, **Upcoming**, **Queue** and **Server** (missing, history, other pages and instance commands), with the **+** button in the middle to add a series.
+On a computer, the tabs at the top of each page lead to the other pages. On mobile, the tabs under the title give access to **Series**, **Upcoming**, **Queue** and **Server** (missing, history, other pages and instance commands), and the floating **+** button adds a series.
 
-| Page      | Content                                                                 |
-| --------- | ----------------------------------------------------------------------- |
-| History   | Sonarr events (grabbed, imported, deleted, renamed, failed)             |
-| Blocklist | Blocked releases, single or bulk removal                                |
-| Missing   | Monitored episodes without a file; search one by one or all missing     |
-| Cutoff    | Episodes below their profile's quality cutoff, with the current quality |
-| System    | Version, health, disk space, download clients, indexers, recent logs    |
+| Page      | Content                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| History   | Sonarr events (grabbed, imported, deleted, renamed, failed)                                   |
+| Blocklist | Blocked releases, single or bulk removal                                                      |
+| Missing   | Monitored episodes without a file, with the series poster; search one by one or all missing   |
+| Cutoff    | Episodes below their profile's quality cutoff, with the series poster and the current quality |
+| System    | Version, health, disk space, download clients, indexers, recent logs                          |
 
 History and blocklist show the most recent entries first; clicking a header (date, series, and for the blocklist source) sorts by that column, a second click reverses it, and the search field filters by series title. Cutoff can be filtered by series title and quality profile. These criteria stay in the page address.
 
@@ -72,7 +80,7 @@ History and blocklist show the most recent entries first; clicking a header (dat
 
 - **"Unable to reach Sonarr"**: the URL cannot be reached from the Hubarr container, or Sonarr is stopped. The page banner gives the cause; **Retry** runs the check again.
 - **Add refused**: Sonarr's message is shown as is (series already added, folder not found…).
-- **Import impossible**: the outcome lists Sonarr's reasons (episode not recognised, file already present…); rename the files and run the import again.
+- **Import impossible**: **Manage import** lists Sonarr's reasons for each file (episode not recognised, file already present…); fix the series, season or episodes of the file, or rename it, and import again.
 - **Large library**: the list is cached and refreshed in the background; a change made in Hubarr shows up immediately, a change made in Sonarr within a minute.
 
 ## Administration

@@ -6,6 +6,7 @@
 // confirmation (le service disparaît du menu).
 import {
   SERVICE_SETTINGS,
+  instanceColor,
   type InstanceListResponse,
   type InstanceTestResponse,
   type InstanceType,
@@ -23,21 +24,41 @@ import InstanceRowActions from './InstanceRowActions.vue';
 import { serviceSettingsEntry } from '../../app/service-admin';
 import { instanceActions, storeInstances } from './settings-api';
 import ServiceLogo from './ServiceLogo.vue';
+import ServiceStatusChip from './ServiceStatusChip.vue';
+import { useHubarrTheme } from '../../app/theme/controller';
 import type { HealthState } from './service-status';
 
 const props = defineProps<{
   type: InstanceType;
   instances: ServiceInstance[];
-  sidebarVisible: boolean;
   /** État de santé par slug d'instance. */
   health: Record<string, HealthState>;
+  /** Temps de réponse par slug d'instance (ms). */
+  latency?: Record<string, number | null> | undefined;
 }>();
-const emit = defineEmits<{ sidebar: [visible: boolean] }>();
 
 const { t } = useI18n();
 const notify = useNotifyStore();
 const queryClient = useQueryClient();
 const { mdAndUp } = useDisplay();
+const theme = useHubarrTheme();
+/** Rang parmi les instances actives (celui des autres écrans), sinon parmi toutes. */
+function enabledIndex(row: ServiceInstance): number {
+  const enabled = props.instances.filter((item) => item.enabled);
+  const index = enabled.findIndex((item) => item.id === row.id);
+  return index >= 0 ? index : props.instances.indexOf(row);
+}
+const colorOf = (row: ServiceInstance) =>
+  instanceColor(props.type, enabledIndex(row), theme.dark.value, row.color);
+/** État du service : injoignable si une instance active l'est, en ligne si toutes répondent. */
+const aggregate = computed((): HealthState => {
+  const states = props.instances
+    .filter((row) => row.enabled)
+    .map((row) => props.health[row.slug] ?? 'checking');
+  if (states.includes('down')) return 'down';
+  if (states.length > 0 && states.every((state) => state === 'up')) return 'up';
+  return states.includes('checking') ? 'checking' : 'unknown';
+});
 const label = computed(() => SERVICE_SETTINGS[props.type].label);
 const enabledCount = computed(() => props.instances.filter((row) => row.enabled).length);
 
@@ -79,6 +100,13 @@ const test = useMutation({
 function openDialog(row: ServiceInstance | null): void {
   editing.value = row;
   dialogOpen.value = true;
+}
+
+function setMenu(row: ServiceInstance, visible: boolean): void {
+  action.mutate({
+    run: () => instanceActions.menu(row.id, visible),
+    flash: 'admin.flash.saved',
+  });
 }
 
 function setDefault(row: ServiceInstance): void {
@@ -140,82 +168,87 @@ function dotColor(row: ServiceInstance): string {
             }}
           </div>
         </div>
-        <v-chip
-          v-if="instances.length === 0"
-          color="muted"
-          size="small"
-          variant="tonal"
-          label
-          class="me-2"
-        >
-          {{ t('admin.services.state.new') }}
-        </v-chip>
+        <ServiceStatusChip
+          :saved="instances.length > 0"
+          :disabled="enabledCount === 0"
+          probe
+          :health="aggregate"
+        />
       </div>
     </v-expansion-panel-title>
 
     <v-expansion-panel-text>
-      <!-- Grand écran : tableau des instances (maquette P0 « Réglages », P5b.1 R1) -->
-      <v-table v-if="instances.length > 0 && mdAndUp" density="compact" class="bg-transparent">
-        <thead>
-          <tr>
-            <th>{{ t('admin.instances.col.name') }}</th>
-            <th>{{ t('admin.instances.col.url') }}</th>
-            <th>{{ t('admin.instances.col.test') }}</th>
-            <th>{{ t('admin.instances.col.enabled') }}</th>
-            <th class="text-end">{{ t('admin.instances.col.actions') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in instances" :key="row.id" :data-instance-row="row.id">
-            <td>
-              <div class="d-flex align-center ga-2">
-                <v-badge dot inline :color="dotColor(row)" />
-                <span>{{ row.name }}</span>
-                <v-chip v-if="row.isDefault" size="x-small" color="primary" variant="tonal" label>
-                  {{ t('admin.instances.badge.default') }}
-                </v-chip>
-              </div>
-            </td>
-            <td class="text-body-small text-muted text-truncate" style="max-width: 280px">
-              {{ row.url }}
-            </td>
-            <td class="text-body-small">
-              <span
-                v-if="results[row.id]"
-                :class="results[row.id]?.ok ? 'text-success' : 'text-error'"
-                >{{
-                  t(`admin.test.category.${results[row.id]?.category}`, {
-                    http: results[row.id]?.http ?? '',
-                  })
-                }}</span
-              >
-              <span v-else class="text-muted">—</span>
-            </td>
-            <td>
-              <v-switch
-                :model-value="row.enabled"
-                color="primary"
-                density="compact"
-                hide-details
-                :aria-label="t('admin.instances.col.enabled')"
-                data-test="instance-enabled"
-                @click.prevent="toggle(row)"
-              />
-            </td>
-            <td>
-              <InstanceRowActions
-                :row="row"
-                :testing="test.isPending.value && test.variables.value?.id === row.id"
-                :settings-to="row.enabled ? serviceSettingsEntry(type, row.slug) : undefined"
-                @test="test.mutate(row)"
-                @set-default="setDefault(row)"
-                @edit="openDialog(row)"
-                @remove="remove(row)"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
+      <!-- Grand écran : une ligne par instance (refonte §4 Réglages) : repère de
+           couleur, nom, « Par défaut », URL en mono, état, test, activation, actions. -->
+      <div v-if="instances.length > 0 && mdAndUp" class="inst-rows">
+        <div
+          v-for="row in instances"
+          :key="row.id"
+          class="inst-row"
+          :class="{ 'inst-row--off': !row.enabled }"
+          :data-instance-row="row.id"
+        >
+          <span class="inst-row__mark" :style="{ background: colorOf(row) }" aria-hidden="true" />
+          <div class="inst-row__text">
+            <div class="d-flex align-center ga-2">
+              <span class="inst-row__name">{{ row.name }}</span>
+              <span v-if="row.isDefault" class="inst-row__badge">{{
+                t('admin.instances.badge.default')
+              }}</span>
+            </div>
+            <div class="inst-row__url mono text-truncate" :title="row.url">{{ row.url }}</div>
+          </div>
+          <span
+            v-if="results[row.id]"
+            class="inst-row__result"
+            :class="results[row.id]?.ok ? 'text-success' : 'text-error'"
+            data-test="instance-test-result"
+            >{{
+              t(`admin.test.category.${results[row.id]?.category}`, {
+                http: results[row.id]?.http ?? '',
+              })
+            }}</span
+          >
+          <ServiceStatusChip
+            v-else
+            saved
+            :disabled="!row.enabled"
+            probe
+            :health="health[row.slug] ?? 'checking'"
+            :latency="latency?.[row.slug]"
+          />
+          <v-checkbox
+            :model-value="row.inMenu !== false"
+            :label="t('admin.instances.in_menu')"
+            :title="t('admin.services.sidebar_toggle_title')"
+            density="compact"
+            hide-details
+            class="inst-row__menu flex-grow-0"
+            data-test="instance-in-menu"
+            @update:model-value="(value: boolean | null) => setMenu(row, value === true)"
+          />
+          <v-switch
+            :model-value="row.enabled"
+            color="primary"
+            density="compact"
+            hide-details
+            class="flex-grow-0"
+            :aria-label="t('admin.instances.col.enabled')"
+            data-test="instance-enabled"
+            @click.prevent="toggle(row)"
+          />
+          <InstanceRowActions
+            :row="row"
+            :testing="test.isPending.value && test.variables.value?.id === row.id"
+            :settings-to="row.enabled ? serviceSettingsEntry(type, row.slug) : undefined"
+            labelled
+            @test="test.mutate(row)"
+            @set-default="setDefault(row)"
+            @edit="openDialog(row)"
+            @remove="remove(row)"
+          />
+        </div>
+      </div>
       <v-list v-else-if="instances.length > 0" density="comfortable" class="bg-transparent py-0">
         <v-list-item
           v-for="row in instances"
@@ -255,6 +288,7 @@ function dotColor(row: ServiceInstance): string {
               :testing="test.isPending.value && test.variables.value?.id === row.id"
               :settings-to="row.enabled ? serviceSettingsEntry(type, row.slug) : undefined"
               show-toggle
+              @menu="setMenu(row, row.inMenu === false)"
               @test="test.mutate(row)"
               @set-default="setDefault(row)"
               @toggle="toggle(row)"
@@ -271,22 +305,13 @@ function dotColor(row: ServiceInstance): string {
       <div class="d-flex flex-wrap align-center ga-2 mt-2">
         <v-btn
           :prepend-icon="msAdd"
-          variant="tonal"
+          variant="outlined"
+          class="inst-add"
           data-test="instance-add"
           @click="openDialog(null)"
         >
           {{ t('admin.instances.add', { service: label }).replace(/^\+\s*/, '') }}
         </v-btn>
-        <v-spacer />
-        <v-switch
-          :model-value="sidebarVisible"
-          :label="t('admin.services.sidebar_toggle')"
-          :title="t('admin.services.sidebar_toggle_title')"
-          color="primary"
-          hide-details
-          density="compact"
-          @update:model-value="(value) => emit('sidebar', value === true)"
-        />
       </div>
     </v-expansion-panel-text>
 
@@ -294,6 +319,13 @@ function dotColor(row: ServiceInstance): string {
       v-model="dialogOpen"
       :type="type"
       :instance="editing"
+      :default-color="
+        instanceColor(
+          type,
+          editing === null ? enabledCount : enabledIndex(editing),
+          theme.dark.value,
+        )
+      "
       @saved="
         (list) =>
           received(
@@ -310,3 +342,57 @@ function dotColor(row: ServiceInstance): string {
     />
   </v-expansion-panel>
 </template>
+
+<style scoped>
+.inst-rows {
+  margin: 0 -24px;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.inst-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.inst-row--off {
+  opacity: 0.6;
+}
+.inst-row__mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.inst-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.inst-row__name {
+  font-weight: 500;
+}
+.inst-row__badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(var(--v-theme-accent-soft));
+  color: rgb(var(--v-theme-on-accent-soft));
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.inst-row__url {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.inst-row__menu :deep(.v-label) {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.inst-row__result {
+  flex: none;
+  font-size: 0.8125rem;
+}
+.inst-add {
+  border-style: dashed;
+  color: rgb(var(--v-theme-link));
+}
+</style>

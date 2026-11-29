@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Shell, routeur et écrans hors session (P0.12) : gardes, assistant, connexion,
 // déconnexion, accent par service.
-import { SERVICE_ACCENTS, SOURCE_CODE_URL, type ProfileResponse } from '@hubarr/shared';
+import { SOURCE_CODE_URL, type ProfileResponse } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RouteLocationNormalized } from 'vue-router';
 import { VSelect } from 'vuetify/components';
@@ -228,25 +228,25 @@ describe('shell connecté', () => {
     fakeFetch({});
     const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
-    const drawer = wrapper.get('[data-test="nav-drawer"]').text();
-    expect(drawer).toContain(t('footer.source_code'));
-    expect(drawer).toContain(t('footer.version', { version: '1.2.3' }));
-    expect(drawer).toContain(t('sidebar.footer.settings'));
+    const drawer = wrapper.get('[data-test="nav-drawer"]');
+    expect(drawer.text()).toContain(t('footer.source_code'));
+    expect(drawer.text()).toContain(t('footer.version', { version: '1.2.3' }));
+    expect(drawer.get('[data-test="drawer-version"]').text()).toBe('1.2.3');
+    expect(drawer.get('[data-test="drawer-settings"]').attributes('aria-label')).toBe(
+      t('sidebar.footer.settings'),
+    );
   });
 
-  it('pied du tiroir : liste verticale Paramètres, Aide, Code source', async () => {
+  it('bas de la barre latérale : Aide et Code source, compte et rôle', async () => {
     fakeFetch({});
     const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
     const footer = wrapper.get('[data-test="drawer-footer"]');
-    const items = footer.findAll('.v-list-item');
-    expect(items.map((item) => item.text())).toEqual([
-      t('sidebar.footer.settings'),
-      t('footer.help'),
-      t('footer.source_code'),
-    ]);
-    expect(items[2]?.attributes('href')).toBe(SOURCE_CODE_URL);
-    expect(items[2]?.attributes('target')).toBe('_blank');
+    const links = footer.findAll('a');
+    expect(links.map((link) => link.text())).toEqual([t('footer.help'), t('footer.source_code')]);
+    expect(links[1]?.attributes('href')).toBe(SOURCE_CODE_URL);
+    expect(links[1]?.attributes('target')).toBe('_blank');
+    expect(wrapper.get('[data-test="drawer-profile"]').text()).toContain(t('users.role.admin'));
   });
 
   it('cache les paramètres à un utilisateur non admin', async () => {
@@ -255,9 +255,7 @@ describe('shell connecté', () => {
     const { router, wrapper } = await mountApp('/admin/settings', bootstrapOf({ user }));
     await settle();
     expect(router.currentRoute.value.name).toBe('dashboard');
-    expect(wrapper.get('[data-test="nav-drawer"]').text()).not.toContain(
-      t('sidebar.footer.settings'),
-    );
+    expect(wrapper.find('[data-test="drawer-settings"]').exists()).toBe(false);
   });
 
   it('affiche la page introuvable dans le shell', async () => {
@@ -350,6 +348,7 @@ describe('profil', () => {
       seriesView: 'auto',
       torrentsView: 'compact',
       torrentsFilter: 'downloading',
+      downloadsSort: 'added',
     };
     const { calls } = fakeFetch({
       'GET /api/profil': () => ({ body: profile }),
@@ -373,6 +372,7 @@ describe('profil', () => {
     select('profile.preferences.movies_view')?.vm.$emit('update:modelValue', 'table');
     select('profile.preferences.torrents_view')?.vm.$emit('update:modelValue', 'compact');
     select('profile.preferences.torrents_filter')?.vm.$emit('update:modelValue', 'downloading');
+    select('profile.preferences.downloads_sort')?.vm.$emit('update:modelValue', 'added');
     await settle();
     await card.get('form').trigger('submit');
     await settle();
@@ -409,19 +409,14 @@ describe('profil', () => {
   });
 });
 
-describe('accent par service', () => {
-  it('teinte le thème à la couleur du service, et revient à l’accent du thème', async () => {
+describe('accent unique', () => {
+  it('les couleurs `service` reprennent l’accent du thème, sans teinte par service', async () => {
     fakeFetch({});
-    const { vuetify } = await mountApp('/', bootstrapOf({ user: ADMIN }));
-    vuetify.theme.setService('radarr');
-    expect(vuetify.theme.service.value).toBe('radarr');
-    const css = () => [...document.querySelectorAll('style')].map((s) => s.textContent).join('');
+    await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
-    expect(css()).toMatch(/--v-theme-service:\s*251,\s*191,\s*36/);
-    vuetify.theme.setService(null);
-    await settle();
-    expect(css()).not.toMatch(/--v-theme-service:\s*251,\s*191,\s*36/);
-    expect(vuetify.theme.service.value).toBeNull();
-    expect(SERVICE_ACCENTS.radarr.dark).toBe('#fbbf24');
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('');
+    // Lavande #8b8cf8.
+    expect(css).toMatch(/--v-theme-primary:\s*139,\s*140,\s*248/);
+    expect(css).toMatch(/--v-theme-service:\s*139,\s*140,\s*248/);
   });
 });

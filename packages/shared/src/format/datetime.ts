@@ -129,3 +129,27 @@ export function addDays(day: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+/**
+ * Jour court et heure (« sam. 21 nov. 21:40 »), dans la langue de
+ * l'interface et le fuseau choisi : pic de flux de l'activité.
+ */
+export function formatDayTime(
+  value: Date | string | number | null | undefined,
+  prefs: DateTimePreferences,
+  locale: string,
+): string | null {
+  const date = toDate(value);
+  if (date === null) return null;
+  const options: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
+  let day: string;
+  try {
+    day = new Intl.DateTimeFormat(
+      locale,
+      prefs.timezone === '' ? options : { ...options, timeZone: prefs.timezone },
+    ).format(date);
+  } catch {
+    day = new Intl.DateTimeFormat(locale, options).format(date);
+  }
+  return `${day} ${formatTime(date, prefs) ?? ''}`.trim();
+}

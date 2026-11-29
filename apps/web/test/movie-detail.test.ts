@@ -37,6 +37,7 @@ import {
   languageChoices,
   qualityChoicesFor,
   ratingsOf,
+  releaseInfo,
   statusBadges,
   techRows,
 } from '../src/features/movies/movie-detail';
@@ -65,6 +66,43 @@ const file = (overrides: Partial<MovieFile> = {}): MovieFile => ({
   customFormats: [],
   customFormatScore: 0,
   ...overrides,
+});
+
+describe('date de sortie', () => {
+  const now = Date.parse('2026-11-29T12:00:00Z');
+  const dates = (
+    inCinemasAt: string | null,
+    digitalAt: string | null,
+    physicalAt: string | null,
+  ) => ({
+    inCinemasAt,
+    digitalAt,
+    physicalAt,
+  });
+  it('sorti : le cinéma d’abord, sinon la première sortie passée', () => {
+    expect(releaseInfo(dates('2024-03-01', '2024-06-01', null), now)).toEqual({
+      released: true,
+      date: '2024-03-01',
+      kind: 'cinema',
+    });
+    expect(releaseInfo(dates(null, '2025-06-01', '2025-01-01'), now)).toMatchObject({
+      released: true,
+      kind: 'physical',
+    });
+    // Sortie numérique passée, cinéma à venir : la date passée l'emporte.
+    expect(releaseInfo(dates('2027-01-01', '2026-10-01', null), now)).toMatchObject({
+      released: true,
+      kind: 'digital',
+    });
+  });
+  it('pas encore sorti : la prochaine date annoncée ; aucune date', () => {
+    expect(releaseInfo(dates('2027-05-01', '2027-02-01', null), now)).toEqual({
+      released: false,
+      date: '2027-02-01',
+      kind: 'digital',
+    });
+    expect(releaseInfo(dates(null, null, 'pas une date'), now)).toBeNull();
+  });
 });
 
 describe('notes et durée', () => {

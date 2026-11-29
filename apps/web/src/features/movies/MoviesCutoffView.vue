@@ -146,6 +146,9 @@ async function upgrade(movie: CutoffMovie): Promise<void> {
 
 <style scoped>
 .radarr-poster {
+  /* Écart avec le titre : l'emplacement `prepend` n'en ajoute pas à une image. */
+  flex: none;
+  margin-inline-end: 12px;
   width: 36px;
   height: 54px;
   border-radius: 4px;

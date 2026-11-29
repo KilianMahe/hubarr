@@ -1,6 +1,6 @@
 # Connecter Tracearr
 
-[Tracearr](https://github.com/connorgallopo/Tracearr) suit l'activité de vos serveurs Plex, Jellyfin ou Emby. Hubarr en affiche les lectures en cours, les statistiques, les graphiques, l'historique et les utilisateurs. La page est ouverte à tous les utilisateurs de Hubarr.
+[Tracearr](https://github.com/connorgallopo/Tracearr) suit l'activité de vos serveurs Plex, Jellyfin ou Emby. Hubarr en affiche les lectures en cours, les statistiques, les graphiques, l'historique et les utilisateurs, et compare les utilisateurs. La page est ouverte à tous les utilisateurs de Hubarr.
 
 ## Configurer le service
 
@@ -10,13 +10,15 @@
 
 ## La page
 
-Un onglet par partie, en haut sur ordinateur et dans la barre du bas sur mobile : **Résumé** (`/tracearr` : compteurs, lectures en cours en lignes, cinq dernières lectures), **En cours**, **Statistiques**, **Historique** et **Utilisateurs**.
+La page s'intitule **Activité** ; quand Tautulli ou Emby est aussi configuré, un sélecteur **Tautulli · Tracearr · Emby** (selon les services configurés) en haut à droite (sous le titre sur mobile) passe d'une source à l'autre. Un onglet par partie, en haut sur ordinateur et dans la barre du bas sur mobile : **Résumé** (`/tracearr` : compteurs, lectures en cours en lignes, cinq dernières lectures), **En cours**, **Statistiques**, **Historique**, **Utilisateurs** et **Comparaison** (sur mobile, l'onglet **Utilisateurs** ouvre un menu avec la liste et la comparaison).
 
 - **En cours** : une carte par lecture, avec le nom du serveur, relue toutes les 10 secondes. Toucher une lecture ouvre son détail : média, utilisateur et serveur, lecteur et appareil, réseau, qualité, décision de flux et codecs par piste, plage dynamique, débit et progression ; **Voir la fiche** ouvre l'aperçu du titre quand Tracearr le connaît. Les administrateurs disposent aussi de **Arrêter la lecture** : après confirmation, Tracearr interrompt le flux et peut afficher au spectateur un message facultatif (200 caractères au plus).
 - **Statistiques** : lectures et heures regardées aujourd'hui, utilisateurs actifs, lectures sur 30 jours, utilisateurs, violations sur 7 jours.
-- **Graphiques** par période (7 jours, 30 jours, 1 an) : lectures dans le temps, par heure, par jour, par plateforme, flux simultanés, et la répartition Direct Play / Direct Stream / transcodage.
-- **Historique** : 24 lectures, puis **Charger plus**.
+- **Graphiques** par période (7 jours, 30 jours, 1 an) : lectures dans le temps, par heure, par jour, par plateforme, flux simultanés, et la répartition Direct Play / Direct Stream / transcodage. Chaque graphique a une échelle de valeurs ; le survol d'une barre (ou un appui) donne ses valeurs par série et leur total, avec ce qui est compté (par exemple **00h · 52 lectures**, ou des flux pour les flux simultanés).
+- **Historique** : 24 lectures, puis **Charger plus**. Un clic sur une lecture ouvre son détail : utilisateur (lien vers sa fiche), serveur, lecteur et appareil, début et fin, temps regardé sur la durée, progression, **Vu**, et, quand Tracearr les donne, la qualité, le mode de lecture et le débit ; **Voir la fiche** ouvre l'aperçu rapide du titre. La même fenêtre s'ouvre depuis le résumé et depuis la fiche d'un utilisateur.
 - **Utilisateurs** : une carte par utilisateur (initiales, serveur, lectures, dernière activité, score de confiance en barre colorée), les plus récemment actifs d'abord, avec une recherche par nom au-delà de six. Toucher une carte ouvre sa **fiche** : lectures, heures regardées, films et épisodes, dernière activité, plateformes, titres les plus vus et ses 50 dernières lectures. L'API publique de Tracearr n'ayant pas d'historique par utilisateur, ces chiffres portent sur les 500 dernières lectures du serveur (la fiche le signale quand l'historique est plus long). L'adresse de la fiche est un jeton propre à Hubarr, renouvelé à chaque redémarrage : l'identifiant Tracearr de l'utilisateur n'est jamais envoyé au navigateur.
+
+- **Comparaison** classe les utilisateurs sur **7 jours**, **30 jours**, **1 an** ou **depuis le début**, par **lectures** ou par **durée** : totaux de la période (lectures, durée de visionnage, utilisateurs actifs), puis une ligne par utilisateur avec une barre proportionnelle au plus actif, découpée par plateforme (les cinq plus utilisées, le reste sous **Autres**), sa part du total, sa durée (ou ses lectures), ses films et épisodes, et le détail par plateforme. Le nom ouvre la fiche de l'utilisateur. L'API publique de Tracearr n'ayant pas de totaux par utilisateur, Hubarr relit l'historique jusqu'au début de la période, dans la limite des 5 000 dernières lectures (la page le signale quand la période en compte davantage) ; le résultat est gardé 10 minutes.
 
 Hubarr utilise l'API v2 de Tracearr quand elle existe et revient à la v1 sinon.
 

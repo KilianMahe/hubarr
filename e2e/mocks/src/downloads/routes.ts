@@ -202,11 +202,14 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
     },
   }));
   app.get('/api/v2/torrents/categories', async () => ({
-    movies: { savePath: '' },
+    movies: { savePath: '/downloads/movies' },
     tv: { savePath: '' },
   }));
   app.get('/api/v2/torrents/tags', async () => ['e2e']);
-  app.get('/api/v2/app/preferences', async () => ({ listen_port: 51413 }));
+  app.get('/api/v2/app/preferences', async () => ({
+    listen_port: 51413,
+    save_path: '/downloads',
+  }));
   app.get<{ Querystring: { hash: string } }>(
     '/api/v2/torrents/properties',
     async (request, reply) => {
@@ -518,6 +521,8 @@ export const delugeMock: FastifyPluginAsync = async (app) => {
             total_payload_download: 2_000_000_000,
             total_payload_upload: 300_000_000,
           });
+        case 'core.get_config_value':
+          return result('/data/deluge');
         case 'core.get_free_space':
           return result(1_000_000_000_000);
         case 'label.get_labels':
@@ -669,6 +674,7 @@ export const sabnzbdMock: FastifyPluginAsync = async (app) => {
               percentage: String(Math.round(((j.mb - j.mbleft) / j.mb) * 100)),
               cat: j.cat,
               timeleft: j.status === 'Downloading' ? '0:08:00' : '0:00:00',
+              time_added: Math.floor(Date.UTC(2026, 10, 20, 18) / 1000),
             })),
           },
         };

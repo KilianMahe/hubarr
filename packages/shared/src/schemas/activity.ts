@@ -74,6 +74,9 @@ export const activitySessionSchema = z.object({
   location: nullableString,
   bandwidthKbps: z.number(),
   progressPercent: z.number(),
+  /** Durée de l'élément et position de lecture, en ms (« 42 / 112 min »), si connues. */
+  durationMs: nullableNumber.optional(),
+  viewOffsetMs: nullableNumber.optional(),
 });
 export type ActivitySession = z.infer<typeof activitySessionSchema>;
 
@@ -146,7 +149,10 @@ export const tautulliStatsSchema = z.object({
   topPlatforms: z.array(
     z.object({ platform: nullableString, plays: z.number(), duration: z.number() }),
   ),
-  mostConcurrent: z.array(z.object({ title: nullableString, count: z.number() })),
+  /** Pic de flux simultanés ; `started` : début du pic (horodatage Unix, s). */
+  mostConcurrent: z.array(
+    z.object({ title: nullableString, count: z.number(), started: nullableNumber.optional() }),
+  ),
 });
 export type TautulliStats = z.infer<typeof tautulliStatsSchema>;
 
@@ -269,6 +275,18 @@ export const tracearrHistoryItemSchema = z.object({
   durationMs: z.number(),
   watched: z.boolean(),
   percentComplete: z.number(),
+  /** Détail d'une lecture (fiche de l'historique), quand Tracearr le donne. */
+  stoppedAt: nullableNumber.optional(),
+  totalDurationMs: nullableNumber.optional(),
+  product: nullableString.optional(),
+  player: nullableString.optional(),
+  device: nullableString.optional(),
+  quality: nullableString.optional(),
+  /** `direct play`, `copy` ou `transcode`. */
+  transcodeDecision: nullableString.optional(),
+  videoDecision: nullableString.optional(),
+  audioDecision: nullableString.optional(),
+  bitrateKbps: nullableNumber.optional(),
 });
 export const tracearrHistorySchema = z.object({
   rows: z.array(tracearrHistoryItemSchema),
@@ -313,3 +331,61 @@ export const tracearrUserDetailSchema = z.object({
   truncated: z.boolean(),
 });
 export type TracearrUserDetail = z.infer<typeof tracearrUserDetailSchema>;
+
+// ── Comparaison des utilisateurs Tracearr ────────────────────────────────────
+
+/** Périodes de la comparaison : 7 jours, 30 jours, 1 an, depuis le début. */
+export const TRACEARR_COMPARISON_PERIODS = ['7d', '30d', '1y', 'all'] as const;
+export type TracearrComparisonPeriod = (typeof TRACEARR_COMPARISON_PERIODS)[number];
+
+/** Lectures et durée par plateforme. */
+const tracearrPlatformUsageSchema = z.object({
+  name: z.string(),
+  plays: z.number(),
+  watchTimeMs: z.number(),
+});
+
+/**
+ * Comparaison des utilisateurs sur une période : lectures, durée, films et
+ * épisodes, plateformes. Calculée sur l'historique (au plus `scannedRows`
+ * lignes parcourues ; `truncated` si la période en compte davantage).
+ */
+export const tracearrComparisonSchema = z.object({
+  period: z.enum(TRACEARR_COMPARISON_PERIODS),
+  users: z.array(
+    z.object({
+      /** Jeton opaque (fiche utilisateur), `null` si l'historique n'en porte pas. */
+      key: nullableString,
+      displayName: z.string(),
+      plays: z.number(),
+      watchTimeMs: z.number(),
+      movies: z.number(),
+      episodes: z.number(),
+      lastSeen: z.number(),
+      /** Plateformes de l'utilisateur, les plus utilisées d'abord. */
+      platforms: z.array(tracearrPlatformUsageSchema),
+    }),
+  ),
+  /** Toutes plateformes confondues, les plus utilisées d'abord. */
+  platforms: z.array(tracearrPlatformUsageSchema),
+  totals: z.object({ plays: z.number(), watchTimeMs: z.number() }),
+  scannedRows: z.number(),
+  truncated: z.boolean(),
+});
+export type TracearrComparison = z.infer<typeof tracearrComparisonSchema>;
+
+/** Dernier ajout d'Emby (page Emby, plan des écarts D2). */
+export const embyLatestItemSchema = z.object({
+  id: z.string(),
+  title: nullableString,
+  /** Série d'un épisode, sinon `null`. */
+  seriesName: nullableString,
+  year: nullableString,
+  mediaType: nullableString,
+  /** Chemin du proxy d'images de Hubarr. */
+  poster: nullableString,
+  /** Date d'ajout (ISO 8601). */
+  addedAt: nullableString,
+});
+export type EmbyLatestItem = z.infer<typeof embyLatestItemSchema>;
+export const embyLatestSchema = z.array(embyLatestItemSchema);

@@ -1,16 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Téléchargés par jour sur 30 jours (lot 13, admins) : total et moyenne,
-// graphique en barres SVG (une barre par jour, détail au survol), clients qui
-// n'ont pas répondu. Calculé d'après les éléments encore présents dans les
+// graphique en barres SVG (une barre par jour ; infobulle au survol, au clic
+// ou à l'appui : date, volume, nombre de téléchargements et détail par
+// client), clients qui n'ont pas répondu. Calculé d'après les éléments encore présents dans les
 // clients : rien n'est stocké.
 import { SERVICE_SETTINGS } from '@hubarr/shared';
 import { msBarChart } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../../app/format';
-import { dashboardApi, downloadBars, shortDay } from '../dashboard-api';
+import { useBarHover } from '../../../app/chart-hover';
+import ChartTooltip from '../../../components/ChartTooltip.vue';
+import { dashboardApi, downloadBars, longDay, shortDay } from '../dashboard-api';
 import DashCard from './DashCard.vue';
 
 const { t, locale } = useI18n();
@@ -32,8 +35,12 @@ const failed = computed(() =>
 // Grille du graphique : 10 unités par jour, barre de 8 ; hauteur 100.
 const BAR_STEP = 10;
 const height = (ratio: number, bytes: number) => (bytes > 0 ? Math.max(ratio * 96, 1.5) : 0);
-const label = (day: string, bytes: number) =>
-  t('dashboard.downloads.bar', { day: shortDay(day, locale.value), size: format.bytes(bytes) });
+
+const plot = ref<HTMLElement | null>(null);
+const hover = useBarHover(plot, () => bars.value.length);
+const activeBar = computed(() =>
+  hover.active.value === null ? undefined : bars.value[hover.active.value],
+);
 </script>
 
 <template>
@@ -68,38 +75,72 @@ const label = (day: string, bytes: number) =>
         data-test="downloads-failed"
         >{{ t('dashboard.downloads.failed', { clients: failed }) }}</v-alert
       >
-      <svg
-        class="downloads-chart"
-        :viewBox="`0 0 ${bars.length * BAR_STEP} 100`"
-        preserveAspectRatio="none"
-        role="img"
-        :aria-label="
-          t('dashboard.downloads.chart_label', {
-            total: format.bytes(data.total),
-            days: bars.length,
-          })
-        "
-        data-test="downloads-chart"
-      >
-        <line x1="0" :x2="bars.length * BAR_STEP" y1="99.5" y2="99.5" class="downloads-axis" />
-        <g v-for="(bar, i) in bars" :key="bar.day" class="downloads-day">
-          <!-- Zone de survol sur toute la hauteur, même pour un jour vide. -->
-          <rect :x="i * BAR_STEP" y="0" :width="BAR_STEP" height="100" fill="transparent">
-            <title>{{ label(bar.day, bar.bytes) }}</title>
-          </rect>
-          <rect
-            :x="i * BAR_STEP + 1"
-            :y="100 - height(bar.ratio, bar.bytes)"
-            :width="BAR_STEP - 2"
-            :height="height(bar.ratio, bar.bytes)"
-            rx="1"
-            class="downloads-bar"
-            data-test="downloads-bar"
+      <div ref="plot" class="downloads-plot">
+        <svg
+          class="downloads-chart"
+          :viewBox="`0 0 ${bars.length * BAR_STEP} 100`"
+          preserveAspectRatio="none"
+          role="img"
+          tabindex="0"
+          :aria-label="
+            t('dashboard.downloads.chart_label', {
+              total: format.bytes(data.total),
+              days: bars.length,
+            })
+          "
+          data-test="downloads-chart"
+          v-on="hover.listeners"
+        >
+          <line x1="0" :x2="bars.length * BAR_STEP" y1="99.5" y2="99.5" class="downloads-axis" />
+          <g
+            v-for="(bar, i) in bars"
+            :key="bar.day"
+            class="downloads-day"
+            :class="{ 'downloads-day--active': hover.active.value === i }"
           >
-            <title>{{ label(bar.day, bar.bytes) }}</title>
-          </rect>
-        </g>
-      </svg>
+            <!-- Zone active sur toute la hauteur, même pour un jour vide. -->
+            <rect :x="i * BAR_STEP" y="0" :width="BAR_STEP" height="100" class="downloads-hit" />
+            <rect
+              :x="i * BAR_STEP + 1"
+              :y="100 - height(bar.ratio, bar.bytes)"
+              :width="BAR_STEP - 2"
+              :height="height(bar.ratio, bar.bytes)"
+              rx="1"
+              class="downloads-bar"
+              data-test="downloads-bar"
+            />
+          </g>
+        </svg>
+        <ChartTooltip
+          v-if="activeBar && hover.active.value !== null"
+          :index="hover.active.value"
+          :count="bars.length"
+        >
+          <div class="font-weight-medium text-capitalize-first">
+            {{ longDay(activeBar.day, locale) }}
+          </div>
+          <div class="text-title-small" data-test="downloads-tip-size">
+            {{ format.bytes(activeBar.bytes) }}
+          </div>
+          <div class="text-muted">
+            {{ t('dashboard.downloads.tip_count', { count: activeBar.count }) }}
+          </div>
+          <div
+            v-for="client in activeBar.clients"
+            :key="client.id"
+            class="text-muted"
+            data-test="downloads-tip-client"
+          >
+            {{
+              t('dashboard.downloads.tip_client', {
+                client: SERVICE_SETTINGS[client.id].label,
+                size: format.bytes(client.bytes),
+                count: client.count,
+              })
+            }}
+          </div>
+        </ChartTooltip>
+      </div>
       <div v-if="bars.length" class="d-flex text-body-small text-muted mt-1">
         <span>{{ shortDay(bars[0]?.day ?? '', locale) }}</span>
         <v-spacer />
@@ -111,10 +152,26 @@ const label = (day: string, bytes: number) =>
 </template>
 
 <style scoped>
+.downloads-plot {
+  position: relative;
+}
 .downloads-chart {
   display: block;
   width: 100%;
   height: 140px;
+  cursor: pointer;
+  outline: none;
+}
+.downloads-chart:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.downloads-hit {
+  fill: transparent;
+}
+.downloads-day--active .downloads-hit {
+  fill: rgba(var(--v-theme-on-surface), 0.06);
 }
 .downloads-axis {
   stroke: rgba(var(--v-border-color), var(--v-border-opacity));
@@ -125,7 +182,10 @@ const label = (day: string, bytes: number) =>
   fill: rgb(var(--v-theme-primary));
   opacity: 0.8;
 }
-.downloads-day:hover .downloads-bar {
+.downloads-day--active .downloads-bar {
   opacity: 1;
+}
+.text-capitalize-first::first-letter {
+  text-transform: uppercase;
 }
 </style>

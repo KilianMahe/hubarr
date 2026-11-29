@@ -18,3 +18,16 @@ export type LibraryViewMode = (typeof LIBRARY_VIEW_MODES)[number];
 /** Modes d'affichage de la liste des torrents. */
 export const TORRENT_VIEWS = ['list', 'table', 'compact'] as const;
 export type TorrentView = (typeof TORRENT_VIEWS)[number];
+
+/** Tris de la page Téléchargements : actifs d'abord (par défaut), puis les colonnes. */
+export const DOWNLOAD_SORTS = [
+  'activity',
+  'added',
+  'name',
+  'progress',
+  'size',
+  'down',
+  'up',
+  'eta',
+] as const;
+export type DownloadSort = (typeof DOWNLOAD_SORTS)[number];

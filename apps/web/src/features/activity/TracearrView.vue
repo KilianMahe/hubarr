@@ -6,24 +6,29 @@
 // historique par curseur (« Charger plus ») et utilisateurs. Un onglet par
 // partie (P5c.7, V9, D143) : le résumé (`/tracearr`) garde les compteurs, les
 // lectures en cours en lignes denses et les dernières lectures de
-// l'historique. Une lecture en cours s'ouvre sur son détail (V19).
+// l'historique. Une lecture en cours s'ouvre sur son détail (V19). L'onglet
+// « Comparaison » classe les utilisateurs par période (`TracearrComparison`).
 import { TRACEARR_PERIODS, type ActivitySession, type TracearrHistory } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import { useRoute } from 'vue-router';
 import { useFormat } from '../../app/format';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ActivityPanel from './ActivityPanel.vue';
 import ChartCard from './ChartCard.vue';
 import SessionDetailDialog from './SessionDetailDialog.vue';
+import TracearrHistoryDialog from './TracearrHistoryDialog.vue';
+import UserCard from '../../components/ds/UserCard.vue';
 import { NOW_PLAYING_POLL_MS, durationLabel, tracearrApi } from './activity-api';
 import { activitySchema } from '@hubarr/shared';
 import { useLiveQuery } from '../../app/live';
 import StatTile from '../../components/ds/StatTile.vue';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
-import { msChevronRight, msGroup, msSearch } from '../../components/symbols';
+import ActivityHeader from './ActivityHeader.vue';
+import { msGroup, msSearch } from '../../components/symbols';
 import EmptyState from '../../components/EmptyState.vue';
+import TracearrComparison from './TracearrComparison.vue';
 import TracearrTabs from './TracearrTabs.vue';
 import { TRACEARR_ROUTES, TRACEARR_USER_ROUTE, tracearrSectionOf } from './tracearr-nav';
 
@@ -79,22 +84,11 @@ const sortedUsers = computed(() => {
     )
     .sort((a, b) => b.lastSeen - a.lastSeen);
 });
-function initials(name: string | null): string {
-  const parts = (name ?? '?')
-    .trim()
-    .split(/[\s._-]+/)
-    .filter((part) => part !== '');
-  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
-}
-const AVATAR_COLORS = ['primary', 'secondary', 'info', 'success', 'warning', 'error'];
-function avatarColor(name: string | null): string {
-  let hash = 0;
-  for (const char of name ?? '') hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length] ?? 'primary';
-}
 const trustColor = (score: number) => (score >= 80 ? 'success' : score >= 50 ? 'warning' : 'error');
 
 const history = ref<TracearrHistory['rows']>([]);
+/** Lecture de l'historique ouverte dans sa fiche. */
+const historyDetail = ref<TracearrHistory['rows'][number] | null>(null);
 const cursor = ref<string | null>(null);
 const historyLoading = ref(false);
 const historyStarted = ref(false);
@@ -134,23 +128,34 @@ const tiles = computed(() => {
     ['tracearr.stats.violations_7d', s?.violations7d ?? 0],
   ] as const;
 });
+// Infobulles : ce qui est compté (lectures, flux simultanés) et l'heure en « 00h ».
+const plays = (count: number) => t('tracearr.charts.tip.plays', { count });
+const streams = (count: number) => t('tracearr.charts.tip.streams', { count });
+const hourLabel = (hour: string) => t('tracearr.charts.tip.hour', { hour });
 const chartList = computed(() =>
   (
     [
-      ['plays', 'tracearr.section.plays', 12],
-      ['hour', 'tracearr.section.activity_hour', 6],
-      ['dow', 'tracearr.section.activity_dow', 6],
-      ['platforms', 'tracearr.section.platforms', 6],
-      ['concurrent', 'tracearr.section.concurrent', 6],
+      ['plays', 'tracearr.section.plays', 12, plays, undefined],
+      ['hour', 'tracearr.section.activity_hour', 6, plays, hourLabel],
+      ['dow', 'tracearr.section.activity_dow', 6, plays, undefined],
+      ['platforms', 'tracearr.section.platforms', 6, plays, undefined],
+      ['concurrent', 'tracearr.section.concurrent', 6, streams, undefined],
     ] as const
-  ).map(([id, title, cols]) => ({ id, title, cols, chart: charts.data.value?.[id] })),
+  ).map(([id, title, cols, tipValue, tipCategory]) => ({
+    id,
+    title,
+    cols,
+    tipValue,
+    tipCategory,
+    chart: charts.data.value?.[id],
+  })),
 );
 </script>
 
 <template>
   <v-container fluid data-test="tracearr-page" :data-section="section">
     <ServiceDownBanner service="tracearr" />
-    <ServiceHeader service="tracearr" :title="t('tracearr.title')" />
+    <ActivityHeader current="tracearr" />
     <TracearrTabs :section="section" />
 
     <!-- Compteurs : résumé et statistiques -->
@@ -170,7 +175,7 @@ const chartList = computed(() =>
 
     <!-- Lectures en cours : lignes denses dans le résumé, cartes dans leur onglet -->
     <template v-if="section === 'summary' || section === 'now'">
-      <div class="d-flex align-center mb-2">
+      <div v-if="section === 'summary'" class="d-flex align-center mb-2">
         <h2 class="text-title-medium">{{ t('tracearr.section.now_playing') }}</h2>
         <v-spacer />
         <v-btn
@@ -187,6 +192,7 @@ const chartList = computed(() =>
         service="tracearr"
         empty-key="tracearr.now_playing.empty"
         :compact="section === 'summary'"
+        :title="t('activity.now_playing')"
         class="mb-5"
         @open="(session) => (detail = session)"
       />
@@ -195,17 +201,11 @@ const chartList = computed(() =>
     <template v-if="section === 'stats'">
       <div class="d-flex align-center mb-2">
         <v-spacer />
-        <v-btn-toggle
+        <SegmentedControl
           v-model="period"
-          mandatory
-          density="compact"
-          variant="outlined"
+          :options="TRACEARR_PERIODS.map((p) => ({ value: p, label: t(`tracearr.period.${p}`) }))"
           data-test="tracearr-period"
-        >
-          <v-btn v-for="p in TRACEARR_PERIODS" :key="p" :value="p">{{
-            t(`tracearr.period.${p}`)
-          }}</v-btn>
-        </v-btn-toggle>
+        />
       </div>
       <v-row density="compact" class="mb-4">
         <v-col v-for="item in chartList" :key="item.id" cols="12" :lg="item.cols">
@@ -214,6 +214,8 @@ const chartList = computed(() =>
             :chart="item.chart"
             :loading="charts.isPending.value"
             :empty-text="t('tracearr.charts.empty')"
+            :tip-value="item.tipValue"
+            :tip-category="item.tipCategory"
           />
         </v-col>
         <v-col v-if="charts.data.value && charts.data.value.quality.total > 0" cols="12" lg="6">
@@ -276,6 +278,7 @@ const chartList = computed(() =>
             :title="row.title ?? '—'"
             :subtitle="`${row.userDisplayName ?? '—'} · ${row.platform ?? '—'} · ${format.dateTime(row.watchedAt * 1000) ?? ''} · ${durationLabel(Math.round(row.durationMs / 1000))}`"
             data-test="tracearr-history-row"
+            @click="historyDetail = row"
           >
             <template v-if="row.poster" #prepend>
               <v-img :src="row.poster" width="32" height="48" cover class="me-3 rounded" />
@@ -320,52 +323,26 @@ const chartList = computed(() =>
         inline
       />
       <div v-else class="tracearr-users__grid">
-        <v-card
+        <UserCard
           v-for="(user, i) in sortedUsers"
           :key="user.key ?? i"
-          variant="flat"
-          border
-          rounded="lg"
+          :name="user.displayName"
+          :subtitle="user.serverName"
           :to="
             user.key !== null
               ? { name: TRACEARR_USER_ROUTE.name, params: { key: user.key } }
               : undefined
           "
-          :aria-label="
-            user.key !== null
-              ? t('tracearr.user.open', { name: user.displayName ?? '—' })
-              : undefined
-          "
-          class="pa-3"
+          :label="t('tracearr.user.open', { name: user.displayName ?? '—' })"
+          :stats="[
+            { label: t('tracearr.users.col.plays'), value: String(user.plays) },
+            {
+              label: t('tracearr.users.col.last_seen'),
+              value: user.lastSeen > 0 ? (format.date(user.lastSeen * 1000) ?? '—') : '—',
+            },
+          ]"
           data-test="tracearr-user-card"
-          :data-linked="user.key !== null"
         >
-          <div class="d-flex align-center ga-3">
-            <v-avatar :color="avatarColor(user.displayName)" size="44" class="text-title-medium">
-              {{ initials(user.displayName) }}
-            </v-avatar>
-            <div class="flex-grow-1 overflow-hidden">
-              <div class="text-title-small text-truncate" data-test="tracearr-user-name-cell">
-                {{ user.displayName ?? '—' }}
-              </div>
-              <div class="text-body-small text-muted text-truncate">
-                {{ user.serverName ?? '—' }}
-              </div>
-            </div>
-            <v-icon v-if="user.key !== null" :icon="msChevronRight" class="text-muted" />
-          </div>
-          <div class="tracearr-users__stats mt-3 text-body-small">
-            <div>
-              <div class="text-title-small">{{ user.plays }}</div>
-              <div class="text-muted">{{ t('tracearr.users.col.plays') }}</div>
-            </div>
-            <div>
-              <div class="text-title-small text-no-wrap">
-                {{ user.lastSeen > 0 ? format.date(user.lastSeen * 1000) : '—' }}
-              </div>
-              <div class="text-muted">{{ t('tracearr.users.col.last_seen') }}</div>
-            </div>
-          </div>
           <div v-if="user.trustScore !== null" class="mt-3">
             <div class="d-flex text-body-small mb-1">
               <span class="text-muted">{{ t('tracearr.users.col.trust') }}</span>
@@ -379,14 +356,17 @@ const chartList = computed(() =>
               rounded
             />
           </div>
-        </v-card>
+        </UserCard>
       </div>
       <p v-if="sortedUsers.length === 0 && (users.data.value ?? []).length > 0" class="text-muted">
         {{ t('tracearr.users.no_match') }}
       </p>
     </section>
 
+    <TracearrComparison v-if="section === 'compare'" />
+
     <SessionDetailDialog :session="detail" terminable @close="detail = null" />
+    <TracearrHistoryDialog :row="historyDetail" @close="historyDetail = null" />
   </v-container>
 </template>
 
@@ -395,11 +375,6 @@ const chartList = computed(() =>
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
-}
-.tracearr-users__stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 .tracearr-users__search {
   max-width: 260px;

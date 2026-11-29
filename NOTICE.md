@@ -16,6 +16,8 @@ Hubarr is written in TypeScript (Node.js, Fastify, Vue, Vuetify), with its own a
 
 - `apps/web/src/components/symbols.ts`: icon paths from Material Symbols by Google (<https://github.com/google/material-design-icons>, `@material-symbols/svg-400`, Rounded style), under the Apache License 2.0.
 
+- Fonts bundled with the web interface: Inter by Rasmus Andersson (<https://github.com/rsms/inter>, `@fontsource-variable/inter`) and JetBrains Mono by JetBrains (<https://github.com/JetBrains/JetBrainsMono>, `@fontsource/jetbrains-mono`), under the SIL Open Font License 1.1.
+
 ## Trademarks
 
 Radarr, Sonarr, Prowlarr, Bazarr, Seerr, Jellyseerr, Overseerr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Gluetun, Tautulli, Plex, Tracearr, Emby and TMDB are trademarks of their respective owners. Hubarr is not affiliated with any of these projects; it names them to indicate which services it works with. This product uses the TMDB API but is not endorsed or certified by TMDB.

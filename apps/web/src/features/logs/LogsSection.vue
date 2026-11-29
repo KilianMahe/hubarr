@@ -253,7 +253,7 @@ function resetFilters(): void {
   margin-bottom: 16px;
 }
 .log-row__msg {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--hb-font-mono);
   font-size: 0.85rem;
   white-space: normal;
   word-break: break-word;

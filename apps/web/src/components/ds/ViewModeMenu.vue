@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts" generic="T extends string">
-// Sélecteur du mode d'affichage (P5c.2, V14) : le même menu sur mobile et sur
-// desktop ; sur desktop, le bouton porte aussi le libellé du mode courant.
-import { msArrowDropDown, msCheck } from '../symbols';
+// Sélecteur du mode d'affichage (P5c.2, V14 ; refonte §4) : sur grand écran,
+// contrôle segmenté d'icônes (Grille / Mur / Liste / Tableau, chacune nommée
+// pour les lecteurs d'écran) ; sur mobile, une icône qui ouvre le menu.
+import { msCheck } from '../symbols';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
+import SegmentedControl from './SegmentedControl.vue';
 import type { ViewModeOption } from './types';
 
 const props = defineProps<{
@@ -30,22 +32,23 @@ const current = computed(
 </script>
 
 <template>
-  <v-menu location="bottom end">
+  <SegmentedControl
+    v-if="mdAndUp"
+    v-model="model"
+    :options="
+      options.map((option) => ({
+        value: option.value,
+        icon: option.icon,
+        ariaLabel: option.label,
+        dataTest: `view-${option.value}`,
+      }))
+    "
+    :aria-label="label"
+    :data-test="`${testId}-menu`"
+  />
+  <v-menu v-else location="bottom end">
     <template #activator="{ props: menuProps }">
       <v-btn
-        v-if="mdAndUp"
-        v-bind="menuProps"
-        :prepend-icon="current?.icon"
-        :append-icon="msArrowDropDown"
-        variant="tonal"
-        rounded="pill"
-        size="small"
-        :aria-label="accessibleLabel"
-        :data-test="`${testId}-menu`"
-        >{{ current?.label }}</v-btn
-      >
-      <v-btn
-        v-else
         v-bind="menuProps"
         :icon="current?.icon"
         variant="text"

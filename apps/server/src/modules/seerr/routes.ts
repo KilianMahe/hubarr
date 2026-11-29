@@ -15,6 +15,7 @@ import {
   SEERR_REQUEST_FILTERS,
   seerrAboutSchema,
   seerrCreateUserSchema,
+  seerrDestinationsSchema,
   seerrImportUsersSchema,
   seerrJellyfinUsersSchema,
   seerrLogsSchema,
@@ -710,6 +711,51 @@ export const seerrRoutes: FastifyPluginAsync = async (instance) => {
       return {
         ok: true as const,
         data: maskSecrets(await client.send('POST', `/settings/${kind}/test`, data)),
+      };
+    },
+  );
+  // Destinations d'une demande : chaque serveur avec ses profils et dossiers.
+  app.get(
+    `${BASE}/service/:type/servers`,
+    {
+      config,
+      schema: {
+        params: z.object({ type: z.enum(['radarr', 'sonarr']) }),
+        response: { 200: seerrDestinationsSchema },
+      },
+    },
+    async (request) => {
+      const client = seerr();
+      const kind = request.params.type;
+      const servers = asRows(await client.get(`/settings/${kind}`));
+      const num = (value: unknown) => (typeof value === 'number' ? value : null);
+      return {
+        servers: await Promise.all(
+          servers
+            .filter((srv) => typeof srv.id === 'number')
+            .map(async (srv) => {
+              const id = srv.id as number;
+              const info = asRow(
+                await client.optional(client.get<Row>(`/service/${kind}/${id}`), {}),
+              );
+              return {
+                id,
+                name: textOf(srv.name) ?? `${kind} ${id}`,
+                is4k: srv.is4k === true,
+                isDefault: srv.isDefault === true,
+                activeProfileId: num(srv.activeProfileId),
+                activeDirectory: textOf(srv.activeDirectory) ?? null,
+                profiles: asRows(info.profiles).flatMap((p) => {
+                  const pid = num(p.id);
+                  return pid === null ? [] : [{ id: pid, name: textOf(p.name) ?? String(pid) }];
+                }),
+                rootFolders: asRows(info.rootFolders).flatMap((f) => {
+                  const path = textOf(f.path);
+                  return path === null || path === '' ? [] : [path];
+                }),
+              };
+            }),
+        ),
       };
     },
   );

@@ -32,6 +32,8 @@ import {
   torrentForceStartRequestSchema,
   torrentLimitRequestSchema,
   torrentListQuerySchema,
+  torrentAddDefaultsSchema,
+  torrentDiskSchema,
   torrentListResponseSchema,
   torrentLocationRequestSchema,
   torrentPollSummarySchema,
@@ -57,6 +59,7 @@ import type { TorrentClient } from '../../integrations/torrents/types';
 import { guardServiceModule } from '../../plugins/access';
 import { gluetunClient, torrentClient } from './clients';
 import { sharedTorrents, torrentSummary } from './live';
+import { diskOf } from './disk';
 import { resolveTorrent } from './resolver';
 
 const hashParams = z.object({ hash: z.string() });
@@ -128,6 +131,18 @@ function registerClient(instance: FastifyInstance, id: TorrentClientId): void {
       const page = listTorrents(all, request.query);
       return { ...page, stats, categories, tags };
     },
+  );
+
+  // Dossiers proposés à l'ajout (dossier par défaut, dossier de chaque catégorie).
+  app.get(
+    `${base}/add-defaults`,
+    { config, schema: { response: { 200: torrentAddDefaultsSchema } } },
+    async () => clientOf().addDefaults(),
+  );
+
+  // Disque du dossier de téléchargement, avec sa capacité (plan des écarts B4).
+  app.get(`${base}/disk`, { config, schema: { response: { 200: torrentDiskSchema } } }, async () =>
+    diskOf(instance, (await clientOf().addDefaults()).savePath),
   );
 
   // Résolution vers la fiche Radarr/Sonarr (badge de catégorie).

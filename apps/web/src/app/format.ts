@@ -6,6 +6,7 @@ import {
   formatBytes,
   formatDate,
   formatDateTime,
+  formatDayTime,
   formatSpeed,
   formatTime,
   gigabytesToBytes,
@@ -80,6 +81,7 @@ export function useFormat() {
     time: (value: DateInput, withSeconds = false) => formatTime(value, prefs.value, withSeconds),
     dateTime: (value: DateInput, withSeconds = false) =>
       formatDateTime(value, prefs.value, withSeconds),
+    dayTime: (value: DateInput) => formatDayTime(value, prefs.value, locale.value),
     bytes: (value: unknown, precision = 1) => formatBytes(value, locale.value, precision),
     speed: (value: unknown, precision = 1) => formatSpeed(value, locale.value, precision),
   };

@@ -8,7 +8,7 @@
 // La fiche d'une série est une page (`/medias/:slug/series/:id`, page n° 195,
 // SeriesDetailView, D130) ; l'ancien `?open=<id>` y redirige.
 import { useDismissedAlerts } from '../../app/dismissed-alerts';
-import { formatGb, gbParts } from '../../app/format';
+import { formatGb } from '../../app/format';
 import {
   DEFAULT_SERIES_LIBRARY_QUERY,
   SERIES_LIBRARY_STATUSES,
@@ -73,10 +73,9 @@ import SeriesTable from './SeriesTable.vue';
 import SonarrNav from './SonarrNav.vue';
 import BulkActionBar from '../../components/ds/BulkActionBar.vue';
 import ViewModeMenu from '../../components/ds/ViewModeMenu.vue';
+import ActiveFilters from '../../components/ds/ActiveFilters.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
-import MetaLine from '../../components/ds/MetaLine.vue';
 import PullToRefresh from '../../components/ds/PullToRefresh.vue';
-import StatTile from '../../components/ds/StatTile.vue';
 import {
   SERIES_TRACKED_COMMANDS,
   seriesApiParamsOf,
@@ -199,11 +198,48 @@ const statusItems = computed(() =>
     title: t(`media.series.filters.status.${value}`),
   })),
 );
+// Compteurs des statuts : ceux que la bibliothèque connaît (total, en cours, terminées).
 const statusOptions = computed(() =>
-  statusItems.value.map((item) => ({ value: item.value, label: item.title })),
+  statusItems.value.map((item) => {
+    const stats = library.data.value?.stats;
+    const count =
+      item.value === 'all'
+        ? stats?.total
+        : item.value === 'continuing'
+          ? stats?.continuing
+          : item.value === 'ended'
+            ? stats?.ended
+            : undefined;
+    return { value: item.value, label: item.title, ...(count === undefined ? {} : { count }) };
+  }),
 );
-function setStatus(value: SeriesLibraryStatus | null | undefined): void {
+// « Seuil qualité » (plan des écarts C3) : onglet de la bibliothèque qui mène
+// à la page de l'instance.
+type StatusTab = SeriesLibraryStatus | 'cutoff';
+const statusTabs = computed<{ value: StatusTab; label: string; count?: number }[]>(() => [
+  ...statusOptions.value,
+  { value: 'cutoff', label: t('media.item.cutoff') },
+]);
+function setStatus(value: StatusTab | null | undefined): void {
+  if (value === 'cutoff') {
+    void router.push({ name: 'sonarr-cutoff', params: { slug: slug.value } });
+    return;
+  }
   patch({ status: value ?? 'all' });
+}
+// Filtres actifs en puces supprimables (plan des écarts C3).
+const activeChips = computed(() =>
+  (
+    [
+      ['genre', 'media.series.filters.genre'],
+      ['network', 'media.series.filters.network'],
+    ] as const
+  )
+    .filter(([key]) => query.value[key] !== '')
+    .map(([key, label]) => ({ key, label: `${t(label)} : ${query.value[key]}` })),
+);
+function removeFilter(key: string): void {
+  if (key === 'genre' || key === 'network') patch({ [key]: '' });
 }
 
 // Panneau des filtres (mobile) : brouillon appliqué par « Appliquer ».
@@ -221,6 +257,8 @@ function resetFromSheet(): void {
   resetFilters();
 }
 const filterCount = computed(() => seriesFilterCount(query.value));
+// Panneau des filtres (grand écran) : ouvert d'office quand un filtre est actif.
+const filtersPanel = ref(filterCount.value > 0);
 const activeFilter = computed(() => hasActiveSeriesFilter(query.value));
 
 // ── Vues ────────────────────────────────────────────────────────────────────
@@ -578,7 +616,11 @@ void resumeActiveCommands();
   <v-container fluid class="series-view" :class="{ 'series-view--selecting': selectMode }">
     <ServiceDownBanner service="sonarr" :instance="slug" />
     <SonarrNav
-      :subtitle="data ? t('media.series.header_count', { count: data.stats.total }) : null"
+      :subtitle="
+        data
+          ? `${t('media.series.header_count', { count: data.stats.total })} · ${formatGb(data.stats.totalGb)}`
+          : null
+      "
     >
       <v-btn
         v-if="mdAndUp"
@@ -628,32 +670,6 @@ void resumeActiveCommands();
     </EmptyState>
 
     <template v-if="data !== undefined">
-      <!-- Statistiques de toute la bibliothèque : tuiles sur grand écran, une ligne sur mobile (F1) -->
-      <div v-if="mdAndUp" class="series-stats mb-3" data-test="series-stats">
-        <StatTile :value="data.stats.total" :label="t('media.series.stats.total')" />
-        <StatTile
-          :value="data.stats.continuing"
-          :label="t('media.series.stats.continuing')"
-          color="success"
-        />
-        <StatTile :value="data.stats.ended" :label="t('media.series.stats.ended')" />
-        <StatTile
-          :value="gbParts(data.stats.totalGb).value"
-          :unit="gbParts(data.stats.totalGb).unit"
-          :label="t('media.series.stats.total_size')"
-        />
-      </div>
-      <MetaLine v-else class="mb-2" data-test="series-stats">
-        <span
-          ><strong>{{ data.stats.continuing }}</strong>
-          {{ t('media.series.stats.continuing') }}</span
-        >
-        <span
-          ><strong>{{ data.stats.ended }}</strong> {{ t('media.series.stats.ended') }}</span
-        >
-        <span>{{ formatGb(data.stats.totalGb) }}</span>
-      </MetaLine>
-
       <SeriesQueuePanel :slug="slug" @left="onLeftQueue" @notice="showBanner" />
 
       <!-- Alertes de santé, fermables une par une (P5d.5, V30) -->
@@ -684,8 +700,20 @@ void resumeActiveCommands();
         </div>
       </v-alert>
 
+      <!-- Statuts en onglets avec compteurs (grand écran, refonte §4). -->
+      <FilterChips
+        v-if="mdAndUp"
+        :model-value="query.status"
+        :options="statusTabs"
+        variant="tabs"
+        :label="t('media.series.table.status')"
+        test-prefix="status"
+        class="mb-4"
+        data-test="series-stats"
+        @update:model-value="setStatus"
+      />
       <!-- Barre d'outils -->
-      <div class="series-toolbar mb-2">
+      <div class="series-toolbar mb-3">
         <v-filter-field
           v-if="mdAndUp"
           :model-value="search"
@@ -700,11 +728,26 @@ void resumeActiveCommands();
           data-test="series-search"
           @update:model-value="onSearch"
         />
+        <!-- Grand écran : panneau des filtres (genre, réseau) replié. -->
+        <v-btn
+          v-if="mdAndUp"
+          :prepend-icon="msFilterList"
+          variant="outlined"
+          :aria-expanded="filtersPanel"
+          data-test="series-filters-toggle"
+          @click="filtersPanel = !filtersPanel"
+          >{{ t('media.films.filters.open') }}
+          <span v-if="filterCount > 0" class="series-toolbar__count mono">{{
+            filterCount
+          }}</span></v-btn
+        >
         <FilterChips
+          v-if="!mdAndUp"
           :model-value="query.status"
-          :options="statusOptions"
+          :options="statusTabs"
           test-prefix="status"
           class="series-toolbar__status"
+          data-test="series-stats"
           @update:model-value="setStatus"
         />
         <div class="series-toolbar__actions">
@@ -759,7 +802,19 @@ void resumeActiveCommands();
           />
         </div>
       </div>
-      <SeriesFilters v-if="mdAndUp" :query="query" :facets="facets" class="mb-2" @change="patch" />
+      <SeriesFilters
+        v-if="mdAndUp && filtersPanel"
+        :query="query"
+        :facets="facets"
+        class="mb-3"
+        @change="patch"
+      />
+      <ActiveFilters
+        :chips="activeChips"
+        class="mb-3"
+        @remove="removeFilter"
+        @clear="patch({ genre: '', network: '' })"
+      />
 
       <!-- Actions sur tout le filtre -->
       <div v-if="activeFilter || query.q !== ''" class="d-flex flex-wrap align-center ga-2 mb-2">
@@ -1004,11 +1059,6 @@ void resumeActiveCommands();
 </template>
 
 <style scoped>
-.series-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
 .series-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1016,8 +1066,16 @@ void resumeActiveCommands();
   gap: 8px;
 }
 .series-toolbar__search {
-  flex: 1 1 220px;
-  max-width: 320px;
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+.series-toolbar__count {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgb(var(--v-theme-accent-soft));
+  color: rgb(var(--v-theme-on-accent-soft));
+  font-size: 0.6875rem;
 }
 .series-toolbar__status {
   flex: 1 1 auto;
@@ -1034,8 +1092,10 @@ void resumeActiveCommands();
     max-width: none;
     flex-basis: 100%;
   }
+  /* Puces de statut sur leur propre ligne, pleine largeur, sous les actions. */
   .series-toolbar__status {
-    flex: 1 1 0;
+    flex: 1 1 100%;
+    order: 2;
     min-width: 0;
   }
   .series-toolbar__actions {

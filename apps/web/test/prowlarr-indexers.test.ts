@@ -160,7 +160,7 @@ describe('logique des indexeurs', () => {
 });
 
 describe('page des indexeurs', () => {
-  it('tuiles, liste, bascule sur place, test d’une ligne, suppression confirmée', async () => {
+  it('en-tête, liste, bascule sur place, test d’une ligne, suppression confirmée', async () => {
     let page = overview([indexer(1), indexer(2, { protocol: 'usenet', enabled: false })]);
     const { fetch } = await mountProwlarr('/prowlarr', {
       'GET /api/prowlarr': () => ({ body: page }),
@@ -180,19 +180,21 @@ describe('page des indexeurs', () => {
         return { body: { ok: true } };
       },
     });
-    expect(document.querySelector('[data-test="prowlarr-tile-indexers"]')?.textContent).toContain(
-      '2',
+    // En-tête « Indexeurs » : compteurs dans le sous-titre (plus de tuiles).
+    expect(document.querySelector('[data-test="page-title"]')?.textContent).toBe('Indexers');
+    expect(document.querySelector('[data-test="prowlarr-subtitle"]')?.textContent).toContain(
+      'Prowlarr · 2 indexers · 1 active · 1 synced application',
     );
-    expect(document.querySelector('[data-test="prowlarr-tile-usenet"]')?.textContent).toContain(
-      '1',
-    );
+    expect(document.querySelector('[data-test="prowlarr-tile-indexers"]')).toBeNull();
     expect(document.querySelectorAll('[data-test="prowlarr-indexer-row"]')).toHaveLength(2);
-    expect(document.querySelector('[data-test="prowlarr-apps"]')?.textContent).toContain('Radarr');
+    // Applications et recherche : onglets à part (plan des écarts D3).
+    expect(document.querySelector('[data-test="prowlarr-apps"]')).toBeNull();
+    expect(document.querySelector('[data-test="prowlarr-search"]')).toBeNull();
 
     click('[data-test="prowlarr-indexer-toggle"] input');
     await settle();
-    expect(document.querySelector('[data-test="prowlarr-tile-active"]')?.textContent).toContain(
-      '0',
+    expect(document.querySelector('[data-test="prowlarr-subtitle"]')?.textContent).toContain(
+      '0 active',
     );
 
     click('[data-test="prowlarr-indexer-test"]', 1);
@@ -215,6 +217,46 @@ describe('page des indexeurs', () => {
     await settle();
     expect(fetch.calls.some((call) => call.url === '/api/prowlarr/indexer/2/delete')).toBe(true);
     expect(document.querySelectorAll('[data-test="prowlarr-indexer-row"]')).toHaveLength(1);
+  });
+
+  it('grand écran : tableau, état, menu ⋯, bandeau de santé, lien de recherche', async () => {
+    const happy = (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM;
+    const width = window.innerWidth;
+    happy.setViewport({ width: 1440, height: 900 });
+    try {
+      const page = {
+        ...overview([
+          indexer(1, { counters: { queries: 12, grabs: 3, failures: 2 } }),
+          indexer(2, { enabled: false }),
+        ]),
+        health: [{ source: 'IndexerStatusCheck', type: 'warning', message: 'Indexer 1 is down' }],
+      };
+      const { fetch } = await mountProwlarr('/prowlarr', {
+        'GET /api/prowlarr': () => ({ body: page }),
+        'POST /api/prowlarr/indexer/1/toggle': () => ({ body: { ok: true, enabled: false } }),
+      });
+      const rows = document.querySelectorAll('[data-test="prowlarr-indexer-row"]');
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.textContent).toContain('RSS · Search');
+      expect(rows[0]?.querySelector('.text-error')?.textContent.trim()).toBe('2');
+      expect(rows[1]?.classList.contains('idx-row--off')).toBe(true);
+      expect(
+        rows[1]?.querySelector('[data-test="prowlarr-indexer-health"]')?.textContent,
+      ).toContain('Disabled');
+      const health = document.querySelector('[data-test="prowlarr-health"]');
+      expect(health?.textContent).toContain('Indexer 1 is down');
+      expect(health?.querySelector('[data-test="prowlarr-health-logs"]')).not.toBeNull();
+      expect(
+        document.querySelector('[data-test="prowlarr-search-link"]')?.getAttribute('href'),
+      ).toContain('prowlarr/recherche');
+      click('[data-test="prowlarr-indexer-more"]');
+      await settle();
+      click('[data-test="prowlarr-indexer-toggle"]');
+      await settle();
+      expect(fetch.calls.some((c) => c.url === '/api/prowlarr/indexer/1/toggle')).toBe(true);
+    } finally {
+      happy.setViewport({ width, height: 900 });
+    }
   });
 
   it('tester tout : échecs nommés ; ajout depuis le catalogue avec test puis enregistrement', async () => {
@@ -297,5 +339,33 @@ describe('page des indexeurs', () => {
       fetch.calls.find((call) => call.url === '/api/prowlarr/indexer/bulk/update')?.body,
     ).toEqual({ ids: [1, 3], enable: false });
     expect(document.querySelector('[data-test="prowlarr-bulk-bar"]')).toBeNull();
+  });
+
+  it('onglet Applications : tuiles, profils en lecture seule, lien « Gérer »', async () => {
+    await mountProwlarr('/prowlarr/applications', {
+      'GET /api/prowlarr': () => ({ body: overview() }),
+      'GET /api/prowlarr/app-profiles': () => ({
+        body: [
+          {
+            id: 1,
+            name: 'Standard',
+            enableRss: true,
+            enableAutomaticSearch: true,
+            enableInteractiveSearch: false,
+            minimumSeeders: 1,
+          },
+        ],
+      }),
+    });
+    const apps = document.querySelectorAll('[data-test="prowlarr-app"]');
+    expect(apps).toHaveLength(1);
+    expect(apps[0]?.textContent).toContain('Radarr');
+    expect(apps[0]?.textContent).toContain('Synced');
+    expect(document.querySelectorAll('[data-test="app-profile-row"]')).toHaveLength(1);
+    expect(document.querySelector('[data-test="app-profile-edit"]')).toBeNull();
+    expect(document.querySelector('[data-test="app-profile-add"]')).toBeNull();
+    expect(
+      document.querySelector('[data-test="prowlarr-apps-manage"]')?.getAttribute('href'),
+    ).toContain('prowlarr/apps');
   });
 });

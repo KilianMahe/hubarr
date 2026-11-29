@@ -108,6 +108,7 @@ function page(overrides: Partial<DashboardPage> = {}): DashboardPage {
       { key: 'watchlist', visible: true },
       { key: 'trending', visible: false },
       { key: 'recent', visible: true },
+      { key: 'hero', visible: true },
     ],
     configured: {
       radarr: true,
@@ -228,9 +229,10 @@ describe('page', () => {
       ...overrides,
     });
     const layout = [{ key: 'queue', visible: true }] as DashboardPage['layout'];
-    fakeFetch(
+    const fetchMock = fakeFetch(
       routes({
         'GET /api/tableau-de-bord': () => ({ body: page({ layout }) }),
+        'POST /api/medias/films/films/command/refresh-downloads': () => ({ body: { ok: true } }),
         'GET /api/medias/films/films/queue': () => ({
           body: [
             queueItem(1, { sizeleft: 10 }),
@@ -254,13 +256,30 @@ describe('page', () => {
     expect(rows[0]?.text()).toContain(t('dashboard.queue.state.warning'));
     // Import en cours : la fiche ; en attente d'import ou en téléchargement :
     // la file d'attente de l'instance.
-    expect(rows[1]?.attributes('href')).toBe('/medias/films/films/4');
-    expect(rows[2]?.attributes('href')).toBe('/medias/films/films/file-attente');
+    const href = (index: number) =>
+      rows[index]?.get('[data-test="dashboard-queue-open"]').attributes('href');
+    expect(href(1)).toBe('/medias/films/films/4');
+    expect(href(2)).toBe('/medias/films/films/file-attente');
     expect(rows[3]?.text()).toContain('90 %');
-    expect(rows[3]?.attributes('href')).toBe('/medias/films/films/file-attente');
+    expect(href(3)).toBe('/medias/films/films/file-attente');
     expect(wrapper.get('[data-test="dashboard-queue-link"]').attributes('href')).toBe(
       '/medias/films/films/file-attente',
     );
+
+    // « Actualiser la liste » : Radarr relit ses clients, puis la file est relue.
+    const queueCalls = () =>
+      fetchMock.calls.filter((call) => call.url === '/api/medias/films/films/queue').length;
+    const before = queueCalls();
+    await wrapper.get('[data-test="queue-reload"]').trigger('click');
+    await settle();
+    expect(
+      fetchMock.calls.some(
+        (call) =>
+          call.method === 'POST' &&
+          call.url === '/api/medias/films/films/command/refresh-downloads',
+      ),
+    ).toBe(true);
+    expect(queueCalls()).toBeGreaterThan(before);
     wrapper.unmount();
     mounted.pop();
 
@@ -281,7 +300,7 @@ describe('page', () => {
     expect(user.wrapper.find('[data-test="card-queue"]').exists()).toBe(false);
   });
 
-  it('lecture en cours : la fenêtre de la page Tracearr ou Tautulli', async () => {
+  it('lecture en cours : lien vers la page du service, fenêtre de la page Tracearr ou Tautulli', async () => {
     const layout = [{ key: 'plex', visible: true }] as DashboardPage['layout'];
     const metadata = { metadata: null };
     const mountWith = async (source: 'tautulli' | 'tracearr') => {
@@ -308,6 +327,7 @@ describe('page', () => {
 
     // Tracearr : détail de la lecture (flux, lecteur, réseau).
     let wrapper = await mountWith('tracearr');
+    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe('/tracearr');
     expect(document.querySelector('[data-test="session-detail-title"]')?.textContent).toBe(
       'Orbite Basse',
     );
@@ -318,6 +338,7 @@ describe('page', () => {
 
     // Tautulli : métadonnées Plex du titre.
     wrapper = await mountWith('tautulli');
+    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe('/tautulli');
     expect(document.querySelector('[data-test="tautulli-metadata"]')).not.toBeNull();
     expect(document.querySelector('[data-test="session-detail"]')).toBeNull();
     expect(wrapper.find('[data-test="card-activity"]').exists()).toBe(true);
@@ -331,15 +352,141 @@ describe('page', () => {
     const keys = wrapper
       .findAll('[data-section-key]')
       .map((el) => el.attributes('data-section-key'));
-    expect(keys).toEqual(['health', 'upcoming', 'watchlist', 'recent']);
+    expect(keys).toEqual(['health', 'upcoming', 'watchlist', 'recent', 'hero']);
     expect(wrapper.find('[data-test="card-health"]').text()).toContain('Films');
     // La carte des sorties en panne disparaît sans masquer les autres.
     expect(wrapper.find('[data-test="card-upcoming"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="card-recent"]').text()).toContain('Recent Movie');
     expect(wrapper.find('[data-test="card-watchlist"]').text()).toContain('Show');
+    // Mise en avant : section de l'accueil, compteurs de la bibliothèque.
     expect(
       wrapper.findAll('[data-test="hero-stat"]').map((s) => s.find('.stat-tile__value').text()),
-    ).toEqual(['12', '—', '3']);
+    ).toEqual(['12', '—']);
+    // En-tête : salutation et horloge ; indicateurs, puis « À traiter » (rien ici).
+    expect(wrapper.get('[data-test="page-title"]').text()).toMatch(/, Admin$/);
+    expect(wrapper.find('[data-test="dashboard-clock"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="home-stat-queues"]').exists()).toBe(true);
+    expect(wrapper.get('[data-test="attention-empty"]').text()).toBe(
+      t('dashboard.attention.empty'),
+    );
+  });
+
+  it('accueil : « À traiter » (import en avertissement, service injoignable) et débit', async () => {
+    const withTorrents: BootstrapServices = {
+      ...services,
+      states: {
+        ...services.states,
+        qbittorrent: { configured: true, disabled: false },
+        gluetun: { configured: true, disabled: false },
+      },
+    };
+    const stats = {
+      total: 3,
+      downloading: 2,
+      seeding: 1,
+      paused: 0,
+      completed: 0,
+      errored: 0,
+      stalled: 0,
+      dlSpeed: 4_194_304,
+      upSpeed: 1024,
+    };
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: page({ layout: [{ key: 'queue', visible: true }] }),
+        }),
+        'GET /api/health/services': () => ({
+          body: {
+            services: { tmdb: true, radarr: true },
+            instances: { radarr: [{ slug: 'films', name: 'Films', state: false }], sonarr: [] },
+            ok: 1,
+            total: 2,
+            timestamp: '2026-11-27T12:00:00Z',
+          },
+        }),
+        'GET /api/tableau-de-bord/widget/attention': () => ({
+          body: {
+            missing: [{ service: 'radarr', slug: 'films', name: 'Films', count: 12 }],
+            indexers: { failing: 1, names: ['Archives Lentes'] },
+          },
+        }),
+        'GET /api/medias/films/films/queue': () => ({
+          body: [
+            {
+              id: 2,
+              movieId: 2,
+              title: 'Film 2',
+              year: 2020,
+              size: 100,
+              sizeleft: 50,
+              status: 'downloading',
+              trackedStatus: 'warning',
+              trackedState: 'downloading',
+              quality: 'HD',
+              protocol: 'torrent',
+              eta: null,
+              indexer: null,
+              downloadId: null,
+              outputPath: null,
+              downloadClient: null,
+              statusMessages: [],
+            },
+          ],
+        }),
+        'GET /api/qbittorrent/torrents': () => ({
+          body: {
+            torrents: [],
+            stats: {
+              ...stats,
+              connection: 'connected',
+              dlSession: 0,
+              upSession: 0,
+              dlAllTime: 0,
+              upAllTime: 0,
+              globalRatio: 1,
+              freeSpace: 0,
+              dlLimit: null,
+              upLimit: null,
+              altSpeed: null,
+            },
+            pagination: { page: 1, perPage: 1, total: 3, totalPages: 3 },
+            categories: [],
+            tags: [],
+          },
+        }),
+      }),
+    );
+    const { wrapper, queryClient } = await mountApp(
+      '/tableau-de-bord',
+      bootstrapOf({ user: ADMIN, services: withTorrents }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    const attention = wrapper.get('[data-test="attention-card"]');
+    expect(attention.get('[data-test="attention-count"]').text()).toBe('4');
+    // Manquants surveillés et indexeurs en erreur (plan des écarts B1).
+    const missing = attention.get('[data-test="attention-missing-radarr-films"]');
+    expect(missing.text()).toContain(t('dashboard.attention.missing_movies', { count: 12 }));
+    expect(missing.get('a').attributes('href')).toBe('/medias/films/films/manquants');
+    expect(attention.get('[data-test="attention-indexers"]').text()).toContain('Archives Lentes');
+    expect(attention.text()).toContain(
+      t('dashboard.attention.import', { state: 'warning', title: 'Film 2' }),
+    );
+    expect(attention.text()).toContain(t('sidebar.health.incident', { name: 'Films' }));
+    expect(attention.get('[data-test^="attention-queue-"] a').attributes('href')).toBe(
+      '/medias/films/films/file-attente',
+    );
+    const speed = wrapper.get('[data-test="home-stat-speed"]');
+    expect(speed.text()).toContain(t('dashboard.home.speed_detail', { count: 2 }));
+    // VPN poussé par le flux (plan des écarts B3).
+    expect(speed.text()).not.toContain('VPN');
+    queryClient.setQueryData(['dashboard', 'vpn'], { ok: true, country: 'France', city: null });
+    await settle();
+    expect(speed.text()).toContain(t('dashboard.home.vpn_place', { place: 'France' }));
+    const queues = wrapper.get('[data-test="home-stat-queues"]');
+    expect(queues.get('.stat-tile__value').text()).toBe('1');
+    expect(queues.text()).toContain(t('dashboard.home.queues_blocked', { count: 1 }));
   });
 
   it('aperçu rapide d’un ajout récent, lien « Gérer »', async () => {
@@ -383,6 +530,7 @@ describe('page', () => {
           'watchlist',
           'trending',
           'recent',
+          'hero',
         ],
         hidden: ['trending'],
       },
@@ -408,8 +556,16 @@ describe('statistiques (lot 13)', () => {
         body: {
           available: true,
           days: [
-            { day: '2026-11-21', bytes: 2 * GIB },
-            { day: '2026-11-22', bytes: 0 },
+            {
+              day: '2026-11-21',
+              bytes: 2 * GIB,
+              count: 3,
+              clients: [
+                { id: 'qbittorrent', bytes: 1.5 * GIB, count: 2 },
+                { id: 'sabnzbd', bytes: 0.5 * GIB, count: 1 },
+              ],
+            },
+            { day: '2026-11-22', bytes: 0, count: 0, clients: [] },
           ],
           total: 2 * GIB,
           average: GIB,
@@ -459,8 +615,28 @@ describe('statistiques (lot 13)', () => {
     expect(bars).toHaveLength(2);
     expect(Number(bars[0]?.attributes('height'))).toBeGreaterThan(90);
     expect(bars[1]?.attributes('height')).toBe('0');
-    expect(bars[0]?.find('title').text()).toBe('Nov 21: 2.0 GB');
     expect(downloads.get('[data-test="downloads-failed"]').text()).toContain('SABnzbd');
+
+    // Infobulle d'un jour : au survol de la souris, puis épinglée par un appui.
+    const chart = downloads.get('[data-test="downloads-chart"]');
+    const svg = chart.element as unknown as SVGElement;
+    svg.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+    await chart.trigger('pointermove', { pointerType: 'mouse', clientX: 50 });
+    const tip = () => downloads.find('[data-test="chart-tooltip"]');
+    expect(tip().text()).toContain('Saturday, November 21');
+    expect(tip().get('[data-test="downloads-tip-size"]').text()).toBe('2.0 GB');
+    expect(tip().text()).toContain(t('dashboard.downloads.tip_count', { count: 3 }));
+    expect(
+      tip()
+        .findAll('[data-test="downloads-tip-client"]')
+        .map((c) => c.text()),
+    ).toEqual(['qBittorrent: 1.5 GB (2)', 'SABnzbd: 512.0 MB (1)']);
+    await chart.trigger('pointerleave', { pointerType: 'mouse' });
+    expect(tip().exists()).toBe(false);
+    await chart.trigger('click', { clientX: 150 });
+    expect(tip().text()).toContain(t('dashboard.downloads.tip_count', { count: 0 }));
+    await chart.trigger('click', { clientX: 150 });
+    expect(tip().exists()).toBe(false);
 
     const disks = wrapper.findAll('[data-test="disk"]');
     expect(disks).toHaveLength(2);

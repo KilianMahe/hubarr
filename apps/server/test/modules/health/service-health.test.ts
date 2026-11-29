@@ -264,20 +264,27 @@ describe('GET /api/health/services', () => {
       radarr: false,
       sonarr: null,
     });
-    expect(body.instances.radarr).toEqual([
-      { slug: 'radarr', name: 'Radarr', state: true },
-      { slug: 'radarr-4k', name: 'Radarr 4K', state: false },
+    expect(body.instances.radarr.map(({ slug, state }) => ({ slug, state }))).toEqual([
+      { slug: 'radarr', state: true },
+      { slug: 'radarr-4k', state: false },
     ]);
+    expect(typeof body.instances.radarr[0]?.latencyMs).toBe('number');
+    expect(body.instances.radarr[1]?.latencyMs).toBeNull();
     expect(body).toMatchObject({ ok: 2, total: 4 });
+    // Latence : nombre pour un service qui répond, `null` sinon ou non configuré.
+    expect(typeof body.latency?.sabnzbd).toBe('number');
+    expect(body.latency?.nzbget).toBeNull();
+    expect(body.latency?.tmdb).toBeNull();
 
     // Droits partiels : services et instances illisibles retirés, compteurs recalculés.
     grantPermissions(database, userId, { 'radarr:radarr-4k': 'read', nzbget: 'read' });
     const scoped = (await browser.get('/api/health/services')).json<ServicesHealthResponse>();
     expect(scoped.services).toEqual({ nzbget: false, radarr: false, sonarr: null });
     expect(scoped.instances).toEqual({
-      radarr: [{ slug: 'radarr-4k', name: 'Radarr 4K', state: false }],
+      radarr: [{ slug: 'radarr-4k', name: 'Radarr 4K', state: false, latencyMs: null }],
       sonarr: [],
     });
+    expect(Object.keys(scoped.latency ?? {})).toEqual(['nzbget']);
     expect(scoped).toMatchObject({ ok: 0, total: 2 });
   });
 

@@ -1,10 +1,12 @@
 # Settings
 
-The **Settings** page (`/admin/settings`, from the account menu or the bottom of the side menu) is for administrators only. It has seven tabs, each with its own address (`#section-services`, `#section-users`, `#section-display`…), handy as a bookmark. On mobile, the tabs are in the bottom bar and the top bar names the open section ("Settings · Backup").
+The **Settings** page (`/admin/settings`, from the account menu or the bottom of the side menu) is for administrators only. It has eight tabs, each with its own address (`#section-services`, `#section-users`, `#section-display`…), handy as a bookmark. On mobile, the bottom bar has four tabs: **Services**, **Users**, **Interface** (display, languages) and **System** (scheduled tasks, backup, logs, about); a group tab lists its sections. The top bar names the open section ("Settings · Backup").
 
 ## External services
 
 Services are grouped by category: media (TMDb, Radarr, Sonarr), indexers and requests (Prowlarr, Seerr), downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) and monitoring (Tautulli, Tracearr, Emby, Bazarr). Connected services come first, expanded.
+
+The **External services** section shows how many services are connected next to its title, with a search field on the right. Services are grouped by family; each one shows its state as a dot (**Online**, **Unreachable**, **Not configured**…). For Radarr and Sonarr, each instance is a line: its colour mark, name and **Default** badge, URL, state (or the result of the last test), the enable switch, **Test**, **Edit** and a menu (set as default, delete); **+ Add a Radarr instance** sits below.
 
 For each service:
 
@@ -12,7 +14,7 @@ For each service:
 - **Test** checks the connection with the values you typed, even before saving. A failure tells you why: unreachable service, rejected credentials, access denied (403), wrong URL (404), service error, or host rejected by SABnzbd (`host_whitelist`).
 - **Clear** (username and password of qBittorrent, Deluge, Transmission, NZBGet) explicitly empties the credential, useful when a proxy authenticates on the service's behalf.
 - **Enabled** turns a service off without losing its configuration: Hubarr stops querying it and treats it as not configured.
-- **Menu** shows or hides it in the side menu.
+- **Menu** shows or hides it in the side menu (for Radarr and Sonarr, it is set per instance: see below).
 - **Remove** erases its whole configuration, secrets included.
 
 `file://`, `gopher://`… URLs and link-local addresses (`169.254.x.x`, cloud metadata) are rejected. Addresses on your local network (`192.168.x.x`, `10.x.x.x`) are accepted.
@@ -28,11 +30,14 @@ Radarr and Sonarr accept several instances (for example "Radarr" and "Radarr 4K"
 - the first instance becomes the **default instance**; you can pick another one;
 - the **URL identifier** (slug), derived from the name, shows in addresses (`/medias/radarr-4k/films`): changing it breaks bookmarks;
 - a **disabled** instance leaves the menu; disabling or deleting the last enabled instance hides the service;
+- **In the menu** shows or hides one instance in the side menu (it replaces the service-wide **Menu** switch); the service leaves the menu when none of its instances is in it;
+- each line shows the instance's state with its response time (**Online · 38 ms**), like the other services;
 - the **default quality profile** is preselected for quick adds.
+- the **colour mark** is picked from a palette of ten hues readable in both themes (or **Default**: the service colour for the first instance, then a rotating hue); it marks the instance in the side menu, instance pickers, the calendar and the add buttons, and is kept in backups.
 
 ## Service health
 
-The health icon in the top bar sums up the configured services (green: everything answers; orange: some do; red: none) and lists every service and instance. A coloured dot also follows each side menu entry. Health is checked every minute; a service seen unreachable is not queried again for 10 seconds. The details of failed calls (status, network error code, duration) are on the [**Logs**](./troubleshooting.md#logs-page) page.
+The **Services** card at the bottom of the side menu (the **More** page on mobile) sums up the configured services and lists every service and instance. An unreachable service or instance also gets a red dot in the side menu. Health is checked every minute; a service seen unreachable is not queried again for 10 seconds. The details of failed calls (status, network error code, duration) are on the [**Logs**](./troubleshooting.md#logs-page) page.
 
 When a service does not answer, its page shows a banner with the reason; **Retry** checks again right away. The page of a service that is not configured leads to these settings, the page of a disabled service to the home page.
 
@@ -43,10 +48,9 @@ Accounts that can sign in to Hubarr, their role and their access to each service
 ## Display
 
 - **Home page**: dashboard, search (TMDb), movies, series, qBittorrent or last visited page. If the chosen page is unavailable, Hubarr opens the first configured service.
-- **Toasts**: when disabled, only errors still show a toast; every message is still recorded in the [notification center](./dashboard.md#notification-center).
+- **Toasts**: when disabled, only errors still show a toast; every message except save and launch confirmations is still recorded in the [notification center](./dashboard.md#notification-center).
 - **Time zone**, **date and time formats**; the system time zone (`TZ`) by default.
-- **Theme** (classic with a light/dark toggle, or one of 17 presets) and **accent colour**: applied as soon as you save.
-- **Refresh rate** of qBittorrent, Deluge and Transmission, **live activity source**, **density** and **items per page**.
+- **Refresh rate** of qBittorrent, Deluge and Transmission, **live activity source** and **items per page**.
 - **Side menu visibility** of each service and of the calendar; Discover (with Explorer and Watchlist) and the calendar are tabs of **Home**, hidden along with their entry.
 - **Dashboard layout**: order (drag a section by its handle, or Move up/Move down buttons) and visible sections.
 
@@ -59,6 +63,16 @@ A torrent client's refresh rate drives the global watch on media pages: number o
 ## Languages
 
 Hubarr's interface language and TMDb metadata language, then the interface language of each connected service: Radarr (interface and movie info, per instance), Sonarr (interface, per instance), Prowlarr and Seerr. An unreachable service is flagged; the others are saved anyway.
+
+## Scheduled tasks
+
+Tasks that Hubarr runs on its own on the server, even when nobody has the app open. They are **disabled by default**. For each task, an administrator turns it on or off and picks its frequency (every 15 or 30 minutes, every hour, or every 2, 3, 6 or 12 hours); changes are saved at once. The card shows the last run and its outcome (with any unreachable instance), and the next planned run. **Run now** starts a run straight away, even while the task is disabled.
+
+A task runs again one interval after its previous run, or after its settings are saved. When Hubarr restarts, the first run comes one full interval after startup.
+
+| Task                                  | What it does                                                                                                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sonarr imports blocked by a TBA title | Starts **Refresh & Scan** on the series of each download that Sonarr refuses to import because the episode title is still "TBA" (see [Sonarr](./sonarr.md#imports-blocked-by-a-tba-title)) |
 
 ## Backup
 

@@ -13,6 +13,7 @@ import SonarrNav from './SonarrNav.vue';
 import { episodeCode } from './library';
 import { seriesApi, seriesKeys } from './series-api';
 import { mediaDetailLocation } from '../../app/media-links';
+import { posterUrl } from '../movies/movie-display';
 
 const { t } = useI18n();
 const { slug, query, params, setPage, setProfile, search } = useCutoffList();
@@ -69,13 +70,25 @@ const filtered = computed(() => query.value.q !== '' || query.value.profile > 0)
         <tbody>
           <tr v-for="episode in records" :key="episode.id" data-test="cutoff-row">
             <td class="font-weight-medium">
-              <router-link
-                v-if="episode.seriesId !== null"
-                :to="mediaDetailLocation('sonarr', slug, episode.seriesId)"
-                class="sonarr-page__link"
-                >{{ episode.seriesTitle }}</router-link
-              >
-              <template v-else>{{ episode.seriesTitle }}</template>
+              <!-- Affiche de la série, comme les listes de Radarr. -->
+              <div class="sonarr-series">
+                <img
+                  v-if="posterUrl(episode.poster ?? null, 'w92')"
+                  :src="posterUrl(episode.poster ?? null, 'w92') ?? ''"
+                  alt=""
+                  class="sonarr-poster"
+                  loading="lazy"
+                  data-test="series-poster"
+                />
+                <div v-else class="sonarr-poster" />
+                <router-link
+                  v-if="episode.seriesId !== null"
+                  :to="mediaDetailLocation('sonarr', slug, episode.seriesId)"
+                  class="sonarr-page__link"
+                  >{{ episode.seriesTitle }}</router-link
+                >
+                <template v-else>{{ episode.seriesTitle }}</template>
+              </div>
             </td>
             <td>
               <v-chip size="x-small" label variant="tonal">{{
@@ -118,6 +131,20 @@ const filtered = computed(() => query.value.q !== '' || query.value.profile > 0)
 </template>
 
 <style scoped>
+.sonarr-series {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.sonarr-poster {
+  flex: none;
+  width: 32px;
+  height: 48px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
 .sonarr-page__link {
   color: inherit;
   text-decoration: none;

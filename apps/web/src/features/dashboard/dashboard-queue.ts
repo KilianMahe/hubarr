@@ -28,13 +28,15 @@ export interface DashboardQueueRow {
   state: QueueState;
   /** Fiche du film ou de la série ; page « File d'attente » pendant le téléchargement ou l'attente de l'import. */
   to: RouteLocationRaw | null;
+  /** Film (Radarr) ou série (Sonarr) de l'élément, pour « Actualiser et scanner ». */
+  mediaId: number | null;
   /** Élément de la file, pour la gestion de l'import. */
   item: MovieQueueItem | SeriesQueueItem;
-  /** Problème à traiter (import bloqué, avertissement, erreur) : la ligne ouvre la gestion. */
+  /** Problème à traiter (import bloqué, avertissement, erreur) : motif affiché, bouton mis en avant. */
   manageable: boolean;
 }
 
-/** États dont la ligne ouvre la gestion de l'import plutôt que la fiche. */
+/** États à problème : motif affiché sous la ligne, gestion de l'import mise en avant. */
 export const MANAGEABLE_STATES: ReadonlySet<QueueState> = new Set(['blocked', 'warning', 'error']);
 
 /**
@@ -99,6 +101,7 @@ export function queueRow(
       : mediaId === null
         ? null
         : mediaDetailLocation(service, slug, mediaId),
+    mediaId,
     item,
     manageable: isManageable(item),
   };

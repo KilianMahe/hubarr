@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Critères des listes *arr portés par l'URL (P5c.5, V5, V6) :
 // historique et liste de blocage (tri par colonne, recherche par titre),
-// cutoff (recherche, profil). Un tri ou un filtre ajoute une entrée à
+// cutoff (recherche, profil), films manquants (recherche, profil, état, tri). Un tri ou un filtre ajoute une entrée à
 // l'historique du navigateur ; la recherche, différée de 300 ms, la remplace
 // (comme les bibliothèques, D87). Les autres paramètres (`eventType`) sont gardés.
 
@@ -11,10 +11,15 @@ import {
   cutoffParams,
   cutoffQueryFrom,
   defaultDirection,
+  missingParams,
+  missingQueryFrom,
   type ArrListKind,
   type ArrListQuery,
   type ArrListSort,
   type CutoffQuery,
+  type MissingQuery,
+  type MissingSort,
+  type MissingStatus,
 } from '@hubarr/shared';
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
 import { useRoute, useRouter, type LocationQuery } from 'vue-router';
@@ -130,4 +135,43 @@ export function useCutoffList() {
     },
   );
   return { slug, query, params, setPage, setProfile, search };
+}
+
+const MISSING_KEYS = ['page', 'q', 'profile', 'status', 'sort'] as const;
+
+export function useMissingList() {
+  const route = useRoute();
+  const router = useRouter();
+  const slug = computed(() => String(route.params.slug ?? ''));
+  const query = computed(() => missingQueryFrom(route.query));
+  const params = computed(() => missingParams(query.value));
+
+  function go(next: Partial<MissingQuery>, replace = false): void {
+    const target = {
+      query: {
+        ...withoutKeys(route.query, MISSING_KEYS),
+        ...missingParams({ ...query.value, ...next }),
+      },
+    };
+    void (replace ? router.replace(target) : router.push(target));
+  }
+  const setPage = (page: number) => {
+    go({ page });
+  };
+  const setProfile = (profile: number | null) => {
+    go({ profile: profile ?? 0, page: 1 });
+  };
+  const setStatus = (status: MissingStatus | null) => {
+    go({ status: status ?? 'all', page: 1 });
+  };
+  const setSort = (sort: MissingSort | null) => {
+    go({ sort: sort ?? 'release-desc', page: 1 });
+  };
+  const search = useDebouncedSearch(
+    () => query.value.q,
+    (q) => {
+      go({ q, page: 1 }, true);
+    },
+  );
+  return { slug, query, params, setPage, setProfile, setStatus, setSort, search };
 }

@@ -12,17 +12,21 @@ test.beforeEach(async ({ request }) => {
   await request.post(`${MOCKS_URL}/prowlarr/__reset`);
 });
 
-test('indexeurs : tuiles, santé, bascule et test global', async ({ page }) => {
+test('indexeurs : en-tête, santé, bascule et test global', async ({ page, isMobile }) => {
   await page.goto('/prowlarr');
   await expect(page.getByTestId('prowlarr-indexer-row')).toHaveCount(3);
-  await expect(page.getByTestId('prowlarr-tile-indexers')).toContainText('3');
-  await expect(page.getByTestId('prowlarr-tile-active')).toContainText('2');
+  const subtitle = page.getByTestId('prowlarr-subtitle');
+  await expect(subtitle).toContainText('3 indexeurs');
+  await expect(subtitle).toContainText('2 actifs');
   await expect(page.getByTestId('prowlarr-health')).toContainText('Archives Lentes');
   await expect(page.locator('body')).not.toContainText('secret-mock');
 
+  // Grand écran : bascule dans le menu ⋯ ; mobile : interrupteur de la carte.
+  if (!isMobile) await page.getByTestId('prowlarr-indexer-more').first().click();
   await page.getByTestId('prowlarr-indexer-toggle').first().click();
-  await expect(page.getByTestId('prowlarr-tile-active')).toContainText('1');
+  await expect(subtitle).toContainText('1 actif');
 
+  if (isMobile) await page.getByTestId('prowlarr-page-more').click();
   await page.getByTestId('prowlarr-test-all').click();
   await expect(page.getByTestId('prowlarr-feedback')).toContainText('Délai dépassé');
 });
@@ -44,8 +48,11 @@ test('ajout d’un indexeur depuis le catalogue, test puis ajout', async ({ page
   await expect(page.getByTestId('prowlarr-indexer-row')).toHaveCount(4);
 });
 
-test('recherche multi-indexeurs et grab', async ({ page }) => {
+test('recherche multi-indexeurs et grab, onglet Applications', async ({ page }) => {
   await page.goto('/prowlarr');
+  // Onglets Recherche et Applications (plan des écarts D3).
+  await page.locator('a[href$="prowlarr/recherche"]').first().click();
+  await expect(page).toHaveURL(/\/prowlarr\/recherche$/);
   await page.getByTestId('prowlarr-search-input').locator('input').fill('orbite');
   await page.getByTestId('prowlarr-search-submit').click();
   await expect(page.getByTestId('prowlarr-release')).toHaveCount(2);
@@ -53,6 +60,10 @@ test('recherche multi-indexeurs et grab', async ({ page }) => {
   await expect(page.getByTestId('prowlarr-search').locator('a[href^="javascript"]')).toHaveCount(0);
   await page.getByTestId('prowlarr-grab').first().click();
   await expect(page.getByText('Envoyé au client de téléchargement')).toBeVisible();
+  await page.goto('/prowlarr/applications');
+  await expect(page.getByTestId('prowlarr-app').first()).toBeVisible();
+  await expect(page.getByTestId('app-profile-row').first()).toBeVisible();
+  await expect(page.getByTestId('app-profile-edit')).toHaveCount(0);
 });
 
 test('applications et profil de synchronisation, général, système', async ({ page }) => {

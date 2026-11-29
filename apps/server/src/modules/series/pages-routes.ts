@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pages Sonarr (P3a.3) : file d'attente (suppression, téléchargement forcé,
-// import des téléchargements bloqués, relecture des clients), manquants,
+// import manuel d'un élément, relecture des clients), manquants,
 // cutoff, historique, liste de blocage, système, import par lot
 // (`MediaController::seriesQueue*`, `seriesMissing`, `seriesCutoff`,
 // `seriesHistoryPage`, `seriesBlocklist*`, `sonarrSystem`, `seriesImportBatch`).
 //
 // Les pages de l'original deviennent des routes Vue aux mêmes URL ; leurs
 // données passent par ces endpoints (règle R1). Différences :
-// formes réduites, erreurs au format commun ; l'import des téléchargements
-// bloqués renvoie son bilan en 200 (`ok` faux si rien n'est parti) ; liste
-// d'éléments vide → 400 `media.api.no_file`.
+// formes réduites, erreurs au format commun.
 
 import {
   SONARR_PAGE_SIZE,
@@ -21,8 +19,6 @@ import {
   idsRequestSchema,
   okResponseSchema,
   queueDeleteRequestSchema,
-  queueImportRequestSchema,
-  queueImportResponseSchema,
   seriesBlocklistPageSchema,
   seriesHistoryPageSchema,
   seriesImportBatchRequestSchema,
@@ -39,6 +35,7 @@ import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { isoDate } from '../../integrations/radarr/normalize';
 import type { SonarrClient } from '../../integrations/sonarr/client';
+import { seriesImage } from '../../integrations/sonarr/normalize';
 import {
   normalizeSeriesBlocklistItem,
   normalizeSeriesHistoryItem,
@@ -82,6 +79,7 @@ function wantedEpisode(episode: SonarrEpisodeResource): WantedEpisode[] {
       id: episode.id,
       seriesId: episode.seriesId ?? null,
       seriesTitle: episode.series?.title ?? '—',
+      poster: seriesImage(episode.series, 'poster'),
       seasonNumber: episode.seasonNumber ?? 0,
       episodeNumber: episode.episodeNumber ?? 0,
       title: episode.title ?? null,
@@ -191,37 +189,6 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
       const cmdId = await sonarr.manualImport(files);
       invalidateSeries(instance, request);
       return { ok: true as const, cmdId };
-    },
-  );
-
-  // n° 204 : forcer le téléchargement de plusieurs éléments.
-  app.post(
-    `${base}/queue/grab/bulk`,
-    {
-      config,
-      schema: { params: slugParams, body: idsRequestSchema, response: { 200: okResponseSchema } },
-    },
-    async (request) => {
-      await clientOf(request).bulkGrabQueue(request.body.ids);
-      return { ok: true as const };
-    },
-  );
-
-  // n° 205 : importer les téléchargements bloqués (aperçu de Sonarr, puis `ManualImport`).
-  app.post(
-    `${base}/queue/import`,
-    {
-      config,
-      schema: {
-        params: slugParams,
-        body: queueImportRequestSchema,
-        response: { 200: queueImportResponseSchema },
-      },
-    },
-    async (request) => {
-      const outcome = await clientOf(request).manualImportFromQueueItems(request.body.items);
-      if (outcome.imported > 0) invalidateSeries(instance, request);
-      return outcome;
     },
   );
 

@@ -30,6 +30,7 @@ const props = defineProps<{
   state: FlatServiceState;
   sidebarVisible: boolean;
   health: HealthState;
+  latency?: number | null | undefined;
 }>();
 
 const { t } = useI18n();
@@ -123,6 +124,7 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           :disabled="spec.toggleable && !state.enabled"
           :probe="spec.testable"
           :health="health"
+          :latency="latency"
         />
       </div>
     </v-expansion-panel-title>

@@ -63,7 +63,7 @@ async function copy(): Promise<void> {
 
 <style scoped>
 .log-pre {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--hb-font-mono);
   font-size: 0.8rem;
   white-space: pre-wrap;
   word-break: break-word;

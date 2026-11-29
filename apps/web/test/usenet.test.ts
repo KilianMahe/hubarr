@@ -170,22 +170,4 @@ describe('pages', () => {
       'Repair failed',
     );
   });
-
-  it('page Téléchargements : clients configurés et éléments en cours', async () => {
-    await mount('/medias/films/telechargements', {
-      'GET /api/qbittorrent/poll-summary': () => ({
-        body: { active: 1, items: [{ hash: 'h', state: 'downloading', name: 'Dune', size: 1 }] },
-      }),
-      'GET /api/usenet/sabnzbd/poll-summary': () => ({ body: { active: 2 } }),
-      'GET /api/usenet/nzbget/poll-summary': () => ({
-        status: 503,
-        body: { code: 'SERVICE_UNREACHABLE' },
-      }),
-    });
-    expect(document.querySelector('[data-test="downloads-qbittorrent"]')?.textContent).toContain(
-      'Dune',
-    );
-    expect(document.querySelector('[data-test="downloads-sabnzbd"]')?.textContent).toContain('2');
-    expect(document.querySelector('[data-test="downloads-nzbget"] .v-alert')).not.toBeNull();
-  });
 });

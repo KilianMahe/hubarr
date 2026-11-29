@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pages de Prowlarr (`_prowlarr_nav.html.twig`) : onglets (indexeurs,
-// historique) et pages des menus « Paramètres » (intégrations, configuration)
+// recherche, historique, applications : plan des écarts D3) et pages des menus « Paramètres » (intégrations, configuration)
 // et « Système », aux URL de l'original, ouvertes depuis les paramètres de
 // Hubarr (P5c.4, D140). Source unique des routes Vue et de la navigation.
 
@@ -14,6 +14,7 @@ import {
   msNotifications,
   msPalette,
   msRadar,
+  msSearch,
   msSell,
   msSettings,
   msSettingsApplications,
@@ -31,13 +32,19 @@ export interface ProwlarrPage extends ArrPage {
 
 export const PROWLARR_PAGES: ArrPage[] = [
   { name: 'prowlarr', labelKey: 'prowlarr.nav.indexers', icon: msRadar },
+  { name: 'prowlarr-search', labelKey: 'prowlarr.nav.search', icon: msSearch },
   { name: 'prowlarr-history', labelKey: 'prowlarr.nav.history', icon: msHistory },
+  {
+    name: 'prowlarr-applications',
+    labelKey: 'prowlarr.nav.apps',
+    icon: msSettingsApplications,
+  },
 ];
 
 /**
- * Barre basse (mobile, P5b.4, D131) : indexeurs et historique, de part et
- * d'autre du FAB. Plus d'onglet « Serveur » : ses pages (paramètres, système)
- * s'ouvrent depuis les paramètres de Hubarr (P5c.4, D140).
+ * Onglets (mobile, P5b.4, D131) : ceux de la navigation. Plus d'onglet
+ * « Serveur » : ses pages (paramètres, système) s'ouvrent depuis les
+ * paramètres de Hubarr (P5c.4, D140).
  */
 export const PROWLARR_BOTTOM_NAV: BottomNavItem[] = PROWLARR_PAGES.map((entry) => ({
   labelKey: entry.labelKey,
@@ -65,6 +72,22 @@ const page = (
 
 /** Pages autres que l'index (n° 250, 270-276, 278, 280-282). */
 export const PROWLARR_SUBPAGES: ProwlarrPage[] = [
+  page(
+    'prowlarr-search',
+    'prowlarr/recherche',
+    'prowlarr.nav.search',
+    'prowlarr.index.search_card_title',
+    msSearch,
+    () => import('./views/ProwlarrSearchView.vue'),
+  ),
+  page(
+    'prowlarr-applications',
+    'prowlarr/applications',
+    'prowlarr.nav.apps',
+    'prowlarr.index.apps_title',
+    msSettingsApplications,
+    () => import('./views/ProwlarrApplicationsView.vue'),
+  ),
   page(
     'prowlarr-history',
     'prowlarr/historique',

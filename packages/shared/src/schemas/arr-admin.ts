@@ -247,6 +247,52 @@ export const delayProfileSchema = z.looseObject({
 });
 export type DelayProfile = z.infer<typeof delayProfileSchema>;
 
+// ── Profils de release ──────────────────────────────────────────────────────
+
+/** Termes requis ou ignorés : une liste (anciennes versions : texte à virgules). */
+const releaseTerms = z
+  .union([z.array(z.string()), z.string(), z.null()])
+  .optional()
+  .transform((value) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((term) => term.trim())
+          .filter((term) => term !== '')
+      : (value ?? []),
+  );
+
+export const releaseProfileSchema = z.looseObject({
+  id: idOptional,
+  name: optionalNullableString,
+  enabled: z.boolean().optional(),
+  required: releaseTerms,
+  ignored: releaseTerms,
+  /** Indexeur concerné ; 0 : tous. */
+  indexerId: z.number().optional(),
+  tags: tagIds,
+});
+export type ReleaseProfile = z.infer<typeof releaseProfileSchema>;
+
+/** Enregistrement d'un profil de release : termes en liste. */
+export const releaseProfileSaveSchema = z.looseObject({
+  id: idOptional,
+  name: optionalNullableString,
+  enabled: z.boolean().optional(),
+  required: z.array(z.string().trim().min(1)),
+  ignored: z.array(z.string().trim().min(1)),
+  indexerId: z.number().int().min(0).optional(),
+  tags: tagIds,
+});
+export type ReleaseProfileSave = z.infer<typeof releaseProfileSaveSchema>;
+
+/** Page des profils de release : profils et indexeurs de l'instance. */
+export const releaseProfilesPageSchema = z.object({
+  profiles: z.array(releaseProfileSchema),
+  indexers: z.array(namedRefSchema),
+});
+export type ReleaseProfilesPage = z.infer<typeof releaseProfilesPageSchema>;
+
 // ── Formats personnalisés, auto-tags ────────────────────────────────────────
 
 /** Condition d'un format personnalisé ou d'une règle d'auto-tagging. */

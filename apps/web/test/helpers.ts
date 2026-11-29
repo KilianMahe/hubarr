@@ -7,7 +7,6 @@ import {
   SERVICE_IDS,
   DEFAULT_USER_PREFERENCES,
   defaultDisplayValues,
-  resolveTheme,
   type AuthUser,
   type BootstrapResponse,
   type FlatServiceState,
@@ -41,7 +40,6 @@ export function bootstrapOf(overrides: Partial<BootstrapResponse> = {}): Bootstr
     csrfToken: 'csrf-1',
     locale: 'en',
     version: '1.2.3',
-    theme: resolveTheme(undefined, undefined),
     services: { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} },
     preferences: defaultDisplayValues(),
     userPreferences: { ...DEFAULT_USER_PREFERENCES },
@@ -105,7 +103,7 @@ export async function mountApp(path: string, bootstrap: BootstrapResponse | null
   const pinia = createPinia();
   useSessionStore(pinia).hydrate(bootstrap);
   const router = createHubarrRouter(pinia, createMemoryHistory());
-  const vuetify = createHubarrVuetify(resolveTheme(undefined, undefined));
+  const vuetify = createHubarrVuetify();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await router.push(path);
   await router.isReady();
@@ -156,7 +154,6 @@ export function settingsOf(overrides: Partial<SettingsResponse> = {}): SettingsR
     systemTimezone: 'Europe/Paris',
     timezones: ['Europe/Paris', 'UTC'],
     dashboard: DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
-    theme: resolveTheme(undefined, undefined),
     backup: { exportable: 0, skipped: 0 },
     about: {
       version: '1.2.3',

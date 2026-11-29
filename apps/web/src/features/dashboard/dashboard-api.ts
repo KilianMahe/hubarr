@@ -13,11 +13,13 @@ import {
   dashboardHeroSchema,
   dashboardPageSchema,
   dashboardRecentSchema,
+  dashboardAttentionSchema,
   dashboardRequestsSchema,
   dashboardTransmissionSchema,
   dashboardTrendingSchema,
   dashboardUpcomingSchema,
   quickLookDetailSchema,
+  type DashboardDownloads,
   type DashboardLayout,
   type DashboardRef,
   type UpcomingItem,
@@ -33,6 +35,8 @@ export const dashboardApi = {
   hero: (signal?: AbortSignal) => api.get(widget('hero'), dashboardHeroSchema, signal),
   upcoming: (signal?: AbortSignal) => api.get(widget('upcoming'), dashboardUpcomingSchema, signal),
   requests: (signal?: AbortSignal) => api.get(widget('requests'), dashboardRequestsSchema, signal),
+  attention: (signal?: AbortSignal) =>
+    api.get(widget('attention'), dashboardAttentionSchema, signal),
   health: (signal?: AbortSignal) => api.get(widget('health'), dashboardHealthSchema, signal),
   activity: (signal?: AbortSignal) => api.get(widget('plex'), dashboardActivitySchema, signal),
   emby: (signal?: AbortSignal) => api.get(widget('emby'), dashboardEmbySchema, signal),
@@ -136,15 +140,25 @@ export function moveSection(
 }
 
 /** Barre du graphique des téléchargements : hauteur relative (0 à 1) au jour le plus chargé. */
-export interface DownloadBar {
-  day: string;
-  bytes: number;
+export type DownloadBar<T extends { bytes: number } = DashboardDownloads['days'][number]> = T & {
   ratio: number;
-}
+};
 
-export function downloadBars(days: readonly { day: string; bytes: number }[]): DownloadBar[] {
+export function downloadBars<T extends { bytes: number }>(days: readonly T[]): DownloadBar<T>[] {
   const max = Math.max(0, ...days.map((d) => d.bytes));
   return days.map((d) => ({ ...d, ratio: max > 0 ? d.bytes / max : 0 }));
+}
+
+/** Jour `YYYY-MM-DD` en libellé long (« samedi 22 novembre »), sans décalage de fuseau. */
+export function longDay(day: string, locale: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 /** Jour `YYYY-MM-DD` en libellé court (« 22 nov. »), sans décalage de fuseau. */

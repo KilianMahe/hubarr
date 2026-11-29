@@ -46,6 +46,8 @@ export const ACTIVITY: Activity = {
       location: 'lan',
       bandwidthKbps: 8000,
       progressPercent: 40,
+      durationMs: 6_000_000,
+      viewOffsetMs: 2_400_000,
     },
   ],
 };

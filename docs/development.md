@@ -54,7 +54,7 @@ Open `http://localhost:5173`. The front end (Vite) and the API (`tsx watch`) hot
 2. **Configuration**: declare the service in `packages/shared/src/constants/services.ts` (fields, connection test).
 3. **Schemas** of the endpoints in `packages/shared/src/schemas/<service>.ts`.
 4. **Fastify module** in `apps/server/src/modules/<service>`: routes, service guard and access (`guardServiceModule()`, `config.permission`), cache invalidation after mutations. On screen, hide write actions with `v-write` (or `useServiceAccess`).
-5. **Screen** in `apps/web/src/features/<service>`, routes in `app/router`, drawer entry, FR and EN i18n keys.
+5. **Screen** in `apps/web/src/features/<service>`, routes in `app/router`, side menu entry (`app/drawer.ts`), FR and EN i18n keys.
 6. **Fake service** in `e2e/mocks/src/<service>` and a Playwright test.
 7. **Page** in `docs/` (and `docs/fr/`).
 

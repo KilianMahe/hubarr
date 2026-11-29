@@ -39,45 +39,12 @@ describe('file d’attente', () => {
     });
   });
 
-  it('refresh-downloads ouvert au droit de lecture ; import refusé', async () => {
+  it('refresh-downloads ouvert au droit de lecture ; suppression refusée', async () => {
     demoteUser(env.database, EMAIL, { [`radarr:${env.instance.slug}`]: 'read' });
     env.radarr.on('POST', '/api/v3/command', { id: 1 });
     expect((await env.browser.post(env.url('/command/refresh-downloads'))).statusCode).toBe(200);
-    expect((await env.browser.post(env.url('/queue/9/import'))).statusCode).toBe(403);
+    expect((await env.browser.post(env.url('/queue/9/delete'), {})).statusCode).toBe(403);
     expect(env.radarr.callsTo('POST', '/api/v3/command')).toHaveLength(1);
-  });
-
-  it('import forcé : import manuel du dossier de sortie avec qualité et langues de la file', async () => {
-    env.radarr.on('GET', '/api/v3/queue', {
-      records: [
-        {
-          id: 9,
-          movieId: 1,
-          outputPath: '/downloads/Movie',
-          quality: { quality: { id: 7, name: 'Bluray-1080p' } },
-          languages: [{ id: 2, name: 'French' }],
-        },
-        { id: 10, movieId: 2 },
-      ],
-    });
-    env.radarr.on('POST', '/api/v3/command', { id: 33 });
-    const response = await env.browser.post(env.url('/queue/9/import'));
-    expect(response.json()).toEqual({ ok: true, cmdId: 33 });
-    expect(env.radarr.callsTo('POST', '/api/v3/command')[0]?.body).toEqual({
-      name: 'ManualImport',
-      importMode: 'move',
-      files: [
-        {
-          path: '/downloads/Movie',
-          movieId: 1,
-          quality: { quality: { id: 7, name: 'Bluray-1080p' } },
-          languages: [{ id: 2, name: 'French' }],
-        },
-      ],
-    });
-    // Sans dossier de sortie, ou absent de la file : 404.
-    expect((await env.browser.post(env.url('/queue/10/import'))).statusCode).toBe(404);
-    expect((await env.browser.post(env.url('/queue/99/import'))).statusCode).toBe(404);
   });
 
   it('import manuel : aperçu par downloadId, import des fichiers choisis (qualité corrigée)', async () => {
@@ -198,7 +165,7 @@ describe('file d’attente', () => {
     ).toBe(400);
   });
 
-  it('suppression avec options, grab, grab groupé', async () => {
+  it('suppression avec options, grab', async () => {
     env.radarr.on('DELETE', '/api/v3/queue/9');
     await env.browser.post(env.url('/queue/9/delete'), { removeFromClient: true, blocklist: true });
     const call = env.radarr.callsTo('DELETE', '/api/v3/queue/9')[0];
@@ -208,12 +175,11 @@ describe('file d’attente', () => {
 
     env.radarr.on('POST', '/api/v3/queue/grab/9', {});
     expect((await env.browser.post(env.url('/queue/9/grab'))).json()).toEqual({ ok: true });
-    env.radarr.on('POST', '/api/v3/queue/grab/bulk', {});
-    await env.browser.post(env.url('/queue/grab/bulk'), { ids: [9, 10] });
-    expect(env.radarr.callsTo('POST', '/api/v3/queue/grab/bulk')[0]?.body).toEqual({
-      ids: [9, 10],
-    });
-    expect((await env.browser.post(env.url('/queue/grab/bulk'), { ids: [] })).statusCode).toBe(400);
+    // Plus de grab groupé ni d'import forcé (actions retirées de l'interface).
+    expect((await env.browser.post(env.url('/queue/grab/bulk'), { ids: [9] })).statusCode).toBe(
+      404,
+    );
+    expect((await env.browser.post(env.url('/queue/9/import'))).statusCode).toBe(404);
   });
 });
 
@@ -237,7 +203,7 @@ describe('manquants, cutoff', () => {
     });
     env.radarr.on('GET', '/api/v3/qualityprofile', [{ id: 4, name: 'HD-1080p' }]);
     const body = (await env.browser.get(env.url('/manquants?page=2'))).json<MissingPage>();
-    expect(body).toMatchObject({ totalRecords: 120, page: 2, pageSize: 50 });
+    expect(body).toMatchObject({ totalRecords: 120, page: 2, pageSize: 50, allRecords: 120 });
     expect(body.records[0]).toEqual({
       id: 1,
       title: 'Movie 1',
@@ -254,6 +220,53 @@ describe('manquants, cutoff', () => {
     const call = env.radarr.callsTo('GET', '/api/v3/wanted/missing')[0];
     expect(call?.query.get('page')).toBe('2');
     expect(call?.query.get('monitored')).toBe('true');
+  });
+
+  it('manquants filtrés et triés : liste complète lue une fois, puis paginée', async () => {
+    const movies = [
+      rawMovie(1, {
+        title: 'Zodiac',
+        sortTitle: 'zodiac',
+        status: 'released',
+        qualityProfileId: 4,
+        year: 2007,
+      }),
+      rawMovie(2, {
+        title: 'Alien',
+        sortTitle: 'alien',
+        status: 'released',
+        qualityProfileId: 4,
+        year: 1979,
+      }),
+      rawMovie(3, {
+        title: 'Dune',
+        sortTitle: 'dune',
+        status: 'announced',
+        qualityProfileId: 4,
+        year: 2026,
+      }),
+      rawMovie(4, {
+        title: 'Arrival',
+        sortTitle: 'arrival',
+        status: 'released',
+        qualityProfileId: 1,
+        year: 2016,
+      }),
+    ];
+    env.radarr.on('GET', '/api/v3/wanted/missing', { totalRecords: 4, records: movies });
+    env.radarr.on('GET', '/api/v3/qualityprofile', [{ id: 4, name: 'HD-1080p' }]);
+    const page = (
+      await env.browser.get(env.url('/manquants?status=released&profile=4&sort=title-asc'))
+    ).json<MissingPage>();
+    expect(page.records.map((movie) => movie.title)).toEqual(['Alien', 'Zodiac']);
+    expect(page).toMatchObject({ totalRecords: 2, page: 1, pageSize: 50, allRecords: 4 });
+    expect(env.radarr.callsTo('GET', '/api/v3/wanted/missing')[0]?.query.get('pageSize')).toBe(
+      '2000',
+    );
+    const years = (
+      await env.browser.get(env.url('/manquants?sort=year-desc&q=a'))
+    ).json<MissingPage>();
+    expect(years.records.map((movie) => movie.title)).toEqual(['Arrival', 'Zodiac', 'Alien']);
   });
 
   it('recherche de tous les manquants', async () => {

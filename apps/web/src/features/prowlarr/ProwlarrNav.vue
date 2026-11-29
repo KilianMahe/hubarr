@@ -12,7 +12,7 @@ import { useDisplay } from 'vuetify';
 import { PROWLARR_PAGES } from './prowlarr-pages';
 import ServiceSettingsNav from '../../components/ServiceSettingsNav.vue';
 import { SERVICE_SETTINGS } from '@hubarr/shared';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import PageHeader from '../../components/ds/PageHeader.vue';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -21,15 +21,22 @@ const active = computed(() =>
   PROWLARR_PAGES.some((page) => page.name === route.name) ? route.name : null,
 );
 const settingsPage = computed(() => route.meta.serviceSettings === true);
+// Pages de l'utilisateur (indexeurs, historique) : « Indexeurs » (refonte §4) ;
+// pages d'administration : le nom du service.
+const title = computed(() =>
+  settingsPage.value ? SERVICE_SETTINGS.prowlarr.label : t('sidebar.nav.indexers'),
+);
 </script>
 
 <template>
-  <ServiceHeader service="prowlarr" :title="SERVICE_SETTINGS.prowlarr.label" />
+  <PageHeader :service="settingsPage ? 'prowlarr' : undefined" :title="title">
+    <template v-if="$slots.subtitle" #subtitle><slot name="subtitle" /></template>
+    <template v-if="$slots.actions" #default><slot name="actions" /></template>
+  </PageHeader>
   <ServiceSettingsNav v-if="settingsPage" />
   <div v-else-if="!smAndDown" class="d-flex align-center mb-3" data-test="prowlarr-nav">
     <v-tabs
       :model-value="active"
-      color="service-text"
       density="compact"
       show-arrows
       class="flex-grow-1 prowlarr-nav__tabs"

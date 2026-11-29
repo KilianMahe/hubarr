@@ -112,6 +112,24 @@ export const dashboardUpcomingSchema = z.object({
 });
 export type DashboardUpcoming = z.infer<typeof dashboardUpcomingSchema>;
 
+/**
+ * Données supplémentaires du bloc « À traiter » (plan des écarts B1) :
+ * manquants surveillés par instance (nombre > 0 seulement) et indexeurs
+ * Prowlarr en erreur (`null` : Prowlarr absent, illisible ou injoignable).
+ */
+export const dashboardAttentionSchema = z.object({
+  missing: z.array(
+    z.object({
+      service: z.enum(['radarr', 'sonarr']),
+      slug: z.string(),
+      name: z.string(),
+      count: z.number().int(),
+    }),
+  ),
+  indexers: z.object({ failing: z.number().int(), names: z.array(z.string()) }).nullable(),
+});
+export type DashboardAttention = z.infer<typeof dashboardAttentionSchema>;
+
 export const dashboardRequestsSchema = z.object({
   available: z.boolean(),
   items: z.array(
@@ -273,8 +291,20 @@ export type DownloadClientId = z.infer<typeof downloadClientIdSchema>;
  */
 export const dashboardDownloadsSchema = z.object({
   available: z.boolean(),
-  /** `DOWNLOAD_STATS_DAYS` jours, du plus ancien à aujourd'hui (`YYYY-MM-DD`). */
-  days: z.array(z.object({ day: z.string(), bytes: z.number() })),
+  /**
+   * `DOWNLOAD_STATS_DAYS` jours, du plus ancien à aujourd'hui (`YYYY-MM-DD`) :
+   * octets, éléments terminés et détail par client (du plus gros au plus petit).
+   */
+  days: z.array(
+    z.object({
+      day: z.string(),
+      bytes: z.number(),
+      count: z.number().int(),
+      clients: z.array(
+        z.object({ id: downloadClientIdSchema, bytes: z.number(), count: z.number().int() }),
+      ),
+    }),
+  ),
   total: z.number(),
   /** Moyenne par jour sur la période. */
   average: z.number(),

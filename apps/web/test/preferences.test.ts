@@ -6,7 +6,6 @@
 import {
   SERVICE_IDS,
   defaultDisplayValues,
-  resolveTheme,
   type BootstrapServices,
   type LanguagesResponse,
 } from '@hubarr/shared';
@@ -149,27 +148,25 @@ describe('toasts', () => {
 });
 
 describe('section Affichage', () => {
-  it('enregistre préférences, menu et mise en page ; applique thème et préférences', async () => {
+  it('enregistre préférences, menu et mise en page ; applique les préférences', async () => {
     const saved = settingsOf({
       display: {
         ...defaultDisplayValues(),
         display_timezone: '',
-        display_theme: 'nord',
         display_date_format: 'iso',
       },
-      theme: resolveTheme('nord', 'orange'),
     });
     const { calls } = fakeFetch({
       'GET /api/admin/settings': () => ({ body: settingsOf() }),
       'GET /api/health/services': () => ({ status: 404 }),
       'POST /api/admin/settings': () => ({ body: saved }),
     });
-    const { wrapper, session, vuetify } = await mountApp(
+    const { wrapper, session } = await mountApp(
       '/admin/settings#section-display',
       bootstrapOf({ user: ADMIN }),
     );
     await settle();
-    // Remonter « recent » d'un cran.
+    // Remonter la dernière section (« hero ») d'un cran.
     const rows = wrapper.findAll('[data-dashboard-row]');
     await rows.at(-1)?.get('[data-test="move-up"]').trigger('click');
     await wrapper.get('#section-display form').trigger('submit');
@@ -182,9 +179,12 @@ describe('section Affichage', () => {
     };
     expect(body.display.display_home_page).toBe('dashboard');
     expect(body.display).not.toHaveProperty('display_language');
-    expect(body.dashboard.order.slice(-2)).toEqual(['recent', 'trending']);
+    expect(body.dashboard.order.slice(-2)).toEqual(['hero', 'recent']);
     expect(body.sidebar.calendar).toBe(true);
-    expect(vuetify.theme.theme.value).toMatchObject({ key: 'nord', accent: 'orange' });
+    // Plus de thème, d'accent ni de densité à choisir.
+    for (const key of ['display_theme', 'display_theme_color', 'display_ui_density']) {
+      expect(wrapper.find(`[data-display-option="${key}"]`).exists()).toBe(false);
+    }
     expect(session.preferences).toMatchObject({
       display_date_format: 'iso',
       display_timezone: 'Europe/Paris',

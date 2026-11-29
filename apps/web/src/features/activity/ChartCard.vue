@@ -11,6 +11,9 @@ defineProps<{
   loading: boolean;
   emptyText: string;
   format?: ((v: number) => string) | undefined;
+  /** Libellés de l'infobulle (voir `BarChart`). */
+  tipCategory?: ((category: string) => string) | undefined;
+  tipValue?: ((v: number) => string) | undefined;
 }>();
 </script>
 
@@ -24,7 +27,16 @@ defineProps<{
     <v-card-text>
       <v-progress-linear v-if="loading" indeterminate color="service" />
       <p v-else-if="chartIsEmpty(chart)" class="text-center text-muted py-6">{{ emptyText }}</p>
-      <BarChart v-else-if="chart" :chart="chart" v-bind="format ? { format } : {}" />
+      <BarChart
+        v-else-if="chart"
+        :chart="chart"
+        :name="title"
+        v-bind="{
+          ...(format ? { format } : {}),
+          ...(tipCategory ? { tipCategory } : {}),
+          ...(tipValue ? { tipValue } : {}),
+        }"
+      />
     </v-card-text>
   </v-card>
 </template>

@@ -9,8 +9,16 @@ import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { mount as mountComponent } from '@vue/test-utils';
 import BarChart from '../src/features/activity/BarChart.vue';
 import { createHubarrVuetify } from '../src/app/plugins/vuetify';
-import { resolveTheme } from '@hubarr/shared';
-import { chartIsEmpty, durationLabel, stackChart } from '../src/features/activity/activity-api';
+import {
+  activitySummary,
+  chartIsEmpty,
+  durationLabel,
+  seriesColor,
+  sessionDecision,
+  sessionTech,
+  stackChart,
+} from '../src/features/activity/activity-api';
+import { barIndexAt, niceScale } from '../src/app/chart-hover';
 import { ACTIVITY } from './activity-fixtures';
 import { click } from './arr-admin-fixtures';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
@@ -42,6 +50,36 @@ describe('logique', () => {
     expect(durationLabel(7_500)).toBe('2h 05m');
     expect(durationLabel(720)).toBe('12m');
   });
+
+  it('séries colorées par type, mode de lecture, détails techniques, résumé', () => {
+    expect(seriesColor('Movies', 1)).toBe('primary');
+    expect(seriesColor('TV', 0)).toBe('warning');
+    expect(seriesColor('Music', 2)).toBe('success');
+    expect(sessionDecision({ transcodeDecision: 'transcode' })).toEqual({
+      key: 'dashboard.plex.decision.transcode',
+      tone: 'warning',
+    });
+    expect(sessionDecision({ transcodeDecision: null })).toBeNull();
+    const session = ACTIVITY.sessions[0];
+    if (session === undefined) throw new Error('session absente');
+    expect(
+      sessionTech({ ...session, streamVideoCodec: 'hevc', dynamicRange: null }, 'Mbps'),
+    ).toMatch(/^h264 → hevc · .* · 8 Mbps · LAN$/);
+    const tr = (key: string, values: Record<string, unknown> = {}) => i18n.global.t(key, values);
+    expect(
+      activitySummary(
+        {
+          ...ACTIVITY,
+          streamCount: 2,
+          directPlayCount: 1,
+          directStreamCount: 0,
+          transcodeCount: 1,
+          bandwidth: { totalKbps: 18_000, lanKbps: 12_000, wanKbps: 6_000 },
+        },
+        tr,
+      ),
+    ).toBe('2 streams · 1 direct play · 1 transcode · 18 Mbps (LAN 12 · WAN 6)');
+  });
 });
 
 const t = (key: string, values: Record<string, unknown> = {}) => i18n.global.t(key, values);
@@ -63,7 +101,7 @@ const EMPTY_STATS = {
   popularShows: [],
   topUsers: [],
   topPlatforms: [],
-  mostConcurrent: [],
+  mostConcurrent: [{ title: 'Concurrent Streams', count: 3, started: 1_776_781_800 }],
 };
 
 async function mount(
@@ -74,7 +112,7 @@ async function mount(
   const fetch = fakeFetch({
     'GET /api/health/services': () => ({
       body: {
-        services: { tautulli: true, tracearr: true },
+        services: { tautulli: true, tracearr: true, emby: true },
         instances: { radarr: [], sonarr: [] },
         ok: 2,
         total: 2,
@@ -87,6 +125,7 @@ async function mount(
     states: {
       tautulli: { configured: true, disabled: false },
       tracearr: { configured: true, disabled: false },
+      emby: { configured: true, disabled: false },
     },
     instances: { radarr: [], sonarr: [] },
     sidebar: {},
@@ -171,6 +210,33 @@ describe('pages', () => {
     expect(document.querySelector('[data-test="session-card"]')?.textContent).toContain(
       'Orbite Basse',
     );
+    // En-tête « Activité » et source : Tautulli · Tracearr.
+    expect(document.querySelector('[data-test="page-title"]')?.textContent).toBe('Activity');
+    expect(
+      document
+        .querySelector('[data-test="activity-source-tautulli"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(document.querySelector('[data-test="activity-source-tracearr"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="activity-summary"]')?.textContent).toContain(
+      '1 stream · 1 direct play · 8 Mbps (LAN 8 · WAN 0)',
+    );
+    expect(document.querySelector('[data-test="session-mode"]')?.textContent).toBe('Direct Play');
+    // Progression en minutes quand la durée est connue (plan des écarts D2).
+    expect(document.querySelector('[data-test="session-progress"]')?.textContent).toBe(
+      '40 / 100 min',
+    );
+    // Tuiles : film le plus vu, valeurs absentes en tiret ; graphique par jour.
+    const tiles = document.querySelector('[data-test="activity-tiles"]');
+    expect(tiles?.querySelector('[data-tile="movie"]')?.textContent).toContain('Brume');
+    expect(tiles?.querySelector('[data-tile="movie"]')?.textContent).toContain('4 plays');
+    expect(tiles?.querySelector('[data-tile="user"]')?.textContent).toContain('—');
+    // Pic de flux : nombre et date du pic (« Tue, Apr 21 14:30 »).
+    const peak = tiles?.querySelector('[data-tile="peak"]')?.textContent ?? '';
+    expect(peak).toContain('3 streams');
+    expect(peak).toMatch(/Apr 21 \d{2}:\d{2}/);
+    expect(peak).not.toContain('Concurrent Streams');
+    expect(document.querySelector('[data-test="activity-weekdays"]')).not.toBeNull();
     expect(document.querySelector('[data-test="tautulli-stats"]')?.textContent).toContain('Brume');
     expect(document.querySelectorAll('[data-test="bar-chart"]').length).toBeGreaterThan(0);
     expect(document.querySelector('[data-test="tautulli-libraries"]')?.textContent).toContain(
@@ -184,6 +250,43 @@ describe('pages', () => {
     expect(
       fetch.calls.some((c) => c.url.startsWith('/api/tautulli/stats?range=30&metric=plays')),
     ).toBe(true);
+  });
+
+  it('Emby : source du sélecteur, lectures en cours, derniers ajouts', async () => {
+    const { fetch } = await mount('/emby', {
+      'GET /api/emby/activity': () => ({ body: ACTIVITY }),
+      'GET /api/emby/latest': () => ({
+        body: [
+          {
+            id: '3002',
+            title: 'La Relève',
+            seriesName: 'Marées Hautes',
+            year: '2026',
+            mediaType: 'episode',
+            poster: null,
+            addedAt: '2026-11-19T08:30:00Z',
+          },
+        ],
+      }),
+      'GET /api/emby/quicklook/3002': () => ({ body: { type: 'tv', id: 77 } }),
+      'GET /api/tableau-de-bord/quicklook/tmdb/tv/77': () => ({ status: 404, body: {} }),
+    });
+    expect(
+      document.querySelector('[data-test="activity-source-emby"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(document.querySelector('[data-test="session-card"]')?.textContent).toContain(
+      'Orbite Basse',
+    );
+    const latest = document.querySelectorAll('[data-test="emby-latest-item"]');
+    expect(latest).toHaveLength(1);
+    expect(latest[0]?.textContent).toContain('Marées Hautes');
+    expect(latest[0]?.textContent).toContain('La Relève');
+    (latest[0] as HTMLElement).click();
+    await settle();
+    expect(fetch.calls.some((c) => c.url === '/api/emby/quicklook/3002')).toBe(true);
+    click('[data-test="session-card"]');
+    await settle();
+    expect(document.body.textContent).toContain('40 / 100 min');
   });
 
   it('Tracearr : onglets (V9) — résumé, statistiques, historique paginé', async () => {
@@ -208,7 +311,7 @@ describe('pages', () => {
         body: {
           plays: CHART,
           concurrent: { categories: [], series: [] },
-          hour: CHART,
+          hour: { categories: ['00', '01'], series: [{ name: 'Plays', data: [52, 1] }] },
           dow: CHART,
           platforms: CHART,
           quality: {
@@ -242,6 +345,16 @@ describe('pages', () => {
                 durationMs: 60_000,
                 watched: true,
                 percentComplete: 100,
+                stoppedAt: 1_763_703_600,
+                totalDurationMs: 120_000,
+                product: 'Plex Web',
+                player: 'Firefox',
+                device: null,
+                quality: '1080p',
+                transcodeDecision: 'transcode',
+                videoDecision: null,
+                audioDecision: null,
+                bitrateKbps: 8000,
               },
             ],
             nextCursor: historyCalls === 1 ? 'abc' : null,
@@ -262,6 +375,15 @@ describe('pages', () => {
     await router.push({ name: 'tracearr-stats' });
     await settle();
     expect(document.querySelector('[data-test="tracearr-quality"]')).not.toBeNull();
+    // Infobulle des lectures par heure : « 00h » et ce qui est compté.
+    const hourSvg = document.querySelectorAll<SVGElement>('[data-test="bar-chart-svg"]')[1];
+    if (hourSvg === undefined) throw new Error('graphique par heure absent');
+    hourSvg.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+    hourSvg.dispatchEvent(new MouseEvent('click', { clientX: 10, bubbles: true }));
+    await settle();
+    const hourTip = document.querySelector('[data-test="chart-tooltip"]');
+    expect(hourTip?.textContent).toContain('00h');
+    expect(hourTip?.textContent).toContain('52 plays');
 
     await router.push({ name: 'tracearr-history' });
     await settle();
@@ -269,6 +391,24 @@ describe('pages', () => {
     await settle();
     expect(document.querySelectorAll('[data-test="tracearr-history-row"]')).toHaveLength(2);
     expect(fetch.calls.some((c) => c.url === '/api/tracearr/history?cursor=abc')).toBe(true);
+    // Un clic sur une lecture ouvre sa fiche.
+    click('[data-test="tracearr-history-row"]');
+    await settle();
+    const sheet = document.querySelector('[data-test="tracearr-history-detail"]');
+    expect(sheet?.textContent).toContain('F1');
+    expect(sheet?.textContent).toContain('bob');
+    expect(
+      sheet?.querySelector('[data-test="tracearr-history-detail-quality"]')?.textContent,
+    ).toContain('1080p');
+    expect(
+      sheet?.querySelector('[data-test="tracearr-history-detail-stream"]')?.textContent,
+    ).toContain('Transcode');
+    expect(
+      sheet?.querySelector('[data-test="tracearr-history-detail-watch_time"]')?.textContent,
+    ).toContain('1m');
+    expect(sheet?.querySelector('[data-test="tracearr-history-detail-watched"]')).not.toBeNull();
+    click('[data-test="dialog-close"]');
+    await settle();
 
     await router.push({ name: 'tracearr-users' });
     await settle();
@@ -426,11 +566,87 @@ describe('pages', () => {
   });
 });
 
+describe('comparaison Tracearr', () => {
+  const usage = (name: string, plays: number, hours: number) => ({
+    name,
+    plays,
+    watchTimeMs: hours * 3_600_000,
+  });
+  const comparison = (period: string) => ({
+    period,
+    users: [
+      {
+        key: 'A'.repeat(22),
+        displayName: 'Alice',
+        plays: 6,
+        watchTimeMs: 2 * 3_600_000,
+        movies: 2,
+        episodes: 4,
+        lastSeen: 1_763_700_000,
+        platforms: [usage('Plex Web', 4, 1), usage('Roku', 2, 1)],
+      },
+      {
+        key: null,
+        displayName: 'Bob',
+        plays: 2,
+        watchTimeMs: 5 * 3_600_000,
+        movies: 2,
+        episodes: 0,
+        lastSeen: 1_763_600_000,
+        platforms: [usage('Android TV', 2, 5)],
+      },
+    ],
+    platforms: [usage('Plex Web', 4, 1), usage('Android TV', 2, 5), usage('Roku', 2, 1)],
+    totals: { plays: 8, watchTimeMs: 7 * 3_600_000 },
+    scannedRows: 5000,
+    truncated: period === 'all',
+  });
+
+  it('classement par lectures ou par durée, plateformes, période, fenêtre atteinte signalée', async () => {
+    const { fetch } = await mount('/tracearr/comparaison', {
+      'GET /api/tracearr/comparison': (call) => ({
+        body: comparison(new URL(call.url, 'http://x').searchParams.get('period') ?? ''),
+      }),
+    });
+    const rows = () => [...document.querySelectorAll('[data-test="tracearr-compare-row"]')];
+    const names = () =>
+      rows().map((row) => row.querySelector('[data-test="tracearr-compare-name"]')?.textContent);
+    expect(fetch.calls.some((c) => c.url === '/api/tracearr/comparison?period=30d')).toBe(true);
+    expect(names()).toEqual(['Alice', 'Bob']);
+    expect(rows()[0]?.textContent).toContain(t('tracearr.compare.share', { percent: 75 }));
+    expect(
+      rows()[0]?.querySelector('[data-test="tracearr-compare-platforms"]')?.textContent,
+    ).toContain('Plex Web: 4 plays');
+    // Fiche de l'utilisateur quand Tracearr donne un jeton.
+    expect(rows()[0]?.querySelector('a')?.getAttribute('href')).toBe(
+      `/tracearr/utilisateurs/${'A'.repeat(22)}`,
+    );
+    expect(rows()[1]?.querySelector('a')).toBeNull();
+    expect(document.querySelector('[data-test="tracearr-compare-truncated"]')).toBeNull();
+
+    // Par durée : Bob passe devant.
+    click('[data-test="tracearr-compare-metric"] button:nth-child(2)');
+    await settle();
+    expect(names()).toEqual(['Bob', 'Alice']);
+    expect(rows()[0]?.querySelector('[data-test="tracearr-compare-value"]')?.textContent).toBe(
+      '5h 00m',
+    );
+
+    // Depuis le début : nouvelle requête, fenêtre de l'historique atteinte.
+    click('[data-test="tracearr-compare-period"] button:nth-child(4)');
+    await settle();
+    expect(fetch.calls.some((c) => c.url === '/api/tracearr/comparison?period=all')).toBe(true);
+    expect(document.querySelector('[data-test="tracearr-compare-truncated"]')?.textContent).toBe(
+      t('tracearr.compare.truncated', { count: 5000 }),
+    );
+  });
+});
+
 describe('graphique (V8)', () => {
   it('étiquettes de l’axe en HTML, une colonne par catégorie, clairsemées au-delà de 12', () => {
     const categories = Array.from({ length: 24 }, (_, index) => `${index}h`);
     const wrapper = mountComponent(BarChart, {
-      global: { plugins: [i18n, createHubarrVuetify(resolveTheme(undefined, undefined)).plugin] },
+      global: { plugins: [i18n, createHubarrVuetify().plugin] },
       props: { chart: { categories, series: [{ name: 'Plays', data: categories.map(() => 1) }] } },
     });
     expect(wrapper.find('svg text').exists()).toBe(false);
@@ -440,5 +656,54 @@ describe('graphique (V8)', () => {
     expect(labels.map((label) => label.text())).toEqual(categories.filter((_, i) => i % 2 === 0));
     expect(labels[0]?.attributes('style')).toContain('span 2');
     expect(axis.attributes('style')).toContain('repeat(24');
+  });
+
+  it('échelle graduée et infobulle de la catégorie au clic', async () => {
+    const wrapper = mountComponent(BarChart, {
+      attachTo: document.body,
+      global: { plugins: [i18n, createHubarrVuetify().plugin] },
+      props: {
+        chart: {
+          categories: ['Lun', 'Mar', 'Mer'],
+          series: [
+            { name: 'Direct', data: [3, 7, 0] },
+            { name: 'Transcode', data: [1, 4, 2] },
+          ],
+        },
+      },
+    });
+    // Plafond 11 → échelle ronde 0 à 15 par pas de 5 (`niceScale`).
+    expect(
+      wrapper.findAll('[data-test="bar-chart-yaxis"] span').map((tick) => tick.text()),
+    ).toEqual(['0', '5', '10', '15']);
+    const svg = wrapper.get('[data-test="bar-chart-svg"]');
+    (svg.element as unknown as SVGElement).getBoundingClientRect = () =>
+      ({ left: 0, width: 300 }) as DOMRect;
+    await svg.trigger('click', { clientX: 150 });
+    const tip = wrapper.get('[data-test="chart-tooltip"]');
+    expect(tip.text()).toContain('Mar');
+    expect(tip.findAll('[data-test="bar-chart-tip-row"]').map((row) => row.text())).toEqual([
+      'Direct7',
+      'Transcode4',
+    ]);
+    expect(tip.text()).toContain(`${t('activity.chart.total')}11`);
+    // Flèche à droite : catégorie suivante ; Échap ferme.
+    await svg.trigger('keydown', { key: 'ArrowRight' });
+    expect(wrapper.get('[data-test="chart-tooltip"]').text()).toContain('Mer');
+    await svg.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('[data-test="chart-tooltip"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+});
+
+describe('échelle (niceScale)', () => {
+  it('pas rond, au moins 1, graduations depuis 0', () => {
+    expect(niceScale(0)).toEqual({ max: 1, step: 1, ticks: [0, 1] });
+    expect(niceScale(3)).toEqual({ max: 3, step: 1, ticks: [0, 1, 2, 3] });
+    expect(niceScale(37)).toEqual({ max: 40, step: 10, ticks: [0, 10, 20, 30, 40] });
+    expect(niceScale(9000).step).toBe(2500);
+    expect(barIndexAt(-5, { left: 0, width: 100 }, 4)).toBe(0);
+    expect(barIndexAt(99, { left: 0, width: 100 }, 4)).toBe(3);
+    expect(barIndexAt(10, { left: 0, width: 0 }, 4)).toBeNull();
   });
 });

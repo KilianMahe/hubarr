@@ -66,8 +66,8 @@ function openSession(item: ActivitySession): void {
     v-if="query.data.value?.available !== false"
     :title="t(source === 'tracearr' ? 'dashboard.plex.title_tracearr' : 'dashboard.plex.title')"
     :icon="msPlayCircleFill"
-    :to="session.isAdmin ? { name: 'settings', hash: '#section-display' } : undefined"
-    :link-label="t('dashboard.plex.settings_cta')"
+    :to="{ name: source }"
+    :link-label="t('dashboard.plex.open_cta')"
     data-test="card-activity"
   >
     <v-tabs v-model="tab" density="compact" class="mb-2">

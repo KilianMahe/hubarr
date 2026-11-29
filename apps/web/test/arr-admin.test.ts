@@ -330,7 +330,7 @@ describe('vues', () => {
     expect(document.querySelector('[data-test="admin-link-radarr-system"]')).toBeNull();
   });
 
-  it('page de configuration sur mobile : groupes dans la barre basse, page dans la barre du haut', async () => {
+  it('page de configuration sur mobile : groupes en onglets sous le titre, page nommée', async () => {
     const desktopWidth = window.innerWidth;
     setViewportWidth(412);
     try {
@@ -343,13 +343,11 @@ describe('vues', () => {
       expect($('[data-test="service-settings-groups"]')).toBeNull();
       expect($('[data-test="settings-back"]')).not.toBeNull();
       const groups = [
-        ...document.querySelectorAll('[data-test="service-bottom-nav"] [data-test="admin-group"]'),
+        ...document.querySelectorAll('[data-test="route-tabs"] [data-test="admin-group"]'),
       ];
       expect(groups).toHaveLength(4);
-      expect(groups.filter((tab) => tab.classList.contains('v-btn--active'))).toHaveLength(1);
-      expect($('[data-test="topbar-title"]')?.textContent.trim()).toBe(
-        `Radarr · ${t('media.item.tags')}`,
-      );
+      expect(groups.filter((tab) => tab.getAttribute('aria-current') === 'page')).toHaveLength(1);
+      expect($('[data-test="arr-admin-title"]')?.textContent.trim()).toBe(t('media.item.tags'));
       // Le groupe ouvre la liste de ses pages, la page courante active.
       click('[data-test="admin-group"]', 2);
       await settle();
@@ -474,6 +472,72 @@ describe('vues', () => {
       usenetDelay: 60,
       tags: [],
     });
+  });
+
+  it('profils de release : termes, indexeur et étiquettes par nom, modification', async () => {
+    const { fetch } = await mountAdmin('/medias/sonarr/sonarr/profils-release', {
+      'GET /api/medias/sonarr/sonarr/profils-release': () => ({
+        body: {
+          profiles: [
+            {
+              id: 2,
+              name: 'Français',
+              enabled: false,
+              required: ['FRENCH', 'MULTi'],
+              ignored: ['VOSTFR'],
+              indexerId: 7,
+              tags: [5],
+            },
+            { id: 3, name: '', required: [], ignored: ['CAM'], indexerId: 0, tags: [] },
+          ],
+          indexers: [{ id: 7, name: 'Torznab' }],
+        },
+      }),
+      'GET /api/medias/sonarr/sonarr/tags': () => ({ body: [{ id: 5, label: 'anime', usage: 1 }] }),
+      'POST /api/medias/sonarr/sonarr/profils-release/2/modifier': () => ({ body: { id: 2 } }),
+    });
+    const rows = document.querySelectorAll('[data-test="release-row"]');
+    expect(rows).toHaveLength(2);
+    for (const text of ['Français', 'Disabled', 'FRENCH', 'MULTi', 'VOSTFR', 'Torznab', 'anime']) {
+      expect(rows[0]?.textContent).toContain(text);
+    }
+    expect(rows[1]?.textContent).toContain('Unnamed');
+    expect(rows[1]?.textContent).toContain('Any');
+    expect(rows[1]?.querySelector('[data-test="release-disabled"]')).toBeNull();
+
+    const edit = rows[0]?.querySelector<HTMLElement>('[data-test="release-edit"]');
+    edit?.click();
+    await settle();
+    type('[data-test="release-name"]', 'VF');
+    await settle();
+    click('[data-test="arr-admin-dialog-save"]');
+    await settle();
+    expect(
+      fetch.calls.find((call) => call.url.endsWith('/profils-release/2/modifier'))?.body,
+    ).toMatchObject({
+      name: 'VF',
+      enabled: false,
+      required: ['FRENCH', 'MULTi'],
+      ignored: ['VOSTFR'],
+      indexerId: 7,
+      tags: [5],
+    });
+  });
+
+  it('profils de release : au moins un terme requis ou ignoré', async () => {
+    const { fetch } = await mountAdmin('/medias/radarr/radarr/profils-release', {
+      'GET /api/medias/radarr/radarr/profils-release': () => ({
+        body: { profiles: [], indexers: [] },
+      }),
+      'GET /api/medias/radarr/radarr/tags': () => ({ body: [] }),
+    });
+    expect(document.body.textContent).toContain('No release profile.');
+    click('[data-test="release-add"]');
+    await settle();
+    click('[data-test="arr-admin-dialog-save"]');
+    await settle();
+    expect(document.body.textContent).toContain('Enter at least one required or ignored term.');
+    expect(fetch.calls.some((call) => call.url.endsWith('/profils-release/ajouter'))).toBe(false);
   });
 
   it('qualité : profils, définitions enregistrées en Mo/min, profil modifié', async () => {

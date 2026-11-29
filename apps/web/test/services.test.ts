@@ -4,8 +4,10 @@
 // menu santé (`TopbarHealthServicesTest`), bannière.
 
 import type { BootstrapServices, ServicesHealthResponse } from '@hubarr/shared';
+import { INSTANCE_PALETTE, instanceColor } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildDrawerSections, healthColor } from '../src/app/drawer';
+import { compactSpeed, downloadSpeeds } from '../src/app/download-speed';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { resolveServiceAccess } from '../src/app/router/guards';
 import { routes } from '../src/app/router';
@@ -126,16 +128,77 @@ describe('resolveServiceAccess', () => {
 });
 
 describe('tiroir', () => {
-  it('services configurés et visibles, par famille ; instances multiples en sous-entrées', () => {
+  it('par usage : tête, bibliothèque, pipeline ; instances multiples en sous-entrées colorées', () => {
     const sections = buildDrawerSections(servicesOf());
-    // Découverte et Calendrier : onglets de l'accueil (lot 11), plus dans les sections.
     expect(sections.map((section) => section.titleKey)).toEqual([
-      'sidebar.family.arrs',
-      'sidebar.family.downloads',
-      'sidebar.family.server',
+      null,
+      'sidebar.section.library',
+      'sidebar.section.pipeline',
     ]);
-    const radarr = sections[0]?.items[0];
-    expect(radarr?.children?.map((child) => child.label)).toEqual(['Radarr', 'Radarr 4K']);
+    expect(sections[0]?.items.map((item) => item.key)).toEqual([
+      'sidebar.nav.home',
+      'tmdb',
+      'calendar',
+    ]);
+    const films = sections[1]?.items[0];
+    expect(films?.labelKey).toBe('sidebar.nav.films');
+    expect(films?.children?.map((child) => child.label)).toEqual(['Radarr', 'Radarr 4K']);
+    expect(films?.children?.map((child) => child.color?.dark)).toEqual(['#f5c518', '#f59e0b']);
+    // Téléchargements : la page unifiée ; groupe d'une seule ligne : lien direct.
+    expect(sections[2]?.items.map((item) => [item.key, item.labelKey])).toEqual([
+      ['downloads', 'sidebar.nav.downloads'],
+      ['tautulli', 'sidebar.nav.activity'],
+    ]);
+    expect(sections[2]?.items[0]?.to).toEqual({ name: 'downloads' });
+  });
+
+  it('Activité : Emby est une source avec sa page (plan des écarts D2)', () => {
+    const services = servicesOf();
+    services.states.emby = { configured: true, disabled: false };
+    const activity = buildDrawerSections(services)[2]?.items.find(
+      (item) => item.key === 'activity',
+    );
+    expect(activity?.children?.map((child) => [child.key, child.to])).toEqual([
+      ['tautulli', { name: 'tautulli' }],
+      ['emby', { name: 'emby' }],
+    ]);
+  });
+
+  it('une seule instance : lien direct « Films » ; Seerr : entrée Demandes avec compteur', () => {
+    const services = servicesOf({
+      instances: {
+        radarr: [{ slug: 'films', name: 'Films', enabled: true, isDefault: true }],
+        sonarr: [],
+      },
+    });
+    services.states.seerr = { configured: true, disabled: false };
+    const sections = buildDrawerSections(services);
+    expect(sections[0]?.items.at(-1)).toMatchObject({ key: 'seerr', badge: 'seerr' });
+    expect(sections[1]?.items[0]).toMatchObject({
+      key: 'radarr',
+      labelKey: 'sidebar.nav.films',
+      instance: 'films',
+      to: { name: 'radarr', params: { slug: 'films' } },
+    });
+    expect(sections[1]?.items[0]?.children).toBeUndefined();
+  });
+
+  it('instance hors du menu masquée ; couleur choisie, rang des autres conservé', () => {
+    const services = servicesOf({
+      instances: {
+        radarr: [
+          { slug: 'films', name: 'Films', enabled: true, isDefault: true, inMenu: false },
+          { slug: 'uhd', name: 'UHD', enabled: true, isDefault: false },
+          { slug: 'kids', name: 'Kids', enabled: true, isDefault: false, color: 'sky' },
+        ],
+        sonarr: [],
+      },
+    });
+    const films = buildDrawerSections(services)[1]?.items[0];
+    expect(films?.children?.map((child) => child.instance)).toEqual(['uhd', 'kids']);
+    // « UHD » garde la couleur de la 2e instance active, « Kids » la teinte choisie.
+    expect(films?.children?.[0]?.color?.dark).toBe(instanceColor('radarr', 1, true));
+    expect(films?.children?.[1]?.color?.dark).toBe(INSTANCE_PALETTE.sky.dark);
   });
 
   it('masqués du menu ou non configurés (services illisibles pour le compte)', () => {
@@ -145,7 +208,7 @@ describe('tiroir', () => {
     const keys = buildDrawerSections(services).flatMap((section) =>
       section.items.map((item) => item.key),
     );
-    expect(keys).toEqual(['tautulli']);
+    expect(keys).toEqual(['sidebar.nav.home', 'tautulli']);
   });
 
   it('pastille de santé par service et par instance', () => {
@@ -159,19 +222,21 @@ describe('tiroir', () => {
 });
 
 describe('shell : santé et gardes', () => {
-  it('menu santé : pastille partielle, résumé, une ligne par instance, services configurés seuls (V2)', async () => {
+  it('carte Services : compte, premier incident, une ligne par instance, services configurés seuls (V2)', async () => {
     fakeFetch({ 'GET /api/health/services': () => ({ body: HEALTH }) });
     const { wrapper } = await mountApp(
       '/profil',
       bootstrapOf({ user: ADMIN, services: servicesOf() }),
     );
     await settle();
-    expect(wrapper.get('[data-test="health-dot"]').attributes('data-color')).toBe('warning');
-    await wrapper.get('[data-test="health-menu"]').trigger('click');
-    await settle();
-    expect(document.body.querySelector('[data-test="health-summary"]')?.textContent).toBe(
-      t('topbar.health.summary_running', { ok: 2, total: 4 }),
+    expect(wrapper.get('[data-test="health-card-count"]').text()).toBe('2/4');
+    expect(wrapper.get('[data-test="health-card-message"]').text()).toBe(
+      t('sidebar.health.incident', { name: 'Radarr 4K' }),
     );
+    expect(wrapper.findAll('.health-card__segment')).toHaveLength(4);
+    await wrapper.get('[data-test="health-card"]').trigger('click');
+    await settle();
+    expect(document.body.querySelector('[data-test="health-card-manage"]')).not.toBeNull();
     expect(
       document.body.querySelector('[data-health-row="radarr:radarr-4k"]')?.textContent,
     ).toContain(t('topbar.health.status.down'));
@@ -187,9 +252,56 @@ describe('shell : santé et gardes', () => {
     );
     await settle();
     const drawer = wrapper.get('[data-test="nav-drawer"]');
-    expect(drawer.find('[data-drawer-item="qbittorrent"]').exists()).toBe(true);
+    expect(drawer.find('[data-drawer-item="downloads"]').exists()).toBe(true);
     expect(drawer.find('[data-drawer-item="prowlarr"]').exists()).toBe(false);
-    expect(drawer.text()).toContain(t('sidebar.family.downloads'));
+    expect(drawer.text()).toContain(t('sidebar.section.pipeline'));
+  });
+
+  it('débit en direct : somme des clients poussée par le flux, format compact', async () => {
+    expect(compactSpeed(4 * 1024 ** 2, 'en')).toBe('4.0M');
+    expect(compactSpeed(512 * 1024, 'fr')).toBe('512K');
+    expect(compactSpeed(12.4 * 1024 ** 2, 'en')).toBe('12M');
+    expect(compactSpeed(900, 'en')).toBe('900');
+    fakeFetch({ 'GET /api/health/services': () => ({ body: HEALTH }) });
+    const { wrapper } = await mountApp(
+      '/profil',
+      bootstrapOf({ user: ADMIN, services: servicesOf() }),
+    );
+    await settle();
+    const drawer = wrapper.get('[data-test="nav-drawer"]');
+    expect(drawer.find('[data-test="drawer-speed"]').exists()).toBe(false);
+    downloadSpeeds.qbittorrent = 4 * 1024 ** 2;
+    await settle();
+    expect(drawer.get('[data-test="drawer-speed"]').text()).toBe('4.0M');
+    downloadSpeeds.qbittorrent = 0;
+  });
+
+  it('le tiroir affiche le nombre de films par instance poussé par le flux', async () => {
+    fakeFetch({ 'GET /api/health/services': () => ({ body: HEALTH }) });
+    const { wrapper, queryClient } = await mountApp(
+      '/profil',
+      bootstrapOf({
+        user: ADMIN,
+        services: servicesOf({
+          instances: {
+            radarr: [
+              { slug: 'radarr', name: 'Radarr', enabled: true, isDefault: true },
+              { slug: 'uhd', name: 'UHD', enabled: true, isDefault: false },
+            ],
+            sonarr: [],
+          },
+        }),
+      }),
+    );
+    await settle();
+    queryClient.setQueryData(['drawer', 'library-counts'], {
+      radarr: { radarr: 1234, uhd: null },
+      sonarr: {},
+    });
+    await settle();
+    const drawer = wrapper.get('[data-test="nav-drawer"]');
+    expect(drawer.get('[data-test="drawer-count-radarr:radarr"]').text()).toBe('1,234');
+    expect(drawer.find('[data-test="drawer-count-radarr:uhd"]').exists()).toBe(false);
   });
 
   it('page d’un service non configuré : paramètres pour l’admin, avec message', async () => {

@@ -8,9 +8,8 @@ import { readStoredChoice, storeChoice } from '../src/app/view-mode';
 import ViewModeMenu from '../src/components/ds/ViewModeMenu.vue';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { createHubarrVuetify } from '../src/app/plugins/vuetify';
-import { resolveTheme } from '@hubarr/shared';
 
-const vuetify = createHubarrVuetify(resolveTheme(undefined, undefined));
+const vuetify = createHubarrVuetify();
 const global = { plugins: [i18n, vuetify.plugin] };
 const MODES = ['grid', 'table'] as const;
 
@@ -48,7 +47,7 @@ describe('mode d’affichage mémorisé (V15)', () => {
 });
 
 describe('ViewModeMenu (V14)', () => {
-  it('menu des modes avec le mode courant coché ; un choix met à jour le modèle', async () => {
+  it('grand écran : contrôle segmenté nommé, mode courant pressé ; un choix met à jour le modèle', async () => {
     const model = ref<string>('grid');
     const wrapper = mount(ViewModeMenu, {
       global,
@@ -66,11 +65,11 @@ describe('ViewModeMenu (V14)', () => {
         },
       },
     });
-    const activator = wrapper.get('[data-test="demo-view-menu"]');
-    expect(activator.attributes('aria-label')).toBe('Affichage : Grille');
-    await activator.trigger('click');
-    await nextTick();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const group = wrapper.get('[data-test="demo-view-menu"]');
+    expect(group.attributes('role')).toBe('group');
+    expect(group.attributes('aria-label')).toBe('Affichage');
+    expect(wrapper.get('[data-test="view-grid"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-test="view-table"]').attributes('aria-label')).toBe('Tableau');
     document.querySelector<HTMLElement>('[data-test="view-table"]')?.click();
     await nextTick();
     expect(model.value).toBe('table');

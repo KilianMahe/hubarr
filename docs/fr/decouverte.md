@@ -1,6 +1,6 @@
 # Découverte et watchlist
 
-La découverte (`/decouverte`, onglet **Découverte** de l'[**Accueil**](./premier-demarrage.md#accueil)) explore le catalogue de [TMDB](https://www.themoviedb.org/) et indique, sur chaque affiche, si le titre est déjà dans une de vos bibliothèques (disponible, manquant, annoncé, partiel, non suivi).
+La découverte (`/decouverte`, onglet **Découverte** de l'[**Accueil**](./premier-demarrage.md#accueil)) explore le catalogue de [TMDB](https://www.themoviedb.org/) et indique, sur chaque affiche, si le titre est déjà dans une de vos bibliothèques : un point et un libellé en bas de l'affiche (en bibliothèque, manquant, annoncé, en salles, partiel, non suivi, ou **Absent**). Sous l'affiche : le titre, puis l'année et la note TMDB.
 
 ## Configurer TMDB
 
@@ -17,16 +17,19 @@ Sous le champ de recherche, quatre chips partagent l'accueil de la découverte ;
   - **D'après ce que tu as regardé** : recommandations tirées des derniers titres regardés, quand votre compte est associé à Tracearr (voir [Tracearr](./tracearr.md#vu)). Les titres déjà vus sont écartés ; ceux d'une bibliothèque restent, marqués, car posséder un titre ne veut pas dire l'avoir vu ;
   - **Pour « dossier »** : une rangée par dossier racine de chaque instance Radarr et Sonarr par exemple **Pour « Enfants »**, avec l'instance en sous-titre (« dossier de Films »). Elle réunit les recommandations TMDB des derniers titres ajoutés au dossier (20 au plus), place d'abord ceux que plusieurs d'entre eux recommandent, et écarte les titres déjà en bibliothèque. Les rangées sont calculées en arrière-plan et rafraîchies toutes les 6 heures ; un titre que vous ajoutez en disparaît aussitôt ;
   - **Consultés récemment** (gardés dans le navigateur).
-- **Tendances** : film et série de la semaine, tendances de la semaine, films et séries populaires, prochaines sorties ciné, séries en cours de diffusion.
+- **Tendances** : le **n° 1 des tendances de la semaine** dans un bloc compact (affiche, titre, type, année, note, synopsis), avec **Ajouter à [instance]** : la flèche voisine liste vos instances Radarr (ou Sonarr), celle par défaut marquée, et la fenêtre d'ajout s'ouvre sur l'instance choisie ; **Ajouter à la watchlist** est à côté. Puis les tendances de la semaine, films et séries populaires, prochaines sorties ciné, séries en cours de diffusion.
 - **Les mieux notés** : films et séries les mieux notés.
 - **Par année** : **Populaires en [année]**, les films ou les séries les plus populaires d'une année, choisie dans le sélecteur de la rangée (l'année en cours par défaut), avec les titres déjà en bibliothèque marqués.
+
+Chaque affiche porte son état en bibliothèque ; un titre demandé dans Seerr et pas encore en bibliothèque est marqué **Demandé** (les demandes Seerr sont relues au plus une fois par minute, et aussitôt après une action sur Seerr depuis Hubarr). **Tout voir**, au bout d'une rangée de Tendances ou des mieux notés, ouvre la liste TMDB entière en grille (`/decouverte/section/popular-movies`…), avec **Charger plus**.
 
 Pendant une recherche, les résultats remplacent les chips.
 
 Les rangées n'ont pas de barre de défilement : des flèches à leurs bords les font défiler, sur ordinateur comme sur mobile, et chaque flèche disparaît en bout de rangée ; sur écran tactile, une rangée se fait aussi glisser au doigt.
 
 - La **recherche** (touche `/` pour y aller) classe les résultats par pertinence : titre exact, titre qui commence par la requête, popularité ; une année tapée (« dune 1984 ») choisit la bonne version. Elle corrige les fautes de frappe (« interstelar » → _Interstellar_) et propose « Vouliez-vous dire… » quand elle trouve peu ; le lien **Chercher plutôt** revient à la requête exacte. Une personne connue prend la première place quand on tape son nom.
-- Filtres : type (tous, films, séries ou **Animés**), genre, note minimale, tri, et **Masquer ce que j'ai**. Sans texte, les filtres parcourent le catalogue (« Charger plus »).
+- Filtres : type (tous, films, séries ou **Animés**), genre, note minimale et tri, à côté du champ de recherche ; sur mobile, le bouton de filtre les ouvre dans une feuille du bas, avec un badge qui compte ceux qui sont actifs. Sans texte, les filtres parcourent le catalogue (« Charger plus »).
+- **Masquer ce que j'ai** n'est pas un filtre de recherche : il garde la vue affichée (sous-onglet de l'accueil ou résultats) et en retire seulement les titres déjà dans une bibliothèque.
 
 ## Fiche d'un titre
 
@@ -40,12 +43,16 @@ Les administrateurs ajoutent un titre à Radarr ou Sonarr depuis une affiche, un
 
 TMDB n'a pas de type « animé » : Hubarr considère comme animés les titres du genre Animation dont la langue originale est le japonais, comme lorsqu'il règle le type d'une série sur « anime » avant de l'ajouter à Sonarr.
 
-`/decouverte/explorer` (onglet **Explorer** de l'accueil) filtre TMDB par type (films, séries, ou **Animés** avec un choix séries / films), genres, décennie ou **année** précise (choisir l'une efface l'autre) et tri (populaires, mieux notés, plus récents, box-office), et recherche une **collection** ou un **acteur** pour afficher tous ses titres.
+`/decouverte/explorer` (onglet **Explorer** de l'accueil) filtre TMDB par type (films, séries, ou **Animés** avec un choix séries / films), genres, décennie ou **année** précise (choisir l'une efface l'autre) et tri (populaires, mieux notés, plus récents, box-office) ; **Masquer ce que j'ai** retire aussitôt des résultats les titres déjà dans une bibliothèque. Il recherche aussi une **collection** ou un **acteur** pour afficher tous ses titres.
+
+## Collections
+
+`/decouverte/collections` (onglet **Collections** de l'accueil) liste les collections TMDB (sagas) de vos films : **Vos collections**, celles qui comptent le plus de films de vos bibliothèques Radarr, puis **Collections tendance**, celles des films tendance de la semaine. Chaque tuile indique combien de ses films vous avez (**2 / 3 films**) ; un clic ouvre la collection, avec l'état en bibliothèque de chaque film et l'ajout rapide. La liste est relue au plus toutes les heures.
 
 ## Watchlist
 
-L'étoile d'une affiche ajoute le titre à la **watchlist**, commune à tous les utilisateurs. La page `/decouverte/watchlist` (onglet **Watchlist** de l'accueil) la filtre (films, séries, texte), la trie, permet d'y noter un commentaire et d'en retirer un titre.
+L'étoile d'une affiche (au survol de l'affiche sur ordinateur ; sur mobile, dans la fiche du titre) ajoute le titre à la **watchlist**, commune à tous les utilisateurs. La page `/decouverte/watchlist` (onglet **Watchlist** de l'accueil) la filtre (films, séries, texte), la trie, permet d'y noter un commentaire et d'en retirer un titre.
 
 ## Recherche globale
 
-Pour les administrateurs, le champ de la barre du haut (raccourci `Ctrl+K`, plein écran sur mobile) cherche dans toutes vos bibliothèques puis en ligne via Radarr et Sonarr, avec le statut des sous-titres quand Bazarr est relié. Un résultat ouvre son aperçu rapide ; un titre absent s'ajoute en deux clics. Les dernières recherches sont gardées dans le navigateur.
+Pour les administrateurs, **Rechercher…** dans le menu latéral (raccourci `Ctrl+K` ; sur mobile, la loupe du tableau de bord ou la page **Plus**, en plein écran) cherche dans toutes vos bibliothèques puis en ligne via Radarr et Sonarr, avec le statut des sous-titres quand Bazarr est relié. Un résultat ouvre son aperçu rapide ; un titre absent s'ajoute en deux clics. Les dernières recherches sont gardées dans le navigateur.

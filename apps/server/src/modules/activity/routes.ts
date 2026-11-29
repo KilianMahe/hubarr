@@ -17,6 +17,7 @@ import {
   activitySchema,
   type Activity,
   chartSchema,
+  embyLatestSchema,
   quickLookSchema,
   tautulliChartQuerySchema,
   tautulliHistorySchema,
@@ -25,7 +26,9 @@ import {
   tautulliStatsSchema,
   tautulliUserNamesSchema,
   tautulliUsersSchema,
+  TRACEARR_COMPARISON_PERIODS,
   tracearrChartsSchema,
+  tracearrComparisonSchema,
   tracearrHistorySchema,
   terminateSessionRequestSchema,
   tracearrStatsSchema,
@@ -291,6 +294,18 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
       return tracearr().history(cursor === '' ? null : cursor);
     },
   );
+  // Comparaison des utilisateurs sur une période (lectures, durée, plateformes).
+  app.get(
+    '/api/tracearr/comparison',
+    {
+      config: trConfig,
+      schema: {
+        querystring: z.object({ period: z.enum(TRACEARR_COMPARISON_PERIODS).catch('30d') }),
+        response: { 200: tracearrComparisonSchema },
+      },
+    },
+    async (request) => tracearr().comparison(request.query.period),
+  );
   app.get(
     '/api/tracearr/users',
     { config: trConfig, schema: { response: { 200: tracearrUsersSchema } } },
@@ -330,6 +345,13 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
     '/api/emby/activity',
     { config: eConfig, schema: { response: { 200: activitySchema } } },
     () => sharedActivity(instance, 'emby'),
+  );
+  // Derniers ajouts (page Emby, plan des écarts D2) : liste vide si Emby ne
+  // répond pas, comme les autres lectures de ce module.
+  app.get(
+    '/api/emby/latest',
+    { config: eConfig, schema: { response: { 200: embyLatestSchema } } },
+    async () => (await instance.live.shared('emby.latest', 60_000, () => emby().latest())) ?? [],
   );
   app.get(
     '/api/emby/image',

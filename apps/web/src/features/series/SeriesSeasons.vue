@@ -8,8 +8,9 @@
 // historique). Ligne d'épisode : suivi (Maj+clic pour une plage), pastille
 // « E06 » à la couleur de son état (présent, en téléchargement avec sa
 // progression, manquant, à venir, non suivi),
-// titre, puis date, état, qualité et score ; infos média, recherche,
-// recherche interactive, suppression du fichier. Le suivi d'une saison ou
+// titre, puis date, état, qualité et score ; recherche, recherche
+// interactive, suppression du fichier. Un clic sur le titre ouvre la modale
+// des informations de l'épisode (résumé, chemin du fichier, infos média). Le suivi d'une saison ou
 // d'un épisode est désactivé quand la série n'est pas suivie (comme l'original).
 // Avec Tracearr (lot 7) : « x/y vus » par saison et marque « Vu » par épisode.
 import type { Episode, EpisodeFile } from '@hubarr/shared';
@@ -24,19 +25,17 @@ import {
   msEditSquare,
   msFileCopy,
   msHistory,
-  msInfo,
   msKeyboardArrowDown,
   msManageSearch,
   msMoreVert,
   msSearch,
 } from '../../components/symbols';
 import { episodeKey, watchedCount, type WatchedEpisodes } from '../activity/watched';
-import { seriesSize } from './library';
+import EpisodeInfoDialog from './EpisodeInfoDialog.vue';
 import {
   EPISODE_STATUS_COLORS,
   episodeStatus,
   initiallyOpenSeason,
-  mediaInfoLines,
   monitorRange,
   seasonGroups,
   seasonLabel,
@@ -101,11 +100,13 @@ function onEpisodeMonitor(episode: Episode, event: MouseEvent): void {
 function fileOf(episode: Episode): EpisodeFile | undefined {
   return episode.hasFile ? filesById.value.get(episode.episodeFileId) : undefined;
 }
-function infoTip(episode: Episode): string {
-  const file = fileOf(episode);
-  if (file === undefined) return t('media.series.detail.episode_info_none');
-  const lines = mediaInfoLines(t, file, seriesSize(t, file.size));
-  return lines.length > 0 ? lines.join('\n') : t('media.series.detail.episode_info_none');
+
+// Modale des informations d'un épisode.
+const infoEpisode = ref<Episode | null>(null);
+const infoOpen = ref(false);
+function openInfo(episode: Episode): void {
+  infoEpisode.value = episode;
+  infoOpen.value = true;
 }
 function monitorTitle(monitored: boolean): string {
   return t(monitored ? 'media.series.detail.unmonitor' : 'media.series.detail.monitor');
@@ -283,9 +284,19 @@ const isWatched = (episode: Episode) =>
             :title="statusOf(episode).label"
             >E{{ pad(episode.episodeNumber) }}</span
           >
-          <div class="episode__main">
-            <div class="episode__title">{{ episode.title ?? '—' }}</div>
-            <div class="episode__meta">
+          <button
+            type="button"
+            class="episode__main"
+            :aria-label="
+              t('media.series.detail.episode_dialog.open', {
+                code: `E${pad(episode.episodeNumber)}`,
+              })
+            "
+            data-test="episode-open"
+            @click="openInfo(episode)"
+          >
+            <span class="episode__title">{{ episode.title ?? '—' }}</span>
+            <span class="episode__meta">
               <span
                 v-if="isWatched(episode)"
                 class="episode__watched text-success"
@@ -318,16 +329,9 @@ const isWatched = (episode: Episode) =>
                   }}{{ fileOf(episode)?.customFormatScore }}</span
                 >
               </template>
-            </div>
-          </div>
+            </span>
+          </button>
           <div class="episode__actions">
-            <v-icon
-              v-if="episode.hasFile"
-              :icon="msInfo"
-              size="16"
-              class="episode__info"
-              :title="infoTip(episode)"
-            />
             <v-btn
               v-write
               :icon="searches[`e${episode.id}`] === 'done' ? msCheck : msSearch"
@@ -367,6 +371,13 @@ const isWatched = (episode: Episode) =>
         </div>
       </div>
     </section>
+    <EpisodeInfoDialog
+      v-model="infoOpen"
+      :episode="infoEpisode"
+      :file="infoEpisode ? fileOf(infoEpisode) : undefined"
+      :status="infoEpisode ? statusOf(infoEpisode) : null"
+      :watched="infoEpisode ? isWatched(infoEpisode) : false"
+    />
   </div>
 </template>
 
@@ -484,8 +495,22 @@ const isWatched = (episode: Episode) =>
 .episode__main {
   flex: 1;
   min-width: 0;
+  margin: -4px 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.episode__main:hover,
+.episode__main:focus-visible {
+  background: rgba(var(--v-theme-on-surface), 0.06);
 }
 .episode__title {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -523,11 +548,6 @@ const isWatched = (episode: Episode) =>
 .episode__action--danger:focus-visible {
   color: rgb(var(--v-theme-error));
 }
-.episode__info {
-  margin-inline: 4px;
-  cursor: help;
-  opacity: 0.7;
-}
 @media (max-width: 599px) {
   .season__bar {
     max-width: 80px;
@@ -538,7 +558,6 @@ const isWatched = (episode: Episode) =>
     overflow: hidden;
     white-space: nowrap;
   }
-  .episode__info,
   .episode__status,
   .episode__score {
     display: none;

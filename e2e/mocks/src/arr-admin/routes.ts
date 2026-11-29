@@ -183,6 +183,17 @@ function initialState(kind: Kind) {
         tags: [],
       },
     ] as Item[],
+    releaseprofile: [
+      {
+        id: 1,
+        name: 'Version française',
+        enabled: true,
+        required: ['FRENCH', 'MULTi'],
+        ignored: ['VOSTFR'],
+        indexerId: 0,
+        tags: [],
+      },
+    ] as Item[],
     customformat: [
       {
         id: 1,
@@ -348,6 +359,7 @@ type CollectionName =
   | 'importlist'
   | 'metadata'
   | 'delayprofile'
+  | 'releaseprofile'
   | 'customformat'
   | 'autotagging'
   | 'remotepathmapping'
@@ -450,6 +462,7 @@ export function createArrAdminMock(kind: Kind, options: Options) {
     );
     app.delete('/api/v3/qualityprofile/:id', async () => ({}));
     crud('delayprofile', 'delayprofile');
+    crud('releaseprofile', 'releaseprofile');
     crud('customformat', 'customformat');
     app.get('/api/v3/customformat/schema', async () => [
       {

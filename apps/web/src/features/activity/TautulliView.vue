@@ -11,6 +11,7 @@ import { TAUTULLI_RANGES, type TautulliHistoryItem } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import { useFormat } from '../../app/format';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ActivityPanel from './ActivityPanel.vue';
@@ -24,7 +25,7 @@ import {
 } from './activity-api';
 import { activitySchema } from '@hubarr/shared';
 import { useLiveQuery } from '../../app/live';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import ActivityHeader from './ActivityHeader.vue';
 
 const { t } = useI18n();
 const format = useFormat();
@@ -62,7 +63,6 @@ const plays = useQuery({
 });
 const CHARTS = [
   ['activity-hour', 'tautulli.section.activity_hour'],
-  ['activity-dow', 'tautulli.section.activity_dow'],
   ['clients-stream-type', 'tautulli.section.clients'],
   ['plays-source-res', 'tautulli.section.source_res'],
   ['plays-stream-res', 'tautulli.section.stream_res'],
@@ -78,6 +78,12 @@ const charts = CHARTS.map(([path, title]) => ({
     retry: false,
   }),
 }));
+// Graphique mis en avant : lectures par jour de la semaine (films / séries).
+const weekdays = useQuery({
+  queryKey: key('activity-dow'),
+  queryFn: ({ signal }) => tautulliApi.chart('activity-dow', filters, signal),
+  retry: false,
+});
 const libraries = useQuery({
   queryKey: ['tautulli', 'libraries'],
   queryFn: ({ signal }) => tautulliApi.libraries(signal),
@@ -113,6 +119,49 @@ watch(
 
 const metadataKey = ref<string | null>(null);
 const valueFormat = (v: number) => (filters.metric === 'duration' ? durationLabel(v) : String(v));
+const metricValue = (plays: number, duration: number) =>
+  filters.metric === 'duration'
+    ? durationLabel(duration)
+    : t('tautulli.stats.plays_count', { count: plays });
+/** Quatre tuiles : film, série, utilisateur les plus vus, pic de flux simultanés et sa date. */
+const tiles = computed(() => {
+  const s = stats.data.value;
+  if (!s) return [];
+  const movie = s.topMovies[0];
+  const show = s.topShows[0];
+  const user = s.topUsers[0];
+  const peak = s.mostConcurrent[0];
+  return [
+    {
+      key: 'movie',
+      label: 'activity.tiles.top_movie',
+      value: movie?.title ?? null,
+      detail: movie ? metricValue(movie.plays, movie.duration) : null,
+    },
+    {
+      key: 'show',
+      label: 'activity.tiles.top_show',
+      value: show?.title ?? null,
+      detail: show ? metricValue(show.plays, show.duration) : null,
+    },
+    {
+      key: 'user',
+      label: 'activity.tiles.top_user',
+      value: user?.userDisplayName ?? null,
+      detail: user ? metricValue(user.plays, user.duration) : null,
+    },
+    {
+      key: 'peak',
+      label: 'activity.tiles.peak',
+      value: peak ? t('activity.tiles.streams', { count: peak.count }) : null,
+      // Date du pic (« sam. 21 nov. 21:40 ») quand Tautulli la donne.
+      detail:
+        peak?.started !== undefined && peak.started !== null
+          ? format.dayTime(peak.started * 1000)
+          : (peak?.title ?? null),
+    },
+  ];
+});
 const statLists = computed(() => {
   const s = stats.data.value;
   if (!s) return [];
@@ -199,52 +248,88 @@ const statLists = computed(() => {
 <template>
   <v-container fluid data-test="tautulli-page">
     <ServiceDownBanner service="tautulli" />
-    <ServiceHeader service="tautulli" :title="t('tautulli.title')" />
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <v-btn-toggle
-        v-model="filters.range"
-        mandatory
-        density="compact"
-        variant="outlined"
-        data-test="tautulli-range"
-      >
-        <v-btn v-for="range in TAUTULLI_RANGES" :key="range" :value="range">{{
-          t(`tautulli.range.${range}d`)
-        }}</v-btn>
-      </v-btn-toggle>
-      <v-btn-toggle v-model="filters.metric" mandatory density="compact" variant="outlined">
-        <v-btn value="plays">{{ t('tautulli.metric.plays') }}</v-btn>
-        <v-btn value="duration">{{ t('tautulli.metric.duration') }}</v-btn>
-      </v-btn-toggle>
-      <v-select
-        v-model="filters.user"
-        :items="[
-          { value: '', title: t('tautulli.filter.all_users') },
-          ...(userNames.data.value ?? []).map((u) => ({ value: u.id, title: u.name })),
-        ]"
-        :label="t('tautulli.filter.user')"
-        density="compact"
-        hide-details
-        style="max-width: 220px"
-        data-test="tautulli-user"
-      />
-    </div>
-
-    <h2 class="text-title-medium mb-2">{{ t('tautulli.section.now_playing') }}</h2>
+    <ActivityHeader current="tautulli" />
     <ActivityPanel
       :activity="activity.data.value"
       service="tautulli"
       empty-key="dashboard.plex.empty"
-      class="mb-5"
+      :title="t('activity.now_playing')"
+      class="mb-8"
       @open="(s) => (metadataKey = s.ratingKey)"
     />
 
-    <h2 class="text-title-medium mb-2">{{ t('tautulli.section.stats') }}</h2>
-    <v-progress-linear v-if="stats.isPending.value" indeterminate color="service" class="mb-4" />
-    <p v-else-if="statLists.every(([, list]) => list.length === 0)" class="text-muted mb-4">
+    <div class="stats-head">
+      <h2 class="stats-head__title">{{ t('tautulli.section.stats') }}</h2>
+      <div class="stats-head__filters">
+        <SegmentedControl
+          v-model="filters.range"
+          :aria-label="t('activity.range')"
+          :options="
+            TAUTULLI_RANGES.map((range) => ({
+              value: range,
+              label: t(`activity.range_short.${range}`),
+            }))
+          "
+          data-test="tautulli-range"
+        />
+        <SegmentedControl
+          v-model="filters.metric"
+          :aria-label="t('activity.metric')"
+          :options="[
+            { value: 'plays', label: t('tautulli.metric.plays') },
+            { value: 'duration', label: t('tautulli.metric.duration') },
+          ]"
+        />
+        <v-filter-select
+          v-model="filters.user"
+          :items="[
+            { value: '', title: t('tautulli.filter.all_users') },
+            ...(userNames.data.value ?? []).map((u) => ({ value: u.id, title: u.name })),
+          ]"
+          :aria-label="t('tautulli.filter.user')"
+          density="compact"
+          variant="outlined"
+          hide-details
+          class="stats-head__user"
+          data-test="tautulli-user"
+        />
+      </div>
+    </div>
+    <v-progress-linear v-if="stats.isPending.value" indeterminate color="primary" class="mb-4" />
+    <div v-else-if="tiles.length > 0" class="stat-tiles mb-4" data-test="activity-tiles">
+      <div v-for="tile in tiles" :key="tile.key" class="stat-tile" :data-tile="tile.key">
+        <div class="stat-tile__label">{{ t(tile.label) }}</div>
+        <div class="stat-tile__value text-truncate" :title="tile.value ?? ''">
+          {{ tile.value ?? '—' }}
+        </div>
+        <div v-if="tile.detail" class="stat-tile__detail mono text-truncate">
+          {{ tile.detail }}
+        </div>
+      </div>
+    </div>
+    <ChartCard
+      :title="t('activity.weekdays')"
+      :chart="weekdays.data.value"
+      :loading="weekdays.isPending.value"
+      :empty-text="t('tautulli.plays.empty')"
+      :format="valueFormat"
+      class="mb-8"
+      data-test="activity-weekdays"
+    />
+
+    <h2 class="stats-head__title mb-3">{{ t('activity.details') }}</h2>
+    <p
+      v-if="!stats.isPending.value && statLists.every(([, list]) => list.length === 0)"
+      class="text-muted mb-4"
+    >
       {{ t('tautulli.stats.empty') }}
     </p>
-    <v-row v-else density="compact" class="mb-4" data-test="tautulli-stats">
+    <v-row
+      v-else-if="!stats.isPending.value"
+      density="compact"
+      class="mb-4"
+      data-test="tautulli-stats"
+    >
       <template v-for="[title, list] in statLists" :key="title">
         <v-col v-if="list.length > 0" cols="12" sm="6" lg="4" xl="3">
           <v-card variant="flat" border class="h-100">
@@ -276,10 +361,13 @@ const statLists = computed(() => {
           :format="valueFormat"
         >
           <template #actions>
-            <v-btn-toggle v-model="playsMode" mandatory density="compact" variant="outlined">
-              <v-btn value="media" size="small">{{ t('tautulli.plays.mode.media') }}</v-btn>
-              <v-btn value="stream" size="small">{{ t('tautulli.plays.mode.stream') }}</v-btn>
-            </v-btn-toggle>
+            <SegmentedControl
+              v-model="playsMode"
+              :options="[
+                { value: 'media', label: t('tautulli.plays.mode.media') },
+                { value: 'stream', label: t('tautulli.plays.mode.stream') },
+              ]"
+            />
           </template>
         </ChartCard>
       </v-col>
@@ -381,3 +469,77 @@ const statLists = computed(() => {
     <TautulliMetadataDialog :rating-key="metadataKey" @close="metadataKey = null" />
   </v-container>
 </template>
+
+<style scoped>
+.stats-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.stats-head__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.stats-head__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.stats-head__user {
+  min-width: 200px;
+  max-width: 240px;
+}
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 14px;
+  background: rgb(var(--v-theme-surface));
+}
+.stat-tile__label {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.stat-tile__value {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.stat-tile__detail {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+@media (max-width: 1279px) {
+  .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 959px) {
+  .stats-head__filters {
+    margin-inline-start: 0;
+    width: 100%;
+  }
+  .stats-head__user {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+  .stat-tile {
+    padding: 12px 14px;
+  }
+  .stat-tile__value {
+    font-size: 0.9375rem;
+  }
+}
+</style>

@@ -8,15 +8,17 @@
 // opaque, jamais l'identifiant Tracearr (D148).
 import { msArrowBack, msPersonOff } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
-import { computed } from 'vue';
+import type { TracearrHistory } from '@hubarr/shared';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { ApiError } from '../../app/api/client';
 import { useFormat } from '../../app/format';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import PageHeader from '../../components/ds/PageHeader.vue';
 import StatTile from '../../components/ds/StatTile.vue';
+import TracearrHistoryDialog from './TracearrHistoryDialog.vue';
 import TracearrTabs from './TracearrTabs.vue';
 import { durationLabel, tracearrApi } from './activity-api';
 import { TRACEARR_ROUTES } from './tracearr-nav';
@@ -26,6 +28,8 @@ const format = useFormat();
 const route = useRoute();
 const key = computed(() => String(route.params.key ?? ''));
 
+/** Lecture ouverte dans sa fiche (plan : détail de l'historique). */
+const historyDetail = ref<TracearrHistory['rows'][number] | null>(null);
 const detail = useQuery({
   queryKey: computed(() => ['tracearr', 'user', key.value]),
   queryFn: ({ signal }) => tracearrApi.user(key.value, signal),
@@ -63,7 +67,7 @@ function share(list: { plays: number }[], plays: number): number {
 <template>
   <v-container fluid data-test="tracearr-user-page">
     <ServiceDownBanner service="tracearr" />
-    <ServiceHeader service="tracearr" :title="name" :subtitle="data?.user.serverName ?? null" />
+    <PageHeader service="tracearr" :title="name" :subtitle="data?.user.serverName ?? null" />
     <TracearrTabs section="users" />
 
     <v-btn
@@ -157,6 +161,7 @@ function share(list: { plays: number }[], plays: number): number {
             :title="row.title ?? '—'"
             :subtitle="`${row.platform ?? '—'} · ${format.dateTime(row.watchedAt * 1000) ?? ''} · ${durationLabel(Math.round(row.durationMs / 1000))}`"
             data-test="tracearr-user-history-row"
+            @click="historyDetail = row"
           >
             <template v-if="row.poster" #prepend>
               <v-img :src="row.poster" width="32" height="48" cover class="me-3 rounded" />
@@ -165,5 +170,6 @@ function share(list: { plays: number }[], plays: number): number {
         </v-list>
       </v-card>
     </template>
+    <TracearrHistoryDialog :row="historyDetail" @close="historyDetail = null" />
   </v-container>
 </template>

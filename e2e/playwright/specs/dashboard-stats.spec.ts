@@ -14,8 +14,17 @@ test('tableau de bord : téléchargés par jour et espace disque', async ({ page
   await expect(downloads.getByTestId('downloads-bar')).toHaveCount(30);
   await expect(downloads.getByTestId('downloads-total')).not.toHaveText(/^0/);
   await expect(downloads.getByTestId('downloads-failed')).toHaveCount(0);
-  // Une barre au survol donne le jour et la quantité.
-  await expect(downloads.getByTestId('downloads-bar').last().locator('title')).toHaveText(/ : /);
+  // Un jour au survol (ou à l'appui) : date, quantité, nombre de téléchargements.
+  const chart = downloads.getByTestId('downloads-chart');
+  const box = await chart.boundingBox();
+  if (box === null) throw new Error('graphique sans dimensions');
+  await chart.click({ position: { x: box.width - 2, y: box.height / 2 } });
+  const tip = downloads.getByTestId('chart-tooltip');
+  await expect(tip).toBeVisible();
+  await expect(tip.getByTestId('downloads-tip-size')).toBeVisible();
+  await expect(tip).toContainText(/téléchargement/);
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
 
   const disks = page.getByTestId('card-disks');
   await expect(disks.getByTestId('disk')).toHaveCount(2);

@@ -230,6 +230,31 @@ const libraryCalls = (calls: FakeCall[]) =>
   calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/medias/radarr/films?'));
 
 describe('MoviesView', () => {
+  it('« Seuil qualité » et « Collections » en onglets ; filtres actifs en puces supprimables', async () => {
+    const { router } = await mountMovies('/medias/radarr/films?quality=Bluray-1080p&genre=Action', {
+      'GET /api/medias/radarr/films/cutoff': () => ({
+        body: { records: [], totalRecords: 0, page: 1, pageSize: 50 },
+      }),
+    });
+    const chips = document.querySelector('[data-test="active-filters"]');
+    expect(chips?.textContent).toContain('Bluray-1080p');
+    expect(chips?.textContent).toContain('Action');
+    document
+      .querySelector<HTMLElement>('[data-test="active-filter-quality"] .v-chip__close')
+      ?.click();
+    await settle();
+    expect(router.currentRoute.value.query.quality).toBeUndefined();
+    expect(router.currentRoute.value.query.genre).toBe('Action');
+    clickIn('[data-test="active-filters-clear"]');
+    await settle();
+    expect(router.currentRoute.value.query.genre).toBeUndefined();
+    expect(document.querySelector('[data-test="active-filters"]')).toBeNull();
+    expect(document.querySelector('[data-test="status-collections"]')).not.toBeNull();
+    clickIn('[data-test="status-cutoff"]');
+    await settle();
+    expect(router.currentRoute.value.name).toBe('radarr-cutoff');
+  });
+
   it('alerte de santé fermée : masquée sur l’appareil tant que son texte ne change pas (V30)', async () => {
     const { wrapper } = await mountMovies();
     await wrapper.get('[data-test="movies-warning"] .v-alert__close button').trigger('click');
@@ -246,8 +271,28 @@ describe('MoviesView', () => {
   });
 
   it('affiche les statistiques, l’avertissement et les films (vue du compte)', async () => {
-    const { wrapper } = await mountMovies(undefined, undefined, { moviesView: 'extended' });
-    expect(wrapper.find('[data-test="movies-stats"]').text()).toContain('12.5');
+    const { wrapper } = await mountMovies(
+      undefined,
+      {
+        'GET /api/medias/radarr/films/info': () => ({
+          body: {
+            version: '5.14.0',
+            rootFolders: [
+              { id: 1, path: '/films', accessible: true, freeSpace: 2_000_000_000_000 },
+              { id: 2, path: '/films-2', accessible: true, freeSpace: 1 },
+            ],
+          },
+        }),
+      },
+      { moviesView: 'extended' },
+    );
+    // Taille dans le sous-titre de l'en-tête ; compteurs sur les onglets de statut.
+    expect(wrapper.get('[data-test="page-header"] .page-header__meta').text()).toContain('12.5');
+    // Version et dossier racine (plan des écarts A3).
+    expect(wrapper.get('[data-test="arr-library-info"]').text()).toMatch(
+      /^v5\.14\.0 · \/films \+1 · 1\.8 TB free$/,
+    );
+    expect(wrapper.get('[data-test="status-missing"]').text()).toContain('1');
     expect(wrapper.find('[data-test="movies-warning"]').text()).toBe(t('media.api.no_indexer'));
     const text = wrapper.find('[data-test="movies-content"]').text();
     expect(text).toContain('The Matrix');
@@ -358,7 +403,7 @@ function detailOf(id: number, overrides: Partial<MovieDetail> = {}): MovieDetail
     languages: [],
     collection: null,
     addedAt: null,
-    inCinemasAt: null,
+    inCinemasAt: '1999-03-31T00:00:00Z',
     digitalAt: null,
     physicalAt: null,
     ratings: null,
@@ -422,14 +467,85 @@ describe('Fiche film', () => {
       'The Matrix (1999)',
     );
     expect(dialog?.textContent).toContain('8.7 (2.1M)');
+    // Date de sortie dans les chiffres clés.
+    const release = document.querySelector('[data-test="detail-facts"]')?.textContent ?? '';
+    expect(release).toContain(t('media.detail.release'));
+    expect(release).toContain('1999');
     expect(dialog?.textContent).toContain('82%');
     expect(dialog?.textContent).toContain('2h 16min');
-    // Équipe dédoublonnée, postes triés.
-    expect(dialog?.textContent).toContain('Director, Writer');
+    // Onglets (plan des écarts C1) : l'équipe, dédoublonnée et postes triés,
+    // dans « Distribution », gardé dans l'URL.
+    expect(dialog?.textContent).not.toContain('Director, Writer');
+    clickIn('[data-test="detail-tab-distribution"]');
+    await settle();
+    expect(router.currentRoute.value.query).toEqual({ onglet: 'distribution' });
+    expect(document.querySelector('[data-test="movie-crew"]')?.textContent).toContain(
+      'Director, Writer',
+    );
     clickIn('[data-test="movie-detail-close"]');
     await settle();
     expect(router.currentRoute.value.name).toBe('radarr');
     expect(router.currentRoute.value.query).toEqual({});
+  });
+
+  it('onglets dans l’URL : historique en frise et liste de blocage ; distribution « Tout voir »', async () => {
+    const person = (index: number) => ({
+      personName: `Actor ${index}`,
+      personTmdbId: 100 + index,
+      character: `Role ${index}`,
+      job: null,
+      department: null,
+      type: 'cast',
+      image: null,
+    });
+    const { fetch, router } = await mountMovies(
+      '/medias/radarr/films/1?onglet=historique',
+      detailRoutes({
+        'GET /api/medias/radarr/films/1/credits': () => ({
+          body: Array.from({ length: 14 }, (_, index) => person(index + 1)),
+        }),
+        'GET /api/medias/radarr/films/1/history': () => ({
+          body: [
+            {
+              id: 5,
+              movieId: 1,
+              eventType: 'grabbed',
+              date: '2026-11-20T10:00:00Z',
+              quality: 'Bluray-1080p',
+              sourceTitle: 'The.Matrix.1999.1080p',
+              indexer: 'Idx',
+              releaseTitle: null,
+              importedPath: null,
+              downloadClient: 'qBittorrent',
+              protocol: 'torrent',
+              reason: null,
+              movie: null,
+            },
+          ],
+        }),
+        'GET /api/medias/radarr/films/1/blocklist': () => ({ body: [] }),
+      }),
+    );
+    const item = document.querySelector('[data-test="movie-history-item"]');
+    expect(item?.textContent).toContain('Bluray-1080p');
+    expect(item?.textContent).toContain('qBittorrent');
+    expect(item?.querySelector('time')).not.toBeNull();
+    expect(fetch.calls.some((c) => c.url === '/api/medias/radarr/films/1/blocklist')).toBe(true);
+    // Aperçu : 12 puces au plus, « Tout voir » mène à l'onglet Distribution.
+    clickIn('[data-test="detail-tab-apercu"]');
+    await settle();
+    expect(router.currentRoute.value.query).toEqual({});
+    const summary = document.querySelector('[data-test="movie-cast-summary"]');
+    expect(summary?.querySelectorAll('[data-test="credit-chip"]')).toHaveLength(12);
+    expect(document.querySelector('[data-test="movie-file-empty"]')).not.toBeNull();
+    clickIn('[data-test="credits-more"]');
+    await settle();
+    expect(router.currentRoute.value.query).toEqual({ onglet: 'distribution' });
+    expect(
+      document
+        .querySelector('[data-test="movie-cast"]')
+        ?.querySelectorAll('[data-test="credit-chip"]'),
+    ).toHaveLength(14);
   });
 
   it('lien profond : suivre / ne plus suivre, avec le jeton CSRF', async () => {
@@ -454,7 +570,7 @@ describe('Fiche film', () => {
 
   it('retirer de Radarr : confirmation, fiche fermée, bannière et bibliothèque rechargée', async () => {
     const { wrapper, router, fetch } = await mountMovies(
-      '/medias/radarr/films/1',
+      '/medias/radarr/films/1?onglet=reglages',
       detailRoutes({ 'POST /api/medias/radarr/films/1/delete': () => ({ body: { ok: true } }) }),
     );
     const before = libraryCalls(fetch.calls).length;
@@ -540,10 +656,10 @@ describe('Fiche film', () => {
       'Suggestion 604',
     );
     expect(wrapper.find('[data-test="suggestions-similar"]').text()).toContain('Suggestion 605');
-    await wrapper.find('[data-test="media-card-movie-605"]').trigger('click');
+    await wrapper.find('[data-test="media-card-movie-605"] .media-card__open').trigger('click');
     await settle();
     expect(fetch.calls.some((c) => c.url === '/api/decouverte/detail/movie/605')).toBe(true);
-    await wrapper.find('[data-test="media-card-movie-604"]').trigger('click');
+    await wrapper.find('[data-test="media-card-movie-604"] .media-card__open').trigger('click');
     await settle();
     expect(router.currentRoute.value.name).toBe('radarr-movie');
     expect(router.currentRoute.value.params.id).toBe('2');
@@ -569,25 +685,32 @@ describe('Fiche sur mobile', () => {
     setWidth(width);
   });
 
-  it('recherches et actualisation dans la page ; le bouton central ouvre l’édition', async () => {
+  it('barre d’actions fixe : recherche, interactive, suivi ; actualisation et édition dans « Plus »', async () => {
     await mountMovies('/medias/radarr/films/1', {
       'GET /api/medias/radarr/films/1/detail': () => ({ body: detailOf(1) }),
       'GET /api/medias/radarr/films/1/credits': () => ({ body: [] }),
     });
-    const detail = document.querySelector('[data-test="movie-detail"]');
-    for (const id of ['movie-monitor', 'movie-search', 'movie-interactive', 'movie-refresh'])
-      expect(detail?.querySelector(`[data-test="${id}"]`), id).not.toBeNull();
-    expect(document.querySelector('[data-test="movie-speed-dial"]')).toBeNull();
+    const bar = document.querySelector('[data-test="action-bar"]');
+    for (const id of ['movie-search', 'movie-interactive', 'movie-monitor'])
+      expect(bar?.querySelector(`[data-test="${id}"]`), id).not.toBeNull();
+    expect(bar?.querySelector('[data-test="movie-monitor"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    // Barre du bas et rangée d'actions du bandeau remplacées par la barre fixe.
+    expect(document.querySelector('[data-test="mobile-nav"]')).toBeNull();
+    expect(document.querySelectorAll('[data-test="movie-search"]')).toHaveLength(1);
+    clickIn('[data-test="action-bar-more"]');
+    await settle();
+    expect(document.querySelector('[data-test="movie-refresh"]')).not.toBeNull();
     clickIn('[data-test="movie-edit-fab"]');
     await settle();
-    // Feuille de l'édition ouverte, puis refermée par sa croix.
-    const sheet = () => document.querySelector('[data-test="movie-edit"]')?.closest('.v-overlay');
-    expect(sheet()?.classList.contains('v-overlay--active')).toBe(true);
-    const close = sheet()?.querySelector<HTMLElement>('[data-test="dialog-close"]');
-    expect(close).toBeTruthy();
-    close?.click();
-    await settle();
-    expect(sheet()?.classList.contains('v-overlay--active') ?? false).toBe(false);
+    // « Modifier » ouvre l'onglet Réglages (plan des écarts C1), édition en ligne.
+    expect(document.querySelector('[data-test="detail-tab-reglages"]')?.classList).toContain(
+      'v-tab--selected',
+    );
+    expect(
+      document.querySelector('[data-test="panel-edit"] [data-test="movie-edit"]'),
+    ).not.toBeNull();
   });
 });
 
@@ -1121,29 +1244,32 @@ describe('Pages Radarr (P2.7)', () => {
   it('manquants : lignes, navigation de l’instance, recherche de tous après confirmation', async () => {
     const { wrapper, fetch } = await mountMovies('/medias/radarr/films/manquants', {
       'GET /api/medias/radarr/films/manquants': () => ({
-        body: page(
-          [
-            {
-              id: 1,
-              title: 'The Matrix',
-              year: 1999,
-              status: 'released',
-              qualityProfile: 'HD',
-              releaseDate: null,
-              poster: null,
-            },
-            {
-              id: 2,
-              title: 'Dune 3',
-              year: 2027,
-              status: 'announced',
-              qualityProfile: null,
-              releaseDate: null,
-              poster: null,
-            },
-          ],
-          2,
-        ),
+        body: {
+          ...page(
+            [
+              {
+                id: 1,
+                title: 'The Matrix',
+                year: 1999,
+                status: 'released',
+                qualityProfile: 'HD',
+                releaseDate: null,
+                poster: null,
+              },
+              {
+                id: 2,
+                title: 'Dune 3',
+                year: 2027,
+                status: 'announced',
+                qualityProfile: null,
+                releaseDate: null,
+                poster: null,
+              },
+            ],
+            2,
+          ),
+          allRecords: 2,
+        },
       }),
       'POST /api/medias/radarr/films/recherche-manquants': () => ({
         body: { ok: true, cmdId: null },
@@ -1166,6 +1292,46 @@ describe('Pages Radarr (P2.7)', () => {
     ).toBe(true);
     expect(wrapper.find('[data-test="page-banner"]').text()).toBe(
       t('media.films_missing.launch_error'),
+    );
+  });
+
+  it('manquants : état, tri et recherche dans l’URL et à l’API ; « tous » reste global', async () => {
+    const { wrapper, router, fetch } = await mountMovies('/medias/radarr/films/manquants', {
+      'GET /api/medias/radarr/films/manquants': () => ({
+        body: { ...page([]), allRecords: 7 },
+      }),
+      'GET /api/medias/radarr/films/config': () => ({
+        body: {
+          qualityProfiles: [{ id: 4, name: 'HD-1080p' }],
+          rootFolders: [],
+          tags: [],
+          defaultQualityProfileId: null,
+        },
+      }),
+    });
+    expect(wrapper.text()).toContain(t('media.films_missing.empty'));
+    await router.push({ query: { status: 'announced', sort: 'title-asc' } });
+    await settle();
+    expect(fetch.calls.map((call) => call.url)).toContain(
+      '/api/medias/radarr/films/manquants?status=announced&sort=title-asc',
+    );
+    expect(wrapper.text()).toContain(t('media.arr_lists.no_match_filters'));
+    await wrapper.get('[data-test="missing-search-field"] input').setValue('dune');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await settle();
+    expect(router.currentRoute.value.query).toEqual({
+      status: 'announced',
+      sort: 'title-asc',
+      q: 'dune',
+    });
+    expect(fetch.calls.at(-1)?.url).toBe(
+      '/api/medias/radarr/films/manquants?q=dune&status=announced&sort=title-asc',
+    );
+    // Rechercher tous les manquants : le total de l'instance, pas celui du filtre.
+    await wrapper.find('[data-test="missing-search-all"]').trigger('click');
+    await settle();
+    expect(document.body.textContent).toContain(
+      t('media.films_missing.confirm_search_all', { count: 7 }),
     );
   });
 

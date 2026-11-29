@@ -12,6 +12,9 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue" alt="Licence AGPL-3.0-or-later" /></a>
   <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/v/naroner/hubarr?label=docker%20hub&sort=semver" alt="Docker Hub" /></a>
+  <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/pulls/naroner/hubarr?label=t%C3%A9l%C3%A9chargements" alt="Téléchargements Docker" /></a>
+  <a href="https://hub.docker.com/r/naroner/hubarr/tags"><img src="https://img.shields.io/docker/image-size/naroner/hubarr/latest?label=taille%20de%20l%27image" alt="Taille de l’image Docker" /></a>
+  <a href="https://github.com/KilianMahe/hubarr/commits/main"><img src="https://img.shields.io/github/last-commit/KilianMahe/hubarr?label=dernier%20commit" alt="Dernier commit" /></a>
   <img src="https://img.shields.io/badge/langues-FR%20%7C%20EN-6366f1" alt="Français et anglais" />
 </p>
 
@@ -112,6 +115,12 @@ La documentation est embarquée dans l'image et servie par Hubarr sur **`/docs`*
 ## Sous le capot
 
 Node.js 24, Fastify 5, zod, Drizzle ORM et SQLite côté serveur ; Vue 3, Vuetify 4, TanStack Query et vue-i18n côté interface ; TypeScript strict de bout en bout, contrats partagés entre serveur et interface. Tests Vitest et Playwright (desktop et mobile) contre l'image de production. Détails dans l'[architecture technique](docs/fr/architecture.md).
+
+## Un projet personnel
+
+Hubarr est avant tout un projet que je développe pour mon propre usage : il suit mes besoins et ma propre stack média. Je le partage au cas où il serait utile à d'autres, et je suis ouvert aux retours et aux améliorations : signalements de bugs, suggestions et idées sont les bienvenus dans les [issues](https://github.com/KilianMahe/hubarr/issues).
+
+Hubarr est développé avec l'aide de l'IA ([Claude Code](https://claude.com/claude-code)), sous ma direction : je décide de ce qui est construit, je teste chaque modification à la main, et chacune passe par les mêmes contrôles (typage strict, lint, tests Vitest et Playwright).
 
 ## Contribuer
 

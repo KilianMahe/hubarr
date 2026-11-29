@@ -14,10 +14,12 @@ Hubarr calls Prowlarr from its own container: `localhost` is Hubarr itself. Use 
 
 ## Indexers
 
-The **Prowlarr** page shows the counters (indexers, enabled, failing, torrent, usenet, applications), the issues reported by Prowlarr and the indexer list: protocol, privacy, priority, RSS and search, categories, queries, grabs, failures, health and date added. A filter narrows the list to enabled, disabled, torrent or usenet indexers.
+The Prowlarr pages are four tabs: **Indexers**, **Search**, **History** and **Applications**.
+
+The **Indexers** page has the counts under its title (indexers, enabled, synced applications) and **Search**, **Test all**, **Sync apps** and **Add** on the right (in a **⋯** menu on mobile). Each issue reported by Prowlarr is a tinted banner with **View logs** (administrators) and **Test**. The indexer table shows the name with its privacy and definition, protocol, capabilities (RSS · Search), priority, queries, grabs, failures (in red above zero) and a state dot; disabled indexers are faded. A filter narrows the list to enabled, disabled, torrent or usenet indexers.
 
 - **Add**: pick a definition from the catalogue (accent-insensitive search, filters by protocol, privacy, language and category), then fill in the name, application profile, priority, redirect, tags (created on the fly) and the indexer's own fields. **Test** before adding.
-- **Indexer row**: edit, test, enable or disable, delete. The name opens its **details**: description, search capabilities, categories and recent history.
+- **Indexer row**: the **⋯** menu edits, tests, enables or disables, or deletes it (a switch and buttons on the mobile cards). The name opens its **details**: description, search capabilities, categories and recent history.
 - **Test all**: every enabled indexer is tested; failing ones are named with their reason.
 - **Sync apps**: pushes indexers to Radarr, Sonarr… and follows the command to completion.
 - **Selection**: tick indexers to enable, disable, change their profile, priority or tags, or delete them at once.
@@ -26,7 +28,11 @@ Indexer passwords and keys are never sent to the browser: a secret field shows `
 
 ## Search
 
-The **Search** card queries every enabled indexer (or just one) from two characters. Results (title, indexer, size, seeds, age) sort by column; the title links to the indexer's page when it provides one. **Grab** sends the release to the indexer's download client.
+The **Search** tab queries every enabled indexer (or just one) from two characters. Results (title, indexer, size, seeds, age) sort by column; the title links to the indexer's page when it provides one. **Grab** sends the release to the indexer's download client.
+
+## Applications
+
+The **Applications** tab shows one tile per application Prowlarr syncs its indexers to (Radarr, Sonarr…), then the sync profiles, read-only. Administrators manage them with **Manage**, which opens the Prowlarr settings below.
 
 ## Settings and system
 

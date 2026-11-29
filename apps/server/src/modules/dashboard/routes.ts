@@ -12,6 +12,7 @@
 // Films/Séries (`modules/media/library.ts`).
 
 import {
+  dashboardAttentionSchema,
   HEALTH_FLAT_SERVICES,
   SERVICE_SETTINGS,
   TORRENT_CLIENTS,
@@ -52,6 +53,7 @@ import { EmbyClient } from '../../integrations/activity/emby';
 import { TautulliClient } from '../../integrations/activity/tautulli';
 import { TracearrClient } from '../../integrations/activity/tracearr';
 import { SeerrClient } from '../../integrations/seerr/client';
+import { dashboardAttention } from './attention';
 import { resultsOf, tmdbImage, tmdbSized, type TmdbClient } from '../../integrations/tmdb/client';
 import { httpFor } from '../activity/routes';
 import { type FromInstance } from '../calendar/events';
@@ -270,6 +272,13 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
       );
       return { available: true, today: day, days: UPCOMING_DAYS, items };
     },
+  );
+
+  // « À traiter » : manquants surveillés et indexeurs en erreur (plan des écarts B1).
+  app.get(
+    '/api/tableau-de-bord/widget/attention',
+    { config: { access: 'user' }, schema: { response: { 200: dashboardAttentionSchema } } },
+    async (request) => dashboardAttention(instance, request.access),
   );
 
   // n° 35 : demandes Seerr en attente (5 au plus), enrichies du titre et de l'affiche.
@@ -505,7 +514,7 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
           read(id, async () =>
             (await torrentClient(instance, id).torrents())
               .filter((t) => t.progress >= 100)
-              .map((t) => ({ completedAt: t.completedOn, bytes: t.size })),
+              .map((t) => ({ client: id, completedAt: t.completedOn, bytes: t.size })),
           ),
         ),
         ...usenet.map((id) =>
@@ -517,7 +526,7 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
               const page = await client.historyPage(offset, USENET_HISTORY_PAGE);
               for (const item of page.items)
                 if (item.status === 'completed')
-                  items.push({ completedAt: item.completedAt, bytes: item.size });
+                  items.push({ client: id, completedAt: item.completedAt, bytes: item.size });
               const oldest = page.items.at(-1)?.completedAt ?? null;
               if (
                 page.items.length < USENET_HISTORY_PAGE ||

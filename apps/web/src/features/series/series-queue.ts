@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // File d'attente Sonarr (`renderQueue` de `series.html.twig`) : état affiché,
-// éléments en avertissement à nettoyer (« déjà importés ») ou à importer,
-// résumé des motifs d'un import, séries sorties de la file.
+// messages d'un élément, séries sorties de la file.
 
 import type { SeriesQueueItem } from '@hubarr/shared';
 
@@ -36,47 +35,6 @@ export function statusMessagesText(item: Pick<SeriesQueueItem, 'statusMessages'>
         message.title + (message.messages.length > 0 ? `: ${message.messages.join(', ')}` : ''),
     )
     .join('\n');
-}
-
-/**
- * Éléments en avertissement ou en erreur : « déjà importés » quand chaque
- * message le dit (doublons sans risque à retirer), sinon des fichiers à importer.
- */
-export function classifyQueueWarnings(items: readonly SeriesQueueItem[]): {
-  stale: SeriesQueueItem[];
-  blocked: SeriesQueueItem[];
-} {
-  const stale: SeriesQueueItem[] = [];
-  const blocked: SeriesQueueItem[] = [];
-  for (const item of items) {
-    if (item.trackedStatus !== 'warning' && item.trackedStatus !== 'error') continue;
-    const allImported =
-      item.statusMessages.length > 0 &&
-      item.statusMessages.every(
-        (message) =>
-          message.messages.length === 0 ||
-          message.messages.every((text) => text.toLowerCase().includes('already imported')),
-      );
-    (allImported ? stale : blocked).push(item);
-  }
-  return { stale, blocked };
-}
-
-/**
- * Motifs d'un import résumés (`formatImportReasons`) : préfixe « fichier : »
- * retiré, motifs identiques regroupés (« 5× … »), trois au plus puis « +n more ».
- */
-export function formatImportReasons(reasons: readonly string[]): string {
-  const counts = new Map<string, number>();
-  for (const reason of reasons) {
-    const index = reason.indexOf(': ');
-    const clean = index >= 0 && index < reason.length - 2 ? reason.slice(index + 2) : reason;
-    counts.set(clean, (counts.get(clean) ?? 0) + 1);
-  }
-  const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  const top = ordered.slice(0, 3).map(([text, count]) => (count > 1 ? `${count}× ${text}` : text));
-  if (ordered.length > 3) top.push(`+${ordered.length - 3} more`);
-  return top.join(', ');
 }
 
 export function seriesIdsOf(items: readonly SeriesQueueItem[]): Set<number> {

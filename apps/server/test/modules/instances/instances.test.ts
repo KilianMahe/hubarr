@@ -6,6 +6,7 @@ import type { AppDatabase } from '../../../src/db/client';
 import {
   InstanceError,
   apiKeyOf,
+  colorOf,
   createInstance,
   defaultQualityProfileIdOf,
   deleteInstance,
@@ -17,10 +18,14 @@ import {
   listInstances,
   setDefaultInstance,
   setInstanceEnabled,
+  instanceInMenu,
+  setInstanceInMenu,
   slugify,
+  toPublicInstance,
   updateInstance,
 } from '../../../src/modules/instances/instances';
 import { createTestDatabase } from '../../helpers';
+import { setSetting, sidebarHideKey } from '../../../src/modules/settings/settings';
 
 let database: AppDatabase;
 const noDns = () => Promise.resolve<string[]>([]);
@@ -133,6 +138,40 @@ describe('création', () => {
     );
     expect(defaultQualityProfileIdOf(row)).toBe(4);
     expect(apiKeyOf(row)).toBeNull();
+  });
+
+  it('couleur : enregistrée, inchangée si absente, effacée par null', async () => {
+    const row = await createInstance(
+      database.db,
+      'radarr',
+      { name: 'C', url: 'http://c', color: 'sky' },
+      opts,
+    );
+    expect(colorOf(row)).toBe('sky');
+    expect(toPublicInstance(row).color).toBe('sky');
+    const kept = await updateInstance(database.db, row, { name: 'C', url: 'http://c' }, opts);
+    expect(colorOf(kept)).toBe('sky');
+    const cleared = await updateInstance(
+      database.db,
+      kept,
+      { name: 'C', url: 'http://c', color: null },
+      opts,
+    );
+    expect(colorOf(cleared)).toBeNull();
+    expect(cleared.options.color).toBeUndefined();
+  });
+
+  it('menu : ancien réglage du service par défaut, puis réglage propre à l’instance', async () => {
+    const a = await add('A');
+    const b = await add('B');
+    expect(instanceInMenu(database.db, a)).toBe(true);
+    setSetting(database.db, sidebarHideKey('radarr'), true);
+    expect(instanceInMenu(database.db, a)).toBe(false);
+    setInstanceInMenu(database.db, a, true);
+    const [freshA, freshB] = listInstances(database.db, 'radarr');
+    expect(freshA && instanceInMenu(database.db, freshA)).toBe(true);
+    expect(freshB && instanceInMenu(database.db, freshB)).toBe(false);
+    expect(b.id).toBe(freshB?.id);
   });
 });
 

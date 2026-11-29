@@ -1,33 +1,57 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Demandes Seerr (`jellyseerr/index.html.twig`, routes n° 71, 72, 107-112,
-// 115-117) : filtres d'état à compteurs, type et tri dans l'URL, filtre local
-// par titre ou demandeur, cartes `SeerrRequestCard` (profil et dossier choisis
-// sur la carte), actions approuver, refuser, relancer, supprimer (confirmée),
-// modification complète (dialogue) ; pagination de 20.
-import { SEERR_REQUEST_FILTERS, type SeerrRequest } from '@hubarr/shared';
-import { msInbox, msSearch } from '../../../components/symbols';
+// Demandes Seerr (refonte « Salle de contrôle », DESIGN.md §4 Demandes et
+// §4 bis `MobileRequests`) : onglets d'état à compteurs (puces sur mobile),
+// filtre local par titre ou demandeur, type et tri dans l'URL, liste de
+// `SeerrRequestRow` (destination « serveur · profil » préremplie, Refuser /
+// Approuver), « Tout approuver » ; modification complète (dialogue),
+// suppression confirmée ; pagination de 20.
+import {
+  type SEERR_REQUEST_FILTERS,
+  SERVICE_SETTINGS,
+  serviceColor,
+  type SeerrDestinationServer,
+  type SeerrRequest,
+} from '@hubarr/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { useDisplay } from 'vuetify';
+import { vWrite } from '../../../app/access';
 import { apiErrorText } from '../../../app/api/error-text';
+import { useSessionStore } from '../../../app/stores/session';
 import { useNotifyStore } from '../../../app/stores/notify';
+import { useHubarrTheme } from '../../../app/theme/controller';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import EmptyState from '../../../components/EmptyState.vue';
 import FilterChips from '../../../components/ds/FilterChips.vue';
+import SegmentedControl from '../../../components/ds/SegmentedControl.vue';
+import ServiceDot from '../../../components/ds/ServiceDot.vue';
+import { msInbox, msKeyboardArrowDown, msSearch, msSwapVert } from '../../../components/symbols';
 import SeerrPage from '../SeerrPage.vue';
-import SeerrRequestCard from '../SeerrRequestCard.vue';
 import SeerrRequestEditDialog from '../SeerrRequestEditDialog.vue';
-import { field, seerrApi } from '../seerr-api';
+import SeerrRequestRow from '../SeerrRequestRow.vue';
+import {
+  defaultDestination,
+  destinationEdit,
+  field,
+  seerrApi,
+  type SeerrDestination,
+} from '../seerr-api';
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const { smAndDown } = useDisplay();
+const session = useSessionStore();
 const notify = useNotifyStore();
+const theme = useHubarrTheme();
 const queryClient = useQueryClient();
+
+const SORTS = ['added', 'modified'] as const;
 const params = computed(() => ({
-  filter: typeof route.query.filter === 'string' ? route.query.filter : 'all',
+  filter: typeof route.query.filter === 'string' ? route.query.filter : 'pending',
   type: typeof route.query.type === 'string' ? route.query.type : '',
   sort: typeof route.query.sort === 'string' ? route.query.sort : 'added',
   page: Math.max(1, Number(route.query.page ?? 1) || 1),
@@ -47,49 +71,47 @@ const setQuery = (patch: Record<string, string | number>) =>
     },
   });
 
-const counts = computed(() => page.data.value?.counts ?? {});
-const busy = ref<string | null>(null);
-async function act(
-  request: SeerrRequest,
-  action: 'approve' | 'decline' | 'retry' | 'delete',
-): Promise<void> {
-  busy.value = `${request.id}-${action}`;
-  try {
-    await seerrApi.requestAction(request.id, action);
-    notify.success('jellyseerr.common.saved');
-    await queryClient.invalidateQueries({ queryKey: ['seerr'] });
-  } catch (error) {
-    notify.error('common.labels.text', {
-      text: apiErrorText(error, t, 'jellyseerr.common.error_action_failed'),
-    });
-  } finally {
-    busy.value = null;
-  }
-}
-const deleteTarget = ref<SeerrRequest | null>(null);
-const deleteOpen = ref(false);
-const editTarget = ref<SeerrRequest | null>(null);
-const requester = (r: SeerrRequest) =>
-  field<string>(field(r, 'requestedBy', {}), 'displayName', '');
-
-// Puces de filtre avec les compteurs connus (les tuiles de P3f, P5b.1 S2).
+// Onglets d'état : « En attente » d'abord, « Toutes » à la fin ; compteur
+// quand Seerr le donne.
+const FILTER_ORDER = [
+  'pending',
+  'approved',
+  'processing',
+  'available',
+  'partial',
+  'unavailable',
+  'failed',
+  'all',
+] as const satisfies readonly (typeof SEERR_REQUEST_FILTERS)[number][];
 const FILTER_COUNTS: Partial<Record<string, string>> = {
   all: 'total',
   pending: 'pending',
   approved: 'approved',
   processing: 'processing',
+  available: 'available',
 };
+const sortLabel = computed(() =>
+  t('jellyseerr.index.sort_label', {
+    sort: t(`jellyseerr.filters.sort_${params.value.sort}`).toLocaleLowerCase(),
+  }),
+);
+const counts = computed(() => page.data.value?.counts ?? {});
+const pendingCount = computed(() => field(counts.value, 'pending', 0));
 const filterOptions = computed(() =>
-  SEERR_REQUEST_FILTERS.map((filter) => {
+  FILTER_ORDER.map((filter) => {
     const key = FILTER_COUNTS[filter];
+    const count = key === undefined ? null : field<unknown>(counts.value, key, null);
     return {
       value: filter,
       label: t(`jellyseerr.filters.${filter}`),
-      count: key === undefined ? null : field(counts.value, key, 0),
+      count: typeof count === 'number' ? count : null,
     };
   }),
 );
-// Filtre local de la page affichée : titre ou demandeur (maquette P0, S3).
+
+// Filtre local de la page affichée : titre ou demandeur.
+const requester = (r: SeerrRequest) =>
+  field<string>(field(r, 'requestedBy', {}), 'displayName', '');
 const search = ref<string | null>('');
 const visible = computed(() => {
   const requests = page.data.value?.requests ?? [];
@@ -99,62 +121,146 @@ const visible = computed(() => {
     `${r.tmdb?.title ?? ''} ${requester(r)}`.toLocaleLowerCase().includes(needle),
   );
 });
+const pendingVisible = computed(() => visible.value.filter((r) => r.displayStatus === 'pending'));
+const now = computed(() => page.dataUpdatedAt.value || Date.now());
 
-// Approbation depuis la carte : le profil ou le dossier modifiés sont
-// enregistrés d'abord (corps de la modification complète, comme le dialogue).
-async function approve(
-  request: SeerrRequest,
-  choice: { profileId: number | null; rootFolder: string | null } | null,
-): Promise<void> {
-  if (choice !== null) {
-    busy.value = `${request.id}-approve`;
-    try {
-      await seerrApi.editRequest(request.id, {
-        mediaType: request.type,
-        serverId: field<number | null>(request, 'serverId', null),
-        profileId: choice.profileId,
-        rootFolder: choice.rootFolder,
-        userId: field<number | null>(field(request, 'requestedBy', {}), 'id', null),
-        ...(request.type === 'tv'
-          ? {
-              seasons: (field<unknown[]>(request, 'seasons', []) as Record<string, unknown>[])
-                .map((s) => Number(s.seasonNumber))
-                .filter((n) => Number.isFinite(n)),
-            }
-          : {}),
-      });
-    } catch (error) {
-      busy.value = null;
-      notify.error('common.labels.text', {
-        text: apiErrorText(error, t, 'jellyseerr.common.error_action_failed'),
-      });
-      return;
-    }
-  }
-  await act(request, 'approve');
+// Destinations : serveurs de Seerr lus une fois par type, s'il y a une
+// demande en attente de ce type ; choix de l'utilisateur gardé par demande.
+const kindOf = (r: SeerrRequest) => (r.type === 'tv' ? 'sonarr' : 'radarr');
+const destinationQuery = (kind: 'radarr' | 'sonarr') =>
+  useQuery({
+    queryKey: ['seerr', 'destinations', kind],
+    queryFn: ({ signal }) => seerrApi.destinations(kind, signal),
+    enabled: computed(() => pendingVisible.value.some((r) => kindOf(r) === kind)),
+    retry: false,
+    staleTime: 60_000,
+  });
+const destinations = { radarr: destinationQuery('radarr'), sonarr: destinationQuery('sonarr') };
+const serversOf = (r: SeerrRequest): SeerrDestinationServer[] =>
+  destinations[kindOf(r)].data.value?.servers ?? [];
+const chosen = reactive<Record<number, SeerrDestination>>({});
+const destinationOf = (r: SeerrRequest): SeerrDestination | null =>
+  chosen[r.id] ?? defaultDestination(r, serversOf(r));
+
+const busy = ref<string | null>(null);
+async function run(request: SeerrRequest, action: 'approve' | 'decline' | 'retry' | 'delete') {
+  await seerrApi.requestAction(request.id, action);
 }
+function fail(error: unknown): void {
+  notify.error('common.labels.text', {
+    text: apiErrorText(error, t, 'jellyseerr.common.error_action_failed'),
+  });
+}
+async function refresh(): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: ['seerr'] });
+}
+async function act(request: SeerrRequest, action: 'decline' | 'retry' | 'delete'): Promise<void> {
+  busy.value = `${request.id}-${action}`;
+  try {
+    await run(request, action);
+    notify.success('jellyseerr.common.saved');
+    await refresh();
+  } catch (error) {
+    fail(error);
+  } finally {
+    busy.value = null;
+  }
+}
+/** Destination modifiée : enregistrée d'abord (même corps que le dialogue), puis approbation. */
+async function approveOne(request: SeerrRequest): Promise<void> {
+  const destination = destinationOf(request);
+  const body =
+    destination === null ? null : destinationEdit(request, destination, serversOf(request));
+  if (body !== null) await seerrApi.editRequest(request.id, body);
+  await run(request, 'approve');
+}
+async function approve(request: SeerrRequest): Promise<void> {
+  busy.value = `${request.id}-approve`;
+  try {
+    await approveOne(request);
+    notify.success('jellyseerr.common.saved');
+    await refresh();
+  } catch (error) {
+    fail(error);
+  } finally {
+    busy.value = null;
+  }
+}
+const approveAllOpen = ref(false);
+const approvingAll = ref(false);
+async function approveAll(): Promise<void> {
+  approvingAll.value = true;
+  let done = 0;
+  try {
+    for (const request of pendingVisible.value) {
+      await approveOne(request);
+      done += 1;
+    }
+    notify.success('jellyseerr.index.approved_count', { count: done });
+  } catch (error) {
+    fail(error);
+  } finally {
+    approvingAll.value = false;
+    await refresh();
+  }
+}
+
+const deleteTarget = ref<SeerrRequest | null>(null);
+const deleteOpen = ref(false);
+const editTarget = ref<SeerrRequest | null>(null);
 </script>
 
 <template>
   <SeerrPage
     :title="t('jellyseerr.index.request_title')"
-    :subtitle="
-      page.data.value
-        ? t('jellyseerr.index.pending_count', { count: Number(field(counts, 'pending', 0)) })
-        : null
-    "
+    :heading="t('jellyseerr.index.request_title')"
+    no-nav
     :loading="page.isPending.value"
     :error="page.isError.value && !page.data.value"
   >
+    <template #subtitle>
+      <span class="d-inline-flex align-center ga-2" data-test="seerr-subtitle">
+        <ServiceDot :color="serviceColor('seerr', theme.dark.value)" />
+        <span
+          >{{ SERVICE_SETTINGS.seerr.label
+          }}<template v-if="page.data.value">
+            · {{ t('jellyseerr.index.pending_count', { count: pendingCount }) }}</template
+          ></span
+        >
+      </span>
+    </template>
+    <template #actions>
+      <v-btn
+        v-if="session.isAdmin && !smAndDown"
+        variant="outlined"
+        :to="{ name: 'seerr-users' }"
+        data-test="seerr-users-link"
+        >{{ t('jellyseerr.nav.users') }}</v-btn
+      >
+      <v-btn
+        v-if="pendingVisible.length > 1 && !smAndDown"
+        v-write
+        color="primary"
+        variant="flat"
+        :loading="approvingAll"
+        data-test="seerr-approve-all"
+        @click="approveAllOpen = true"
+        >{{ t('jellyseerr.index.approve_all', { count: pendingVisible.length }) }}</v-btn
+      >
+    </template>
+
     <FilterChips
       :model-value="params.filter"
       :options="filterOptions"
+      :variant="smAndDown ? 'chips' : 'tabs'"
+      warn-value="pending"
       test-prefix="seerr-filter"
-      class="mb-1"
+      :label="t('jellyseerr.index.request_title')"
+      class="mb-4"
       data-test="seerr-counts"
       @update:model-value="(v: string) => setQuery({ filter: v })"
     />
-    <div class="seerr-toolbar mb-3">
+    <div class="seerr-toolbar mb-4">
       <v-filter-field
         v-model="search"
         :prepend-inner-icon="msSearch"
@@ -167,29 +273,49 @@ async function approve(
         class="seerr-toolbar__search"
         data-test="seerr-search"
       />
-      <v-btn-toggle
+      <SegmentedControl
         :model-value="params.type"
-        density="compact"
-        variant="outlined"
-        divided
-        mandatory
+        :aria-label="t('jellyseerr.index.type_label')"
+        :options="[
+          { value: '', label: t('jellyseerr.filters.type_all') },
+          { value: 'movie', label: t('jellyseerr.filters.type_movie') },
+          { value: 'tv', label: t('jellyseerr.filters.type_tv') },
+        ]"
         @update:model-value="(v: string) => setQuery({ type: v })"
-      >
-        <v-btn value="" size="small">{{ t('jellyseerr.filters.type_all') }}</v-btn>
-        <v-btn value="movie" size="small">{{ t('jellyseerr.filters.type_movie') }}</v-btn>
-        <v-btn value="tv" size="small">{{ t('jellyseerr.filters.type_tv') }}</v-btn>
-      </v-btn-toggle>
-      <v-btn-toggle
-        :model-value="params.sort"
-        density="compact"
-        variant="outlined"
-        divided
-        mandatory
-        @update:model-value="(v: string) => setQuery({ sort: v })"
-      >
-        <v-btn value="added" size="small">{{ t('jellyseerr.filters.sort_added') }}</v-btn>
-        <v-btn value="modified" size="small">{{ t('jellyseerr.filters.sort_modified') }}</v-btn>
-      </v-btn-toggle>
+      />
+      <v-menu location="bottom end">
+        <template #activator="{ props: menu }">
+          <v-btn
+            v-if="smAndDown"
+            v-bind="menu"
+            variant="outlined"
+            :icon="msSwapVert"
+            class="seerr-toolbar__sort"
+            :aria-label="sortLabel"
+            data-test="seerr-sort"
+          />
+          <v-btn
+            v-else
+            v-bind="menu"
+            variant="outlined"
+            :append-icon="msKeyboardArrowDown"
+            class="seerr-toolbar__sort"
+            data-test="seerr-sort"
+            >{{ sortLabel }}</v-btn
+          >
+        </template>
+        <v-list density="compact">
+          <v-list-item
+            v-for="sort in SORTS"
+            :key="sort"
+            :active="params.sort === sort"
+            :data-test="`seerr-sort-${sort}`"
+            @click="setQuery({ sort })"
+          >
+            <v-list-item-title>{{ t(`jellyseerr.filters.sort_${sort}`) }}</v-list-item-title>
+          </v-list-item>
+        </v-list>
+      </v-menu>
     </div>
 
     <EmptyState
@@ -203,22 +329,32 @@ async function approve(
         )
       "
     />
-    <div v-else class="seerr-grid">
-      <SeerrRequestCard
-        v-for="request in visible"
-        :key="request.id"
-        :request="request"
-        :busy="busy"
-        @approve="(choice) => approve(request, choice)"
-        @decline="act(request, 'decline')"
-        @retry="act(request, 'retry')"
-        @edit="editTarget = request"
-        @delete="
-          deleteTarget = request;
-          deleteOpen = true;
-        "
-      />
-    </div>
+    <template v-else>
+      <div class="seerr-list" :class="{ 'seerr-list--mobile': smAndDown }">
+        <SeerrRequestRow
+          v-for="request in visible"
+          :key="request.id"
+          :request="request"
+          :destination="destinationOf(request)"
+          :servers="serversOf(request)"
+          :servers-loading="destinations[kindOf(request)].isPending.value"
+          :busy="busy"
+          :now="now"
+          @update:destination="(d) => d && (chosen[request.id] = d)"
+          @approve="approve(request)"
+          @decline="act(request, 'decline')"
+          @retry="act(request, 'retry')"
+          @edit="editTarget = request"
+          @delete="
+            deleteTarget = request;
+            deleteOpen = true;
+          "
+        />
+      </div>
+      <p v-if="pendingVisible.length > 0 && !smAndDown" class="seerr-hint">
+        {{ t('jellyseerr.index.destination_hint') }}
+      </p>
+    </template>
     <v-pagination
       v-if="(page.data.value?.pageInfo.pages ?? 1) > 1"
       :model-value="params.page"
@@ -231,6 +367,12 @@ async function approve(
       "
     />
 
+    <ConfirmDialog
+      v-model="approveAllOpen"
+      :message="t('jellyseerr.index.confirm_approve_all', { count: pendingVisible.length })"
+      :confirm-label="t('jellyseerr.common.approve')"
+      @confirm="approveAll"
+    />
     <ConfirmDialog
       v-model="deleteOpen"
       :message="t('jellyseerr.common.confirm_delete_request')"
@@ -247,21 +389,35 @@ async function approve(
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .seerr-toolbar__search {
   flex: 1 1 240px;
   max-width: 360px;
 }
-@media (max-width: 599px) {
+.seerr-toolbar__sort {
+  margin-inline-start: auto;
+}
+@media (max-width: 959px) {
   .seerr-toolbar__search {
-    max-width: none;
     flex-basis: 100%;
+    max-width: none;
   }
 }
-.seerr-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
-  gap: 12px;
+.seerr-list {
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 16px;
+  background: rgb(var(--v-theme-surface));
+}
+.seerr-list--mobile {
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+.seerr-hint {
+  margin: 14px 0 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.8125rem;
 }
 </style>

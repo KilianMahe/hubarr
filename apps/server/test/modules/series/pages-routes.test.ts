@@ -3,12 +3,7 @@
 // téléchargements bloqués, relecture des clients), manquants, cutoff,
 // historique, liste de blocage, système, import par lot.
 
-import type {
-  ArrSystemResponse,
-  QueueImportResponse,
-  SeriesBlocklistPage,
-  WantedEpisodePage,
-} from '@hubarr/shared';
+import type { ArrSystemResponse, SeriesBlocklistPage, WantedEpisodePage } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoteUser } from '../../helpers';
 import { EMAIL } from '../movies/radarr-env';
@@ -50,18 +45,20 @@ describe('file d’attente (n° 201 à 206)', () => {
     expect(call?.query.get('includeEpisode')).toBe('true');
   });
 
-  it('suppression avec options, grab, grab groupé, relecture des clients', async () => {
+  it('suppression avec options, grab, relecture des clients', async () => {
     env.sonarr.on('DELETE', '/api/v3/queue/3');
     env.sonarr.on('POST', '/api/v3/queue/grab/3', {});
-    env.sonarr.on('POST', '/api/v3/queue/grab/bulk', {});
     env.sonarr.on('POST', '/api/v3/command', { id: 1 });
     await env.browser.post(env.url('/queue/3/delete'), { removeFromClient: true });
     const deletion = env.sonarr.callsTo('DELETE', '/api/v3/queue/3')[0];
     expect(deletion?.query.get('removeFromClient')).toBe('true');
     expect(deletion?.query.get('blocklist')).toBe('false');
     await env.browser.post(env.url('/queue/3/grab'));
-    await env.browser.post(env.url('/queue/grab/bulk'), { ids: [3, 4] });
-    expect(env.sonarr.callsTo('POST', '/api/v3/queue/grab/bulk')[0]?.body).toEqual({ ids: [3, 4] });
+    // Plus de grab groupé ni d'import des bloqués (actions retirées de l'interface).
+    expect((await env.browser.post(env.url('/queue/grab/bulk'), { ids: [3] })).statusCode).toBe(
+      404,
+    );
+    expect((await env.browser.post(env.url('/queue/import'), { items: [] })).statusCode).toBe(404);
     await env.browser.post(env.url('/queue/refresh'));
     expect(env.sonarr.callsTo('POST', '/api/v3/command')[0]?.body).toEqual({
       name: 'RefreshMonitoredDownloads',
@@ -74,48 +71,6 @@ describe('file d’attente (n° 201 à 206)', () => {
     expect((await env.browser.post(env.url('/queue/refresh'))).statusCode).toBe(200);
     expect((await env.browser.post(env.url('/queue/3/delete'), {})).statusCode).toBe(403);
     expect(env.sonarr.callsTo('POST', '/api/v3/command')).toHaveLength(1);
-  });
-
-  it('import des bloqués : bilan de l’aperçu, commande `ManualImport`, cache invalidé', async () => {
-    await warmSeries(env);
-    env.sonarr.on('GET', '/api/v3/manualimport', [
-      { path: '/dl/E01.mkv', series: { id: 1 }, episodes: [{ id: 11 }], rejections: [] },
-      { path: '/dl/E02.mkv', episodes: [{ id: 12 }], rejections: [{ reason: 'Existing file' }] },
-    ]);
-    env.sonarr.on('POST', '/api/v3/command', { id: 40 });
-    const response = await env.browser.post(env.url('/queue/import'), {
-      items: [
-        { path: '/dl/Show', downloadId: 'hash' },
-        { path: '/dl/Show', downloadId: 'hash' },
-      ],
-    });
-    expect(response.json<QueueImportResponse>()).toEqual({
-      ok: true,
-      cmdId: 40,
-      imported: 1,
-      skipped: 1,
-      reasons: ['E02.mkv: Existing file'],
-    });
-    expect(env.sonarr.callsTo('GET', '/api/v3/manualimport')).toHaveLength(1);
-    expect(env.libraryCached()).toBe(false);
-  });
-
-  it('import : rien d’importable → bilan en échec (200) ; aucun élément → 400', async () => {
-    env.sonarr.on('GET', '/api/v3/manualimport', []);
-    const nothing = await env.browser.post(env.url('/queue/import'), {
-      items: [{ path: '/dl/Empty', downloadId: '' }],
-    });
-    expect(nothing.statusCode).toBe(200);
-    expect(nothing.json<QueueImportResponse>()).toMatchObject({
-      ok: false,
-      imported: 0,
-      skipped: 1,
-    });
-    const empty = await env.browser.post(env.url('/queue/import'), {
-      items: [{ path: ' ', downloadId: '' }],
-    });
-    expect(empty.statusCode).toBe(400);
-    expect(JSON.stringify(empty.json())).toContain('media.api.no_file');
   });
 });
 
@@ -233,7 +188,10 @@ describe('manquants, cutoff (n° 154, 155)', () => {
           title: 'Five',
           airDate: '2024-03-03',
           airDateUtc: '2024-03-04T01:00:00Z',
-          series: { title: 'Dark' },
+          series: {
+            title: 'Dark',
+            images: [{ coverType: 'poster', remoteUrl: 'https://artworks.thetvdb.com/dark.jpg' }],
+          },
         },
       ],
     });
@@ -244,6 +202,7 @@ describe('manquants, cutoff (n° 154, 155)', () => {
           id: 7,
           seriesId: 1,
           seriesTitle: 'Dark',
+          poster: 'https://artworks.thetvdb.com/dark.jpg',
           seasonNumber: 2,
           episodeNumber: 5,
           title: 'Five',

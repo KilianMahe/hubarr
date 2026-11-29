@@ -66,7 +66,7 @@ For each Radarr or Sonarr instance: filterable, sortable library (grid, list, ta
 
 ### Downloads
 
-One view for the three torrent clients and one for the two Usenet clients: counters by state, speeds, server-side paginated and filtered list, multi-select, bulk actions, detail sheet (files, trackers, peers), add by link or file, speed limits. A torrent linked to a movie or show links to its page. The VPN card (Gluetun) shows the public IP and forwarded port.
+The **Downloads** page (`/telechargements`) gathers every client in one list: download and upload speed, free space (with a gauge of the disk's capacity when Radarr or Sonarr see the download folder's disk) and VPN at the top, filters by client (with counts; hidden when only one client is set up), state (including **Active**: something being sent or received) and category, and a sort (active first, recently added, name, progress, size, speeds, finishing soonest), then a table (a compact list on mobile) with release name, state, client, progress, size, speeds, time left and date added (torrents and SABnzbd; NZBGet does not give it), and a pause or resume button per line. The state filter and the sort start from the choices of your **profile** (torrent state filter, downloads sort). Clicking a torrent opens its sheet (files, trackers, peers, actions, deletion); on mobile, it first opens a full-screen detail: name, progress in large type with the state, speeds and time left, the linked movie or show (Radarr or Sonarr category), size, seeds and peers, ratio, category, date added and folder, with a bar at the bottom to pause or resume, force start (qBittorrent), open the full sheet and delete; **Add** and **Speed limit** open the same windows as on the client page, for the filtered client or one picked from a menu (**Add** also covers SABnzbd and NZBGet: NZB links and `.nzb` files, with a category); a Usenet item opens its sheet (status, sizes, progress, speed, time left, failure reason) with **Delete**; when adding, the destination folder is proposed as in the client's web interface (its default folder, or the folder of the chosen category). **Pause all** and **Resume all** act on the filtered client, or on every client. Each client keeps its page, with one view for the three torrent clients and one for the two Usenet clients: counters by state, speeds, server-side paginated and filtered list, multi-select, bulk actions, detail sheet (files, trackers, peers), add by link or file, speed limits. A torrent linked to a movie or show links to its page. The VPN card (Gluetun) shows the public IP and forwarded port. On every page, the **Downloads** entry of the side menu shows the total download speed of all clients in green while something is downloading, pushed by the live stream (no extra requests).
 
 ### Indexers and subtitles
 
@@ -88,7 +88,7 @@ Tautulli, Tracearr and Emby: active streams (quality, transcoding, bandwidth), h
 
 ### Settings
 
-Administrator only: service connection and testing, Radarr/Sonarr instances, display preferences (home page, formats, time zone), theme (17 palettes, accent, light or dark), dashboard layout, service languages, configuration export and import. Details: [Settings](./settings.md).
+Administrator only: service connection and testing, Radarr/Sonarr instances, display preferences (home page, formats, time zone), dashboard layout, service languages, configuration export and import. Details: [Settings](./settings.md).
 
 ## Typical journeys
 
@@ -109,9 +109,9 @@ Administrator only: service connection and testing, Radarr/Sonarr instances, dis
 - **Mutations**: any action that changes state (add, delete, approve…) requires a valid session and an anti-CSRF token.
 - **Data**: Hubarr only stores its own configuration, accounts and the watchlist. Libraries, queues and history stay in the services and are read (with a short cache) on each visit.
 
-## Languages, themes and accessibility
+## Languages, theme and accessibility
 
-The interface is available in **French** and **English**. The theme is dark by default, with 17 palettes, an accent color and a light mode; each service has its own accent color in its screens. The interface can be used with the keyboard and follows recommended contrast ratios.
+The interface is available in **French** and **English**. Hubarr has a single theme, dark by default, with a light variant: the light/dark button at the bottom of the side menu (the **More** page on mobile) switches between them, and the choice is remembered by each browser. Each service is marked by a small colour square next to its name. The interface uses the Inter font, and JetBrains Mono for figures and release names, both served by Hubarr itself. The interface can be used with the keyboard and follows recommended contrast ratios.
 
 ## Origin
 

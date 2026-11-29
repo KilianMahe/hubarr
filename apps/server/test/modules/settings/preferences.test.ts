@@ -42,9 +42,7 @@ describe('préférences d’affichage', () => {
       display_timezone: '',
       display_date_format: 'fr',
       display_time_format: '24h',
-      display_theme_color: 'theme_default',
       display_qbit_refresh: '2',
-      display_ui_density: 'comfortable',
       display_page_size: '200',
       display_language: 'en',
       display_metadata_language: 'en-US',
@@ -59,27 +57,23 @@ describe('préférences d’affichage', () => {
       display_timezone: 'America/New_York',
       display_date_format: 'iso',
       display_time_format: '12h',
-      display_theme_color: 'green',
       display_qbit_refresh: '5',
-      display_ui_density: 'compact',
     });
     expect(readDisplayValues(database.db)).toMatchObject({
       display_home_page: 'films',
       display_timezone: 'America/New_York',
       display_date_format: 'iso',
       display_time_format: '12h',
-      display_theme_color: 'green',
       display_qbit_refresh: '5',
-      display_ui_density: 'compact',
     });
     applyDisplayPatch(database.db, {
       display_home_page: '',
-      display_theme_color: 'neon-yellow',
+      display_qbit_refresh: '3',
       display_timezone: 'Mars/Olympus',
     });
     expect(readDisplayValues(database.db)).toMatchObject({
       display_home_page: 'dashboard',
-      display_theme_color: 'theme_default',
+      display_qbit_refresh: '2',
       display_timezone: '',
     });
     // Valeur invalide écrite à la main : ignorée à la lecture.
@@ -93,8 +87,7 @@ describe('préférences d’affichage', () => {
     expect(normalizeDisplayValue('display_timezone', 'Europe/Paris')).toBe('Europe/Paris');
     expect(normalizeDisplayValue('display_timezone', 'Nope/Nope')).toBeNull();
     expect(normalizeDisplayValue('display_page_size', '500')).toBe('500');
-    expect(normalizeDisplayValue('display_theme', 'dracula')).toBe('dracula');
-    expect(normalizeDisplayValue('display_theme', 'nope')).toBeNull();
+    expect(normalizeDisplayValue('display_page_size', '7')).toBeNull();
   });
 
   it('les préférences de langue ne passent pas par la section Affichage', () => {
@@ -107,8 +100,9 @@ describe('préférences d’affichage', () => {
 });
 
 describe('mise en page du tableau de bord', () => {
-  it('ordre par défaut, tout visible ; 12 sections connues (files d’attente P5d.1, statistiques lot 13)', () => {
-    expect(DASHBOARD_SECTIONS).toHaveLength(12);
+  it('ordre par défaut, tout visible ; 13 sections connues (files d’attente P5d.1, statistiques lot 13, mise en avant)', () => {
+    expect(DASHBOARD_SECTIONS).toHaveLength(13);
+    expect(DASHBOARD_SECTIONS.slice(0, 4)).toEqual(['queue', 'upcoming', 'trending', 'downloads']);
     expect(readDashboardLayout(database.db)).toEqual(
       DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
     );
@@ -120,8 +114,8 @@ describe('mise en page du tableau de bord', () => {
       hidden: ['plex', 'zzz'],
     });
     const layout = readDashboardLayout(database.db);
-    expect(layout.slice(0, 3).map((row) => row.key)).toEqual(['recent', 'health', 'upcoming']);
-    expect(layout).toHaveLength(12);
+    expect(layout.slice(0, 3).map((row) => row.key)).toEqual(['recent', 'health', 'queue']);
+    expect(layout).toHaveLength(13);
     expect(layout.find((row) => row.key === 'plex')?.visible).toBe(false);
     // Ordre de l'original (chaîne « a,b ») toujours lu.
     setSetting(database.db, 'dashboard_section_order', 'trending, upcoming');
@@ -158,15 +152,14 @@ describe('routes', () => {
     await agent.close();
   });
 
-  it('enregistre préférences et mise en page ; le thème résolu suit', async () => {
+  it('enregistre préférences et mise en page', async () => {
     const body = (
       await browser.post('/api/admin/settings', {
-        display: { display_theme: 'nord', display_theme_color: 'orange', display_toasts: '0' },
+        display: { display_toasts: '0', display_page_size: '100' },
         dashboard: { order: ['health'], hidden: ['recent'] },
       })
     ).json<SettingsResponse>();
-    expect(body.display).toMatchObject({ display_theme: 'nord', display_toasts: '0' });
-    expect(body.theme).toMatchObject({ kind: 'preset', key: 'nord', accent: 'orange' });
+    expect(body.display).toMatchObject({ display_toasts: '0', display_page_size: '100' });
     expect(body.dashboard[0]).toEqual({ key: 'health', visible: true });
     expect(body.dashboard.find((row) => row.key === 'recent')?.visible).toBe(false);
     expect(body.timezones).toContain('Europe/Paris');
@@ -194,7 +187,7 @@ describe('routes', () => {
     expect(body.display.display_page_size).toBe('200');
     expect(body.display.display_language).toBe('en');
     expect(body.dashboard.every((row) => row.visible)).toBe(true);
-    expect(body.dashboard[0]?.key).toBe('upcoming');
+    expect(body.dashboard[0]?.key).toBe('queue');
     expect(body.services.prowlarr.saved).toBe(true);
   });
 

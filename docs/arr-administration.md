@@ -11,7 +11,7 @@ An instance's configuration and system pages open from **Settings → Services**
 | Activity     | Commands; Calendar (Sonarr)                                                                  |
 | Wanted       | Library import                                                                               |
 | Discovery    | Suggestions (Radarr), Exclusions                                                             |
-| Profiles     | Quality, Delay profiles, Custom formats, Custom filters                                      |
+| Profiles     | Quality, Delay profiles, Release profiles, Custom formats, Custom filters                    |
 | Integrations | Indexers, Download clients, Import lists, Notifications                                      |
 | General      | Auto-tags, Tags, Rename (Radarr), Media management, UI, Root folders, Remote paths, Metadata |
 | System       | General (host), Tasks, Logs, Stats, Parse a title, Backups, Updates                          |
@@ -37,6 +37,7 @@ Hubarr never displays a saved password or API key: the field shows `********`. L
 
 - **Quality**: profiles (name, upgrades, language for Radarr, minimum and cutoff custom format scores, score of each format, allowed qualities ordered by drag and drop or arrows, cutoff among the allowed qualities) and **definitions** (title, minimum, preferred and maximum sizes in GiB per hour, with the size of a 60, 90 and 120 minute movie), saved together.
 - **Delay profiles**: protocols, Usenet and torrent delays, bypass; tags are picked by name. The default profile cannot be deleted.
+- **Release profiles**: terms the release title must contain (at least one) or must not contain, typed like tags (`/regex/i` accepted), the indexer concerned (any by default) and tags (all series or movies without a tag); a profile can be disabled.
 - **Custom formats** and **auto-tags**: conditions picked among the instance's types (release title, size, genre…), with negate and required.
 - **Custom filters**: filters of the instance's interface, conditions as JSON.
 

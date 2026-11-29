@@ -14,7 +14,7 @@ export interface ServicePage {
   labelKey?: string;
 }
 
-/** Services qui ont des pages (Gluetun et Emby n'en ont pas : widgets seulement). */
+/** Services qui ont des pages (Gluetun n'en a pas : widget seulement). */
 export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   tmdb: { route: 'tmdb', labelKey: 'sidebar.nav.discovery' },
   radarr: { route: 'radarr' },
@@ -28,6 +28,7 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   nzbget: { route: 'usenet' },
   tautulli: { route: 'tautulli' },
   tracearr: { route: 'tracearr' },
+  emby: { route: 'emby' },
   seerr: { route: 'seerr', labelKey: 'sidebar.nav.jellyseerr' },
 };
 

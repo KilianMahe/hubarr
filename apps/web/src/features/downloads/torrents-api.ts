@@ -4,8 +4,10 @@
 
 import {
   arrOkSchema,
+  torrentAddDefaultsSchema,
   torrentAddFileResponseSchema,
   torrentDetailSchema,
+  torrentDiskSchema,
   torrentListResponseSchema,
   torrentResolveSchema,
   torrentVpnSchema,
@@ -20,6 +22,7 @@ export const torrentKeys = {
     ['torrents', client, 'list', params] as const,
   detail: (client: TorrentClientId, hash: string) => ['torrents', client, 'detail', hash] as const,
   vpn: (client: TorrentClientId) => ['torrents', client, 'vpn'] as const,
+  addDefaults: (client: TorrentClientId) => ['torrents', client, 'add-defaults'] as const,
 };
 
 export interface AddOptions {
@@ -42,6 +45,9 @@ export function torrentsApi(client: TorrentClientId) {
     detail: (hash: string, signal?: AbortSignal) =>
       api.get(`${base}/torrent/${hash}`, torrentDetailSchema, signal),
     vpn: (signal?: AbortSignal) => api.get(`${base}/vpn`, torrentVpnSchema, signal),
+    disk: (signal?: AbortSignal) => api.get(`${base}/disk`, torrentDiskSchema, signal),
+    addDefaults: (signal?: AbortSignal) =>
+      api.get(`${base}/add-defaults`, torrentAddDefaultsSchema, signal),
     resolve: (pipeline: 'radarr' | 'sonarr', hash: string) =>
       api.get(`${base}/resolve/${pipeline}/${hash}`, torrentResolveSchema),
     torrent: (hash: string, verb: string, body: unknown = {}) =>

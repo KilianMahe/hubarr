@@ -1,6 +1,6 @@
 # Connect Tracearr
 
-[Tracearr](https://github.com/connorgallopo/Tracearr) tracks the activity of your Plex, Jellyfin or Emby servers. Hubarr shows its current streams, statistics, charts, history and users. The page is open to every Hubarr user.
+[Tracearr](https://github.com/connorgallopo/Tracearr) tracks the activity of your Plex, Jellyfin or Emby servers. Hubarr shows its current streams, statistics, charts, history and users, and compares the users. The page is open to every Hubarr user.
 
 ## Configure the service
 
@@ -10,13 +10,15 @@
 
 ## The page
 
-One tab per part, at the top on a computer and in the bottom bar on mobile: **Summary** (`/tracearr`: counters, current streams as lines, last five plays), **Now playing**, **Statistics**, **History** and **Users**.
+The page is titled **Activity**; when Tautulli or Emby is also set up, a **Tautulli · Tracearr · Emby** switch (the services set up) at the top right (under the title on mobile) moves from one source to the other. One tab per part, at the top on a computer and in the bottom bar on mobile: **Summary** (`/tracearr`: counters, current streams as lines, last five plays), **Now playing**, **Statistics**, **History**, **Users** and **Comparison** (on mobile, the **Users** tab opens a menu with the list and the comparison).
 
 - **Now playing**: one card per stream, with the server name, refreshed every 10 seconds. Tapping a stream opens its details: media, user and server, player and device, network, quality, stream decision and codecs per track, dynamic range, bitrate and progress; **Open the title** opens its preview when Tracearr knows it. Administrators also get **Stop playback**: after confirmation, Tracearr ends the stream and can show the viewer an optional message (up to 200 characters).
 - **Statistics**: plays and hours watched today, active users, plays over 30 days, users, violations over 7 days.
-- **Charts** per period (7 days, 30 days, 1 year): plays over time, by hour, by day, by platform, concurrent streams, and the Direct Play / Direct Stream / transcode split.
-- **History**: 24 plays, then **Load more**.
+- **Charts** per period (7 days, 30 days, 1 year): plays over time, by hour, by day, by platform, concurrent streams, and the Direct Play / Direct Stream / transcode split. Each chart has a value scale; hover a bar (or tap it) to see its values per series and their total, with what is counted (for example **00h · 52 plays**, or streams for concurrent streams).
+- **History**: 24 plays, then **Load more**. Clicking a play opens its details: user (link to their page), server, player and device, start and end, time watched out of the length, progress, **Watched**, and, when Tracearr gives them, quality, playback mode and bitrate; **Open the title** opens its quick look. The same window opens from the summary and from a user's page.
 - **Users**: one card per user (initials, server, plays, last activity, trust score as a coloured bar), most recently active first, with a name search beyond six users. Tapping a card opens their **profile**: plays, hours watched, movies and episodes, last activity, platforms, most watched titles and their last 50 plays. Tracearr's public API has no per-user history, so these figures cover the server's last 500 plays (the profile says so when the history is longer). The profile address is a Hubarr token, renewed on every restart: the user's Tracearr id is never sent to the browser.
+
+- **Comparison** ranks the users over **7 days**, **30 days**, **1 year** or **since the beginning**, by **plays** or by **watch time**: totals of the period (plays, watch time, active users), then one line per user with a bar proportional to the most active one, split by platform (the five most used, the rest under **Others**), their share of the total, watch time (or plays), movies and episodes, and the figures per platform. A name opens the user's profile. Tracearr's public API has no per-user totals, so Hubarr reads the history back to the start of the period, up to the last 5,000 plays (the page says so when the period has more); the result is kept for 10 minutes.
 
 Hubarr uses Tracearr's v2 API when available and falls back to v1 otherwise.
 

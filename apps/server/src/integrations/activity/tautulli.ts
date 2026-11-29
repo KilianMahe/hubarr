@@ -51,6 +51,11 @@ function pickPoster(s: Record<string, unknown>, mediaType: string | null): strin
   return text(s.thumb) ?? text(s.grandparent_thumb);
 }
 
+/** Entier strictement positif, sinon `null` (durée ou date inconnue). */
+function positiveInt(value: unknown): number | null {
+  return isNumeric(value) && int(value) > 0 ? int(value) : null;
+}
+
 export function normalizeTautulliSession(s: Record<string, unknown>): ActivitySession {
   const mediaType = text(s.media_type);
   return {
@@ -83,6 +88,8 @@ export function normalizeTautulliSession(s: Record<string, unknown>): ActivitySe
     location: text(s.location),
     bandwidthKbps: int(s.bandwidth),
     progressPercent: isNumeric(s.progress_percent) ? clampPercent(float(s.progress_percent)) : 0,
+    durationMs: positiveInt(s.duration),
+    viewOffsetMs: isNumeric(s.view_offset) ? int(s.view_offset) : null,
   };
 }
 
@@ -160,7 +167,11 @@ export function normalizeTautulliStats(data: unknown): TautulliStats {
         }));
         break;
       case 'most_concurrent':
-        out.mostConcurrent = list.map((r) => ({ title: text(r.title), count: int(r.count) }));
+        out.mostConcurrent = list.map((r) => ({
+          title: text(r.title),
+          count: int(r.count),
+          started: positiveInt(r.started),
+        }));
         break;
     }
   }

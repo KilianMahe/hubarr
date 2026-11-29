@@ -1,150 +1,70 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Shell de l'application connectée : tiroir, barre du haut, barre
-// basse contextuelle sur mobile, contenu. Applique l'accent du service de la
-// route affichée. Sur mobile (P5b.4, D138) : barre du haut
-// « pilule » dans les vues de service, FAB du service (au centre de la barre
-// basse, ou flottant), barre contextuelle pendant une sélection multiple.
-// Pages de paramètres (`/admin/settings` et administration d'un service) :
-// barre basse des sections ou des groupes, et titre « Service · Page ».
-// Groupe « Accueil » (lot 11) : onglets Tableau de bord, Découverte,
-// Calendrier en haut de page sur grand écran, barre basse sur mobile.
+// Shell de l'application connectée (design/refonte/DESIGN.md §3) : il n'y a
+// plus de barre du haut, chaque page porte son titre (`PageHeader`).
+// Grand écran : barre latérale permanente. Mobile : barre du bas globale
+// (Accueil, Films, Séries, Téléchargements, Plus), bouton d'action principal
+// flottant au-dessus, onglets des pages d'un service sous le titre de la page
+// (ici, à défaut d'en-tête) ; pendant une sélection multiple, une barre
+// contextuelle en haut remplace la barre du bas.
 // Pendant le rafraîchissement des données restaurées du cache persistant, un
 // fin liseré en haut de l'écran signale la mise à jour.
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { pageReadOnly, useServiceAccess } from '../app/access';
 import { useDownloadWatchers } from '../app/download-watch';
+import { libraryOfRoute, rememberInstance } from '../app/mobile-nav';
 import { pageHeader } from '../app/page-header';
 import { useRestoredRefreshing } from '../app/query-persist';
-import { SERVICE_SETTINGS } from '@hubarr/shared';
-import { isHomeRoute, visibleBottomNav } from '../app/home-tabs';
-import { bottomNavActive, type BottomNavItem } from '../app/navigation';
+import { useRouteTabs } from '../app/route-tabs';
 import { serviceOfRoute } from '../app/router/guards';
-import { useSessionStore } from '../app/stores/session';
-import {
-  isAdministered,
-  serviceSettingsBottomNav,
-  serviceSettingsLink,
-} from '../app/service-admin';
 import { chrome, FAB_QUERY, type FabSpec } from '../app/service-chrome';
-import { useHubarrTheme } from '../app/theme/controller';
-import AppTopBar from '../components/AppTopBar.vue';
-import HomeTabs from '../components/HomeTabs.vue';
+import ActionBar from '../components/ActionBar.vue';
+import MobileNav from '../components/MobileNav.vue';
 import NavDrawer from '../components/NavDrawer.vue';
 import QuickAddDialog from '../components/QuickAddDialog.vue';
 import QuickLookSheet from '../components/QuickLookSheet.vue';
-import ServiceBottomNav from '../components/ServiceBottomNav.vue';
+import RouteTabs from '../components/RouteTabs.vue';
+import SelectionTopBar from '../components/SelectionTopBar.vue';
 import ServiceFab from '../components/ServiceFab.vue';
-import { settingsSectionLabelKey } from '../features/settings/sections';
+import { msVisibility } from '../components/symbols';
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const theme = useHubarrTheme();
-const { lgAndUp, smAndDown } = useDisplay();
+const { smAndDown } = useDisplay();
 const refreshing = useRestoredRefreshing();
-const session = useSessionStore();
 
-const drawer = ref(lgAndUp.value);
-watch(lgAndUp, (wide) => (drawer.value = wide));
-// Sur mobile, le tiroir se referme à chaque navigation.
-watch(
-  () => route.fullPath,
-  () => {
-    if (!lgAndUp.value) drawer.value = false;
-  },
-);
+// Barre latérale : toujours ouverte (elle n'existe que sur grand écran).
+const drawer = ref(true);
+useDownloadWatchers();
 
-const routeTitle = computed(() => {
-  const key = [...route.matched].reverse().find((record) => record.meta.titleKey)?.meta.titleKey;
-  return key ? t(key) : '';
-});
-// Administration d'un service ouverte depuis les paramètres (D140).
-const settingsService = computed(() => {
-  const value = route.meta.serviceSettings === true ? route.meta.service : undefined;
-  return typeof value === 'string' && isAdministered(value) ? value : null;
-});
-const slug = computed(() => String(route.params.slug ?? ''));
-// Page ou section des paramètres affichée : complète le titre sur mobile.
-const settingsPageLabel = computed(() => {
-  if (route.name === 'settings') return t(settingsSectionLabelKey(route.hash));
-  if (settingsService.value === null) return null;
-  const page = serviceSettingsLink(settingsService.value, slug.value, route.name);
-  return page ? t(page.labelKey) : null;
-});
-// Vue d'un service à plusieurs pages (barre basse) : page affichée, d'après
-// l'onglet actif sur sa propre page, sinon d'après le titre de la route
-// (fiche, page d'usage de l'onglet « Serveur »…).
-const servicePageLabel = computed(() => {
-  // Pages de l'accueil : leur propre titre (Découverte n'est pas « TMDB · … »).
-  if (service.value === null || route.meta.serviceSettings === true || isHomeRoute(route))
-    return null;
-  const active = bottomNav.value.find((item) => bottomNavActive(item, route));
-  if (active === undefined) return null;
-  return route.name === active.to.name ? t(active.labelKey) : routeTitle.value || null;
-});
-const pageLabel = computed(() => settingsPageLabel.value ?? servicePageLabel.value);
-// Un seul titre par écran (E5) : celui de l'en-tête de la page s'il y en a un,
-// affiché dans la barre sur mobile, laissé à la page sur grand écran. Sur
-// mobile, il nomme aussi la page : « Sonarr · Films », « Sonarr · Tâches »,
-// « Paramètres · Sauvegarde ».
-const title = computed(() => {
-  if (!smAndDown.value) return pageHeader.owner === 0 ? routeTitle.value : '';
-  const base =
-    servicePageLabel.value !== null && service.value !== null
-      ? SERVICE_SETTINGS[service.value].label
-      : pageHeader.owner !== 0
-        ? pageHeader.title
-        : routeTitle.value;
-  return pageLabel.value && pageLabel.value !== base ? `${base} · ${pageLabel.value}` : base;
-});
-// Sous-titre qui répète la page déjà nommée par le titre : omis.
-const subtitle = computed(() =>
-  pageHeader.owner !== 0 && smAndDown.value && pageHeader.subtitle !== pageLabel.value
-    ? pageHeader.subtitle
-    : null,
-);
-const service = computed(
-  () => [...route.matched].reverse().find((record) => record.meta.service)?.meta.service ?? null,
-);
+// Films et Séries de la barre du bas rouvrent la dernière instance consultée.
 watch(
-  service,
-  (next) => {
-    theme.setService(next);
+  () => [libraryOfRoute(route), route.params.slug] as const,
+  ([library, slug]) => {
+    if (library !== null && typeof slug === 'string' && slug !== '')
+      rememberInstance(library, slug);
   },
   { immediate: true },
 );
-onUnmounted(() => {
-  theme.setService(null);
-});
-useDownloadWatchers();
 
-// Lien d'évitement : place le focus sur le contenu (le tiroir et la barre sont sautés).
+// Lien d'évitement : place le focus sur le contenu (les barres sont sautées).
 const main = ref<{ $el: HTMLElement } | null>(null);
 function focusMain(): void {
   main.value?.$el.focus();
 }
-const bottomNav = computed<BottomNavItem[]>(() =>
-  settingsService.value === null
-    ? visibleBottomNav(
-        route.matched.flatMap((record) => record.meta.bottomNav ?? []),
-        { services: session.services, isAdmin: session.isAdmin },
-      )
-    : serviceSettingsBottomNav(settingsService.value, slug.value),
-);
-const homeTabs = computed(() => (isHomeRoute(route) ? bottomNav.value : []));
-
-// Habillage mobile des vues de service (D138).
-const mobileService = computed(
-  () =>
-    smAndDown.value && route.matched.some((r) => Boolean(r.meta.service ?? r.meta.serviceParam)),
+// Onglets d'un service : affichés par le shell seulement si la page n'a pas
+// d'en-tête, et jamais sur une fiche (`:id`), qui a son retour et sa barre d'actions.
+const tabs = useRouteTabs();
+const shellTabs = computed(() =>
+  smAndDown.value && pageHeader.owner === 0 && route.params.id === undefined ? tabs.value : [],
 );
 const selection = computed(() => (smAndDown.value ? chrome.selection.value : null));
 // Droits sur le service de la page : en lecture seule, ni FAB (ajout, actions
-// de la fiche) ni action d'écriture ; une pastille le signale dans la barre.
+// de la fiche) ni action d'écriture ; une pastille le signale au-dessus de la page.
 const routeService = computed(() => serviceOfRoute(route));
 const routeAccess = useServiceAccess(routeService, () =>
   typeof route.params.slug === 'string' ? route.params.slug : null,
@@ -153,6 +73,10 @@ const readOnly = computed(
   () => routeService.value !== null && routeAccess.canRead.value && !routeAccess.canWrite.value,
 );
 watch(readOnly, (value) => (pageReadOnly.value = value), { immediate: true });
+// Barre d'actions d'une fiche (mobile), absente en lecture seule : la barre du bas revient.
+const actionBar = computed(() =>
+  smAndDown.value && !readOnly.value ? chrome.actionBar.value : null,
+);
 // FAB : celui de la page (speed-dial des fiches…), sinon celui de la route,
 // qui mène à la page d'index du service avec `?action=` (`useFabQueryAction`).
 const fab = computed<FabSpec | null>(() => {
@@ -187,24 +111,30 @@ const fab = computed<FabSpec | null>(() => {
   >
     <v-progress-linear indeterminate color="primary" height="2" />
   </div>
-  <NavDrawer v-model="drawer" :permanent="lgAndUp" />
-  <AppTopBar
-    :title="title"
-    :subtitle="subtitle"
-    :read-only="readOnly"
-    :show-nav-toggle="!lgAndUp"
-    :pill="mobileService"
-    :search="mobileService ? chrome.search.value : null"
-    :selection="selection"
-    @toggle-nav="drawer = !drawer"
-  />
+  <NavDrawer v-if="!smAndDown" v-model="drawer" permanent />
+  <SelectionTopBar v-if="selection" :selection="selection" />
   <v-main id="main-content" ref="main" tabindex="-1" class="main-content">
-    <HomeTabs v-if="!smAndDown && homeTabs.length > 0" :items="homeTabs" />
+    <!-- La pastille « Lecture seule » (droit de lecture seul sur le service), au-dessus de la page. -->
+    <div v-if="readOnly" class="read-only-strip">
+      <v-chip
+        :prepend-icon="msVisibility"
+        size="small"
+        variant="tonal"
+        :title="t('users.read_only.hint')"
+        data-test="read-only-chip"
+        >{{ t('users.read_only.label') }}</v-chip
+      >
+    </div>
+    <RouteTabs v-if="shellTabs.length > 0" :items="shellTabs" class="shell-tabs" />
     <router-view />
   </v-main>
   <template v-if="smAndDown && !selection">
-    <ServiceBottomNav v-if="bottomNav.length > 0" :items="bottomNav" :fab="fab" />
-    <ServiceFab v-else-if="fab" :fab="fab" floating />
+    <!-- Fiche : barre d'actions fixe à la place de la barre du bas et du FAB. -->
+    <ActionBar v-if="actionBar" :bar="actionBar" />
+    <template v-else>
+      <MobileNav />
+      <ServiceFab v-if="fab" :fab="fab" floating above-nav />
+    </template>
   </template>
   <QuickLookSheet />
   <QuickAddDialog />
@@ -236,5 +166,14 @@ const fab = computed<FabSpec | null>(() => {
 }
 .main-content:focus {
   outline: none;
+}
+.read-only-strip {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px 0;
+}
+.shell-tabs {
+  margin: 0;
+  padding-top: 8px;
 }
 </style>

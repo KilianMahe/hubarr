@@ -37,6 +37,25 @@ export interface TopBarSearch {
   onInput: (value: string) => void;
 }
 
+/** Action de la barre d'actions fixe d'une fiche sur mobile (DESIGN.md §4 bis, `ActionBar`). */
+export interface ActionBarItem {
+  icon: string;
+  label: string;
+  onClick: () => void;
+  testId?: string;
+  loading?: boolean;
+  /** Bascule (suivi) : état annoncé (`aria-pressed`). */
+  pressed?: boolean;
+  color?: string;
+}
+
+/** Barre d'actions : action principale pleine largeur, carrés de 50 px, menu « Plus ». */
+export interface ActionBarSpec {
+  primary: ActionBarItem;
+  items: ActionBarItem[];
+  more?: ActionBarItem[];
+}
+
 export interface SelectionState {
   count: number;
   clear: () => void;
@@ -51,12 +70,14 @@ interface Slot<T> {
 
 interface ChromeState {
   fab: Slot<FabSpec>;
+  actionBar: Slot<ActionBarSpec>;
   search: Slot<TopBarSearch>;
   selection: Slot<SelectionState>;
 }
 
 export const chrome: ChromeState = reactive<ChromeState>({
   fab: { owner: 0, value: null },
+  actionBar: { owner: 0, value: null },
   search: { owner: 0, value: null },
   selection: { owner: 0, value: null },
 });
@@ -91,6 +112,10 @@ function useChromeSlot<K extends SlotName>(
 
 export const useServiceFab = (source: () => FabSpec | null) => {
   useChromeSlot('fab', source);
+};
+/** Barre d'actions fixe d'une fiche sur mobile : remplace la barre du bas et le FAB. */
+export const useActionBar = (source: () => ActionBarSpec | null) => {
+  useChromeSlot('actionBar', source);
 };
 export const useTopBarSearch = (source: () => TopBarSearch | null) => {
   useChromeSlot('search', source);

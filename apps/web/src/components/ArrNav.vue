@@ -8,19 +8,26 @@
 // de configuration et de système s'ouvrent depuis les paramètres de Hubarr
 // (P5c.4, D140) : sur ces pages, retour aux paramètres et onglets des
 // paramètres du service (groupes, puis pages, P5d.3) remplacent
-// onglets et menu. Sur mobile (P5b.4, D138), onglets et menu cèdent la place
-// à la barre basse et à l'onglet « Serveur » : il ne reste que le sélecteur
-// d'instance et les actions de la page.
-import { SERVICE_SETTINGS, type ArrKind } from '@hubarr/shared';
-import { msCheck, msDns, msKeyboardArrowDown, msPending } from './symbols';
+// onglets et menu. Refonte §4 : fil d'Ariane « Films / ● Instance ▾ », titre =
+// instance, point d'état dans le sous-titre ; sur mobile, titre « Films » ou
+// « Séries », sélecteur segmenté sous le titre, pages en onglets (`PageHeader`)
+// et onglet « Serveur ».
+import { SERVICE_SETTINGS, formatBytes, libraryInfoSchema, type ArrKind } from '@hubarr/shared';
+import { useQuery } from '@tanstack/vue-query';
+import { api } from '../app/api/client';
+import { msKeyboardArrowDown, msPending } from './symbols';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import type { ArrPage } from '../app/navigation';
+import { healthColor } from '../app/drawer';
+import { useServicesHealth } from '../app/health';
 import { useSessionStore } from '../app/stores/session';
 import { adminMenu } from '../features/arr-admin/admin-pages';
-import ServiceHeader from './ds/ServiceHeader.vue';
+import PageHeader from './ds/PageHeader.vue';
+import StatusDot from './ds/StatusDot.vue';
+import InstanceSwitcher from './InstanceSwitcher.vue';
 import ServiceSettingsNav from './ServiceSettingsNav.vue';
 
 const props = defineProps<{
@@ -29,7 +36,7 @@ const props = defineProps<{
   /** Complément du sous-titre (total de la bibliothèque…), après l'instance. */
   subtitle?: string | null | undefined;
 }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const session = useSessionStore();
 const { smAndDown } = useDisplay();
@@ -38,9 +45,48 @@ const instances = computed(() =>
   props.kind ? session.services.instances[props.kind].filter((row) => row.enabled) : [],
 );
 const instance = computed(() => instances.value.find((row) => row.slug === slug.value) ?? null);
-const headerSubtitle = computed(
-  () => [instance.value?.name, props.subtitle].filter((part) => part).join(' · ') || null,
+// Titre : l'instance sur grand écran, la famille (Films, Séries) sur mobile,
+// où le sélecteur segmenté nomme l'instance.
+const familyLabel = computed(() =>
+  t(props.kind === 'sonarr' ? 'sidebar.nav.series' : 'sidebar.nav.films'),
 );
+const headerTitle = computed(() =>
+  smAndDown.value
+    ? familyLabel.value
+    : (instance.value?.name ?? (props.kind ? SERVICE_SETTINGS[props.kind].label : '')),
+);
+// État de l'instance (point « En ligne » / « Injoignable » du sous-titre).
+const healthQuery = useServicesHealth();
+const health = computed(() =>
+  props.kind && slug.value
+    ? healthColor(healthQuery.data.value, { service: props.kind, instance: slug.value })
+    : null,
+);
+// Version et dossier racine de l'instance (plan des écarts A3), grand écran.
+const info = useQuery({
+  queryKey: computed(() => ['library-info', props.kind, slug.value]),
+  queryFn: ({ signal }) =>
+    api.get(
+      `/api/medias/${encodeURIComponent(slug.value)}/${props.kind === 'sonarr' ? 'sonarr' : 'films'}/info`,
+      libraryInfoSchema,
+      signal,
+    ),
+  enabled: computed(() => props.kind !== undefined && slug.value !== '' && !smAndDown.value),
+  staleTime: 10 * 60_000,
+  retry: false,
+});
+const infoParts = computed(() => {
+  const data = info.data.value;
+  if (!data) return [];
+  const [first, ...others] = data.rootFolders;
+  return [
+    data.version ? `v${data.version}` : null,
+    first ? (others.length > 0 ? `${first.path} +${others.length}` : first.path) : null,
+    first?.freeSpace != null
+      ? t('media.library.free_space', { size: formatBytes(first.freeSpace, locale.value) })
+      : null,
+  ].filter((part): part is string => part !== null);
+});
 // Pages d'administration de l'instance (menu « Plus ») : admins seulement.
 const menu = computed(() =>
   props.kind && session.isAdmin ? adminMenu(props.kind, 'service') : [],
@@ -54,44 +100,38 @@ const activeTab = computed(() =>
 
 <template>
   <div>
-    <ServiceHeader
-      v-if="kind"
-      :service="kind"
-      :title="SERVICE_SETTINGS[kind].label"
-      :subtitle="headerSubtitle"
-    >
-      <!-- Slot conditionnel : sur mobile, l'en-tête n'a pas d'actions et disparaît. -->
-      <template v-if="!smAndDown" #default>
-        <v-menu v-if="instances.length > 1" location="bottom end">
-          <template #activator="{ props: activator }">
-            <v-btn
-              v-bind="activator"
-              :prepend-icon="msDns"
-              :append-icon="msKeyboardArrowDown"
-              variant="tonal"
-              size="small"
-              data-test="arr-instance-menu"
-              >{{ instance?.name ?? slug }}</v-btn
-            >
-          </template>
-          <v-list density="compact" nav>
-            <v-list-item
-              v-for="row in instances"
-              :key="row.slug"
-              :to="{ name: route.name ?? undefined, params: { ...route.params, slug: row.slug } }"
-              :title="row.name"
-              :active="row.slug === slug"
-              color="service-text"
-            >
-              <template v-if="row.slug === slug" #append>
-                <v-icon :icon="msCheck" size="18" />
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <slot />
+    <PageHeader v-if="kind" :service="smAndDown ? undefined : kind" :title="headerTitle">
+      <!-- Fil d'Ariane : famille, puis sélecteur d'instance (grand écran). -->
+      <template #breadcrumb>
+        <span>{{ familyLabel }}</span>
+        <template v-if="instances.length > 1">
+          <span class="text-neutral" aria-hidden="true">/</span>
+          <InstanceSwitcher :service="kind" />
+        </template>
       </template>
-    </ServiceHeader>
+      <template v-if="subtitle || health || infoParts.length > 0" #subtitle>
+        <span v-if="subtitle">{{ subtitle }}</span>
+        <span
+          v-if="infoParts.length > 0 && !smAndDown"
+          class="arr-nav__info mono"
+          :title="info.data.value?.rootFolders.map((folder) => folder.path).join('\n')"
+          data-test="arr-library-info"
+          >{{ infoParts.join(' · ') }}</span
+        >
+        <StatusDot
+          v-if="health && !smAndDown"
+          :color="health === 'success' ? 'success' : 'error'"
+          :label="
+            health === 'success' ? t('topbar.health.status.ok') : t('topbar.health.status.down')
+          "
+          data-test="arr-instance-health"
+        />
+      </template>
+      <template v-if="$slots.default" #default><slot /></template>
+      <template v-if="smAndDown && instances.length > 1" #below>
+        <InstanceSwitcher :service="kind" />
+      </template>
+    </PageHeader>
     <ServiceSettingsNav v-if="settingsPage" />
     <div v-else-if="!smAndDown" class="arr-nav d-flex align-center mb-3">
       <v-tabs
@@ -142,45 +182,13 @@ const activeTab = computed(() =>
         </v-list>
       </v-menu>
     </div>
-    <!-- Mobile : sélecteur d'instance et actions de la page sur une ligne -->
-    <div
-      v-if="smAndDown && (instances.length > 1 || $slots.default)"
-      class="d-flex align-center justify-end ga-1 mb-2"
-      data-test="arr-nav-mobile"
-    >
-      <v-menu v-if="instances.length > 1" location="bottom end">
-        <template #activator="{ props: activator }">
-          <v-btn
-            v-bind="activator"
-            :icon="msDns"
-            variant="text"
-            size="small"
-            :aria-label="instance?.name ?? slug"
-            :title="instance?.name ?? slug"
-            data-test="arr-instance-menu"
-          />
-        </template>
-        <v-list density="compact" nav>
-          <v-list-item
-            v-for="row in instances"
-            :key="row.slug"
-            :to="{ name: route.name ?? undefined, params: { ...route.params, slug: row.slug } }"
-            :title="row.name"
-            :active="row.slug === slug"
-            color="service-text"
-          >
-            <template v-if="row.slug === slug" #append>
-              <v-icon :icon="msCheck" size="18" />
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-menu>
-      <slot />
-    </div>
   </div>
 </template>
 
 <style scoped>
+.arr-nav__info {
+  font-size: 0.75rem;
+}
 .arr-nav {
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }

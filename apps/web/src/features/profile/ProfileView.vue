@@ -16,6 +16,7 @@ import { msDelete, msPhotoCamera } from '../../components/symbols';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import PageHeader from '../../components/ds/PageHeader.vue';
 import { ApiError, api, validationMessages } from '../../app/api/client';
 import { isConfigured } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
@@ -134,6 +135,7 @@ const dateOf = (iso: string | null) =>
 
 <template>
   <v-container class="py-6" style="max-width: 1100px">
+    <PageHeader :title="t('profile.title')" />
     <div v-if="profile.isPending.value" class="d-flex justify-center pa-12">
       <v-progress-circular indeterminate color="service" :aria-label="t('common.status.loading')" />
     </div>

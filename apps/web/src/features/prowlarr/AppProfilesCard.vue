@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Profils de synchronisation (`sync-profiles-body` et `pw-modal-profile` de
 // `prowlarr/apps.html.twig`) : liste, ajout, modification, suppression
-// confirmée (refusée par Prowlarr si un indexeur l'utilise).
+// confirmée (refusée par Prowlarr si un indexeur l'utilise). En lecture seule
+// (`readonly`) sur l'onglet « Applications » des indexeurs (plan des écarts D3).
 import {
   prowlarrAppProfileSchema,
   type ProwlarrAppProfile,
@@ -21,6 +22,7 @@ import { useConfirmAction } from '../arr-admin/admin-api';
 import { PROWLARR_API, prowlarrApi, prowlarrKeys } from './prowlarr-api';
 import EmptyState from '../../components/EmptyState.vue';
 
+const props = defineProps<{ readonly?: boolean }>();
 const { t } = useI18n();
 const queryClient = useQueryClient();
 const confirm = useConfirmAction();
@@ -113,6 +115,7 @@ function askDelete(): void {
       {{ t('prowlarr.apps.profiles_title') }}
       <v-spacer />
       <v-btn
+        v-if="!props.readonly"
         size="small"
         variant="tonal"
         :prepend-icon="msAdd"
@@ -135,7 +138,7 @@ function askDelete(): void {
           <th>{{ t('prowlarr.apps.profile_col_auto') }}</th>
           <th>{{ t('prowlarr.apps.profile_col_interactive') }}</th>
           <th>{{ t('prowlarr.apps.profile_col_seeders') }}</th>
-          <th class="text-end">{{ t('prowlarr.common.actions') }}</th>
+          <th v-if="!props.readonly" class="text-end">{{ t('prowlarr.common.actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -154,7 +157,7 @@ function askDelete(): void {
             }}</v-chip>
           </td>
           <td class="text-muted">{{ profile.minimumSeeders }}</td>
-          <td class="text-end">
+          <td v-if="!props.readonly" class="text-end">
             <v-btn
               :icon="msEdit"
               size="small"

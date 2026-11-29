@@ -16,21 +16,36 @@ L'assistant se ferme dès que ce compte existe : il ne peut plus être rouvert.
 
 Il reste à connecter vos services (Radarr, Sonarr, qBittorrent…) depuis les [paramètres](./parametres.md). Chaque service se teste avant d'être enregistré.
 
+## Menu latéral
+
+Sur ordinateur, le menu latéral est toujours affiché ; il n'y a plus de barre du haut, chaque page porte son titre. De haut en bas :
+
+- le logo, la version et la cloche des notifications, puis **Rechercher…** (`Ctrl+K`) ;
+- **Accueil**, **Découvrir**, **Calendrier** et **Demandes** (avec le nombre de demandes en attente) ;
+- **Bibliothèque** : **Films** et **Séries**, une ligne par instance Radarr ou Sonarr, chacune avec son carré de couleur (un lien direct s'il n'y a qu'une instance) ;
+- **Pipeline** : **Téléchargements** (la page qui rassemble tous les clients, avec le nombre de téléchargements actifs), **Indexeurs** (Prowlarr), **Sous-titres** (Bazarr) et **Activité** (Tautulli, Tracearr, avec le nombre de lectures en cours) ;
+- la carte **Services** : combien de services répondent, un segment par service et le premier incident ; un clic liste chaque service, avec un lien vers **Paramètres → Services** pour les administrateurs ;
+- votre compte, les boutons Paramètres et Déconnexion, les liens **Aide** et **Code source** et le bouton clair/sombre.
+
+Un service ou une instance injoignable porte une pastille rouge à côté de son nom.
+
 ## Accueil
 
-**Accueil**, en haut du menu latéral, regroupe cinq pages reliées par des onglets : **Tableau de bord**, **Découverte**, **Explorer**, **Watchlist** et **Calendrier**. Sur ordinateur, les onglets sont en haut de la page ; sur mobile, ils forment la barre du bas. Chaque page garde son adresse (`/tableau-de-bord`, `/decouverte`, `/decouverte/explorer`, `/decouverte/watchlist`, `/calendrier`). La découverte, l'explorateur et la watchlist s'affichent quand TMDB est configuré, le calendrier quand Radarr ou Sonarr l'est ; la découverte (avec l'explorateur et la watchlist) et le calendrier peuvent être masqués dans **Paramètres → Affichage**. La page d'accueil choisie dans les paramètres (`/`, ouverte aussi par le logo) ne change pas.
+**Accueil** regroupe cinq pages : **Tableau de bord**, **Découverte**, **Explorer**, **Watchlist** et **Calendrier**. Sur ordinateur, le menu latéral mène au tableau de bord, à la découverte et au calendrier, et la découverte, l'explorateur et la watchlist sont reliés par des onglets ; sur mobile, les cinq pages forment la barre du bas. Chaque page garde son adresse (`/tableau-de-bord`, `/decouverte`, `/decouverte/explorer`, `/decouverte/watchlist`, `/calendrier`). La découverte, l'explorateur et la watchlist s'affichent quand TMDB est configuré, le calendrier quand Radarr ou Sonarr l'est ; la découverte (avec l'explorateur et la watchlist) et le calendrier peuvent être masqués dans **Paramètres → Affichage**. La page d'accueil choisie dans les paramètres (`/`, ouverte aussi par le logo) ne change pas.
 
 ## Sur mobile
 
 L'interface s'adapte aux écrans étroits :
 
-- **Barre du bas** : sur les pages de l'accueil, les onglets Tableau de bord, Découverte, Explorer, Watchlist et Calendrier ; dans chaque service à plusieurs pages (Radarr, Sonarr, Prowlarr, Bazarr, Seerr, SABnzbd, NZBGet), ses pages principales, avec au centre le bouton de l'action principale (ajouter un film, une série, un indexeur, un NZB). Les clients torrent ont un bouton flottant d'ajout.
-- **Paramètres** : sur la page **Paramètres**, la barre du bas porte ses cinq sections. Sur les pages de paramètres d'un service, elle porte les groupes (profils, intégrations, général, système…) : un appui sur un groupe liste ses pages. La barre du haut nomme le service et la page, par exemple « Sonarr · Tâches » ou « Paramètres · Sauvegarde ».
+- **Barre du bas**, sur tous les écrans : **Accueil**, **Films** et **Séries** (la dernière instance consultée), **Calendrier** et **Plus**. Une entrée dont le service n'est pas configuré est masquée.
+- Page **Plus** : votre compte (profil, notifications, déconnexion), la recherche globale, la carte **Services**, puis **Explorer** (Découvrir, Demandes), **Pipeline** (Téléchargements, Indexeurs, Sous-titres, Activité) et **Application** (Réglages, Aide, Code source, clair/sombre). Une page ouverte depuis Plus a un bouton retour à côté de son titre.
+- **Titre et onglets de la page** : il n'y a plus de barre du haut ; chaque page affiche son titre, et un service à plusieurs pages (Radarr, Sonarr, Prowlarr, Bazarr, Seerr, Tracearr, SABnzbd, NZBGet) les présente en onglets sous le titre, qui défilent latéralement. L'action principale (ajouter un film, une série, un indexeur, un NZB) est un bouton flottant au-dessus de la barre du bas.
+- **Paramètres** : sur la page **Paramètres**, les onglets portent ses groupes et la section affichée est nommée sous le titre. Sur les pages de paramètres d'un service, les onglets portent les groupes (profils, intégrations, général, système…) : un appui sur un groupe liste ses pages.
 - **Onglet Serveur** (Radarr, Sonarr) : version du service, compteurs de la bibliothèque, autres pages de l'instance et commandes. La configuration des services s'ouvre depuis **Paramètres → Services**.
-- **Barre du haut** : le menu, le service et la page (par exemple « Radarr · Films »), puis la loupe : recherche globale, ou dans une bibliothèque sa propre recherche, qui s'ouvre dans la barre (la croix l'efface).
-- **Appui long** sur un film, une série ou un torrent : il est sélectionné ; la barre du haut affiche le nombre d'éléments sélectionnés, « tout sélectionner » et la sortie de la sélection, les actions restent en bas. Un appui court ajoute ou retire ensuite un élément.
+- **Recherche** : dans une bibliothèque, son champ de recherche est sous le titre ; la recherche globale est sur le tableau de bord (loupe) et sur la page **Plus**.
+- **Appui long** sur un film, une série ou un torrent : il est sélectionné ; une barre en haut affiche le nombre d'éléments sélectionnés, « tout sélectionner » et la sortie de la sélection, les actions restent en bas. Un appui court ajoute ou retire ensuite un élément.
 - **Tirer vers le bas** en haut d'une bibliothèque ou d'une liste de téléchargements l'actualise.
-- **Fiche d'un film ou d'une série** : les recherches et l'actualisation restent dans la page, sous le bouton de suivi ; le bouton central de la barre du bas modifie le film, et sur une série le bouton éclair regroupe le renommage, les fichiers et la modification.
+- **Fiche d'un film ou d'une série** : les recherches et l'actualisation restent dans la page, sous le bouton de suivi ; le bouton flottant modifie le film, et sur une série le bouton éclair regroupe le renommage, les fichiers et la modification.
 - Les messages de confirmation s'affichent en haut de l'écran.
 
 ## Se connecter

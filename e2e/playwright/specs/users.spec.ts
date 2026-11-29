@@ -67,11 +67,18 @@ test('utilisateurs : compte en lecture seule sur une instance', async ({
   await expect(reader.getByTestId('server-version')).toHaveCount(0);
   expect((await reader.request.get('/api/medias/films/radarr/systeme')).status()).toBe(403);
 
-  if (isMobile) await reader.getByTestId('nav-toggle').click();
-  const drawer = reader.getByTestId('nav-drawer');
-  await expect(drawer).toContainText('Radarr');
-  await expect(drawer).not.toContainText('Prowlarr');
-  await expect(drawer).not.toContainText('Sonarr');
+  // Seule l'instance lisible : « Films » (une instance) ; ni Indexeurs ni Séries.
+  if (isMobile) {
+    await expect(reader.getByTestId('mobile-nav-films')).toBeVisible();
+    await expect(reader.getByTestId('mobile-nav-series')).toHaveCount(0);
+    await reader.getByTestId('mobile-nav-more').click();
+    await expect(reader.locator('[data-drawer-item="prowlarr"]')).toHaveCount(0);
+  } else {
+    const drawer = reader.getByTestId('nav-drawer');
+    await expect(drawer.locator('[data-drawer-item="radarr"]')).toHaveText('Films');
+    await expect(drawer.locator('[data-drawer-item="prowlarr"]')).toHaveCount(0);
+    await expect(drawer.locator('[data-drawer-item="sonarr"]')).toHaveCount(0);
+  }
 
   // Ni service fermé ni paramètres : retour à l'accueil.
   await reader.goto('/prowlarr');

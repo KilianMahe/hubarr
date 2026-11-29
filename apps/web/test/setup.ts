@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Compléments d'environnement pour happy-dom : les menus de Vuetify lisent
-// `visualViewport`, absent de happy-dom.
+// `visualViewport`, absent de happy-dom. Toute application montée est démontée
+// après son test : ses requêtes et minuteries ne peuvent plus rendre une fois
+// l'environnement fermé (« window is not defined », qui faisait échouer la
+// suite en CI).
+
+import { enableAutoUnmount } from '@vue/test-utils';
+import { afterEach } from 'vitest';
 
 if (!('visualViewport' in globalThis)) {
   Object.defineProperty(globalThis, 'visualViewport', {
@@ -16,3 +22,5 @@ if (!('visualViewport' in globalThis)) {
     }),
   });
 }
+
+enableAutoUnmount(afterEach);

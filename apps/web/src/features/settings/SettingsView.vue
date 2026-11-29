@@ -10,17 +10,23 @@ import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
-import ServiceHeader from '../../components/ds/ServiceHeader.vue';
+import PageHeader from '../../components/ds/PageHeader.vue';
 import AboutSection from './AboutSection.vue';
 import BackupSection from './BackupSection.vue';
 import DisplaySection from './DisplaySection.vue';
 import LanguagesSection from './LanguagesSection.vue';
 import LogsSection from '../logs/LogsSection.vue';
 import ServicesSection from './ServicesSection.vue';
+import TasksSection from './TasksSection.vue';
 import UsersSection from '../users/UsersSection.vue';
 import { useSessionStore } from '../../app/stores/session';
 import { SETTINGS_KEY, fetchSettings, servicesFromSettings } from './settings-api';
-import { SETTINGS_SECTIONS, sectionFromHash, type SettingsSection } from './sections';
+import {
+  SETTINGS_SECTIONS,
+  sectionFromHash,
+  settingsSectionLabelKey,
+  type SettingsSection,
+} from './sections';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -51,16 +57,20 @@ const section = computed<SettingsSection>({
 
 <template>
   <v-container style="max-width: 1200px">
-    <ServiceHeader :title="t('admin.page.title')" :subtitle="t('admin.page.subtitle')" />
+    <!-- Mobile : la section affichée en sous-titre (les onglets n'en montrent que le groupe). -->
+    <PageHeader
+      :title="t('admin.page.title')"
+      :subtitle="mdAndUp ? t('admin.page.subtitle') : t(settingsSectionLabelKey(route.hash))"
+    />
 
     <div class="settings-layout" :class="{ 'settings-layout--side': mdAndUp }">
-      <!-- Grand écran : navigation verticale (maquette P0, P5b.1 R1) ; mobile : barre
-           basse du shell (`SETTINGS_BOTTOM_NAV`). -->
+      <!-- Grand écran : navigation verticale (maquette P0, P5b.1 R1) ; mobile : onglets
+           des groupes sous le titre (`SETTINGS_BOTTOM_NAV`, `PageHeader`). -->
       <nav v-if="mdAndUp" :aria-label="t('admin.nav.aria_label')" class="settings-nav">
         <v-list
           density="compact"
           nav
-          color="primary"
+          active-class="settings-nav__active"
           :selected="[section]"
           mandatory
           class="bg-transparent"
@@ -85,6 +95,7 @@ const section = computed<SettingsSection>({
           <UsersSection v-else-if="section === 'users'" />
           <DisplaySection v-else-if="section === 'display'" :settings="settings.data.value" />
           <LanguagesSection v-else-if="section === 'languages'" />
+          <TasksSection v-else-if="section === 'tasks'" />
           <BackupSection v-else-if="section === 'backup'" :settings="settings.data.value" />
           <LogsSection v-else-if="section === 'logs'" />
           <AboutSection v-else-if="section === 'about'" :about="settings.data.value.about" />
@@ -103,7 +114,17 @@ const section = computed<SettingsSection>({
 }
 .settings-nav {
   position: sticky;
-  top: 80px;
+  top: 24px;
+}
+.settings-nav :deep(.v-list-item) {
+  color: rgb(var(--v-theme-muted));
+}
+.settings-nav :deep(.settings-nav__active) {
+  background: rgb(var(--v-theme-surface-alt));
+  color: rgb(var(--v-theme-on-surface));
+}
+.settings-nav :deep(.settings-nav__active .v-list-item__overlay) {
+  opacity: 0;
 }
 .settings-content {
   min-width: 0;

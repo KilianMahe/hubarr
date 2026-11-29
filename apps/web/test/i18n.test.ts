@@ -3,7 +3,6 @@
 import {
   DEFAULT_USER_PREFERENCES,
   defaultDisplayValues,
-  resolveTheme,
   type BootstrapResponse,
 } from '@hubarr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +17,6 @@ const bootstrap: BootstrapResponse = {
   csrfToken: 'token',
   locale: 'fr',
   version: '0.0.0',
-  theme: resolveTheme('nord', undefined),
   services: { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} },
   preferences: defaultDisplayValues(),
   userPreferences: DEFAULT_USER_PREFERENCES,

@@ -1,66 +1,32 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Évènements d'historique d'un film (fiche) : libellé, qualité, release ou
-// chemin importé, date ; pastille colorée par type d'évènement.
+// Historique d'un film (fiche) en frise (plan des écarts C2) : point coloré
+// par type d'évènement, date relative, qualité, indexeur et client en mono,
+// release ou chemin importé.
 import type { MovieHistoryItem } from '@hubarr/shared';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useFormat } from '../../app/format';
+import HistoryFrise, { type FriseEntry } from '../../components/ds/HistoryFrise.vue';
 import { historyEventKey, historyTone } from './movie-detail';
 
-defineProps<{ items: MovieHistoryItem[] }>();
+const props = defineProps<{ items: MovieHistoryItem[] }>();
 const { t } = useI18n();
-const format = useFormat();
 
-function label(eventType: string): string {
-  const key = historyEventKey(eventType);
-  return key === null ? eventType : t(key);
-}
-const TONE_COLORS = {
-  info: 'info',
-  success: 'success',
-  error: 'error',
-  warning: 'warning',
-  muted: 'muted',
-} as const;
+const entries = computed<FriseEntry[]>(() =>
+  props.items.map((item) => {
+    const key = historyEventKey(item.eventType);
+    return {
+      key: item.id,
+      title: key === null ? item.eventType : t(key),
+      color: historyTone(item.eventType),
+      date: item.date,
+      details: [item.quality, item.indexer, item.downloadClient],
+      source: item.releaseTitle ?? item.importedPath ?? item.sourceTitle,
+    };
+  }),
+);
 </script>
 
 <template>
-  <v-timeline side="end" density="compact" truncate-line="both" class="movie-history">
-    <v-timeline-item
-      v-for="item in items"
-      :key="item.id"
-      :dot-color="TONE_COLORS[historyTone(item.eventType)]"
-      size="x-small"
-      data-test="movie-history-item"
-    >
-      <div class="d-flex justify-space-between ga-2">
-        <div class="min-width-0">
-          <span class="text-body-medium font-weight-medium">{{ label(item.eventType) }}</span>
-          <v-chip v-if="item.quality" size="x-small" variant="tonal" class="ml-1">{{
-            item.quality
-          }}</v-chip>
-          <div
-            v-if="item.releaseTitle ?? item.importedPath ?? item.sourceTitle"
-            class="text-body-small text-muted text-truncate"
-            :title="item.releaseTitle ?? item.importedPath ?? item.sourceTitle ?? ''"
-          >
-            {{ item.releaseTitle ?? item.importedPath ?? item.sourceTitle }}
-          </div>
-        </div>
-        <span class="text-body-small text-muted text-no-wrap">{{
-          item.date ? format.dateTime(item.date) : '—'
-        }}</span>
-      </div>
-    </v-timeline-item>
-  </v-timeline>
+  <HistoryFrise :entries="entries" test-id="movie-history-item" />
 </template>
-
-<style scoped>
-.movie-history :deep(.v-timeline-item__body) {
-  width: 100%;
-  min-width: 0;
-}
-.min-width-0 {
-  min-width: 0;
-}
-</style>

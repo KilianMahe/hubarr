@@ -14,7 +14,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, withDirectives } from 'vue';
 import type { useRoute } from 'vue-router';
-import { bottomNavActive } from '../src/app/navigation';
+import { bottomNavActive, bottomNavMenuActive } from '../src/app/navigation';
 import { LONG_PRESS_MS, vLongPress } from '../src/app/long-press';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { RADARR_BOTTOM_NAV } from '../src/features/movies/radarr-pages';
@@ -97,24 +97,40 @@ describe('barre basse des paramètres (lot 3)', () => {
   const activeIn = (items: typeof SETTINGS_BOTTOM_NAV, route: Route) =>
     items.filter((item) => bottomNavActive(item, route)).map((item) => item.labelKey);
 
-  it('page Paramètres : une section par onglet, « Services » sans fragment', () => {
+  it('page Paramètres : quatre onglets, sections regroupées, « Services » sans fragment', () => {
     expect(SETTINGS_BOTTOM_NAV.map((item) => item.testId)).toEqual([
       'tab-services',
       'tab-users',
-      'tab-display',
-      'tab-languages',
-      'tab-backup',
-      'tab-logs',
-      'tab-about',
+      'tab-group-interface',
+      'tab-group-system',
+    ]);
+    expect(
+      SETTINGS_BOTTOM_NAV.map((item) => item.menu?.map((entry) => entry.testId) ?? []),
+    ).toEqual([
+      [],
+      [],
+      ['tab-display', 'tab-languages'],
+      ['tab-tasks', 'tab-backup', 'tab-logs', 'tab-about'],
     ]);
     expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings'))).toEqual(['admin.nav.services']);
-    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-backup'))).toEqual([
-      'admin.nav.backup',
+    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-users'))).toEqual([
+      'admin.nav.users',
     ]);
-    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-logs'))).toEqual([
-      'admin.nav.logs',
+    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-languages'))).toEqual([
+      'admin.nav.group_interface',
+    ]);
+    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-tasks'))).toEqual([
+      'admin.nav.group_system',
     ]);
     expect(activeIn(SETTINGS_BOTTOM_NAV, at('dashboard'))).toEqual([]);
+  });
+
+  it('page Paramètres : seule l’entrée de la section ouverte est active dans son menu', () => {
+    const system = SETTINGS_BOTTOM_NAV.find((item) => item.testId === 'tab-group-system');
+    const route = at('settings', '#section-backup');
+    expect(
+      system?.menu?.filter((entry) => bottomNavMenuActive(entry, route)).map((e) => e.testId),
+    ).toEqual(['tab-backup']);
   });
 
   it('paramètres d’un service : un onglet par groupe, actif sur chacune de ses pages', () => {
@@ -276,12 +292,12 @@ async function mountRadarr(
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
 
 describe('bibliothèque de films sur mobile', () => {
-  it('barre basse libellée avec le FAB au centre, recherche dans la pilule', async () => {
+  it('onglets du service sous le titre, barre du bas globale, FAB flottant, recherche de la page', async () => {
     const { router } = await mountRadarr('/medias/radarr/films');
-    const nav = $('[data-test="service-bottom-nav"]');
-    expect(nav).not.toBeNull();
-    const labels = [...(nav?.querySelectorAll('.service-bottom-nav__label') ?? [])].map((label) =>
-      label.textContent.trim(),
+    const tabs = $('[data-test="route-tabs"]');
+    expect(tabs).not.toBeNull();
+    const labels = [...(tabs?.querySelectorAll('.route-tabs__tab') ?? [])].map((tab) =>
+      tab.textContent.trim(),
     );
     expect(labels).toEqual([
       t('media.nav.films'),
@@ -289,33 +305,25 @@ describe('bibliothèque de films sur mobile', () => {
       t('media.queue_page.title'),
       t('server.tab'),
     ]);
-    // FAB entre le 2e et le 3e onglet.
-    const children = [...(nav?.querySelector('.v-bottom-navigation__content')?.children ?? [])];
-    expect(children[2]?.querySelector('[data-test="movies-add"]')).not.toBeNull();
-
-    // Titre « Service · Page » dans la pilule (lot 3), la loupe ouvre la recherche.
-    expect($('[data-test="topbar-title"]')?.textContent.trim()).toBe(
-      `Radarr · ${t('media.nav.films')}`,
-    );
-    expect($('[data-test="topbar-pill"]')).not.toBeNull();
-    expect($('[data-test="movies-search"]')).toBeNull();
-    expect($('[data-test="topbar-search"]')).toBeNull();
-    $('[data-test="topbar-search-open"]')?.click();
-    await settle();
+    expect(
+      tabs?.querySelector(`[data-test="bottom-nav-media.nav.films"]`)?.getAttribute('aria-current'),
+    ).toBe('page');
+    // Barre du bas globale : Films active ; le FAB flotte au-dessus.
+    expect($('[data-test="mobile-nav-films"]')?.classList).toContain('v-btn--active');
+    expect($('.service-fab--above-nav [data-test="movies-add"]')).not.toBeNull();
+    // Titre de la page dans l'en-tête, plus de barre du haut.
+    expect($('[data-test="page-title"]')?.textContent.trim()).toBe(t('sidebar.nav.films'));
     expect($('[data-test="topbar-title"]')).toBeNull();
-    const input = $('[data-test="topbar-search"]') as HTMLInputElement;
+
+    // Recherche de la page sous le titre.
+    expect($('[data-test="movies-search"]')).toBeNull();
+    const input = $('[data-test="page-search"] input') as HTMLInputElement;
     expect(input.placeholder).toBe(t('media.films.filters.search_placeholder'));
     input.value = 'matrix';
     input.dispatchEvent(new Event('input'));
     await new Promise((resolve) => setTimeout(resolve, 350));
     await settle();
     expect(router.currentRoute.value.query.q).toBe('matrix');
-    // La croix vide la recherche et rend le titre.
-    $('[data-test="topbar-search-close"]')?.click();
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    await settle();
-    expect(router.currentRoute.value.query.q).toBeUndefined();
-    expect($('[data-test="topbar-title"]')).not.toBeNull();
   });
 
   it('le FAB ouvre l’ajout, depuis la bibliothèque comme depuis une autre page', async () => {
@@ -347,7 +355,7 @@ describe('bibliothèque de films sur mobile', () => {
     expect($('[data-test="selection-bar-count"]')?.textContent).toBe(
       t('common.ds.selected', { count: 1 }),
     );
-    expect($('[data-test="service-bottom-nav"]')).toBeNull();
+    expect($('[data-test="mobile-nav"]')).toBeNull();
     expect($('[data-test="bulk-count"]')).toBeNull();
     expect($('[data-test="bulk-edit"]')).not.toBeNull();
     $('[data-test="selection-bar-all"]')?.click();
@@ -358,12 +366,52 @@ describe('bibliothèque de films sur mobile', () => {
     $('[data-test="selection-bar-clear"]')?.click();
     await settle();
     expect($('[data-test="selection-bar"]')).toBeNull();
-    expect($('[data-test="service-bottom-nav"]')).not.toBeNull();
+    expect($('[data-test="mobile-nav"]')).not.toBeNull();
+  });
+});
+
+describe('sélecteur d’instance sur mobile', () => {
+  it('contrôle segmenté sous le titre : change d’instance sur la même page', async () => {
+    fakeFetch({
+      'GET /api/medias/radarr/films': () => ({ body: LIBRARY }),
+      'GET /api/medias/radarr-4k/films': () => ({ body: LIBRARY }),
+      'GET /api/medias/radarr/films/warnings': () => ({ body: { warnings: [], indexerCount: 1 } }),
+      'GET /api/medias/radarr-4k/films/warnings': () => ({
+        body: { warnings: [], indexerCount: 1 },
+      }),
+    });
+    const { router, wrapper } = await mountApp(
+      '/medias/radarr/films',
+      bootstrapOf({
+        user: ADMIN,
+        services: {
+          ...RADARR_SERVICES,
+          instances: {
+            radarr: [
+              { slug: 'radarr', name: 'Radarr', enabled: true, isDefault: true },
+              { slug: 'radarr-4k', name: 'Radarr 4K', enabled: true, isDefault: false },
+            ],
+            sonarr: [],
+          },
+        },
+      }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    const switcher = $('[data-test="instance-switcher"]');
+    expect(switcher?.getAttribute('role')).toBe('group');
+    const buttons = [...(switcher?.querySelectorAll('button') ?? [])];
+    expect(buttons.map((button) => button.textContent.trim())).toEqual(['Radarr', 'Radarr 4K']);
+    expect(buttons[0]?.getAttribute('aria-pressed')).toBe('true');
+    buttons[1]?.click();
+    await settle();
+    expect(router.currentRoute.value.params.slug).toBe('radarr-4k');
+    expect(router.currentRoute.value.name).toBe('radarr');
   });
 });
 
 describe('onglet « Serveur »', () => {
-  it('version, pages d’usage et commandes, sans administration (D140) ; compteurs dans la pilule', async () => {
+  it('version, pages d’usage et commandes, sans administration (D140) ; compteurs dans la page', async () => {
     const { fetch } = await mountRadarr('/medias/radarr/radarr/serveur', {
       'GET /api/medias/radarr/radarr/systeme': () => ({
         body: {
@@ -396,8 +444,8 @@ describe('onglet « Serveur »', () => {
     // Compteurs dans la page, sous la version (lot 3).
     expect($('[data-test="server-stats"]')?.textContent).toContain('12.5');
     // Onglet actif : « Serveur ».
-    expect($('[data-test="bottom-nav-server.tab"]')?.classList).toContain('v-btn--active');
-    expect($('[data-test="topbar-title"]')?.textContent.trim()).toBe(`Radarr · ${t('server.tab')}`);
+    expect($('[data-test="bottom-nav-server.tab"]')?.getAttribute('aria-current')).toBe('page');
+    expect($('[data-test="page-title"]')?.textContent.trim()).toBe(t('sidebar.nav.films'));
 
     $('[data-test="server-item-refresh-all"]')?.click();
     await settle();
@@ -437,7 +485,7 @@ describe('onglet « Serveur »', () => {
   });
 });
 
-describe('calendrier sur mobile (V12)', () => {
+describe('calendrier sur mobile', () => {
   const calendar = {
     events: [
       {
@@ -475,26 +523,31 @@ describe('calendrier sur mobile (V12)', () => {
     sonarrConfigured: false,
   };
 
-  it('mois en pastilles, le jour touché listé sous la grille ; semaine en liste', async () => {
-    await mountRadarr('/calendrier?view=month&date=2026-11-02', {
+  it('grille à points, le jour touché listé dessous, filtres en feuille du bas', async () => {
+    await mountRadarr('/calendrier?date=2026-11-02', {
       'GET /api/calendrier': () => ({ body: calendar }),
     });
     const month = $('[data-test="calendar-month"]');
     expect(month?.textContent).not.toContain('Matrix');
-    expect(month?.querySelectorAll('.cal-dot')).toHaveLength(1);
-    expect($('[data-test="calendar-month-day"]')?.textContent).toContain(t('calendar.day.empty'));
-    const cell = [...(month?.querySelectorAll<HTMLElement>('[role="button"]') ?? [])].find(
-      (element) =>
-        element.getAttribute('aria-label')?.includes(t('calendar.event.count', { count: 1 })),
+    expect(month?.querySelectorAll('[data-test="calendar-cell"] .cal-dot')).toHaveLength(1);
+    // Mobile : en-têtes de jours d'une lettre.
+    expect(month?.querySelector('.cal-grid__weekday')?.textContent.trim()).toBe(
+      t('calendar.weekdays.narrow.0'),
     );
+    expect($('[data-test="calendar-day"]')?.textContent).toContain(t('calendar.day.empty'));
+    const cell = $('[data-day="2026-11-25"]');
+    expect(cell?.getAttribute('aria-label')).toContain(t('calendar.day.films', { count: 1 }));
     cell?.click();
     await settle();
     expect(cell?.getAttribute('aria-pressed')).toBe('true');
-    expect($('[data-test="calendar-month-day"]')?.textContent).toContain('Matrix');
-    expect($('[data-test="calendar-day"]')).toBeNull();
-    $('[data-test="view-week"]')?.click();
+    expect($('[data-test="calendar-day"]')?.textContent).toContain('Matrix');
+    // Type et iCal dans la feuille du bas des filtres, pas dans l'en-tête.
+    expect($('[data-test="page-header"] [data-test="segmented-control"]')).toBeNull();
+    $('[data-test="calendar-filters-open"]')?.click();
     await settle();
-    expect($('[data-test="calendar-week"]')?.className).toContain('cal-week--list');
+    expect(
+      $('.v-bottom-sheet [data-test="calendar-filters"] [data-test="segmented-control"]'),
+    ).not.toBeNull();
   });
 });
 

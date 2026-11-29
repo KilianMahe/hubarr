@@ -14,6 +14,43 @@ import {
   type MovieQueueItem,
 } from '@hubarr/shared';
 
+export type ReleaseKind = 'cinema' | 'digital' | 'physical';
+export interface ReleaseInfo {
+  /** Déjà sorti (date passée), sinon sortie annoncée. */
+  released: boolean;
+  /** Date ISO de la sortie retenue. */
+  date: string;
+  kind: ReleaseKind;
+}
+
+/**
+ * Date de sortie d'un film : la sortie au cinéma si elle est passée, sinon la
+ * première sortie numérique ou physique passée ; sans sortie passée, la
+ * prochaine date annoncée (cinéma, numérique ou physique). `null` sans date.
+ */
+export function releaseInfo(
+  movie: Pick<MovieDetail, 'inCinemasAt' | 'digitalAt' | 'physicalAt'>,
+  now: number = Date.now(),
+): ReleaseInfo | null {
+  const dates = (
+    [
+      ['cinema', movie.inCinemasAt],
+      ['digital', movie.digitalAt],
+      ['physical', movie.physicalAt],
+    ] as const
+  )
+    .map(([kind, date]) => ({ kind, date, at: date === null ? Number.NaN : Date.parse(date) }))
+    .filter((entry): entry is { kind: ReleaseKind; date: string; at: number } =>
+      Number.isFinite(entry.at),
+    );
+  const past = dates.filter((entry) => entry.at <= now);
+  const cinema = past.find((entry) => entry.kind === 'cinema');
+  const released = cinema ?? past.sort((a, b) => a.at - b.at)[0];
+  if (released !== undefined) return { released: true, date: released.date, kind: released.kind };
+  const next = dates.sort((a, b) => a.at - b.at)[0];
+  return next === undefined ? null : { released: false, date: next.date, kind: next.kind };
+}
+
 /** Votes abrégés comme l'original (`1.2M`, `3.4k`). */
 export function formatVotes(votes: number): string {
   if (votes >= 1_000_000) return `${(votes / 1_000_000).toFixed(1)}M`;

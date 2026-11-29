@@ -52,7 +52,7 @@ apps/web            Vue SPA
   src/app/            boot, router, API client, stores, theme, i18n
   src/components/     shared components and design system
   src/features/<x>/   one folder per screen or domain
-packages/shared     single source of contracts: zod schemas, types, i18n, themes
+packages/shared     single source of contracts: zod schemas, types, i18n, theme
 docs                VitePress documentation (EN at the root, FR under /fr/)
 e2e                 fake services (mocks) and Playwright tests
 docker              multi-stage Dockerfile and build scripts
@@ -110,7 +110,7 @@ SQLite in WAL mode in `HUBARR_DATA_DIR` (`/data/hubarr.db`). Main tables:
 | `user`             | Accounts: e-mail, argon2id hash, role, name, avatar, display preferences                              |
 | `user_permission`  | Access of a non-administrator account: service, Radarr/Sonarr instance, level (`read`, `write`)       |
 | `session`          | Sessions: SHA-256 hash of the token, data, sliding expiry                                             |
-| `setting`          | Key-value settings as validated JSON (preferences, theme, dashboard, setup state)                     |
+| `setting`          | Key-value settings as validated JSON (preferences, dashboard, setup state)                            |
 | `service_instance` | One row per service or instance: type, slug, name, URL, credentials, options, default, enabled, order |
 | `watchlist_item`   | TMDB watchlist and its notes                                                                          |
 
@@ -118,10 +118,10 @@ SQL migrations (Drizzle) run **at startup**, after a `hubarr.db.bak` copy. The s
 
 ## Front end
 
-- **Boot**: `GET /api/bootstrap` returns the user, the CSRF token, the language, the theme and the setup state; language and theme are applied before the first render (no color flash).
+- **Boot**: `GET /api/bootstrap` returns the user, the CSRF token, the language and the setup state. The theme is fixed (`packages/shared/src/theme/palette.ts`, a dark and a light variant): `public/theme-init.js` sets the variant saved by the browser and `GET /api/theme.css` the matching background before the first render (no color flash).
 - **Data**: TanStack Query for every read (cache, refetches, invalidation after mutations); the API client adds the CSRF token, replays once a request refused for an expired token and maps errors.
 - **Navigation**: page addresses are those shown in the browser bar; router guards handle setup, login, role and unavailable services.
-- **Interface**: Vuetify 4, mobile first. Navigation drawer, top bar, bottom bar and per-service action button on mobile; a route declares its bottom bar tabs (`meta.bottomNav`, filtered by an optional `visible` condition), which also give the **Home** group its tabs at the top on a computer (`app/home-tabs.ts`); dark theme by default, 17 palettes, per-service accent. Icons are **Material Symbols** (Rounded style, Apache-2.0): only the paths in use are kept in `apps/web/src/components/symbols.ts`, drawn by a Vuetify icon set (`app/plugins/material-symbols.ts`) that also covers Vuetify's own icons. To add an icon, copy the path of `rounded/<name>.svg` (or `<name>-fill.svg`) from `@material-symbols/svg-400` into that file.
+- **Interface**: Vuetify 4, mobile first. Permanent side menu on a computer, without a top bar (entries built by `app/drawer.ts`: Home, Discover, Calendar, Requests, then Library and Pipeline groups; each page carries its title with `PageHeader`); on mobile, a global bottom bar (`app/mobile-nav.ts`: Home, Films and Series on the last instance opened, Calendar, More; Downloads is on the More page), a **More** page and a floating action button; a route declares its page tabs (`meta.bottomNav`, filtered by an optional `visible` condition, `app/route-tabs.ts`), shown under the title on mobile; instance colour markers default to the service colour, then `INSTANCE_COLORS`; single theme (dark by default, light variant chosen per browser) with one accent colour; service colours (`SERVICE_COLORS`) are only markers next to a name. Inter and JetBrains Mono fonts are bundled (`@fontsource`); component defaults (radii, control heights) are in `app/plugins/vuetify.ts` and `components/ds/design-system.css`. Base components live in `components/ds` (`PageHeader`, `StatTile`, `SegmentedControl` for single-choice button groups with `aria-pressed`, `ServiceDot` for colour markers, `StatusDot` for a coloured dot followed by its label): screens use them instead of local variants. Icons are **Material Symbols** (Rounded style, Apache-2.0): only the paths in use are kept in `apps/web/src/components/symbols.ts`, drawn by a Vuetify icon set (`app/plugins/material-symbols.ts`) that also covers Vuetify's own icons. To add an icon, copy the path of `rounded/<name>.svg` (or `<name>-fill.svg`) from `@material-symbols/svg-400` into that file.
 - **Translations**: FR/EN JSON catalogs in ICU format in `packages/shared/src/i18n`, loaded per language. An ESLint rule forbids hard-coded text in components.
 - **Persistent cache**: an allowlist of TanStack Query queries (dashboard, Discover, calendar, Radarr/Sonarr libraries and pages) is saved to IndexedDB (`app/query-persist.ts`, `@tanstack/query-persist-client-core`) and restored before mounting, then revalidated; a thin bar at the top shows the refresh. The cache key combines `HUBARR_VERSION` and the user id, with a 24-hour maximum age; it is cleared from memory and storage as soon as the session ends or changes user. Logs, settings, profile and real-time feeds are never persisted; images are not stored (only their URLs: public TMDB ones, or Hubarr's image proxy), and no address of the user's services is kept.
 - **PWA**: manifest, icons and a service worker (`public/sw.js`) that only caches the application shell, never data.

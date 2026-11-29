@@ -16,21 +16,36 @@ The wizard closes as soon as this account exists: it cannot be reopened.
 
 All that is left is to connect your services (Radarr, Sonarr, qBittorrent…) from the [settings](./settings.md). Each service is tested before it is saved.
 
+## Side menu
+
+On a computer, the side menu is always visible; there is no top bar, each page carries its own title. From top to bottom:
+
+- the logo, the version and the notification bell, then **Search…** (`Ctrl+K`);
+- **Home**, **Discover**, **Calendar** and **Requests** (with the number of pending requests);
+- **Library**: **Films** and **Series**, one line per Radarr or Sonarr instance, each with its colour square (a direct link when there is a single instance);
+- **Pipeline**: **Downloads** (the page gathering every client, with the number of active downloads), **Indexers** (Prowlarr), **Subtitles** (Bazarr) and **Activity** (Tautulli, Tracearr, with the number of streams playing);
+- the **Services** card: how many services respond, one segment per service and the first incident; a click lists every service, with a link to **Settings → Services** for administrators;
+- your account, the settings and logout buttons, the **Help** and **Source code** links and the light/dark button.
+
+An unreachable service or instance gets a red dot next to its name.
+
 ## Home
 
-**Home**, at the top of the side menu, gathers five pages linked by tabs: **Dashboard**, **Discover**, **Explorer**, **Watchlist** and **Calendar**. On a computer the tabs sit at the top of the page; on mobile they form the bottom bar. Each page keeps its address (`/tableau-de-bord`, `/decouverte`, `/decouverte/explorer`, `/decouverte/watchlist`, `/calendrier`). Discover, Explorer and Watchlist are shown when TMDB is configured, the calendar when Radarr or Sonarr is; Discover (with Explorer and Watchlist) and the calendar can be hidden in **Settings → Display**. The home page chosen in the settings (`/`, also opened by the logo) is unchanged.
+**Home** gathers five pages: **Dashboard**, **Discover**, **Explorer**, **Watchlist** and **Calendar**. On a computer, the side menu leads to the dashboard, Discover and the calendar, and Discover, Explorer and Watchlist are linked by tabs; on mobile the five pages form the bottom bar. Each page keeps its address (`/tableau-de-bord`, `/decouverte`, `/decouverte/explorer`, `/decouverte/watchlist`, `/calendrier`). Discover, Explorer and Watchlist are shown when TMDB is configured, the calendar when Radarr or Sonarr is; Discover (with Explorer and Watchlist) and the calendar can be hidden in **Settings → Display**. The home page chosen in the settings (`/`, also opened by the logo) is unchanged.
 
 ## On mobile
 
 The interface adapts to narrow screens:
 
-- **Bottom bar**: on the Home pages, the Dashboard, Discover, Explorer, Watchlist and Calendar tabs; in each service with several pages (Radarr, Sonarr, Prowlarr, Bazarr, Seerr, SABnzbd, NZBGet), its main pages, with the main action button in the middle (add a movie, a series, an indexer, an NZB). Torrent clients have a floating add button.
-- **Settings**: on the **Settings** page, the bottom bar holds its five sections. On a service's settings pages, it holds the groups (profiles, integrations, general, system…): a tap on a group lists its pages. The top bar names the service and the page, for example "Sonarr · Tasks" or "Settings · Backup".
+- **Bottom bar**, on every screen: **Home**, **Films** and **Series** (the last instance you opened), **Calendar** and **More**. An entry whose service is not configured is hidden.
+- **More** page: your account (profile, notifications, logout), global search, the **Services** card, then **Explore** (Discover, Requests), **Pipeline** (Downloads, Indexers, Subtitles, Activity) and **App** (Settings, Help, Source code, light/dark). A page opened from there has a back button next to its title.
+- **Page title and tabs**: there is no top bar; each page shows its title, and a service with several pages (Radarr, Sonarr, Prowlarr, Bazarr, Seerr, Tracearr, SABnzbd, NZBGet) shows them as tabs under the title, scrolling sideways. The main action (add a movie, a series, an indexer, an NZB) is a floating button above the bottom bar.
+- **Settings**: on the **Settings** page, the tabs hold its groups and the section shown is named under the title. On a service's settings pages, the tabs hold the groups (profiles, integrations, general, system…): a tap on a group lists its pages.
 - **Server tab** (Radarr, Sonarr): service version, library counters, other instance pages and commands. Service configuration opens from **Settings → Services**.
-- **Top bar**: the menu, the service and the page (for example "Radarr · Films"), then the magnifier: global search, or in a library its own search, which opens in the bar (the cross clears it).
-- **Long press** on a movie, a series or a torrent: it is selected; the top bar shows how many items are selected, "select all" and a way out of the selection, while the actions stay at the bottom. A short tap then adds or removes an item.
+- **Search**: in a library, its own search field sits under the title; global search is on the dashboard (magnifier) and on the **More** page.
+- **Long press** on a movie, a series or a torrent: it is selected; a bar at the top shows how many items are selected, "select all" and a way out of the selection, while the actions stay at the bottom. A short tap then adds or removes an item.
 - **Pull down** at the top of a library or download list to refresh it.
-- **Movie or series page**: the searches and refresh stay on the page, under the monitoring button; the middle button of the bottom bar edits the movie, and on a series the lightning button gathers renaming, files and editing.
+- **Movie or series page**: the searches and refresh stay on the page, under the monitoring button; the floating button edits the movie, and on a series the lightning button gathers renaming, files and editing.
 - Confirmation messages appear at the top of the screen.
 
 ## Signing in

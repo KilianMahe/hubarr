@@ -2,9 +2,8 @@
 <script setup lang="ts">
 // Section « Affichage » (`admin/settings.html.twig`, `section-display`) :
 // préférences, visibilité dans le menu latéral, disposition du tableau de bord
-// et réinitialisation. Le thème et l'accent s'appliquent dès l'enregistrement.
+// et réinitialisation.
 import {
-  ACCENT_COLORS,
   DISPLAY_OPTIONS,
   DISPLAY_OPTION_KEYS,
   INTERNAL_FEATURES,
@@ -13,20 +12,13 @@ import {
   dashboardSectionLabelKey,
   defaultDisplayValues,
   displayOptionLabelKey,
-  themeLabelKey,
   type DashboardSection,
   settingsResponseSchema,
   type DisplayOptionKey,
   type DisplayOptionSpec,
   type SettingsResponse,
 } from '@hubarr/shared';
-import {
-  msArrowDownward,
-  msArrowUpward,
-  msCheck,
-  msDragIndicator,
-  msPaletteFill,
-} from '../../components/symbols';
+import { msArrowDownward, msArrowUpward, msDragIndicator } from '../../components/symbols';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -34,7 +26,6 @@ import { api } from '../../app/api/client';
 import { moveItem, useSortable } from '../../app/sortable';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
-import { useHubarrTheme } from '../../app/theme/controller';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import { SETTINGS_KEY, saveSettings } from './settings-api';
 
@@ -42,7 +33,6 @@ const props = defineProps<{ settings: SettingsResponse }>();
 const { t } = useI18n();
 const notify = useNotifyStore();
 const session = useSessionStore();
-const theme = useHubarrTheme();
 const queryClient = useQueryClient();
 
 const shownKeys = DISPLAY_OPTION_KEYS.filter((key) => !('hidden' in DISPLAY_OPTIONS[key]));
@@ -69,10 +59,7 @@ function itemsOf(key: DisplayOptionKey): { value: string; title: string }[] {
   if (!('options' in spec)) return [];
   return (spec.options as readonly string[]).map((value) => ({
     value,
-    title:
-      spec.type === 'theme'
-        ? t(themeLabelKey(value as never))
-        : t(displayOptionLabelKey(key, value)),
+    title: t(displayOptionLabelKey(key, value)),
   }));
 }
 
@@ -98,10 +85,9 @@ function move(index: number, delta: number): void {
 const layoutList = ref<HTMLElement | null>(null);
 const sortable = useSortable(layout, layoutList);
 
-/** Réglages enregistrés : cache de la page, thème, préférences du shell. */
+/** Réglages enregistrés : cache de la page, préférences du shell. */
 function received(next: SettingsResponse): void {
   queryClient.setQueryData(SETTINGS_KEY, next);
-  theme.apply(next.theme);
   session.setPreferences({
     ...next.display,
     display_timezone:
@@ -172,47 +158,6 @@ const resetDisplay = useMutation({
                 :hint="t('admin.display.timezone.help')"
                 persistent-hint
               />
-              <div v-else-if="DISPLAY_OPTIONS[key].type === 'color'">
-                <div class="text-body-medium mb-2">{{ t(DISPLAY_OPTIONS[key].labelKey) }}</div>
-                <div
-                  class="d-flex flex-wrap ga-2"
-                  role="radiogroup"
-                  :aria-label="t(DISPLAY_OPTIONS[key].labelKey)"
-                >
-                  <v-btn
-                    v-for="item in itemsOf(key)"
-                    :key="item.value"
-                    :color="
-                      item.value === 'theme_default'
-                        ? undefined
-                        : ACCENT_COLORS[item.value as keyof typeof ACCENT_COLORS]
-                    "
-                    :variant="item.value === 'theme_default' ? 'outlined' : 'flat'"
-                    :icon="
-                      values[key] === item.value
-                        ? msCheck
-                        : item.value === 'theme_default'
-                          ? msPaletteFill
-                          : undefined
-                    "
-                    :aria-label="
-                      item.value === 'theme_default'
-                        ? t('admin.display.theme_color.auto')
-                        : item.value
-                    "
-                    :aria-checked="values[key] === item.value"
-                    :title="
-                      item.value === 'theme_default'
-                        ? t('admin.display.theme_color.auto')
-                        : item.value
-                    "
-                    role="radio"
-                    size="small"
-                    :data-color="item.value"
-                    @click="values[key] = item.value"
-                  />
-                </div>
-              </div>
               <v-select
                 v-else
                 v-model="values[key]"

@@ -9,7 +9,7 @@
 // sous-titres (P3c.4). Mobile (P5b.4) : recherche dans la barre du haut, ajout
 // par le FAB du service, appui long pour sélectionner, tirer pour rafraîchir.
 import { useDismissedAlerts } from '../../app/dismissed-alerts';
-import { formatGb, gbParts } from '../../app/format';
+import { formatGb } from '../../app/format';
 import {
   DEFAULT_MOVIE_LIBRARY_QUERY,
   MOVIE_LIBRARY_STATUSES,
@@ -50,10 +50,9 @@ import EmptyState from '../../components/EmptyState.vue';
 import LibraryPagination from '../../components/LibraryPagination.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import BulkActionBar from '../../components/ds/BulkActionBar.vue';
+import ActiveFilters from '../../components/ds/ActiveFilters.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
-import MetaLine from '../../components/ds/MetaLine.vue';
 import PullToRefresh from '../../components/ds/PullToRefresh.vue';
-import StatTile from '../../components/ds/StatTile.vue';
 import AddMediaDialog from '../add-media/AddMediaDialog.vue';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
 import BulkRenameDialog from '../../components/BulkRenameDialog.vue';
@@ -202,11 +201,51 @@ const statusItems = computed(() =>
     title: t(`media.films.filters.status.${value}`),
   })),
 );
+// Compteurs des statuts : ceux que la bibliothèque connaît (total, téléchargés, manquants).
 const statusOptions = computed(() =>
-  statusItems.value.map((item) => ({ value: item.value, label: item.title })),
+  statusItems.value.map((item) => {
+    const stats = library.data.value?.stats;
+    const count =
+      item.value === 'all'
+        ? stats?.total
+        : item.value === 'downloaded'
+          ? stats?.downloaded
+          : item.value === 'missing'
+            ? stats?.waiting
+            : undefined;
+    return { value: item.value, label: item.title, ...(count === undefined ? {} : { count }) };
+  }),
 );
-function setStatus(value: MovieLibraryStatus | null | undefined): void {
+// « Seuil qualité » et « Collections » (plan des écarts C3) : onglets de la
+// bibliothèque qui mènent aux pages de l'instance.
+type StatusTab = MovieLibraryStatus | 'cutoff' | 'collections';
+const LINKED_TABS = { cutoff: 'radarr-cutoff', collections: 'radarr-collections' } as const;
+const statusTabs = computed<{ value: StatusTab; label: string; count?: number }[]>(() => [
+  ...statusOptions.value,
+  { value: 'cutoff', label: t('media.item.cutoff') },
+  { value: 'collections', label: t('media.item.collections') },
+]);
+function setStatus(value: StatusTab | null | undefined): void {
+  if (value === 'cutoff' || value === 'collections') {
+    void router.push({ name: LINKED_TABS[value], params: { slug: slug.value } });
+    return;
+  }
   patch({ status: value ?? 'all' });
+}
+// Filtres actifs en puces supprimables (plan des écarts C3).
+const activeChips = computed(() =>
+  (
+    [
+      ['quality', 'media.films.filters.quality'],
+      ['genre', 'media.films.filters.genre'],
+      ['language', 'media.films.filters.language'],
+    ] as const
+  )
+    .filter(([key]) => query.value[key] !== '')
+    .map(([key, label]) => ({ key, label: `${t(label)} : ${query.value[key]}` })),
+);
+function removeFilter(key: string): void {
+  if (key === 'quality' || key === 'genre' || key === 'language') patch({ [key]: '' });
 }
 
 // Panneau des filtres (mobile) : brouillon appliqué par « Appliquer » ; fermé
@@ -225,6 +264,8 @@ function resetFromSheet(): void {
   resetFilters();
 }
 const filterCount = computed(() => libraryFilterCount(query.value));
+// Panneau des filtres (grand écran) : ouvert d'office quand un filtre est actif.
+const filtersPanel = ref(filterCount.value > 0);
 const activeFilter = computed(() => hasActiveLibraryFilter(query.value));
 
 // ── Vues ────────────────────────────────────────────────────────────────────
@@ -648,7 +689,13 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
 <template>
   <v-container fluid class="movies-view" :class="{ 'movies-view--selecting': selectMode }">
     <ServiceDownBanner service="radarr" :instance="slug" />
-    <RadarrNav :subtitle="data ? t('media.films.header_count', { count: data.stats.total }) : null">
+    <RadarrNav
+      :subtitle="
+        data
+          ? `${t('media.films.header_count', { count: data.stats.total })} · ${formatGb(data.stats.totalGb)}`
+          : null
+      "
+    >
       <v-btn
         v-if="mdAndUp"
         v-write
@@ -698,36 +745,6 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
     </EmptyState>
 
     <template v-if="data !== undefined">
-      <!-- Statistiques de toute la bibliothèque : tuiles sur grand écran, une ligne sur mobile (F1) -->
-      <div v-if="mdAndUp" class="movies-stats mb-3" data-test="movies-stats">
-        <StatTile :value="data.stats.total" :label="t('media.films.stats.total')" />
-        <StatTile
-          :value="data.stats.downloaded"
-          :label="t('media.films.stats.downloaded')"
-          color="success"
-        />
-        <StatTile
-          :value="data.stats.waiting"
-          :label="t('media.films.stats.waiting')"
-          color="warning"
-        />
-        <StatTile
-          :value="gbParts(data.stats.totalGb).value"
-          :unit="gbParts(data.stats.totalGb).unit"
-          :label="t('media.films.stats.total_size')"
-        />
-      </div>
-      <MetaLine v-else class="mb-2" data-test="movies-stats">
-        <span
-          ><strong>{{ data.stats.downloaded }}</strong>
-          {{ t('media.films.stats.downloaded') }}</span
-        >
-        <span
-          ><strong>{{ data.stats.waiting }}</strong> {{ t('media.films.stats.waiting') }}</span
-        >
-        <span>{{ formatGb(data.stats.totalGb) }}</span>
-      </MetaLine>
-
       <QueuePanel :slug="slug" :manual-import-running="manualImports > 0" @imported="onImported" />
 
       <!-- Alertes de santé, fermables une par une (P5d.5, V30) -->
@@ -758,8 +775,21 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
         </div>
       </v-alert>
 
+      <!-- Statuts en onglets avec compteurs (grand écran, refonte §4). -->
+      <FilterChips
+        v-if="mdAndUp"
+        :model-value="query.status"
+        :options="statusTabs"
+        variant="tabs"
+        warn-value="missing"
+        :label="t('media.films.table.status')"
+        test-prefix="status"
+        class="mb-4"
+        data-test="movies-stats"
+        @update:model-value="setStatus"
+      />
       <!-- Barre d'outils -->
-      <div class="movies-toolbar mb-2">
+      <div class="movies-toolbar mb-3">
         <v-filter-field
           v-if="mdAndUp"
           :model-value="search"
@@ -774,11 +804,26 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
           data-test="movies-search"
           @update:model-value="onSearch"
         />
+        <!-- Grand écran : panneau des filtres (qualité, genre, langue) replié. -->
+        <v-btn
+          v-if="mdAndUp"
+          :prepend-icon="msFilterList"
+          variant="outlined"
+          :aria-expanded="filtersPanel"
+          data-test="movies-filters-toggle"
+          @click="filtersPanel = !filtersPanel"
+          >{{ t('media.films.filters.open') }}
+          <span v-if="filterCount > 0" class="movies-toolbar__count mono">{{
+            filterCount
+          }}</span></v-btn
+        >
         <FilterChips
+          v-if="!mdAndUp"
           :model-value="query.status"
-          :options="statusOptions"
+          :options="statusTabs"
           test-prefix="status"
           class="movies-toolbar__status"
+          data-test="movies-stats"
           @update:model-value="setStatus"
         />
         <div class="movies-toolbar__actions">
@@ -833,7 +878,19 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
           />
         </div>
       </div>
-      <MovieFilters v-if="mdAndUp" :query="query" :facets="facets" class="mb-2" @change="patch" />
+      <MovieFilters
+        v-if="mdAndUp && filtersPanel"
+        :query="query"
+        :facets="facets"
+        class="mb-3"
+        @change="patch"
+      />
+      <ActiveFilters
+        :chips="activeChips"
+        class="mb-3"
+        @remove="removeFilter"
+        @clear="patch({ quality: '', genre: '', language: '' })"
+      />
 
       <!-- Actions sur tout le filtre -->
       <div v-if="activeFilter || query.q !== ''" class="d-flex flex-wrap align-center ga-2 mb-2">
@@ -1066,11 +1123,6 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
 </template>
 
 <style scoped>
-.movies-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
 .movies-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1078,8 +1130,16 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
   gap: 8px;
 }
 .movies-toolbar__search {
-  flex: 1 1 220px;
-  max-width: 320px;
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+.movies-toolbar__count {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgb(var(--v-theme-accent-soft));
+  color: rgb(var(--v-theme-on-accent-soft));
+  font-size: 0.6875rem;
 }
 .movies-toolbar__status {
   flex: 1 1 auto;
@@ -1096,8 +1156,10 @@ function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean): void 
     max-width: none;
     flex-basis: 100%;
   }
+  /* Puces de statut sur leur propre ligne, pleine largeur, sous les actions. */
   .movies-toolbar__status {
-    flex: 1 1 0;
+    flex: 1 1 100%;
+    order: 2;
     min-width: 0;
   }
   .movies-toolbar__actions {

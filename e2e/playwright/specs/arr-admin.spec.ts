@@ -5,7 +5,7 @@
 // indexeur ajouté par modèle (test refusé puis enregistrement, secrets jamais
 // affichés), étiquettes, général (mot de passe non renvoyé), nommage
 // (exemples), sauvegarde suivie, parseur et calendrier Sonarr, redirection
-// d'une ancienne page Sonarr.
+// d'une ancienne page Sonarr, profils de release.
 
 import { expect, test } from '@playwright/test';
 import { MOCKS_URL } from './env';
@@ -28,13 +28,13 @@ test('paramètres de Hubarr vers les indexeurs de l’instance, puis retour', as
   await expect(page.getByTestId('arr-admin-title')).toHaveText('Indexeurs');
   await expect(page.getByTestId('provider-row')).toHaveCount(2);
   await expect(page.locator('body')).not.toContainText('cle-secrete-indexeur');
-  // Onglets des groupes et des pages sur desktop ; sur mobile, barre basse des
-  // groupes et page nommée dans la barre du haut (lot 3). Un lien ramène aux paramètres.
+  // Onglets des groupes et des pages sur desktop ; sur mobile, groupes en
+  // onglets sous le titre. Un lien ramène aux paramètres.
   if (isMobile) {
     await expect(page.getByTestId('service-settings-groups')).toHaveCount(0);
-    await expect(page.getByTestId('topbar-title')).toHaveText('Radarr · Indexeurs');
+    await expect(page.getByTestId('route-tabs').getByTestId('admin-group')).not.toHaveCount(0);
   } else {
-    await expect(page.getByTestId('service-bottom-nav')).toHaveCount(0);
+    await expect(page.getByTestId('route-tabs')).toHaveCount(0);
     await expect(page.getByTestId('admin-link-radarr-indexers')).toHaveClass(/v-tab--selected/);
   }
   await page.getByTestId('settings-back').click();
@@ -138,4 +138,23 @@ test('parseur et calendrier Sonarr, ancienne page redirigée', async ({ page }) 
 
   await page.goto(`${SONARR}/historique`);
   await expect(page).toHaveURL(/\/medias\/series\/series\/historique/);
+});
+
+test('profils de release : ouverts depuis les paramètres, profil ajouté', async ({ page }) => {
+  await openServiceAdmin(page, 'sonarr', 'instance-settings-series', 'sonarr-release-profiles');
+  await expect(page).toHaveURL(/\/medias\/series\/sonarr\/profils-release$/);
+  await expect(page.getByTestId('arr-admin-title')).toHaveText('Profils de release');
+  const rows = page.getByTestId('release-row');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('VOSTFR');
+  await page.getByTestId('release-add').click();
+  const dialog = page.getByTestId('arr-admin-dialog');
+  await dialog.getByTestId('release-name').locator('input').fill('Sans CAM');
+  const ignored = dialog.getByTestId('release-ignored').locator('input');
+  await ignored.fill('CAM');
+  await ignored.press('Enter');
+  await dialog.getByTestId('arr-admin-dialog-save').click();
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'Sans CAM' })).toContainText('CAM');
 });

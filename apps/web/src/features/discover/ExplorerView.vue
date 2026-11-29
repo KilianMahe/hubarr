@@ -2,14 +2,16 @@
 <script setup lang="ts">
 // Explorateur (`decouverte/explorer.html.twig`, route n° 559 et n° 553, 560 à
 // 563) : type, genres (plusieurs), décennie ou année précise (l'une efface
-// l'autre), tri, puis « Rechercher » et
-// « Charger plus » ; recherche d'une collection ou d'un acteur, dont les
+// l'autre), tri, « Masquer ce que j'ai » (filtre immédiat des titres déjà en
+// bibliothèque), puis « Rechercher » et « Charger plus » ; recherche d'une collection ou d'un acteur, dont les
 // titres s'ouvrent dans une feuille. Fiche par `?detail=…`.
 import { ANIME_GENRE_ID, type PersonHit, type TmdbCard, type TmdbMediaType } from '@hubarr/shared';
 import { msExplore } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import DiscoverHeader from './DiscoverHeader.vue';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import CollectionSheet from './CollectionSheet.vue';
@@ -85,6 +87,10 @@ const genreChips = computed(() =>
 );
 
 const results = ref<TmdbCard[]>([]);
+const hideOwned = ref(false);
+const visible = computed(() =>
+  hideOwned.value ? results.value.filter((card) => !card.inLibrary) : results.value,
+);
 const page = ref(0);
 const totalPages = ref(0);
 const totalResults = ref(0);
@@ -163,43 +169,42 @@ const actorId = computed({
 
 <template>
   <v-container fluid class="py-4" data-test="explorer-view">
+    <DiscoverHeader
+      :title="t('decouverte.explorer.title')"
+      :subtitle="t('decouverte.explorer.subtitle')"
+    />
     <ServiceDownBanner service="tmdb" />
-    <p class="text-body-medium text-muted mb-4">{{ t('decouverte.explorer.subtitle') }}</p>
 
     <v-row>
       <v-col cols="12" md="4" lg="3">
         <v-card variant="tonal" class="pa-3">
           <div class="text-label-large mb-1">{{ t('decouverte.explorer.section.type') }}</div>
-          <v-btn-toggle
+          <SegmentedControl
             v-model="filters.type"
-            mandatory
-            density="compact"
-            variant="outlined"
-            divided
+            :options="[
+              { value: 'movie', label: t('decouverte.filters.movies') },
+              { value: 'tv', label: t('decouverte.filters.series') },
+              {
+                value: 'anime',
+                label: t('decouverte.filters.anime'),
+                dataTest: 'explorer-type-anime',
+              },
+            ]"
             class="mb-3"
-          >
-            <v-btn value="movie">{{ t('decouverte.filters.movies') }}</v-btn>
-            <v-btn value="tv">{{ t('decouverte.filters.series') }}</v-btn>
-            <v-btn value="anime" data-test="explorer-type-anime">{{
-              t('decouverte.filters.anime')
-            }}</v-btn>
-          </v-btn-toggle>
+          />
           <template v-if="filters.type === 'anime'">
             <div class="text-label-large mb-1">
               {{ t('decouverte.explorer.section.anime_type') }}
             </div>
-            <v-btn-toggle
+            <SegmentedControl
               v-model="filters.animeType"
-              mandatory
-              density="compact"
-              variant="outlined"
-              divided
+              :options="[
+                { value: 'tv', label: t('decouverte.filters.series') },
+                { value: 'movie', label: t('decouverte.filters.movies') },
+              ]"
               class="mb-3"
               data-test="explorer-anime-type"
-            >
-              <v-btn value="tv">{{ t('decouverte.filters.series') }}</v-btn>
-              <v-btn value="movie">{{ t('decouverte.filters.movies') }}</v-btn>
-            </v-btn-toggle>
+            />
           </template>
 
           <div class="text-label-large mb-1">{{ t('decouverte.explorer.section.genre') }}</div>
@@ -236,6 +241,15 @@ const actorId = computed({
               t(`decouverte.explorer.sort_options.${key}`)
             }}</v-chip>
           </v-chip-group>
+          <v-switch
+            v-model="hideOwned"
+            :label="t('decouverte.srch.hide_owned')"
+            density="compact"
+            hide-details
+            color="primary"
+            class="mb-2"
+            data-test="explorer-hide-owned"
+          />
           <v-btn
             block
             color="primary"
@@ -312,7 +326,7 @@ const actorId = computed({
         </div>
         <div class="media-grid" data-test="explorer-results">
           <MediaCard
-            v-for="card in results"
+            v-for="card in visible"
             :key="`${card.type}-${card.id}`"
             :card="card"
             @open="openCard"
@@ -325,7 +339,7 @@ const actorId = computed({
           :text="t('decouverte.explorer.empty_hint')"
         />
         <EmptyState
-          v-else-if="page > 0 && results.length === 0 && !loading"
+          v-else-if="page > 0 && visible.length === 0 && !loading"
           :icon="msExplore"
           :title="t('decouverte.explorer.no_results')"
         />

@@ -153,6 +153,7 @@ export function normalizeSabQueueSlot(s: Record<string, unknown>): UsenetDownloa
     history: false,
     wait: parseWaitSeconds(s.labels),
     completedAt: null,
+    addedAt: num(s.time_added) > 0 ? num(s.time_added) : null,
   };
 }
 

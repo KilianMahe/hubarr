@@ -71,7 +71,7 @@ async function seed() {
     { name: 'Sonarr', url: 'http://s:8989', apiKey: 'sonarr-secret' },
     noDns,
   );
-  setSetting(database.db, 'display_theme', 'nord');
+  setSetting(database.db, 'display_date_format', 'iso');
   setSetting(database.db, 'display_language', 'fr');
   setSetting(database.db, 'sidebar_hide_tmdb', true);
   setSetting(database.db, 'dashboard_section_order', ['recent', 'health']);
@@ -95,7 +95,7 @@ describe('export', () => {
       dashboard_hide_plex: true,
       dashboard_section_order: ['recent', 'health'],
       display_language: 'fr',
-      display_theme: 'nord',
+      display_date_format: 'iso',
       sidebar_hide_tmdb: true,
     });
     expect(body.services).toEqual({
@@ -113,6 +113,7 @@ describe('export', () => {
         position: 0,
         is_default: true,
         default_quality_profile_id: 4,
+        color: null,
       },
       {
         type: 'sonarr',
@@ -123,6 +124,7 @@ describe('export', () => {
         position: 0,
         is_default: true,
         default_quality_profile_id: null,
+        color: null,
       },
     ]);
   });
@@ -167,7 +169,7 @@ describe('import', () => {
     expect(radarr).toMatchObject({ url: 'http://r:7878', isDefault: true });
     expect(radarr && apiKeyOf(radarr)).toBeNull();
     expect(readDisplayValues(database.db)).toMatchObject({
-      display_theme: 'nord',
+      display_date_format: 'iso',
       display_language: 'fr',
     });
     expect(getSetting(database.db, 'sidebar_hide_tmdb')).toBe(true);

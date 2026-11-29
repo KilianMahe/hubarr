@@ -3,84 +3,57 @@
    mise en page des fiches en page (film, série ; actions de la colonne,
    grille de cartes, synopsis repliable) et rangée de tuiles. */
 
+/* Mesures des composants Vuetify (design/refonte/DESIGN.md §2 et §6) :
+   rayons et hauteurs de contrôle que les props ne savent pas donner en
+   pixels. Dans la couche `vuetify-overrides` : elle l'emporte sur les styles
+   des composants, mais pas sur les utilitaires (`rounded-pill`, `rounded-0`…)
+   ni sur les props explicites. Exclus : boutons icône (ronds), onglets,
+   boutons d'un groupe ou de la barre basse, dialogues plein écran. */
+@layer vuetify-overrides {
+  /* Fenêtre défilante : seul le corps (`v-card-text`) défile et prend la place
+     libre ; le titre, les onglets et les actions gardent leur hauteur naturelle
+     (sans quoi un long contenu écrase les onglets, et un contenu court les
+     étire : le corps ne commencerait pas au même niveau d'un onglet à l'autre). */
+  .v-dialog--scrollable > .v-overlay__content > .v-card > :not(.v-card-text) {
+    flex: 0 0 auto;
+  }
+  .v-btn--size-default:not(.v-btn--icon, .v-btn--stacked, .v-tab) {
+    --v-btn-height: var(--hb-control-height);
+  }
+  .v-btn:not(.v-btn--icon, .v-tab, .v-btn-group > .v-btn, .v-bottom-navigation .v-btn) {
+    border-radius: var(--hb-radius-control);
+  }
+  .v-btn {
+    letter-spacing: normal;
+  }
+  .v-btn-group {
+    border-radius: var(--hb-radius-control);
+  }
+  .v-card:not(.v-dialog--fullscreen .v-card) {
+    border-radius: var(--hb-radius-card);
+  }
+  .v-chip {
+    border-radius: var(--hb-radius-chip);
+  }
+  .v-field--variant-outlined {
+    border-radius: var(--hb-radius-control);
+  }
+  .v-menu > .v-overlay__content {
+    border-radius: var(--hb-radius-menu);
+  }
+  /* Mobile : zones tactiles de 44 px. */
+  @media (max-width: 959px) {
+    .v-btn--size-default:not(.v-btn--icon, .v-btn--stacked, .v-tab) {
+      --v-btn-height: var(--hb-control-height-touch);
+    }
+    .v-input--density-compact {
+      --v-input-control-height: var(--hb-control-height-touch);
+    }
+  }
+}
+
 .detail-page {
   padding-bottom: 32px;
-}
-/* Actions de la colonne d'une fiche (maquette B du lot 6) : l'action
-   principale (recherche) en bouton plein, puis les autres en liste de
-   réglages (icône dans un carré teinté du service, libellé), comme le
-   formulaire d'ajout. Sur mobile, la liste devient une rangée de tuiles
-   (icône au-dessus, libellé dessous). */
-.detail-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.detail-actions > .v-btn {
-  height: 44px;
-}
-.detail-actions__list {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 12px;
-  background: rgb(var(--v-theme-surface));
-}
-.detail-actions__list > .v-btn {
-  justify-content: flex-start;
-  height: auto;
-  min-height: 52px;
-  padding: 8px 12px;
-  border-radius: 0;
-  font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
-}
-.detail-actions__list > .v-btn + .v-btn {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-.detail-actions__list > .v-btn .v-btn__prepend {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  margin-inline-end: 12px;
-  place-items: center;
-  border-radius: 10px;
-  color: rgb(var(--v-theme-service-text));
-  background: rgba(var(--v-theme-service), 0.14);
-}
-.detail-actions__list > .v-btn[aria-pressed='true'] .v-btn__prepend {
-  color: rgb(var(--v-theme-on-service));
-  background: rgb(var(--v-theme-service));
-}
-.detail-actions__list > .v-btn .v-btn__content {
-  white-space: normal;
-  text-align: start;
-}
-@media (max-width: 959px) {
-  .detail-actions__list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
-  }
-  .detail-actions__list > .v-btn {
-    flex-direction: column;
-    justify-content: center;
-    min-height: 76px;
-    padding: 8px 4px;
-    font-size: 0.75rem;
-  }
-  .detail-actions__list > .v-btn + .v-btn {
-    border-top: 0;
-    border-inline-start: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  }
-  .detail-actions__list > .v-btn .v-btn__prepend {
-    margin: 0 0 4px;
-  }
-  .detail-actions__list > .v-btn .v-btn__content {
-    text-align: center;
-    line-height: 1.2;
-  }
 }
 /* Sections repliées en fin de fiche (suppression…). */
 .detail-more .v-expansion-panel {
