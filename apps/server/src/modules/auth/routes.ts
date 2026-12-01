@@ -10,6 +10,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { users } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
+import { auditActor } from '../../plugins/audit';
 import { getDummyHash, verifyPassword } from '../../security/password';
 import { findUserByEmail, loadAuthUser, normalizeEmail } from '../users/users';
 import { LoginThrottle } from './login-throttle';
@@ -32,7 +33,7 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (instance
   app.post(
     '/api/auth/login',
     {
-      config: { access: 'public' },
+      config: { access: 'public', audit: { action: 'auth.login', fields: ['email'] } },
       schema: { body: loginRequestSchema, response: { 200: loginResponseSchema } },
     },
     async (request, reply) => {
@@ -45,11 +46,12 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (instance
       }
 
       const user = findUserByEmail(app.db, email);
-      const valid = await verifyPassword(
-        user?.passwordHash ?? (await getDummyHash()),
-        request.body.password,
-      );
-      if (user === undefined || !valid) throw new ApiError(401, 'INVALID_CREDENTIALS');
+      // Compte importé de Plex sans mot de passe local : même délai qu'un
+      // compte inconnu, puis refus.
+      const hash = user === undefined || user.passwordHash === '' ? undefined : user.passwordHash;
+      const valid = await verifyPassword(hash ?? (await getDummyHash()), request.body.password);
+      if (user === undefined || hash === undefined || !valid)
+        throw new ApiError(401, 'INVALID_CREDENTIALS');
 
       throttle.succeeded(request.ip, email);
       app.db
@@ -61,12 +63,18 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (instance
         userId: user.id,
         persistent: request.body.remember,
       });
-      return { user: loadAuthUser(app.db, user), csrfToken: session.data.csrfToken };
+      const authUser = loadAuthUser(app.db, user);
+      auditActor(request, authUser);
+      return { user: authUser, csrfToken: session.data.csrfToken };
     },
   );
 
-  app.post('/api/auth/logout', { config: { access: 'public' } }, async (request, reply) => {
-    app.sessions.destroy(request, reply);
-    return reply.code(204).send();
-  });
+  app.post(
+    '/api/auth/logout',
+    { config: { access: 'public', audit: { action: 'auth.logout' } } },
+    async (request, reply) => {
+      app.sessions.destroy(request, reply);
+      return reply.code(204).send();
+    },
+  );
 };

@@ -158,7 +158,7 @@ export const seriesEpisodeRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/episode/search`,
     {
-      config,
+      config: { ...config, audit: { action: 'media.search', fields: ['episodeIds'] } },
       schema: {
         params: slugParams,
         body: episodeSearchRequestSchema,
@@ -195,7 +195,10 @@ export const seriesEpisodeRoutes: FastifyPluginAsync = async (instance) => {
   // n° 200 : rechercher une saison (`SeasonSearch`).
   app.post(
     `${base}/:seriesId/season/:seasonNumber/search`,
-    { config, schema: { params: seasonParams, response: { 200: commandStartedResponseSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.search' } },
+      schema: { params: seasonParams, response: { 200: commandStartedResponseSchema } },
+    },
     async (request) => ({
       ok: true as const,
       cmdId: await clientOf(request).searchSeason(
@@ -241,7 +244,7 @@ export const seriesEpisodeRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/release/grab`,
     {
-      config,
+      config: { ...config, audit: { action: 'media.grab' } },
       schema: {
         params: slugParams,
         body: releaseGrabRequestSchema,
@@ -269,7 +272,10 @@ export const seriesEpisodeRoutes: FastifyPluginAsync = async (instance) => {
   // n° 208 : supprimer un fichier du disque.
   app.post(
     `${base}/file/:id/delete`,
-    { config, schema: { params: idParams, response: { 200: okResponseSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.file_delete' } },
+      schema: { params: idParams, response: { 200: okResponseSchema } },
+    },
     async (request) => {
       await sonarrOrNotFound(() => clientOf(request).deleteEpisodeFile(request.params.id));
       invalidateSeries(instance, request);

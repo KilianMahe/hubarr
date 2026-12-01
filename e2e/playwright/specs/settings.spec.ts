@@ -1,69 +1,66 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Page Paramètres de Hubarr (lot 3) : sections dans la navigation latérale sur
-// desktop, dans la barre basse sur mobile, avec la section nommée dans la
-// barre du haut (« Paramètres · Sauvegarde »). Sur mobile, la barre du haut
-// nomme aussi le service et la page des vues de service (« Radarr · Films »).
+// Page Paramètres de Hubarr (lot 13) : six groupes de sections, une adresse
+// par section. Desktop : liste latérale groupée ; mobile : liste des sections,
+// puis la section en page avec un retour vers la liste.
 
+import { createHmac } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
+import {
+  DISCORD_WEBHOOK_PATH,
+  LIBRARY,
+  MOCKS_URL,
+  NTFY_TOKEN,
+  PUSHOVER_APP_TOKEN,
+  PUSHOVER_USER_KEY,
+  SERIES_LIBRARY,
+} from './env';
 
-/** Sur mobile, les sections autres que Services et Utilisateurs sont dans un menu de groupe. */
-const GROUP_OF: Record<string, string> = {
-  display: 'interface',
-  languages: 'interface',
-  tasks: 'system',
-  backup: 'system',
-  logs: 'system',
-  about: 'system',
-};
-
-async function openSection(page: Page, isMobile: boolean, section: string): Promise<void> {
-  const group = GROUP_OF[section];
-  if (isMobile && group !== undefined) await page.getByTestId(`tab-group-${group}`).click();
+/** Section ouverte depuis la liste (latérale sur desktop, page sur mobile). */
+async function openSection(page: Page, section: string): Promise<void> {
   await page.getByTestId(`tab-${section}`).click();
 }
 
 test('paramètres : navigation entre les sections', async ({ page, isMobile }) => {
   await page.goto('/admin/settings');
   await expect(page.getByTestId('tab-services')).toBeVisible();
-  await openSection(page, isMobile, 'backup');
-  await expect(page).toHaveURL(/\/admin\/settings#section-backup$/);
+  await expect(page.getByTestId('settings-group-automation')).toHaveText('Automatisations');
+  await expect(page.getByTestId('route-tabs')).toHaveCount(0);
+  await openSection(page, 'backup');
+  await expect(page).toHaveURL(/\/admin\/settings\/system\/backup$/);
+  await expect(page.locator('[data-section="backup"]')).toBeVisible();
   if (isMobile) {
-    // Huit sections, quatre onglets : la sauvegarde est dans le groupe « Système ».
-    const tabs = page.getByTestId('route-tabs');
-    await expect(tabs.locator('.route-tabs__tab')).toHaveCount(4);
-    await expect(tabs.getByTestId('tab-group-system')).toHaveAttribute('aria-current', 'page');
+    // La section en page : son nom en titre, son groupe en sous-titre, retour vers la liste.
+    await expect(page.getByTestId('page-title')).toHaveText('Sauvegarde');
     await expect(page.getByTestId('page-header').locator('.page-header__meta')).toHaveText(
-      'Sauvegarde',
+      'Système',
     );
+    await expect(page.getByTestId('settings-nav')).toHaveCount(0);
+    await page.getByTestId('page-back').click();
+    await expect(page).toHaveURL(/\/admin\/settings$/);
+    await expect(page.getByTestId('tab-backup')).toBeVisible();
   } else {
-    await expect(page.getByTestId('route-tabs')).toHaveCount(0);
+    await expect(page.getByTestId('tab-backup')).toHaveClass(/settings-nav__active/);
     await expect(page.getByTestId('mobile-nav')).toHaveCount(0);
   }
+  // Ancienne adresse : redirigée vers la section.
+  await page.goto('/admin/settings#section-stalled');
+  await expect(page).toHaveURL(/\/admin\/settings\/automation\/stalled$/);
 });
 
 test('paramètres : section Journaux', async ({ page, isMobile }) => {
   await page.goto('/admin/settings');
-  await openSection(page, isMobile, 'logs');
-  await expect(page).toHaveURL(/\/admin\/settings#section-logs$/);
+  await openSection(page, 'logs');
+  await expect(page).toHaveURL(/\/admin\/settings\/system\/logs$/);
   await expect(page.getByTestId('logs-list')).toBeVisible();
-  if (isMobile) {
-    await expect(page.getByTestId('page-header').locator('.page-header__meta')).toHaveText(
-      'Journaux',
-    );
-  }
+  if (isMobile) await expect(page.getByTestId('page-title')).toHaveText('Journaux');
 });
 
 test('paramètres : tâches planifiées', async ({ page, request, isMobile }) => {
   await request.post(`${MOCKS_URL}/sonarr/__reset`);
   await page.goto('/admin/settings');
-  await openSection(page, isMobile, 'tasks');
-  await expect(page).toHaveURL(/\/admin\/settings#section-tasks$/);
-  if (isMobile) {
-    await expect(page.getByTestId('page-header').locator('.page-header__meta')).toHaveText(
-      'Tâches',
-    );
-  }
+  await openSection(page, 'tasks');
+  await expect(page).toHaveURL(/\/admin\/settings\/automation\/tasks$/);
+  if (isMobile) await expect(page.getByTestId('page-title')).toHaveText('Tâches');
   const card = page.locator('[data-task="sonarr_tba_refresh"]');
   const toggle = card.getByTestId('task-enabled').locator('input');
   const status = card.getByTestId('task-status');
@@ -93,6 +90,122 @@ test('paramètres : tâches planifiées', async ({ page, request, isMobile }) =>
   await card.getByTestId('task-interval').click();
   await page.getByRole('option', { name: 'Toutes les heures', exact: true }).click();
   await expect(card.getByTestId('task-interval')).toContainText('Toutes les heures');
+});
+
+test('paramètres : canaux de notification, test par canal, webhook signé', async ({
+  page,
+  request,
+}) => {
+  for (const channel of ['ntfy', 'discord', 'pushover', 'webhook']) {
+    await request.post(`${MOCKS_URL}/${channel}/__reset`);
+  }
+  const inbox = async <T>(channel: string): Promise<T[]> =>
+    (await (await request.get(`${MOCKS_URL}/${channel}/__messages`)).json()) as T[];
+  await page.goto('/admin/settings');
+  await openSection(page, 'notifications');
+  await expect(page).toHaveURL(/\/admin\/settings\/notifications$/);
+  const section = page.locator('[data-section="notifications"]');
+  // Historique commun aux projets desktop et mobile : compté à partir de l'existant.
+  await expect(section.getByTestId('channel-add')).toBeVisible();
+  const log = section.getByTestId('notifications-log-row');
+  const before = await log.count();
+  const dialog = page.getByTestId('channel-dialog');
+
+  async function add(type: string, name: string): Promise<void> {
+    await section.getByTestId('channel-add').click();
+    await page.getByTestId('channel-add-menu').locator(`[data-type="${type}"]`).click();
+    await dialog.getByTestId('channel-name').locator('input').fill(name);
+  }
+  async function testChannel(): Promise<void> {
+    await page.getByTestId('channel-test').click();
+  }
+  async function close(): Promise<void> {
+    await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  // ntfy : mauvais jeton refusé (motif affiché et gardé), puis bon jeton.
+  await add('ntfy', 'Téléphone');
+  await dialog.getByTestId('ntfy-server').locator('input').fill(`${MOCKS_URL}/ntfy`);
+  await dialog.getByTestId('ntfy-topic').locator('input').fill('hubarr-e2e');
+  await dialog.getByTestId('ntfy-auth').click();
+  await page.getByRole('option', { name: "Jeton d'accès", exact: true }).click();
+  await dialog.getByTestId('ntfy-token').locator('input').fill('mauvais-jeton');
+  await testChannel();
+  await expect(page.getByText('Accès refusé (HTTP 401)', { exact: false }).first()).toBeVisible();
+  // Enregistré par le test : le jeton n'est plus réaffiché.
+  await expect(dialog.getByTestId('ntfy-token').locator('input')).toHaveValue('');
+  await dialog.getByTestId('ntfy-token').locator('input').fill(NTFY_TOKEN);
+  await testChannel();
+  await expect
+    .poll(() => inbox<{ title: string }>('ntfy'))
+    .toEqual([expect.objectContaining({ topic: 'hubarr-e2e', title: 'Hubarr : test' })]);
+  await close();
+
+  // Discord : embed.
+  await add('discord', 'Salon');
+  await dialog
+    .getByTestId('discord-webhook')
+    .locator('input')
+    .fill(`${MOCKS_URL}/discord${DISCORD_WEBHOOK_PATH}`);
+  await testChannel();
+  await expect
+    .poll(() => inbox<{ embeds: { title: string }[] }>('discord'))
+    .toEqual([
+      expect.objectContaining({ embeds: [expect.objectContaining({ title: 'Hubarr : test' })] }),
+    ]);
+  await close();
+
+  // Pushover : jeton d'application et clé utilisateur.
+  await add('pushover', 'Pushover');
+  await dialog.getByTestId('pushover-token').locator('input').fill(PUSHOVER_APP_TOKEN);
+  await dialog.getByTestId('pushover-user').locator('input').fill(PUSHOVER_USER_KEY);
+  await testChannel();
+  await expect
+    .poll(() => inbox<{ title: string }>('pushover'))
+    .toEqual([expect.objectContaining({ title: 'Hubarr : test', priority: 0 })]);
+  await close();
+
+  // Webhook : secret montré une fois à l'enregistrement, signature vérifiable.
+  await add('webhook', 'Domotique');
+  await dialog.getByTestId('webhook-url').locator('input').fill(`${MOCKS_URL}/webhook/in`);
+  await page.getByTestId('channel-save').click();
+  const secret = (await page.getByTestId('webhook-secret-value').textContent()) ?? '';
+  expect(secret).toMatch(/^whsec_/);
+  await testChannel();
+  await expect.poll(async () => (await inbox('webhook')).length).toBe(1);
+  const [hook] = await inbox<{ raw: string; headers: Record<string, string> }>('webhook');
+  const timestamp = hook?.headers['x-hubarr-timestamp'] ?? '';
+  expect(hook?.headers['x-hubarr-signature']).toBe(
+    `sha256=${createHmac('sha256', secret)
+      .update(`${timestamp}.${hook?.raw ?? ''}`)
+      .digest('hex')}`,
+  );
+  expect(JSON.parse(hook?.raw ?? '{}')).toMatchObject({ version: 1, event: 'test' });
+  await close();
+
+  // Liste et historique ; au rechargement, le secret n'est plus montré.
+  const rows = section.getByTestId('channel-row');
+  await expect(rows).toHaveCount(4);
+  await expect(log).toHaveCount(before + 5);
+  await expect(log.first()).toContainText('Domotique');
+  await expect(log.filter({ hasText: 'Échec' }).first()).toContainText('Téléphone');
+  await page.reload();
+  await rows.filter({ hasText: 'Domotique' }).click();
+  await expect(dialog.getByTestId('webhook-secret')).toContainText('jamais réaffiché');
+  await expect(page.getByTestId('webhook-secret-value')).toHaveCount(0);
+  await close();
+
+  // Suppression : la liste se vide, l'historique reste.
+  for (let left = 4; left > 0; left--) {
+    await rows.first().getByTestId('channel-row-delete').click();
+    const confirm = page.getByRole('button', { name: 'Supprimer', exact: true });
+    await expect(confirm).toBeVisible();
+    await confirm.click();
+    await expect(rows).toHaveCount(left - 1);
+  }
+  await expect(section.getByTestId('channels-empty')).toBeVisible();
+  await expect(log).toHaveCount(before + 5);
 });
 
 test('barre latérale : liens Aide et Code source, réglages par l’icône', async ({

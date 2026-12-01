@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Page TrueNAS (lot 5) : teintes et durées ; écran monté (jauges `meter`,
+// pools et disques, scrub, alertes, courbe de la période, avertissement
+// d'URL en clair, erreur de connexion, seuils) ; entrée « Infrastructure »
+// du menu.
+
+import type { BootstrapServices, TrueNasOverview } from '@hubarr/shared';
+import type { VueWrapper } from '@vue/test-utils';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { buildDrawerSections } from '../src/app/drawer';
+import { setLocale } from '../src/app/plugins/i18n';
+import { useNotifyStore } from '../src/app/stores/notify';
+import {
+  alertTone,
+  diskTemperatureTone,
+  diskTone,
+  meterTone,
+  poolTone,
+  uptimeParts,
+} from '../src/features/truenas/truenas-api';
+import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle, type FakeCall } from './helpers';
+
+beforeAll(async () => {
+  await setLocale('en');
+});
+const mounted: VueWrapper[] = [];
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount();
+  vi.unstubAllGlobals();
+  document.body.innerHTML = '';
+});
+
+const GIB = 1024 ** 3;
+const services: BootstrapServices = {
+  states: { truenas: { configured: true, disabled: false } },
+  instances: { radarr: [], sonarr: [] },
+  sidebar: {},
+};
+
+const OVERVIEW: TrueNasOverview = {
+  transport: 'legacy',
+  insecure: true,
+  error: null,
+  system: {
+    hostname: 'nas',
+    version: '24.10.2',
+    uptimeSeconds: 90_060,
+    model: 'AMD Ryzen 5 3600',
+    cores: 4,
+    physicalCores: 2,
+  },
+  cpu: { usage: 92.4, temperature: 51, threads: [51, 20, 51, 3], temperatures: [40, 51] },
+  memory: {
+    total: 16 * GIB,
+    used: 8 * GIB,
+    free: 4 * GIB,
+    zfsCache: 8 * GIB,
+    services: 4 * GIB,
+  },
+  interfaces: [
+    {
+      name: 'enp5s0',
+      hidden: false,
+      address: '192.168.1.22',
+      linkUp: true,
+      inRate: 41_000,
+      outRate: 58_500,
+      history: [
+        { at: '2026-11-30T12:00:00.000Z', in: 1000, out: 2000 },
+        { at: '2026-11-30T12:00:30.000Z', in: 3000, out: 1000 },
+      ],
+    },
+    {
+      name: 'enp6s0',
+      hidden: true,
+      address: null,
+      linkUp: false,
+      inRate: 0,
+      outRate: 0,
+      history: [],
+    },
+  ],
+  pools: [
+    {
+      name: 'tank',
+      status: 'DEGRADED',
+      healthy: false,
+      size: 1000,
+      allocated: 600,
+      free: 400,
+      scan: { function: 'RESILVER', percentage: 40 },
+      lastScrub: { at: '2026-11-29T10:29:19.000Z', durationSeconds: 37_758 },
+      topology: { dataVdevs: 2, vdevType: 'RAIDZ1', width: 3, caches: 1, logs: 0, spares: 0 },
+      disks: [
+        { name: 'sda', status: 'ONLINE', errors: 0 },
+        { name: 'sdb', status: 'FAULTED', errors: 3 },
+      ],
+    },
+  ],
+  disks: [
+    {
+      name: 'sda',
+      model: 'WDC WD80EFZZ',
+      serial: 'WD-1',
+      size: 8e12,
+      type: 'HDD',
+      rotationRate: 5400,
+      pool: 'tank',
+      temperature: 52,
+      status: 'ONLINE',
+      errors: 0,
+    },
+    {
+      name: 'sdb',
+      model: null,
+      serial: null,
+      size: null,
+      type: 'SSD',
+      rotationRate: null,
+      pool: 'tank',
+      temperature: null,
+      status: 'FAULTED',
+      errors: 3,
+    },
+  ],
+  alerts: [{ id: 'a', level: 'CRITICAL', message: 'Pool tank dégradé', at: null }],
+  settings: { cpuPercent: 90, memoryPercent: 90, minutes: 10, hiddenInterfaces: ['enp6s0'] },
+};
+
+const HISTORY = {
+  range: '24h',
+  start: '2026-11-29T12:15:00.000Z',
+  bucketMinutes: 15,
+  cpu: Array.from({ length: 96 }, (_, i) => (i > 90 ? 20 + i - 90 : null)),
+  memory: Array.from({ length: 96 }, () => null),
+  temperature: Array.from({ length: 96 }, () => null),
+  netIn: Array.from({ length: 96 }, (_, i) => (i > 93 ? 1000 * i : null)),
+  netOut: Array.from({ length: 96 }, (_, i) => (i > 93 ? 500 * i : null)),
+};
+
+describe('présentation', () => {
+  it('teintes des pools, disques, alertes et jauges ; durée de fonctionnement', () => {
+    expect(diskTemperatureTone({ temperature: 50, type: 'HDD' })).toBe('warning');
+    expect(diskTemperatureTone({ temperature: 50, type: 'SSD' })).toBe('success');
+    expect(diskTemperatureTone({ temperature: null, type: null })).toBe('neutral');
+    expect(poolTone({ healthy: true, status: 'ONLINE' })).toBe('success');
+    expect(poolTone({ healthy: false, status: 'DEGRADED' })).toBe('warning');
+    expect(poolTone({ healthy: false, status: 'FAULTED' })).toBe('error');
+    expect(diskTone('ONLINE', 2)).toBe('warning');
+    expect(diskTone('FAULTED', 0)).toBe('error');
+    expect(alertTone('NOTICE')).toBe('info');
+    expect(alertTone('EMERGENCY')).toBe('error');
+    expect(meterTone(85)).toBe('warning');
+    expect(meterTone(null)).toBe('neutral');
+    expect(uptimeParts(90_060)).toEqual({ days: 1, hours: 1, minutes: 1 });
+  });
+
+  it('menu : section Infrastructure quand TrueNAS est configuré', () => {
+    const sections = buildDrawerSections(services);
+    expect(sections.at(-1)).toMatchObject({
+      titleKey: 'sidebar.section.infrastructure',
+      items: [{ key: 'truenas', labelKey: 'sidebar.nav.truenas' }],
+    });
+  });
+});
+
+describe('écran', () => {
+  function routes(overview: TrueNasOverview, calls: FakeCall[] = []) {
+    return fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] }, ok: 0, total: 0 },
+      }),
+      'GET /api/truenas': () => ({ body: overview }),
+      'GET /api/truenas/history': () => ({ body: HISTORY }),
+      'POST /api/truenas/settings': (call) => {
+        calls.push(call);
+        return { body: { ...overview.settings, ...(call.body as object) } };
+      },
+    });
+  }
+
+  it('jauges, pools, alertes, courbe et avertissement', async () => {
+    routes(OVERVIEW);
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    // En-tête : nom, version, durée de fonctionnement, API historique.
+    expect(wrapper.get('[data-test="page-header"]').text()).toContain(
+      'nas · 24.10.2 · up for 1 d 1 h 1 min · Legacy API (24.10)',
+    );
+    expect(wrapper.find('[data-test="truenas-insecure"]').exists()).toBe(true);
+
+    // Processeur : moyenne, cœurs et threads, pic d'utilisation, cœur le plus chaud.
+    const cpu = wrapper.get('[data-test="truenas-cpu"]');
+    expect(cpu.text()).toContain('AMD Ryzen 5 3600');
+    expect(cpu.get('[role="meter"]').attributes('aria-valuenow')).toBe('92');
+    expect(cpu.get('[data-test="cpu-highest"]').text()).toBe('51% (2 threads)');
+    expect(cpu.get('[data-test="cpu-hottest"]').text()).toBe('51 °C (1 core)');
+    expect(cpu.get('[data-test="cpu-bars"]').attributes('aria-label')).toContain('2: 20%, 51 °C');
+
+    // Mémoire : total et répartition.
+    const memory = wrapper.get('[data-test="truenas-memory"]');
+    expect(memory.findAll('[data-segment]').map((row) => row.attributes('data-segment'))).toEqual([
+      'free',
+      'zfs',
+      'services',
+    ]);
+    expect(memory.get('[role="img"]').attributes('aria-label')).toContain('ZFS cache');
+
+    // Réseau : adresse, lien, débits, courbe entrant / sortant.
+    const iface = wrapper.get('[data-interface="enp5s0"]');
+    expect(iface.get('[data-test="interface-address"]').text()).toBe('192.168.1.22');
+    expect(iface.text()).toContain('Link up');
+    expect(iface.findAll('.area-chart__line')).toHaveLength(2);
+
+    // Interface masquée : pas de widget.
+    expect(wrapper.find('[data-interface="enp6s0"]').exists()).toBe(false);
+
+    // Pool : topologie, dernier scrub et sa durée, synthèse du stockage.
+    const pool = wrapper.get('[data-pool="tank"]');
+    expect(pool.get('[data-test="pool-status"]').text()).toBe('Degraded');
+    expect(pool.get('[data-test="pool-topology"]').text()).toBe('2 × RAIDZ1 · 3 disks per vdev');
+    expect(pool.text()).toContain('10 h 29 min');
+    expect(pool.get('[data-test="pool-scan"]').text()).toContain('Resilver in progress: 40%');
+    expect(pool.get('[data-test="pool-storage"]').text()).toContain('1 of 2');
+
+    // Détail des disques (tableau sur grand écran).
+    const sda = wrapper.get('[data-test="truenas-disks"] [data-disk="sda"]');
+    expect(sda.text()).toContain('HDD · 5400 rpm');
+    expect(sda.text()).toContain('WD-1');
+    expect(sda.get('[data-test="disk-temperature"]').text()).toBe('52 °C');
+    expect(wrapper.get('[data-disk="sdb"]').text()).toContain('3 errors');
+
+    expect(wrapper.get('[data-alert="a"]').text()).toContain('Critical');
+    expect(wrapper.findAll('[data-test="truenas-chart"] .area-chart__line')).toHaveLength(1);
+    // Historique réseau : entrant en aire, sortant en trait.
+    await wrapper.get('[data-test="truenas-metric-network"]').trigger('click');
+    await settle();
+    expect(wrapper.findAll('[data-test="truenas-chart"] .area-chart__line')).toHaveLength(2);
+    expect(wrapper.get('[data-test="truenas-chart"]').text()).toContain('Out');
+  });
+
+  it('connexion impossible : message selon le motif, sans jauges', async () => {
+    routes({
+      ...OVERVIEW,
+      error: 'auth',
+      system: null,
+      pools: [],
+      disks: [],
+      interfaces: [],
+      alerts: [],
+      insecure: false,
+    });
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.get('[data-test="truenas-error"]').text()).toContain('API key refused');
+    expect(wrapper.find('[data-test="truenas-widgets"]').exists()).toBe(false);
+  });
+
+  it('seuils enregistrés par un admin', async () => {
+    const calls: FakeCall[] = [];
+    routes(OVERVIEW, calls);
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    await wrapper.get('[data-test="truenas-settings"]').trigger('click');
+    await settle();
+    const input = document.querySelector<HTMLInputElement>(
+      '[data-test="truenas-cpu-threshold"] input',
+    );
+    if (input === null) throw new Error('champ absent');
+    input.value = '80';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    document.querySelector<HTMLButtonElement>('[data-test="truenas-settings-save"]')?.click();
+    await settle();
+    expect(calls[0]?.body).toEqual({
+      cpuPercent: 80,
+      memoryPercent: 90,
+      minutes: 10,
+      hiddenInterfaces: ['enp6s0'],
+    });
+  });
+});
+
+describe('interfaces masquées', () => {
+  it('« Masquer » sur le widget, réaffichage dans les réglages', async () => {
+    const calls: FakeCall[] = [];
+    fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] }, ok: 0, total: 0 },
+      }),
+      'GET /api/truenas': () => ({ body: OVERVIEW }),
+      'GET /api/truenas/history': () => ({ body: HISTORY }),
+      'POST /api/truenas/settings': (call) => {
+        calls.push(call);
+        return { body: { ...OVERVIEW.settings, ...(call.body as object) } };
+      },
+    });
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    await wrapper.get('[data-interface="enp5s0"] [data-test="interface-hide"]').trigger('click');
+    await settle();
+    expect(calls[0]?.body).toEqual({ hiddenInterfaces: ['enp6s0', 'enp5s0'] });
+    // Toast seulement : rien dans le centre de notifications.
+    expect(useNotifyStore().history).toEqual([]);
+
+    await wrapper.get('[data-test="truenas-settings"]').trigger('click');
+    await settle();
+    const hidden = document.querySelector<HTMLInputElement>(
+      '[data-interface-toggle="enp6s0"] input',
+    );
+    expect(hidden?.checked).toBe(false);
+    hidden?.click();
+    await settle();
+    document.querySelector<HTMLButtonElement>('[data-test="truenas-settings-save"]')?.click();
+    await settle();
+    expect(calls[1]?.body).toMatchObject({ hiddenInterfaces: [] });
+  });
+});

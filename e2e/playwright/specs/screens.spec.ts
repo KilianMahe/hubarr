@@ -185,7 +185,7 @@ test('activité : source, lectures en cours, tuiles et lectures par jour', async
 }, info) => {
   await page.goto('/tautulli');
   await expect(page.getByTestId('activity-source')).toBeVisible();
-  await expect(page.getByTestId('activity-tiles')).toBeVisible();
+  await expect(page.getByTestId('watch-summary-totals')).toBeVisible();
   await capture(page, info, '19-activity', page.getByTestId('session-card').first(), true);
 });
 

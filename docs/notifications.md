@@ -1,0 +1,159 @@
+# Notifications
+
+Hubarr can send its events to one or more **channels**:
+
+- [ntfy](https://ntfy.sh): the ntfy app (Android, iOS, web, desktop) shows them on your phone or computer, through the public `ntfy.sh` service or your own server;
+- **Discord**: a message in a channel of your server, through a webhook;
+- [Pushover](https://pushover.net): the Pushover app (Android, iOS, desktop);
+- **Webhook**: a signed JSON request sent to your own address (home automation, scripts…).
+
+The setting is global and reserved to administrators: **Settings → Notifications**. Each channel has its own events and priorities, and is independent of the others: a Discord outage neither delays nor prevents the ntfy notifications. Every account can also get [notifications in its browser](#browser-notifications-web-push), from its profile.
+
+## Channels
+
+**Add a channel** offers the four types. Every channel has a **Name** (shown in the list and the history) and an **Active** switch, which stops sending without losing its setup. The list shows each channel's type, number of ticked events and state: **Active**, **Disabled**, or **Incomplete** when a required field is missing.
+
+As for the services, secrets never come back to the browser: once saved, the field stays empty with **Saved, leave empty to keep it**. They are not part of the configuration export.
+
+### ntfy
+
+| Field              | Use                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Server address** | `https://ntfy.sh` by default, or the address of your own ntfy server.                                                                                                                                                    |
+| **Topic**          | The topic your ntfy app subscribes to: letters, digits, `-` and `_`, 64 characters at most. On `ntfy.sh`, anyone who knows the topic can read it: pick a name that is hard to guess, or protect it with an access token. |
+| **Authentication** | **None**, **Access token** (an ntfy token, `tk_…`) or **Username and password**. **Clear the saved credential** removes a saved token or password.                                                                       |
+
+### Discord
+
+In Discord, open the settings of the channel, then **Integrations → Webhooks → New Webhook**, and **Copy Webhook URL**. Paste it in **Webhook address**: it holds the webhook's token, so Hubarr no longer shows it once saved.
+
+Each notification is an embed with the title, the message, a link to the Hubarr page concerned and a colour following the severity of the event (red for an unreachable service or a TrueNAS alert, orange for a stalled download, green for a service back or a finished download, blue otherwise). Discord has no priority. Mentions such as `@everyone` in a name are never triggered.
+
+### Pushover
+
+Create an application on [pushover.net](https://pushover.net/apps/build) and fill in its **Application token** (API Token) and your **User or group key** (both 30 letters and digits). **Devices** is optional: device names separated by commas, or empty for all of them. The priorities follow ntfy's scale: **Min** is silent (Pushover -2), **Low** is quiet (-1), **Default** is normal (0), **High** and **Urgent** are high (1). Hubarr never uses Pushover's emergency priority, which requires an acknowledgement.
+
+### Webhook
+
+Hubarr sends a `POST` request with a JSON body to the **Receiving address** for each notification. Hubarr generates the **signing secret** when the channel is saved and shows it **once**: copy it then and keep it with the receiver. **Regenerate the secret** gives a new one; the old one stops working at once.
+
+```json
+{
+  "version": 1,
+  "id": "9b2f6c1e-5d1a-4c55-a0e4-0c8f3a7d2b61",
+  "event": "service_down",
+  "severity": "error",
+  "priority": 4,
+  "title": "Radarr unreachable",
+  "message": "Radarr has not answered for 5 minutes.",
+  "url": "https://example.com/hubarr/",
+  "timestamp": "2026-12-01T12:00:00.000Z"
+}
+```
+
+| Field       | Content                                                                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`   | Version of the body, `1`. It changes only if a field is removed or changes meaning.                                                                                              |
+| `id`        | Unique identifier of the send, to ignore a duplicate.                                                                                                                            |
+| `event`     | `service_down`, `service_up`, `update_available`, `download_stalled`, `auto_action`, `truenas_alert`, `seerr_request`, `download_completed`, or `test` (**Send a test** button). |
+| `severity`  | `error`, `warning`, `success` or `info`.                                                                                                                                         |
+| `priority`  | From `1` (min) to `5` (urgent), as chosen for the event.                                                                                                                         |
+| `url`       | The Hubarr page concerned, or `null` without a public address.                                                                                                                   |
+| `timestamp` | Time of the event (ISO 8601).                                                                                                                                                    |
+
+Headers:
+
+- `X-Hubarr-Event`: the event, as in the body;
+- `X-Hubarr-Timestamp`: time of the send, in Unix seconds;
+- `X-Hubarr-Signature`: `sha256=` followed by the hexadecimal HMAC-SHA256, keyed with the secret, of `<timestamp>.<raw body>`.
+
+#### Verifying a signature
+
+The receiver computes the signature again on the **raw body** (as received, before any JSON parsing), compares it in constant time and refuses an old timestamp, which a replayed request would carry. In Node.js:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const TOLERANCE_SECONDS = 5 * 60;
+
+export function verifyHubarr(secret, rawBody, headers) {
+  const timestamp = headers['x-hubarr-timestamp'];
+  const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+  if (!Number.isFinite(age) || age > TOLERANCE_SECONDS) return false;
+  const expected = `sha256=${createHmac('sha256', secret)
+    .update(`${timestamp}.${rawBody}`)
+    .digest('hex')}`;
+  const received = String(headers['x-hubarr-signature'] ?? '');
+  return (
+    received.length === expected.length &&
+    timingSafeEqual(Buffer.from(received), Buffer.from(expected))
+  );
+}
+```
+
+In Python:
+
+```python
+import hashlib, hmac, time
+
+def verify_hubarr(secret: str, raw_body: bytes, headers) -> bool:
+    timestamp = headers.get("X-Hubarr-Timestamp", "")
+    if not timestamp.isdigit() or abs(time.time() - int(timestamp)) > 300:
+        return False
+    digest = hmac.new(secret.encode(), timestamp.encode() + b"." + raw_body, hashlib.sha256)
+    expected = "sha256=" + digest.hexdigest()
+    return hmac.compare_digest(expected, headers.get("X-Hubarr-Signature", ""))
+```
+
+## Sending and retries
+
+Hubarr sends an event to every active channel that ticked it, all at once. A temporary failure (network, timeout, rate limit, server error `5xx`) is retried twice, after 2 seconds then 10 seconds; a refusal (wrong token, deleted webhook…) is not. **Send a test** is never retried, so that its result shows at once.
+
+**Send a test** (in the list or in the channel window) sends a test message with the saved settings (changes in progress are saved first), even while the channel or its events are off; the result shows at once and in the history.
+
+## Notification link
+
+**Hubarr public address** is optional and common to every channel: the address you open Hubarr with from outside, path prefix included (for example `https://example.com/hubarr`). Clicking a notification (or the title of a Discord embed, or the link of a Pushover message) then opens the page concerned; a webhook gets it in `url`.
+
+## Events
+
+In the **Events** tab of each channel, every type of event is ticked or not, with its priority (from **Min** to **Urgent**; Discord has none). The same event (same service, same download…) is not sent over and over to a channel: it is sent again only after its repeat delay, even if Hubarr restarts in between. A channel added later still gets the events already sent elsewhere.
+
+| Event               | Default      | Repeat delay      |
+| ------------------- | ------------ | ----------------- |
+| Service unreachable | on, high     | 6 hours           |
+| Service back        | on, default  | 5 minutes         |
+| Update available    | on, low      | once per version  |
+| Stalled download    | on, default  | 12 hours          |
+| Automatic action    | on, default  | 5 minutes         |
+| TrueNAS alert       | on, high     | 6 hours           |
+| New Seerr request   | off, default | once per request  |
+| Download finished   | off, low     | once per download |
+
+The events are produced by the features that watch them, as they become available: [service monitoring](./monitoring.md) sends **Service unreachable** (after the alert delay set in **Settings → Automation → Monitoring**, 5 minutes by default), **Service back** and **Update available**; [stalled downloads](./stalled-downloads.md) send **Stalled download** and, for automatic replacements, **Automatic action**; the automatic import of Radarr and Sonarr downloads sends **Automatic action**; [TrueNAS](./truenas.md) sends **TrueNAS alert** (unhealthy pool, critical alert, CPU or memory above its threshold).
+
+## Browser notifications (web push)
+
+Besides the channels, **every account** can get notifications straight in its browser, on a computer or a phone, even when Hubarr is closed: **Profile → Notifications → Turn on for this device**. The browser asks for permission, then the device appears with its own list of events to tick. **Send a test** checks that it works; **Turn off** unsubscribes it. Other subscribed devices of the account are listed below, each with a button to unsubscribe it (a lost phone, an old browser).
+
+An account only gets the events its access allows, checked again at every send (an access removed stops the matching notifications at once):
+
+| Event                               | Who can get it                                             |
+| ----------------------------------- | ---------------------------------------------------------- |
+| Service unreachable, back, update   | administrators                                             |
+| Automatic action                    | administrators                                             |
+| Stalled download, download finished | access to at least one download client                     |
+| TrueNAS alert                       | access to TrueNAS                                          |
+| New Seerr request                   | **Write** access to Seerr (those who approve the requests) |
+
+Requirements:
+
+- Hubarr must be opened over **HTTPS** (or on `localhost`): browsers refuse notifications on a plain `http` address. Behind a [reverse proxy](./reverse-proxy.md), use its HTTPS address.
+- On **iPhone and iPad** (iOS 16.4 or later), [add Hubarr to the Home Screen](./mobile-app.md) first, then turn notifications on from the installed app.
+- Hubarr must reach the push service of the browser (Google for Chrome, Edge and Android, Mozilla for Firefox, Apple for Safari) over HTTPS. The message is encrypted end to end for the browser: the push service cannot read it.
+
+The same event is not repeated within its delay, as for the channels. Clicking a notification opens the Hubarr page concerned (no public address needed). The history of **Settings → Notifications** shows one **Web push** line per send, successful when at least one device got it; a device whose subscription expired or was revoked by the browser is removed by itself. Hubarr keeps up to 10 devices per account: subscribing an eleventh replaces the oldest.
+
+## History
+
+**Latest sends** lists the notifications of the last 30 days, newest first: date, event, channel, title and, for a failure, its reason (channel unreachable, refused token, rate limit, HTTP error…). The history of a deleted channel stays until it expires. Older entries are deleted automatically.

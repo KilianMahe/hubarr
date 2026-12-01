@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
+  accessLevelsFor,
   hasAccess,
   parsePermissionKey,
   permissionKey,
@@ -42,6 +43,17 @@ describe('hasAccess', () => {
     expect(hasAccess(subject, 'bazarr', null, 'read')).toBe(false);
   });
 
+  it('Seerr : la demande inclut la lecture, l’écriture inclut la demande', () => {
+    const subject = user({ seerr: 'request' });
+    expect(hasAccess(subject, 'seerr', null, 'read')).toBe(true);
+    expect(hasAccess(subject, 'seerr', null, 'request')).toBe(true);
+    expect(hasAccess(subject, 'seerr', null, 'write')).toBe(false);
+    expect(hasAccess(user({ seerr: 'write' }), 'seerr', null, 'request')).toBe(true);
+    expect(hasAccess(user({ seerr: 'read' }), 'seerr', null, 'request')).toBe(false);
+    expect(accessLevelsFor('seerr')).toEqual(['read', 'request', 'write']);
+    expect(accessLevelsFor('prowlarr')).toEqual(['read', 'write']);
+  });
+
   it('Radarr/Sonarr : par instance ; sans slug, sur au moins une', () => {
     const subject = user({ 'radarr:films': 'read', 'radarr:4k': 'write' });
     expect(hasAccess(subject, 'radarr', 'films', 'write')).toBe(false);
@@ -73,5 +85,15 @@ describe('contrats d’administration', () => {
     expect(userUpdateRequestSchema.safeParse({ permissions: { tmdb: 'admin' } }).success).toBe(
       false,
     );
+  });
+
+  it('le niveau « demande » n’existe que pour Seerr', () => {
+    expect(userUpdateRequestSchema.safeParse({ permissions: { seerr: 'request' } }).success).toBe(
+      true,
+    );
+    const refused = userUpdateRequestSchema.safeParse({ permissions: { tmdb: 'request' } });
+    expect(refused.error?.issues[0]?.message).toBe('users.error.permission_level');
+    expect(userUpdateRequestSchema.safeParse({ seerrUserId: null }).success).toBe(true);
+    expect(userUpdateRequestSchema.safeParse({ seerrUserId: 0 }).success).toBe(false);
   });
 });

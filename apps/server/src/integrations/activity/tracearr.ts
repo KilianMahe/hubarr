@@ -20,19 +20,25 @@ import type {
   TracearrHistory,
   TracearrStats,
   TracearrUserDetail,
+  WatchRankItem,
+  WatchSummary,
+  WatchSummaryRange,
 } from '@hubarr/shared';
 import { createHmac, randomBytes } from 'node:crypto';
 import { UpstreamError, type HttpClient } from '../http';
 import {
   clampPercent,
   emptyActivity,
+  emptyWatchSummary,
   float,
   int,
   isNumeric,
+  rankItem,
   rasterContentType,
   record,
   rows,
   text,
+  topRanked,
   type ProxiedImage,
 } from './common';
 
@@ -450,6 +456,100 @@ function addUsage(map: Map<string, PlatformUsage>, name: string, durationMs: num
 const byPlays = (a: { plays: number; name: string }, b: { plays: number; name: string }) =>
   b.plays - a.plays || a.name.localeCompare(b.name);
 
+/** Lectures d'une période parcourues dans l'historique. */
+interface HistoryScan {
+  rows: TracearrHistory['rows'];
+  scannedRows: number;
+  /** La période compte plus de lectures que celles parcourues. */
+  truncated: boolean;
+  /** Rien n'a pu être lu (panne ou refus). */
+  failed: boolean;
+}
+
+/**
+ * Résumé du visionnage (lot 8.1) : indicateurs et classements tirés de
+ * `rows`. Spectateurs regroupés comme dans la comparaison (jeton, sinon nom) ;
+ * films par fiche TMDB, sinon titre et année ; séries par titre ; clients par
+ * plateforme. La part transcodée ne compte que les lectures au mode connu.
+ */
+export function tracearrSummary(
+  rows: TracearrHistory['rows'],
+  range: WatchSummaryRange,
+  names: ReadonlyMap<string, string>,
+  truncated: boolean,
+): WatchSummary {
+  const users = new Map<string, WatchRankItem>();
+  const movies = new Map<string, WatchRankItem>();
+  const shows = new Map<string, WatchRankItem>();
+  const clients = new Map<string, WatchRankItem>();
+  const add = (
+    map: Map<string, WatchRankItem>,
+    id: string,
+    make: () => WatchRankItem,
+    ms: number,
+  ) => {
+    const item = map.get(id) ?? make();
+    item.plays += 1;
+    item.watchTimeMs += ms;
+    map.set(id, item);
+  };
+  let watchTimeMs = 0;
+  let known = 0;
+  let transcoded = 0;
+  for (const row of rows) {
+    const ms = row.durationMs;
+    watchTimeMs += ms;
+    if (row.transcodeDecision !== null && row.transcodeDecision !== undefined) {
+      known += 1;
+      if (row.transcodeDecision === 'transcode') transcoded += 1;
+    }
+    const name = (row.userKey === null ? null : names.get(row.userKey)) ?? row.userDisplayName;
+    const userId = row.userKey ?? (name === null ? null : `name:${name}`);
+    if (userId !== null)
+      add(
+        users,
+        userId,
+        () => ({ ...rankItem(userId, name ?? '—', 0, 0), userKey: row.userKey }),
+        ms,
+      );
+    if (row.mediaType === 'movie' && row.title !== null) {
+      const title = row.title;
+      const id =
+        row.quickLook?.id !== null && row.quickLook?.id !== undefined
+          ? `tmdb:${row.quickLook.id}`
+          : `title:${title}|${row.year ?? ''}`;
+      add(movies, id, () => ({ ...rankItem(id, title, 0, 0), poster: row.poster }), ms);
+    }
+    if (row.mediaType === 'episode' && row.showTitle !== null) {
+      const title = row.showTitle;
+      add(
+        shows,
+        `show:${title}`,
+        () => ({ ...rankItem(`show:${title}`, title, 0, 0), poster: row.poster }),
+        ms,
+      );
+    }
+    const client = row.platform ?? row.product ?? null;
+    if (client !== null)
+      add(clients, `client:${client}`, () => rankItem(`client:${client}`, client, 0, 0), ms);
+  }
+  return {
+    range,
+    available: true,
+    totals: {
+      plays: rows.length,
+      watchTimeMs,
+      viewers: users.size,
+      transcodePercent: known === 0 ? null : Math.round((transcoded / known) * 100),
+    },
+    topUsers: topRanked(users.values()),
+    topMovies: topRanked(movies.values()),
+    topShows: topRanked(shows.values()),
+    topClients: topRanked(clients.values()),
+    truncated,
+  };
+}
+
 /**
  * Comparaison des utilisateurs : lectures de `rows` regroupées par
  * utilisateur (jeton, sinon nom ; une lecture sans l'un ni l'autre est
@@ -845,7 +945,50 @@ export class TracearrClient {
     const hit = this.cache?.get(cacheKey);
     if (hit !== undefined) return hit as TracearrComparison;
     const days = COMPARISON_DAYS[period];
-    const sinceMs = days === null ? null : nowMs - days * 86_400_000;
+    const scan = await this.#scanSince(days === null ? null : nowMs - days * 86_400_000);
+    const result = tracearrComparison(scan.rows, period, await this.#userNames(), {
+      scannedRows: scan.scannedRows,
+      truncated: scan.truncated,
+    });
+    if (!scan.failed) this.cache?.set(cacheKey, result, COMPARISON_TTL_MS);
+    return result;
+  }
+
+  /**
+   * Résumé du visionnage des `range` derniers jours (lot 8.1), calculé sur
+   * l'historique comme la comparaison et gardé aussi longtemps ; une panne
+   * donne un résumé vide (`available: false`), non gardé.
+   */
+  async summary(range: WatchSummaryRange, nowMs = Date.now()): Promise<WatchSummary> {
+    const cacheKey = `tracearr.summary.${range}`;
+    const hit = this.cache?.get(cacheKey);
+    if (hit !== undefined) return hit as WatchSummary;
+    const scan = await this.#scanSince(nowMs - range * 86_400_000);
+    if (scan.failed) return emptyWatchSummary(range);
+    const result = tracearrSummary(scan.rows, range, await this.#userNames(), scan.truncated);
+    this.cache?.set(cacheKey, result, COMPARISON_TTL_MS);
+    return result;
+  }
+
+  /** Nom affiché de chaque jeton d'utilisateur (liste des utilisateurs). */
+  async #userNames(): Promise<Map<string, string>> {
+    const users = await this.#v1('/users', { page: '1', pageSize: '100' });
+    const names = new Map<string, string>();
+    if (users?.ok === true) {
+      for (const user of normalizeTracearrUsers(users.data, new Map())) {
+        if (user.key !== null && user.displayName !== null) names.set(user.key, user.displayName);
+      }
+    }
+    return names;
+  }
+
+  /**
+   * Lectures depuis `sinceMs` (toutes si `null`) : l'API publique n'a pas
+   * d'agrégat, on parcourt donc l'historique (v2 avec `since` et curseur,
+   * sinon v1 page par page), du plus récent au plus ancien, jusqu'au début de
+   * la période ou `COMPARISON_SCAN_MAX` lignes. `failed` : rien n'a pu être lu.
+   */
+  async #scanSince(sinceMs: number | null): Promise<HistoryScan> {
     const sinceSec = sinceMs === null ? 0 : Math.floor(sinceMs / 1000);
     const found: TracearrHistory['rows'] = [];
     let scanned = 0;
@@ -892,20 +1035,7 @@ export class TracearrClient {
         if (!take(normalizeTracearrHistory(response.data, null), page * 100 < total)) break;
       }
     }
-
-    const users = await this.#v1('/users', { page: '1', pageSize: '100' });
-    const names = new Map<string, string>();
-    if (users?.ok === true) {
-      for (const user of normalizeTracearrUsers(users.data, new Map())) {
-        if (user.key !== null && user.displayName !== null) names.set(user.key, user.displayName);
-      }
-    }
-    const result = tracearrComparison(found, period, names, {
-      scannedRows: scanned,
-      truncated: more,
-    });
-    if (!failed) this.cache?.set(cacheKey, result, COMPARISON_TTL_MS);
-    return result;
+    return { rows: found, scannedRows: scanned, truncated: more, failed };
   }
 
   /**

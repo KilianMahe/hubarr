@@ -14,6 +14,8 @@ import {
   personSearchSchema,
   popularByYearSchema,
   resolvedMediaSchema,
+  seerrNewRequestResponseSchema,
+  seerrRequestInfoSchema,
   smartSearchSchema,
   tmdbDetailSchema,
   tmdbPageSchema,
@@ -25,6 +27,7 @@ import {
   POPULAR_YEAR_MIN,
   type DiscoverSection,
   type LibStatusValue,
+  type SeerrNewRequest,
   type TmdbCard,
   type TmdbMediaType,
   type WatchlistToggleRequest,
@@ -125,12 +128,18 @@ export const discoverApi = {
     api.post(`/api/decouverte/watchlist/notes/${id}`, { notes }, z.object({ ok: z.literal(true) })),
   watchlistRemove: (id: number) =>
     api.post(`/api/decouverte/watchlist/remove/${id}`, {}, z.object({ ok: z.literal(true) })),
+  /** Demande Seerr (lot 7) : état du titre, demandeur, quota. */
+  requestInfo: (type: TmdbMediaType, id: number, signal?: AbortSignal) =>
+    api.get(`/api/decouverte/demande/${type}/${id}`, seerrRequestInfoSchema, signal),
+  request: (body: SeerrNewRequest) =>
+    api.post('/api/decouverte/demande', body, seerrNewRequestResponseSchema),
 };
 
 export const discoverKeys = {
   all: ['discover'] as const,
   watchlistStatus: ['discover', 'watchlist-status'] as const,
   watchlist: ['discover', 'watchlist'] as const,
+  request: (type: TmdbMediaType, id: number) => ['discover', 'request', type, id] as const,
 };
 
 /** Couleur Vuetify d'un état en bibliothèque (badge des cartes). */

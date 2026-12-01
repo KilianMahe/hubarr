@@ -39,7 +39,7 @@ async function submit(): Promise<void> {
     );
     session.completeSetup(response);
     notify.success('setup.flash.connect_services');
-    await router.replace({ name: 'settings', hash: '#section-services' });
+    await router.replace({ name: 'settings-services' });
   } catch (error) {
     if (error instanceof ApiError && error.code === 'SETUP_COMPLETED') {
       session.setupRequired = false;

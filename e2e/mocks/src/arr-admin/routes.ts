@@ -19,6 +19,8 @@ interface Options {
   tags: () => { id: number; label: string }[];
   /** Le faux service sert déjà les listes d'import (Radarr : suivi de personnes). */
   hasImportLists: boolean;
+  /** Analyseur de noms rapproché de la bibliothèque du faux service (sinon résultat fixe). */
+  parse?: (title: string) => unknown;
 }
 
 const field = (
@@ -630,7 +632,7 @@ export function createArrAdminMock(kind: Kind, options: Options) {
       },
     ]);
     app.get('/api/v3/parse', async (request) =>
-      PARSED[kind]((request.query as { title?: string }).title ?? ''),
+      (options.parse ?? PARSED[kind])((request.query as { title?: string }).title ?? ''),
     );
     if (kind === 'radarr') {
       app.get('/api/v3/importlist/movie', async () => [

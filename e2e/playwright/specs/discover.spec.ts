@@ -19,12 +19,17 @@ test('tableau de bord : salutation, indicateurs, À traiter, cartes, aperçu rap
 }) => {
   await page.goto('/tableau-de-bord');
   await expect(page.getByTestId('page-title')).toContainText('Admin E2E');
-  await expect(page.getByTestId('home-stat-queues')).toBeVisible();
   await expect(page.getByTestId('attention-card')).toBeVisible();
-  // Mise en avant : section de l'accueil, compteurs de la bibliothèque.
-  await expect(page.getByTestId('hero-stat').first().locator('.stat-tile__value')).not.toHaveText(
-    '—',
-  );
+  // Bandeau fixe en tête : date, salutation, disposition, mise en avant et compteurs.
+  const hero = page.getByTestId('dashboard-hero');
+  await expect(hero.getByTestId('page-title')).toBeVisible();
+  await expect(hero.getByTestId('dashboard-clock')).toBeVisible();
+  await expect(hero.getByTestId('layout-edit')).toBeVisible();
+  await expect(hero.getByTestId('hero-stat-value').first()).toHaveText(/^\d+$/);
+  // Activité en direct : débit, éléments en file et lectures en cours.
+  for (const stat of ['speed', 'queue', 'streams'])
+    await expect(hero.locator(`[data-stat="${stat}"]`)).toBeVisible();
+  await expect(page.getByTestId('home-grid').locator('[data-widget="hero"]')).toHaveCount(0);
   await expect(page.getByTestId('card-health')).toContainText('Films');
   await expect(page.getByTestId('card-upcoming')).toContainText('Orbite Basse III');
   await expect(page.getByTestId('card-requests')).toContainText('bob');
@@ -247,6 +252,9 @@ test('découverte : recherche puis ajout rapide à Radarr', async ({ page }) => 
   // du faux Radarr ne l'atteint pas, et le passage suivant (mobile) verrait
   // le film comme déjà présent, sans bouton « Ajouter ».
   const { movieId } = (await (await added).json()) as { movieId: number };
+  // « Voir » dans le toast : fiche du film ajouté.
+  await page.getByTestId('toast').getByTestId('toast-action').click();
+  await expect(page).toHaveURL(new RegExp(`/medias/films/films/${movieId}$`));
   const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
   const removed = await page.request.post(`/api/medias/films/films/${movieId}/delete`, {
     data: {},

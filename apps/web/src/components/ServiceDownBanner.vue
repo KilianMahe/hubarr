@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Bannière d'un service injoignable (`_service_banner` d'origine), affichée en
 // tête de l'index du service : non configuré, identifiants refusés, hôte bloqué
-// (SABnzbd) ou injoignable. « Réessayer » relance la détection (un admin vide
+// (SABnzbd) ou injoignable ; jeton Plex refusé : invitation à se reconnecter
+// à Plex depuis les paramètres (lot 7.4). « Réessayer » relance la détection (un admin vide
 // aussi le disjoncteur côté serveur).
 import { serviceDiagnosisResponseSchema, type ServiceId } from '@hubarr/shared';
 import { msErrorFill } from './symbols';
@@ -64,6 +65,9 @@ const content = computed(() => {
       values,
     };
   }
+  // Jeton Plex refusé (appareil révoqué) : un nouveau s'obtient en se reconnectant à Plex.
+  if (category === 'auth' && props.service === 'plex')
+    return { title: 'title_auth', body: 'body_plex_auth', cta: 'cta_plex_reconnect', values };
   if (category === 'auth')
     return { title: 'title_auth', body: 'body_auth', cta: 'cta_edit', values };
   if (category === 'host_whitelist') {
@@ -125,8 +129,12 @@ async function retry(): Promise<void> {
       </v-btn>
       <v-btn
         v-if="session.isAdmin && content.cta"
-        variant="text"
-        :to="{ name: 'settings', hash: '#section-services' }"
+        v-bind="
+          content.cta === 'cta_plex_reconnect'
+            ? { variant: 'flat', color: 'plex' }
+            : { variant: 'text' }
+        "
+        :to="{ name: 'settings-services' }"
       >
         {{ t(`error.service_banner.${content.cta}`, { service: serviceLabel(service) }) }}
       </v-btn>

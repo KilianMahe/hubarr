@@ -30,7 +30,9 @@ export const HEALTH_FLAT_SERVICES = [
   'tautulli',
   'tracearr',
   'emby',
+  'plex',
   'bazarr',
+  'truenas',
 ] as const satisfies readonly ServiceId[];
 
 /** `true` joignable, `false` injoignable, `null` non configuré. */

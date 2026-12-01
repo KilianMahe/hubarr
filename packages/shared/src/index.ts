@@ -100,6 +100,7 @@ export {
   INSTANCE_COLORS,
   INSTANCE_COLOR_IDS,
   INSTANCE_PALETTE,
+  PLEX_SIGN_IN_BUTTON,
   SERVICE_COLORS,
   instanceColor,
   isInstanceColorId,
@@ -116,6 +117,8 @@ export {
 } from './constants/services';
 export {
   ACCESS_LEVELS,
+  accessLevelsFor,
+  ownSeerrRequestsOnly,
   hasAccess,
   managedUserSchema,
   parsePermissionKey,
@@ -138,6 +141,7 @@ export {
   INTERNAL_FEATURES,
   SECRET_FIELD_KEYS,
   SERVICE_FIELD_KEYS,
+  SERVICE_OPTION_KEYS,
   SERVICE_SETTINGS,
   SETTINGS_SERVICE_GROUPS,
   isInstanceType,
@@ -149,6 +153,7 @@ export {
   type SecretFieldKey,
   type ServiceFieldKey,
   type ServiceFieldSpec,
+  type ServiceOptionKey,
   type ServiceSettingsSpec,
 } from './constants/service-settings';
 export {
@@ -324,10 +329,25 @@ export * from './schemas/torrents';
 export * from './schemas/usenet';
 export * from './schemas/activity';
 export * from './schemas/tracearr-watch';
+export * from './schemas/watch-progress';
 export * from './schemas/seerr';
 export * from './schemas/discover';
 export * from './schemas/calendar';
 export * from './schemas/search';
 export * from './schemas/dashboard';
+export * from './schemas/home-layout';
 export * from './schemas/logs';
+export * from './schemas/audit';
 export * from './schemas/tasks';
+export * from './schemas/notifications';
+export * from './schemas/web-push';
+export * from './schemas/monitoring';
+export * from './constants/service-releases';
+export * from './schemas/stalled';
+export * from './schemas/cleanup';
+export * from './schemas/orphans';
+export * from './schemas/plex-languages';
+export * from './schemas/auto-import';
+export * from './schemas/truenas';
+export * from './schemas/plex-auth';
+export * from './schemas/seerr-request';

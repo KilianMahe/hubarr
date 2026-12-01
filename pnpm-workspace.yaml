@@ -20,3 +20,7 @@ overrides:
   # les corrige et reste accepté par @vitejs/plugin-vue 5 (^5 || ^6). À retirer
   # avec vitepress 2 (vite 8).
   'vitepress>vite': 6.4.6
+  # cross-env 10 et eslint 10 dépendent de cross-spawn 7.0.6 (CVE-2026-137199,
+  # CRITICAL, injection de commande sous Windows) ; 7.1.0 la corrige sans
+  # changer d'API. À retirer quand cross-env et eslint l'embarquent.
+  cross-spawn: ^7.1.0

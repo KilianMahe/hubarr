@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Notifications : chaque message est consigné dans l'historique du centre de
-// notifications (`NotificationCenter`, cloche de la barre du haut) et, sauf
-// événement de fond (`toast: false`), affiché aussi en toast bref par
-// `AppSnackbar`. Les messages sont des clés i18n, jamais du texte en dur.
+// Notifications : un message lié à une action de l'utilisateur (succès comme
+// échec) n'est qu'un toast bref (`AppToaster`) ; seuls les événements de fond
+// (`toast: false` : téléchargement terminé ou en erreur…) vont dans le centre de
+// notifications (`NotificationCenter`, cloche de la barre du haut). Exceptions :
+// `history: true` force l'entrée au centre, et un message dont le toast n'est
+// pas affiché (toasts désactivés dans les préférences) y va aussi, pour ne pas
+// être perdu. Les messages sont des clés i18n, jamais du texte en dur.
 // L'historique vit dans le navigateur (`localStorage`, par utilisateur, les
-// 50 derniers), synchronisé entre onglets par l'événement `storage`. Les
-// confirmations d'enregistrement (« Enregistré », « Profil mis à jour »…) et
-// de lancement (« Commande lancée », « Vérification lancée »…) ne sont qu'un
-// toast : elles n'ont rien à faire dans l'historique (un échec y reste).
+// 50 derniers), synchronisé entre onglets par l'événement `storage`.
+//
+// Toasts enrichis (lot 10, comportements repris de Sonner) : seconde ligne
+// (`description`), action intégrée (« Voir », « Réessayer » ; jamais
+// « Annuler »), et toast lié à une promesse (`promise`) qui passe d'un état
+// « en cours » à son état final ; seul l'état final peut aller dans l'historique.
 
 import type { MessageValues } from '@hubarr/shared';
 import { defineStore } from 'pinia';
@@ -15,12 +20,31 @@ import { useSessionStore } from './session';
 import { computed, ref, watch } from 'vue';
 
 export type NotifyKind = 'success' | 'error' | 'info';
+/** Type d'un toast : `loading` pour une promesse en cours (sans délai d'expiration). */
+export type ToastKind = NotifyKind | 'loading';
+
+/** Message traduisible : clé i18n et ses valeurs. */
+export interface ToastMessage {
+  key: string;
+  values?: MessageValues;
+}
+
+/** Action intégrée au toast ; la déclencher ferme le toast. */
+export interface ToastAction {
+  /** Clé i18n du libellé (« Voir », « Réessayer »). */
+  key: string;
+  handler: () => void;
+}
 
 export interface Notification {
   id: number;
   key: string;
   values?: MessageValues;
-  kind: NotifyKind;
+  kind: ToastKind;
+  description?: ToastMessage;
+  action?: ToastAction;
+  /** Incrémentée à chaque changement d'état (promesse réglée) : relance le délai. */
+  revision: number;
 }
 
 /** Entrée de l'historique du centre de notifications. */
@@ -29,6 +53,8 @@ export interface NotificationEntry {
   key: string;
   values?: MessageValues;
   kind: NotifyKind;
+  /** Seconde ligne (service en cause d'une erreur…). */
+  description?: ToastMessage;
   /** Horodatage (ms). */
   at: number;
   read: boolean;
@@ -37,26 +63,45 @@ export interface NotificationEntry {
 export interface NotifyOptions {
   /** `false` : centre seulement, sans toast (événements de fond). */
   toast?: boolean;
-  /** `false` : toast seulement, hors historique (retours sans intérêt durable). */
+  /**
+   * Entrée au centre : par défaut seulement sans toast (événement de fond, ou
+   * toast non affiché) ; `true` la force, `false` l'interdit.
+   */
   history?: boolean;
+  /** Seconde ligne du toast, reprise dans l'historique. */
+  description?: ToastMessage;
+  /** Action du toast (jamais dans l'historique : elle n'a de sens qu'à l'instant). */
+  action?: ToastAction;
+}
+
+/** Issue d'une promesse : message final et options du toast. */
+export type ToastOutcome = ToastMessage & Pick<NotifyOptions, 'description' | 'action' | 'history'>;
+type OutcomeOf<T> = string | ToastOutcome | ((value: T) => string | ToastOutcome);
+
+export interface PromiseMessages<T> {
+  /** Message pendant l'attente (« Recherche lancée… »). */
+  loading: string | ToastMessage;
+  success: OutcomeOf<T>;
+  error: OutcomeOf<unknown>;
+}
+
+function resolveOutcome<T>(outcome: OutcomeOf<T>, value: T): ToastOutcome {
+  const resolved = typeof outcome === 'function' ? outcome(value) : outcome;
+  return typeof resolved === 'string' ? { key: resolved } : resolved;
 }
 
 export const HISTORY_LIMIT = 50;
 export const historyStorageKey = (userId: number) => `hubarr.notifications.${userId}`;
 
-/**
- * Confirmation passagère : succès dont la clé se termine par un segment
- * d'enregistrement, `saved` ou `updated` (`admin.flash.saved`,
- * `decouverte.watchlist.notes_saved_toast`, `flash.profile.updated`…), ou de
- * lancement, `started` ou `launched` (`server.command_started`,
- * `bazarr.auto.started`, `qbittorrent.toast.recheck_started`…).
- */
-export function isTransientConfirmation(kind: NotifyKind, key: string): boolean {
-  const last = key.slice(key.lastIndexOf('.') + 1);
-  return kind === 'success' && /(^|_)(saved|updated|started|launched)(_|$)/.test(last);
-}
-
 const KINDS = new Set<string>(['success', 'error', 'info']);
+
+function isMessage(value: unknown): value is ToastMessage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).key === 'string'
+  );
+}
 
 function isEntry(value: unknown): value is NotificationEntry {
   if (typeof value !== 'object' || value === null) return false;
@@ -67,7 +112,8 @@ function isEntry(value: unknown): value is NotificationEntry {
     typeof entry.kind === 'string' &&
     KINDS.has(entry.kind) &&
     typeof entry.at === 'number' &&
-    typeof entry.read === 'boolean'
+    typeof entry.read === 'boolean' &&
+    (entry.description === undefined || isMessage(entry.description))
   );
 }
 
@@ -80,6 +126,24 @@ export function readHistory(raw: string | null): NotificationEntry[] {
   } catch {
     return [];
   }
+}
+
+function toastOf(
+  id: number,
+  kind: ToastKind,
+  message: ToastMessage,
+  options?: NotifyOptions,
+  revision = 0,
+): Notification {
+  return {
+    id,
+    key: message.key,
+    kind,
+    revision,
+    ...(message.values ? { values: message.values } : {}),
+    ...(options?.description ? { description: options.description } : {}),
+    ...(options?.action ? { action: options.action } : {}),
+  };
 }
 
 export const useNotifyStore = defineStore('notify', () => {
@@ -105,25 +169,70 @@ export const useNotifyStore = defineStore('notify', () => {
     });
   }
 
+  /** `toasted` : le message s'affiche en toast (sinon il irait se perdre). */
+  function log(
+    kind: NotifyKind,
+    message: ToastMessage,
+    options: NotifyOptions | undefined,
+    toasted: boolean,
+  ): void {
+    const logged = options?.history ?? !toasted;
+    if (!logged || !storageKey.value) return;
+    const entry: NotificationEntry = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      key: message.key,
+      kind,
+      at: Date.now(),
+      read: false,
+      ...(message.values ? { values: message.values } : {}),
+      ...(options?.description ? { description: options.description } : {}),
+    };
+    history.value = [entry, ...history.value].slice(0, HISTORY_LIMIT);
+    save();
+  }
+
+  /** Toasts désactivés (`display_toasts = 0`) : seules les erreurs restent affichées. */
+  const shown = (kind: ToastKind) => kind === 'error' || session.preferences.display_toasts !== '0';
+
   function push(kind: NotifyKind, key: string, values?: MessageValues, options?: NotifyOptions) {
-    const extra = values ? { values } : {};
-    const logged = options?.history ?? !isTransientConfirmation(kind, key);
-    if (logged && storageKey.value) {
-      const entry: NotificationEntry = {
-        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-        key,
-        kind,
-        at: Date.now(),
-        read: false,
-        ...extra,
-      };
-      history.value = [entry, ...history.value].slice(0, HISTORY_LIMIT);
-      save();
-    }
-    if (options?.toast === false) return;
-    // Toasts désactivés (`display_toasts = 0`) : seules les erreurs restent affichées.
-    if (kind !== 'error' && session.preferences.display_toasts === '0') return;
-    queue.value.push({ id: next++, key, kind, ...extra });
+    const message = values ? { key, values } : { key };
+    const toasted = options?.toast !== false && shown(kind);
+    log(kind, message, options, toasted);
+    if (!toasted) return;
+    queue.value.push(toastOf(next++, kind, message, options));
+  }
+
+  /**
+   * Toast lié à une promesse : « en cours » (sans expiration) puis succès ou
+   * erreur, au même emplacement. Toast fermé entre-temps : l'erreur réapparaît,
+   * le succès reste discret. Renvoie la promesse d'origine.
+   */
+  function promise<T>(task: Promise<T>, messages: PromiseMessages<T>): Promise<T> {
+    const id = next++;
+    const loading =
+      typeof messages.loading === 'string' ? { key: messages.loading } : messages.loading;
+    if (shown('loading')) queue.value.push(toastOf(id, 'loading', loading));
+    const settle = (kind: NotifyKind, outcome: ToastOutcome) => {
+      log(kind, outcome, outcome, shown(kind));
+      const index = queue.value.findIndex((item) => item.id === id);
+      const current = queue.value[index];
+      if (current === undefined) {
+        if (kind === 'error') queue.value.push(toastOf(next++, kind, outcome, outcome));
+      } else if (shown(kind)) {
+        queue.value.splice(index, 1, toastOf(id, kind, outcome, outcome, current.revision + 1));
+      } else {
+        queue.value.splice(index, 1);
+      }
+    };
+    task.then(
+      (value) => {
+        settle('success', resolveOutcome(messages.success, value));
+      },
+      (error: unknown) => {
+        settle('error', resolveOutcome(messages.error, error));
+      },
+    );
+    return task;
   }
 
   function updateHistory(entries: NotificationEntry[]): void {
@@ -144,8 +253,15 @@ export const useNotifyStore = defineStore('notify', () => {
     info: (key: string, values?: MessageValues, options?: NotifyOptions) => {
       push('info', key, values, options);
     },
+    promise,
     dismiss(id: number): void {
       queue.value = queue.value.filter((item) => item.id !== id);
+    },
+    /** Déclenche l'action d'un toast, puis le ferme. */
+    act(id: number): void {
+      const toast = queue.value.find((item) => item.id === id);
+      queue.value = queue.value.filter((item) => item.id !== id);
+      toast?.action?.handler();
     },
     markAllRead(): void {
       if (history.value.some((entry) => !entry.read))

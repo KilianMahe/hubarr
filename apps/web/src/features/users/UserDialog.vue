@@ -2,27 +2,29 @@
 <script setup lang="ts">
 // Création ou modification d'un compte : e-mail, nom affiché, mot de passe
 // provisoire (obligatoire à la création, facultatif ensuite), rôle et, pour un
-// utilisateur, droits par service (aucun, lecture, écriture) et par instance
-// Radarr/Sonarr. Un admin a tous les droits : l'éditeur est alors masqué.
+// utilisateur, droits par service (aucun, lecture, écriture ; demande pour
+// Seerr) et par instance Radarr/Sonarr. Un admin a tous les droits : l'éditeur
+// est alors masqué. Seerr configuré : utilisateur Seerr au nom duquel partent
+// les demandes du compte (automatique ou choisi). Emby configuré : utilisateur
+// Emby relié (« Reprendre » et « À suivre » de la page Emby, lot 8.2).
 import {
-  ACCESS_LEVELS,
   PASSWORD_MIN_LENGTH,
-  type AccessLevel,
   type ManagedUser,
   type UserPermissions,
   type UserRole,
 } from '@hubarr/shared';
-import { useMutation } from '@tanstack/vue-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import { useDisplay } from 'vuetify';
 import { VBottomSheet, VDialog } from 'vuetify/components';
 import { ApiError, validationMessages } from '../../app/api/client';
+import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import DialogTitle from '../../components/DialogTitle.vue';
 import PasswordField from '../../components/PasswordField.vue';
-import { permissionGroups, usersApi } from './users-api';
+import PermissionEditor from './PermissionEditor.vue';
+import { EMBY_USERS_KEY, SEERR_LINKS_KEY, usersApi } from './users-api';
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{ user: ManagedUser | null }>();
@@ -31,31 +33,79 @@ const emit = defineEmits<{ saved: [user: ManagedUser] }>();
 const { t } = useI18n();
 const { smAndDown } = useDisplay();
 const session = useSessionStore();
+const queryClient = useQueryClient();
 
-type Choice = AccessLevel | 'none';
 interface UserForm {
   email: string;
   displayName: string;
   password: string;
   role: UserRole;
   permissions: UserPermissions;
+  /** Utilisateur Seerr choisi ; `AUTO` : lien automatique. */
+  seerrUserId: number;
+  /** Utilisateur Emby relié ; `NO_EMBY` : aucun. */
+  embyUserId: string;
 }
+/** Aucun utilisateur Emby relié. */
+const NO_EMBY = '';
+/** Lien Seerr automatique (une liste ne sait pas sélectionner `null`). */
+const AUTO = 0;
 const form = reactive<UserForm>({
   email: '',
   displayName: '',
   password: '',
   role: 'user',
   permissions: {},
+  seerrUserId: AUTO,
+  embyUserId: NO_EMBY,
 });
 const errors = ref<string[]>([]);
 
 const self = computed(() => props.user !== null && props.user.id === session.user?.id);
-const groups = computed(() => permissionGroups(session.services, form.permissions));
 const roleItems = computed(() => [
   { value: 'user', title: t('users.role.user') },
   { value: 'admin', title: t('users.role.admin') },
 ]);
-const choices: Choice[] = ['none', ...ACCESS_LEVELS];
+
+const seerrConfigured = computed(() => isConfigured(session.services, 'seerr'));
+const seerrLinks = useQuery({
+  queryKey: SEERR_LINKS_KEY,
+  queryFn: ({ signal }) => usersApi.seerrLinks(signal),
+  enabled: computed(() => open.value && props.user !== null && seerrConfigured.value),
+  staleTime: 0,
+  retry: false,
+});
+const seerrItems = computed(() => {
+  const data = seerrLinks.data.value;
+  if (data === undefined || props.user === null) return [];
+  const id = props.user.id;
+  const link = data.links.find((entry) => entry.accountId === id);
+  const automatic = link?.automatic === true ? link.seerrUserId : null;
+  const auto = data.users.find((user) => user.id === automatic);
+  return [
+    {
+      value: AUTO,
+      title: auto ? t('users.seerr.auto', { name: auto.name }) : t('users.seerr.auto_none'),
+    },
+    ...data.users.map((user) => ({
+      value: user.id,
+      title: user.email === null ? user.name : `${user.name} · ${user.email}`,
+    })),
+  ];
+});
+
+const embyConfigured = computed(() => isConfigured(session.services, 'emby'));
+const embyUsers = useQuery({
+  queryKey: EMBY_USERS_KEY,
+  queryFn: ({ signal }) => usersApi.embyUsers(signal),
+  enabled: computed(() => open.value && props.user !== null && embyConfigured.value),
+  staleTime: 0,
+  retry: false,
+});
+const embyItems = computed(() => [
+  { value: NO_EMBY, title: t('users.emby.none') },
+  ...(embyUsers.data.value?.users ?? []).map((user) => ({ value: user.id, title: user.name })),
+]);
 
 watch(open, (visible) => {
   if (!visible) return;
@@ -68,22 +118,10 @@ watch(open, (visible) => {
     password: '',
     role: current?.role ?? 'user',
     permissions: { ...(current?.permissions ?? {}) },
+    seerrUserId: current?.seerrUserId ?? AUTO,
+    embyUserId: current?.embyUserId ?? NO_EMBY,
   });
 });
-
-function levelOf(key: string): Choice {
-  return form.permissions[key] ?? 'none';
-}
-
-function setLevel(key: string, choice: Choice): void {
-  const rest = Object.entries(form.permissions).filter(([granted]) => granted !== key);
-  form.permissions = Object.fromEntries(choice === 'none' ? rest : [...rest, [key, choice]]);
-}
-
-/** Même niveau sur toutes les lignes affichées. */
-function setAll(choice: Choice): void {
-  for (const group of groups.value) for (const row of group.rows) setLevel(row.key, choice);
-}
 
 function problemsOf(error: unknown): string[] {
   const keys = validationMessages(error).filter((message) => message.includes('.'));
@@ -110,11 +148,19 @@ const submit = useMutation({
       ...(form.password === '' ? {} : { password: form.password }),
       ...(self.value ? {} : { role: form.role }),
       permissions,
+      ...(seerrLinks.data.value === undefined
+        ? {}
+        : { seerrUserId: form.seerrUserId === AUTO ? null : form.seerrUserId }),
+      ...(embyUsers.data.value === undefined
+        ? {}
+        : { embyUserId: form.embyUserId === NO_EMBY ? null : form.embyUserId }),
     });
   },
   onMutate: () => (errors.value = []),
   onSuccess: (user) => {
     open.value = false;
+    // Lien Emby peut-être changé : suivi de lecture de la page Emby à relire.
+    void queryClient.invalidateQueries({ queryKey: ['emby', 'progress'] });
     emit('saved', user);
   },
   onError: (error) => {
@@ -168,11 +214,19 @@ const submit = useMutation({
           />
           <PasswordField
             v-model="form.password"
-            :label="user === null ? t('users.field.password') : t('users.field.password_reset')"
+            :label="
+              user === null
+                ? t('users.field.password')
+                : user.hasPassword
+                  ? t('users.field.password_reset')
+                  : t('users.field.password_set')
+            "
             :hint="
               user === null
                 ? t('users.field.password_hint', { min: PASSWORD_MIN_LENGTH })
-                : t('users.field.password_reset_hint')
+                : user.hasPassword
+                  ? t('users.field.password_reset_hint')
+                  : t('users.field.password_set_hint', { min: PASSWORD_MIN_LENGTH })
             "
             persistent-hint
             autocomplete="new-password"
@@ -192,50 +246,53 @@ const submit = useMutation({
           <div v-if="form.role === 'admin'" class="text-body-medium text-muted mt-4">
             {{ t('users.permissions.admin_all') }}
           </div>
-          <div v-else class="mt-4" data-test="user-permissions">
-            <div class="d-flex flex-wrap align-center ga-2 mb-2">
-              <h3 class="text-title-small flex-grow-1">{{ t('users.permissions.title') }}</h3>
-              <span class="text-label-medium text-muted">{{ t('users.permissions.set_all') }}</span>
-              <v-btn
-                v-for="choice in choices"
-                :key="choice"
-                size="small"
-                variant="text"
-                :data-test="`user-permissions-all-${choice}`"
-                @click="setAll(choice)"
-                >{{ t(`users.level.${choice}`) }}</v-btn
-              >
-            </div>
-            <p class="text-body-small text-muted mb-3">{{ t('users.permissions.hint') }}</p>
-            <p v-if="groups.length === 0" class="text-body-medium text-muted">
-              {{ t('users.permissions.no_service') }}
-            </p>
-            <div v-for="group in groups" :key="group.family" class="mb-3">
-              <div class="text-label-large text-muted mb-1">
-                {{ t(`sidebar.family.${group.family}`) }}
-              </div>
-              <div
-                v-for="row in group.rows"
-                :key="row.key"
-                class="permission-row"
-                :data-test="`permission-${row.key}`"
-              >
-                <span class="text-body-medium text-truncate">{{ row.label }}</span>
-                <SegmentedControl
-                  :model-value="levelOf(row.key)"
-                  :options="
-                    choices.map((choice) => ({
-                      value: choice,
-                      label: t(`users.level.${choice}`),
-                      dataTest: `permission-${row.key}-${choice}`,
-                    }))
-                  "
-                  :aria-label="row.label"
-                  @update:model-value="(value: Choice) => setLevel(row.key, value)"
-                />
-              </div>
-            </div>
-          </div>
+          <PermissionEditor v-else v-model="form.permissions" class="mt-4" />
+
+          <template v-if="user !== null && seerrConfigured">
+            <v-alert
+              v-if="seerrLinks.isError.value"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              class="mt-4"
+              data-test="user-seerr-error"
+              >{{ t('users.seerr.error.load') }}</v-alert
+            >
+            <v-select
+              v-else
+              v-model="form.seerrUserId"
+              :items="seerrItems"
+              :loading="seerrLinks.isFetching.value"
+              :label="t('users.seerr.label')"
+              :hint="t('users.seerr.hint')"
+              persistent-hint
+              class="mt-4"
+              data-test="user-seerr"
+            />
+          </template>
+
+          <template v-if="user !== null && embyConfigured">
+            <v-alert
+              v-if="embyUsers.isError.value"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              class="mt-4"
+              data-test="user-emby-error"
+              >{{ t('users.emby.error.load') }}</v-alert
+            >
+            <v-select
+              v-else
+              v-model="form.embyUserId"
+              :items="embyItems"
+              :loading="embyUsers.isFetching.value"
+              :label="t('users.emby.label')"
+              :hint="t('users.emby.hint')"
+              persistent-hint
+              class="mt-4"
+              data-test="user-emby"
+            />
+          </template>
         </form>
       </v-card-text>
       <v-card-actions class="px-6 pb-4">
@@ -255,19 +312,3 @@ const submit = useMutation({
     </v-card>
   </component>
 </template>
-
-<style scoped>
-.permission-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-.permission-row > span {
-  min-width: 0;
-  flex: 1 1 160px;
-}
-</style>

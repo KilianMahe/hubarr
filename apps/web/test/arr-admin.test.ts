@@ -317,7 +317,7 @@ describe('vues', () => {
     expect(document.querySelector('[data-test="arr-admin-title"]')?.textContent).toBe('Tags');
     expect(document.querySelector('[data-test="arr-admin-menu"]')).toBeNull();
     expect(document.querySelector('[data-test="settings-back"]')?.getAttribute('href')).toBe(
-      '/admin/settings#section-services',
+      '/admin/settings/services',
     );
     // Onglets à deux niveaux (P5d.3, D149) : groupes, puis pages du groupe courant.
     const groups = document.querySelectorAll('[data-test="admin-group"]');

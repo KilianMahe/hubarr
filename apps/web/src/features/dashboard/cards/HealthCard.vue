@@ -49,14 +49,14 @@ const chipLabel = (chip: (typeof chips.value)[number]) =>
   <DashCard
     :title="t('dashboard.health.title')"
     :icon="msMonitorHeart"
-    :to="session.isAdmin ? { name: 'settings', hash: '#section-services' } : undefined"
+    :to="session.isAdmin ? { name: 'settings-services' } : undefined"
     :link-label="t('dashboard.health.settings_cta')"
     :loading="query.isPending.value"
     data-test="card-health"
   >
     <p
       v-if="query.data.value && query.data.value.chips.length === 0"
-      class="text-body-medium text-muted"
+      class="dash-card__empty text-body-medium text-muted"
     >
       {{ t('dashboard.health.none_configured') }}
     </p>

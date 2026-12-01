@@ -7,6 +7,8 @@
 // plateformes, résolutions source et flux, flux par utilisateur, flux
 // simultanés), historique (« Charger plus »), bibliothèques et utilisateurs.
 // Un clic sur une lecture ou une ligne d'historique ouvre ses métadonnées.
+// Deux onglets (lot 8.1) : le résumé (lectures en cours, résumé du
+// visionnage partagé avec Tracearr) et les statistiques détaillées.
 import { TAUTULLI_RANGES, type TautulliHistoryItem } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
@@ -15,6 +17,7 @@ import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import { useFormat } from '../../app/format';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ActivityPanel from './ActivityPanel.vue';
+import LibrariesCard from './LibrariesCard.vue';
 import ChartCard from './ChartCard.vue';
 import TautulliMetadataDialog from './TautulliMetadataDialog.vue';
 import {
@@ -26,9 +29,16 @@ import {
 import { activitySchema } from '@hubarr/shared';
 import { useLiveQuery } from '../../app/live';
 import ActivityHeader from './ActivityHeader.vue';
+import { useRoute } from 'vue-router';
+import SectionTabs from './SectionTabs.vue';
+import WatchSummary from './WatchSummary.vue';
+import { TAUTULLI_ROUTES, TAUTULLI_SECTIONS, tautulliSectionOf } from './tautulli-nav';
 
 const { t } = useI18n();
 const format = useFormat();
+const route = useRoute();
+const section = computed(() => tautulliSectionOf(route.name));
+const onStats = computed(() => section.value === 'stats');
 const filters = reactive<TautulliFilters>({ range: 30, metric: 'plays', user: '' });
 const playsMode = ref<'media' | 'stream'>('media');
 const key = (name: string) => computed(() => ['tautulli', name, { ...filters }] as const);
@@ -36,6 +46,7 @@ const key = (name: string) => computed(() => ['tautulli', name, { ...filters }] 
 const activity = useQuery({
   queryKey: ['tautulli', 'activity'],
   queryFn: ({ signal }) => tautulliApi.activity(signal),
+  enabled: computed(() => section.value === 'summary'),
   refetchInterval: useLiveQuery({
     topic: 'activity.tautulli',
     queryKey: ['tautulli', 'activity'],
@@ -48,17 +59,20 @@ const activity = useQuery({
 const userNames = useQuery({
   queryKey: ['tautulli', 'user-names'],
   queryFn: ({ signal }) => tautulliApi.userNames(signal),
+  enabled: onStats,
   retry: false,
 });
 const stats = useQuery({
   queryKey: key('stats'),
   queryFn: ({ signal }) => tautulliApi.stats(filters, signal),
+  enabled: onStats,
   retry: false,
 });
 const plays = useQuery({
   queryKey: computed(() => ['tautulli', 'plays', playsMode.value, { ...filters }] as const),
   queryFn: ({ signal }) =>
     tautulliApi.chart('plays', { ...filters, mode: playsMode.value }, signal),
+  enabled: onStats,
   retry: false,
 });
 const CHARTS = [
@@ -75,6 +89,7 @@ const charts = CHARTS.map(([path, title]) => ({
   query: useQuery({
     queryKey: key(path),
     queryFn: ({ signal }) => tautulliApi.chart(path, filters, signal),
+    enabled: onStats,
     retry: false,
   }),
 }));
@@ -82,16 +97,19 @@ const charts = CHARTS.map(([path, title]) => ({
 const weekdays = useQuery({
   queryKey: key('activity-dow'),
   queryFn: ({ signal }) => tautulliApi.chart('activity-dow', filters, signal),
+  enabled: onStats,
   retry: false,
 });
 const libraries = useQuery({
   queryKey: ['tautulli', 'libraries'],
   queryFn: ({ signal }) => tautulliApi.libraries(signal),
+  enabled: onStats,
   retry: false,
 });
 const users = useQuery({
   queryKey: ['tautulli', 'users'],
   queryFn: ({ signal }) => tautulliApi.users(signal),
+  enabled: onStats,
   retry: false,
 });
 
@@ -111,9 +129,15 @@ async function loadHistory(reset: boolean): Promise<void> {
     historyLoading.value = false;
   }
 }
+// Première page dès que l'onglet des statistiques s'affiche, puis à chaque changement d'utilisateur.
+let historyUser: string | null = null;
 watch(
-  () => filters.user,
-  () => void loadHistory(true),
+  [() => filters.user, onStats],
+  ([user, visible]) => {
+    if (!visible || user === historyUser) return;
+    historyUser = user;
+    void loadHistory(true);
+  },
   { immediate: true },
 );
 
@@ -246,225 +270,224 @@ const statLists = computed(() => {
 </script>
 
 <template>
-  <v-container fluid data-test="tautulli-page">
+  <v-container fluid data-test="tautulli-page" :data-section="section">
     <ServiceDownBanner service="tautulli" />
     <ActivityHeader current="tautulli" />
-    <ActivityPanel
-      :activity="activity.data.value"
-      service="tautulli"
-      empty-key="dashboard.plex.empty"
-      :title="t('activity.now_playing')"
-      class="mb-8"
-      @open="(s) => (metadataKey = s.ratingKey)"
+    <SectionTabs
+      :section="section"
+      :sections="TAUTULLI_SECTIONS"
+      :routes="TAUTULLI_ROUTES"
+      label-prefix="tautulli.nav"
+      data-test="tautulli-nav"
     />
+    <template v-if="section === 'summary'">
+      <ActivityPanel
+        :activity="activity.data.value"
+        service="tautulli"
+        empty-key="dashboard.plex.empty"
+        :title="t('activity.now_playing')"
+        class="mb-5"
+        @open="(s) => (metadataKey = s.ratingKey)"
+      />
+      <WatchSummary service="tautulli" />
+    </template>
 
-    <div class="stats-head">
-      <h2 class="stats-head__title">{{ t('tautulli.section.stats') }}</h2>
-      <div class="stats-head__filters">
-        <SegmentedControl
-          v-model="filters.range"
-          :aria-label="t('activity.range')"
-          :options="
-            TAUTULLI_RANGES.map((range) => ({
-              value: range,
-              label: t(`activity.range_short.${range}`),
-            }))
-          "
-          data-test="tautulli-range"
-        />
-        <SegmentedControl
-          v-model="filters.metric"
-          :aria-label="t('activity.metric')"
-          :options="[
-            { value: 'plays', label: t('tautulli.metric.plays') },
-            { value: 'duration', label: t('tautulli.metric.duration') },
-          ]"
-        />
-        <v-filter-select
-          v-model="filters.user"
-          :items="[
-            { value: '', title: t('tautulli.filter.all_users') },
-            ...(userNames.data.value ?? []).map((u) => ({ value: u.id, title: u.name })),
-          ]"
-          :aria-label="t('tautulli.filter.user')"
-          density="compact"
-          variant="outlined"
-          hide-details
-          class="stats-head__user"
-          data-test="tautulli-user"
-        />
-      </div>
-    </div>
-    <v-progress-linear v-if="stats.isPending.value" indeterminate color="primary" class="mb-4" />
-    <div v-else-if="tiles.length > 0" class="stat-tiles mb-4" data-test="activity-tiles">
-      <div v-for="tile in tiles" :key="tile.key" class="stat-tile" :data-tile="tile.key">
-        <div class="stat-tile__label">{{ t(tile.label) }}</div>
-        <div class="stat-tile__value text-truncate" :title="tile.value ?? ''">
-          {{ tile.value ?? '—' }}
-        </div>
-        <div v-if="tile.detail" class="stat-tile__detail mono text-truncate">
-          {{ tile.detail }}
+    <template v-else>
+      <div class="stats-head">
+        <h2 class="stats-head__title">{{ t('tautulli.section.stats') }}</h2>
+        <div class="stats-head__filters">
+          <SegmentedControl
+            v-model="filters.range"
+            :aria-label="t('activity.range')"
+            :options="
+              TAUTULLI_RANGES.map((range) => ({
+                value: range,
+                label: t(`activity.range_short.${range}`),
+              }))
+            "
+            data-test="tautulli-range"
+          />
+          <SegmentedControl
+            v-model="filters.metric"
+            :aria-label="t('activity.metric')"
+            :options="[
+              { value: 'plays', label: t('tautulli.metric.plays') },
+              { value: 'duration', label: t('tautulli.metric.duration') },
+            ]"
+          />
+          <v-filter-select
+            v-model="filters.user"
+            :items="[
+              { value: '', title: t('tautulli.filter.all_users') },
+              ...(userNames.data.value ?? []).map((u) => ({ value: u.id, title: u.name })),
+            ]"
+            :aria-label="t('tautulli.filter.user')"
+            density="compact"
+            variant="outlined"
+            hide-details
+            class="stats-head__user"
+            data-test="tautulli-user"
+          />
         </div>
       </div>
-    </div>
-    <ChartCard
-      :title="t('activity.weekdays')"
-      :chart="weekdays.data.value"
-      :loading="weekdays.isPending.value"
-      :empty-text="t('tautulli.plays.empty')"
-      :format="valueFormat"
-      class="mb-8"
-      data-test="activity-weekdays"
-    />
+      <v-progress-linear v-if="stats.isPending.value" indeterminate color="primary" class="mb-4" />
+      <div v-else-if="tiles.length > 0" class="stat-tiles mb-4" data-test="activity-tiles">
+        <div v-for="tile in tiles" :key="tile.key" class="stat-tile" :data-tile="tile.key">
+          <div class="stat-tile__label">{{ t(tile.label) }}</div>
+          <div class="stat-tile__value text-truncate" :title="tile.value ?? ''">
+            {{ tile.value ?? '—' }}
+          </div>
+          <div v-if="tile.detail" class="stat-tile__detail mono text-truncate">
+            {{ tile.detail }}
+          </div>
+        </div>
+      </div>
+      <ChartCard
+        :title="t('activity.weekdays')"
+        :chart="weekdays.data.value"
+        :loading="weekdays.isPending.value"
+        :empty-text="t('tautulli.plays.empty')"
+        :format="valueFormat"
+        class="mb-8"
+        data-test="activity-weekdays"
+      />
 
-    <h2 class="stats-head__title mb-3">{{ t('activity.details') }}</h2>
-    <p
-      v-if="!stats.isPending.value && statLists.every(([, list]) => list.length === 0)"
-      class="text-muted mb-4"
-    >
-      {{ t('tautulli.stats.empty') }}
-    </p>
-    <v-row
-      v-else-if="!stats.isPending.value"
-      density="compact"
-      class="mb-4"
-      data-test="tautulli-stats"
-    >
-      <template v-for="[title, list] in statLists" :key="title">
-        <v-col v-if="list.length > 0" cols="12" sm="6" lg="4" xl="3">
-          <v-card variant="flat" border class="h-100">
-            <v-card-title class="text-title-small">{{ t(title) }}</v-card-title>
+      <h2 class="stats-head__title mb-3">{{ t('activity.details') }}</h2>
+      <p
+        v-if="!stats.isPending.value && statLists.every(([, list]) => list.length === 0)"
+        class="text-muted mb-4"
+      >
+        {{ t('tautulli.stats.empty') }}
+      </p>
+      <v-row
+        v-else-if="!stats.isPending.value"
+        density="compact"
+        class="mb-4"
+        data-test="tautulli-stats"
+      >
+        <template v-for="[title, list] in statLists" :key="title">
+          <v-col v-if="list.length > 0" cols="12" sm="6" lg="4" xl="3">
+            <v-card variant="flat" border class="h-100">
+              <v-card-title class="text-title-small">{{ t(title) }}</v-card-title>
+              <v-list density="compact" class="py-0">
+                <v-list-item
+                  v-for="item in list"
+                  :key="item.key ?? item.label ?? ''"
+                  :title="item.label ?? '—'"
+                  :subtitle="item.value"
+                >
+                  <template v-if="item.poster" #prepend>
+                    <v-img :src="item.poster" width="32" height="48" cover class="me-3 rounded" />
+                  </template>
+                </v-list-item>
+              </v-list>
+            </v-card>
+          </v-col>
+        </template>
+      </v-row>
+
+      <v-row density="compact" class="mb-4">
+        <v-col cols="12">
+          <ChartCard
+            :title="t('tautulli.section.plays')"
+            :chart="plays.data.value"
+            :loading="plays.isPending.value"
+            :empty-text="t('tautulli.plays.empty')"
+            :format="valueFormat"
+          >
+            <template #actions>
+              <SegmentedControl
+                v-model="playsMode"
+                :options="[
+                  { value: 'media', label: t('tautulli.plays.mode.media') },
+                  { value: 'stream', label: t('tautulli.plays.mode.stream') },
+                ]"
+              />
+            </template>
+          </ChartCard>
+        </v-col>
+        <v-col v-for="chart in charts" :key="chart.path" cols="12" lg="6">
+          <ChartCard
+            :title="t(chart.title)"
+            :chart="chart.query.data.value"
+            :loading="chart.query.isPending.value"
+            :empty-text="t('tautulli.plays.empty')"
+            :format="chart.path === 'concurrent' ? undefined : valueFormat"
+          />
+        </v-col>
+      </v-row>
+
+      <v-row density="compact">
+        <v-col cols="12" lg="7">
+          <v-card variant="flat" border data-test="tautulli-history">
+            <v-card-title class="text-title-small">{{
+              t('tautulli.section.history')
+            }}</v-card-title>
             <v-list density="compact" class="py-0">
               <v-list-item
-                v-for="item in list"
-                :key="item.key ?? item.label ?? ''"
-                :title="item.label ?? '—'"
-                :subtitle="item.value"
+                v-for="(row, i) in history"
+                :key="`${row.ratingKey}-${row.watchedAt}-${i}`"
+                :title="
+                  row.grandparentTitle
+                    ? `${row.grandparentTitle} — ${row.episodeCode ?? ''} ${row.title ?? ''}`
+                    : (row.title ?? '—')
+                "
+                :subtitle="`${row.userDisplayName ?? '—'} · ${format.dateTime(row.watchedAt * 1000) ?? ''} · ${row.percentComplete}%`"
+                data-test="tautulli-history-row"
+                @click="metadataKey = row.ratingKey"
               >
-                <template v-if="item.poster" #prepend>
-                  <v-img :src="item.poster" width="32" height="48" cover class="me-3 rounded" />
+                <template v-if="row.poster" #prepend>
+                  <v-img :src="row.poster" width="32" height="48" cover class="me-3 rounded" />
                 </template>
               </v-list-item>
             </v-list>
+            <v-card-actions v-if="!historyDone">
+              <v-btn
+                variant="tonal"
+                block
+                :loading="historyLoading"
+                data-test="tautulli-history-more"
+                @click="loadHistory(false)"
+                >{{ t('tautulli.history.load_more') }}</v-btn
+              >
+            </v-card-actions>
           </v-card>
         </v-col>
-      </template>
-    </v-row>
-
-    <v-row density="compact" class="mb-4">
-      <v-col cols="12">
-        <ChartCard
-          :title="t('tautulli.section.plays')"
-          :chart="plays.data.value"
-          :loading="plays.isPending.value"
-          :empty-text="t('tautulli.plays.empty')"
-          :format="valueFormat"
-        >
-          <template #actions>
-            <SegmentedControl
-              v-model="playsMode"
-              :options="[
-                { value: 'media', label: t('tautulli.plays.mode.media') },
-                { value: 'stream', label: t('tautulli.plays.mode.stream') },
-              ]"
-            />
-          </template>
-        </ChartCard>
-      </v-col>
-      <v-col v-for="chart in charts" :key="chart.path" cols="12" lg="6">
-        <ChartCard
-          :title="t(chart.title)"
-          :chart="chart.query.data.value"
-          :loading="chart.query.isPending.value"
-          :empty-text="t('tautulli.plays.empty')"
-          :format="chart.path === 'concurrent' ? undefined : valueFormat"
-        />
-      </v-col>
-    </v-row>
-
-    <v-row density="compact">
-      <v-col cols="12" lg="7">
-        <v-card variant="flat" border data-test="tautulli-history">
-          <v-card-title class="text-title-small">{{ t('tautulli.section.history') }}</v-card-title>
-          <v-list density="compact" class="py-0">
-            <v-list-item
-              v-for="(row, i) in history"
-              :key="`${row.ratingKey}-${row.watchedAt}-${i}`"
-              :title="
-                row.grandparentTitle
-                  ? `${row.grandparentTitle} — ${row.episodeCode ?? ''} ${row.title ?? ''}`
-                  : (row.title ?? '—')
-              "
-              :subtitle="`${row.userDisplayName ?? '—'} · ${format.dateTime(row.watchedAt * 1000) ?? ''} · ${row.percentComplete}%`"
-              data-test="tautulli-history-row"
-              @click="metadataKey = row.ratingKey"
-            >
-              <template v-if="row.poster" #prepend>
-                <v-img :src="row.poster" width="32" height="48" cover class="me-3 rounded" />
-              </template>
-            </v-list-item>
-          </v-list>
-          <v-card-actions v-if="!historyDone">
-            <v-btn
-              variant="tonal"
-              block
-              :loading="historyLoading"
-              data-test="tautulli-history-more"
-              @click="loadHistory(false)"
-              >{{ t('tautulli.history.load_more') }}</v-btn
-            >
-          </v-card-actions>
-        </v-card>
-      </v-col>
-      <v-col cols="12" lg="5">
-        <v-card variant="flat" border class="mb-3" data-test="tautulli-libraries">
-          <v-card-title class="text-title-small">{{
-            t('tautulli.section.libraries')
-          }}</v-card-title>
-          <p v-if="(libraries.data.value ?? []).length === 0" class="text-muted px-4 pb-4">
-            {{ t('tautulli.libraries.empty') }}
-          </p>
-          <v-list v-else density="compact" class="py-0">
-            <v-list-item
-              v-for="(lib, i) in libraries.data.value"
-              :key="i"
-              :title="lib.name ?? '—'"
-              :subtitle="
-                lib.childCount !== null && lib.type === 'show'
-                  ? `${t('tautulli.libraries.items', { count: lib.count })} · ${t('tautulli.libraries.episodes', { count: lib.childCount })}`
-                  : t('tautulli.libraries.items', { count: lib.count })
-              "
-            />
-          </v-list>
-        </v-card>
-        <v-card variant="flat" border data-test="tautulli-users">
-          <v-card-title class="text-title-small">{{ t('tautulli.section.users') }}</v-card-title>
-          <p v-if="(users.data.value ?? []).length === 0" class="text-muted px-4 pb-4">
-            {{ t('tautulli.users.empty') }}
-          </p>
-          <v-table v-else density="compact">
-            <thead>
-              <tr>
-                <th>{{ t('tautulli.users.col.user') }}</th>
-                <th>{{ t('tautulli.users.col.plays') }}</th>
-                <th>{{ t('tautulli.users.col.duration') }}</th>
-                <th>{{ t('tautulli.users.col.last_seen') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(user, i) in users.data.value" :key="i">
-                <td>{{ user.friendlyName ?? '—' }}</td>
-                <td>{{ user.plays }}</td>
-                <td>{{ durationLabel(user.durationSeconds) }}</td>
-                <td class="text-no-wrap">
-                  {{ user.lastSeen > 0 ? format.date(user.lastSeen * 1000) : '—' }}
-                </td>
-              </tr>
-            </tbody>
-          </v-table>
-        </v-card>
-      </v-col>
-    </v-row>
+        <v-col cols="12" lg="5">
+          <LibrariesCard
+            :libraries="libraries.data.value ?? (libraries.isPending.value ? undefined : [])"
+            class="mb-3"
+            data-test="tautulli-libraries"
+          />
+          <v-card variant="flat" border data-test="tautulli-users">
+            <v-card-title class="text-title-small">{{ t('tautulli.section.users') }}</v-card-title>
+            <p v-if="(users.data.value ?? []).length === 0" class="text-muted px-4 pb-4">
+              {{ t('tautulli.users.empty') }}
+            </p>
+            <v-table v-else density="compact">
+              <thead>
+                <tr>
+                  <th>{{ t('tautulli.users.col.user') }}</th>
+                  <th>{{ t('tautulli.users.col.plays') }}</th>
+                  <th>{{ t('tautulli.users.col.duration') }}</th>
+                  <th>{{ t('tautulli.users.col.last_seen') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(user, i) in users.data.value" :key="i">
+                  <td>{{ user.friendlyName ?? '—' }}</td>
+                  <td>{{ user.plays }}</td>
+                  <td>{{ durationLabel(user.durationSeconds) }}</td>
+                  <td class="text-no-wrap">
+                    {{ user.lastSeen > 0 ? format.date(user.lastSeen * 1000) : '—' }}
+                  </td>
+                </tr>
+              </tbody>
+            </v-table>
+          </v-card>
+        </v-col>
+      </v-row>
+    </template>
 
     <TautulliMetadataDialog :rating-key="metadataKey" @close="metadataKey = null" />
   </v-container>

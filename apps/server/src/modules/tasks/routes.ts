@@ -30,6 +30,7 @@ export const taskRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     '/api/admin/settings/tasks/:id/save',
     {
+      config: { audit: { action: 'settings.update', fields: ['enabled', 'intervalMinutes'] } },
       schema: {
         params: scheduledTaskParamsSchema,
         body: scheduledTaskSaveRequestSchema,
@@ -41,7 +42,10 @@ export const taskRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/settings/tasks/:id/run',
-    { schema: { params: scheduledTaskParamsSchema, response: { 200: scheduledTaskSchema } } },
+    {
+      config: { audit: { action: 'task.run' } },
+      schema: { params: scheduledTaskParamsSchema, response: { 200: scheduledTaskSchema } },
+    },
     async (request) => {
       await app.tasks.run(request.params.id);
       return app.tasks.state(request.params.id);

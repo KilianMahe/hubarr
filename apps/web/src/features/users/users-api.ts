@@ -9,10 +9,17 @@ import {
   SERVICE_IDS,
   SERVICE_SETTINGS,
   arrOkSchema,
+  embyUsersResponseSchema,
   managedUserSchema,
+  plexAuthSettingsSchema,
+  plexCandidatesResponseSchema,
+  plexImportResponseSchema,
   permissionKey,
+  seerrLinksResponseSchema,
   userListResponseSchema,
   type BootstrapServices,
+  type PlexAuthSettings,
+  type PlexImportRequest,
   type ServiceFamily,
   type ServiceId,
   type UserCreateRequest,
@@ -22,6 +29,10 @@ import {
 import { api } from '../../app/api/client';
 
 export const USERS_KEY = ['admin', 'users'] as const;
+export const PLEX_CANDIDATES_KEY = ['admin', 'users', 'plex'] as const;
+export const PLEX_AUTH_KEY = ['admin', 'users', 'plex-settings'] as const;
+export const SEERR_LINKS_KEY = ['admin', 'users', 'seerr'] as const;
+export const EMBY_USERS_KEY = ['admin', 'users', 'emby'] as const;
 
 export const usersApi = {
   list: (signal?: AbortSignal) => api.get('/api/admin/users', userListResponseSchema, signal),
@@ -29,6 +40,19 @@ export const usersApi = {
   save: (id: number, body: UserUpdateRequest) =>
     api.post(`/api/admin/users/${id}/save`, body, managedUserSchema),
   remove: (id: number) => api.post(`/api/admin/users/${id}/delete`, {}, arrOkSchema),
+  plexCandidates: (signal?: AbortSignal) =>
+    api.get('/api/admin/users/plex', plexCandidatesResponseSchema, signal),
+  plexImport: (body: PlexImportRequest) =>
+    api.post('/api/admin/users/plex/import', body, plexImportResponseSchema),
+  plexSettings: (signal?: AbortSignal) =>
+    api.get('/api/admin/users/plex/settings', plexAuthSettingsSchema, signal),
+  savePlexSettings: (body: PlexAuthSettings) =>
+    api.post('/api/admin/users/plex/settings', body, plexAuthSettingsSchema),
+  seerrLinks: (signal?: AbortSignal) =>
+    api.get('/api/admin/users/seerr', seerrLinksResponseSchema, signal),
+  /** Utilisateurs Emby proposés au lien d'un compte (suivi de lecture, lot 8.2). */
+  embyUsers: (signal?: AbortSignal) =>
+    api.get('/api/admin/users/emby', embyUsersResponseSchema, signal),
 };
 
 export interface PermissionRow {

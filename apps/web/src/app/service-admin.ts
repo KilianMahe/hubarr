@@ -57,8 +57,7 @@ const ARR_GROUP_ICONS: Record<string, string> = {
 
 /** Retour des pages d'administration vers la section « Services » des paramètres. */
 export const SETTINGS_SERVICES_LOCATION: RouteLocationRaw = {
-  name: 'settings',
-  hash: '#section-services',
+  name: 'settings-services',
 };
 
 const link = (id: string, icon: string, labelKey: string, to: RouteLocationRaw = { name: id }) => ({

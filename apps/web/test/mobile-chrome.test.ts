@@ -14,14 +14,13 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, withDirectives } from 'vue';
 import type { useRoute } from 'vue-router';
-import { bottomNavActive, bottomNavMenuActive } from '../src/app/navigation';
+import { bottomNavActive, type BottomNavItem } from '../src/app/navigation';
 import { LONG_PRESS_MS, vLongPress } from '../src/app/long-press';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { RADARR_BOTTOM_NAV } from '../src/features/movies/radarr-pages';
 import { SEERR_BOTTOM_NAV } from '../src/features/seerr/seerr-nav';
 import { SONARR_BOTTOM_NAV } from '../src/features/series/sonarr-pages';
 import { serviceSettingsBottomNav } from '../src/app/service-admin';
-import { SETTINGS_BOTTOM_NAV } from '../src/features/settings/sections';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, setViewportWidth, settle } from './helpers';
 
 const t = (key: string, values: Record<string, unknown> = {}) => i18n.global.t(key, values);
@@ -92,46 +91,10 @@ describe('onglets actifs de la barre basse', () => {
   });
 });
 
-describe('barre basse des paramètres (lot 3)', () => {
-  const at = (name: string, hash = '') => ({ name, hash }) as unknown as Route;
-  const activeIn = (items: typeof SETTINGS_BOTTOM_NAV, route: Route) =>
+describe('barre basse des pages d’administration d’un service', () => {
+  const at = (name: string) => ({ name, hash: '' }) as unknown as Route;
+  const activeIn = (items: BottomNavItem[], route: Route) =>
     items.filter((item) => bottomNavActive(item, route)).map((item) => item.labelKey);
-
-  it('page Paramètres : quatre onglets, sections regroupées, « Services » sans fragment', () => {
-    expect(SETTINGS_BOTTOM_NAV.map((item) => item.testId)).toEqual([
-      'tab-services',
-      'tab-users',
-      'tab-group-interface',
-      'tab-group-system',
-    ]);
-    expect(
-      SETTINGS_BOTTOM_NAV.map((item) => item.menu?.map((entry) => entry.testId) ?? []),
-    ).toEqual([
-      [],
-      [],
-      ['tab-display', 'tab-languages'],
-      ['tab-tasks', 'tab-backup', 'tab-logs', 'tab-about'],
-    ]);
-    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings'))).toEqual(['admin.nav.services']);
-    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-users'))).toEqual([
-      'admin.nav.users',
-    ]);
-    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-languages'))).toEqual([
-      'admin.nav.group_interface',
-    ]);
-    expect(activeIn(SETTINGS_BOTTOM_NAV, at('settings', '#section-tasks'))).toEqual([
-      'admin.nav.group_system',
-    ]);
-    expect(activeIn(SETTINGS_BOTTOM_NAV, at('dashboard'))).toEqual([]);
-  });
-
-  it('page Paramètres : seule l’entrée de la section ouverte est active dans son menu', () => {
-    const system = SETTINGS_BOTTOM_NAV.find((item) => item.testId === 'tab-group-system');
-    const route = at('settings', '#section-backup');
-    expect(
-      system?.menu?.filter((entry) => bottomNavMenuActive(entry, route)).map((e) => e.testId),
-    ).toEqual(['tab-backup']);
-  });
 
   it('paramètres d’un service : un onglet par groupe, actif sur chacune de ses pages', () => {
     const items = serviceSettingsBottomNav('radarr', 'radarr');
@@ -455,8 +418,8 @@ describe('onglet « Serveur »', () => {
     expect(document.body.textContent).toContain(
       t('server.command_started', { name: t('media.films.actions.refresh_all_title') }),
     );
-    // Snackbar en haut sur mobile.
-    expect($('.v-snackbar')?.className).toContain('v-snackbar--top');
+    // Toasts en haut sur mobile.
+    expect($('[data-test="toast-region"]')?.className).toContain('app-toaster--top');
   });
 
   it('utilisateur : la page Système est réservée aux admins, la version n’est pas demandée', async () => {

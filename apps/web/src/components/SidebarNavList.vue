@@ -4,11 +4,13 @@
 // repliables (Films, Séries, Téléchargements, Activité) et compteurs (demandes
 // en attente, téléchargements actifs, lectures en cours). Partagées par la
 // barre latérale et la page Plus du mobile.
+// En rail (barre repliée), icônes seules : libellé en infobulle, compteurs et
+// incidents en pastille sur l'icône, groupes ouverts en menu à droite.
 import { libraryCountsSchema, seerrPendingCountSchema, type LibraryCounts } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, mergeProps, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { healthColor, type DrawerServiceItem, type DrawerServiceSection } from '../app/drawer';
 import { downloadBadges } from '../app/download-watch';
 import { compactSpeed, useLiveDownloadSpeed } from '../app/download-speed';
@@ -21,10 +23,11 @@ import { useHubarrTheme } from '../app/theme/controller';
 import { seerrApi } from '../features/seerr/seerr-api';
 import ServiceDot from './ds/ServiceDot.vue';
 
-const props = defineProps<{ sections: DrawerServiceSection[] }>();
+const props = defineProps<{ sections: DrawerServiceSection[]; rail?: boolean }>();
 const { t, n, locale } = useI18n();
 const session = useSessionStore();
 const route = useRoute();
+const router = useRouter();
 const theme = useHubarrTheme();
 // Groupes (Films, Séries, Téléchargements, Activité) ouverts par défaut.
 const opened = ref<string[]>([]);
@@ -116,10 +119,125 @@ function badgeLabel(item: DrawerServiceItem): string | undefined {
   if (item.badge === 'streams') return t('sidebar.streams', { count });
   return undefined;
 }
+
+// Rail : pastille de l'icône (incident d'abord, puis débit et compteurs) et
+// libellé complet de l'infobulle.
+function railBadge(item: DrawerServiceItem): string | null {
+  if (down(item) || (item.children ?? []).some(down)) return 'error';
+  if (speedOf(item) !== null) return 'success';
+  if (badgeOf(item) === 0) return null;
+  return item.badge === 'streams' ? 'success' : 'primary';
+}
+function railLabel(item: DrawerServiceItem): string {
+  const detail =
+    down(item) || (item.children ?? []).some(down)
+      ? t('topbar.health.status.down')
+      : speedOf(item) !== null
+        ? t('sidebar.download_speed', { speed: speedOf(item) })
+        : (badgeLabel(item) ?? (badgeOf(item) > 0 ? capped(badgeOf(item)) : null));
+  return detail === null ? label(item) : `${label(item)} · ${detail}`;
+}
+// Groupe actif en rail : la page courante est celle d'une de ses entrées.
+const groupActive = (item: DrawerServiceItem) =>
+  (item.children ?? []).some(
+    (child) => child.to !== undefined && route.path.startsWith(router.resolve(child.to).path),
+  );
 </script>
 
 <template>
-  <v-list v-model:opened="opened" nav density="compact" class="sidebar__list">
+  <v-list v-if="rail" nav density="compact" class="sidebar__list sidebar__list--rail">
+    <template v-for="section in sections" :key="section.titleKey ?? 'head'">
+      <v-divider v-if="section.titleKey" class="sidebar__rail-divider" />
+      <template v-for="item in section.items" :key="item.key">
+        <v-menu v-if="item.children" location="end" :offset="8">
+          <template #activator="{ props: menu }">
+            <v-tooltip location="end" :text="railLabel(item)">
+              <template #activator="{ props: tip }">
+                <v-list-item
+                  v-bind="mergeProps(menu, tip)"
+                  :active="groupActive(item)"
+                  :aria-label="railLabel(item)"
+                  class="sidebar__item"
+                  :data-drawer-item="item.key"
+                >
+                  <template #prepend>
+                    <v-badge
+                      :model-value="railBadge(item) !== null"
+                      :color="railBadge(item) ?? undefined"
+                      dot
+                    >
+                      <v-icon :icon="item.icon" />
+                    </v-badge>
+                  </template>
+                </v-list-item>
+              </template>
+            </v-tooltip>
+          </template>
+          <v-list
+            nav
+            density="compact"
+            class="sidebar__list sidebar__menu"
+            :data-drawer-group="item.key"
+          >
+            <v-list-subheader class="sidebar__section">{{ label(item) }}</v-list-subheader>
+            <v-list-item
+              v-for="child in item.children"
+              :key="child.key"
+              :to="child.to"
+              class="sidebar__item"
+              :data-drawer-item="child.key"
+            >
+              <template #prepend>
+                <ServiceDot
+                  :service="child.service"
+                  :color="markerColor(child)"
+                  class="sidebar__dot"
+                />
+              </template>
+              <v-list-item-title>{{ label(child) }}</v-list-item-title>
+              <template #append>
+                <span
+                  v-if="down(child)"
+                  class="sidebar__down"
+                  role="img"
+                  :aria-label="t('topbar.health.status.down')"
+                />
+                <span v-else-if="badgeOf(child) > 0" class="sidebar__count mono">{{
+                  capped(badgeOf(child))
+                }}</span>
+                <span v-else-if="libraryCount(child) !== null" class="sidebar__total mono">{{
+                  n(libraryCount(child) ?? 0)
+                }}</span>
+              </template>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+        <v-tooltip v-else location="end" :text="railLabel(item)">
+          <template #activator="{ props: tip }">
+            <v-list-item
+              v-bind="{ ...tip, ...activeProps(item) }"
+              :to="item.to"
+              :exact="item.key === 'sidebar.nav.home'"
+              :aria-label="railLabel(item)"
+              class="sidebar__item"
+              :data-drawer-item="item.key"
+            >
+              <template #prepend>
+                <v-badge
+                  :model-value="railBadge(item) !== null"
+                  :color="railBadge(item) ?? undefined"
+                  dot
+                >
+                  <v-icon :icon="item.icon" />
+                </v-badge>
+              </template>
+            </v-list-item>
+          </template>
+        </v-tooltip>
+      </template>
+    </template>
+  </v-list>
+  <v-list v-else v-model:opened="opened" nav density="compact" class="sidebar__list">
     <template v-for="section in sections" :key="section.titleKey ?? 'head'">
       <v-list-subheader v-if="section.titleKey" class="sidebar__section">{{
         t(section.titleKey)
@@ -315,6 +433,34 @@ function badgeLabel(item: DrawerServiceItem): string | undefined {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
+}
+/* Rail : entrées carrées centrées, sans libellé ni compteur (pastille sur l'icône). */
+.sidebar__list--rail {
+  padding-inline: 10px;
+}
+.sidebar__list--rail :deep(.sidebar__item) {
+  justify-content: center;
+  padding-inline: 13px;
+}
+.sidebar__list--rail :deep(.sidebar__item .v-list-item__prepend) {
+  margin: 0;
+}
+.sidebar__list--rail :deep(.sidebar__item .v-list-item__spacer) {
+  display: none;
+}
+.sidebar__list--rail :deep(.sidebar__item .v-list-item__prepend > .v-badge .v-icon) {
+  font-size: 18px;
+}
+.sidebar__rail-divider {
+  margin: 10px 6px;
+}
+.sidebar__menu {
+  min-width: 220px;
+  padding: 6px;
+  background: rgb(var(--v-theme-surface));
+}
+.sidebar__menu .sidebar__section {
+  margin-top: 0;
 }
 .sidebar__down {
   width: 7px;

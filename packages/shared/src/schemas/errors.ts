@@ -21,6 +21,20 @@ export const API_ERROR_CODES = [
   'EMAIL_TAKEN',
   /** Opération qui laisserait Hubarr sans administrateur (ou retirerait ses droits au compte courant). */
   'LAST_ADMIN',
+  /** Connexion avec Plex désactivée, ou Plex non configuré. */
+  'PLEX_LOGIN_DISABLED',
+  /** PIN Plex absent ou expiré : recommencer. */
+  'PLEX_PIN_EXPIRED',
+  /** Compte Plex non importé dans Hubarr. */
+  'PLEX_ACCOUNT_UNKNOWN',
+  /** Compte Plex importé, mais sans accès au serveur Plex configuré. */
+  'PLEX_NO_ACCESS',
+  /** Demande Seerr refusée : quota de l'utilisateur Seerr atteint. */
+  'SEERR_QUOTA_EXCEEDED',
+  /** Titre (ou saisons) déjà demandé ou disponible. */
+  'SEERR_ALREADY_REQUESTED',
+  /** L'utilisateur Seerr lié n'a pas le droit de demander ce titre. */
+  'SEERR_REQUEST_FORBIDDEN',
   'SERVICE_NOT_CONFIGURED',
   'SERVICE_UNREACHABLE',
   'UPSTREAM_ERROR',

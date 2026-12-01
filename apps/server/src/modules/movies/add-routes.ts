@@ -125,7 +125,14 @@ export const movieAddRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/add`,
     {
-      config,
+      config: {
+        ...config,
+        audit: {
+          action: 'movie.add',
+          fields: ['tmdbId', 'year'],
+          target: (request) => ({ label: (request.body as { title?: string }).title ?? null }),
+        },
+      },
       schema: {
         params: slugParams,
         body: movieAddRequestSchema,

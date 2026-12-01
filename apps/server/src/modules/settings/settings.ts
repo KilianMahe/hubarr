@@ -12,6 +12,30 @@ export const SETTING_KEYS = {
   setupCompleted: 'setup_completed',
   /** Langue de l'interface (`en` ou `fr`). */
   displayLanguage: 'display_language',
+  /** Notifications (`modules/notifications`) : adresse publique ; jamais exporté. */
+  notifications: 'notifications',
+  /** Monitoring des services (`modules/monitoring`) : intervalle, seuil, GitHub. */
+  monitoring: 'monitoring',
+  /** Téléchargements bloqués (`modules/stalled`) : seuil, action automatique. */
+  stalled: 'stalled',
+  /** Suggestions de nettoyage (`modules/cleanup`) : règles et exclusions. */
+  cleanup: 'cleanup',
+  /** Fichiers orphelins (`modules/orphans`) : correspondances de chemins et exclusions. */
+  orphans: 'orphans',
+  /** Langues automatiques de Plex (`modules/plex-languages`) : réglages. */
+  plexLanguages: 'plex_languages',
+  /** Langues automatiques de Plex : dernières propagations. */
+  plexLanguagesHistory: 'plex_languages_history',
+  /** Seuils des alertes TrueNAS (`modules/truenas`). */
+  truenas: 'truenas',
+  /** Connexion avec Plex (`modules/plex-auth`). */
+  plexAuth: 'plex_auth',
+  /** Identifiant client de Hubarr auprès de plex.tv, tiré une fois. */
+  plexClientId: 'plex_client_id',
+  /** Journal d'activité (`modules/audit`) : rétention. */
+  audit: 'audit',
+  /** Clés VAPID du web push (`modules/notifications/web-push`), tirées une fois ; jamais exporté. */
+  webPushVapid: 'web_push_vapid',
 } as const;
 
 /** Clés construites : visibilité dans le menu, mise en page du dashboard (P1.5). */

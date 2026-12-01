@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Catalogue des widgets de l'accueil (lot 9) : composant, libellé et condition
+// d'affichage de chacun. Un widget dont le service n'est pas lisible par le
+// compte (`configured`, calculé selon ses droits) n'est ni affiché ni proposé
+// à l'ajout ; il garde sa place dans la disposition enregistrée. Chaque
+// widget se masque aussi seul quand il n'a rien à montrer. Les widgets des
+// lots 9.2 et 9.3 (Reprendre, Statut des services, Débit…) ne sont pas dans la disposition
+// par défaut : on les ajoute depuis le catalogue.
+
+import {
+  dashboardSectionLabelKey,
+  type DashboardPage,
+  type DashboardSection,
+  type HomeWidgetId,
+} from '@hubarr/shared';
+import type { Component } from 'vue';
+import AttentionCard from './AttentionCard.vue';
+import HomeStats from './HomeStats.vue';
+import ActivityCard from './cards/ActivityCard.vue';
+import DisksCard from './cards/DisksCard.vue';
+import DownloadsCard from './cards/DownloadsCard.vue';
+import EmbyCard from './cards/EmbyCard.vue';
+import HealthCard from './cards/HealthCard.vue';
+import QueueCard from './cards/QueueCard.vue';
+import RecentRow from './cards/RecentRow.vue';
+import RequestsCard from './cards/RequestsCard.vue';
+import TransmissionCard from './cards/TransmissionCard.vue';
+import TrendingRow from './cards/TrendingRow.vue';
+import UpcomingCard from './cards/UpcomingCard.vue';
+import WatchlistRow from './cards/WatchlistRow.vue';
+import MyRequestsCard from './cards/MyRequestsCard.vue';
+import ResumeCard from './cards/ResumeCard.vue';
+import SearchCard from './cards/SearchCard.vue';
+import StatusCard from './cards/StatusCard.vue';
+import TrueNasCard from './cards/TrueNasCard.vue';
+import TrueNasNetworkCard from './cards/TrueNasNetworkCard.vue';
+import TodayCard from './cards/TodayCard.vue';
+import UpdatesCard from './cards/UpdatesCard.vue';
+import WatchStatsCard from './cards/WatchStatsCard.vue';
+import NotificationsCard from './cards/NotificationsCard.vue';
+import ShortcutsCard from './cards/ShortcutsCard.vue';
+import ThroughputCard from './cards/ThroughputCard.vue';
+
+type Configured = DashboardPage['configured'];
+
+/** Compte connecté : rôle (widgets réservés aux admins). */
+export interface HomeWidgetViewer {
+  admin: boolean;
+}
+
+interface HomeWidgetDef {
+  component: Component;
+  /** Clé i18n du nom du widget (mode édition, catalogue, annonces). */
+  labelKey: string;
+  /** Service requis, lisible par le compte (et rôle, pour les widgets d'admin). */
+  available: (configured: Configured, viewer: HomeWidgetViewer) => boolean;
+}
+
+const always = () => true;
+const libraries = (c: Configured) => c.radarr || c.sonarr;
+const section = (key: DashboardSection) => dashboardSectionLabelKey(key);
+
+export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
+  stats: { component: HomeStats, labelKey: 'dashboard.home.stats_label', available: always },
+  attention: { component: AttentionCard, labelKey: 'dashboard.attention.title', available: always },
+  queue: { component: QueueCard, labelKey: section('queue'), available: libraries },
+  upcoming: { component: UpcomingCard, labelKey: section('upcoming'), available: libraries },
+  recent: { component: RecentRow, labelKey: section('recent'), available: libraries },
+  disks: { component: DisksCard, labelKey: section('disks'), available: libraries },
+  downloads: {
+    component: DownloadsCard,
+    labelKey: section('downloads'),
+    available: (c) => c.downloads,
+  },
+  requests: { component: RequestsCard, labelKey: section('requests'), available: (c) => c.seerr },
+  health: { component: HealthCard, labelKey: section('health'), available: always },
+  plex: {
+    component: ActivityCard,
+    labelKey: section('plex'),
+    available: (c) => c.tautulli || c.tracearr,
+  },
+  emby: { component: EmbyCard, labelKey: section('emby'), available: (c) => c.emby },
+  transmission: {
+    component: TransmissionCard,
+    labelKey: section('transmission'),
+    available: (c) => c.transmission,
+  },
+  trending: { component: TrendingRow, labelKey: section('trending'), available: (c) => c.tmdb },
+  watchlist: { component: WatchlistRow, labelKey: section('watchlist'), available: (c) => c.tmdb },
+  today: { component: TodayCard, labelKey: 'dashboard.today.title', available: libraries },
+  resume: {
+    component: ResumeCard,
+    labelKey: 'dashboard.resume.title',
+    available: (c) => c.plex || c.emby,
+  },
+  status: { component: StatusCard, labelKey: 'dashboard.status.title', available: always },
+  updates: {
+    component: UpdatesCard,
+    labelKey: 'dashboard.updates.title',
+    available: (_c, viewer) => viewer.admin,
+  },
+  truenas: {
+    component: TrueNasCard,
+    labelKey: 'dashboard.truenas.title',
+    available: (c) => c.truenas,
+  },
+  truenas_network: {
+    component: TrueNasNetworkCard,
+    labelKey: 'dashboard.truenas_network.title',
+    available: (c) => c.truenas,
+  },
+  watch_stats: {
+    component: WatchStatsCard,
+    labelKey: 'dashboard.watch_stats.title',
+    available: (c) => c.tracearr || c.tautulli,
+  },
+  my_requests: {
+    component: MyRequestsCard,
+    labelKey: 'dashboard.my_requests.title',
+    available: (c) => c.seerr,
+  },
+  search: { component: SearchCard, labelKey: 'dashboard.search.title', available: libraries },
+  throughput: {
+    component: ThroughputCard,
+    labelKey: 'dashboard.throughput.title',
+    available: (c) => c.downloads || c.gluetun,
+  },
+  notifications: {
+    component: NotificationsCard,
+    labelKey: 'dashboard.notifications.title',
+    available: (_c, viewer) => viewer.admin,
+  },
+  shortcuts: { component: ShortcutsCard, labelKey: 'dashboard.shortcuts.title', available: always },
+};
+
+/**
+ * Groupes de la fenêtre « Ajouter des widgets », dans l'ordre d'affichage :
+ * chaque widget est rangé sous le service (ou la famille de services) dont il
+ * montre les données.
+ */
+export const HOME_WIDGET_GROUPS = [
+  'general',
+  'libraries',
+  'downloads',
+  'playback',
+  'requests',
+  'discover',
+  'monitoring',
+] as const;
+export type HomeWidgetGroup = (typeof HOME_WIDGET_GROUPS)[number];
+
+export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
+  stats: 'general',
+  attention: 'general',
+  search: 'general',
+  shortcuts: 'general',
+  queue: 'libraries',
+  upcoming: 'libraries',
+  recent: 'libraries',
+  today: 'libraries',
+  disks: 'libraries',
+  downloads: 'downloads',
+  transmission: 'downloads',
+  throughput: 'downloads',
+  plex: 'playback',
+  emby: 'playback',
+  resume: 'playback',
+  watch_stats: 'playback',
+  requests: 'requests',
+  my_requests: 'requests',
+  trending: 'discover',
+  watchlist: 'discover',
+  health: 'monitoring',
+  status: 'monitoring',
+  updates: 'monitoring',
+  truenas: 'monitoring',
+  truenas_network: 'monitoring',
+  notifications: 'monitoring',
+};
+
+/** Widgets proposés, rangés par groupe (ordre du catalogue) ; groupes vides omis. */
+export function groupedCatalog(
+  ids: readonly HomeWidgetId[],
+): { group: HomeWidgetGroup; ids: HomeWidgetId[] }[] {
+  return HOME_WIDGET_GROUPS.map((group) => ({
+    group,
+    ids: ids.filter((id) => HOME_WIDGET_GROUP[id] === group),
+  })).filter((entry) => entry.ids.length > 0);
+}

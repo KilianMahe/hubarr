@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Faux Seerr (P3f.4) monté sous `/seerr` (`/api/v1/…`, en-tête `X-Api-Key`) :
-// demandes (approuver, refuser, relancer, supprimer, modifier), fiches TMDB,
+// demandes (approuver, refuser, relancer, supprimer, modifier ; nouvelle
+// demande au nom de l'utilisateur de `X-API-User`, lot 7), fiches TMDB,
 // utilisateurs (création, permissions, suppression), réglages (clés en clair
 // pour vérifier le masquage de Hubarr), serveurs Radarr/Sonarr, règles,
 // tâches, cache, journaux. État en mémoire, réinitialisé par `POST /__reset`.
@@ -113,6 +114,7 @@ function initialState() {
       },
     ] as Row[],
     nextUser: 10,
+    nextRequest: 10,
   };
 }
 
@@ -137,6 +139,19 @@ const TMDB: Record<string, Row> = {
     posterPath: null,
     firstAirDate: '2021-01-01',
     genres: [],
+  },
+  // Série de Découvrir (faux TMDB) : saison 1 disponible, saisons 2 et 3 à demander.
+  'tv/9602': {
+    name: 'Marées Hautes',
+    posterPath: null,
+    firstAirDate: '2023-01-01',
+    seasons: [
+      { seasonNumber: 0, episodeCount: 2 },
+      { seasonNumber: 1, episodeCount: 8 },
+      { seasonNumber: 2, episodeCount: 8 },
+      { seasonNumber: 3, episodeCount: 6 },
+    ],
+    mediaInfo: { status: 4, seasons: [{ seasonNumber: 1, status: 5 }], requests: [] },
   },
 };
 
@@ -164,27 +179,65 @@ export const seerrMock: FastifyPluginAsync = async (app) => {
     commitTag: 'v2.7.3',
     updateAvailable: false,
   }));
-  app.get<{ Querystring: { take?: string; skip?: string; filter?: string } }>(
-    '/api/v1/request',
-    async (request) => {
-      const take = Number(request.query.take ?? 20);
-      const skip = Number(request.query.skip ?? 0);
-      const filter = request.query.filter;
-      const list = state.requests.filter(
-        (r) =>
-          filter === undefined ||
-          (filter === 'pending' ? r.status === 1 : filter === 'approved' ? r.status === 2 : true),
-      );
-      return {
-        pageInfo: {
-          pages: Math.max(1, Math.ceil(list.length / take)),
-          results: list.length,
-          page: Math.floor(skip / take) + 1,
-        },
-        results: list.slice(skip, skip + take),
-      };
-    },
-  );
+  app.get<{
+    Querystring: { take?: string; skip?: string; filter?: string; requestedBy?: string };
+  }>('/api/v1/request', async (request) => {
+    const take = Number(request.query.take ?? 20);
+    const skip = Number(request.query.skip ?? 0);
+    const filter = request.query.filter;
+    const requestedBy = request.query.requestedBy;
+    const list = state.requests.filter(
+      (r) =>
+        (requestedBy === undefined ||
+          (r.requestedBy as { id?: number } | undefined)?.id === Number(requestedBy)) &&
+        (filter === undefined ||
+          (filter === 'pending' ? r.status === 1 : filter === 'approved' ? r.status === 2 : true)),
+    );
+    return {
+      pageInfo: {
+        pages: Math.max(1, Math.ceil(list.length / take)),
+        results: list.length,
+        page: Math.floor(skip / take) + 1,
+      },
+      results: list.slice(skip, skip + take),
+    };
+  });
+  // Nouvelle demande : au nom de l'utilisateur de `X-API-User`, sinon du propriétaire.
+  app.post<{
+    Body: {
+      mediaType?: string;
+      mediaId?: number;
+      seasons?: number[];
+      serverId?: number;
+      profileId?: number;
+      rootFolder?: string;
+      tags?: number[];
+    };
+  }>('/api/v1/request', async (request, reply) => {
+    const header = request.headers['x-api-user'];
+    const userId = typeof header === 'string' ? Number(header) : 1;
+    const user = state.users.find((u) => u.id === userId);
+    if (user === undefined) return reply.code(404).send({ message: 'User not found' });
+    const created: Row = {
+      id: state.nextRequest++,
+      status: userId === 1 ? 2 : 1,
+      type: request.body.mediaType,
+      media: { tmdbId: request.body.mediaId, status: 2, mediaType: request.body.mediaType },
+      requestedBy: { id: user.id, displayName: user.displayName },
+      ...(request.body.seasons
+        ? { seasons: request.body.seasons.map((seasonNumber) => ({ seasonNumber })) }
+        : {}),
+      // Options avancées, gardées telles quelles (Seerr les filtre selon les permissions).
+      ...Object.fromEntries(
+        (['serverId', 'profileId', 'rootFolder', 'tags'] as const).flatMap((key) =>
+          request.body[key] === undefined ? [] : [[key, request.body[key]]],
+        ),
+      ),
+      createdAt: '2026-11-30T10:00:00.000Z',
+    };
+    state.requests.unshift(created);
+    return reply.code(201).send(created);
+  });
   app.get('/api/v1/request/count', async () => ({
     total: state.requests.length,
     pending: state.requests.filter((r) => r.status === 1).length,
@@ -251,9 +304,13 @@ export const seerrMock: FastifyPluginAsync = async (app) => {
     state.users = state.users.filter((u) => u.id !== Number(request.params.id));
     return reply.code(204).send();
   });
-  app.get('/api/v1/user/:id/quota', async () => ({
+  // bob (2) : quota de séries limité.
+  app.get<{ Params: { id: string } }>('/api/v1/user/:id/quota', async (request) => ({
     movie: { limit: 0, days: 7, used: 0 },
-    tv: { limit: 0, days: 7, used: 0 },
+    tv:
+      request.params.id === '2'
+        ? { limit: 5, days: 7, used: 1, remaining: 4, restricted: false }
+        : { limit: 0, days: 7, used: 0 },
   }));
   app.get<{ Params: { id: string } }>('/api/v1/user/:id/requests', async (request) => ({
     results: state.requests.filter((r) => (r.requestedBy as Row).id === Number(request.params.id)),
@@ -338,6 +395,66 @@ export const seerrMock: FastifyPluginAsync = async (app) => {
           rootFolders: [{ id: 1, path: '/films' }],
         }
       : reply.code(400).send({ message: 'Failed to connect to Radarr' }),
+  );
+  // Serveurs proposés aux demandes (options avancées) : Radarr de l'état, Sonarr fixe.
+  app.get('/api/v1/service/radarr', async () =>
+    state.radarr.map((s) => ({
+      id: s.id,
+      name: s.name,
+      is4k: s.is4k,
+      isDefault: s.isDefault,
+      activeProfileId: s.activeProfileId,
+      activeDirectory: s.activeDirectory,
+      activeTags: s.tags ?? [],
+    })),
+  );
+  app.get('/api/v1/service/sonarr', async () => [
+    {
+      id: 0,
+      name: 'Sonarr',
+      is4k: false,
+      isDefault: true,
+      activeProfileId: 4,
+      activeDirectory: '/series',
+      activeTags: [1],
+    },
+    {
+      id: 1,
+      name: 'Sonarr Anime',
+      is4k: false,
+      isDefault: false,
+      activeProfileId: 8,
+      activeDirectory: '/anime',
+      activeTags: [],
+    },
+  ]);
+  app.get<{ Params: { id: string } }>('/api/v1/service/sonarr/:id', async (request) =>
+    request.params.id === '1'
+      ? {
+          profiles: [
+            { id: 8, name: 'Anime-1080p' },
+            { id: 9, name: 'Anime-Remux' },
+          ],
+          rootFolders: [
+            { id: 3, path: '/anime' },
+            { id: 4, path: '/anime-films' },
+          ],
+          tags: [{ id: 2, label: 'anime' }],
+        }
+      : {
+          profiles: [
+            { id: 4, name: 'HD-1080p' },
+            { id: 6, name: 'Ultra-HD' },
+          ],
+          rootFolders: [
+            { id: 1, path: '/series' },
+            { id: 2, path: '/series-anime' },
+          ],
+          tags: [
+            { id: 1, label: 'hubarr' },
+            { id: 2, label: 'anime' },
+          ],
+        },
   );
   app.get('/api/v1/service/radarr/:id', async () => ({
     profiles: [{ id: 1, name: 'HD-1080p' }],

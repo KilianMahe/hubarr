@@ -3,8 +3,9 @@
 // Carte Services du bas de la barre latérale (design/refonte/DESIGN.md §3) :
 // nombre de services qui répondent, une barre d'un segment par service ou
 // instance configuré (vert : répond, rouge : injoignable), message du premier
-// incident. Un clic ouvre le détail par service ; un admin y trouve le lien
-// vers Réglages > Services.
+// incident. Un clic ouvre le détail par service ; un admin y trouve les liens
+// vers la page Monitoring et vers Réglages > Services. En `compact` (barre repliée en rail), seuls le
+// compte et une barre (verte, rouge au premier incident) restent visibles.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { healthRows, useServicesHealth } from '../app/health';
@@ -12,6 +13,7 @@ import { SETTINGS_SERVICES_LOCATION } from '../app/service-admin';
 import { useSessionStore } from '../app/stores/session';
 import StatusDot from './ds/StatusDot.vue';
 
+defineProps<{ compact?: boolean }>();
 const { t } = useI18n();
 const session = useSessionStore();
 const health = useServicesHealth();
@@ -34,9 +36,28 @@ const label = computed(() =>
 </script>
 
 <template>
-  <v-menu location="top start" :close-on-content-click="false">
+  <v-menu :location="compact ? 'end bottom' : 'top start'" :close-on-content-click="false">
     <template #activator="{ props }">
       <button
+        v-if="compact"
+        v-bind="props"
+        type="button"
+        class="health-card health-card--compact"
+        :aria-label="label"
+        :title="label"
+        data-test="health-card"
+      >
+        <span class="mono text-muted" data-test="health-card-count">{{
+          rows.length > 0 ? `${ok}/${rows.length}` : '–'
+        }}</span>
+        <span
+          class="health-card__pill"
+          :class="incident ? 'bg-error' : rows.length > 0 ? 'bg-success' : 'bg-surface-alt'"
+          aria-hidden="true"
+        />
+      </button>
+      <button
+        v-else
         v-bind="props"
         type="button"
         class="health-card"
@@ -81,6 +102,13 @@ const label = computed(() =>
       </v-list>
       <v-card-actions v-if="session.isAdmin">
         <v-btn
+          :to="{ name: 'monitoring' }"
+          variant="text"
+          color="primary"
+          data-test="health-card-monitoring"
+          >{{ t('sidebar.health.monitoring') }}</v-btn
+        >
+        <v-btn
           :to="SETTINGS_SERVICES_LOCATION"
           variant="text"
           color="primary"
@@ -113,6 +141,18 @@ const label = computed(() =>
 .health-card:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
+}
+.health-card--compact {
+  align-items: stretch;
+  gap: 6px;
+  width: 44px;
+  padding: 8px 6px;
+  font-size: 0.6875rem;
+  text-align: center;
+}
+.health-card__pill {
+  flex: 0 0 4px;
+  border-radius: 2px;
 }
 .health-card__head {
   display: flex;

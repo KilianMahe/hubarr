@@ -32,19 +32,3 @@ test('tableau de bord : téléchargés par jour et espace disque', async ({ page
   await expect(disks).toContainText('/tv');
   await expect(disks.getByTestId('disks-failed')).toHaveCount(0);
 });
-
-test('disposition du tableau de bord : glisser-déposer par la poignée', async ({ page }) => {
-  await page.goto('/tableau-de-bord');
-  await page.getByTestId('layout-edit').click();
-  const rows = page.locator('[data-test^="layout-row-"]');
-  const first = await rows.first().getAttribute('data-test');
-  // La première section est glissée sous la troisième ; rien n'est enregistré.
-  await rows
-    .first()
-    .getByTestId('layout-drag')
-    .dragTo(rows.nth(2), {
-      targetPosition: { x: 20, y: 30 },
-    });
-  await expect(rows.nth(2)).toHaveAttribute('data-test', first ?? '');
-  await page.getByRole('button', { name: /annuler/i }).click();
-});

@@ -17,12 +17,27 @@ Hubarr replaces none of these services: it **drives** them through their APIs. I
 - **a mobile-first interface**, installable as an app (PWA);
 - **safer exposure**: the browser only talks to Hubarr, never directly to the services, whose addresses and keys stay on the server.
 
+## Features at a glance
+
+<!-- Même liste que la section « Features » de README.md : garder les deux à jour ensemble. -->
+
+- **Libraries**: several Radarr and Sonarr instances, grid, list or table with filters and bulk actions, detail pages with files, history and interactive release search, quick add from any screen; full Radarr, Sonarr and Prowlarr administration, Bazarr subtitles. → [Radarr/Sonarr administration](./arr-administration.md)
+- **Discover and search**: TMDB trends, collections and people with each title's state in your libraries, shared watchlist, calendar of every instance with an iCal feed, global search (`Ctrl+K`). → [Discover](./discover.md), [Calendar](./calendar.md)
+- **Requests**: approve or decline Seerr requests and manage its users; a **Request** access level lets an account request movies and shows from discover. → [Seerr](./seerr.md)
+- **Downloads**: one list for every torrent and Usenet client, detail sheets, bulk actions, speed limits, VPN status; stalled downloads detected, and downloads Radarr or Sonarr could not import imported automatically. → [Stalled downloads](./stalled-downloads.md), [Automatic import](./auto-import.md)
+- **Activity and statistics**: live streams from Plex, Emby, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next. → [Plex](./plex.md), [Automatic languages](./plex-languages.md)
+- **Library maintenance**: cleanup suggestions (titles nobody watches, or that everyone has watched, sorted by the space they would free) and orphan files on disk. → [Cleanup](./cleanup.md), [Orphan files](./orphan-files.md)
+- **Monitoring and notifications**: status, latency and uptime of every service, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](./monitoring.md), [Notifications](./notifications.md)
+- **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a grid, under a **To do** list of what needs attention. → [Dashboard](./dashboard.md)
+- **Users and access**: administrators and users, read, request or write access per service and per instance, sign in with Plex and import of Plex users, activity log. → [Users and access](./users.md)
+- **Mobile and PWA**: mobile-first interface installable as an app, bottom bar, long press to select, pull to refresh; dark and light themes, English and French. → [Mobile app](./mobile-app.md)
+
 ## Users and roles
 
 | Role              | Who                         | What they can do                                                                                                                           |
 | ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Administrator** | Created by the setup wizard | Everything: service configuration, settings, Radarr/Sonarr/Prowlarr/Bazarr/Seerr administration, download clients, additions and deletions |
-| **User**          | Created by an administrator | The services the administrator opens to them, read-only or read and write, per service and per Radarr/Sonarr instance                      |
+| **User**          | Created by an administrator | The services the administrator opens to them, read-only, request (Seerr) or read and write, per service and per Radarr/Sonarr instance     |
 
 Accounts and their access are managed in **Settings → Users** ([Users and access](./users.md)). Each account manages its **profile** (display name, e-mail, password, avatar) and its **display preferences**: the view the Radarr and Sonarr libraries open on, and the view and filter of the torrent list. These preferences follow the account on every device.
 
@@ -30,7 +45,7 @@ Accounts and their access are managed in **Settings → Users** ([Users and acce
 
 | Concept             | Definition                                                                                                                                                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Service**         | A third-party application driven by Hubarr (15 in total, see below). A service is _configured_ (URL and credentials saved), _enabled_ or not, and _shown in the menu_ or not.                                                    |
+| **Service**         | A third-party application driven by Hubarr (17 in total, see below). A service is _configured_ (URL and credentials saved), _enabled_ or not, and _shown in the menu_ or not.                                                    |
 | **Instance**        | One installation of a service. Radarr and Sonarr accept **several instances** (for example "Movies" and "Movies 4K"); one is the _default_ instance. Each instance has a **slug** used in addresses (`/medias/movies-4k/films`). |
 | **Library**         | All movies (Radarr) or shows (Sonarr) of an instance, with their state: monitored, downloaded, missing, below the quality cutoff.                                                                                                |
 | **Queue**           | Downloads in progress as seen by Radarr or Sonarr, with their issues (import blocked, failure).                                                                                                                                  |
@@ -51,18 +66,19 @@ Accounts and their access are managed in **Settings → Users** ([Users and acce
 | Torrent downloads | **qBittorrent**, **Transmission**, **Deluge**, plus **Gluetun** (VPN) | List, details, bulk actions, add, limits, VPN status                     |
 | Usenet downloads  | **SABnzbd**, **NZBGet**                                               | Queue, history, pause and resume, speed limit, add NZB                   |
 | Requests          | **Seerr** (Jellyseerr / Overseerr)                                    | Requests, users, settings                                                |
-| Activity          | **Tautulli** (Plex), **Tracearr**, **Emby**                           | Active streams, history, statistics, charts                              |
+| Activity          | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex**                 | Active streams, history, statistics, charts                              |
 | Metadata          | **TMDB**                                                              | Discover, details, trends, recommendations, watchlist                    |
+| Infrastructure    | **TrueNAS**                                                           | CPU, memory, network and ZFS pools, monitoring                           |
 
 ## Modules
 
 ### Dashboard
 
-Default home page. A banner (greeting, a featured title), counters, then independent sections: releases over the next 7 days, queues, pending requests, service health, playback activity, transfers, watchlist, trends, recently added. Each section loads on its own: a failing service does not prevent the others from showing. The administrator picks the order and visibility of sections. Details: [Dashboard](./dashboard.md).
+Default home page. A banner (greeting, a featured title), counters, then independent sections: releases over the next 7 days, queues, pending requests, service health, playback activity, transfers, watchlist, trends, recently added. Each section loads on its own: a failing service does not prevent the others from showing. Each account arranges its own home page in widgets (position, size, visibility). Details: [Dashboard](./dashboard.md).
 
 ### Movies and shows
 
-For each Radarr or Sonarr instance: filterable, sortable library (grid, list, table), detailed page (files, history, cast, episodes by season for shows), interactive release search, bulk actions (monitoring, quality profile, tags, deletion), extra pages (queue, history, missing, cutoff unmet, blocklist, collections, calendar). An administrator can add a title from any screen (quick add). Full Radarr and Sonarr administration (profiles, custom formats, indexers, clients, lists, notifications, naming, tasks, logs, backups…) is built in: see [Radarr/Sonarr administration](./arr-administration.md).
+For each Radarr or Sonarr instance: filterable, sortable library (grid, list, table), detailed page (files, history, cast, episodes by season for shows), interactive release search, bulk actions (monitoring, quality profile, tags, deletion), extra pages (queue, history, missing, cutoff unmet, blocklist, collections, calendar). An administrator can add a title from any screen (quick add). Full Radarr and Sonarr administration (profiles, custom formats, indexers, clients, lists, notifications, naming, tasks, logs, backups…) is built in: see [Radarr/Sonarr administration](./arr-administration.md). For administrators, the **Cleanup** page suggests titles to remove: not watched for months, or watched by every chosen account, according to Plex and Tracearr, sorted by the space they would free (see [Cleanup suggestions](./cleanup.md)). The **Orphan files** page lists the files of the root folders that no application uses (untracked videos, videos missing from Plex or Emby, stray extras, empty folders), with import and media server refresh (see [Orphan files](./orphan-files.md)).
 
 ### Downloads
 
@@ -78,7 +94,7 @@ Seerr: request list with approve, decline, retry and delete; user management (pe
 
 ### Activity
 
-Tautulli, Tracearr and Emby: active streams (quality, transcoding, bandwidth), history, statistics per user and per library, charts.
+Tautulli, Tracearr, Emby and Plex: active streams (quality, transcoding, bandwidth), history, statistics per user and per library, charts.
 
 ### Discover, calendar and search
 
@@ -116,3 +132,5 @@ The interface is available in **French** and **English**. Hubarr has a single th
 ## Origin
 
 Hubarr is inspired by [Prismarr](https://github.com/Shoshuo/Prismarr), from which it reuses and adapts some elements. It is released under the AGPL-3.0-or-later license; see the repository's `NOTICE.md`.
+
+How Hubarr differs from Prismarr and from StreamForge, another project of the same kind: see the [comparison](./comparison.md).

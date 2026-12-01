@@ -5,11 +5,12 @@
 // jusqu'à la fin, retrait de la file avec liste de blocage ; Sonarr par épisodes),
 // et même gestion depuis les pages « File d'attente » de Radarr et de Sonarr.
 
-import type {
-  BootstrapServices,
-  DashboardPage,
-  EpisodeManualImportFile,
-  MovieManualImportFile,
+import {
+  defaultHomeLayout,
+  type BootstrapServices,
+  type DashboardPage,
+  type EpisodeManualImportFile,
+  type MovieManualImportFile,
 } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -142,11 +143,11 @@ describe('logique', () => {
   });
 });
 
-const layout = [{ key: 'queue', visible: true }] as DashboardPage['layout'];
+const home = defaultHomeLayout([{ key: 'queue', visible: true }]);
 
 function dashboardPage(): DashboardPage {
   return {
-    layout,
+    home: { layout: home, default: home, custom: false },
     configured: {
       radarr: true,
       sonarr: true,
@@ -156,6 +157,9 @@ function dashboardPage(): DashboardPage {
       transmission: false,
       tracearr: false,
       emby: false,
+      plex: false,
+      truenas: false,
+      gluetun: false,
       downloads: false,
     },
     watchlist: [],

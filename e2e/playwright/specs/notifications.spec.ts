@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Centre de notifications de la barre du haut, en desktop et en mobile : une
-// confirmation d'enregistrement reste un toast ; un message consigné apparaît
-// dans la cloche, lu à la fermeture du menu, conservé
-// au rechargement, effaçable ; cloche présente aussi dans la pilule mobile.
+// Centre de notifications de la barre du haut, en desktop et en mobile : le
+// résultat d'une action reste un toast ; un événement de fond apparaît dans la
+// cloche, lu à la fermeture du menu, conservé au rechargement, effaçable ;
+// cloche présente aussi dans la pilule mobile.
 
 import { expect, test } from '@playwright/test';
 import { LIBRARY } from './env';
@@ -26,7 +26,9 @@ test('centre de notifications : historique, lecture, persistance, effacement', a
 
   await page.getByTestId('profile-preferences-save').click();
   // Confirmation d'enregistrement : toast bref, mais rien dans le centre.
-  await expect(page.locator('.v-snackbar')).toContainText("Préférences d'affichage enregistrées.");
+  await expect(page.getByTestId('toast-region')).toContainText(
+    "Préférences d'affichage enregistrées.",
+  );
   await expect(badge).toBeHidden();
 
   // Événement consigné (téléchargement terminé, déposé comme par le suivi de fond).

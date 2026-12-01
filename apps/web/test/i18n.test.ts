@@ -17,6 +17,7 @@ const bootstrap: BootstrapResponse = {
   csrfToken: 'token',
   locale: 'fr',
   version: '0.0.0',
+  plexLogin: false,
   services: { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} },
   preferences: defaultDisplayValues(),
   userPreferences: DEFAULT_USER_PREFERENCES,

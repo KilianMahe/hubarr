@@ -48,7 +48,7 @@ export function resolveNavigation(
   if (to.meta.public === true) return true;
   if (!session.authenticated) return { name: 'login' };
   if (to.name === 'configure-services') {
-    return session.isAdmin ? { name: 'settings', hash: '#section-services' } : { name: 'home' };
+    return session.isAdmin ? { name: 'settings-services' } : { name: 'home' };
   }
   if (to.meta.requiresAdmin === true && !session.isAdmin) return { name: 'home' };
   return true;
@@ -124,7 +124,7 @@ export function resolveServiceAccess(
 
 function notConfigured(isAdmin: boolean, label: string): ServiceAccessDecision {
   return {
-    to: isAdmin ? { name: 'settings', hash: '#section-services' } : { name: 'home' },
+    to: isAdmin ? { name: 'settings-services' } : { name: 'home' },
     flash: {
       key: 'error.service_not_configured.service_unavailable_flash',
       values: { service: label },

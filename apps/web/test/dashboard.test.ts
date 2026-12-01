@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tableau de bord (P4.1) : logique (jours, dates relatives, salutation,
-// réordonnancement) et page montée (sections dans l'ordre choisi, sections
-// masquées ou sans service absentes, carte en panne sans effet sur les autres,
-// mode édition enregistré, aperçu rapide).
+// Tableau de bord (P4.1) : logique (jours, dates relatives, salutation) et
+// page montée (widgets dans l'ordre de la disposition, widgets sans service
+// absents, carte en panne sans effet sur les autres, mode édition de la grille
+// du lot 9 enregistré, aperçu rapide).
 
-import type { BootstrapServices, DashboardPage, UpcomingItem } from '@hubarr/shared';
+import {
+  defaultHomeLayout,
+  type BootstrapServices,
+  type DashboardPage,
+  type DashboardSection,
+  type UpcomingItem,
+} from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import {
   downloadBars,
   greetingKey,
-  moveSection,
   refLocation,
   relativeDate,
   shortDay,
@@ -54,7 +59,7 @@ describe('logique', () => {
     expect(days[2]?.items).toEqual([item]);
   });
 
-  it('dates relatives, liens, déplacement d’une section', () => {
+  it('dates relatives, liens', () => {
     const now = new Date('2026-11-22T12:00:00Z');
     expect(relativeDate('2026-11-22T08:00:00Z', now)).toEqual({ key: 'dashboard.relative.today' });
     expect(relativeDate('2026-11-21T08:00:00Z', now)).toEqual({
@@ -74,12 +79,6 @@ describe('logique', () => {
       name: 'tmdb',
       query: { detail: 'movie/603' },
     });
-    const layout = [
-      { key: 'upcoming', visible: true },
-      { key: 'health', visible: true },
-    ] as DashboardPage['layout'];
-    expect(moveSection(layout, 1, -1).map((s) => s.key)).toEqual(['health', 'upcoming']);
-    expect(moveSection(layout, 0, -1)).toBe(layout);
   });
 
   it('graphique des téléchargements : hauteur relative au jour le plus chargé', () => {
@@ -96,20 +95,29 @@ describe('logique', () => {
   });
 });
 
-function page(overrides: Partial<DashboardPage> = {}): DashboardPage {
+/** Sections de l'accueil, comme les choisit l'admin (disposition par défaut du compte). */
+type Sections = { key: DashboardSection; visible: boolean }[];
+const SECTIONS: Sections = [
+  { key: 'health', visible: true },
+  { key: 'upcoming', visible: true },
+  { key: 'requests', visible: true },
+  { key: 'plex', visible: true },
+  { key: 'emby', visible: true },
+  { key: 'transmission', visible: true },
+  { key: 'watchlist', visible: true },
+  { key: 'trending', visible: false },
+  { key: 'recent', visible: true },
+];
+
+/**
+ * Données de la page ; `layout` : sections de la disposition par défaut du
+ * compte (« À traiter » en tête).
+ */
+function page(overrides: Partial<DashboardPage> & { layout?: Sections } = {}): DashboardPage {
+  const { layout = SECTIONS, ...rest } = overrides;
+  const home = defaultHomeLayout(layout);
   return {
-    layout: [
-      { key: 'health', visible: true },
-      { key: 'upcoming', visible: true },
-      { key: 'requests', visible: true },
-      { key: 'plex', visible: true },
-      { key: 'emby', visible: true },
-      { key: 'transmission', visible: true },
-      { key: 'watchlist', visible: true },
-      { key: 'trending', visible: false },
-      { key: 'recent', visible: true },
-      { key: 'hero', visible: true },
-    ],
+    home: { layout: home, default: home, custom: false },
     configured: {
       radarr: true,
       sonarr: false,
@@ -119,10 +127,13 @@ function page(overrides: Partial<DashboardPage> = {}): DashboardPage {
       transmission: false,
       tracearr: false,
       emby: false,
+      plex: false,
+      truenas: false,
+      gluetun: false,
       downloads: false,
     },
     watchlist: [{ tmdbId: 1, mediaType: 'tv', title: 'Show', poster: null, year: 2020, vote: 8 }],
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -228,7 +239,7 @@ describe('page', () => {
       statusMessages: [],
       ...overrides,
     });
-    const layout = [{ key: 'queue', visible: true }] as DashboardPage['layout'];
+    const layout = [{ key: 'queue', visible: true }] as Sections;
     const fetchMock = fakeFetch(
       routes({
         'GET /api/tableau-de-bord': () => ({ body: page({ layout }) }),
@@ -301,7 +312,7 @@ describe('page', () => {
   });
 
   it('lecture en cours : lien vers la page du service, fenêtre de la page Tracearr ou Tautulli', async () => {
-    const layout = [{ key: 'plex', visible: true }] as DashboardPage['layout'];
+    const layout = [{ key: 'plex', visible: true }] as Sections;
     const metadata = { metadata: null };
     const mountWith = async (source: 'tautulli' | 'tracearr') => {
       fakeFetch(
@@ -344,28 +355,38 @@ describe('page', () => {
     expect(wrapper.find('[data-test="card-activity"]').exists()).toBe(true);
   });
 
-  it('sections dans l’ordre, masquées ou sans service absentes, carte en panne isolée', async () => {
+  it('widgets dans l’ordre, masqués ou sans service absents, carte en panne isolée', async () => {
     fakeFetch(routes());
     const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
     mounted.push(wrapper);
     await settle();
-    const keys = wrapper
-      .findAll('[data-section-key]')
-      .map((el) => el.attributes('data-section-key'));
-    expect(keys).toEqual(['health', 'upcoming', 'watchlist', 'recent', 'hero']);
+    const keys = wrapper.findAll('[data-widget]').map((el) => el.attributes('data-widget'));
+    expect(keys).toEqual(['attention', 'health', 'upcoming', 'watchlist', 'recent']);
     expect(wrapper.find('[data-test="card-health"]').text()).toContain('Films');
     // La carte des sorties en panne disparaît sans masquer les autres.
     expect(wrapper.find('[data-test="card-upcoming"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="card-recent"]').text()).toContain('Recent Movie');
     expect(wrapper.find('[data-test="card-watchlist"]').text()).toContain('Show');
-    // Mise en avant : section de l'accueil, compteurs de la bibliothèque.
-    expect(
-      wrapper.findAll('[data-test="hero-stat"]').map((s) => s.find('.stat-tile__value').text()),
-    ).toEqual(['12', '—']);
-    // En-tête : salutation et horloge ; indicateurs, puis « À traiter » (rien ici).
+    // Bandeau fixe en tête : compteurs de la bibliothèque (séries absentes : pas de compteur).
+    const hero = wrapper.get('[data-test="dashboard-hero"]');
+    const heroStats = Object.fromEntries(
+      hero
+        .findAll('[data-test="hero-stat"]')
+        .map((s): [string, string] => [
+          s.attributes('data-stat') ?? '',
+          s.get('[data-test="hero-stat-value"]').text(),
+        ]),
+    );
+    expect(heroStats).toMatchObject({ films: '12', upcoming: '3' });
+    expect(heroStats).not.toHaveProperty('series');
+    // Activité en direct : files Radarr/Sonarr (instances actives) dans le bandeau.
+    expect(heroStats).toHaveProperty('queue');
+    expect(hero.find('[data-test="page-title"]').exists()).toBe(true);
+    expect(hero.find('[data-test="layout-edit"]').exists()).toBe(true);
+    // En-tête : salutation et horloge ; « À traiter » en tête (rien ici), sans indicateurs.
     expect(wrapper.get('[data-test="page-title"]').text()).toMatch(/, Admin$/);
     expect(wrapper.find('[data-test="dashboard-clock"]').exists()).toBe(true);
-    expect(wrapper.find('[data-test="home-stat-queues"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="home-stats"]').exists()).toBe(false);
     expect(wrapper.get('[data-test="attention-empty"]').text()).toBe(
       t('dashboard.attention.empty'),
     );
@@ -393,9 +414,15 @@ describe('page', () => {
     };
     fakeFetch(
       routes({
-        'GET /api/tableau-de-bord': () => ({
-          body: page({ layout: [{ key: 'queue', visible: true }] }),
-        }),
+        'GET /api/tableau-de-bord': () => {
+          // Indicateurs ajoutés par le compte (absents de la disposition par défaut).
+          const base = page({ layout: [{ key: 'queue', visible: true }] });
+          const layout = {
+            ...base.home.layout,
+            widgets: [{ id: 'stats' as const, w: 12, h: 3 }, ...base.home.layout.widgets],
+          };
+          return { body: { ...base, home: { ...base.home, layout, custom: true } } };
+        },
         'GET /api/health/services': () => ({
           body: {
             services: { tmdb: true, radarr: true },
@@ -409,6 +436,7 @@ describe('page', () => {
           body: {
             missing: [{ service: 'radarr', slug: 'films', name: 'Films', count: 12 }],
             indexers: { failing: 1, names: ['Archives Lentes'] },
+            stalled: [],
           },
         }),
         'GET /api/medias/films/films/queue': () => ({
@@ -489,6 +517,79 @@ describe('page', () => {
     expect(queues.text()).toContain(t('dashboard.home.queues_blocked', { count: 1 }));
   });
 
+  it('« À traiter » : téléchargement bloqué, menu d’actions, confirmation (lot 4)', async () => {
+    const queueItem = {
+      id: 2,
+      movieId: 2,
+      title: 'Film 2',
+      year: 2020,
+      size: 100,
+      sizeleft: 50,
+      status: 'downloading',
+      trackedStatus: 'warning',
+      trackedState: 'downloading',
+      quality: 'HD',
+      protocol: 'torrent',
+      eta: null,
+      indexer: null,
+      downloadId: 'ABC123',
+      outputPath: null,
+      downloadClient: null,
+      statusMessages: [],
+    };
+    const fake = fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: page({ layout: [{ key: 'queue', visible: true }] }),
+        }),
+        'GET /api/tableau-de-bord/widget/attention': () => ({
+          body: {
+            missing: [],
+            indexers: null,
+            stalled: [
+              {
+                key: 'torrent:transmission:abc123',
+                name: 'Film.2.2020.1080p',
+                reason: 'no_peers',
+                progress: 50,
+                message: null,
+                client: 'transmission',
+                downloadId: 'abc123',
+                arr: { service: 'radarr', slug: 'films', instance: 'Films', queueId: 2 },
+                since: new Date(Date.now() - 45 * 60_000).toISOString(),
+                autoActionAt: null,
+                actions: { retry: true, remove: true, ignore: true },
+              },
+            ],
+          },
+        }),
+        'GET /api/medias/films/films/queue': () => ({ body: [queueItem] }),
+        'POST /api/tableau-de-bord/stalled/remove': () => ({ body: { ok: true } }),
+      }),
+    );
+    const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    const attention = wrapper.get('[data-test="attention-card"]');
+    const row = attention.get('[data-test="attention-stalled-torrent:transmission:abc123"]');
+    expect(row.text()).toContain(t('dashboard.attention.stalled', { name: 'Film.2.2020.1080p' }));
+    expect(row.text()).toContain('50 % · Transmission');
+    // L'élément de file du même téléchargement n'est pas répété en ligne « import ».
+    expect(attention.find('[data-test^="attention-queue-"]').exists()).toBe(false);
+
+    await row.get('[data-test="stalled-menu"]').trigger('click');
+    await settle();
+    expect(document.querySelector('[data-test="stalled-retry"]')).not.toBeNull();
+    document.querySelector<HTMLElement>('[data-test="stalled-remove"]')?.click();
+    await settle();
+    expect(document.activeElement?.getAttribute('data-test')).toBe('confirm-cancel');
+    document.querySelector<HTMLElement>('[data-test="confirm"]')?.click();
+    await settle();
+    expect(
+      fake.calls.find((call) => call.url === '/api/tableau-de-bord/stalled/remove')?.body,
+    ).toEqual({ key: 'torrent:transmission:abc123' });
+  });
+
   it('aperçu rapide d’un ajout récent, lien « Gérer »', async () => {
     fakeFetch(routes());
     const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
@@ -501,40 +602,123 @@ describe('page', () => {
     expect(document.querySelector('[data-test="quicklook-action"]')?.getAttribute('href')).toBe(
       '/medias/films/films/7',
     );
+    // Fermé : un dialogue démonté ouvert garderait son piège à focus.
+    document.querySelector<HTMLElement>('[data-test="dialog-close"]')?.click();
+    await settle();
   });
 
-  it('mode édition : réordonner, masquer, enregistrer', async () => {
+  it('mode édition (tout compte) : déplacer au clavier, retirer, redimensionner, ajouter, enregistrer', async () => {
     const { calls } = fakeFetch(
-      routes({ 'POST /api/admin/settings': () => ({ status: 500, body: { code: 'INTERNAL' } }) }),
+      routes({ 'POST /api/tableau-de-bord/disposition': () => ({ body: { ok: true } }) }),
+    );
+    const { wrapper } = await mountApp(
+      '/tableau-de-bord',
+      bootstrapOf({ user: { ...ADMIN, role: 'user' }, services }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    const shown = () =>
+      wrapper.findAll('[data-widget]').map((el) => el.attributes('data-widget') ?? '');
+    // Requêtes, Plex, Emby et Transmission : services absents, non affichés.
+    expect(shown()).toEqual(['attention', 'health', 'upcoming', 'watchlist', 'recent']);
+    await wrapper.get('[data-test="layout-edit"]').trigger('click');
+    await settle();
+
+    // Espace saisit, la flèche déplace, Espace dépose ; chaque étape est annoncée.
+    const handle = () => wrapper.get('[data-test="home-widget-handle-upcoming"]');
+    const live = () => wrapper.get('[data-test="home-grid-live"]').text();
+    await handle().trigger('keydown', { key: ' ' });
+    expect(handle().attributes('aria-pressed')).toBe('true');
+    expect(live()).toContain('position 3 of 5');
+    await handle().trigger('keydown', { key: 'ArrowLeft' });
+    await settle();
+    expect(shown().slice(1, 3)).toEqual(['upcoming', 'health']);
+    expect(live()).toContain('position 2 of 5');
+    await handle().trigger('keydown', { key: ' ' });
+    expect(handle().attributes('aria-pressed')).toBe('false');
+
+    await wrapper.get('[data-test="home-widget-remove-health"]').trigger('click');
+    await settle();
+    expect(shown()).not.toContain('health');
+    await wrapper.get('[data-test="home-widget-resize-upcoming"]').trigger('keydown', {
+      key: 'ArrowLeft',
+    });
+    expect(live()).toContain('11 columns of 12');
+
+    // Le widget retiré revient par le catalogue, à la fin.
+    await wrapper.get('[data-test="layout-add"]').trigger('click');
+    await settle();
+    // Fenêtre du catalogue : widget coché sous son groupe, puis « Ajouter ».
+    expect(
+      document.querySelector(
+        '[data-test="layout-catalog-group-monitoring"] [data-test="layout-catalog-health"]',
+      ),
+    ).not.toBeNull();
+    document.querySelector<HTMLElement>('[data-test="layout-catalog-health"]')?.click();
+    await settle();
+    document.querySelector<HTMLElement>('[data-test="layout-catalog-confirm"]')?.click();
+    await settle();
+    expect(shown().at(-1)).toBe('health');
+
+    await wrapper.get('[data-test="layout-save"]').trigger('click');
+    await settle();
+    const save = calls.find(
+      (c) => c.method === 'POST' && c.url === '/api/tableau-de-bord/disposition',
+    );
+    const widgets = (save?.body as { widgets: { id: string; w: number; h: number }[] }).widgets;
+    // Les widgets masqués (services absents) restent dans la disposition.
+    expect(widgets.map((w) => w.id).filter((id) => shown().includes(id))).toEqual([
+      'attention',
+      'upcoming',
+      'watchlist',
+      'recent',
+      'health',
+    ]);
+    expect(widgets.map((w) => w.id)).toEqual(expect.arrayContaining(['requests', 'plex', 'emby']));
+    expect(widgets.find((w) => w.id === 'upcoming')).toMatchObject({ w: 11 });
+  });
+
+  it('mode édition : Échap annule le déplacement ; réinitialiser revient à la disposition par défaut', async () => {
+    const custom = defaultHomeLayout([{ key: 'recent', visible: true }]);
+    const { calls } = fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: {
+            ...page(),
+            home: { layout: custom, default: page().home.default, custom: true },
+          },
+        }),
+        'POST /api/tableau-de-bord/disposition/reinitialiser': () => ({ body: { ok: true } }),
+      }),
     );
     const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
     mounted.push(wrapper);
     await settle();
+    const shown = () =>
+      wrapper.findAll('[data-widget]').map((el) => el.attributes('data-widget') ?? '');
+    expect(shown()).toEqual(['attention', 'recent']);
     await wrapper.get('[data-test="layout-edit"]').trigger('click');
     await settle();
-    const row = wrapper.get('[data-test="layout-row-upcoming"]');
-    await row.findAll('button')[0]?.trigger('click');
+    const handle = () => wrapper.get('[data-test="home-widget-handle-recent"]');
+    await handle().trigger('keydown', { key: 'Enter' });
+    await handle().trigger('keydown', { key: 'ArrowUp' });
     await settle();
+    expect(shown()).toEqual(['recent', 'attention']);
+    await handle().trigger('keydown', { key: 'Escape' });
+    await settle();
+    expect(shown()).toEqual(['attention', 'recent']);
+
+    await wrapper.get('[data-test="layout-reset"]').trigger('click');
+    await settle();
+    expect(shown()).toContain('upcoming');
     await wrapper.get('[data-test="layout-save"]').trigger('click');
     await settle();
-    const save = calls.find((c) => c.method === 'POST' && c.url === '/api/admin/settings');
-    expect(save?.body).toMatchObject({
-      dashboard: {
-        order: [
-          'upcoming',
-          'health',
-          'requests',
-          'plex',
-          'emby',
-          'transmission',
-          'watchlist',
-          'trending',
-          'recent',
-          'hero',
-        ],
-        hidden: ['trending'],
-      },
-    });
+    expect(
+      calls.some(
+        (c) => c.method === 'POST' && c.url === '/api/tableau-de-bord/disposition/reinitialiser',
+      ),
+    ).toBe(true);
+    expect(calls.some((c) => c.url === '/api/tableau-de-bord/disposition')).toBe(false);
   });
 });
 
@@ -543,7 +727,7 @@ describe('statistiques (lot 13)', () => {
   const layout = [
     { key: 'downloads', visible: true },
     { key: 'disks', visible: true },
-  ] as DashboardPage['layout'];
+  ] as Sections;
   const statsRoutes = (configured: Partial<DashboardPage['configured']> = {}) =>
     routes({
       'GET /api/tableau-de-bord': () => ({
@@ -695,7 +879,7 @@ describe('surveillance des téléchargements', () => {
   });
 
   it('« Vu » (Tracearr) sur les tendances et les derniers ajouts', async () => {
-    const layout = page().layout.map((section) =>
+    const layout = SECTIONS.map((section) =>
       section.key === 'trending' ? { ...section, visible: true } : section,
     );
     fakeFetch(

@@ -85,7 +85,10 @@ function manage(row: DashboardQueueRow): void {
         @click="reload"
       />
     </template>
-    <p v-if="!loading && rows.length === 0" class="text-body-medium text-muted py-2">
+    <p
+      v-if="!loading && rows.length === 0"
+      class="dash-card__empty text-body-medium text-muted py-2"
+    >
       {{ t('dashboard.queue.empty') }}
     </p>
     <v-list v-else density="compact" class="py-0 bg-transparent">

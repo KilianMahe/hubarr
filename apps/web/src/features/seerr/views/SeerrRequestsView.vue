@@ -20,6 +20,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { vWrite } from '../../../app/access';
 import { apiErrorText } from '../../../app/api/error-text';
+import { isConfigured } from '../../../app/services';
 import { useSessionStore } from '../../../app/stores/session';
 import { useNotifyStore } from '../../../app/stores/notify';
 import { useHubarrTheme } from '../../../app/theme/controller';
@@ -28,7 +29,13 @@ import EmptyState from '../../../components/EmptyState.vue';
 import FilterChips from '../../../components/ds/FilterChips.vue';
 import SegmentedControl from '../../../components/ds/SegmentedControl.vue';
 import ServiceDot from '../../../components/ds/ServiceDot.vue';
-import { msInbox, msKeyboardArrowDown, msSearch, msSwapVert } from '../../../components/symbols';
+import {
+  msAdd,
+  msInbox,
+  msKeyboardArrowDown,
+  msSearch,
+  msSwapVert,
+} from '../../../components/symbols';
 import SeerrPage from '../SeerrPage.vue';
 import SeerrRequestEditDialog from '../SeerrRequestEditDialog.vue';
 import SeerrRequestRow from '../SeerrRequestRow.vue';
@@ -45,6 +52,13 @@ const route = useRoute();
 const router = useRouter();
 const { smAndDown } = useDisplay();
 const session = useSessionStore();
+/** « Nouvelle demande » : niveau `request` sur Seerr, demande faite depuis Découvrir (TMDB). */
+const canRequest = computed(
+  () =>
+    isConfigured(session.services, 'tmdb') &&
+    session.can('tmdb', null, 'read') &&
+    session.can('seerr', null, 'request'),
+);
 const notify = useNotifyStore();
 const theme = useHubarrTheme();
 const queryClient = useQueryClient();
@@ -230,6 +244,15 @@ const editTarget = ref<SeerrRequest | null>(null);
       </span>
     </template>
     <template #actions>
+      <v-btn
+        v-if="canRequest"
+        :color="session.isAdmin ? undefined : 'primary'"
+        :variant="session.isAdmin ? 'outlined' : 'flat'"
+        :prepend-icon="msAdd"
+        :to="{ name: 'tmdb' }"
+        data-test="seerr-new-request"
+        >{{ t('jellyseerr.index.new_request') }}</v-btn
+      >
       <v-btn
         v-if="session.isAdmin && !smAndDown"
         variant="outlined"

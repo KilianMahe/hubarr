@@ -3,7 +3,7 @@
 //
 //   health                         santé des services (60 s), tout utilisateur
 //                                  (filtrée par compte à l'envoi : `scopeHealth`)
-//   activity.<tautulli|tracearr|emby>  lectures en cours (10 s)
+//   activity.<tautulli|tracearr|emby|plex>  lectures en cours (10 s)
 //   downloads.<qbittorrent|deluge|transmission>  résumé des torrents (3 s)
 //   downloads.usenet.<sabnzbd|nzbget>  file Usenet (3 s)
 //   queue.<radarr|sonarr>.<slug>   file d'attente d'une instance (5 s)
@@ -14,7 +14,7 @@
 // lectures upstream passent par `app.live.shared` : la route HTTP du même
 // jeu de données relit la réponse du poller au lieu de rappeler le service.
 
-import type { AuthUser, TorrentClientId } from '@hubarr/shared';
+import { ownSeerrRequestsOnly, type AuthUser, type TorrentClientId } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { SeerrClient } from '../../integrations/seerr/client';
 import type { TopicSpec } from '../../live/hub';
@@ -47,7 +47,7 @@ export const TOPIC_PATTERN = /^[a-z]+(?:\.[a-z0-9_-]+){0,2}$/;
 
 const TORRENTS: readonly TorrentClientId[] = ['qbittorrent', 'deluge', 'transmission'];
 const USENET = ['sabnzbd', 'nzbget'] as const;
-const ACTIVITY = ['tautulli', 'tracearr', 'emby'] as const;
+const ACTIVITY = ['tautulli', 'tracearr', 'emby', 'plex'] as const;
 
 /** Clés partagées invalidées par une mutation (`POST`) sur un chemin d'API. */
 export function sharedKeysFor(url: string): string[] | 'all' {
@@ -57,7 +57,9 @@ export function sharedKeysFor(url: string): string[] | 'all' {
   for (const id of TORRENTS) if (path.startsWith(`/api/${id}/`)) return [`torrents.${id}`];
   const usenet = /^\/api\/usenet\/(sabnzbd|nzbget)\//.exec(path);
   if (usenet?.[1]) return [`usenet.${usenet[1]}.queue`];
-  if (path.startsWith('/api/jellyseerr/')) return ['seerr.requested'];
+  // Utilisateurs Seerr relus aussi : lien des comptes pour les demandes (lot 7).
+  if (path.startsWith('/api/jellyseerr/')) return ['seerr.requested', 'seerr.users'];
+  if (path === '/api/decouverte/demande') return ['seerr.requested'];
   // Indexeur modifié, désactivé ou testé : le bloc « À traiter » de l'accueil se relit.
   if (path.startsWith('/api/prowlarr/')) return ['dashboard.attention'];
   const queue = /^\/api\/medias\/([^/]+)\/(films|series)\//.exec(path);
@@ -127,7 +129,8 @@ export function resolveTopic(app: FastifyInstance, name: string, user: AuthUser)
     return { name, intervalMs: TOPIC_INTERVALS.library, load: () => libraryCounts(app) };
   }
   if (name === 'seerr.pending') {
-    if (!readable('seerr')) return null;
+    // Niveau « Demande » seul : compteur global refusé (`/pending-count` donne le sien).
+    if (!readable('seerr') || ownSeerrRequestsOnly(user)) return null;
     return {
       name,
       intervalMs: TOPIC_INTERVALS.seerr,

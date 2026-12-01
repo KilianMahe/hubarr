@@ -230,8 +230,13 @@ const tooltip = [props.title, props.subtitle, props.quality].filter(Boolean).joi
   min-width: 0;
 }
 .poster-card__year {
-  flex: none;
+  /* Une année ne rétrécit jamais ; un texte plus long se tronque au lieu de déborder. */
+  flex: 0 1 auto;
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.6875rem;
 }
 /* Mobile (grille de 3 colonnes) : point devant le titre, sans ligne d'état. */

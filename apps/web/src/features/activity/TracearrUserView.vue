@@ -19,9 +19,9 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import StatTile from '../../components/ds/StatTile.vue';
 import TracearrHistoryDialog from './TracearrHistoryDialog.vue';
-import TracearrTabs from './TracearrTabs.vue';
+import SectionTabs from './SectionTabs.vue';
 import { durationLabel, tracearrApi } from './activity-api';
-import { TRACEARR_ROUTES } from './tracearr-nav';
+import { TRACEARR_ROUTES, TRACEARR_SECTIONS } from './tracearr-nav';
 
 const { t } = useI18n();
 const format = useFormat();
@@ -68,7 +68,13 @@ function share(list: { plays: number }[], plays: number): number {
   <v-container fluid data-test="tracearr-user-page">
     <ServiceDownBanner service="tracearr" />
     <PageHeader service="tracearr" :title="name" :subtitle="data?.user.serverName ?? null" />
-    <TracearrTabs section="users" />
+    <SectionTabs
+      section="users"
+      :sections="TRACEARR_SECTIONS"
+      :routes="TRACEARR_ROUTES"
+      label-prefix="tracearr.nav"
+      data-test="tracearr-nav"
+    />
 
     <v-btn
       :to="{ name: TRACEARR_ROUTES.users.name }"

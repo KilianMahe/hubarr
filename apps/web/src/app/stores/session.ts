@@ -15,6 +15,7 @@ import {
   type BootstrapServices,
   type DisplayValues,
   type LoginRequest,
+  type LoginResponse,
   type ServiceId,
   type SetupAdminResponse,
   type UserPreferences,
@@ -27,6 +28,8 @@ export const useSessionStore = defineStore('session', () => {
   const user = ref<AuthUser | null>(null);
   const setupRequired = ref(false);
   const version = ref('');
+  /** Bouton « Se connecter avec Plex » de l'écran de connexion. */
+  const plexLogin = ref(false);
   /** Faux si `GET /api/bootstrap` n'a pas répondu : le serveur est injoignable. */
   const serverReachable = ref(true);
   /** Services configurés, instances et visibilité dans le menu (tiroir, gardes). */
@@ -60,6 +63,7 @@ export const useSessionStore = defineStore('session', () => {
     user.value = bootstrap.user;
     setupRequired.value = bootstrap.setupRequired;
     version.value = bootstrap.version;
+    plexLogin.value = bootstrap.plexLogin;
     services.value = bootstrap.services;
     preferences.value = bootstrap.preferences;
     userPreferences.value = bootstrap.userPreferences;
@@ -97,7 +101,11 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   async function login(request: LoginRequest): Promise<void> {
-    const response = await api.post('/api/auth/login', request, loginResponseSchema);
+    await signedIn(await api.post('/api/auth/login', request, loginResponseSchema));
+  }
+
+  /** Session ouverte (mot de passe ou Plex). */
+  async function signedIn(response: LoginResponse): Promise<void> {
     // La session est régénérée : l'ancien jeton est refusé.
     api.setCsrfToken(response.csrfToken);
     // Bootstrap relu avant de poser l'utilisateur : version et préférences
@@ -145,6 +153,7 @@ export const useSessionStore = defineStore('session', () => {
     user,
     setupRequired,
     version,
+    plexLogin,
     serverReachable,
     services,
     preferences,
@@ -154,6 +163,7 @@ export const useSessionStore = defineStore('session', () => {
     can,
     hydrate,
     login,
+    signedIn,
     logout,
     completeSetup,
     setUser,

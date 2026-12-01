@@ -3,6 +3,7 @@
 // sous `/api/jellyseerr` (R1), plus les données des pages (`GET` au chemin
 // de chaque page : demandes, utilisateurs, fiche, réglages…). Demandes : droit
 // sur Seerr ; utilisateurs, réglages et système : admins (garde `seerr`).
+// Niveau « Demande » seul : ses propres demandes uniquement (lot 7).
 //
 // Écarts : refus de Seerr → 502 avec son message (au lieu de
 // `{ ok: false }` en 200) ; validations → 400 avec la clé
@@ -54,6 +55,13 @@ import {
   textOf,
 } from '../../integrations/seerr/client';
 import { guardServiceModule } from '../../plugins/access';
+import { auditModule } from '../../plugins/audit';
+import {
+  matchesRequestFilter,
+  ownSeerrUserId,
+  requestCounts,
+  seerrUserRequests,
+} from '../seerr-request/seerr-request';
 import { apiKeyServiceClient } from '../services/clients';
 
 const BASE = '/api/jellyseerr';
@@ -103,6 +111,15 @@ function newestFirst(rows: Row[], sort: string): Row[] {
 
 export const seerrRoutes: FastifyPluginAsync = async (instance) => {
   guardServiceModule(instance);
+  // Journal d'activité : décisions sur les demandes ; le reste (réglages de
+  // Seerr, utilisateurs, tâches) reste « autre action », sans le corps.
+  auditModule(instance, (url) => {
+    if (url.endsWith('/request/:id/approve')) return { action: 'seerr.approve' };
+    if (url.endsWith('/request/:id/decline')) return { action: 'seerr.decline' };
+    if (url.endsWith('/request/:id/delete')) return { action: 'seerr.request_delete' };
+    if (url.endsWith('/parametres/services/test')) return false;
+    return undefined;
+  });
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const seerr = () => new SeerrClient(apiKeyServiceClient(instance, 'seerr'));
   /** Le propriétaire (id 1) n'est jamais modifié depuis Hubarr. */
@@ -129,6 +146,28 @@ export const seerrRoutes: FastifyPluginAsync = async (instance) => {
       const page = Math.max(1, request.query.page);
       const apiFilter = filter === 'all' || filter === 'partial' ? null : filter;
       const status = await client.optional(client.get<Row>('/status'), null);
+      const own = await ownSeerrUserId(instance, request.user);
+      if (own !== undefined) {
+        // Niveau « Demande » : ses demandes seulement, filtrées et comptées par Hubarr.
+        const mine = own === null ? [] : await seerrUserRequests(instance, own, sort);
+        const shown = newestFirst(
+          mine.filter((r) => (type === '' || r.type === type) && matchesRequestFilter(r, filter)),
+          sort,
+        );
+        const slice = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+        return {
+          requests: (await Promise.all(slice.map((r) => client.enrich(r)))) as z.infer<
+            typeof seerrRequestSchema
+          >[],
+          pageInfo: {
+            pages: Math.max(1, Math.ceil(shown.length / PAGE_SIZE)),
+            results: shown.length,
+            page,
+          },
+          counts: requestCounts(mine),
+          status: status === null ? null : maskSecrets(asRow(status)),
+        };
+      }
       let results: Row[];
       let pageInfo: { pages: number; results: number; page: number };
       if (filter === 'partial' || type !== '') {
@@ -167,7 +206,12 @@ export const seerrRoutes: FastifyPluginAsync = async (instance) => {
   app.get(
     `${BASE}/pending-count`,
     { config, schema: { response: { 200: seerrPendingCountSchema } } },
-    async () => {
+    async (request) => {
+      const own = await ownSeerrUserId(instance, request.user);
+      if (own !== undefined) {
+        const mine = own === null ? [] : await seerrUserRequests(instance, own);
+        return { pending: requestCounts(mine).pending ?? 0 };
+      }
       const counts = asRow(await seerr().get('/request/count'));
       return { pending: typeof counts.pending === 'number' ? counts.pending : 0 };
     },
@@ -178,10 +222,17 @@ export const seerrRoutes: FastifyPluginAsync = async (instance) => {
     { config, schema: { params: idParams, response: { 200: seerrRequestSchema } } },
     async (request) => {
       const client = seerr();
+      const own = await ownSeerrUserId(instance, request.user);
       try {
-        return (await client.enrich(
-          asRow(await client.get(`/request/${request.params.id}`)),
-        )) as z.infer<typeof seerrRequestSchema>;
+        const row = asRow(await client.get(`/request/${request.params.id}`));
+        // Niveau « Demande » : la demande d'un autre est introuvable.
+        if (own !== undefined && (own === null || asRow(row.requestedBy).id !== own)) {
+          throw new ApiError(404, 'NOT_FOUND', {
+            service: 'seerr',
+            message: 'jellyseerr.api.request_not_found',
+          });
+        }
+        return (await client.enrich(row)) as z.infer<typeof seerrRequestSchema>;
       } catch (error) {
         if (error instanceof UpstreamError && error.kind === 'http' && error.info.status === 404) {
           throw new ApiError(404, 'NOT_FOUND', {

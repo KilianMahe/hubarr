@@ -184,7 +184,10 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
     app.post(
       `${base}/bulk/${path}`,
       {
-        config,
+        config:
+          command === 'MoviesSearch'
+            ? { ...config, audit: { action: 'media.search', fields: ['movieIds'] } }
+            : config,
         schema: {
           params: slugParams,
           body: movieIdsRequestSchema,
@@ -206,7 +209,7 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/bulk/edit`,
     {
-      config,
+      config: { ...config, audit: { action: 'movie.edit', fields: ['movieIds'] } },
       schema: {
         params: slugParams,
         body: moviesBulkEditRequestSchema,
@@ -229,7 +232,13 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/bulk/delete`,
     {
-      config,
+      config: {
+        ...config,
+        audit: {
+          action: 'movie.delete',
+          fields: ['movieIds', 'deleteFiles', 'addImportExclusion'],
+        },
+      },
       schema: {
         params: slugParams,
         body: moviesBulkDeleteRequestSchema,

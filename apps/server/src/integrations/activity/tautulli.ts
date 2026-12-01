@@ -15,20 +15,25 @@ import type {
   TautulliHistoryItem,
   TautulliMetadata,
   TautulliStats,
+  WatchSummary,
+  WatchSummaryRange,
 } from '@hubarr/shared';
 import { UpstreamError, type HttpClient } from '../http';
 import {
   clampPercent,
   emptyActivity,
+  emptyWatchSummary,
   episodeCode,
   float,
   int,
   isNumeric,
+  rankItem,
   rasterContentType,
   record,
   rows,
   text,
   textList,
+  topRanked,
   type ProxiedImage,
 } from './common';
 
@@ -267,6 +272,72 @@ export function tmdbIdFromMetadata(data: Record<string, unknown>): QuickLook | n
 }
 
 const clampRange = (days: number) => ([7, 30, 90].includes(days) ? days : 30);
+/** Somme de toutes les valeurs d'un graphique (séries hors « Total »). */
+function chartTotal(chart: Chart): number {
+  return chart.series.reduce((sum, serie) => sum + serie.data.reduce((a, b) => a + b, 0), 0);
+}
+
+/**
+ * Résumé du visionnage (lot 8.1) tiré des agrégats de Tautulli : classements
+ * de `get_home_stats` (spectateurs lus en entier pour les compter), totaux des
+ * lectures et des durées par jour, part transcodée des lectures par mode.
+ */
+export function tautulliSummary(
+  range: WatchSummaryRange,
+  stats: TautulliStats,
+  users: TautulliStats['topUsers'],
+  plays: Chart,
+  durations: Chart,
+  streams: Chart,
+): WatchSummary {
+  const byType = new Map(
+    streams.series.map((serie) => [
+      serie.name.toLowerCase(),
+      serie.data.reduce((a, b) => a + b, 0),
+    ]),
+  );
+  const streamTotal = chartTotal(streams);
+  const media = (list: TautulliStats['topMovies'], kind: string) =>
+    list.flatMap((m, i) =>
+      m.title === null
+        ? []
+        : [
+            {
+              ...rankItem(`${kind}:${m.ratingKey ?? i}`, m.title, m.plays, m.duration * 1000),
+              poster: m.poster,
+            },
+          ],
+    );
+  return {
+    range,
+    available: true,
+    totals: {
+      plays: chartTotal(plays),
+      watchTimeMs: chartTotal(durations) * 1000,
+      viewers: users.length,
+      transcodePercent:
+        streamTotal === 0 ? null : Math.round(((byType.get('transcode') ?? 0) / streamTotal) * 100),
+    },
+    topUsers: topRanked(
+      users.flatMap((u, i) =>
+        u.userDisplayName === null
+          ? []
+          : [rankItem(`user:${i}`, u.userDisplayName, u.plays, u.duration * 1000)],
+      ),
+    ),
+    topMovies: topRanked(media(stats.topMovies, 'movie')),
+    topShows: topRanked(media(stats.topShows, 'show')),
+    topClients: topRanked(
+      stats.topPlatforms.flatMap((p, i) =>
+        p.platform === null
+          ? []
+          : [rankItem(`client:${i}`, p.platform, p.plays, p.duration * 1000)],
+      ),
+    ),
+    truncated: false,
+  };
+}
+
 const clampMetric = (metric: string) => (metric === 'duration' ? 'duration' : 'plays');
 const userIdOf = (user: string) => (/^\d+$/.test(user) ? user : '');
 
@@ -369,6 +440,38 @@ export class TautulliClient {
       ...(userIdOf(user) ? { user_id: userIdOf(user) } : {}),
     });
     return normalizeTautulliStats(data ?? []);
+  }
+
+  /** Résumé du visionnage des `range` derniers jours ; vide si Tautulli ne répond pas. */
+  async summary(range: WatchSummaryRange): Promise<WatchSummary> {
+    const days = String(range);
+    const [stats, users, plays, durations, streams] = await Promise.all([
+      this.#data({
+        cmd: 'get_home_stats',
+        time_range: days,
+        stats_type: 'plays',
+        stats_count: '5',
+      }),
+      this.#data({
+        cmd: 'get_home_stats',
+        stat_id: 'top_users',
+        time_range: days,
+        stats_type: 'plays',
+        stats_count: '1000',
+      }),
+      this.#data({ cmd: 'get_plays_by_date', time_range: days, y_axis: 'plays' }),
+      this.#data({ cmd: 'get_plays_by_date', time_range: days, y_axis: 'duration' }),
+      this.#data({ cmd: 'get_plays_by_stream_type', time_range: days, y_axis: 'plays' }),
+    ]);
+    if (stats === null || plays === null) return emptyWatchSummary(range);
+    return tautulliSummary(
+      range,
+      normalizeTautulliStats(stats),
+      normalizeTautulliStats(users ?? []).topUsers,
+      normalizeTautulliChart(plays),
+      normalizeTautulliChart(durations ?? {}),
+      normalizeTautulliChart(streams ?? {}),
+    );
   }
 
   async chart(cmd: string, days: number, metric: string | null, user: string): Promise<Chart> {

@@ -168,6 +168,15 @@ describe('probeFor', () => {
     expect(probeFor('emby', { ...none, url: 'http://emby:8096' })).toBeNull();
   });
 
+  it('Plex : racine authentifiée, jeton en en-tête et pas dans l’URL', () => {
+    const probe = probeFor('plex', { ...none, url: 'http://plex:32400', apiKey: 't0k' });
+    expect(probe?.baseUrl).toBe('http://plex:32400');
+    expect(probe?.request.path).toBe('/');
+    expect(probe?.request.query).toBeUndefined();
+    expect(probe?.request.headers?.['x-plex-token']).toBe('t0k');
+    expect(probeFor('plex', { ...none, url: 'http://plex:32400' })).toBeNull();
+  });
+
   it('qBittorrent : connexion avec identifiants, sinon app/version (proxy)', () => {
     expect(
       probeFor('qbittorrent', { ...none, url: 'http://q', user: 'u', password: 'p' })?.request,

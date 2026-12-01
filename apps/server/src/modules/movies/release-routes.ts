@@ -96,7 +96,7 @@ export const movieReleaseRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/:id/grab`,
     {
-      config,
+      config: { ...config, audit: { action: 'media.grab' } },
       schema: {
         params: idParams,
         body: releaseGrabRequestSchema,

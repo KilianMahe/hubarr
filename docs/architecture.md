@@ -19,7 +19,7 @@ This page describes **how Hubarr is built**: components, flows, data, security a
               │ HTTP(S), server side only
               ▼
    Radarr · Sonarr · Prowlarr · Bazarr · Seerr · qBittorrent · Transmission
-   Deluge · SABnzbd · NZBGet · Gluetun · Tautulli · Tracearr · Emby · TMDB
+   Deluge · SABnzbd · NZBGet · Gluetun · Tautulli · Tracearr · Emby · Plex · TMDB
 ```
 
 A **single Node process** serves the front end, the documentation and the API. There is no external database, no Redis and no separate worker: the cache, the refresh queue and real time live in the process. The browser never contacts a service directly; only TMDB images load from `image.tmdb.org`, other images (Plex, Emby, Tracearr) go through a Hubarr proxy.
@@ -72,6 +72,7 @@ tools               translation conversion, OpenAPI types, licenses, ESLint rule
 5. **Access control**: every route declares its policy, otherwise the server refuses to start: `config.access` is `public` (no session), `user` (any signed-in account: personal routes, and pages that aggregate several services and filter by `request.access`), `admin` (set on a whole module by `guardAdminModule()`) or `service` (set by `guardServiceModule()`; a route that declares no service stays administrator-only), or the route declares `config.service`. Access is checked in `onRequest`, before validation and before the service configuration state: an account without the right gets 403 and learns nothing about the expected format, whether the service is configured or whether a slug exists. `test/plugins/route-policies.test.ts` calls every route: 401 without a session, 403 for an account without rights, and the list of `user` routes is pinned.
 6. **Service guard**: a route of an unconfigured or disabled service answers with an explicit error. It then checks the account's right on the service (and on the Radarr/Sonarr instance): read for `GET`, write otherwise, unless the route declares `config.permission` (`read` for a search sent as `POST`, `admin` for a service's settings). Pages that aggregate several services (dashboard, calendar, search, discover, live topics, bootstrap) read only what the account can read (`request.access`).
 7. **Route**: zod validation, call to the service, response serialized by its schema.
+8. **Activity log**: once the response is sent, every mutation (`POST`, `PUT`, `PATCH`, `DELETE`) of a signed-in account, and every sign-in attempt, is recorded in `audit_log` (`plugins/audit.ts`). A route names its action with `config.audit` (`{ action, fields?, target? }`: `fields` is the allowlist of body fields kept, never the raw body) or `config.audit: false`; `auditModule()` gives the routes of a module a default action, and a handler can refine the target with `auditTarget()`. Without a declaration, the entry is `other` with the declared route. Automatic actions use `app.audit.recordSystem()`.
 
 Errors always look like `{ code, message?, service?, details? }`; the front end translates the `code`.
 
@@ -91,6 +92,8 @@ Each service has its client in `src/integrations/<service>`, built on a shared l
 
 Radarr, Sonarr and Prowlarr clients are typed from their OpenAPI specifications (`make openapi`); other responses are validated with zod. Radarr and Sonarr administration share a single module parameterized by instance kind, and the three torrent clients share one view thanks to adapters that declare their capabilities.
 
+TrueNAS is the exception to HTTP: `integrations/truenas` talks to its WebSocket API with two transports behind one interface — JSON-RPC 2.0 on `/api/current` (25.04+) and the legacy protocol on `/websocket` (24.10) — tried in that order. `modules/truenas` keeps one open connection (reopened with a growing delay), subscribes to `reporting.realtime`, and serves the health probe and the connection test itself.
+
 ### Cache and refresh
 
 - **Stale-while-revalidate cache**: expensive data (libraries, Bazarr index, search vocabulary) is served from cache; stale data is served at once and refreshed in the background.
@@ -101,18 +104,28 @@ Radarr, Sonarr and Prowlarr clients are typed from their OpenAPI specifications 
 
 `GET /api/events?topics=…` opens a **Server-Sent Events** stream multiplexed per tab. Each topic (`downloads.qbittorrent`, `queue.radarr.films`…) has a **shared poller** that only runs while a subscriber exists and broadcasts each read to all of them. Five tabs open on the same page therefore trigger a single call to the service per interval. A failure doubles the interval (up to 2 minutes). Without SSE, the front end falls back to plain polling.
 
+The **service monitoring** (`modules/monitoring`) is the exception: its poller runs in the background whether or not anyone is subscribed. It reuses the shared service health (`ServiceHealthMonitor`, 10-second cache, also behind the **Services** card), stores each check in `service_sample`, sums up checks older than 48 hours by hour, reads versions and updates (service API, else GitHub releases, cached 6 hours) and emits the `service_down`, `service_up` and `update_available` notifications.
+
 ### Database
 
 SQLite in WAL mode in `HUBARR_DATA_DIR` (`/data/hubarr.db`). Main tables:
 
-| Table              | Content                                                                                               |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| `user`             | Accounts: e-mail, argon2id hash, role, name, avatar, display preferences                              |
-| `user_permission`  | Access of a non-administrator account: service, Radarr/Sonarr instance, level (`read`, `write`)       |
-| `session`          | Sessions: SHA-256 hash of the token, data, sliding expiry                                             |
-| `setting`          | Key-value settings as validated JSON (preferences, dashboard, setup state)                            |
-| `service_instance` | One row per service or instance: type, slug, name, URL, credentials, options, default, enabled, order |
-| `watchlist_item`   | TMDB watchlist and its notes                                                                          |
+| Table                   | Content                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `user`                  | Accounts: e-mail, argon2id hash, role, name, avatar, display preferences                                           |
+| `user_permission`       | Access of a non-administrator account: service, Radarr/Sonarr instance, level (`read`, `write`)                    |
+| `session`               | Sessions: SHA-256 hash of the token, data, sliding expiry                                                          |
+| `setting`               | Key-value settings as validated JSON (preferences, dashboard, setup state)                                         |
+| `service_instance`      | One row per service or instance: type, slug, name, URL, credentials, options, default, enabled, order              |
+| `watchlist_item`        | TMDB watchlist and its notes                                                                                       |
+| `notification_channel`  | Notification channels (ntfy, Discord, Pushover, webhook): name, settings with their secrets, events and priorities |
+| `notification_log`      | Notifications sent over the last 30 days, per channel (status, reason of a failure)                                |
+| `push_subscription`     | Browser web push subscriptions: account, push address, browser keys, ticked events, last delivery                  |
+| `service_sample`        | Monitoring checks of the last 48 hours (target, time, success, latency)                                            |
+| `truenas_metric`        | TrueNAS measures (CPU, memory, temperature), one per monitoring check, kept 7 days                                 |
+| `stalled_download`      | Downloads seen stalled: first seen, notified, ignored, automatic action done                                       |
+| `service_sample_hourly` | Monitoring checks older than 48 hours, summed up by hour, kept 90 days                                             |
+| `audit_log`             | Activity log: account, action, target, service, result, IP address, allowlisted details (90 days)                  |
 
 SQL migrations (Drizzle) run **at startup**, after a `hubarr.db.bak` copy. The server refuses to start on a database newer than itself (downgrade) or on a foreign database.
 
@@ -124,7 +137,7 @@ SQL migrations (Drizzle) run **at startup**, after a `hubarr.db.bak` copy. The s
 - **Interface**: Vuetify 4, mobile first. Permanent side menu on a computer, without a top bar (entries built by `app/drawer.ts`: Home, Discover, Calendar, Requests, then Library and Pipeline groups; each page carries its title with `PageHeader`); on mobile, a global bottom bar (`app/mobile-nav.ts`: Home, Films and Series on the last instance opened, Calendar, More; Downloads is on the More page), a **More** page and a floating action button; a route declares its page tabs (`meta.bottomNav`, filtered by an optional `visible` condition, `app/route-tabs.ts`), shown under the title on mobile; instance colour markers default to the service colour, then `INSTANCE_COLORS`; single theme (dark by default, light variant chosen per browser) with one accent colour; service colours (`SERVICE_COLORS`) are only markers next to a name. Inter and JetBrains Mono fonts are bundled (`@fontsource`); component defaults (radii, control heights) are in `app/plugins/vuetify.ts` and `components/ds/design-system.css`. Base components live in `components/ds` (`PageHeader`, `StatTile`, `SegmentedControl` for single-choice button groups with `aria-pressed`, `ServiceDot` for colour markers, `StatusDot` for a coloured dot followed by its label): screens use them instead of local variants. Icons are **Material Symbols** (Rounded style, Apache-2.0): only the paths in use are kept in `apps/web/src/components/symbols.ts`, drawn by a Vuetify icon set (`app/plugins/material-symbols.ts`) that also covers Vuetify's own icons. To add an icon, copy the path of `rounded/<name>.svg` (or `<name>-fill.svg`) from `@material-symbols/svg-400` into that file.
 - **Translations**: FR/EN JSON catalogs in ICU format in `packages/shared/src/i18n`, loaded per language. An ESLint rule forbids hard-coded text in components.
 - **Persistent cache**: an allowlist of TanStack Query queries (dashboard, Discover, calendar, Radarr/Sonarr libraries and pages) is saved to IndexedDB (`app/query-persist.ts`, `@tanstack/query-persist-client-core`) and restored before mounting, then revalidated; a thin bar at the top shows the refresh. The cache key combines `HUBARR_VERSION` and the user id, with a 24-hour maximum age; it is cleared from memory and storage as soon as the session ends or changes user. Logs, settings, profile and real-time feeds are never persisted; images are not stored (only their URLs: public TMDB ones, or Hubarr's image proxy), and no address of the user's services is kept.
-- **PWA**: manifest, icons and a service worker (`public/sw.js`) that only caches the application shell, never data.
+- **PWA**: manifest, icons and a service worker (`public/sw.js`) that only caches the application shell, never data. It also shows web push notifications (encrypted per RFC 8291 and signed with VAPID by the server, with `node:crypto` only). In development (`make dev`), the worker is registered as version `dev`: it caches nothing and only handles notifications.
 
 ## Security
 

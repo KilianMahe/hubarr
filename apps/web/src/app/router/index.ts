@@ -8,6 +8,7 @@ import type { Pinia } from 'pinia';
 import {
   createRouter,
   createWebHistory,
+  type RouteLocationRaw,
   type RouteRecordRaw,
   type RouteRecordSingleView,
   type RouterHistory,
@@ -29,8 +30,22 @@ import {
   TRACEARR_TABS,
   TRACEARR_USER_ROUTE,
 } from '../../features/activity/tracearr-nav';
+import {
+  TAUTULLI_ROUTES,
+  TAUTULLI_SECTIONS,
+  TAUTULLI_TABS,
+} from '../../features/activity/tautulli-nav';
+import { mediaServerRoutes, mediaServerTabs } from '../../features/activity/media-server-nav';
+import { MAINTENANCE_TABS } from '../../features/maintenance/maintenance-nav';
 import { SEERR_BOTTOM_NAV } from '../../features/seerr/seerr-nav';
-import { SETTINGS_BOTTOM_NAV } from '../../features/settings/sections';
+import {
+  SETTINGS_SECTIONS,
+  sectionFromHash,
+  settingsLocation,
+  settingsRouteName,
+  settingsSectionPath,
+  type SettingsSection,
+} from '../../features/settings/sections';
 import { DISCOVER_TABS } from '../home-tabs';
 import { SONARR_BOTTOM_NAV, SONARR_FAB } from '../../features/series/sonarr-pages';
 import { USENET_BOTTOM_NAV, USENET_FAB } from '../../features/usenet/usenet-nav';
@@ -75,8 +90,15 @@ declare module 'vue-router' {
      * mobile, barre basse des groupes du service (`serviceSettingsBottomNav`).
      */
     serviceSettings?: boolean;
+    /** Section des paramètres affichée (lot 13). */
+    settingsSection?: SettingsSection;
+    /** Retour de la page sur mobile quand l'historique ne le permet pas. */
+    backTo?: RouteLocationRaw;
   }
 }
+
+/** Paramètres : une même vue pour la liste et chaque section (instance gardée entre sections). */
+const SettingsView = () => import('../../features/settings/SettingsView.vue');
 
 /** Page d'une instance Radarr (droit de lecture sur l'instance, barre basse du service). */
 function radarrPage(
@@ -175,16 +197,56 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleKey: 'profile.title' },
       },
       {
+        // Paramètres (lot 13) : liste des sections sur mobile, première section sur
+        // desktop ; les anciennes adresses `#section-<id>` mènent à leur section.
         path: 'admin/settings',
         name: 'settings',
-        component: () => import('../../features/settings/SettingsView.vue'),
-        meta: { titleKey: 'admin.page.title', requiresAdmin: true, bottomNav: SETTINGS_BOTTOM_NAV },
+        component: SettingsView,
+        meta: { titleKey: 'admin.page.title', requiresAdmin: true },
+        beforeEnter: (to) => {
+          const section = sectionFromHash(to.hash);
+          return section === null ? true : settingsLocation(section);
+        },
+      },
+      ...SETTINGS_SECTIONS.map((section): RouteRecordRaw => ({
+        path: `admin/settings/${settingsSectionPath(section.id)}`,
+        name: settingsRouteName(section.id),
+        component: SettingsView,
+        meta: {
+          titleKey: section.labelKey,
+          requiresAdmin: true,
+          settingsSection: section.id,
+          backTo: { name: 'settings' },
+        },
+      })),
+      {
+        // Monitoring des services (lot 3) : sondes de fond, versions, mises à jour.
+        path: 'monitoring',
+        name: 'monitoring',
+        component: () => import('../../features/monitoring/MonitoringView.vue'),
+        meta: { titleKey: 'monitoring.title', requiresAdmin: true },
+      },
+      // Maintenance : onglets Nettoyage (lot 15, titres non regardés ou vus par
+      // tous) et Fichiers orphelins (lot 16, fichiers qu'aucune application
+      // n'utilise) ; chacun garde son adresse.
+      { path: 'maintenance', name: 'maintenance', redirect: { name: 'cleanup' } },
+      {
+        path: 'nettoyage',
+        name: 'cleanup',
+        component: () => import('../../features/cleanup/CleanupView.vue'),
+        meta: { titleKey: 'cleanup.title', requiresAdmin: true, bottomNav: MAINTENANCE_TABS },
+      },
+      {
+        path: 'fichiers-orphelins',
+        name: 'orphans',
+        component: () => import('../../features/orphans/OrphansView.vue'),
+        meta: { titleKey: 'orphans.title', requiresAdmin: true, bottomNav: MAINTENANCE_TABS },
       },
       {
         // Journaux : section des paramètres (lot 9) ; l'adresse reste valide.
         path: 'admin/logs',
         name: 'logs',
-        redirect: { name: 'settings', hash: '#section-logs' },
+        redirect: settingsLocation('logs'),
       },
       {
         path: 'tableau-de-bord',
@@ -641,12 +703,18 @@ export const routes: RouteRecordRaw[] = [
       // Ancienne adresse de la page agrégée (route n° 231) : la page unifiée.
       { path: 'medias/:slug/telechargements', redirect: { name: 'downloads' } },
       // Tautulli et Tracearr (P3e) : ouverts à tous les utilisateurs, comme l'original.
-      {
-        path: 'tautulli',
-        name: 'tautulli',
+      // Un onglet par partie (lot 8.1) : résumé et statistiques.
+      ...TAUTULLI_SECTIONS.map((section): RouteRecordRaw => ({
+        path: TAUTULLI_ROUTES[section].path,
+        name: TAUTULLI_ROUTES[section].name,
         component: () => import('../../features/activity/TautulliView.vue'),
-        meta: { serviceIndex: true, service: 'tautulli', titleKey: 'tautulli.title' },
-      },
+        meta: {
+          ...(section === 'summary' ? { serviceIndex: true } : {}),
+          service: 'tautulli',
+          titleKey: section === 'summary' ? 'tautulli.title' : `tautulli.nav.${section}`,
+          bottomNav: TAUTULLI_TABS,
+        },
+      })),
       // Bazarr (P3c.4), aux URL de l'original.
       {
         path: 'bazarr',
@@ -692,13 +760,43 @@ export const routes: RouteRecordRaw[] = [
         component,
         meta: { service: 'bazarr', titleKey, bottomNav: BAZARR_TABS },
       })),
-      // Emby (plan des écarts D2) : lectures en cours et derniers ajouts.
+      // TrueNAS (lot 5) : système, processeur, mémoire, pools, alertes.
       {
-        path: 'emby',
-        name: 'emby',
-        component: () => import('../../features/activity/EmbyView.vue'),
-        meta: { serviceIndex: true, service: 'emby', titleKey: 'activity.emby.title' },
+        path: 'truenas',
+        name: 'truenas',
+        component: () => import('../../features/truenas/TrueNasView.vue'),
+        meta: { serviceIndex: true, service: 'truenas', titleKey: 'truenas.title' },
       },
+      // Emby (plan des écarts D2) et Plex (lot 6) : suivi de lecture du compte
+      // (lot 8.2), lectures en cours, derniers ajouts et, pour Plex,
+      // bibliothèques ; suivi de tous les utilisateurs sur un second onglet (admin).
+      ...(['emby', 'plex'] as const).flatMap((service): RouteRecordRaw[] => {
+        const routes = mediaServerRoutes(service);
+        const bottomNav = mediaServerTabs(service);
+        return [
+          {
+            path: routes.activity.path,
+            name: routes.activity.name,
+            component: () => import('../../features/activity/MediaServerView.vue'),
+            props: { service },
+            meta: { serviceIndex: true, service, titleKey: `activity.${service}.title`, bottomNav },
+          },
+          {
+            path: routes.users.path,
+            name: routes.users.name,
+            component: () => import('../../features/activity/WatchProgressUsersView.vue'),
+            props: { service },
+            meta: { service, requiresAdmin: true, titleKey: 'watch_progress.nav.users', bottomNav },
+          },
+          {
+            path: routes.user.path,
+            name: routes.user.name,
+            component: () => import('../../features/activity/WatchProgressUserView.vue'),
+            props: (to) => ({ service, user: String(to.params.user) }),
+            meta: { service, requiresAdmin: true, titleKey: 'watch_progress.nav.users', bottomNav },
+          },
+        ];
+      }),
       // Tracearr (P3e) : ouvert à tous ; un onglet par partie (P5c.7, V9, D143).
       ...TRACEARR_SECTIONS.map((section): RouteRecordRaw => ({
         path: TRACEARR_ROUTES[section].path,

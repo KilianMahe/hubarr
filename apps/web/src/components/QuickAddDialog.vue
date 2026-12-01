@@ -17,7 +17,9 @@ import { msCheck } from './symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { ApiError, validationMessages } from '../app/api/client';
+import { mediaDetailLocation } from '../app/media-links';
 import { closeQuickAdd, overlays } from '../app/overlays';
 import { useNotifyStore } from '../app/stores/notify';
 import { discoverApi } from '../features/discover/discover-api';
@@ -27,6 +29,7 @@ import ResponsiveDialog from './ResponsiveDialog.vue';
 
 const { t } = useI18n();
 const notify = useNotifyStore();
+const router = useRouter();
 const client = useQueryClient();
 
 const open = computed({
@@ -179,8 +182,9 @@ async function add(): Promise<void> {
   adding.value = true;
   error.value = null;
   try {
+    let addedId: number | null;
     if (value.type === 'film') {
-      await moviesApi.add(slug.value, {
+      const response = await moviesApi.add(slug.value, {
         tmdbId: value.tmdbId,
         title: value.title,
         year: value.year,
@@ -190,8 +194,9 @@ async function add(): Promise<void> {
         minimumAvailability: form.minimumAvailability,
         searchForMovie: form.searchForMovie,
       });
+      addedId = response.movie.id;
     } else {
-      await seriesApi.add(slug.value, {
+      const response = await seriesApi.add(slug.value, {
         tvdbId: value.tvdbId,
         qualityProfileId: form.qualityProfileId,
         rootFolderPath: form.rootFolderPath,
@@ -201,12 +206,31 @@ async function add(): Promise<void> {
         seasonFolder: form.seasonFolder,
         searchForMissing: form.searchForMissing,
       });
+      addedId = response.series.id;
     }
     done.value = true;
-    notify.success('quickadd.toast.added', {
-      type: t(value.type === 'film' ? 'quickadd.toast.type_film' : 'quickadd.toast.type_series'),
-      service: value.type === 'film' ? 'Radarr' : 'Sonarr',
-    });
+    // « Voir » : fiche du titre ajouté.
+    const location =
+      addedId === null
+        ? null
+        : mediaDetailLocation(value.type === 'film' ? 'movie' : 'series', slug.value, addedId);
+    notify.success(
+      'quickadd.toast.added',
+      {
+        type: t(value.type === 'film' ? 'quickadd.toast.type_film' : 'quickadd.toast.type_series'),
+        service: value.type === 'film' ? 'Radarr' : 'Sonarr',
+      },
+      location === null
+        ? {}
+        : {
+            action: {
+              key: 'common.action.view',
+              handler: () => {
+                void router.push(location);
+              },
+            },
+          },
+    );
     void client.invalidateQueries({ queryKey: ['discover'] });
     void client.invalidateQueries({ queryKey: ['dashboard'] });
     setTimeout(() => {

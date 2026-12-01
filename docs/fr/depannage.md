@@ -4,7 +4,7 @@
 
 ### Page « Journaux » {#page-journaux}
 
-Les administrateurs trouvent les 1 000 dernières entrées du journal dans la section **Journaux** des [Paramètres](./parametres.md#journaux) (`/admin/settings#section-logs` ; l'ancienne adresse `/admin/logs` y mène), sans ouvrir de terminal :
+Les administrateurs trouvent les 1 000 dernières entrées du journal dans la section **Journaux** des [Paramètres](./parametres.md#journaux) (`/admin/settings/system/logs` ; l'ancienne adresse `/admin/logs` y mène), sans ouvrir de terminal :
 
 - filtres par niveau minimal, par service et par texte (message et détails) ;
 - un clic sur une entrée affiche son détail, et **Copier** la copie en JSON pour la joindre à un rapport de bug ;

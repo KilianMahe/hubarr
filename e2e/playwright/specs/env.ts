@@ -29,8 +29,17 @@ export const ACTIVITY = {
   tautulli: { apiKey: 'e2e-tautulli-key' },
   tracearr: { apiKey: 'trr_pub_e2e' },
   emby: { apiKey: 'e2e-emby-key' },
+  plex: { apiKey: 'e2e-plex-token' },
 } as const;
 /** Clé du faux Seerr (`e2e/mocks/src/seerr/routes.ts`). */
 export const SEERR_KEY = 'e2e-seerr-key';
 /** Clé du faux TMDB (`e2e/mocks/src/tmdb/routes.ts`). */
 export const TMDB_KEY = 'e2e-tmdb-key';
+/** Jeton attendu par le faux ntfy (`e2e/mocks/src/ntfy/routes.ts`). */
+export const NTFY_TOKEN = 'tk_e2e_ntfy';
+/** Clé du faux TrueNAS (`e2e/mocks/src/truenas/routes.ts`). */
+export const TRUENAS_KEY = '1-e2etruenaskey';
+/** Faux canaux de notification (`e2e/mocks/src/notify/routes.ts`). */
+export const DISCORD_WEBHOOK_PATH = '/api/webhooks/42/e2e-discord-token';
+export const PUSHOVER_APP_TOKEN = 'azGDORePK8gMaC0QOYAMyEEuzJnyUi';
+export const PUSHOVER_USER_KEY = 'uQiRzpo4DXghDmr9QzzfQu27cmVRsG';

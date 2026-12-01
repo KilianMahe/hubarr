@@ -41,7 +41,8 @@ const back = computed(
 function goBack(): void {
   const state = window.history.state as { back?: unknown } | null;
   if (state?.back) router.back();
-  else void router.push({ name: 'more' });
+  // Page ouverte directement (lien d'une notification) : sa page parente, sinon « Plus ».
+  else void router.push(route.meta.backTo ?? { name: 'more' });
 }
 </script>
 

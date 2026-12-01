@@ -48,6 +48,30 @@ describe('tâches planifiées', () => {
         lastRun: null,
         nextRunAt: null,
       },
+      {
+        id: 'arr_auto_import',
+        enabled: false,
+        intervalMinutes: 60,
+        running: false,
+        lastRun: null,
+        nextRunAt: null,
+      },
+      {
+        id: 'cleanup_suggestions',
+        enabled: false,
+        intervalMinutes: 60,
+        running: false,
+        lastRun: null,
+        nextRunAt: null,
+      },
+      {
+        id: 'orphan_files',
+        enabled: false,
+        intervalMinutes: 60,
+        running: false,
+        lastRun: null,
+        nextRunAt: null,
+      },
     ]);
   });
 

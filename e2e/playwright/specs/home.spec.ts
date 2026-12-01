@@ -64,3 +64,27 @@ test('barre latérale : Accueil, Découvrir et Calendrier, entrée active', asyn
   await home.click();
   await expect(page).toHaveURL(/\/tableau-de-bord$/);
 });
+
+test('barre latérale repliée en rail : icônes, infobulle, choix mémorisé', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Barre latérale propre au grand écran');
+  await page.goto('/tableau-de-bord');
+  const drawer = page.getByTestId('nav-drawer');
+  const width = (await drawer.boundingBox())?.width ?? 0;
+  await page.getByTestId('drawer-rail-toggle').click();
+  await expect(drawer).toHaveClass(/sidebar--rail/);
+  await expect.poll(async () => (await drawer.boundingBox())?.width).toBeLessThan(width);
+
+  const calendar = drawer.locator('[data-drawer-item="calendar"]');
+  await calendar.hover();
+  await expect(page.getByRole('tooltip', { name: 'Calendrier' })).toBeVisible();
+  await calendar.click();
+  await expect(page).toHaveURL(/\/calendrier$/);
+
+  await page.reload();
+  await expect(drawer).toHaveClass(/sidebar--rail/);
+  await page.keyboard.press('[');
+  await expect(drawer).not.toHaveClass(/sidebar--rail/);
+});

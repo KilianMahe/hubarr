@@ -54,6 +54,7 @@ function settings(): SettingsResponse {
     services: {
       ...base.services,
       prowlarr: { ...base.services.prowlarr, saved: true, configured: true },
+      seerr: { ...base.services.seerr, saved: true, configured: true },
     },
     instances: { radarr: [RADARR], sonarr: [] },
   };
@@ -69,6 +70,10 @@ function managed(overrides: Partial<ManagedUser> = {}): ManagedUser {
     permissions: { 'radarr:films': 'write', prowlarr: 'read' },
     createdAt: '2026-11-20T10:00:00.000Z',
     lastLoginAt: null,
+    plexUsername: null,
+    hasPassword: true,
+    seerrUserId: null,
+    embyUserId: null,
     ...overrides,
   };
 }
@@ -82,6 +87,15 @@ afterEach(() => {
   document.body.innerHTML = '';
   setViewportWidth(1280);
 });
+
+/** Paramètres avec Emby configuré (lien Emby d'un compte). */
+function withEmby(): SettingsResponse {
+  const base = settings();
+  return {
+    ...base,
+    services: { ...base.services, emby: { ...base.services.emby, saved: true, configured: true } },
+  };
+}
 
 async function openSection(extra: Parameters<typeof fakeFetch>[0] = {}) {
   const fake = fakeFetch({
@@ -102,7 +116,7 @@ describe('section Utilisateurs', () => {
     expect(must($('[data-test="user-row-1"]')).textContent).toContain(t('users.summary.all'));
     expect(must($('[data-test="user-row-1"]')).textContent).toContain(t('users.you'));
     expect(must($('[data-test="user-row-2"]')).textContent).toContain(
-      t('users.summary.counts', { write: 1, read: 1 }),
+      t('users.summary.counts', { write: 1, request: 0, read: 1 }),
     );
     expect($('[data-test="user-delete-1"]')).toBeNull();
     expect($('[data-test="user-delete-2"]')).not.toBeNull();
@@ -148,6 +162,75 @@ describe('section Utilisateurs', () => {
       role: 'user',
       permissions: {},
     });
+  });
+
+  it('Seerr : niveau « Demande » sur sa seule ligne ; utilisateur Seerr des demandes', async () => {
+    const { fake } = await openSection({
+      'POST /api/admin/users/2/save': () => ({ body: managed() }),
+      'GET /api/admin/users/seerr': () => ({
+        body: {
+          users: [
+            { id: 7, name: 'Bob', email: 'bob@example.com' },
+            { id: 9, name: 'carol', email: null },
+          ],
+          links: [
+            { accountId: 1, seerrUserId: null, automatic: true },
+            { accountId: 2, seerrUserId: 7, automatic: true },
+          ],
+        },
+      }),
+    });
+    expect(must($('[data-test="user-row-2"]')).textContent).toContain(
+      t('users.summary.counts', { write: 1, request: 0, read: 1 }),
+    );
+    must($('[data-test="user-edit-2"]')).click();
+    await settle();
+    expect($('[data-test="permission-seerr-request"]')).not.toBeNull();
+    expect($('[data-test="permission-prowlarr-request"]')).toBeNull();
+    must($('[data-test="permission-seerr-request"]')).click();
+    await settle();
+    expect(must($('[data-test="user-seerr"]')).textContent).toContain(
+      t('users.seerr.auto', { name: 'Bob' }),
+    );
+    must($('[data-test="user-submit"]')).click();
+    await settle();
+    expect(fake.calls.find((call) => call.url === '/api/admin/users/2/save')?.body).toMatchObject({
+      permissions: { 'radarr:films': 'write', prowlarr: 'read', seerr: 'request' },
+      seerrUserId: null,
+    });
+  });
+
+  it('Emby : utilisateur relié choisi dans la liste, « Aucun » envoie null', async () => {
+    const { fake } = await openSection({
+      'POST /api/admin/users/2/save': () => ({ body: managed() }),
+      'GET /api/admin/users/emby': () => ({
+        body: { users: [{ id: 'a'.repeat(32), name: 'alice' }] },
+      }),
+      'GET /api/admin/settings': () => ({ body: withEmby() }),
+    });
+    must($('[data-test="user-edit-2"]')).click();
+    await settle();
+    expect(must($('[data-test="user-emby"]')).textContent).toContain(t('users.emby.none'));
+    must($('[data-test="user-submit"]')).click();
+    await settle();
+    expect(fake.calls.find((call) => call.url === '/api/admin/users/2/save')?.body).toMatchObject({
+      embyUserId: null,
+    });
+  });
+
+  it('Emby injoignable : avertissement, lien inchangé', async () => {
+    const { fake } = await openSection({
+      'POST /api/admin/users/2/save': () => ({ body: managed() }),
+      'GET /api/admin/users/emby': () => ({ status: 502, body: { code: 'SERVICE_UNREACHABLE' } }),
+      'GET /api/admin/settings': () => ({ body: withEmby() }),
+    });
+    must($('[data-test="user-edit-2"]')).click();
+    await settle();
+    expect($('[data-test="user-emby-error"]')).not.toBeNull();
+    must($('[data-test="user-submit"]')).click();
+    await settle();
+    const body = fake.calls.find((call) => call.url === '/api/admin/users/2/save')?.body;
+    expect(body).not.toHaveProperty('embyUserId');
   });
 
   it('erreur de validation affichée dans le dialogue', async () => {

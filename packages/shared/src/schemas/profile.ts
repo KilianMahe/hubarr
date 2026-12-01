@@ -31,6 +31,8 @@ export const profileResponseSchema = z.object({
   /** Dates ISO 8601 UTC. */
   createdAt: z.string(),
   lastLoginAt: z.string().nullable(),
+  /** Compte lié à Plex : connexion par Plex, pas de changement de mot de passe dans le profil. */
+  plexAccount: z.boolean(),
   watchlist: z.object({
     count: z.number().int().nonnegative(),
     /** Les 4 derniers ajouts, du plus récent au plus ancien. */

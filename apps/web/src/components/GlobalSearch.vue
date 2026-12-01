@@ -27,7 +27,10 @@ import {
 
 type Hit = (LocalSearchHit & { kind: 'local' }) | (OnlineSearchHit & { kind: 'online' });
 
-const props = defineProps<{ sidebar?: boolean }>();
+// `rail` : barre latérale repliée, loupe seule (le raccourci reste actif).
+// `noShortcut` : champ en double de celui de la barre latérale (widget de
+// l'accueil), sans second raccourci Ctrl+K.
+const props = defineProps<{ sidebar?: boolean; rail?: boolean; noShortcut?: boolean }>();
 const { t } = useI18n();
 const { mdAndUp } = useDisplay();
 const session = useSessionStore();
@@ -157,7 +160,7 @@ function openSearch(): void {
 }
 // Un seul raccourci : celui de la barre latérale (la loupe mobile n'en a pas).
 onMounted(() => {
-  if (props.sidebar) window.addEventListener('keydown', onGlobalKey);
+  if (props.sidebar && !props.noShortcut) window.addEventListener('keydown', onGlobalKey);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKey);
@@ -171,7 +174,7 @@ const indexOf = (hit: Hit) => hits.value.indexOf(hit);
   <div v-if="available" class="d-flex align-center">
     <!-- Barre latérale : bouton « Rechercher… Ctrl+K » (DESIGN.md §3) -->
     <button
-      v-if="sidebar"
+      v-if="sidebar && !rail"
       type="button"
       class="sidebar-search"
       :aria-label="t('topbar.search.label')"
@@ -182,6 +185,16 @@ const indexOf = (hit: Hit) => hits.value.indexOf(hit);
       <span class="sidebar-search__label">{{ t('sidebar.search') }}</span>
       <kbd class="sidebar-search__kbd mono">{{ t('topbar.search.shortcut_hint') }}</kbd>
     </button>
+    <v-btn
+      v-else-if="rail"
+      :icon="msSearch"
+      size="small"
+      variant="text"
+      :aria-label="t('topbar.search.label')"
+      :title="`${t('sidebar.search')} ${t('topbar.search.shortcut_hint')}`"
+      data-test="global-search-open"
+      @click="openSearch"
+    />
     <v-btn
       v-else
       :icon="msSearch"

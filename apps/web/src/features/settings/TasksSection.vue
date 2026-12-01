@@ -20,6 +20,7 @@ import { api } from '../../app/api/client';
 import { useFormat } from '../../app/format';
 import { useNotifyStore } from '../../app/stores/notify';
 import { msPlayArrowFill } from '../../components/symbols';
+import AutoImportInstances from './AutoImportInstances.vue';
 
 const TASKS_KEY = ['admin', 'settings', 'tasks'] as const;
 const { t } = useI18n();
@@ -151,6 +152,7 @@ const isRunning = (task: ScheduledTask) =>
             }}</span>
             <span v-else class="text-muted">{{ t('admin.tasks.not_scheduled') }}</span>
           </div>
+          <AutoImportInstances v-if="task.id === 'arr_auto_import'" />
         </v-card-text>
         <v-card-actions class="px-4 pb-4">
           <v-btn

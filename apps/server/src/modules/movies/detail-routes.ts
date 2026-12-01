@@ -50,6 +50,7 @@ import {
 } from '../../integrations/radarr/normalize-detail';
 import type { RadarrMovieFileResource } from '../../integrations/radarr/types';
 import { guardServiceModule } from '../../plugins/access';
+import { auditTarget, type AuditSpec } from '../../plugins/audit';
 import {
   MOVIES_BASE,
   RADARR_CONFIG,
@@ -121,17 +122,21 @@ export const movieDetailRoutes: FastifyPluginAsync = async (instance) => {
   const filmCommand = (
     path: string,
     run: (radarr: RadarrClient, id: number) => Promise<number | null>,
+    audit?: AuditSpec,
   ) => {
     app.post(
       `${base}/:id/${path}`,
-      { config, schema: { params: idParams, response: { 200: commandStartedResponseSchema } } },
+      {
+        config: audit === undefined ? config : { ...config, audit },
+        schema: { params: idParams, response: { 200: commandStartedResponseSchema } },
+      },
       async (request) => ({
         ok: true as const,
         cmdId: await run(radarrOf(request), request.params.id),
       }),
     );
   };
-  filmCommand('search', (radarr, id) => radarr.searchMovie(id));
+  filmCommand('search', (radarr, id) => radarr.searchMovie(id), { action: 'media.search' });
   filmCommand('refresh', (radarr, id) => radarr.refreshMovie(id));
   filmCommand('rescan', (radarr, id) => radarr.rescanMovie(id));
 
@@ -139,7 +144,7 @@ export const movieDetailRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/:id/monitor`,
     {
-      config,
+      config: { ...config, audit: { action: 'movie.edit', fields: ['monitored'] } },
       schema: {
         params: idParams,
         body: movieMonitorRequestSchema,
@@ -158,7 +163,10 @@ export const movieDetailRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/:id/delete`,
     {
-      config,
+      config: {
+        ...config,
+        audit: { action: 'movie.delete', fields: ['deleteFiles', 'addImportExclusion'] },
+      },
       schema: {
         params: idParams,
         body: movieDeleteRequestSchema,
@@ -167,9 +175,15 @@ export const movieDetailRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) => {
       const { deleteFiles, addImportExclusion } = request.body;
+      // Titre lu avant la suppression, pour le journal d'activité.
+      const title = await radarrOf(request)
+        .rawMovie(request.params.id)
+        .then((movie) => movie.title ?? null)
+        .catch(() => null);
       await orNotFound(() =>
         radarrOf(request).deleteMovie(request.params.id, { deleteFiles, addImportExclusion }),
       );
+      auditTarget(request, { label: title });
       invalidateLibrary(instance, request);
       return { ok: true as const };
     },
@@ -179,7 +193,7 @@ export const movieDetailRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/:id/edit`,
     {
-      config,
+      config: { ...config, audit: { action: 'movie.edit' } },
       schema: {
         params: idParams,
         body: movieEditRequestSchema,
@@ -190,6 +204,7 @@ export const movieDetailRoutes: FastifyPluginAsync = async (instance) => {
       const radarr = radarrOf(request);
       const { id } = request.params;
       const raw = await orNotFound(() => radarr.rawMovie(id));
+      auditTarget(request, { label: raw.title ?? null });
       const changes = Object.fromEntries(
         Object.entries(request.body).filter(([, value]) => value !== undefined),
       );
@@ -225,7 +240,10 @@ export const movieDetailRoutes: FastifyPluginAsync = async (instance) => {
   // n° 143 : supprimer un fichier du disque.
   app.post(
     `${base}/files/:fileId/delete`,
-    { config, schema: { params: fileParams, response: { 200: okResponseSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.file_delete' } },
+      schema: { params: fileParams, response: { 200: okResponseSchema } },
+    },
     async (request) => {
       await orNotFound(() => radarrOf(request).deleteMovieFile(request.params.fileId));
       invalidateLibrary(instance, request);

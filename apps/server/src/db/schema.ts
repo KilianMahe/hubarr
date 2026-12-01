@@ -7,7 +7,15 @@
 // JSON validé par zod côté application, e-mails stockés en minuscules.
 
 import { ACCESS_LEVELS, MEDIA_TYPES, USER_ROLES } from '@hubarr/shared';
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 const createdAt = () =>
   integer('created_at', { mode: 'timestamp_ms' })
@@ -20,22 +28,43 @@ const updatedAt = () =>
     .$defaultFn(() => new Date())
     .$onUpdateFn(() => new Date());
 
-/** Comptes : l'admin créé par l'assistant, puis ceux qu'ajoute un admin. */
-export const users = sqliteTable('user', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
-  role: text('role', { enum: USER_ROLES }).notNull().default('user'),
-  displayName: text('display_name'),
-  /** Nom du fichier dans `<data>/avatars`, jamais un chemin. */
-  avatarFile: text('avatar_file'),
-  /** Identité Tracearr associée (lectures « Vu »), jamais envoyée au navigateur. */
-  tracearrUserId: text('tracearr_user_id'),
-  /** Préférences du compte (`UserPreferences`), relues avec `parseUserPreferences`. */
-  preferences: text('preferences', { mode: 'json' }).$type<unknown>(),
-  createdAt: createdAt(),
-  lastLoginAt: integer('last_login_at', { mode: 'timestamp_ms' }),
-});
+/**
+ * Comptes : l'admin créé par l'assistant, puis ceux qu'ajoute un admin ou
+ * qu'il importe de Plex (lot 7).
+ */
+export const users = sqliteTable(
+  'user',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    email: text('email').notNull().unique(),
+    /** Hash argon2id ; vide pour un compte importé de Plex sans mot de passe local. */
+    passwordHash: text('password_hash').notNull(),
+    role: text('role', { enum: USER_ROLES }).notNull().default('user'),
+    displayName: text('display_name'),
+    /** Nom du fichier dans `<data>/avatars`, jamais un chemin. */
+    avatarFile: text('avatar_file'),
+    /** Identité Tracearr associée (lectures « Vu »), jamais envoyée au navigateur. */
+    tracearrUserId: text('tracearr_user_id'),
+    /** Préférences du compte (`UserPreferences`), relues avec `parseUserPreferences`. */
+    preferences: text('preferences', { mode: 'json' }).$type<unknown>(),
+    createdAt: createdAt(),
+    lastLoginAt: integer('last_login_at', { mode: 'timestamp_ms' }),
+    /** Identifiant du compte plex.tv (import et connexion avec Plex). */
+    plexId: text('plex_id'),
+    plexUsername: text('plex_username'),
+    /**
+     * Image plex.tv d'où vient l'avatar actuel, jamais envoyée au navigateur ;
+     * `null` si l'avatar n'en vient pas (un avatar choisi dans le profil n'est
+     * pas remplacé par un nouvel import).
+     */
+    plexThumb: text('plex_thumb'),
+    /** Utilisateur Seerr des demandes choisi par l'admin ; `null` : lien automatique. */
+    seerrUserId: integer('seerr_user_id'),
+    /** Utilisateur Emby relié par l'admin (suivi de lecture, lot 8.2). */
+    embyUserId: text('emby_user_id'),
+  },
+  (table) => [uniqueIndex('user_plex_id_uq').on(table.plexId)],
+);
 
 /** Sessions HTTP (store de `@fastify/session`, P0.6). */
 export const sessions = sqliteTable(
@@ -175,3 +204,211 @@ export const tracearrSync = sqliteTable('tracearr_sync', {
   /** Code d'erreur du dernier passage (`null` : réussi). */
   lastError: text('last_error'),
 });
+
+/**
+ * Canaux de notification (lot 14) : ntfy, Discord, Pushover, webhook. La
+ * configuration (JSON validé par zod) garde les secrets : jamais renvoyée telle
+ * quelle au navigateur, ni exportée.
+ */
+export const notificationChannel = sqliteTable('notification_channel', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  /** `NotificationChannelType`, fixe après la création. */
+  type: text('type').notNull(),
+  name: text('name').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  config: text('config', { mode: 'json' }).$type<unknown>().notNull(),
+  /** Types d'événements cochés et leur priorité (`NotificationEventConfigs`). */
+  events: text('events', { mode: 'json' }).$type<unknown>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * Abonnements web push (lot 14.2) : un par navigateur, rattaché à un compte
+ * (supprimé avec lui). Les clés de chiffrement (`p256dh`, `auth`) ne sortent
+ * jamais du serveur.
+ */
+export const pushSubscription = sqliteTable(
+  'push_subscription',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Adresse du service de push (FCM, Mozilla, Apple…), unique. */
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    /** Nom de l'appareil proposé par le navigateur. */
+    label: text('label').notNull().default(''),
+    /** Types d'événements choisis (`NotificationEvent[]`). */
+    events: text('events', { mode: 'json' }).$type<unknown>().notNull(),
+    lastSuccessAt: integer('last_success_at', { mode: 'timestamp_ms' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex('push_subscription_endpoint_uq').on(table.endpoint),
+    index('push_subscription_user_idx').on(table.userId),
+  ],
+);
+
+/**
+ * Envois de notifications (lots 2 et 14) : historique des 30 derniers jours
+ * (purge planifiée) et anti-répétition (dernier envoi réussi d'une même clé sur
+ * un même canal).
+ */
+export const notificationLog = sqliteTable(
+  'notification_log',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    /** Type d'événement (`NotificationEvent`) ou `test`. */
+    event: text('event').notNull(),
+    /**
+     * Canal de l'envoi, sans clé étrangère : l'historique d'un canal supprimé
+     * reste lisible (nom et type copiés).
+     */
+    channelId: integer('channel_id'),
+    channelName: text('channel_name'),
+    channelType: text('channel_type'),
+    /** Clé de déduplication de l'émetteur, nulle pour un test. */
+    dedupKey: text('dedup_key'),
+    title: text('title').notNull(),
+    status: text('status', { enum: ['sent', 'failed'] }).notNull(),
+    /** Motif d'échec (`NotificationErrorCode`). */
+    error: text('error'),
+    httpStatus: integer('http_status'),
+  },
+  (table) => [
+    index('notification_log_created_idx').on(table.createdAt),
+    index('notification_log_dedup_idx').on(table.channelId, table.dedupKey, table.createdAt),
+  ],
+);
+
+/**
+ * Sondes du monitoring (lot 3) : une ligne par sonde d'une cible (`radarr:films`,
+ * `prowlarr`…). Gardées 48 h, puis cumulées par heure dans `service_sample_hourly`.
+ */
+export const serviceSamples = sqliteTable(
+  'service_sample',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    target: text('target').notNull(),
+    ok: integer('ok', { mode: 'boolean' }).notNull(),
+    /** Temps de réponse d'une sonde réussie (ms). */
+    latencyMs: integer('latency_ms'),
+  },
+  (table) => [index('service_sample_target_at_idx').on(table.target, table.at)],
+);
+
+/** Cumul horaire des sondes de plus de 48 h, gardé 90 jours. */
+export const serviceSamplesHourly = sqliteTable(
+  'service_sample_hourly',
+  {
+    target: text('target').notNull(),
+    /** Début de l'heure. */
+    hour: integer('hour', { mode: 'timestamp_ms' }).notNull(),
+    samples: integer('samples').notNull(),
+    okCount: integer('ok_count').notNull(),
+    /** Somme et nombre des latences des sondes réussies. */
+    latencySum: integer('latency_sum').notNull(),
+    latencyCount: integer('latency_count').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.target, table.hour] }),
+    index('service_sample_hourly_hour_idx').on(table.hour),
+  ],
+);
+
+/**
+ * Téléchargements vus bloqués (lot 4) : premier constat (le seuil part de là,
+ * même après un redémarrage), notification envoyée, masqué par « Ignorer »,
+ * action automatique faite. Une ligne disparaît dès que le téléchargement
+ * n'est plus bloqué.
+ */
+export const stalledDownloads = sqliteTable('stalled_download', {
+  key: text('key').primaryKey(),
+  firstSeen: integer('first_seen', { mode: 'timestamp_ms' }).notNull(),
+  lastSeen: integer('last_seen', { mode: 'timestamp_ms' }).notNull(),
+  notified: integer('notified', { mode: 'boolean' }).notNull().default(false),
+  ignored: integer('ignored', { mode: 'boolean' }).notNull().default(false),
+  autoDone: integer('auto_done', { mode: 'boolean' }).notNull().default(false),
+});
+
+/**
+ * Mesures de TrueNAS (lot 5), une par passage du monitoring : processeur (%),
+ * mémoire utilisée et totale (octets), température du processeur (°C),
+ * débits réseau entrant et sortant (octets/s, toutes interfaces).
+ * Gardées 7 jours (courbes de la page TrueNAS).
+ */
+export const truenasMetrics = sqliteTable(
+  'truenas_metric',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    cpu: real('cpu'),
+    memoryUsed: integer('memory_used'),
+    memoryTotal: integer('memory_total'),
+    temperature: real('temperature'),
+    /** Débits entrant et sortant cumulés des interfaces (octets/s). */
+    netIn: real('net_in'),
+    netOut: real('net_out'),
+  },
+  (table) => [index('truenas_metric_at_idx').on(table.at)],
+);
+
+/**
+ * Disposition de l'accueil de chaque compte (lot 9) : widgets, ordre et
+ * tailles (`HomeLayout`, relue avec `normalizeHomeLayout`). Sans ligne, le
+ * compte a la disposition par défaut. Supprimée avec le compte.
+ */
+export const userHomeLayouts = sqliteTable('user_home_layout', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  layout: text('layout', { mode: 'json' }).$type<unknown>().notNull(),
+  updatedAt: updatedAt(),
+});
+
+/** Raccourcis du widget « Raccourcis » de l'accueil, par compte (lot 9.3). */
+export const userHomeShortcuts = sqliteTable('user_home_shortcuts', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  items: text('items', { mode: 'json' }).$type<unknown>().notNull(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * Journal d'activité (lot 11) : une ligne par mutation de l'API ou action
+ * automatique de Hubarr. Le nom de l'auteur est figé au moment de l'action ;
+ * `user_id` passe à `null` si le compte est supprimé. Purgé selon la rétention
+ * (`audit` dans `setting`, 90 jours par défaut).
+ */
+export const auditLog = sqliteTable(
+  'audit_log',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    actor: text('actor').notNull(),
+    role: text('role', { enum: ['admin', 'user', 'anonymous', 'system'] }).notNull(),
+    action: text('action').notNull(),
+    service: text('service'),
+    instance: text('instance'),
+    targetId: text('target_id'),
+    targetLabel: text('target_label'),
+    success: integer('success', { mode: 'boolean' }).notNull(),
+    errorCode: text('error_code'),
+    route: text('route'),
+    ip: text('ip'),
+    details: text('details', { mode: 'json' }).$type<Record<string, unknown>>(),
+  },
+  (table) => [
+    index('audit_log_at_idx').on(table.at),
+    index('audit_log_user_idx').on(table.userId, table.id),
+    index('audit_log_action_idx').on(table.action, table.id),
+  ],
+);

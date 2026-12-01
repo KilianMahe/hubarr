@@ -49,7 +49,7 @@ export async function openServiceAdmin(
   opener: string,
   link: string,
 ): Promise<void> {
-  await page.goto('/admin/settings#section-services');
+  await page.goto('/admin/settings/services');
   const card = page.locator(`[data-service-card="${service}"]`);
   await card.waitFor();
   const button = page.getByTestId(opener);
@@ -85,4 +85,20 @@ export async function openServiceAdmin(
     await expect(groups.nth(i)).toHaveClass(/v-tab--selected/);
   }
   await target.click();
+}
+
+/**
+ * Toutes les animations finies sont terminées ; les animations sans fin
+ * (chargement) sont ignorées. Script exécuté dans la page (le projet
+ * Playwright n'a pas les types du DOM).
+ */
+const ANIMATIONS_DONE = `document
+  .getAnimations()
+  .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)`;
+
+/** Boîte d'un élément une fois son animation d'ouverture (dialogue) terminée. */
+export async function settledBox(locator: Locator) {
+  const page = locator.page();
+  await expect.poll(() => page.evaluate<boolean>(ANIMATIONS_DONE)).toBe(true);
+  return locator.boundingBox();
 }

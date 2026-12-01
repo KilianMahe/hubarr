@@ -20,7 +20,9 @@ import type {
   SonarrEpisodeResourcePage,
   SonarrHistoryResource,
   SonarrHistoryResourcePage,
+  SonarrManualImportReprocessResource,
   SonarrManualImportResource,
+  SonarrParseResource,
   SonarrPaths,
   SonarrQueueResource,
   SonarrReleaseResource,
@@ -227,6 +229,33 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
 
   async qualityDefinitions() {
     return (await this.api.get('/api/v3/qualitydefinition')) ?? [];
+  }
+
+  /**
+   * Revalide des fichiers de l'aperçu avec la série et les épisodes choisis :
+   * l'instance renvoie les motifs de refus de l'import (« Not an upgrade »…).
+   */
+  async reprocessManualImport(
+    items: readonly SonarrManualImportReprocessResource[],
+  ): Promise<SonarrManualImportReprocessResource[]> {
+    return (
+      (await this.http.post<SonarrManualImportReprocessResource[] | null>('/api/v3/manualimport', [
+        ...items,
+      ])) ?? []
+    );
+  }
+
+  /** Événements « grabbed » d'un téléchargement : la série et les épisodes visés par la release. */
+  async grabHistory(downloadId: string): Promise<SonarrHistoryResource[]> {
+    const page = await this.api.get('/api/v3/history', {
+      query: { downloadId, eventType: [1], pageSize: 1_000 },
+    });
+    return (page?.records ?? []).filter((record) => record.eventType === 'grabbed');
+  }
+
+  /** Analyse d'un nom de release par Sonarr (série, saison, épisodes reconnus). */
+  async parse(title: string): Promise<SonarrParseResource | null> {
+    return (await this.api.get('/api/v3/parse', { query: { title } })) ?? null;
   }
 
   /** Lance l'import des fichiers choisis (mode `auto`) ; renvoie l'id de la commande. */

@@ -3,12 +3,15 @@
 // Un service à configuration unique dans la section « Services externes »
 // (`admin/_services_list.html.twig`) : champs, « Tester », « Retirer »,
 // interrupteurs « Activé » et « Menu ». Les secrets ne sont jamais préremplis :
-// un champ vide les conserve.
+// un champ vide les conserve. Plex : « Se connecter à Plex » remplit l'URL et
+// le jeton d'un serveur du compte (lot 7.4), puis lance le test.
 import {
   SERVICE_SETTINGS,
   type FlatServiceId,
   type FlatServiceState,
+  type ServiceOptionKey,
   type ServicePatch,
+  type ServiceSettingsSpec,
   type ServiceTestResponse,
   type SettingsResponse,
 } from '@hubarr/shared';
@@ -19,6 +22,7 @@ import { useI18n } from 'vue-i18n';
 import { useNotifyStore } from '../../app/stores/notify';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PasswordField from '../../components/PasswordField.vue';
+import PlexServerPicker from './PlexServerPicker.vue';
 import { SETTINGS_KEY, saveSettings, testService } from './settings-api';
 import ServiceLogo from './ServiceLogo.vue';
 import ServiceStatusChip from './ServiceStatusChip.vue';
@@ -39,14 +43,32 @@ const queryClient = useQueryClient();
 const spec = computed(() => SERVICE_SETTINGS[props.id]);
 const administered = computed(() => (isAdministered(props.id) ? props.id : null));
 
-const form = reactive({ url: '', apiKey: '', user: '', password: '' });
+const form = reactive({ url: '', apiKey: '', user: '', password: '', allowSelfSigned: false });
+/** Options en cases à cocher (`allowSelfSigned` : TrueNAS). */
+const options = computed<readonly ServiceOptionKey[]>(() => {
+  const value: ServiceSettingsSpec = spec.value;
+  return value.options ?? [];
+});
+// TrueNAS révoque une clé d'API reçue sans chiffrement : avertissement sur une URL en clair.
+const insecure = computed(
+  () => options.value.includes('allowSelfSigned') && /^(http|ws):\/\//i.test(form.url.trim()),
+);
 const cleared = ref(new Set<'user' | 'password'>());
 const result = ref<ServiceTestResponse | null>(null);
 const confirmRemove = ref(false);
+/** URL et jeton remplis depuis le compte Plex, pas encore enregistrés. */
+const plexFilled = ref(false);
 
 function reset(state: FlatServiceState): void {
-  Object.assign(form, { url: state.url, user: state.user, apiKey: '', password: '' });
+  Object.assign(form, {
+    url: state.url,
+    user: state.user,
+    apiKey: '',
+    password: '',
+    allowSelfSigned: state.allowSelfSigned === true,
+  });
   cleared.value = new Set();
+  plexFilled.value = false;
 }
 watch(() => props.state, reset, { immediate: true });
 
@@ -57,6 +79,7 @@ function received(next: SettingsResponse): void {
 function patch(): ServicePatch {
   const out: ServicePatch = {};
   for (const field of spec.value.fields) out[field.key] = form[field.key];
+  if (options.value.includes('allowSelfSigned')) out.allowSelfSigned = form.allowSelfSigned;
   if (cleared.value.size > 0) out.clear = [...cleared.value];
   return out;
 }
@@ -73,13 +96,26 @@ const save = useMutation({
 });
 
 const test = useMutation({
-  mutationFn: () => testService(props.id, { ...form }),
+  mutationFn: () => {
+    const { allowSelfSigned, ...values } = form;
+    return testService(props.id, {
+      ...values,
+      ...(options.value.includes('allowSelfSigned') ? { allowSelfSigned } : {}),
+    });
+  },
   onMutate: () => (result.value = null),
   onSuccess: (next) => (result.value = next),
   onError: () => {
     notify.error('error.generic.message');
   },
 });
+
+function usePlexServer(value: { url: string; token: string }): void {
+  form.url = value.url;
+  form.apiKey = value.token;
+  plexFilled.value = true;
+  test.mutate();
+}
 
 function clearField(key: 'user' | 'password'): void {
   form[key] = '';
@@ -135,6 +171,7 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
         autocomplete="off"
         @submit.prevent="save.mutate({ services: { [id]: patch() } })"
       >
+        <PlexServerPicker v-if="id === 'plex'" @select="usePlexServer" />
         <div v-for="field in spec.fields" :key="field.key" class="d-flex align-start ga-2">
           <PasswordField
             v-if="field.key === 'apiKey' || field.key === 'password'"
@@ -172,6 +209,26 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           >
         </div>
 
+        <v-checkbox
+          v-if="options.includes('allowSelfSigned')"
+          v-model="form.allowSelfSigned"
+          :label="t('admin.field.allow_self_signed')"
+          :hint="t('admin.field.allow_self_signed_hint')"
+          persistent-hint
+          color="primary"
+          density="compact"
+          class="mb-2"
+          data-test="service-allow-self-signed"
+        />
+        <v-alert
+          v-if="insecure"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mb-2"
+          data-test="service-insecure"
+          >{{ t('admin.field.insecure_url') }}</v-alert
+        >
         <v-alert
           v-if="result"
           :type="resultColor"
@@ -179,7 +236,20 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           density="compact"
           class="mb-2"
           data-test="test-result"
-          >{{ t(`admin.test.category.${result.category}`, { http: result.http ?? '' }) }}</v-alert
+          >{{ t(`admin.test.category.${result.category}`, { http: result.http ?? '' }) }}
+          <!-- Jeton Plex refusé (appareil révoqué) : un nouveau s'obtient par le compte Plex. -->
+          <template v-if="id === 'plex' && result.category === 'auth'">{{
+            t('admin.services.plex.reconnect')
+          }}</template></v-alert
+        >
+        <v-alert
+          v-if="plexFilled"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="mb-2"
+          data-test="plex-setup-filled"
+          >{{ t('admin.services.plex.filled') }}</v-alert
         >
 
         <div class="d-flex flex-wrap align-center ga-2">

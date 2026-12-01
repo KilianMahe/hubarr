@@ -29,7 +29,9 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   tautulli: { route: 'tautulli' },
   tracearr: { route: 'tracearr' },
   emby: { route: 'emby' },
+  plex: { route: 'plex' },
   seerr: { route: 'seerr', labelKey: 'sidebar.nav.jellyseerr' },
+  truenas: { route: 'truenas' },
 };
 
 export function serviceLabel(id: ServiceId): string {

@@ -12,6 +12,8 @@ import {
   type FlatServiceId,
   type ServiceId,
   type ServicePatch,
+  type ServiceSettingsSpec,
+  type ServiceTestRequest,
 } from '@hubarr/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Db, DbExecutor } from '../../db/client';
@@ -24,9 +26,18 @@ export interface FlatServiceConfig {
   user: string;
   password: string;
   enabled: boolean;
+  /** Certificat TLS accepté sans vérification (`options.allowSelfSigned`, TrueNAS). */
+  allowSelfSigned: boolean;
 }
 
-const EMPTY: FlatServiceConfig = { url: '', apiKey: '', user: '', password: '', enabled: true };
+const EMPTY: FlatServiceConfig = {
+  url: '',
+  apiKey: '',
+  user: '',
+  password: '',
+  enabled: true,
+  allowSelfSigned: false,
+};
 
 function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -50,6 +61,29 @@ export function readServiceConfig(db: DbExecutor, id: FlatServiceId): FlatServic
     user: str(row.credentials.user),
     password: str(row.credentials.password),
     enabled: row.enabled,
+    allowSelfSigned: row.options.allowSelfSigned === true,
+  };
+}
+
+/** Valeurs du formulaire « Tester », une valeur vide retombant sur la valeur enregistrée. */
+export function mergeConfig(
+  saved: FlatServiceConfig,
+  overrides: ServiceTestRequest,
+): FlatServiceConfig {
+  const pick = (value: string | undefined, fallback: string) => {
+    const trimmed = value?.trim() ?? '';
+    return trimmed === '' ? fallback : trimmed;
+  };
+  return {
+    ...saved,
+    url: pick(overrides.url, saved.url),
+    apiKey: pick(overrides.apiKey, saved.apiKey),
+    user: pick(overrides.user, saved.user),
+    password:
+      overrides.password !== undefined && overrides.password !== ''
+        ? overrides.password
+        : saved.password,
+    allowSelfSigned: overrides.allowSelfSigned ?? saved.allowSelfSigned,
   };
 }
 
@@ -110,6 +144,11 @@ export function applyServicePatch(db: DbExecutor, id: FlatServiceId, patch: Serv
     if (spec !== undefined && 'clearable' in spec && spec.clearable) next[key] = '';
   }
   if (patch.enabled !== undefined && SERVICE_SETTINGS[id].toggleable) next.enabled = patch.enabled;
+  const spec: ServiceSettingsSpec = SERVICE_SETTINGS[id];
+  const options: readonly string[] = spec.options ?? [];
+  if (patch.allowSelfSigned !== undefined && options.includes('allowSelfSigned')) {
+    next.allowSelfSigned = patch.allowSelfSigned;
+  }
 
   const changed = (Object.keys(next) as (keyof FlatServiceConfig)[]).some(
     (key) => next[key] !== before[key],
@@ -139,12 +178,19 @@ function writeServiceConfig(db: DbExecutor, id: FlatServiceId, config: FlatServi
       name: SERVICE_SETTINGS[id].label,
       url: config.url,
       credentials,
+      options: config.allowSelfSigned ? { allowSelfSigned: true } : {},
       enabled: config.enabled,
       isDefault: true,
     })
     .onConflictDoUpdate({
       target: [serviceInstances.type, serviceInstances.slug],
-      set: { url: config.url, credentials, enabled: config.enabled, updatedAt: new Date() },
+      set: {
+        url: config.url,
+        credentials,
+        options: config.allowSelfSigned ? { allowSelfSigned: true } : {},
+        enabled: config.enabled,
+        updatedAt: new Date(),
+      },
     })
     .run();
 }

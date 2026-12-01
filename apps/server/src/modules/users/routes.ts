@@ -4,7 +4,8 @@
 //
 //   GET  /api/admin/users              comptes et droits
 //   POST /api/admin/users/create       nouveau compte (mot de passe provisoire)
-//   POST /api/admin/users/:id/save     e-mail, nom, rôle, droits, mot de passe
+//   POST /api/admin/users/:id/save     e-mail, nom, rôle, droits, mot de passe,
+//                                      utilisateur Seerr des demandes, utilisateur Emby
 //   POST /api/admin/users/:id/delete   suppression (sessions comprises)
 //
 // Garde-fous (409 `LAST_ADMIN`) : un admin ne peut ni se retirer le rôle ni
@@ -29,6 +30,7 @@ import { sessions, users } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardAdminModule } from '../../plugins/access';
+import { auditDetails, auditTarget } from '../../plugins/audit';
 import { hashPassword } from '../../security/password';
 import {
   findUserById,
@@ -69,6 +71,10 @@ function toManagedUser(db: DbExecutor, row: UserRow): ManagedUser {
     permissions,
     createdAt: row.createdAt.toISOString(),
     lastLoginAt: row.lastLoginAt === null ? null : row.lastLoginAt.toISOString(),
+    plexUsername: row.plexId === null ? null : row.plexUsername,
+    hasPassword: row.passwordHash !== '',
+    seerrUserId: row.seerrUserId,
+    embyUserId: row.embyUserId,
   };
 }
 
@@ -97,7 +103,16 @@ export const userRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/users/create',
-    { schema: { body: userCreateRequestSchema, response: { 200: managedUserSchema } } },
+    {
+      config: {
+        audit: {
+          action: 'user.create',
+          fields: ['role'],
+          target: (request) => ({ label: (request.body as { email: string }).email }),
+        },
+      },
+      schema: { body: userCreateRequestSchema, response: { 200: managedUserSchema } },
+    },
     async (request) => {
       const { email, displayName, password, role, permissions } = request.body;
       const passwordHash = await hashPassword(password);
@@ -127,6 +142,7 @@ export const userRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     '/api/admin/users/:id/save',
     {
+      config: { audit: { action: 'user.update', fields: ['role'] } },
       schema: {
         params: idParams,
         body: userUpdateRequestSchema,
@@ -136,7 +152,15 @@ export const userRoutes: FastifyPluginAsync = async (instance) => {
     async (request) => {
       const current = find(request.params.id);
       const self = request.user?.id === current.id;
-      const { email, displayName, password, role, permissions } = request.body;
+      auditTarget(request, { label: current.displayName ?? current.email });
+      // Noms des champs modifiés seulement, jamais leurs valeurs (mot de passe).
+      auditDetails(request, {
+        changed: Object.entries(request.body)
+          .filter(([, value]) => value !== undefined)
+          .map(([key]) => key),
+      });
+      const { email, displayName, password, role, permissions, seerrUserId, embyUserId } =
+        request.body;
       if (role !== undefined && role !== current.role && current.role === 'admin') {
         if (self || countAdmins(app.db) <= 1) throw new ApiError(409, 'LAST_ADMIN');
       }
@@ -149,6 +173,8 @@ export const userRoutes: FastifyPluginAsync = async (instance) => {
             patch.displayName = displayName === '' ? null : displayName;
           if (role !== undefined) patch.role = role;
           if (passwordHash !== undefined) patch.passwordHash = passwordHash;
+          if (seerrUserId !== undefined) patch.seerrUserId = seerrUserId;
+          if (embyUserId !== undefined) patch.embyUserId = embyUserId?.toLowerCase() ?? null;
           if (Object.keys(patch).length > 0)
             tx.update(users).set(patch).where(eq(users.id, current.id)).run();
           const nextRole = role ?? current.role;
@@ -179,9 +205,13 @@ export const userRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/users/:id/delete',
-    { schema: { params: idParams, response: { 200: arrOkSchema } } },
+    {
+      config: { audit: { action: 'user.delete' } },
+      schema: { params: idParams, response: { 200: arrOkSchema } },
+    },
     async (request) => {
       const current = find(request.params.id);
+      auditTarget(request, { label: current.displayName ?? current.email });
       if (request.user?.id === current.id) throw new ApiError(409, 'LAST_ADMIN');
       if (current.role === 'admin' && countAdmins(app.db) <= 1)
         throw new ApiError(409, 'LAST_ADMIN');

@@ -19,7 +19,7 @@ Cette page décrit **comment Hubarr est construit** : composants, flux, données
               │ HTTP(S) côté serveur uniquement
               ▼
    Radarr · Sonarr · Prowlarr · Bazarr · Seerr · qBittorrent · Transmission
-   Deluge · SABnzbd · NZBGet · Gluetun · Tautulli · Tracearr · Emby · TMDB
+   Deluge · SABnzbd · NZBGet · Gluetun · Tautulli · Tracearr · Emby · Plex · TMDB
 ```
 
 Un **seul processus Node** sert le front, la documentation et l'API. Il n'y a ni base externe, ni Redis, ni worker séparé : le cache, la file de rafraîchissement et le temps réel vivent dans le processus. Le navigateur ne contacte jamais un service directement ; seules les images de TMDB sont chargées depuis `image.tmdb.org`, les autres images (Plex, Emby, Tracearr) passent par un proxy de Hubarr.
@@ -72,6 +72,7 @@ tools               conversion des traductions, types OpenAPI, licences, règles
 5. **Contrôle d'accès** : chaque route déclare sa politique, sans quoi le serveur refuse de démarrer : `config.access` vaut `public` (sans session), `user` (tout compte connecté : routes personnelles, et pages qui agrègent plusieurs services et filtrent selon `request.access`), `admin` (posée sur tout un module par `guardAdminModule()`) ou `service` (posée par `guardServiceModule()` ; une route qui ne déclare aucun service reste réservée aux administrateurs), ou bien la route déclare `config.service`. Les droits sont vérifiés en `onRequest`, avant la validation et avant l'état de la configuration du service : un compte sans droit reçoit 403 sans rien apprendre du format attendu, de la configuration du service ni de l'existence d'un slug. `test/plugins/route-policies.test.ts` appelle toutes les routes : 401 sans session, 403 pour un compte sans droit, et la liste des routes `user` est figée.
 6. **Garde de service** : une route d'un service non configuré ou désactivé répond par une erreur explicite. Elle vérifie ensuite le droit du compte sur le service (et sur l'instance Radarr/Sonarr) : lecture pour `GET`, écriture sinon, sauf `config.permission` déclaré par la route (`read` pour une recherche envoyée en `POST`, `admin` pour les réglages d'un service). Les pages qui agrègent plusieurs services (tableau de bord, calendrier, recherche, découverte, sujets temps réel, bootstrap) ne lisent que ce que le compte peut lire (`request.access`).
 7. **Route** : validation zod, appel au service, réponse sérialisée par son schéma.
+8. **Journal d'activité** : une fois la réponse envoyée, chaque mutation (`POST`, `PUT`, `PATCH`, `DELETE`) d'un compte connecté, et chaque tentative de connexion, est consignée dans `audit_log` (`plugins/audit.ts`). Une route nomme son action par `config.audit` (`{ action, fields?, target? }` : `fields` est la liste blanche des champs du corps gardés, jamais le corps brut) ou `config.audit: false` ; `auditModule()` donne une action par défaut aux routes d'un module, et un gestionnaire peut préciser la cible par `auditTarget()`. Sans déclaration, l'entrée est `other` avec la route déclarée. Les actions automatiques passent par `app.audit.recordSystem()`.
 
 Les erreurs ont toujours la forme `{ code, message?, service?, details? }` ; le front traduit le `code`.
 
@@ -91,6 +92,8 @@ Chaque service a son client dans `src/integrations/<service>`, construit sur un 
 
 Les clients de Radarr, Sonarr et Prowlarr sont typés à partir de leurs spécifications OpenAPI (`make openapi`) ; les autres réponses sont validées par zod. L'administration de Radarr et de Sonarr partage un seul module paramétré par le type d'instance, et les trois clients torrent partagent une seule vue grâce à des adaptateurs qui déclarent leurs capacités.
 
+TrueNAS fait exception au HTTP : `integrations/truenas` dialogue avec son API WebSocket par deux transports derrière une même interface — JSON-RPC 2.0 sur `/api/current` (25.04+) et le protocole historique sur `/websocket` (24.10) —, essayés dans cet ordre. `modules/truenas` garde une connexion ouverte (rouverte avec un délai croissant), s'abonne à `reporting.realtime` et fournit lui-même la sonde de santé et le test de connexion.
+
 ### Cache et rafraîchissement
 
 - **Cache « stale-while-revalidate »** : les données coûteuses (bibliothèques, index de Bazarr, vocabulaire de recherche) sont servies depuis le cache ; une donnée périmée est servie aussitôt et rafraîchie en arrière-plan.
@@ -101,18 +104,28 @@ Les clients de Radarr, Sonarr et Prowlarr sont typés à partir de leurs spécif
 
 `GET /api/events?topics=…` ouvre un flux **Server-Sent Events** multiplexé par onglet. Chaque sujet (`downloads.qbittorrent`, `queue.radarr.films`…) a un **poller partagé** qui ne tourne que tant qu'un abonné existe et diffuse chaque relecture à tous. Cinq onglets ouverts sur la même page ne déclenchent donc qu'un appel au service par intervalle. Un échec double l'intervalle (jusqu'à 2 minutes). Sans SSE, le front se replie sur un polling classique.
 
+Le **monitoring des services** (`modules/monitoring`) fait exception : son sondeur tourne en arrière-plan, abonnés ou non. Il réutilise l'état de santé partagé (`ServiceHealthMonitor`, cache de 10 secondes, aussi derrière la carte **Services**), enregistre chaque sonde dans `service_sample`, cumule par heure les sondes de plus de 48 heures, lit versions et mises à jour (API du service, sinon releases GitHub, cache de 6 heures) et émet les notifications `service_down`, `service_up` et `update_available`.
+
 ### Base de données
 
 SQLite en mode WAL dans `HUBARR_DATA_DIR` (`/data/hubarr.db`). Tables principales :
 
-| Table              | Contenu                                                                                                    |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `user`             | Comptes : e-mail, empreinte argon2id, rôle, nom, avatar, préférences d'affichage                           |
-| `user_permission`  | Accès d'un compte non administrateur : service, instance Radarr/Sonarr, niveau (`read`, `write`)           |
-| `session`          | Sessions : empreinte SHA-256 du jeton, données, échéance glissante                                         |
-| `setting`          | Réglages clé-valeur en JSON validé (préférences, tableau de bord, état de l'installation)                  |
-| `service_instance` | Une ligne par service ou instance : type, slug, nom, URL, identifiants, options, défaut, activation, ordre |
-| `watchlist_item`   | Watchlist TMDB et ses notes                                                                                |
+| Table                   | Contenu                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `user`                  | Comptes : e-mail, empreinte argon2id, rôle, nom, avatar, préférences d'affichage                                          |
+| `user_permission`       | Accès d'un compte non administrateur : service, instance Radarr/Sonarr, niveau (`read`, `write`)                          |
+| `session`               | Sessions : empreinte SHA-256 du jeton, données, échéance glissante                                                        |
+| `setting`               | Réglages clé-valeur en JSON validé (préférences, tableau de bord, état de l'installation)                                 |
+| `service_instance`      | Une ligne par service ou instance : type, slug, nom, URL, identifiants, options, défaut, activation, ordre                |
+| `watchlist_item`        | Watchlist TMDB et ses notes                                                                                               |
+| `notification_channel`  | Canaux de notification (ntfy, Discord, Pushover, webhook) : nom, réglages et leurs secrets, événements et priorités       |
+| `notification_log`      | Notifications envoyées ces 30 derniers jours, par canal (statut, motif d'un échec)                                        |
+| `push_subscription`     | Abonnements web push des navigateurs : compte, adresse de push, clés du navigateur, événements cochés, dernière réception |
+| `service_sample`        | Sondes du monitoring des 48 dernières heures (cible, date, réussite, latence)                                             |
+| `truenas_metric`        | Mesures de TrueNAS (processeur, mémoire, température), une par passage du monitoring, gardées 7 jours                     |
+| `stalled_download`      | Téléchargements vus bloqués : premier constat, notifié, ignoré, action automatique faite                                  |
+| `service_sample_hourly` | Sondes du monitoring de plus de 48 heures, cumulées par heure, gardées 90 jours                                           |
+| `audit_log`             | Journal d'activité : compte, action, cible, service, résultat, adresse IP, détails de la liste blanche (90 jours)         |
 
 Les migrations SQL (Drizzle) s'appliquent **au démarrage**, après une copie `hubarr.db.bak`. Le serveur refuse de démarrer sur une base plus récente que lui (retour arrière) ou sur une base étrangère.
 
@@ -124,7 +137,7 @@ Les migrations SQL (Drizzle) s'appliquent **au démarrage**, après une copie `h
 - **Interface** : Vuetify 4, mobile d'abord. Menu latéral permanent sur ordinateur, sans barre du haut (entrées construites par `app/drawer.ts` : Accueil, Découvrir, Calendrier, Demandes, puis groupes Bibliothèque et Pipeline ; chaque page porte son titre avec `PageHeader`) ; sur mobile, une barre du bas globale (`app/mobile-nav.ts` : Accueil, Films et Séries sur la dernière instance consultée, Calendrier, Plus ; Téléchargements est sur la page Plus), une page **Plus** et un bouton d'action flottant ; une route déclare les onglets de ses pages (`meta.bottomNav`, filtrés par une condition `visible` facultative, `app/route-tabs.ts`), affichés sous le titre sur mobile ; les repères de couleur des instances prennent la couleur du service, puis `INSTANCE_COLORS` ; thème unique (sombre par défaut, variante claire choisie par navigateur) avec une seule couleur d'accent ; les couleurs de service (`SERVICE_COLORS`) ne sont que des repères devant un nom. Polices Inter et JetBrains Mono embarquées (`@fontsource`) ; les défauts des composants (rayons, hauteurs de contrôle) sont dans `app/plugins/vuetify.ts` et `components/ds/design-system.css`. Les composants de base sont dans `components/ds` (`PageHeader`, `StatTile`, `SegmentedControl` pour les groupes de boutons à choix unique avec `aria-pressed`, `ServiceDot` pour les repères de couleur, `StatusDot` pour un point de couleur suivi de son libellé) : les écrans s'en servent plutôt que de variantes locales. Les icônes sont des **Material Symbols** (style Rounded, Apache-2.0) : seuls les tracés utilisés sont conservés dans `apps/web/src/components/symbols.ts`, dessinés par un jeu d'icônes Vuetify (`app/plugins/material-symbols.ts`) qui couvre aussi les icônes internes de Vuetify. Pour ajouter une icône, recopier dans ce fichier le tracé de `rounded/<nom>.svg` (ou `<nom>-fill.svg`) de `@material-symbols/svg-400`.
 - **Traductions** : catalogues JSON FR/EN au format ICU dans `packages/shared/src/i18n`, chargés par langue. Une règle ESLint interdit tout texte en dur dans les composants.
 - **Cache persistant** : une liste blanche de requêtes TanStack Query (tableau de bord, découverte, calendrier, bibliothèques et fiches Radarr/Sonarr) est enregistrée dans IndexedDB (`app/query-persist.ts`, `@tanstack/query-persist-client-core`) et restaurée avant le montage, puis revalidée ; un fin liseré en haut signale le rafraîchissement. La clé de cache combine `HUBARR_VERSION` et l'identifiant de l'utilisateur, avec une durée maximale de 24 h ; le cache est vidé (mémoire et stockage) dès que la session se ferme ou change d'utilisateur. Journaux, paramètres, profil et flux temps réel ne sont jamais persistés ; les images elles-mêmes ne sont pas stockées (seulement leurs URL : publiques de TMDB, ou du proxy d'images de Hubarr), et aucune adresse des services de l'utilisateur n'est gardée.
-- **PWA** : manifeste, icônes et service worker (`public/sw.js`) qui ne met en cache que la coquille de l'application, jamais les données.
+- **PWA** : manifeste, icônes et service worker (`public/sw.js`) qui ne met en cache que la coquille de l'application, jamais les données. Il affiche aussi les notifications web push (chiffrées selon le RFC 8291 et signées VAPID par le serveur, avec `node:crypto` seul). En développement (`make dev`), le worker est enregistré en version `dev` : il ne met rien en cache et ne sert qu'aux notifications.
 
 ## Sécurité
 

@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Vignette d'affiche du tableau de bord (watchlist, tendances, ajouts) : un
-// clic ouvre l'aperçu rapide. Badge « Vu » (Tracearr) en bas de l'affiche.
+// clic ouvre l'aperçu rapide. Badge « Vu » (Tracearr) en bas de l'affiche,
+// barre d'avancement d'un titre commencé (suivi de lecture, lot 8.2).
+import { useI18n } from 'vue-i18n';
 import { msMovie, msStarFill, msTv } from '../../../components/symbols';
 import WatchedBadge from '../../activity/WatchedBadge.vue';
 import type { WatchedProgress } from '../../activity/watched';
@@ -15,7 +17,10 @@ defineProps<{
   badge?: string | null | undefined;
   badgeColor?: string | undefined;
   watched?: WatchedProgress | null | undefined;
+  /** Avancement (0-100) d'un titre commencé. */
+  progress?: number | null | undefined;
 }>();
+const { t } = useI18n();
 const emit = defineEmits<{ open: [] }>();
 </script>
 
@@ -44,6 +49,18 @@ const emit = defineEmits<{ open: [] }>();
       <div v-if="watched" class="poster-tile__watched">
         <WatchedBadge overlay :progress="watched" />
       </div>
+      <v-progress-linear
+        v-if="progress !== null && progress !== undefined"
+        :model-value="progress"
+        :aria-label="t('watch_progress.progress', { percent: Math.round(progress) })"
+        color="primary"
+        bg-color="surface"
+        bg-opacity="0.7"
+        height="4"
+        absolute
+        location="bottom"
+        data-test="poster-progress"
+      />
     </v-img>
     <div class="pa-2">
       <div class="text-body-small font-weight-medium text-truncate" :title="title">{{ title }}</div>

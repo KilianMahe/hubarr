@@ -16,6 +16,7 @@ import {
   SEERR_KEY,
   SONARR_KEY,
   TMDB_KEY,
+  TRUENAS_KEY,
 } from './specs/env';
 
 async function csrf(api: APIRequestContext): Promise<string> {
@@ -67,8 +68,11 @@ export default async function globalSetup(): Promise<void> {
       tautulli: { url: `${MOCKS_URL}/tautulli`, ...ACTIVITY.tautulli },
       tracearr: { url: `${MOCKS_URL}/tracearr`, ...ACTIVITY.tracearr },
       emby: { url: `${MOCKS_URL}/emby-mock`, ...ACTIVITY.emby },
+      plex: { url: `${MOCKS_URL}/plex`, ...ACTIVITY.plex },
       seerr: { url: `${MOCKS_URL}/seerr`, apiKey: SEERR_KEY },
       tmdb: { apiKey: TMDB_KEY },
+      // Faux TrueNAS en http (ws://) : l'avertissement d'adresse en clair s'affiche.
+      truenas: { url: `${MOCKS_URL}/truenas`, apiKey: TRUENAS_KEY },
     },
   });
   await mkdir('.auth', { recursive: true });

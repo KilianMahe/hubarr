@@ -38,6 +38,7 @@ import {
 } from '../../integrations/sonarr/normalize-detail';
 import type { SonarrEpisodeResource } from '../../integrations/sonarr/types';
 import { guardServiceModule } from '../../plugins/access';
+import { auditTarget } from '../../plugins/audit';
 import {
   SERIES_BASE,
   SONARR_BASE,
@@ -141,7 +142,10 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
   // n° 228 : rechercher les épisodes manquants (suivis et diffusés) d'une série.
   app.post(
     `${base}/:id/search`,
-    { config, schema: { params: idParams, response: { 200: seriesSearchResponseSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.search' } },
+      schema: { params: idParams, response: { 200: seriesSearchResponseSchema } },
+    },
     async (request) => {
       const sonarr = clientOf(request);
       const { id } = request.params;
@@ -159,7 +163,7 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
   app.post(
     `${base}/:id/monitor`,
     {
-      config,
+      config: { ...config, audit: { action: 'series.edit', fields: ['monitored'] } },
       schema: {
         params: idParams,
         body: movieMonitorRequestSchema,
@@ -188,7 +192,7 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
   app.post(
     `${base}/:id/edit`,
     {
-      config,
+      config: { ...config, audit: { action: 'series.edit' } },
       schema: {
         params: idParams,
         body: seriesEditRequestSchema,
@@ -199,6 +203,7 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
       const sonarr = clientOf(request);
       const { id } = request.params;
       const raw = await sonarrOrNotFound(() => sonarr.rawSeries(id));
+      auditTarget(request, { label: raw.title ?? null });
       const updated = await sonarr.updateSeries(id, { ...raw, ...definedFields(request.body) });
       invalidateSeries(instance, request);
       return { ok: true as const, series: detailOf(updated) };
@@ -209,7 +214,10 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
   app.post(
     `${base}/:id/delete`,
     {
-      config,
+      config: {
+        ...config,
+        audit: { action: 'series.delete', fields: ['deleteFiles', 'addImportExclusion'] },
+      },
       schema: {
         params: idParams,
         body: seriesDeleteRequestSchema,
@@ -218,9 +226,15 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
     },
     async (request) => {
       const { deleteFiles, addImportExclusion } = request.body;
+      // Titre lu avant la suppression, pour le journal d'activité.
+      const title = await clientOf(request)
+        .rawSeries(request.params.id)
+        .then((series) => series.title ?? null)
+        .catch(() => null);
       await sonarrOrNotFound(() =>
         clientOf(request).deleteSeries(request.params.id, { deleteFiles, addImportExclusion }),
       );
+      auditTarget(request, { label: title });
       invalidateSeries(instance, request);
       return { ok: true as const };
     },

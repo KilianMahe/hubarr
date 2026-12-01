@@ -59,15 +59,25 @@ describe('prepareDatabase', () => {
     });
     database.close();
 
-    expect(report).toEqual({ applied: 4, backupFile: null });
+    expect(report).toEqual({ applied: 17, backupFile: null });
     expect(tableNames(join(dataDir, DATABASE_FILE))).toEqual([
       '__drizzle_migrations',
+      'audit_log',
+      'notification_channel',
+      'notification_log',
+      'push_subscription',
       'service_instance',
+      'service_sample',
+      'service_sample_hourly',
       'session',
       'setting',
+      'stalled_download',
       'tracearr_sync',
       'tracearr_watch',
+      'truenas_metric',
       'user',
+      'user_home_layout',
+      'user_home_shortcuts',
       'user_permission',
       'watchlist_item',
     ]);

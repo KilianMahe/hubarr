@@ -166,7 +166,7 @@ describe('section Affichage', () => {
       bootstrapOf({ user: ADMIN }),
     );
     await settle();
-    // Remonter la dernière section (« hero ») d'un cran.
+    // Remonter la dernière section (« recent ») d'un cran.
     const rows = wrapper.findAll('[data-dashboard-row]');
     await rows.at(-1)?.get('[data-test="move-up"]').trigger('click');
     await wrapper.get('#section-display form').trigger('submit');
@@ -179,7 +179,7 @@ describe('section Affichage', () => {
     };
     expect(body.display.display_home_page).toBe('dashboard');
     expect(body.display).not.toHaveProperty('display_language');
-    expect(body.dashboard.order.slice(-2)).toEqual(['hero', 'recent']);
+    expect(body.dashboard.order.slice(-2)).toEqual(['recent', 'watchlist']);
     expect(body.sidebar.calendar).toBe(true);
     // Plus de thème, d'accent ni de densité à choisir.
     for (const key of ['display_theme', 'display_theme_color', 'display_ui_density']) {

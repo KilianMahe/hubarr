@@ -1,6 +1,6 @@
 {
   "name": "@hubarr/web",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "SPA Vue 3 de Hubarr.",
   "license": "AGPL-3.0-or-later",
@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "typecheck": "vue-tsc -p tsconfig.json",
+    "typecheck": "NODE_OPTIONS=--max-old-space-size=4096 vue-tsc -p tsconfig.json",
+    "typecheck:fast": "NODE_OPTIONS=--max-old-space-size=4096 vue-tsc -p tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "test": "vitest run"
   },
   "dependencies": {

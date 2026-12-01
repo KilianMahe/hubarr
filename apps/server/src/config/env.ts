@@ -59,6 +59,14 @@ const envSchema = z.object({
   HUBARR_FRAME_ANCESTORS: z.string().default(''),
   /** Origine de l'API TMDB (tests de bout en bout seulement : faux TMDB). */
   HUBARR_TMDB_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Origine de l'API GitHub (tests de bout en bout seulement : faux GitHub). */
+  HUBARR_GITHUB_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Faux plex.tv des tests de bout en bout (comptes et connexion avec Plex). */
+  HUBARR_PLEX_TV_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Faux Pushover des tests de bout en bout (canal de notification Pushover). */
+  HUBARR_PUSHOVER_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Adresses web push en HTTP acceptées (tests de bout en bout seulement : faux service de push). */
+  HUBARR_WEB_PUSH_ALLOW_HTTP: z.stringbool().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -49,6 +49,8 @@ export const bootstrapResponseSchema = z.object({
   locale: z.enum(SUPPORTED_LOCALES),
   /** Version de l'image (`HUBARR_VERSION`) ; vide sans session. */
   version: z.string(),
+  /** Bouton « Se connecter avec Plex » (Plex configuré et connexion activée). */
+  plexLogin: z.boolean(),
   /** Services configurés et instances ; vide sans session authentifiée. */
   services: bootstrapServicesSchema,
   /**

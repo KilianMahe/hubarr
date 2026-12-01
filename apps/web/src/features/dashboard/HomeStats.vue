@@ -193,6 +193,7 @@ const tiles = computed<Tile[]>(() => {
       :label="tile.label"
       :detail="tile.detail"
       :color="tile.color"
+      centered
       :data-test="`home-stat-${tile.key}`"
     />
   </section>

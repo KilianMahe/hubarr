@@ -6,18 +6,20 @@
 // lecture tirée de `PlayMethod`, bande passante répartie entre réseau local
 // et Internet d'après l'adresse distante. Aucune méthode ne lève.
 
-import type { Activity, ActivitySession, EmbyLatestItem, QuickLook } from '@hubarr/shared';
+import type { Activity, ActivitySession, MediaLatestItem, QuickLook } from '@hubarr/shared';
 import { isIP } from 'node:net';
-import { UpstreamError, type HttpClient } from '../http';
+import type { HttpClient } from '../http';
 import {
   clampPercent,
   emptyActivity,
+  fetchImage,
   int,
   isNumeric,
-  rasterContentType,
   record,
   rows,
+  safeGet,
   text,
+  type MediaServerFiles,
   type ProxiedImage,
 } from './common';
 
@@ -244,7 +246,7 @@ export function tmdbIdFromItem(item: Record<string, unknown>): QuickLook | null 
 }
 
 /** Derniers ajouts (`/Items` triés par date d'ajout) : films et épisodes. */
-export function normalizeEmbyLatest(data: unknown): EmbyLatestItem[] {
+export function normalizeEmbyLatest(data: unknown): MediaLatestItem[] {
   return rows(record(data).Items).flatMap((item) => {
     const id = text(item.Id);
     if (id === null || !isEmbyItemId(id)) return [];
@@ -266,25 +268,14 @@ export function normalizeEmbyLatest(data: unknown): EmbyLatestItem[] {
 
 /** Nombre de derniers ajouts lus. */
 export const EMBY_LATEST_LIMIT = 16;
-
-type Response = { ok: true; data: unknown } | { ok: false } | null;
+/** Délai de la liste complète des films et épisodes (fichiers orphelins). */
+const EMBY_MEDIA_FILES_TIMEOUT_MS = 60_000;
 
 export class EmbyClient {
   constructor(private readonly http: HttpClient | null) {}
 
-  async #request(path: string, query: Record<string, string> = {}): Promise<Response> {
-    if (this.http === null) return null;
-    try {
-      return { ok: true, data: await this.http.get(path, query) };
-    } catch (error) {
-      if (
-        error instanceof UpstreamError &&
-        (error.kind === 'http' || error.kind === 'invalid_response')
-      ) {
-        return { ok: false };
-      }
-      return null;
-    }
+  #request(path: string, query: Record<string, string> = {}) {
+    return safeGet(this.http, path, query);
   }
 
   async activity(enabled: boolean, configured: boolean): Promise<Activity> {
@@ -304,7 +295,7 @@ export class EmbyClient {
   }
 
   /** Derniers ajouts ; `null` si Emby ne répond pas. */
-  async latest(): Promise<EmbyLatestItem[] | null> {
+  async latest(): Promise<MediaLatestItem[] | null> {
     const response = await this.#request('/Items', {
       Recursive: 'true',
       SortBy: 'DateCreated',
@@ -336,21 +327,56 @@ export class EmbyClient {
     return series === null ? null : tmdbIdFromItem(series);
   }
 
-  async image(id: string): Promise<ProxiedImage | null> {
-    if (this.http === null || !isEmbyItemId(id)) return null;
+  /**
+   * Fichiers des bibliothèques de films et de séries (fichiers orphelins,
+   * lot 16) : dossiers des bibliothèques (`/Library/VirtualFolders`) et chemin
+   * de chaque film et épisode (`Path`) ; `null` si Emby ne répond pas.
+   */
+  async mediaFiles(): Promise<MediaServerFiles | null> {
+    if (this.http === null) return null;
     try {
-      const response = await this.http.request<Uint8Array>({
-        path: `/Items/${id}/Images/Primary`,
-        query: { maxWidth: 300, maxHeight: 450, quality: 90 },
-        responseType: 'bytes',
-        timeoutMs: 10_000,
+      const folders = rows(await this.http.get('/Library/VirtualFolders')).filter((folder) => {
+        const type = text(folder.CollectionType);
+        return type === null || type === 'movies' || type === 'tvshows' || type === 'mixed';
       });
-      const contentType = rasterContentType(response.headers['content-type']);
-      return contentType === null || response.data.length === 0
-        ? null
-        : { body: response.data, contentType };
+      const items = await this.http.get(
+        '/Items',
+        {
+          Recursive: 'true',
+          IncludeItemTypes: 'Movie,Episode',
+          IsVirtualItem: 'false',
+          Fields: 'Path',
+        },
+        { timeoutMs: EMBY_MEDIA_FILES_TIMEOUT_MS },
+      );
+      return {
+        locations: folders.flatMap((folder) =>
+          (Array.isArray(folder.Locations) ? folder.Locations : []).flatMap((path: unknown) => {
+            const value = text(path);
+            return value === null ? [] : [{ library: text(folder.ItemId) ?? '', path: value }];
+          }),
+        ),
+        files: rows(record(items).Items).flatMap((item) => text(item.Path) ?? []),
+      };
     } catch {
       return null;
     }
+  }
+
+  /** Signale un dossier modifié : Emby l'analyse (`/Library/Media/Updated`). */
+  async refreshPath(path: string): Promise<void> {
+    if (this.http === null) return;
+    await this.http.post('/Library/Media/Updated', {
+      Updates: [{ Path: path, UpdateType: 'Modified' }],
+    });
+  }
+
+  async image(id: string): Promise<ProxiedImage | null> {
+    if (!isEmbyItemId(id)) return null;
+    return fetchImage(this.http, `/Items/${id}/Images/Primary`, {
+      maxWidth: 300,
+      maxHeight: 450,
+      quality: 90,
+    });
   }
 }

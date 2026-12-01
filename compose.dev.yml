@@ -102,8 +102,13 @@ services:
     profiles: [e2e]
     environment:
       HUBARR_LOG_LEVEL: warn
-      # Faux TMDB (le conteneur n'a pas accès à Internet).
+      # Faux TMDB, GitHub, plex.tv et Pushover (le conteneur n'a pas accès à Internet).
       HUBARR_TMDB_API_URL: http://e2e-mocks:7171/tmdb
+      HUBARR_GITHUB_API_URL: http://e2e-mocks:7171/github
+      HUBARR_PLEX_TV_URL: http://e2e-mocks:7171/plextv
+      HUBARR_PUSHOVER_API_URL: http://e2e-mocks:7171/pushover
+      # Faux service de push en HTTP (web push, lot 14.2).
+      HUBARR_WEB_PUSH_ALLOW_HTTP: 'true'
     tmpfs:
       - /data:uid=1000,gid=1000
     depends_on:

@@ -19,10 +19,12 @@ import type {
   RadarrHistoryResource,
   RadarrHistoryResourcePage,
   RadarrImportListResource,
+  RadarrManualImportReprocessResource,
   RadarrManualImportResource,
   RadarrMovieEditorResource,
   RadarrMovieFileResource,
   RadarrMovieResource,
+  RadarrParseResource,
   RadarrPaths,
   RadarrQueueResource,
   RadarrReleaseResource,
@@ -263,7 +265,37 @@ export class RadarrClient extends ArrClient<RadarrPaths> {
     );
   }
 
+  /** Événements « grabbed » d'un téléchargement : le film pour lequel la release a été récupérée. */
+  async grabHistory(downloadId: string): Promise<RadarrHistoryResource[]> {
+    const page = await this.api.get('/api/v3/history', {
+      query: { downloadId, eventType: [1], pageSize: 20 },
+    });
+    return (page?.records ?? []).filter((record) => record.eventType === 'grabbed');
+  }
+
+  /** Analyse d'un nom de release par Radarr (titres, année, film reconnu). */
+  async parse(title: string): Promise<RadarrParseResource | null> {
+    return (await this.api.get('/api/v3/parse', { query: { title } })) ?? null;
+  }
+
   // ── File d'attente ─────────────────────────────────────────────────────────
+
+  /**
+   * File d'attente complète, page par page (import automatique) ; `maxPages`
+   * borne la lecture d'une file démesurée.
+   */
+  async rawQueueAll(pageSize = 100, maxPages = 20): Promise<RadarrQueueResource[]> {
+    const records: RadarrQueueResource[] = [];
+    for (let page = 1; page <= maxPages; page += 1) {
+      const result = await this.api.get('/api/v3/queue', {
+        query: { page, pageSize, includeMovie: false },
+      });
+      const batch = result?.records ?? [];
+      records.push(...batch);
+      if (batch.length < pageSize || records.length >= (result?.totalRecords ?? 0)) break;
+    }
+    return records;
+  }
 
   async rawQueue(): Promise<RadarrQueueResource[]> {
     const page = await this.api.get('/api/v3/queue', {
@@ -462,6 +494,20 @@ export class RadarrClient extends ArrClient<RadarrPaths> {
       (await this.api.get('/api/v3/manualimport', {
         query: { ...source, filterExistingFiles },
       })) ?? []
+    );
+  }
+
+  /**
+   * Revalide des fichiers de l'aperçu avec le film choisi : l'instance renvoie
+   * les motifs de refus de l'import pour ce film (« Not an upgrade »…).
+   */
+  async reprocessManualImport(
+    items: readonly RadarrManualImportReprocessResource[],
+  ): Promise<RadarrManualImportReprocessResource[]> {
+    return (
+      (await this.http.post<RadarrManualImportReprocessResource[] | null>('/api/v3/manualimport', [
+        ...items,
+      ])) ?? []
     );
   }
 

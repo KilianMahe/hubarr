@@ -40,6 +40,7 @@ import {
 } from '../../integrations/http';
 import { NzbgetClient, SabnzbdClient, type UsenetClient } from '../../integrations/usenet/clients';
 import { guardServiceModule } from '../../plugins/access';
+import { auditModule } from '../../plugins/audit';
 import { isServiceConfigured, readServiceConfig } from '../services/config';
 
 export const RECENT_HISTORY_LIMIT = 15;
@@ -110,6 +111,17 @@ export const usenetRoutes: FastifyPluginAsync = async (instance) => {
       (request.params as { client?: unknown } | undefined)?.client,
     );
     return parsed.success ? parsed.data : null;
+  });
+  // Journal d'activité : ajout, suppression, sinon action sur la file ; le
+  // service est le client du chemin.
+  const target = (request: FastifyRequest) => {
+    const client = (request.params as { client?: unknown } | undefined)?.client;
+    return { service: typeof client === 'string' ? client : null };
+  };
+  auditModule(instance, (url) => {
+    if (url.endsWith('/add') || url.endsWith('/add-file')) return { action: 'usenet.add', target };
+    if (url.endsWith('/delete')) return { action: 'usenet.delete', fields: ['ids'], target };
+    return { action: 'usenet.action', fields: ['ids'], target };
   });
   // Garde de service selon le paramètre `:client` (la garde commune lit `config.service`).
   instance.addHook('preHandler', async (request: FastifyRequest) => {

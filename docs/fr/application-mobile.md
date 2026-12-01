@@ -16,6 +16,10 @@ L'installation exige une connexion **HTTPS** (voir [Reverse proxy](./reverse-pro
 
 Le service worker garde la **coquille** de l'application (page, scripts, styles, icônes) pour un démarrage rapide. Une nouvelle version de Hubarr est prise en compte au lancement suivant.
 
+## Notifications
+
+L'application installée (ou le navigateur) peut afficher les notifications de Hubarr même fermée : activez-les dans **Profil → Notifications**. Sur iPhone et iPad, cela ne fonctionne que depuis l'application ajoutée à l'écran d'accueil. Voir [Notifications](./notifications.md#notifications-du-navigateur-web-push).
+
 ## Affichage immédiat à la réouverture
 
 Le navigateur garde aussi, pendant 24 heures, ce que vous avez consulté en dernier dans le tableau de bord, la découverte, le calendrier, les bibliothèques et les fiches des films et des séries. Quand vous rechargez ou rouvrez Hubarr, ces écrans affichent aussitôt ce contenu, puis le mettent à jour : un fin liseré en haut de l'écran signale la mise à jour en cours.

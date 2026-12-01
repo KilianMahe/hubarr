@@ -57,6 +57,7 @@ import {
 import { EMPTY_GLUETUN } from '../../integrations/torrents/gluetun';
 import type { TorrentClient } from '../../integrations/torrents/types';
 import { guardServiceModule } from '../../plugins/access';
+import { auditModule } from '../../plugins/audit';
 import { gluetunClient, torrentClient } from './clients';
 import { sharedTorrents, torrentSummary } from './live';
 import { diskOf } from './disk';
@@ -398,5 +399,12 @@ function registerClient(instance: FastifyInstance, id: TorrentClientId): void {
 
 export const torrentRoutes: FastifyPluginAsync = async (instance) => {
   guardServiceModule(instance);
+  // Journal d'activité : ajout, suppression, sinon action sur les torrents.
+  auditModule(instance, (url) => {
+    if (url.endsWith('/add') || url.endsWith('/add-file')) return { action: 'torrent.add' };
+    if (url.endsWith('/delete'))
+      return { action: 'torrent.delete', fields: ['hashes', 'deleteFiles'] };
+    return { action: 'torrent.action', fields: ['hashes', 'category', 'location'] };
+  });
   for (const id of TORRENT_CLIENTS) registerClient(instance, id);
 };

@@ -39,6 +39,17 @@ Une affiche ouvre la fiche : synopsis, distribution, équipe, saisons, plateform
 
 Les administrateurs ajoutent un titre à Radarr ou Sonarr depuis une affiche, une fiche, un aperçu rapide ou la recherche globale : instance cible (celles qui l'ont déjà sont signalées), profil de qualité (celui de l'instance est présélectionné), dossier racine, puis disponibilité minimale et recherche automatique (film), ou type de série, épisodes suivis, dossiers de saison et recherche des manquants (série).
 
+## Demander avec Seerr
+
+Quand [Seerr](./seerr.md) est configuré, un compte avec la **Demande** (ou l'**Écriture**) sur Seerr a un bouton **Demander** sur la fiche d'un titre absent des bibliothèques. La fenêtre indique au nom de qui la demande part dans Seerr (voir [Utilisateur Seerr des demandes](./utilisateurs.md#utilisateur-seerr-des-demandes)) et le quota de cet utilisateur, puis :
+
+- pour un film, envoie la demande ;
+- pour une série, liste les saisons (hors épisodes spéciaux) : celles déjà disponibles ou demandées sont affichées sans pouvoir être cochées, les autres sont cochées par défaut.
+
+Les **Options** proposent ensuite le serveur Radarr ou Sonarr de Seerr (hors serveurs 4K ; celui par défaut est présélectionné, et le choix n'apparaît que si Seerr en a plusieurs), puis son profil de qualité, son dossier racine et ses étiquettes, préremplis avec les valeurs par défaut du serveur : choisir un autre serveur charge les siennes. Seerr ne retient ces choix que si l'utilisateur Seerr a la permission **Demandes avancées** (ou **Gérer les demandes**) : sinon, la fenêtre indique que Seerr applique ses réglages par défaut. Une demande envoyée avec la clé d'API de Seerr (sans utilisateur lié) peut toujours choisir.
+
+Seerr décide de la suite : la demande est approuvée aussitôt ou attend une approbation, selon les droits de l'utilisateur Seerr. Un quota atteint, un titre déjà demandé ou un droit Seerr manquant est expliqué dans la fenêtre. L'affiche indique ensuite **Demandé**.
+
 ## Explorateur
 
 TMDB n'a pas de type « animé » : Hubarr considère comme animés les titres du genre Animation dont la langue originale est le japonais, comme lorsqu'il règle le type d'une série sur « anime » avant de l'ajouter à Sonarr.

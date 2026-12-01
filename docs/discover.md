@@ -39,6 +39,17 @@ A poster opens the title page: overview, cast, crew, seasons, streaming provider
 
 Admins add a title to Radarr or Sonarr from a poster, a title page, a quick look or the global search: target instance (those that already have it are flagged), quality profile (the instance's one is preselected), root folder, then minimum availability and auto-search (movie), or series type, monitored episodes, season folders and missing search (TV show).
 
+## Request with Seerr
+
+When [Seerr](./seerr.md) is configured, an account with **Request** (or **Write**) on Seerr gets a **Request** button on the page of a title that is in no library. The window shows who the request is sent as in Seerr (see [Seerr user for requests](./users.md#seerr-user-for-requests)) and that user's quota, then:
+
+- for a movie, sends the request;
+- for a series, lists the seasons (specials excluded): those already available or requested are shown and cannot be ticked, the others are ticked by default.
+
+**Options** then offer the Radarr or Sonarr server of Seerr (4K servers excluded; the default one is preselected, and the choice only appears when Seerr has several), then its quality profile, root folder and tags, prefilled with that server's defaults: picking another server loads its own. Seerr only keeps these choices when the Seerr user has the **Advanced requests** permission (or **Manage requests**): otherwise the window says that Seerr applies its defaults. A request sent with the Seerr API key (no linked user) can always choose.
+
+Seerr decides the rest: the request is approved at once or waits for approval, depending on the Seerr user's permissions. A reached quota, a title already requested or a missing Seerr permission is explained in the window. The poster then reads **Requested**.
+
 ## Explorer
 
 TMDB has no anime type: Hubarr treats as anime the titles of the Animation genre whose original language is Japanese, as when it sets a series' type to anime before adding it to Sonarr.

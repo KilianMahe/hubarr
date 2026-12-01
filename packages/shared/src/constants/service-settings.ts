@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Champs de configuration des 15 services (`AdminSettingsController::FIELDS`,
+// Champs de configuration des 17 services (`AdminSettingsController::FIELDS`,
 // `SERVICE_LABELS`, `HealthService::isConfigured` et `TOGGLEABLE_SERVICES`
 // d'origine). Source unique : le serveur valide et stocke, le front affiche.
 
@@ -39,7 +39,15 @@ export interface ServiceSettingsSpec {
   toggleable: boolean;
   /** Bouton « Tester » (Gluetun n'a pas de sonde dans l'original). */
   testable: boolean;
+  /**
+   * Options propres au service, en cases à cocher (stockées dans `options`) :
+   * `allowSelfSigned` accepte un certificat TLS sans le vérifier (TrueNAS).
+   */
+  options?: readonly ServiceOptionKey[];
 }
+
+export const SERVICE_OPTION_KEYS = ['allowSelfSigned'] as const;
+export type ServiceOptionKey = (typeof SERVICE_OPTION_KEYS)[number];
 
 const URL = (placeholder?: string): ServiceFieldSpec => ({
   key: 'url',
@@ -157,12 +165,34 @@ export const SERVICE_SETTINGS = {
     toggleable: true,
     testable: true,
   },
+  plex: {
+    label: 'Plex',
+    fields: [
+      URL('http://host.docker.internal:32400'),
+      { key: 'apiKey', labelKey: 'admin.field.plex.token' },
+    ],
+    required: ['url', 'apiKey'],
+    toggleable: true,
+    testable: true,
+  },
   bazarr: {
     label: 'Bazarr',
     fields: [URL('http://host.docker.internal:6767'), API_KEY()],
     required: ['url', 'apiKey'],
     toggleable: true,
     testable: true,
+  },
+  truenas: {
+    label: 'TrueNAS',
+    fields: [
+      URL('https://truenas.local'),
+      API_KEY('1-…'),
+      { key: 'user', labelKey: 'admin.field.truenas.user', clearable: true },
+    ],
+    required: ['url', 'apiKey'],
+    toggleable: true,
+    testable: true,
+    options: ['allowSelfSigned'],
   },
 } as const satisfies Record<ServiceId, ServiceSettingsSpec>;
 
@@ -185,7 +215,11 @@ export const SETTINGS_SERVICE_GROUPS = [
     labelKey: 'admin.services.group.downloads',
     ids: ['qbittorrent', 'deluge', 'transmission', 'sabnzbd', 'nzbget', 'gluetun'],
   },
-  { labelKey: 'admin.services.group.monitoring', ids: ['tautulli', 'tracearr', 'emby', 'bazarr'] },
+  {
+    labelKey: 'admin.services.group.monitoring',
+    ids: ['tautulli', 'tracearr', 'emby', 'plex', 'bazarr'],
+  },
+  { labelKey: 'admin.services.group.infrastructure', ids: ['truenas'] },
 ] as const satisfies readonly { labelKey: string; ids: readonly ServiceId[] }[];
 
 /**

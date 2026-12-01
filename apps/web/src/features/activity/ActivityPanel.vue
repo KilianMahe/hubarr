@@ -16,7 +16,7 @@ import { activitySummary } from './activity-api';
 
 const props = defineProps<{
   activity: Activity | undefined;
-  service: 'tautulli' | 'tracearr' | 'emby';
+  service: 'tautulli' | 'tracearr' | 'emby' | 'plex';
   emptyKey: string;
   compact?: boolean;
   /** Titre de la section (« En cours de lecture »), suivi du résumé en mono. */
@@ -29,7 +29,9 @@ const errorKey = (error: string) =>
     ? `dashboard.plex.error.${error}`
     : props.service === 'emby'
       ? `dashboard.emby.error.${error}`
-      : `dashboard.plex.error_tracearr.${error}`;
+      : props.service === 'plex'
+        ? `activity.plex.error.${error}`
+        : `dashboard.plex.error_tracearr.${error}`;
 const mbps = (kbps: number) => Math.round((kbps / 1000) * 10) / 10;
 function decisionOf(session: ActivitySession): { key: string; color: string } | null {
   switch (session.transcodeDecision) {
@@ -50,7 +52,7 @@ const titleOf = (session: ActivitySession) =>
 </script>
 
 <template>
-  <div data-test="activity-panel">
+  <div :class="{ 'activity-panel--compact': compact }" data-test="activity-panel">
     <v-progress-linear v-if="activity === undefined" indeterminate color="service" />
     <v-alert
       v-else-if="activity.error"
@@ -78,7 +80,10 @@ const titleOf = (session: ActivitySession) =>
           >{{ mbps(activity.bandwidth.totalKbps) }} {{ t('dashboard.plex.mbps') }}</span
         >
       </MetaLine>
-      <p v-if="activity.sessions.length === 0" class="text-body-medium text-muted">
+      <p
+        v-if="activity.sessions.length === 0"
+        class="activity-panel__empty text-body-medium text-muted"
+      >
         {{ t(emptyKey) }}
       </p>
       <div v-else class="activity-rows">
@@ -137,6 +142,17 @@ const titleOf = (session: ActivitySession) =>
 </template>
 
 <style scoped>
+/* Compact (carte de l'accueil) : le panneau occupe la hauteur restante de la
+   carte, et « aucun flux » s'y centre. */
+.activity-panel--compact {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+.activity-panel--compact .activity-panel__empty {
+  margin-block: auto;
+  text-align: center;
+}
 .activity-head {
   display: flex;
   flex-wrap: wrap;

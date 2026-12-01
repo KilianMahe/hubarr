@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Accueil en widgets (lot 9) : disposition enregistrée par compte, corrigée à
+// l'enregistrement, réinitialisable ; sans disposition propre, celle par
+// défaut (sections choisies par l'admin).
+
+import type { DashboardPage, HomeLayout } from '@hubarr/shared';
+import { afterEach, describe, expect, it } from 'vitest';
+import { userHomeLayouts } from '../../../src/db/schema';
+import { createUser, TestBrowser } from '../../helpers';
+import { mediaEnv, type MediaEnv } from '../media-env';
+
+let env: MediaEnv | undefined;
+afterEach(async () => {
+  await env?.close();
+  env = undefined;
+});
+
+const page = async (browser: TestBrowser) =>
+  (await browser.get('/api/tableau-de-bord')).json<DashboardPage>().home;
+
+const layout = (widgets: HomeLayout['widgets']): HomeLayout => ({ version: 1, widgets });
+
+describe('disposition de l’accueil', () => {
+  it('enregistrée pour le seul compte connecté, puis réinitialisée', async () => {
+    env = await mediaEnv({ role: 'user' });
+    await createUser(env.database, {
+      email: 'autre@example.com',
+      password: 'motdepasse2',
+      role: 'user',
+    });
+    const { app } = env;
+    const other = new TestBrowser(() => app);
+    await other.login({ email: 'autre@example.com', password: 'motdepasse2' });
+
+    const mine = layout([
+      { id: 'queue', w: 12, h: 6 },
+      { id: 'stats', w: 6, h: 2 },
+    ]);
+    const saved = await env.browser.post('/api/tableau-de-bord/disposition', mine);
+    expect(saved.statusCode).toBe(200);
+    expect(await page(env.browser)).toMatchObject({ layout: mine, custom: true });
+
+    // L'autre compte garde la disposition par défaut.
+    const theirs = await page(other);
+    expect(theirs.custom).toBe(false);
+    expect(theirs.layout).toEqual(theirs.default);
+
+    const reset = await env.browser.post('/api/tableau-de-bord/disposition/reinitialiser');
+    expect(reset.statusCode).toBe(200);
+    const after = await page(env.browser);
+    expect(after.custom).toBe(false);
+    expect(after.layout).toEqual(after.default);
+  });
+
+  it('widgets en double ignorés, tailles ramenées dans les bornes du widget', async () => {
+    env = await mediaEnv({ role: 'user' });
+    await env.browser.post(
+      '/api/tableau-de-bord/disposition',
+      layout([
+        { id: 'stats', w: 1, h: 12 },
+        { id: 'stats', w: 12, h: 2 },
+        { id: 'disks', w: 3, h: 3 },
+      ]),
+    );
+    expect((await page(env.browser)).layout.widgets).toEqual([
+      { id: 'stats', w: 6, h: 5 },
+      { id: 'disks', w: 3, h: 3 },
+    ]);
+  });
+
+  it('widget inconnu, version inconnue ou requête anonyme refusés', async () => {
+    env = await mediaEnv({ role: 'user' });
+    const unknown = await env.browser.post('/api/tableau-de-bord/disposition', {
+      version: 1,
+      widgets: [{ id: 'nope', w: 6, h: 4 }],
+    });
+    expect(unknown.statusCode).toBe(400);
+    const version = await env.browser.post('/api/tableau-de-bord/disposition', {
+      version: 2,
+      widgets: [],
+    });
+    expect(version.statusCode).toBe(400);
+
+    const { app } = env;
+    const anonymous = new TestBrowser(() => app);
+    await anonymous.fetchCsrf();
+    const denied = await anonymous.post('/api/tableau-de-bord/disposition', layout([]));
+    expect(denied.statusCode).toBe(401);
+  });
+
+  it('disposition illisible en base : disposition par défaut', async () => {
+    env = await mediaEnv({ role: 'user' });
+    const [user] = env.database.db.select().from(userHomeLayouts).all();
+    expect(user).toBeUndefined();
+    await env.browser.post('/api/tableau-de-bord/disposition', layout([]));
+    env.database.db
+      .update(userHomeLayouts)
+      .set({ layout: { version: 99 } })
+      .run();
+    const home = await page(env.browser);
+    expect(home.custom).toBe(false);
+    expect(home.layout).toEqual(home.default);
+  });
+
+  it('une disposition vide est une disposition propre (tous les widgets retirés)', async () => {
+    env = await mediaEnv({ role: 'user' });
+    await env.browser.post('/api/tableau-de-bord/disposition', layout([]));
+    expect(await page(env.browser)).toMatchObject({ custom: true, layout: layout([]) });
+  });
+});

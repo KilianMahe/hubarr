@@ -7,9 +7,12 @@
 
 import { z } from 'zod';
 import { activitySchema, quickLookSchema } from './activity';
-import { dashboardLayoutSchema } from './preferences';
+import { homeLayoutResponseSchema } from './home-layout';
+import { MONITORED_STATUSES } from './monitoring';
+import { notificationLogEntrySchema } from './notifications';
 import { TORRENT_CLIENTS, torrentSchema, torrentStatsSchema } from './torrents';
 import { USENET_CLIENTS } from './usenet';
+import { stalledDownloadSchema } from './stalled';
 
 const nullableString = z.string().nullable();
 const nullableNumber = z.number().nullable();
@@ -29,9 +32,12 @@ export const dashboardRefSchema = z.discriminatedUnion('kind', [
 ]);
 export type DashboardRef = z.infer<typeof dashboardRefSchema>;
 
-/** Données de la page (n° 31) : mise en page, services utilisables, watchlist (base locale). */
+/**
+ * Données de la page (n° 31) : disposition des widgets du compte (lot 9),
+ * services utilisables, watchlist (base locale).
+ */
 export const dashboardPageSchema = z.object({
-  layout: dashboardLayoutSchema,
+  home: homeLayoutResponseSchema,
   configured: z.object({
     radarr: z.boolean(),
     sonarr: z.boolean(),
@@ -41,6 +47,10 @@ export const dashboardPageSchema = z.object({
     transmission: z.boolean(),
     tracearr: z.boolean(),
     emby: z.boolean(),
+    plex: z.boolean(),
+    truenas: z.boolean(),
+    /** Gluetun (VPN), lisible par le compte. */
+    gluetun: z.boolean(),
     /** Au moins un client de téléchargement (torrent ou Usenet) configuré. */
     downloads: z.boolean(),
   }),
@@ -127,6 +137,8 @@ export const dashboardAttentionSchema = z.object({
     }),
   ),
   indexers: z.object({ failing: z.number().int(), names: z.array(z.string()) }).nullable(),
+  /** Téléchargements bloqués au-delà du seuil (lot 4), filtrés par droits. */
+  stalled: z.array(stalledDownloadSchema),
 });
 export type DashboardAttention = z.infer<typeof dashboardAttentionSchema>;
 
@@ -157,6 +169,59 @@ export const dashboardHealthSchema = z.object({
   ),
 });
 export type DashboardHealth = z.infer<typeof dashboardHealthSchema>;
+
+/**
+ * Statut des services (lot 9.2), lisible par chaque compte : services
+ * surveillés qu'il peut lire, statut et disponibilité sur 24 h (`null` sans
+ * sonde). La page Monitoring reste réservée aux admins.
+ */
+export const dashboardStatusSchema = z.object({
+  services: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      status: z.enum(MONITORED_STATUSES).nullable(),
+      uptimeDay: z.number().min(0).max(1).nullable(),
+    }),
+  ),
+});
+export type DashboardStatus = z.infer<typeof dashboardStatusSchema>;
+
+/**
+ * État d'une demande Seerr vu par son auteur : en attente, refusée, en échec,
+ * puis, une fois approuvée, l'état du média (en cours, partiel, disponible).
+ */
+export const MY_REQUEST_STATES = [
+  'pending',
+  'declined',
+  'failed',
+  'approved',
+  'processing',
+  'partial',
+  'available',
+] as const;
+export type MyRequestState = (typeof MY_REQUEST_STATES)[number];
+
+/**
+ * Mes demandes (lot 9.2) : dernières demandes de l'utilisateur Seerr relié au
+ * compte. `linked: false` : aucun utilisateur Seerr relié, donc aucune demande.
+ */
+export const dashboardMyRequestsSchema = z.object({
+  available: z.boolean(),
+  linked: z.boolean(),
+  items: z.array(
+    z.object({
+      id: z.number(),
+      type: z.enum(['movie', 'tv']),
+      tmdbId: z.number(),
+      title: z.string(),
+      poster: nullableString,
+      state: z.enum(MY_REQUEST_STATES),
+      requestedAt: nullableString,
+    }),
+  ),
+});
+export type DashboardMyRequests = z.infer<typeof dashboardMyRequestsSchema>;
 
 export const activityHistoryItemSchema = z.object({
   title: nullableString,
@@ -342,3 +407,78 @@ export const dashboardDisksSchema = z.object({
   failed: z.array(z.string()),
 });
 export type DashboardDisks = z.infer<typeof dashboardDisksSchema>;
+
+/**
+ * Débit en direct (lot 9.3) : débits descendant et montant de chaque client
+ * de téléchargement lisible par le compte (`ok: false` : injoignable), et
+ * état du VPN Gluetun (`null` : Gluetun non configuré ou illisible).
+ */
+export const dashboardThroughputSchema = z.object({
+  clients: z.array(
+    z.object({
+      id: downloadClientIdSchema,
+      ok: z.boolean(),
+      /** Octets par seconde. */
+      down: z.number(),
+      up: z.number(),
+      /** Téléchargements en cours. */
+      active: z.number().int(),
+    }),
+  ),
+  vpn: z
+    .object({
+      /** Serveur de contrôle joignable (IP publique lue). */
+      ok: z.boolean(),
+      /** `running`, `stopped`… tel que rendu par Gluetun. */
+      status: nullableString,
+      publicIp: nullableString,
+      country: nullableString,
+      city: nullableString,
+      forwardedPort: nullableNumber,
+    })
+    .nullable(),
+});
+export type DashboardThroughput = z.infer<typeof dashboardThroughputSchema>;
+
+/** Dernières notifications envoyées (lot 9.3, admins). */
+export const DASHBOARD_NOTIFICATIONS_LIMIT = 8;
+
+export const dashboardNotificationsSchema = z.object({
+  /** Au moins un canal de notification actif et prêt. */
+  enabled: z.boolean(),
+  /** Derniers envois, du plus récent au plus ancien. */
+  items: z.array(notificationLogEntrySchema).max(DASHBOARD_NOTIFICATIONS_LIMIT),
+});
+export type DashboardNotifications = z.infer<typeof dashboardNotificationsSchema>;
+
+/** Raccourcis du compte (lot 9.3). */
+export const HOME_SHORTCUTS_MAX = 12;
+export const HOME_SHORTCUT_LABEL_MAX = 40;
+
+/**
+ * Cible d'un raccourci : page de Hubarr (chemin relatif à l'application,
+ * `/films`, jamais `//…`) ou adresse externe en http(s).
+ */
+export function isShortcutUrl(value: string): boolean {
+  if (/^\/(?![/\\])[^\s]*$/.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/** Raccourci interne (page de Hubarr) plutôt qu'externe. */
+export const isInternalShortcut = (url: string) => url.startsWith('/');
+
+export const homeShortcutSchema = z.object({
+  label: z.string().trim().min(1).max(HOME_SHORTCUT_LABEL_MAX),
+  url: z.string().trim().max(2_000).refine(isShortcutUrl),
+});
+export type HomeShortcut = z.infer<typeof homeShortcutSchema>;
+
+export const homeShortcutsSchema = z.object({
+  items: z.array(homeShortcutSchema).max(HOME_SHORTCUTS_MAX),
+});
+export type HomeShortcuts = z.infer<typeof homeShortcutsSchema>;

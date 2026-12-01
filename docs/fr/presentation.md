@@ -17,12 +17,27 @@ Hubarr ne remplace aucun de ces services : il les **pilote** par leurs API. Il a
 - **une interface pensée pour le mobile**, installable comme une application (PWA) ;
 - **la sécurité de l'exposition** : le navigateur ne parle qu'à Hubarr, jamais directement aux services, dont les adresses et les clés restent côté serveur.
 
+## Fonctionnalités en bref
+
+<!-- Même liste que la section « Fonctionnalités » de README.fr.md : garder les deux à jour ensemble. -->
+
+- **Bibliothèques** : plusieurs instances Radarr et Sonarr, grille, liste ou tableau avec filtres et actions groupées, fiches avec fichiers, historique et recherche interactive de releases, ajout rapide depuis n'importe quel écran ; administration complète de Radarr, Sonarr et Prowlarr, sous-titres Bazarr. → [Administration Radarr/Sonarr](./administration-arr.md)
+- **Découverte et recherche** : tendances TMDB, collections et personnes avec l'état de chaque titre dans vos bibliothèques, watchlist partagée, calendrier de toutes les instances avec flux iCal, recherche globale (`Ctrl+K`). → [Découverte](./decouverte.md), [Calendrier](./calendrier.md)
+- **Demandes** : approuver ou refuser les demandes Seerr et gérer ses utilisateurs ; un niveau d'accès **Demande** permet à un compte de demander films et séries depuis la découverte. → [Seerr](./seerr.md)
+- **Téléchargements** : une seule liste pour tous les clients torrent et Usenet, fiches détaillées, actions groupées, limites de vitesse, état du VPN ; téléchargements bloqués détectés, et ceux que Radarr ou Sonarr n'ont pas su importer importés automatiquement. → [Téléchargements bloqués](./telechargements-bloques.md), [Import automatique](./import-automatique.md)
+- **Activité et statistiques** : lectures en cours de Plex, Emby, Tautulli et Tracearr, synthèses de visionnage (spectateurs, titres et clients les plus actifs), reprise de lecture et épisodes suivants ; les choix d'audio et de sous-titres suivent chaque utilisateur Plex d'un épisode à l'autre. → [Plex](./plex.md), [Langues automatiques](./langues-automatiques.md)
+- **Entretien des bibliothèques** : suggestions de nettoyage (titres que personne ne regarde, ou que tout le monde a vus, triés par la place libérée) et fichiers orphelins sur le disque. → [Nettoyage](./nettoyage.md), [Fichiers orphelins](./fichiers-orphelins.md)
+- **Monitoring et notifications** : état, latence et disponibilité de chaque service, widgets TrueNAS, alertes par ntfy, Discord, Pushover, webhook signé ou notifications du navigateur. → [Monitoring](./monitoring.md), [Notifications](./notifications.md)
+- **Accueil** : chaque compte dispose ses propres widgets (sorties, files d'attente, demandes, activité, débit, raccourcis…) sur une grille, sous une liste **À traiter** de ce qui demande votre attention. → [Tableau de bord](./tableau-de-bord.md)
+- **Utilisateurs et accès** : administrateurs et utilisateurs, accès en lecture, demande ou écriture par service et par instance, connexion avec Plex et import des utilisateurs Plex, journal d'activité. → [Utilisateurs et accès](./utilisateurs.md)
+- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, barre du bas, appui long pour sélectionner, tirer pour actualiser ; thèmes sombre et clair, français et anglais. → [Application mobile](./application-mobile.md)
+
 ## Utilisateurs et rôles
 
 | Rôle               | Qui                                 | Ce qu'il peut faire                                                                                                                                     |
 | ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Administrateur** | Créé par l'assistant d'installation | Tout : configuration des services, paramètres, administration de Radarr/Sonarr/Prowlarr/Bazarr/Seerr, clients de téléchargement, ajouts et suppressions |
-| **Utilisateur**    | Créé par un administrateur          | Les services que l'administrateur lui ouvre, en lecture seule ou en lecture et écriture, par service et par instance Radarr/Sonarr                      |
+| **Utilisateur**    | Créé par un administrateur          | Les services que l'administrateur lui ouvre, en lecture seule, en demande (Seerr) ou en lecture et écriture, par service et par instance Radarr/Sonarr  |
 
 Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([Utilisateurs et accès](./utilisateurs.md)). Chaque compte gère son **profil** (nom affiché, e-mail, mot de passe, avatar) et ses **préférences d'affichage** : la vue d'ouverture des bibliothèques Radarr et Sonarr, la vue et le filtre de la liste des torrents. Ces préférences suivent le compte sur tous ses appareils.
 
@@ -30,7 +45,7 @@ Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([U
 
 | Notion                       | Définition                                                                                                                                                                                                                                              |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Service**                  | Une application tierce que Hubarr pilote (15 au total, voir ci-dessous). Un service est _configuré_ (URL et identifiants enregistrés), _activé_ ou non, et _visible dans le menu_ ou non.                                                               |
+| **Service**                  | Une application tierce que Hubarr pilote (17 au total, voir ci-dessous). Un service est _configuré_ (URL et identifiants enregistrés), _activé_ ou non, et _visible dans le menu_ ou non.                                                               |
 | **Instance**                 | Une installation d'un service. Radarr et Sonarr acceptent **plusieurs instances** (par exemple « Films » et « Films 4K ») ; l'une est l'instance _par défaut_. Chaque instance a un **slug** qui apparaît dans les adresses (`/medias/films-4k/films`). |
 | **Bibliothèque**             | L'ensemble des films (Radarr) ou des séries (Sonarr) d'une instance, avec leur état : suivi, téléchargé, manquant, sous le seuil de qualité.                                                                                                            |
 | **File d'attente**           | Les téléchargements en cours vus par Radarr ou Sonarr, avec leurs problèmes éventuels (import bloqué, échec).                                                                                                                                           |
@@ -51,18 +66,19 @@ Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([U
 | Téléchargement torrent | **qBittorrent**, **Transmission**, **Deluge**, plus **Gluetun** (VPN) | Liste, détail, actions groupées, ajout, limites, état du VPN                              |
 | Téléchargement Usenet  | **SABnzbd**, **NZBGet**                                               | File, historique, pause et reprise, limite de vitesse, ajout de NZB                       |
 | Demandes               | **Seerr** (Jellyseerr / Overseerr)                                    | Demandes, utilisateurs, réglages                                                          |
-| Activité               | **Tautulli** (Plex), **Tracearr**, **Emby**                           | Lectures en cours, historique, statistiques, graphiques                                   |
+| Activité               | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex**                 | Lectures en cours, historique, statistiques, graphiques                                   |
 | Métadonnées            | **TMDB**                                                              | Découverte, fiches, tendances, recommandations, watchlist                                 |
+| Infrastructure         | **TrueNAS**                                                           | Processeur, mémoire, réseau et pools ZFS, monitoring                                      |
 
 ## Les modules
 
 ### Tableau de bord
 
-Page d'accueil par défaut. Un bandeau (salutation, mise en avant d'un titre), des compteurs, puis des sections indépendantes : prochaines sorties sur 7 jours, files d'attente, demandes en attente, santé des services, activité de lecture, transferts, watchlist, tendances, derniers ajouts. Chaque section se charge seule : un service en panne n'empêche pas les autres de s'afficher. L'administrateur choisit l'ordre et la visibilité des sections. Détails : [Tableau de bord](./tableau-de-bord.md).
+Page d'accueil par défaut. Un bandeau (salutation, mise en avant d'un titre), des compteurs, puis des sections indépendantes : prochaines sorties sur 7 jours, files d'attente, demandes en attente, santé des services, activité de lecture, transferts, watchlist, tendances, derniers ajouts. Chaque section se charge seule : un service en panne n'empêche pas les autres de s'afficher. Chaque compte dispose sa propre page d'accueil en widgets (position, taille, visibilité). Détails : [Tableau de bord](./tableau-de-bord.md).
 
 ### Films et séries
 
-Pour chaque instance Radarr ou Sonarr : bibliothèque filtrable et triable (grille, liste, tableau), fiche détaillée (fichiers, historique, distribution, épisodes par saison pour les séries), recherche interactive de releases, actions groupées (suivi, profil de qualité, étiquettes, suppression), pages annexes (file d'attente, historique, manquants, seuil de qualité, blocklist, collections, calendrier). Un administrateur ajoute un titre depuis n'importe quel écran (ajout rapide). L'administration complète de Radarr et Sonarr (profils, formats personnalisés, indexeurs, clients, listes, notifications, nommage, tâches, journaux, sauvegardes…) est intégrée : voir [Administration Radarr/Sonarr](./administration-arr.md).
+Pour chaque instance Radarr ou Sonarr : bibliothèque filtrable et triable (grille, liste, tableau), fiche détaillée (fichiers, historique, distribution, épisodes par saison pour les séries), recherche interactive de releases, actions groupées (suivi, profil de qualité, étiquettes, suppression), pages annexes (file d'attente, historique, manquants, seuil de qualité, blocklist, collections, calendrier). Un administrateur ajoute un titre depuis n'importe quel écran (ajout rapide). L'administration complète de Radarr et Sonarr (profils, formats personnalisés, indexeurs, clients, listes, notifications, nommage, tâches, journaux, sauvegardes…) est intégrée : voir [Administration Radarr/Sonarr](./administration-arr.md). Pour les administrateurs, la page **Nettoyage** propose les titres à retirer : pas regardés depuis des mois, ou vus par tous les comptes choisis, d'après Plex et Tracearr, triés par place libérée (voir [Suggestions de nettoyage](./nettoyage.md)). La page **Fichiers orphelins** liste les fichiers des dossiers racines qu'aucune application n'utilise (vidéos non suivies, vidéos absentes de Plex ou d'Emby, annexes isolées, dossiers vides), avec import et rafraîchissement du serveur média (voir [Fichiers orphelins](./fichiers-orphelins.md)).
 
 ### Téléchargements
 
@@ -78,7 +94,7 @@ Seerr : liste des demandes avec approbation, refus, relance et suppression ; ges
 
 ### Activité
 
-Tautulli, Tracearr et Emby : lectures en cours (qualité, transcodage, débit), historique, statistiques par utilisateur et par bibliothèque, graphiques.
+Tautulli, Tracearr, Emby et Plex : lectures en cours (qualité, transcodage, débit), historique, statistiques par utilisateur et par bibliothèque, graphiques.
 
 ### Découverte, calendrier et recherche
 
@@ -116,3 +132,5 @@ L'interface est disponible en **français** et en **anglais**. Hubarr a un thèm
 ## Origine
 
 Hubarr s'inspire de [Prismarr](https://github.com/Shoshuo/Prismarr), dont il reprend et adapte certains éléments. Il est distribué sous licence AGPL-3.0-or-later ; voir le fichier `NOTICE.md` du dépôt.
+
+Ce qui distingue Hubarr de Prismarr et de StreamForge, un autre projet du même genre : voir le [comparatif](./comparatif.md).

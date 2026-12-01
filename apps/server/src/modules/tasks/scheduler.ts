@@ -34,6 +34,9 @@ type TaskRunner = (app: FastifyInstance) => Promise<TaskOutcome>;
 
 const RUNNERS: Record<ScheduledTaskId, TaskRunner> = {
   sonarr_tba_refresh: refreshTbaBlockedSeries,
+  arr_auto_import: (app) => app.autoImport.runAll(),
+  cleanup_suggestions: (app) => app.cleanup.run(),
+  orphan_files: (app) => app.orphans.run(),
 };
 
 const configKey = (id: ScheduledTaskId) => `task_${id}` as const;

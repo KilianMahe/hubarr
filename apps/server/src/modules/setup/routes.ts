@@ -17,6 +17,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { users } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
+import { auditActor } from '../../plugins/audit';
 import { hashPassword } from '../../security/password';
 import { SETTING_KEYS, setSetting } from '../settings/settings';
 import { countUsers, normalizeEmail, toAuthUser } from '../users/users';
@@ -57,7 +58,7 @@ export const setupRoutes: FastifyPluginAsync<SetupRoutesOptions> = async (instan
 
   app.post(
     '/api/setup/locale',
-    { config: { access: 'public' }, schema: { body: setupLocaleRequestSchema } },
+    { config: { access: 'public', audit: false }, schema: { body: setupLocaleRequestSchema } },
     async (request, reply) => {
       assertSetupOpen();
       const session = app.sessions.ensure(request, reply);
@@ -70,7 +71,7 @@ export const setupRoutes: FastifyPluginAsync<SetupRoutesOptions> = async (instan
   app.post(
     '/api/setup/admin',
     {
-      config: { access: 'public' },
+      config: { access: 'public', audit: { action: 'setup.admin', fields: ['email'] } },
       schema: { body: setupAdminRequestSchema, response: { 200: setupAdminResponseSchema } },
     },
     async (request, reply) => {
@@ -116,11 +117,13 @@ export const setupRoutes: FastifyPluginAsync<SetupRoutesOptions> = async (instan
         throw error;
       }
       app.setup.remember();
+      const authUser = toAuthUser(created);
+      auditActor(request, authUser);
 
       // Connexion automatique ; la session régénérée ne garde pas la langue de l'assistant.
       const session = app.sessions.start(request, reply, { userId: created.id, persistent: false });
       return {
-        user: toAuthUser(created),
+        user: authUser,
         csrfToken: session.data.csrfToken,
         next: 'services' as const,
       };

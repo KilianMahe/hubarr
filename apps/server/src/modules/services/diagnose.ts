@@ -197,6 +197,13 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
         request: { path: '/System/Info', headers: { 'x-emby-token': apiKey, ...JSON_ACCEPT } },
       };
     }
+    case 'plex':
+      if (url === '' || apiKey === '') return null;
+      // La racine exige le jeton (`/identity`, elle, répond sans).
+      return {
+        baseUrl: url,
+        request: { path: '/', headers: { 'x-plex-token': apiKey, ...JSON_ACCEPT } },
+      };
     case 'nzbget':
       if (url === '') return null;
       return {
@@ -213,6 +220,9 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
       };
     case 'gluetun':
       // Pas de sonde dans l'original.
+      return null;
+    case 'truenas':
+      // WebSocket : sondé par `modules/truenas` (`DiagnoseDeps.truenas`).
       return null;
   }
 }
@@ -277,6 +287,8 @@ export interface DiagnoseDeps {
   health: ServiceHealthCache;
   dispatcher?: Dispatcher | undefined;
   resolve?: HostResolver | undefined;
+  /** Diagnostic de TrueNAS (WebSocket, `modules/truenas`), posé par l'application. */
+  truenas?: ((overrides: ServiceTestRequest | null) => Promise<Diagnosis>) | undefined;
 }
 
 /** Envoie la sonde (garde SSRF comprise) et renvoie la réponse brute. */
@@ -373,6 +385,11 @@ export async function diagnose(
 ): Promise<Diagnosis> {
   if (overrides === null && deps.health.isDown(service, instanceSlug)) {
     return { ok: false, category: 'network', http: null };
+  }
+  if (service === 'truenas') {
+    return deps.truenas === undefined
+      ? { ok: false, category: 'unconfigured', http: null }
+      : deps.truenas(overrides);
   }
   let instance: InstanceRow | null | undefined;
   if (instanceSlug !== undefined && (service === 'radarr' || service === 'sonarr')) {

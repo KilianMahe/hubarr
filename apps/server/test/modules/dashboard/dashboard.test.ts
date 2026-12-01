@@ -8,9 +8,11 @@ import type {
   DashboardAttention,
   DashboardHealth,
   DashboardHero,
+  DashboardMyRequests,
   DashboardPage,
   DashboardRecent,
   DashboardRequests,
+  DashboardStatus,
   DashboardTransmission,
   DashboardUpcoming,
   QuickLookDetail,
@@ -20,6 +22,7 @@ import { deleteInstance } from '../../../src/modules/instances/instances';
 import { applyServicePatch } from '../../../src/modules/services/config';
 import { saveDashboardLayout } from '../../../src/modules/settings/preferences';
 import { calendarEpisode, mediaEnv, movie, series, type MediaEnv } from '../media-env';
+import { EMAIL } from '../movies/radarr-env';
 
 let env: MediaEnv | undefined;
 afterEach(async () => {
@@ -30,7 +33,7 @@ afterEach(async () => {
 const fanart = (url: string) => [{ coverType: 'fanart', remoteUrl: url }];
 
 describe('page', () => {
-  it('mise en page, services utilisables et watchlist sans appel aux services', async () => {
+  it('disposition, services utilisables et watchlist sans appel aux services', async () => {
     env = await mediaEnv({ role: 'user' });
     saveDashboardLayout(env.database.db, { order: ['recent', 'upcoming'], hidden: ['health'] });
     await env.browser.post('/api/decouverte/watchlist/toggle', {
@@ -40,19 +43,27 @@ describe('page', () => {
       posterPath: '/s.jpg',
     });
     const page = (await env.browser.get('/api/tableau-de-bord')).json<DashboardPage>();
-    expect(page.layout.slice(0, 3)).toEqual([
-      { key: 'recent', visible: true },
-      { key: 'upcoming', visible: true },
+    // Disposition par défaut du compte : « À traiter », puis les sections
+    // visibles dans l'ordre choisi par l'admin (sans les indicateurs).
+    expect(page.home.custom).toBe(false);
+    expect(page.home.layout.widgets.slice(0, 4).map((w) => w.id)).toEqual([
+      'attention',
+      'recent',
+      'upcoming',
       // Section ajoutée en P5d.1, après les sorties dans l'ordre par défaut.
-      { key: 'queue', visible: true },
+      'queue',
     ]);
-    expect(page.layout.find((s) => s.key === 'health')?.visible).toBe(false);
+    expect(page.home.layout.widgets.some((w) => w.id === 'health')).toBe(false);
+    expect(page.home.default).toEqual(page.home.layout);
     expect(page.configured).toMatchObject({
       radarr: true,
       sonarr: true,
       tmdb: true,
       seerr: false,
       emby: false,
+      plex: false,
+      truenas: false,
+      gluetun: false,
     });
     expect(page.watchlist).toEqual([
       {
@@ -181,6 +192,7 @@ describe('cartes', () => {
     expect(body).toEqual({
       missing: [{ service: 'radarr', slug: env.radarr.slug, name: 'Films', count: 12 }],
       indexers: null,
+      stalled: [],
     });
   });
 
@@ -319,6 +331,115 @@ describe('cartes', () => {
         requestedAt: '2026-11-20T10:00:00Z',
       },
     ]);
+  });
+});
+
+describe('widgets du lot 9.2', () => {
+  it('statut des services : seulement ce que le compte peut lire, sans sonde', async () => {
+    env = await mediaEnv({
+      role: 'user',
+      permissions: ({ sonarr }) => ({ [`sonarr:${sonarr.slug}`]: 'read' }),
+    });
+    const body = (
+      await env.browser.get('/api/tableau-de-bord/widget/status')
+    ).json<DashboardStatus>();
+    expect(body.services.map((s) => [s.name, s.status, s.uptimeDay])).toEqual([
+      ['Séries', null, null],
+    ]);
+  });
+
+  it('statut des services : toutes les cibles pour un admin', async () => {
+    env = await mediaEnv();
+    const body = (
+      await env.browser.get('/api/tableau-de-bord/widget/status')
+    ).json<DashboardStatus>();
+    expect(body.services.map((s) => s.name)).toEqual(['Films', 'Films 4K', 'Séries']);
+  });
+
+  it('mes demandes : utilisateur Seerr relié par adresse, état de chaque demande', async () => {
+    env = await mediaEnv();
+    applyServicePatch(env.database.db, 'seerr', { url: 'http://seerr.test', apiKey: 's' });
+    env.up.seerr.on('GET /api/v1/user', {
+      body: {
+        pageInfo: { pages: 1 },
+        results: [
+          { id: 1, displayName: 'owner', email: 'owner@seerr.test', permissions: 2 },
+          { id: 7, displayName: 'Moi', email: EMAIL.toUpperCase(), permissions: 32 },
+        ],
+      },
+    });
+    env.up.seerr.on('GET /api/v1/request', (call) => {
+      expect(call.query.get('requestedBy')).toBe('7');
+      return {
+        body: {
+          results: [
+            {
+              id: 4,
+              status: 2,
+              media: { tmdbId: 603, mediaType: 'movie', status: 5 },
+              requestedBy: { id: 7 },
+              createdAt: '2026-11-20T10:00:00Z',
+            },
+            {
+              id: 5,
+              status: 1,
+              media: { tmdbId: 604, mediaType: 'movie', status: 2 },
+              requestedBy: { id: 7 },
+              createdAt: '2026-11-19T10:00:00Z',
+            },
+            // Demande d'un autre utilisateur (Seerr qui ignorerait `requestedBy`).
+            { id: 6, status: 1, media: { tmdbId: 605 }, requestedBy: { id: 1 } },
+          ],
+        },
+      };
+    });
+    env.up.tmdb.on('GET /3/movie/603', { body: { title: 'The Matrix', poster_path: '/m.jpg' } });
+    env.up.tmdb.on('GET /3/movie/604', { body: { title: 'Reloaded', poster_path: null } });
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/my-requests')
+    ).json<DashboardMyRequests>();
+    expect(data).toEqual({
+      available: true,
+      linked: true,
+      items: [
+        {
+          id: 4,
+          type: 'movie',
+          tmdbId: 603,
+          title: 'The Matrix',
+          poster: 'https://image.tmdb.org/t/p/w185/m.jpg',
+          state: 'available',
+          requestedAt: '2026-11-20T10:00:00Z',
+        },
+        {
+          id: 5,
+          type: 'movie',
+          tmdbId: 604,
+          title: 'Reloaded',
+          poster: null,
+          state: 'pending',
+          requestedAt: '2026-11-19T10:00:00Z',
+        },
+      ],
+    });
+  });
+
+  it('mes demandes : aucun utilisateur Seerr relié, aucune demande lue', async () => {
+    env = await mediaEnv();
+    applyServicePatch(env.database.db, 'seerr', { url: 'http://seerr.test', apiKey: 's' });
+    env.up.seerr.on('GET /api/v1/user', { body: { pageInfo: { pages: 1 }, results: [] } });
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/my-requests')
+    ).json<DashboardMyRequests>();
+    expect(data).toEqual({ available: true, linked: false, items: [] });
+  });
+
+  it('mes demandes : masqué sans Seerr', async () => {
+    env = await mediaEnv();
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/my-requests')
+    ).json<DashboardMyRequests>();
+    expect(data.available).toBe(false);
   });
 });
 

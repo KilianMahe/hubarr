@@ -27,6 +27,8 @@ export class ApiError extends Error {
     readonly retryAfter?: number,
     /** Message du serveur (texte d'un service tiers pour `UPSTREAM_ERROR`), non traduit. */
     readonly serverMessage?: string,
+    /** Service tiers en cause (`service` des erreurs API), identifiant `ServiceId`. */
+    readonly service?: string,
   ) {
     super(code);
   }
@@ -136,6 +138,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     parsed.success ? parsed.data.details : undefined,
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     parsed.success ? parsed.data.message : undefined,
+    parsed.success ? parsed.data.service : undefined,
   );
 }
 

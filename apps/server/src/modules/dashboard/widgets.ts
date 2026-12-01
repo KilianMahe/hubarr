@@ -8,6 +8,7 @@ import type {
   CalendarEpisode,
   DashboardHero,
   DashboardRecent,
+  MyRequestState,
   Movie,
   QuickLookDetail,
   Series,
@@ -20,10 +21,28 @@ import type { Owned } from '../media/library';
 
 export const UPCOMING_DAYS = 7;
 export const MAX_REQUESTS = 5;
+/** Mes demandes (lot 9.2). */
+export const MAX_MY_REQUESTS = 6;
 export const MAX_RECOMMENDATIONS = 16;
 export const MAX_RECENT = 16;
 export const MAX_WATCHLIST = 16;
 export const MAX_TRANSMISSION = 5;
+
+/**
+ * État d'une demande pour son auteur (`MediaRequestStatus` : 1 en attente,
+ * 2 approuvée, 3 refusée, 4 en échec, 5 terminée ; `MediaStatus` du média :
+ * 3 en cours, 4 partiel, 5 disponible).
+ */
+export function myRequestState(row: Record<string, unknown>): MyRequestState {
+  const media = obj(row.media).status;
+  if (row.status === 1) return 'pending';
+  if (row.status === 3) return 'declined';
+  if (row.status === 4) return 'failed';
+  if (media === 5) return 'available';
+  if (media === 4) return 'partial';
+  if (media === 3) return 'processing';
+  return 'approved';
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

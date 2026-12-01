@@ -178,6 +178,25 @@ describe('POST /api/profil', () => {
   });
 });
 
+describe('compte Plex', () => {
+  it('signalé par le profil ; le mot de passe ne s’y change pas', async () => {
+    database.db.update(users).set({ plexId: '42' }).where(eq(users.email, EMAIL)).run();
+    expect((await browser.get('/api/profil')).json<ProfileResponse>().plexAccount).toBe(true);
+    const response = await browser.post('/api/profil', {
+      currentPassword: PASSWORD,
+      newPassword: 'new-password-1',
+      confirmPassword: 'new-password-1',
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      code: 'VALIDATION',
+      details: [{ path: 'newPassword', message: 'profile.password.plex' }],
+    });
+    // Le nom affiché seul reste modifiable.
+    expect((await browser.post('/api/profil', { displayName: 'Bob' })).statusCode).toBe(200);
+  });
+});
+
 describe('POST /api/profil/preferences', () => {
   const PREFS = {
     moviesView: 'table',

@@ -49,6 +49,7 @@ import { useActionBar } from '../../app/service-chrome';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import OpenInPlexLink from '../../components/OpenInPlexLink.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
@@ -731,6 +732,12 @@ useActionBar(() =>
           <v-chip v-if="series.certification" size="x-small" label variant="outlined">{{
             series.certification
           }}</v-chip>
+          <OpenInPlexLink
+            type="show"
+            :tvdb-id="series.tvdbId"
+            :tmdb-id="series.tmdbId"
+            :imdb-id="series.imdbId"
+          />
         </div>
         <div v-if="series && series.genres.length > 0" class="d-flex flex-wrap ga-1">
           <v-chip v-for="genre in series.genres" :key="genre" size="x-small" variant="tonal">{{

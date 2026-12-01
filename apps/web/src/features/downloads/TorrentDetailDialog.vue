@@ -135,8 +135,8 @@ const setPriority = (fileId: number, priority: number) =>
     :title="detail.data.value?.properties.name || torrent?.name || tk('modal_detail.loading')"
     :max-width="900"
   >
-    <div data-test="torrent-detail">
-      <v-tabs v-model="tab" density="compact" color="service-text" class="mb-3">
+    <template #tabs>
+      <v-tabs v-model="tab" density="compact" color="service-text">
         <v-tab value="general" data-test="torrent-tab-general">{{
           tk('modal_detail.tab_general')
         }}</v-tab>
@@ -150,6 +150,8 @@ const setPriority = (fileId: number, priority: number) =>
           tk('modal_detail.tab_peers')
         }}</v-tab>
       </v-tabs>
+    </template>
+    <div data-test="torrent-detail">
       <v-progress-linear v-if="detail.isPending.value" indeterminate color="service" />
       <v-alert v-else-if="detail.isError.value" type="error" variant="tonal" density="compact">{{
         tk('modal_detail.error_load')

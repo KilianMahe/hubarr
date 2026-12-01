@@ -83,7 +83,10 @@ function openSession(item: ActivitySession): void {
       @open="openSession"
     />
     <template v-else>
-      <p v-if="(query.data.value?.history.length ?? 0) === 0" class="text-body-medium text-muted">
+      <p
+        v-if="(query.data.value?.history.length ?? 0) === 0"
+        class="dash-card__empty text-body-medium text-muted"
+      >
         {{ t('dashboard.plex.recent.empty') }}
       </p>
       <v-list density="compact" class="bg-transparent pa-0">

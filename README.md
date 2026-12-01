@@ -26,7 +26,7 @@
 
 A media stack quickly grows to a dozen services, each with its own interface, password and logic, and most are awkward on a phone. Hubarr replaces none of them: it **drives them through their APIs** and brings them together behind **one interface and one login**.
 
-- **Everything in one place**: 15 services, the same navigation everywhere, a global search (`Ctrl+K`) across your libraries and TMDB.
+- **Everything in one place**: 17 services, the same navigation everywhere, a global search (`Ctrl+K`) across your libraries and TMDB.
 - **Built for mobile**: bottom bar, long press to select, pull to refresh, installable as an app (PWA).
 - **The big picture**: customizable dashboard, calendar of all your instances (with an iCal feed), continuous service health.
 - **Full administration**: quality profiles, custom formats, indexers, clients, notifications, tasks and logs of Radarr, Sonarr and Prowlarr, without switching tabs.
@@ -42,8 +42,24 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 | Indexers and subtitles | **Prowlarr**, **Bazarr** |
 | Downloads | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Requests | **Seerr** (Jellyseerr, Overseerr) |
-| Activity | **Tautulli** (Plex), **Tracearr**, **Emby** |
+| Activity | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex** |
 | Discover | **TMDB** (trends, details, collections, watchlist) |
+| Infrastructure | **TrueNAS** (CPU, memory, network, ZFS pools) |
+
+## Features
+
+- **Libraries**: several Radarr and Sonarr instances, grid, list or table with filters and bulk actions, detail pages with files, history and interactive release search, quick add from any screen; full Radarr, Sonarr and Prowlarr administration, Bazarr subtitles. → [Radarr/Sonarr administration](docs/arr-administration.md)
+- **Discover and search**: TMDB trends, collections and people with each title's state in your libraries, shared watchlist, calendar of every instance with an iCal feed, global search (`Ctrl+K`). → [Discover](docs/discover.md), [Calendar](docs/calendar.md)
+- **Requests**: approve or decline Seerr requests and manage its users; a **Request** access level lets an account request movies and shows from discover. → [Seerr](docs/seerr.md)
+- **Downloads**: one list for every torrent and Usenet client, detail sheets, bulk actions, speed limits, VPN status; stalled downloads detected, and downloads Radarr or Sonarr could not import imported automatically. → [Stalled downloads](docs/stalled-downloads.md), [Automatic import](docs/auto-import.md)
+- **Activity and statistics**: live streams from Plex, Emby, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next. → [Plex](docs/plex.md), [Automatic languages](docs/plex-languages.md)
+- **Library maintenance**: cleanup suggestions (titles nobody watches, or that everyone has watched, sorted by the space they would free) and orphan files on disk. → [Cleanup](docs/cleanup.md), [Orphan files](docs/orphan-files.md)
+- **Monitoring and notifications**: status, latency and uptime of every service, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](docs/monitoring.md), [Notifications](docs/notifications.md)
+- **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a grid, under a **To do** list of what needs attention. → [Dashboard](docs/dashboard.md)
+- **Users and access**: administrators and users, read, request or write access per service and per instance, sign in with Plex and import of Plex users, activity log. → [Users and access](docs/users.md)
+- **Mobile and PWA**: mobile-first interface installable as an app, bottom bar, long press to select, pull to refresh; dark and light themes, English and French. → [Mobile app](docs/mobile-app.md)
+
+How does it compare with similar projects? See the [comparison with Prismarr and StreamForge](docs/comparison.md).
 
 ## Preview
 
@@ -105,6 +121,7 @@ Open `http://<your-server>:7070`: the wizard creates the administrator account, 
 The documentation is embedded in the image and served by Hubarr at **`/docs`** (**Help** link in the app). Sources live in [`docs/`](docs/) (French under [`docs/fr/`](docs/fr/)):
 
 - [Functional overview](docs/overview.md): roles, concepts, modules, business rules;
+- [Comparison](docs/comparison.md) with Prismarr and StreamForge, to see which one fits your stack;
 - [Installation](docs/installation.md), [First start](docs/first-start.md), [Settings](docs/settings.md);
 - [Reverse proxy and remote access](docs/reverse-proxy.md), [Mobile app](docs/mobile-app.md), [Troubleshooting](docs/troubleshooting.md);
 - one page per service (where to find the URL and key, common pitfalls);

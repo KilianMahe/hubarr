@@ -1,6 +1,6 @@
 # Connecter Seerr
 
-Hubarr administre [Seerr](https://github.com/Fallenbagel/jellyseerr) (anciennement Jellyseerr / Overseerr) : demandes des utilisateurs, comptes et permissions, réglages, serveurs Radarr et Sonarr, tâches, cache et journaux. Ces écrans sont réservés aux administrateurs.
+Hubarr administre [Seerr](https://github.com/Fallenbagel/jellyseerr) (anciennement Jellyseerr / Overseerr) : demandes des utilisateurs, comptes et permissions, réglages, serveurs Radarr et Sonarr, tâches, cache et journaux. Ces écrans sont réservés aux administrateurs. Les utilisateurs au niveau **Demande** peuvent [demander des titres depuis la découverte](./decouverte.md#demander-avec-seerr), au nom de leur propre utilisateur Seerr ; leur page des demandes ne liste que leurs propres demandes (celles de leur utilisateur Seerr), et son bouton **Nouvelle demande** ouvre la découverte.
 
 ## Configurer le service
 

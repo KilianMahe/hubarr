@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardAdminModule } from '../../plugins/access';
+import { auditDetails, auditTarget } from '../../plugins/audit';
 import { diagnose } from '../services/diagnose';
 import {
   InstanceError,
@@ -83,12 +84,16 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/instances/:type/add',
-    { schema: { params: typeParams, body: instanceCreateRequestSchema, ...listResponse } },
+    {
+      config: { audit: { action: 'service.create' } },
+      schema: { params: typeParams, body: instanceCreateRequestSchema, ...listResponse },
+    },
     async (request) => {
       const { type } = request.params;
-      await guard(() =>
+      const row = await guard(() =>
         createInstance(app.db, type, request.body, { resolve: app.upstream.resolve }),
       );
+      auditTarget(request, { id: row.id, label: row.name });
       afterMutation();
       return list(type);
     },
@@ -96,9 +101,14 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/instances/:id/edit',
-    { schema: { params: idParams, body: instanceUpdateRequestSchema, ...listResponse } },
+    {
+      config: { audit: { action: 'service.update', fields: ['name'] } },
+      schema: { params: idParams, body: instanceUpdateRequestSchema, ...listResponse },
+    },
     async (request) => {
       const row = find(request.params.id);
+      auditTarget(request, { label: row.name });
+      auditDetails(request, { type: row.type });
       await guard(() =>
         updateInstance(app.db, row, request.body, { resolve: app.upstream.resolve }),
       );
@@ -109,9 +119,14 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/instances/:id/delete',
-    { schema: { params: idParams, ...listResponse } },
+    {
+      config: { audit: { action: 'service.delete' } },
+      schema: { params: idParams, ...listResponse },
+    },
     async (request) => {
       const row = find(request.params.id);
+      auditTarget(request, { label: row.name });
+      auditDetails(request, { type: row.type });
       app.db.transaction((tx) => {
         deleteInstance(tx, row);
       });
@@ -122,9 +137,14 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/instances/:id/set-default',
-    { schema: { params: idParams, ...listResponse } },
+    {
+      config: { audit: { action: 'service.update' } },
+      schema: { params: idParams, ...listResponse },
+    },
     async (request) => {
       const row = find(request.params.id);
+      auditTarget(request, { label: row.name });
+      auditDetails(request, { type: row.type });
       app.db.transaction((tx) => {
         setDefaultInstance(tx, row);
       });
@@ -135,9 +155,14 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/instances/:id/toggle-enabled',
-    { schema: { params: idParams, ...listResponse } },
+    {
+      config: { audit: { action: 'service.update' } },
+      schema: { params: idParams, ...listResponse },
+    },
     async (request) => {
       const row = find(request.params.id);
+      auditTarget(request, { label: row.name });
+      auditDetails(request, { type: row.type });
       setInstanceEnabled(app.db, row, !row.enabled);
       afterMutation();
       return list(row.type as InstanceType);
@@ -147,9 +172,14 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
   // Affichage dans le menu latéral, par instance (remplace le réglage du service).
   app.post(
     '/api/admin/instances/:id/menu',
-    { schema: { params: idParams, body: instanceMenuRequestSchema, ...listResponse } },
+    {
+      config: { audit: { action: 'service.update' } },
+      schema: { params: idParams, body: instanceMenuRequestSchema, ...listResponse },
+    },
     async (request) => {
       const row = find(request.params.id);
+      auditTarget(request, { label: row.name });
+      auditDetails(request, { type: row.type });
       setInstanceInMenu(app.db, row, request.body.visible);
       afterMutation();
       return list(row.type as InstanceType);
@@ -158,9 +188,14 @@ export const instanceRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     '/api/admin/instances/:id/test',
-    { schema: { params: idParams, response: { 200: instanceTestResponseSchema } } },
+    {
+      config: { audit: false },
+      schema: { params: idParams, response: { 200: instanceTestResponseSchema } },
+    },
     async (request, reply) => {
       const row = find(request.params.id);
+      auditTarget(request, { label: row.name });
+      auditDetails(request, { type: row.type });
       const type = row.type as InstanceType;
       // Sonde de **cette** instance, avec ses valeurs enregistrées.
       const result = await diagnose(

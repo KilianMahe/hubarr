@@ -6,6 +6,7 @@
 // (suppression) et la page Téléchargements agrégée.
 
 import { expect, test } from '@playwright/test';
+import { settledBox } from './nav';
 import { MOCKS_URL } from './env';
 
 test.beforeEach(async ({ request }) => {
@@ -30,7 +31,7 @@ test('qBittorrent : liste, VPN synchronisé, pause, fiche et ajout d’un magnet
   await first.getByText('Orbite.Basse.2019').click();
   const detail = page.getByTestId('torrent-detail');
   await expect(detail).toBeVisible();
-  await detail.getByRole('tab', { name: 'Fichiers' }).click();
+  await page.getByTestId('torrent-tab-files').click();
   await expect(detail.getByTestId('torrent-file')).toHaveCount(2);
   await page.keyboard.press('Escape');
 
@@ -42,6 +43,26 @@ test('qBittorrent : liste, VPN synchronisé, pause, fiche et ajout d’un magnet
     .fill('magnet:?xt=urn:btih:abc&dn=Nouveau.Film.E2E');
   await page.getByTestId('torrent-add-submit').click();
   await expect(rows.filter({ hasText: 'Nouveau.Film.E2E' })).toHaveCount(1);
+});
+
+test('fiche d’un torrent : changer d’onglet ne redimensionne pas la fenêtre', async ({ page }) => {
+  await page.goto('/qbittorrent');
+  await page
+    .getByTestId('torrent-row')
+    .filter({ hasText: 'Orbite.Basse' })
+    .getByText('Orbite.Basse.2019')
+    .click();
+  const detail = page.getByTestId('torrent-detail');
+  const dialog = page.getByTestId('responsive-dialog').filter({ has: detail });
+  await expect(dialog).toBeVisible();
+  const before = await settledBox(dialog);
+  for (const tab of ['files', 'trackers', 'peers', 'general']) {
+    await page.getByTestId(`torrent-tab-${tab}`).click();
+    await expect(page.getByTestId(`torrent-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
+    const box = await dialog.boundingBox();
+    expect(box?.height).toBeCloseTo(before?.height ?? 0, 0);
+    expect(box?.width).toBeCloseTo(before?.width ?? 0, 0);
+  }
 });
 
 test('qBittorrent : le badge de catégorie ouvre la fiche Radarr', async ({ page }) => {

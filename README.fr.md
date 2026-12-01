@@ -28,7 +28,7 @@
 
 Une stack média compte vite une dizaine de services, chacun avec son interface, son mot de passe et sa logique, et la plupart se prêtent mal à un téléphone. Hubarr ne remplace aucun d'eux : il les **pilote par leurs API** et les réunit derrière **une seule interface et une seule connexion**.
 
-- **Tout au même endroit** : 15 services, la même navigation partout, une recherche globale (`Ctrl+K`) sur vos bibliothèques et TMDB.
+- **Tout au même endroit** : 17 services, la même navigation partout, une recherche globale (`Ctrl+K`) sur vos bibliothèques et TMDB.
 - **Pensé pour le mobile** : barre du bas, appui long pour sélectionner, tirer pour actualiser, installable comme une application (PWA).
 - **Vue d'ensemble** : tableau de bord personnalisable, calendrier de toutes vos instances (avec flux iCal), santé des services en continu.
 - **Administration complète** : profils de qualité, formats personnalisés, indexeurs, clients, notifications, tâches et journaux de Radarr, Sonarr et Prowlarr, sans changer d'onglet.
@@ -44,8 +44,24 @@ Une stack média compte vite une dizaine de services, chacun avec son interface,
 | Indexeurs et sous-titres | **Prowlarr**, **Bazarr** |
 | Téléchargement | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Demandes | **Seerr** (Jellyseerr, Overseerr) |
-| Activité | **Tautulli** (Plex), **Tracearr**, **Emby** |
+| Activité | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex** |
 | Découverte | **TMDB** (tendances, fiches, collections, watchlist) |
+| Infrastructure | **TrueNAS** (processeur, mémoire, réseau, pools ZFS) |
+
+## Fonctionnalités
+
+- **Bibliothèques** : plusieurs instances Radarr et Sonarr, grille, liste ou tableau avec filtres et actions groupées, fiches avec fichiers, historique et recherche interactive de releases, ajout rapide depuis n'importe quel écran ; administration complète de Radarr, Sonarr et Prowlarr, sous-titres Bazarr. → [Administration Radarr/Sonarr](docs/fr/administration-arr.md)
+- **Découverte et recherche** : tendances TMDB, collections et personnes avec l'état de chaque titre dans vos bibliothèques, watchlist partagée, calendrier de toutes les instances avec flux iCal, recherche globale (`Ctrl+K`). → [Découverte](docs/fr/decouverte.md), [Calendrier](docs/fr/calendrier.md)
+- **Demandes** : approuver ou refuser les demandes Seerr et gérer ses utilisateurs ; un niveau d'accès **Demande** permet à un compte de demander films et séries depuis la découverte. → [Seerr](docs/fr/seerr.md)
+- **Téléchargements** : une seule liste pour tous les clients torrent et Usenet, fiches détaillées, actions groupées, limites de vitesse, état du VPN ; téléchargements bloqués détectés, et ceux que Radarr ou Sonarr n'ont pas su importer importés automatiquement. → [Téléchargements bloqués](docs/fr/telechargements-bloques.md), [Import automatique](docs/fr/import-automatique.md)
+- **Activité et statistiques** : lectures en cours de Plex, Emby, Tautulli et Tracearr, synthèses de visionnage (spectateurs, titres et clients les plus actifs), reprise de lecture et épisodes suivants ; les choix d'audio et de sous-titres suivent chaque utilisateur Plex d'un épisode à l'autre. → [Plex](docs/fr/plex.md), [Langues automatiques](docs/fr/langues-automatiques.md)
+- **Entretien des bibliothèques** : suggestions de nettoyage (titres que personne ne regarde, ou que tout le monde a vus, triés par la place libérée) et fichiers orphelins sur le disque. → [Nettoyage](docs/fr/nettoyage.md), [Fichiers orphelins](docs/fr/fichiers-orphelins.md)
+- **Monitoring et notifications** : état, latence et disponibilité de chaque service, widgets TrueNAS, alertes par ntfy, Discord, Pushover, webhook signé ou notifications du navigateur. → [Monitoring](docs/fr/monitoring.md), [Notifications](docs/fr/notifications.md)
+- **Accueil** : chaque compte dispose ses propres widgets (sorties, files d'attente, demandes, activité, débit, raccourcis…) sur une grille, sous une liste **À traiter** de ce qui demande votre attention. → [Tableau de bord](docs/fr/tableau-de-bord.md)
+- **Utilisateurs et accès** : administrateurs et utilisateurs, accès en lecture, demande ou écriture par service et par instance, connexion avec Plex et import des utilisateurs Plex, journal d'activité. → [Utilisateurs et accès](docs/fr/utilisateurs.md)
+- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, barre du bas, appui long pour sélectionner, tirer pour actualiser ; thèmes sombre et clair, français et anglais. → [Application mobile](docs/fr/application-mobile.md)
+
+Et par rapport aux projets proches ? Voir le [comparatif avec Prismarr et StreamForge](docs/fr/comparatif.md).
 
 ## Aperçu
 
@@ -107,6 +123,7 @@ Ouvrez `http://<votre-serveur>:7070` : l'assistant crée le compte administrateu
 La documentation est embarquée dans l'image et servie par Hubarr sur **`/docs`** (lien **Aide** dans l'application). Les sources françaises sont dans [`docs/fr/`](docs/fr/) :
 
 - [Présentation fonctionnelle](docs/fr/presentation.md) : rôles, notions, modules, règles de gestion ;
+- [Comparatif](docs/fr/comparatif.md) avec Prismarr et StreamForge, pour voir lequel convient à votre stack ;
 - [Installation](docs/fr/installation.md), [Premier démarrage](docs/fr/premier-demarrage.md), [Paramètres](docs/fr/parametres.md) ;
 - [Reverse proxy et accès distant](docs/fr/reverse-proxy.md), [Application mobile](docs/fr/application-mobile.md), [Dépannage](docs/fr/depannage.md) ;
 - une fiche par service (où trouver l'URL et la clé, pièges courants) ;

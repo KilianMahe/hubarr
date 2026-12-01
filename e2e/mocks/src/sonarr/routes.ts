@@ -9,7 +9,9 @@
 // un grab placent les épisodes manquants dans la file et l'historique ; les
 // commandes se terminent aussitôt ; un élément de la file est bloqué à l'import.
 
+import { parseEpisode } from '../arr-admin/parse';
 import { createArrAdminMock } from '../arr-admin/routes';
+import { requestedPath, sonarrFilesystem } from '../media-files';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
   LOOKUP_CANDIDATES,
@@ -59,6 +61,11 @@ interface State {
 function initialState(): State {
   const { series, episodes, files } = seedLibrary();
   const blocked = episodes.find((episode) => episode.seriesId === 1 && !episode.hasFile);
+  // Nom de la release cohérent avec l'épisode bloqué (analyseur, import automatique).
+  const code =
+    blocked === undefined
+      ? ''
+      : `S${String(blocked.seasonNumber).padStart(2, '0')}E${String(blocked.episodeNumber).padStart(2, '0')}`;
   return {
     series,
     episodes,
@@ -71,7 +78,7 @@ function initialState(): State {
               id: 1,
               seriesId: 1,
               episodeId: blocked.id,
-              title: 'Les.Veilleurs.S02E05.1080p.WEB-DL',
+              title: `Les.Veilleurs.${code}.1080p.WEB-DL`,
               size: 2_000_000_000,
               sizeleft: 0,
               status: 'completed',
@@ -82,9 +89,9 @@ function initialState(): State {
               indexer: 'IndexeurTest',
               downloadClient: 'qBittorrent',
               downloadId: 'HASHVEILLEURS',
-              outputPath: '/downloads/Les.Veilleurs.S02E05',
+              outputPath: `/downloads/Les.Veilleurs.${code}`,
               statusMessages: [
-                { title: 'Les.Veilleurs.S02E05.mkv', messages: ['Unable to parse episode'] },
+                { title: `Les.Veilleurs.${code}.mkv`, messages: ['Unable to parse episode'] },
               ],
             },
           ],
@@ -136,6 +143,7 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
   const admin = createArrAdminMock('sonarr', {
     tags: () => state.tags,
     hasImportLists: false,
+    parse: (title) => parseEpisode(title, state.series, state.episodes),
   });
   admin.register(app);
 
@@ -290,12 +298,13 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
     return tag;
   });
   app.get('/api/v3/filesystem', async (request) => {
-    const path = (request.query as { path?: string }).path ?? '/';
-    return {
-      parent: path === '/' ? null : '/',
-      directories: path === '/' ? [{ name: 'tv', path: '/tv/' }] : [],
-      files: [],
-    };
+    const query = request.query as { path?: string; includeFiles?: string };
+    return sonarrFilesystem(
+      requestedPath(query.path),
+      state.series,
+      state.files,
+      query.includeFiles === 'true',
+    );
   });
 
   // ── Séries ────────────────────────────────────────────────────────────────
@@ -508,10 +517,11 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
 
   // ── Historique, liste de blocage ──────────────────────────────────────────
   app.get('/api/v3/history', async (request) => {
-    const query = request.query as { seriesIds?: string };
+    const query = request.query as { seriesIds?: string; downloadId?: string };
     const seriesId = query.seriesIds === undefined ? null : Number(query.seriesIds);
     const records = state.history
       .filter((item) => seriesId === null || item.seriesId === seriesId)
+      .filter((item) => query.downloadId === undefined || item.downloadId === query.downloadId)
       .map((item) => {
         const series = findSeries(item.seriesId);
         return {
@@ -652,4 +662,15 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
       },
     ];
   });
+  // Revalidation avec la série et les épisodes choisis : un épisode qui a déjà son fichier refuse l'import.
+  app.post('/api/v3/manualimport', async (request) =>
+    (request.body as { path?: string; episodeIds?: number[] }[]).map((item) => ({
+      ...item,
+      rejections: (item.episodeIds ?? []).some(
+        (episodeId) => state.episodes.find((episode) => episode.id === episodeId)?.hasFile,
+      )
+        ? [{ reason: 'Not an upgrade for existing episode file(s)', type: 'permanent' }]
+        : [],
+    })),
+  );
 };

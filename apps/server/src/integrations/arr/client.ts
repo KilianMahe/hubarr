@@ -64,6 +64,20 @@ export interface QueueRemovalOptions {
   skipRedownload?: boolean;
 }
 
+/** Élément d'un dossier lu par `folderContents`. */
+export interface FolderEntry {
+  name: string;
+  /** Chemin complet sur le serveur de l'instance (sans `/` final pour un dossier). */
+  path: string;
+  size: number;
+  modifiedAt: string | null;
+}
+
+export interface FolderContents {
+  directories: FolderEntry[];
+  files: FolderEntry[];
+}
+
 export type MultiGetResult<P, R extends Record<string, MultiGetSpec<P>>> = {
   [N in keyof R]: ResponseOf<Operation<P, R[N]['path'], 'get'>> | null;
 };
@@ -159,6 +173,50 @@ export class ArrClient<P> {
 
   async rootFolders(): Promise<Schemas['RootFolderResource'][]> {
     return (await this.common.get('/api/v3/rootfolder')) ?? [];
+  }
+
+  /**
+   * Contenu d'un dossier du serveur de l'instance, fichiers compris (fichiers
+   * orphelins, lot 16). La spec ne décrit pas la réponse : forme commune à
+   * Radarr et Sonarr, lue de façon tolérante. Radarr/Sonarr écartent déjà les
+   * dossiers système (`@eaDir`, `$RECYCLE.BIN`, `lost+found`…).
+   */
+  async folderContents(path: string, timeoutMs?: number): Promise<FolderContents> {
+    const data = await this.http.get(
+      '/api/v3/filesystem',
+      { path, includeFiles: true, allowFoldersWithoutTrailingSlashes: true },
+      timeoutMs === undefined ? {} : { timeoutMs },
+    );
+    if (typeof data !== 'object' || data === null) {
+      throw new UpstreamError('invalid_response', {
+        service: this.http.service,
+        instance: this.http.instance,
+        path: '/api/v3/filesystem',
+        message: 'empty body',
+      });
+    }
+    const body = data as { directories?: unknown; files?: unknown };
+    const entries = (value: unknown): FolderEntry[] =>
+      Array.isArray(value)
+        ? value.flatMap((raw: unknown) => {
+            if (typeof raw !== 'object' || raw === null) return [];
+            const row = raw as Record<string, unknown>;
+            if (typeof row.path !== 'string' || typeof row.name !== 'string') return [];
+            const modified = typeof row.lastModified === 'string' ? row.lastModified : null;
+            return [
+              {
+                name: row.name,
+                path: row.path.length > 1 ? row.path.replace(/[\\/]+$/, '') : row.path,
+                size: typeof row.size === 'number' && row.size > 0 ? row.size : 0,
+                modifiedAt:
+                  modified !== null && !Number.isNaN(Date.parse(modified))
+                    ? new Date(modified).toISOString()
+                    : null,
+              },
+            ];
+          })
+        : [];
+    return { directories: entries(body.directories), files: entries(body.files) };
   }
 
   async languages(): Promise<Schemas['LanguageResource'][]> {

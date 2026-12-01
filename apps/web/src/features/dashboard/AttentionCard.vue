@@ -6,24 +6,51 @@
 // Sources : imports bloqués et erreurs des files d'attente, demandes Seerr en
 // attente, services injoignables (données déjà lues par l'accueil), puis
 // manquants surveillés par instance et indexeurs en erreur (`widget/attention`,
-// plan des écarts B1, relu toutes les 5 min). Sur
-// mobile, la ligne entière mène à l'action (chevron).
-import { useQuery } from '@tanstack/vue-query';
-import { computed } from 'vue';
+// plan des écarts B1) et téléchargements bloqués au-delà du seuil (lot 4 :
+// menu Relancer, Supprimer + liste noire + rechercher, Ignorer, selon les
+// droits ; relu toutes les 2 min). Un élément de file déjà signalé comme
+// bloqué n'est pas répété en ligne « import ». Sur mobile, la ligne entière
+// mène à l'action (chevron).
+import {
+  SERVICE_SETTINGS,
+  stalledActionResponseSchema,
+  type StalledAction,
+  type StalledDownload,
+} from '@hubarr/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import { api } from '../../app/api/client';
+import { notifyError } from '../../app/api/error-toast';
+import { relativeTime } from '../../app/format';
 import { healthRows, useServicesHealth } from '../../app/health';
+import { useNotifyStore } from '../../app/stores/notify';
+import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import { SETTINGS_SERVICES_LOCATION } from '../../app/service-admin';
 import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
-import { msChevronRight, msError, msInbox, msSearch, msWarning } from '../../components/symbols';
+import {
+  msChevronRight,
+  msDelete,
+  msError,
+  msHourglassTop,
+  msInbox,
+  msMoreVert,
+  msRefresh,
+  msSearch,
+  msVisibilityOff,
+  msWarning,
+} from '../../components/symbols';
 import { dashboardApi } from './dashboard-api';
 import { useDashboardQueue } from './use-dashboard-queue';
 
 const MAX_IMPORTS = 3;
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const notify = useNotifyStore();
+const queryClient = useQueryClient();
 const { smAndDown } = useDisplay();
 const session = useSessionStore();
 const queue = useDashboardQueue();
@@ -41,7 +68,8 @@ const requests = useQuery({
 const extra = useQuery({
   queryKey: ['dashboard', 'attention'],
   queryFn: ({ signal }) => dashboardApi.attention(signal),
-  refetchInterval: 5 * 60_000,
+  // Téléchargements bloqués : le sondeur du serveur passe toutes les 2 min.
+  refetchInterval: 2 * 60_000,
   retry: false,
 });
 
@@ -53,10 +81,50 @@ interface Row {
   detail: string | null;
   action: string | null;
   to: RouteLocationRaw | null;
+  /** Téléchargement bloqué : menu d'actions à la place du bouton. */
+  stalled?: StalledDownload;
 }
+
+const stalled = computed(() => extra.data.value?.stalled ?? []);
+// Éléments de file déjà présents comme téléchargements bloqués.
+const stalledIds = computed(
+  () => new Set(stalled.value.flatMap((row) => (row.downloadId ? [row.downloadId] : []))),
+);
+const problems = computed(() =>
+  queue.problems.value.filter(
+    (row) => !stalledIds.value.has(row.item.downloadId?.toLowerCase() ?? ''),
+  ),
+);
+
+function stalledDetail(row: StalledDownload): string {
+  const source = row.client ? SERVICE_SETTINGS[row.client].label : (row.arr?.instance ?? null);
+  return [
+    row.progress === null ? null : `${String(Math.floor(row.progress))} %`,
+    source,
+    t('dashboard.attention.stalled_since', {
+      since: relativeTime(Date.parse(row.since), Date.now(), locale.value),
+    }),
+    row.message,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 const rows = computed<Row[]>(() => {
   const list: Row[] = [];
-  for (const row of queue.problems.value.slice(0, MAX_IMPORTS)) {
+  for (const row of stalled.value) {
+    list.push({
+      key: `stalled-${row.key}`,
+      tone: 'warning',
+      icon: msHourglassTop,
+      title: t('dashboard.attention.stalled', { name: row.name }),
+      detail: stalledDetail(row),
+      action: null,
+      to: null,
+      stalled: row,
+    });
+  }
+  for (const row of problems.value.slice(0, MAX_IMPORTS)) {
     list.push({
       key: `queue-${row.key}`,
       tone: row.state === 'error' ? 'error' : 'warning',
@@ -126,11 +194,38 @@ const rows = computed<Row[]>(() => {
   return list;
 });
 const total = computed(
-  () =>
-    rows.value.length -
-    Math.min(queue.problems.value.length, MAX_IMPORTS) +
-    queue.problems.value.length,
+  () => rows.value.length - Math.min(problems.value.length, MAX_IMPORTS) + problems.value.length,
 );
+
+// Actions sur un téléchargement bloqué.
+const act = useMutation({
+  mutationFn: ({ action, row }: { action: StalledAction; row: StalledDownload }) =>
+    api.post(
+      `/api/tableau-de-bord/stalled/${action}`,
+      { key: row.key },
+      stalledActionResponseSchema,
+    ),
+  onSuccess: (_data, { action }) => {
+    notify.success(`dashboard.attention.stalled_done.${action}`);
+    void queryClient.invalidateQueries({ queryKey: ['dashboard', 'attention'] });
+  },
+  onError: (error, variables) => {
+    notifyError(notify, error, t, 'error.generic.message', () => {
+      act.mutate(variables);
+    });
+  },
+});
+// La cible reste connue après la fermeture : la fenêtre se ferme avant d'émettre `confirm`.
+const removing = ref<StalledDownload | null>(null);
+const confirmOpen = ref(false);
+function askRemove(row: StalledDownload): void {
+  removing.value = row;
+  confirmOpen.value = true;
+}
+function confirmRemove(): void {
+  const row = removing.value;
+  if (row !== null) act.mutate({ action: 'remove', row });
+}
 </script>
 
 <template>
@@ -158,7 +253,50 @@ const total = computed(
           <span class="attention__row-title">{{ row.title }}</span>
           <span v-if="row.detail" class="attention__detail text-muted">{{ row.detail }}</span>
         </span>
-        <template v-if="row.to && row.action">
+        <v-menu v-if="row.stalled" location="bottom end">
+          <template #activator="{ props: menu }">
+            <v-btn
+              v-bind="menu"
+              :icon="msMoreVert"
+              variant="text"
+              size="small"
+              :loading="act.isPending.value && act.variables.value?.row.key === row.stalled.key"
+              :disabled="
+                !row.stalled.actions.retry &&
+                !row.stalled.actions.remove &&
+                !row.stalled.actions.ignore
+              "
+              :aria-label="t('dashboard.attention.stalled_menu', { name: row.stalled.name })"
+              class="attention__go"
+              data-test="stalled-menu"
+            />
+          </template>
+          <v-list density="compact">
+            <v-list-item
+              v-if="row.stalled.actions.retry"
+              :prepend-icon="msRefresh"
+              :title="t('dashboard.attention.stalled_retry')"
+              data-test="stalled-retry"
+              @click="act.mutate({ action: 'retry', row: row.stalled })"
+            />
+            <v-list-item
+              v-if="row.stalled.actions.remove"
+              :prepend-icon="msDelete"
+              :title="t('dashboard.attention.stalled_remove')"
+              base-color="error"
+              data-test="stalled-remove"
+              @click="askRemove(row.stalled)"
+            />
+            <v-list-item
+              v-if="row.stalled.actions.ignore"
+              :prepend-icon="msVisibilityOff"
+              :title="t('dashboard.attention.stalled_ignore')"
+              data-test="stalled-ignore"
+              @click="act.mutate({ action: 'ignore', row: row.stalled })"
+            />
+          </v-list>
+        </v-menu>
+        <template v-else-if="row.to && row.action">
           <v-btn
             v-if="smAndDown"
             :to="row.to"
@@ -173,11 +311,27 @@ const total = computed(
         </template>
       </li>
     </ul>
+    <ConfirmDialog
+      v-model="confirmOpen"
+      :message="
+        t('dashboard.attention.stalled_remove_confirm', {
+          name: removing?.name ?? '',
+          instance: removing?.arr?.instance ?? '',
+        })
+      "
+      :confirm-label="t('dashboard.attention.stalled_remove')"
+      danger
+      focus-cancel
+      @confirm="confirmRemove"
+    />
   </section>
 </template>
 
 <style scoped>
 .attention {
+  /* Remplit la case de la grille de l'accueil, comme les autres cartes. */
+  box-sizing: border-box;
+  min-height: 100%;
   padding: 20px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: var(--hb-radius-card);

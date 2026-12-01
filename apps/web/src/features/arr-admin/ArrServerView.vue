@@ -13,6 +13,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import type { ArrPage, BottomNavItem } from '../../app/navigation';
+import { isRetryable } from '../../app/api/error-toast';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import ServerPanel from '../../components/ServerPanel.vue';
@@ -91,13 +92,32 @@ async function command(
   start: (slug: string) => Promise<CommandStartedResponse>,
   label: string,
 ): Promise<void> {
-  try {
-    const started = await start(slug.value);
-    if (started.cmdId === null) notify.error('server.command_error', { name: label });
-    else notify.success('server.command_started', { name: label });
-  } catch {
-    notify.error('server.command_error', { name: label });
-  }
+  // Un seul toast : « Lancement… » puis lancée ou en échec (« Réessayer » si passager).
+  const values = { name: label };
+  const task = start(slug.value).then((started) => {
+    if (started.cmdId === null) throw new Error('command not started');
+    return started;
+  });
+  await notify
+    .promise(task, {
+      loading: { key: 'server.command_starting', values },
+      success: { key: 'server.command_started', values },
+      error: (error) => ({
+        key: 'server.command_error',
+        values,
+        ...(isRetryable(error)
+          ? {
+              action: {
+                key: 'common.action.retry',
+                handler: () => {
+                  void command(start, label);
+                },
+              },
+            }
+          : {}),
+      }),
+    })
+    .catch(() => undefined);
 }
 
 const groups = computed<ServerGroup[]>(() => {

@@ -40,6 +40,7 @@ export function bootstrapOf(overrides: Partial<BootstrapResponse> = {}): Bootstr
     csrfToken: 'csrf-1',
     locale: 'en',
     version: '1.2.3',
+    plexLogin: false,
     services: { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} },
     preferences: defaultDisplayValues(),
     userPreferences: { ...DEFAULT_USER_PREFERENCES },

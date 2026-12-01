@@ -148,7 +148,7 @@ describe('pages', () => {
     // Administration ouverte depuis les paramètres de Hubarr (P5c.4, D140).
     expect(document.querySelector('[data-test="prowlarr-menu-settings"]')).toBeNull();
     expect(document.querySelector('[data-test="settings-back"]')?.getAttribute('href')).toBe(
-      '/admin/settings#section-services',
+      '/admin/settings/services',
     );
     expect(document.querySelectorAll('[data-test="provider-card"]')).toHaveLength(1);
     expect(document.querySelector('[data-test="provider-card"]')?.textContent).toContain(

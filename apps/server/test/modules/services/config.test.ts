@@ -121,8 +121,24 @@ describe('applyServicePatch', () => {
       user: '',
       password: '',
       enabled: true,
+      allowSelfSigned: false,
     });
     expect(readServiceConfig(db, 'tautulli')).toMatchObject({ url: 'http://t', apiKey: 'k2' });
+  });
+
+  it('« certificat auto-signé » : option de TrueNAS seulement, gardée à la modification', () => {
+    const db = database.db;
+    applyServicePatch(db, 'prowlarr', { url: 'http://p', apiKey: 'k', allowSelfSigned: true });
+    expect(readServiceConfig(db, 'prowlarr').allowSelfSigned).toBe(false);
+    applyServicePatch(db, 'truenas', { url: 'https://nas', apiKey: '1-k', allowSelfSigned: true });
+    applyServicePatch(db, 'truenas', { user: 'hubarr' });
+    expect(readServiceConfig(db, 'truenas')).toMatchObject({
+      url: 'https://nas',
+      user: 'hubarr',
+      allowSelfSigned: true,
+    });
+    applyServicePatch(db, 'truenas', { allowSelfSigned: false });
+    expect(readServiceConfig(db, 'truenas').allowSelfSigned).toBe(false);
   });
 
   it('ignore les champs que le service n’a pas, et l’interrupteur de Gluetun', () => {

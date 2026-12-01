@@ -59,6 +59,16 @@ describe('design system', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('une fenêtre à onglets passe par `ResponsiveDialog` (hauteur fixe, slot `tabs`)', () => {
+    const offenders = sources(join(__dirname, '../src'))
+      .filter((file) => file.endsWith('.vue'))
+      .filter((file) => {
+        const code = readFileSync(file, 'utf8');
+        return /<v-dialog\b|<v-bottom-sheet\b/.test(code) && /<v-tabs\b/.test(code);
+      });
+    expect(offenders).toEqual([]);
+  });
+
   it('MetaLine : un séparateur entre chaque élément', () => {
     const wrapper = mount(MetaLine, {
       global,

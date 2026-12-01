@@ -1,10 +1,21 @@
 # Paramètres
 
-La page **Paramètres** (`/admin/settings`, menu du compte ou bas du menu latéral) est réservée aux administrateurs. Elle compte huit onglets ; chaque onglet a sa propre adresse (`#section-services`, `#section-users`, `#section-display`…), pratique pour un marque-page. Sur mobile, la barre du bas compte quatre onglets : **Services**, **Utilisateurs**, **Interface** (affichage, langues) et **Système** (tâches planifiées, sauvegarde, journaux, à propos) ; un onglet de groupe liste ses sections. La barre du haut nomme la section ouverte (« Paramètres · Sauvegarde »).
+La page **Paramètres** (`/admin/settings`, menu du compte ou bas du menu latéral) est réservée aux administrateurs. Ses sections sont rangées en six groupes, et chaque section a sa propre adresse, pratique pour un marque-page :
+
+| Groupe              | Sections                                                                                                                                                                                                                        | Adresse                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Services**        | [Services externes](#services-externes)                                                                                                                                                                                         | `/admin/settings/services`                                                                                    |
+| **Utilisateurs**    | [Utilisateurs](#utilisateurs)                                                                                                                                                                                                   | `/admin/settings/users`                                                                                       |
+| **Interface**       | [Affichage](#affichage), [Langues](#langues)                                                                                                                                                                                    | `/admin/settings/interface/display`, `…/interface/languages`                                                  |
+| **Automatisations** | [Tâches](#taches-planifiees), [Téléchargements bloqués](#telechargements-bloques), [Nettoyage](#nettoyage), [Fichiers orphelins](#fichiers-orphelins), [Langues automatiques](#langues-automatiques), [Monitoring](#monitoring) | `/admin/settings/automation/tasks`, `…/stalled`, `…/cleanup`, `…/orphans`, `…/plex-languages`, `…/monitoring` |
+| **Notifications**   | [Notifications](#notifications)                                                                                                                                                                                                 | `/admin/settings/notifications`                                                                               |
+| **Système**         | [Sauvegarde](#sauvegarde), [Journal d'activité](#journal-d-activite), [Journaux](#journaux), [À propos](#a-propos)                                                                                                              | `/admin/settings/system/backup`, `…/audit`, `…/logs`, `…/about`                                               |
+
+Sur ordinateur, les groupes et leurs sections sont listés à gauche et `/admin/settings` ouvre **Services externes**. Sur mobile, `/admin/settings` liste les sections ; chacune s'ouvre en page, titrée par son nom, avec un bouton retour vers la liste. Les anciennes adresses (`/admin/settings#section-users`…) mènent toujours à leur section.
 
 ## Services externes
 
-Les services sont regroupés par catégorie : médias (TMDb, Radarr, Sonarr), indexeurs et demandes (Prowlarr, Seerr), téléchargements (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) et supervision (Tautulli, Tracearr, Emby, Bazarr). Les services déjà connectés apparaissent en premier, ouverts.
+Les services sont regroupés par catégorie : médias (TMDb, Radarr, Sonarr), indexeurs et demandes (Prowlarr, Seerr), téléchargements (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) et supervision (Tautulli, Tracearr, Emby, Plex, Bazarr). Les services déjà connectés apparaissent en premier, ouverts.
 
 La section **Services externes** indique combien de services sont connectés à côté de son titre, avec un champ de recherche à droite. Les services sont regroupés par famille ; chacun montre son état par un point (**En ligne**, **Injoignable**, **Non configuré**…). Pour Radarr et Sonarr, chaque instance est une ligne : son repère de couleur, son nom et le badge **Défaut**, son URL, son état (ou le résultat du dernier test), l'interrupteur d'activation, **Tester**, **Modifier** et un menu (définir par défaut, supprimer) ; **+ Ajouter une instance Radarr** est dessous.
 
@@ -48,11 +59,11 @@ Comptes qui peuvent se connecter à Hubarr, leur rôle et leur accès à chaque 
 ## Affichage
 
 - **Page d'accueil** : tableau de bord, recherche (TMDb), films, séries, qBittorrent ou dernière page visitée. Si la page choisie n'est pas disponible, Hubarr ouvre le premier service configuré.
-- **Toasts** : désactivés, seules les erreurs affichent encore un toast ; chaque message, sauf les confirmations d'enregistrement et de lancement, reste consigné dans le [centre de notifications](./tableau-de-bord.md#centre-de-notifications).
+- **Toasts** : désactivés, seules les erreurs affichent encore un toast ; les confirmations de vos actions vont alors dans le [centre de notifications](./tableau-de-bord.md#centre-de-notifications).
 - **Fuseau horaire**, **formats de date et d'heure** ; par défaut, le fuseau du système (`TZ`).
 - **Rafraîchissement** de qBittorrent, Deluge et Transmission, **source de l'activité en direct** et **éléments par page**.
 - **Visibilité dans le menu latéral** de chaque service et du calendrier ; la découverte (avec l'explorateur et la watchlist) et le calendrier sont des onglets de l'**Accueil**, masqués avec leur entrée.
-- **Disposition du tableau de bord** : ordre (glisser une section par sa poignée, ou boutons Monter/Descendre) et sections affichées.
+- **Disposition par défaut de l'accueil** : ordre (glisser une section par sa poignée, ou boutons Monter/Descendre) et sections affichées, pour les comptes qui n'ont pas arrangé leur propre accueil ([disposition](./tableau-de-bord.md#disposition-widgets)).
 
 ::: tip Rafraîchissement et temps réel
 Le rafraîchissement d'un client torrent règle la surveillance globale sur les pages média : nombre de téléchargements actifs dans le menu latéral et notification dans le [centre de notifications](./tableau-de-bord.md#centre-de-notifications) à la fin (ou en erreur) d'un téléchargement, une seule fois tous onglets confondus. `0` la désactive. Les écrans se mettent à jour par un flux temps réel : Hubarr ne sollicite chaque service qu'une fois par intervalle, quel que soit le nombre d'onglets ouverts, et revient tout seul à des relectures périodiques si le flux est coupé (proxy, réseau).
@@ -66,18 +77,56 @@ Langue de l'interface de Hubarr et langue des métadonnées TMDb, puis langue de
 
 ## Tâches planifiées
 
-Des tâches que Hubarr lance tout seul sur le serveur, même quand personne n'a l'application ouverte. Elles sont **désactivées par défaut**. Pour chaque tâche, un administrateur l'active ou la désactive et choisit sa fréquence (toutes les 15 ou 30 minutes, toutes les heures, ou toutes les 2, 3, 6 ou 12 heures) ; les changements sont enregistrés aussitôt. La carte affiche le dernier passage et son bilan (avec les instances injoignables, s'il y en a), puis le prochain passage prévu. **Lancer maintenant** lance un passage tout de suite, même quand la tâche est désactivée.
+Des tâches que Hubarr lance tout seul sur le serveur, même quand personne n'a l'application ouverte. Elles sont **désactivées par défaut**. Pour chaque tâche, un administrateur l'active ou la désactive et choisit sa fréquence (toutes les 15 ou 30 minutes, toutes les heures, ou toutes les 2, 3, 6, 12 ou 24 heures) ; les changements sont enregistrés aussitôt. La carte affiche le dernier passage et son bilan (avec les instances injoignables, s'il y en a), puis le prochain passage prévu. **Lancer maintenant** lance un passage tout de suite, même quand la tâche est désactivée.
 
 Une tâche repasse un intervalle après son passage précédent, ou après l'enregistrement de ses réglages. Au redémarrage de Hubarr, le premier passage a lieu un intervalle complet après le démarrage.
 
 | Tâche                                   | Rôle                                                                                                                                                                                                               |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Imports Sonarr bloqués par un titre TBA | Lance **Actualiser & scanner** sur la série de chaque téléchargement que Sonarr refuse d'importer parce que le titre de l'épisode est encore « TBA » (voir [Sonarr](./sonarr.md#imports-bloques-par-un-titre-tba)) |
+| Import automatique Radarr et Sonarr     | Importe les téléchargements terminés que Radarr ou Sonarr n'ont pas pu importer, quand la correspondance est sûre, sur les instances cochées dans la tâche (voir [Import automatique](./import-automatique.md))    |
+| Suggestions de nettoyage                | Liste sur la page Nettoyage les titres pas regardés depuis longtemps, ou vus par tous les comptes choisis ; ne supprime rien (voir [Suggestions de nettoyage](./nettoyage.md))                                     |
+| Fichiers orphelins                      | Liste sur la page Fichiers orphelins les fichiers des dossiers racines de Radarr et Sonarr qu'aucune application n'utilise ; ne supprime rien (voir [Fichiers orphelins](./fichiers-orphelins.md))                 |
+
+## Notifications
+
+Envoi des événements de Hubarr à des canaux (ntfy, Discord, Pushover, webhook signé) : chaque canal avec ses réglages, ses événements et leur priorité, un message de test par canal, l'adresse publique des liens, et l'historique. Voir [Notifications](./notifications.md).
+
+## Téléchargements bloqués
+
+Délai avant qu'un téléchargement qui ne progresse plus soit signalé dans **À traiter**, et remplacement automatique facultatif (suppression, liste noire et nouvelle recherche). Voir [Téléchargements bloqués](./telechargements-bloques.md).
+
+## Nettoyage
+
+Règles des suggestions de nettoyage (pas de lecture depuis N mois, vu par tous les comptes choisis), étiquettes protégées, demandes Seerr épargnées et titres exclus, utilisés par la page Nettoyage. Voir [Suggestions de nettoyage](./nettoyage.md).
+
+## Fichiers orphelins
+
+Correspondances de chemins entre les serveurs média (Plex, Emby) et Radarr/Sonarr, détectées quand aucune n'est réglée, et chemins ignorés, utilisés par la page Fichiers orphelins. Voir [Fichiers orphelins](./fichiers-orphelins.md).
+
+## Langues automatiques
+
+Reprend la piste audio et les sous-titres choisis par un utilisateur Plex sur un épisode pour les autres épisodes de la série : portée, sous-titres, nouveaux épisodes, notification, utilisateurs concernés et derniers changements. Voir [Langues automatiques](./langues-automatiques.md).
+
+## Monitoring
+
+Intervalle des sondes, délai avant la notification **Service injoignable** et vérification des mises à jour sur GitHub, utilisés par la page [Monitoring](./monitoring.md) ; son bouton de réglage mène ici. Voir [Réglages du monitoring](./monitoring.md#reglages).
 
 ## Sauvegarde
 
 - **Exporter** télécharge un fichier JSON avec les préférences, la disposition, la visibilité dans le menu, les URL et utilisateurs des services et les instances Radarr/Sonarr. **Aucune clé d'API ni aucun mot de passe** n'y figure.
 - **Importer** relit un tel fichier (64 Ko au plus). L'import ajoute ou met à jour, sans rien supprimer ; une instance ou un service existant garde ses secrets, sauf si le fichier change son schéma, son hôte ou son port : sa clé d'API et son mot de passe sont alors effacés, pour qu'un fichier piégé ne puisse pas les envoyer à un autre serveur. Ressaisissez ensuite les clés et mots de passe.
+
+## Journal d'activité
+
+Qui a fait quoi dans Hubarr, pour les administrateurs. Chaque modification faite dans Hubarr est consignée une fois effectuée ou refusée : connexions (y compris les échecs, avec l'adresse e-mail saisie), déconnexions, films et séries ajoutés, modifiés ou supprimés, fichiers supprimés, recherches manuelles, releases téléchargées, imports manuels, retraits de la file d'attente, actions sur les torrents et les téléchargements Usenet, demandes Seerr, approbations et refus, actions sur les téléchargements bloqués, et modifications des paramètres, des instances et des comptes. Les actions automatiques de Hubarr (un téléchargement bloqué remplacé automatiquement) apparaissent sous **Hubarr (automatique)**. Toute autre modification apparaît en **Autre action**, avec la requête dont elle vient. La consultation des pages, les tests de connexion et la disposition de l'accueil ne sont pas consignés.
+
+Chaque entrée indique la date, le compte et son rôle, l'action, sa cible (titre du film ou de la série, compte, instance), le service et l'instance, le résultat (**Réussi** ou **Échec**, avec le code d'erreur), l'adresse IP et quelques détails. Seuls des champs connus pour être sans risque sont gardés (par exemple les champs modifiés d'un compte, jamais leurs valeurs) : mots de passe, clés d'API et corps des requêtes ne sont jamais consignés.
+
+- **Filtres** : compte (ou Hubarr, ou tentatives anonymes), action, service, résultat, période (24 heures, 7 ou 30 jours) et recherche dans la cible, le compte, l'instance et l'adresse IP. **Télécharger (.csv)** exporte les entrées filtrées (50 000 au plus).
+- **Conservation** : 7, 30, 90 (par défaut), 180 ou 365 jours. Les entrées plus anciennes sont supprimées chaque jour, et aussitôt quand la durée est raccourcie.
+
+Chaque compte voit ses propres actions récentes dans son **profil** (**Mes dernières actions**).
 
 ## Journaux
 

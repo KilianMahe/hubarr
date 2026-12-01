@@ -15,6 +15,8 @@ defineProps<{
   active?: boolean;
   clickable?: boolean;
   dense?: boolean;
+  /** Contenu centré dans la tuile (tuiles étirées des widgets de l'accueil). */
+  centered?: boolean;
 }>();
 defineEmits<{ click: [] }>();
 </script>
@@ -28,6 +30,7 @@ defineEmits<{ click: [] }>();
       'stat-tile--active': active,
       'stat-tile--clickable': clickable,
       'stat-tile--dense': dense,
+      'stat-tile--centered': centered,
     }"
     :style="color ? { '--stat-color': `rgb(var(--v-theme-${color}))` } : undefined"
     :aria-pressed="clickable ? active : undefined"
@@ -67,6 +70,11 @@ defineEmits<{ click: [] }>();
   color: rgb(var(--v-theme-on-surface));
   font: inherit;
   text-align: left;
+}
+.stat-tile--centered {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 .stat-tile--dense {
   gap: 4px;

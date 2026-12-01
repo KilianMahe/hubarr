@@ -1,10 +1,21 @@
 # Settings
 
-The **Settings** page (`/admin/settings`, from the account menu or the bottom of the side menu) is for administrators only. It has eight tabs, each with its own address (`#section-services`, `#section-users`, `#section-display`…), handy as a bookmark. On mobile, the bottom bar has four tabs: **Services**, **Users**, **Interface** (display, languages) and **System** (scheduled tasks, backup, logs, about); a group tab lists its sections. The top bar names the open section ("Settings · Backup").
+The **Settings** page (`/admin/settings`, from the account menu or the bottom of the side menu) is for administrators only. Its sections are sorted into six groups, and each section has its own address, handy as a bookmark:
+
+| Group             | Sections                                                                                                                                                                                       | Address                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Services**      | [External services](#external-services)                                                                                                                                                        | `/admin/settings/services`                                                                                    |
+| **Users**         | [Users](#users)                                                                                                                                                                                | `/admin/settings/users`                                                                                       |
+| **Interface**     | [Display](#display), [Languages](#languages)                                                                                                                                                   | `/admin/settings/interface/display`, `…/interface/languages`                                                  |
+| **Automation**    | [Tasks](#scheduled-tasks), [Stalled downloads](#stalled-downloads), [Cleanup](#cleanup), [Orphan files](#orphan-files), [Automatic languages](#automatic-languages), [Monitoring](#monitoring) | `/admin/settings/automation/tasks`, `…/stalled`, `…/cleanup`, `…/orphans`, `…/plex-languages`, `…/monitoring` |
+| **Notifications** | [Notifications](#notifications)                                                                                                                                                                | `/admin/settings/notifications`                                                                               |
+| **System**        | [Backup](#backup), [Activity log](#activity-log), [Logs](#logs), [About](#about)                                                                                                               | `/admin/settings/system/backup`, `…/audit`, `…/logs`, `…/about`                                               |
+
+On a computer, the groups and their sections are listed on the left and `/admin/settings` opens **External services**. On mobile, `/admin/settings` lists the sections; each one opens as a page whose title names it, with a back button to the list. Former addresses (`/admin/settings#section-users`…) still lead to their section.
 
 ## External services
 
-Services are grouped by category: media (TMDb, Radarr, Sonarr), indexers and requests (Prowlarr, Seerr), downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) and monitoring (Tautulli, Tracearr, Emby, Bazarr). Connected services come first, expanded.
+Services are grouped by category: media (TMDb, Radarr, Sonarr), indexers and requests (Prowlarr, Seerr), downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) and monitoring (Tautulli, Tracearr, Emby, Plex, Bazarr). Connected services come first, expanded.
 
 The **External services** section shows how many services are connected next to its title, with a search field on the right. Services are grouped by family; each one shows its state as a dot (**Online**, **Unreachable**, **Not configured**…). For Radarr and Sonarr, each instance is a line: its colour mark, name and **Default** badge, URL, state (or the result of the last test), the enable switch, **Test**, **Edit** and a menu (set as default, delete); **+ Add a Radarr instance** sits below.
 
@@ -48,11 +59,11 @@ Accounts that can sign in to Hubarr, their role and their access to each service
 ## Display
 
 - **Home page**: dashboard, search (TMDb), movies, series, qBittorrent or last visited page. If the chosen page is unavailable, Hubarr opens the first configured service.
-- **Toasts**: when disabled, only errors still show a toast; every message except save and launch confirmations is still recorded in the [notification center](./dashboard.md#notification-center).
+- **Toasts**: when disabled, only errors still show a toast; confirmations of your actions then go to the [notification center](./dashboard.md#notification-center).
 - **Time zone**, **date and time formats**; the system time zone (`TZ`) by default.
 - **Refresh rate** of qBittorrent, Deluge and Transmission, **live activity source** and **items per page**.
 - **Side menu visibility** of each service and of the calendar; Discover (with Explorer and Watchlist) and the calendar are tabs of **Home**, hidden along with their entry.
-- **Dashboard layout**: order (drag a section by its handle, or Move up/Move down buttons) and visible sections.
+- **Default home layout**: order (drag a section by its handle, or Move up/Move down buttons) and visible sections, for accounts that have not arranged their own home page ([layout](./dashboard.md#layout-widgets)).
 
 ::: tip Refresh rate and real time
 A torrent client's refresh rate drives the global watch on media pages: number of active downloads in the side menu and a notification in the [notification center](./dashboard.md#notification-center) when a download finishes (or fails), once across all tabs. `0` turns it off. Screens update through a real-time stream: Hubarr queries each service once per interval however many tabs are open, and falls back to periodic polling on its own when the stream is cut (proxy, network).
@@ -66,18 +77,56 @@ Hubarr's interface language and TMDb metadata language, then the interface langu
 
 ## Scheduled tasks
 
-Tasks that Hubarr runs on its own on the server, even when nobody has the app open. They are **disabled by default**. For each task, an administrator turns it on or off and picks its frequency (every 15 or 30 minutes, every hour, or every 2, 3, 6 or 12 hours); changes are saved at once. The card shows the last run and its outcome (with any unreachable instance), and the next planned run. **Run now** starts a run straight away, even while the task is disabled.
+Tasks that Hubarr runs on its own on the server, even when nobody has the app open. They are **disabled by default**. For each task, an administrator turns it on or off and picks its frequency (every 15 or 30 minutes, every hour, or every 2, 3, 6, 12 or 24 hours); changes are saved at once. The card shows the last run and its outcome (with any unreachable instance), and the next planned run. **Run now** starts a run straight away, even while the task is disabled.
 
 A task runs again one interval after its previous run, or after its settings are saved. When Hubarr restarts, the first run comes one full interval after startup.
 
 | Task                                  | What it does                                                                                                                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Sonarr imports blocked by a TBA title | Starts **Refresh & Scan** on the series of each download that Sonarr refuses to import because the episode title is still "TBA" (see [Sonarr](./sonarr.md#imports-blocked-by-a-tba-title)) |
+| Radarr and Sonarr automatic import    | Imports completed downloads that Radarr or Sonarr could not import, when the match is certain, on the instances ticked in the task (see [Automatic import](./auto-import.md))              |
+| Cleanup suggestions                   | Lists the titles not watched for a long time, or watched by every chosen account, on the Cleanup page; deletes nothing (see [Cleanup suggestions](./cleanup.md))                           |
+| Orphan files                          | Lists the files of the Radarr and Sonarr root folders that no application uses, on the Orphan files page; deletes nothing (see [Orphan files](./orphan-files.md))                          |
+
+## Notifications
+
+Sending Hubarr events to channels (ntfy, Discord, Pushover, signed webhook): each channel with its settings, events and their priority, a test message per channel, the public address used for links, and the history. See [Notifications](./notifications.md).
+
+## Stalled downloads
+
+Delay before a download that no longer progresses is reported in **To do**, and optional automatic replacement (remove, blocklist and search again). See [Stalled downloads](./stalled-downloads.md).
+
+## Cleanup
+
+Rules of the cleanup suggestions (not watched for N months, watched by every chosen account), protected tags, spared Seerr requests and excluded titles, used by the Cleanup page. See [Cleanup suggestions](./cleanup.md).
+
+## Orphan files
+
+Path mappings between the media servers (Plex, Emby) and Radarr/Sonarr, detected when none is set, and ignored paths, used by the Orphan files page. See [Orphan files](./orphan-files.md).
+
+## Automatic languages
+
+Carries the audio track and subtitles a Plex user picks on an episode over to the other episodes of the series: range, subtitles, new episodes, notification, users included, and the latest changes. See [Automatic languages](./plex-languages.md).
+
+## Monitoring
+
+Check interval, delay before the **Service unreachable** notification and update checks on GitHub, used by the [Monitoring](./monitoring.md) page; its tune button leads here. See [Monitoring settings](./monitoring.md#settings).
 
 ## Backup
 
 - **Export** downloads a JSON file with the preferences, the layout, side menu visibility, service URLs and usernames, and the Radarr/Sonarr instances. **No API key and no password** is included.
 - **Import** reads such a file back (64 KB at most). Importing adds or updates, never deletes; an existing instance or service keeps its secrets, unless the file changes its scheme, host or port: its API key and password are then cleared, so that a tampered file cannot send them to another server. Type the keys and passwords again afterwards.
+
+## Activity log
+
+Who did what in Hubarr, for administrators. Every change made through Hubarr is recorded once it is done or refused: sign-ins (including failed attempts, with the e-mail address typed), sign-outs, movies and series added, edited or deleted, deleted files, manual searches, grabbed releases, manual imports, queue removals, actions on torrents and Usenet downloads, Seerr requests, approvals and refusals, stalled download actions, and changes to settings, instances and accounts. Hubarr's own automatic actions (a stalled download replaced automatically) appear under **Hubarr (automatic)**. Any other change shows as **Other action**, with the request it came from. Viewing pages, testing a connection and arranging the home page are not recorded.
+
+Each entry shows the date, the account and its role, the action, its target (movie or series title, account, instance), the service and instance, the result (**Succeeded** or **Failed**, with the error code), the IP address and a few details. Only fields known to be harmless are kept (for example, which fields of an account were changed, never their values): passwords, API keys and request bodies are never recorded.
+
+- **Filters**: account (or Hubarr, or anonymous attempts), action, service, result, period (24 hours, 7 or 30 days) and a search in the target, account, instance and IP address. **Download (.csv)** exports the filtered entries (up to 50,000).
+- **Keep for**: 7, 30, 90 (default), 180 or 365 days. Older entries are deleted every day, and right away when the duration is shortened.
+
+Every account sees its own recent actions in its **profile** (**My recent actions**).
 
 ## Logs
 

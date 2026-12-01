@@ -10,7 +10,13 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../../app/format';
 import { openQuickLook } from '../../../app/overlays';
-import { dashboardApi, upcomingByDay, weekdayKey } from '../dashboard-api';
+import {
+  dashboardApi,
+  upcomingByDay,
+  upcomingMeta,
+  upcomingRef,
+  weekdayKey,
+} from '../dashboard-api';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -26,22 +32,10 @@ const days = computed(() => {
   const data = query.data.value;
   return data ? upcomingByDay(data.today, data.days, data.items) : [];
 });
-const meta = (item: UpcomingItem) =>
-  [
-    item.at ? format.time(item.at) : null,
-    item.type === 'episode' ? item.episodeCode : null,
-    item.releaseKind ? t(`dashboard.release_badge.${item.releaseKind}`) : item.network,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+const meta = (item: UpcomingItem) => upcomingMeta(item, t, (iso) => format.time(iso));
 function open(item: UpcomingItem): void {
-  if (item.id === null) return;
-  openQuickLook({
-    kind: 'library',
-    type: item.type === 'movie' ? 'movie' : 'series',
-    slug: item.slug,
-    id: item.id,
-  });
+  const ref = upcomingRef(item);
+  if (ref !== null) openQuickLook(ref);
 }
 </script>
 
@@ -57,7 +51,7 @@ function open(item: UpcomingItem): void {
   >
     <p
       v-if="query.data.value && query.data.value.items.length === 0"
-      class="text-body-medium text-muted text-center py-4"
+      class="dash-card__empty text-body-medium text-muted text-center py-4"
     >
       {{ t('dashboard.upcoming.empty') }}
     </p>

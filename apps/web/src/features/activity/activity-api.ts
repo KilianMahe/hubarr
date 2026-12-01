@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Appels de l'API d'activité (`/api/tautulli/…`, `/api/tracearr/…`, P3e) et
+// Appels de l'API d'activité (`/api/tautulli/…`, `/api/tracearr/…`, P3e ;
+// `/api/emby/…`, `/api/plex/…`) et
 // logique des graphiques (empilement, échelle), testée hors composants.
 
 import {
   activitySchema,
   chartSchema,
-  embyLatestSchema,
+  mediaLatestSchema,
+  mediaLibrariesSchema,
+  myWatchProgressSchema,
+  watchProgressOverviewSchema,
+  watchProgressUserDetailSchema,
+  plexLocateSchema,
   tautulliHistorySchema,
-  tautulliLibrariesSchema,
   tautulliMetadataSchema,
   tautulliStatsSchema,
   tautulliUserNamesSchema,
@@ -19,11 +24,14 @@ import {
   tracearrUserDetailSchema,
   tracearrUsersSchema,
   arrOkSchema,
+  watchSummarySchema,
   type Activity,
   type ActivitySession,
   type Chart,
+  type PlexLocateQuery,
   type TerminateSessionRequest,
   type TracearrComparisonPeriod,
+  type WatchSummaryRange,
 } from '@hubarr/shared';
 import { api } from '../../app/api/client';
 
@@ -51,7 +59,7 @@ export const tautulliApi = {
       signal,
     ),
   libraries: (signal?: AbortSignal) =>
-    api.get('/api/tautulli/libraries', tautulliLibrariesSchema, signal),
+    api.get('/api/tautulli/libraries', mediaLibrariesSchema, signal),
   users: (signal?: AbortSignal) => api.get('/api/tautulli/users', tautulliUsersSchema, signal),
   userNames: (signal?: AbortSignal) =>
     api.get('/api/tautulli/user-names', tautulliUserNamesSchema, signal),
@@ -59,9 +67,53 @@ export const tautulliApi = {
     api.get(`/api/tautulli/metadata/${ratingKey}`, tautulliMetadataSchema, signal),
 };
 
-export const embyApi = {
-  activity: (signal?: AbortSignal) => api.get('/api/emby/activity', activitySchema, signal),
-  latest: (signal?: AbortSignal) => api.get('/api/emby/latest', embyLatestSchema, signal),
+/** Services qui ont un résumé du visionnage (lot 8.1). */
+export type WatchSummaryService = 'tracearr' | 'tautulli';
+
+export const watchSummaryApi = (
+  service: WatchSummaryService,
+  range: WatchSummaryRange,
+  signal?: AbortSignal,
+) => api.get(`/api/${service}/summary?range=${range}`, watchSummarySchema, signal);
+
+/** Serveurs média qui ont leur page (lectures en cours, derniers ajouts). */
+export type MediaServerId = 'emby' | 'plex';
+
+/** Ce que chaque serveur média sait montrer en plus des lectures et des derniers ajouts. */
+export const MEDIA_SERVER_CAPABILITIES: Record<MediaServerId, { libraries: boolean }> = {
+  emby: { libraries: false },
+  plex: { libraries: true },
+};
+
+export const mediaServerApi = (service: MediaServerId) => ({
+  activity: (signal?: AbortSignal) => api.get(`/api/${service}/activity`, activitySchema, signal),
+  latest: (signal?: AbortSignal) => api.get(`/api/${service}/latest`, mediaLatestSchema, signal),
+  libraries: (signal?: AbortSignal) =>
+    api.get(`/api/${service}/libraries`, mediaLibrariesSchema, signal),
+  /** « Reprendre » et « À suivre » du compte connecté (lot 8.2). */
+  myProgress: (signal?: AbortSignal) =>
+    api.get(`/api/${service}/progress/me`, myWatchProgressSchema, signal),
+  /** Liste des utilisateurs et de leur suivi (admin, lot 8.2). */
+  progress: (signal?: AbortSignal) =>
+    api.get(`/api/${service}/progress`, watchProgressOverviewSchema, signal),
+  /** Suivi d'un utilisateur du serveur (admin, lot 8.2). */
+  userProgress: (id: string, signal?: AbortSignal) =>
+    api.get(
+      `/api/${service}/progress/users/${encodeURIComponent(id)}`,
+      watchProgressUserDetailSchema,
+      signal,
+    ),
+});
+
+export const plexApi = {
+  /** Lien « Ouvrir dans Plex » d'un film ou d'une série, `null` s'il n'y est pas. */
+  locate: (query: PlexLocateQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ type: query.type });
+    if (query.tmdbId !== undefined) params.set('tmdbId', String(query.tmdbId));
+    if (query.tvdbId !== undefined) params.set('tvdbId', String(query.tvdbId));
+    if (query.imdbId !== undefined) params.set('imdbId', query.imdbId);
+    return api.get(`/api/plex/locate?${params.toString()}`, plexLocateSchema, signal);
+  },
 };
 
 export const tracearrApi = {

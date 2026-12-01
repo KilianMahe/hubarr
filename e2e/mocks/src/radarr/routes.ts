@@ -7,7 +7,9 @@
 // Comportements simulés : une recherche (`MoviesSearch`) ou un grab place le
 // film dans la file et l'historique ; les commandes se terminent aussitôt.
 
+import { parseMovie } from '../arr-admin/parse';
 import { createArrAdminMock } from '../arr-admin/routes';
+import { radarrFilesystem, requestedPath } from '../media-files';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
   CREDITS,
@@ -37,11 +39,21 @@ interface QueueRecord {
   downloadClient: string;
   outputPath: string;
   statusMessages: { title: string; messages: string[] }[];
+  downloadId?: string;
+}
+
+/** Fichier d'un téléchargement non importé : film proposé par l'aperçu, ou aucun. */
+interface UnimportedFile {
+  name: string;
+  size: number;
+  movieId: number | null;
 }
 
 interface State {
   movies: MockMovie[];
   queue: QueueRecord[];
+  /** Fichiers des téléchargements non importés, par `downloadId`. */
+  unimported: Record<string, UnimportedFile[]>;
   history: Record<string, unknown>[];
   blocklist: Record<string, unknown>[];
   commands: Map<number, Record<string, unknown>>;
@@ -74,6 +86,7 @@ function initialState(): State {
         statusMessages: [],
       },
     ],
+    unimported: {},
     history: movies
       .filter((movie) => movie.hasFile)
       .map((movie, index) => ({
@@ -106,6 +119,116 @@ function initialState(): State {
   };
 }
 
+/**
+ * Téléchargements terminés que Radarr n'a pas importés, chacun avec son cas :
+ * film connu par le grab seulement (et un échantillon), année contredite par
+ * la release, deux fichiers vidéo, fichier refusé (« Not an upgrade »).
+ */
+function seedUnimported(state: State): void {
+  const movie = (title: string) => {
+    const found = state.movies.find((candidate) => candidate.title === title);
+    if (found === undefined) throw new Error(`film simulé absent : ${title}`);
+    return found;
+  };
+  const cases: {
+    downloadId: string;
+    title: string;
+    message: string;
+    grab: MockMovie | null;
+    files: UnimportedFile[];
+  }[] = [
+    {
+      downloadId: 'AUTOIMPORT0001',
+      title: 'Brise.Glace.2022.1080p.WEB-DL-HUBARR',
+      message: 'Unknown Movie',
+      grab: movie('Brise-Glace'),
+      files: [
+        { name: 'Brise.Glace.2022.1080p.WEB-DL-HUBARR.mkv', size: 6_000_000_000, movieId: null },
+        { name: 'Sample/brise.glace.sample.mkv', size: 40_000_000, movieId: null },
+      ],
+    },
+    {
+      downloadId: 'AUTOIMPORT0002',
+      title: 'Les.Veilleurs.de.Lune.2019.2160p.BluRay-HUBARR',
+      message: 'Unknown Movie',
+      grab: movie('Les Veilleurs de Lune'),
+      files: [
+        {
+          name: 'Les.Veilleurs.de.Lune.2019.2160p.BluRay-HUBARR.mkv',
+          size: 20_000_000_000,
+          movieId: null,
+        },
+      ],
+    },
+    {
+      downloadId: 'AUTOIMPORT0003',
+      title: 'Minuit.a.Valparaiso.2023.1080p.BluRay-HUBARR',
+      message: 'Unable to parse file',
+      grab: null,
+      files: [
+        { name: 'Minuit.a.Valparaiso.2023.CD1.mkv', size: 3_000_000_000, movieId: null },
+        { name: 'Minuit.a.Valparaiso.2023.CD2.mkv', size: 3_000_000_000, movieId: null },
+      ],
+    },
+    {
+      downloadId: 'AUTOIMPORT0004',
+      title: 'Sel.et.Cendres.2020.1080p.BluRay-HUBARR',
+      message: 'Not an upgrade for existing movie file(s)',
+      grab: null,
+      files: [
+        {
+          name: 'Sel.et.Cendres.2020.1080p.BluRay-HUBARR.mkv',
+          size: 8_000_000_000,
+          movieId: movie('Sel et Cendres').id,
+        },
+      ],
+    },
+  ];
+  for (const entry of cases) {
+    if (state.unimported[entry.downloadId] !== undefined) continue;
+    state.unimported[entry.downloadId] = entry.files;
+    state.nextId += 1;
+    state.queue.push({
+      id: state.nextId,
+      movieId: 0,
+      title: entry.title,
+      size: entry.files.reduce((total, file) => total + file.size, 0),
+      sizeleft: 0,
+      status: 'completed',
+      trackedDownloadStatus: 'warning',
+      trackedDownloadState: 'importPending',
+      quality: qualityOf(entry.title),
+      protocol: 'torrent',
+      indexer: 'IndexeurTest',
+      downloadClient: 'qBittorrent',
+      outputPath: `/downloads/${entry.title}`,
+      statusMessages: [{ title: entry.title, messages: [entry.message] }],
+      downloadId: entry.downloadId,
+    });
+    if (entry.grab !== null) {
+      state.nextId += 1;
+      state.history.unshift({
+        id: state.nextId,
+        movieId: entry.grab.id,
+        downloadId: entry.downloadId,
+        eventType: 'grabbed',
+        date: new Date().toISOString(),
+        sourceTitle: entry.title,
+        quality: qualityOf(entry.title),
+        data: { indexer: 'IndexeurTest', releaseTitle: entry.title, protocol: 'torrent' },
+      });
+    }
+  }
+}
+
+function qualityOf(title: string): { quality: { id: number; name: string } } {
+  return title.includes('2160p')
+    ? { quality: { id: 19, name: 'Bluray-2160p' } }
+    : /BluRay/i.test(title)
+      ? { quality: { id: 7, name: 'Bluray-1080p' } }
+      : { quality: { id: 3, name: 'WEBDL-1080p' } };
+}
+
 const withMovie = (state: State, record: Record<string, unknown>) => {
   const movie = state.movies.find((candidate) => candidate.id === record.movieId);
   return movie === undefined
@@ -131,11 +254,12 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
   const admin = createArrAdminMock('radarr', {
     tags: () => state.tags,
     hasImportLists: true,
+    parse: (title) => parseMovie(title, state.movies),
   });
   admin.register(app);
 
   app.addHook('onRequest', async (request, reply) => {
-    if (request.url.endsWith('/__reset')) return;
+    if (request.url.endsWith('/__reset') || request.url.endsWith('/__unimported')) return;
     if (request.headers['x-api-key'] !== RADARR_API_KEY) {
       await reply.code(401).send({ message: 'Unauthorized' });
     }
@@ -144,6 +268,12 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
   app.post('/__reset', async () => {
     state = initialState();
     admin.reset();
+    return { ok: true };
+  });
+
+  // Import automatique (lot 12) : téléchargements terminés que Radarr n'a pas importés.
+  app.post('/__unimported', async () => {
+    seedUnimported(state);
     return { ok: true };
   });
 
@@ -233,12 +363,8 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
     return tag;
   });
   app.get('/api/v3/filesystem', async (request) => {
-    const path = (request.query as { path?: string }).path ?? '/';
-    return {
-      parent: path === '/' ? null : '/',
-      directories: path === '/' ? [{ name: 'movies', path: '/movies/' }] : [],
-      files: [],
-    };
+    const query = request.query as { path?: string; includeFiles?: string };
+    return radarrFilesystem(requestedPath(query.path), state.movies, query.includeFiles === 'true');
   });
 
   // ── Films ─────────────────────────────────────────────────────────────────
@@ -441,6 +567,11 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
       message = `Completed. ${grabbed} reports downloaded.`;
     } else if (body.name === 'MissingMoviesSearch') {
       message = 'Completed. 0 reports downloaded.';
+    } else if (body.name === 'ManualImport') {
+      // Les téléchargements importés quittent la file.
+      const files = (body as { files?: { downloadId?: string }[] }).files ?? [];
+      const done = new Set(files.map((file) => file.downloadId));
+      state.queue = state.queue.filter((item) => !done.has(item.downloadId));
     }
     const command = {
       id: id(),
@@ -475,6 +606,42 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
   });
   app.post('/api/v3/queue/grab/:id', async () => ({}));
 
+  // ── Import manuel ─────────────────────────────────────────────────────────
+  // Aperçu d'un téléchargement non importé (`__unimported`) : ses fichiers,
+  // avec le film proposé par Radarr quand il le reconnaît.
+  app.get('/api/v3/manualimport', async (request) => {
+    const downloadId = (request.query as { downloadId?: string }).downloadId ?? '';
+    const item = state.queue.find((candidate) => candidate.downloadId === downloadId);
+    const files = state.unimported[downloadId];
+    if (item === undefined || files === undefined) return [];
+    return files.map((file) => {
+      const movie = file.movieId === null ? undefined : find(file.movieId);
+      return {
+        path: `${item.outputPath}/${file.name}`,
+        relativePath: file.name,
+        folderName: item.outputPath,
+        name: file.name,
+        size: file.size,
+        movie: movie === undefined ? null : { id: movie.id, title: movie.title, year: movie.year },
+        quality: { ...item.quality, revision: { version: 1, real: 0, isRepack: false } },
+        languages: [{ id: 2, name: 'French' }],
+        releaseGroup: 'HUBARR',
+        indexerFlags: 0,
+        downloadId,
+        rejections: movie === undefined ? [{ reason: 'Unknown Movie', type: 'permanent' }] : [],
+      };
+    });
+  });
+  // Revalidation avec le film choisi : un film qui a déjà son fichier refuse l'import.
+  app.post('/api/v3/manualimport', async (request) =>
+    (request.body as { path?: string; movieId?: number }[]).map((item) => ({
+      ...item,
+      rejections: find(item.movieId)?.hasFile
+        ? [{ reason: 'Not an upgrade for existing movie file(s)', type: 'permanent' }]
+        : [],
+    })),
+  );
+
   // ── Manquants, cutoff, historique, liste de blocage ──────────────────────
   app.get('/api/v3/wanted/missing', async (request) =>
     paged(
@@ -497,14 +664,16 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
     ),
   );
   app.get('/api/v3/history', async (request) => {
-    const eventType = (request.query as { eventType?: string }).eventType;
+    const { eventType, downloadId } = request.query as { eventType?: string; downloadId?: string };
     const names: Record<string, string> = {
       '1': 'grabbed',
       '3': 'downloadFolderImported',
       '4': 'downloadFailed',
     };
     const events = state.history.filter(
-      (event) => eventType === undefined || event.eventType === names[eventType],
+      (event) =>
+        (eventType === undefined || event.eventType === names[eventType]) &&
+        (downloadId === undefined || event.downloadId === downloadId),
     );
     return paged(
       events.map((event) => withMovie(state, event)),

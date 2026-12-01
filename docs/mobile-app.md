@@ -16,6 +16,10 @@ Installing requires an **HTTPS** connection (see [Reverse proxy](./reverse-proxy
 
 The service worker keeps the application **shell** (page, scripts, styles, icons) for a fast start. A new Hubarr version is picked up on the next launch.
 
+## Notifications
+
+The installed app (or the browser) can show Hubarr notifications even when it is closed: turn them on in **Profile → Notifications**. On iPhone and iPad, this works only from the app added to the Home Screen. See [Notifications](./notifications.md#browser-notifications-web-push).
+
 ## Instant display on reopening
 
 The browser also keeps, for 24 hours, what you last viewed in the dashboard, Discover, the calendar, the libraries and the movie and series pages. When you reload or reopen Hubarr, these screens show this content straight away, then update it: a thin line at the top of the screen shows the update is in progress.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Routes d'activité (P3e) : `TautulliControllerTest`, `TracearrControllerTest`,
-// `EmbyControllerTest` (gardes, formes neutres, proxys d'images, fiches TMDB).
+// `EmbyControllerTest` (gardes, formes neutres, proxys d'images, fiches TMDB),
+// Plex (lot 6).
 
 import type {
   Activity,
@@ -10,6 +11,7 @@ import type {
   TracearrUser,
   TracearrUserDetail,
   UserPermissions,
+  WatchSummary,
 } from '@hubarr/shared';
 import type { MockAgent } from 'undici';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,6 +21,7 @@ import { torrentEnv, type TorrentEnv } from '../torrents/torrent-env';
 const TAUTULLI = 'http://tautulli.test:8181';
 const TRACEARR = 'http://tracearr.test:3000';
 const EMBY = 'http://emby.test:8096';
+const PLEX = 'http://plex.test:32400';
 const SERVER = '11111111-2222-3333-4444-555555555555';
 
 let env: TorrentEnv | undefined;
@@ -29,12 +32,18 @@ afterEach(async () => {
 
 async function open(
   role: 'admin' | 'user' = 'user',
-  permissions: UserPermissions = { tautulli: 'read', tracearr: 'read', emby: 'read' },
+  permissions: UserPermissions = {
+    tautulli: 'read',
+    tracearr: 'read',
+    emby: 'read',
+    plex: 'read',
+  },
 ): Promise<TorrentEnv> {
   env = await torrentEnv({ role, configure: {}, permissions });
   applyServicePatch(env.database.db, 'tautulli', { url: TAUTULLI, apiKey: 't-key' });
   applyServicePatch(env.database.db, 'tracearr', { url: TRACEARR, apiKey: 'trr_pub_x' });
   applyServicePatch(env.database.db, 'emby', { url: EMBY, apiKey: 'e-key' });
+  applyServicePatch(env.database.db, 'plex', { url: PLEX, apiKey: 'p-token' });
   return env;
 }
 
@@ -116,6 +125,53 @@ describe('Tautulli', () => {
     expect(seen.at(-1)?.get('user_id')).toBe('7');
   });
 
+  it('résumé : agrégats de la période demandée, spectateurs tous lus, partagé une minute', async () => {
+    const current = await open();
+    const seen: URLSearchParams[] = [];
+    tautulli(current.agent, (cmd, query) => {
+      seen.push(query);
+      if (cmd === 'get_home_stats')
+        return query.get('stat_id') === 'top_users'
+          ? [
+              {
+                stat_id: 'top_users',
+                rows: [
+                  { friendly_name: 'alice', total_plays: 3, total_duration: 60 },
+                  { friendly_name: 'bob', total_plays: 1, total_duration: 30 },
+                ],
+              },
+            ]
+          : [
+              {
+                stat_id: 'top_movies',
+                rows: [{ rating_key: '42', title: 'Orbite', total_plays: 3 }],
+              },
+            ];
+      const series =
+        cmd === 'get_plays_by_stream_type'
+          ? [
+              { name: 'Direct Play', data: [3] },
+              { name: 'Transcode', data: [1] },
+            ]
+          : [{ name: 'Movies', data: [query.get('y_axis') === 'duration' ? 90 : 4] }];
+      return { categories: ['a'], series: [...series, { name: 'Total', data: [99] }] };
+    });
+    const summary = (
+      await current.browser.get('/api/tautulli/summary?range=90')
+    ).json<WatchSummary>();
+    expect(summary).toMatchObject({
+      range: 90,
+      available: true,
+      totals: { plays: 4, watchTimeMs: 90_000, viewers: 2, transcodePercent: 25 },
+    });
+    expect(summary.topMovies.map((m) => m.label)).toEqual(['Orbite']);
+    expect(seen.every((q) => q.get('time_range') === '90')).toBe(true);
+    expect(seen.find((q) => q.get('stat_id') === 'top_users')?.get('stats_count')).toBe('1000');
+    const count = seen.length;
+    await current.browser.get('/api/tautulli/summary?range=90');
+    expect(seen.length).toBe(count);
+  });
+
   it('injoignable : forme neutre (200) ; clé refusée : auth', async () => {
     const current = await open();
     current.agent
@@ -129,6 +185,10 @@ describe('Tautulli', () => {
       sessions: [],
     });
     expect((await current.browser.get('/api/tautulli/history')).json()).toEqual([]);
+    expect((await current.browser.get('/api/tautulli/summary')).json()).toMatchObject({
+      range: 30,
+      available: false,
+    });
     applyServicePatch(current.database.db, 'tautulli', { url: 'http://other.test', apiKey: 'bad' });
     current.app.upstream.health.clear('tautulli');
     current.app.live.invalidateAll();
@@ -399,6 +459,69 @@ describe('Tracearr', () => {
     expect(fallback.totals.plays).toBe(5);
   });
 
+  it('résumé : historique de la période, gardé en cache ; panne → résumé vide non gardé', async () => {
+    const current = await open();
+    const pool = current.agent.get(TRACEARR);
+    pool
+      .intercept({ path: (p) => p.startsWith('/api/v1/public/users'), method: 'GET' })
+      .reply(200, { data: [{ id: 'u1', username: 'alice', displayName: 'Alice' }] })
+      .persist();
+    let calls = 0;
+    let down = true;
+    pool
+      .intercept({ path: (p) => p.startsWith('/api/v2/public/history'), method: 'GET' })
+      .reply(() => {
+        calls += 1;
+        if (down) return { statusCode: 500, data: 'boom' };
+        const row = (hoursAgo: number, extra: Record<string, unknown>) => ({
+          user: { id: 'u1', username: 'alice' },
+          startedAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+          durationMs: 1_800_000,
+          platform: 'Plex Web',
+          ...extra,
+        });
+        return {
+          statusCode: 200,
+          data: JSON.stringify({
+            data: [
+              row(1, { mediaType: 'movie', mediaTitle: 'Orbite', tmdbId: 42, isTranscode: true }),
+              row(2, { mediaType: 'movie', mediaTitle: 'Orbite', tmdbId: 42, isTranscode: false }),
+              row(24 * 40, { mediaType: 'movie', mediaTitle: 'Ancien' }),
+            ],
+            meta: { nextCursor: null },
+          }),
+          responseOptions: { headers: { 'content-type': 'application/json' } },
+        };
+      })
+      .persist();
+
+    const failed = (
+      await current.browser.get('/api/tracearr/summary?range=7')
+    ).json<WatchSummary>();
+    expect(failed).toMatchObject({ range: 7, available: false, totals: { plays: 0 } });
+    down = false;
+    const week = (await current.browser.get('/api/tracearr/summary?range=7')).json<WatchSummary>();
+    expect(JSON.stringify(week)).not.toMatch(/"u1"/);
+    expect(week).toMatchObject({
+      range: 7,
+      available: true,
+      totals: { plays: 2, watchTimeMs: 3_600_000, viewers: 1, transcodePercent: 50 },
+      truncated: false,
+    });
+    expect(week.topUsers[0]).toMatchObject({ label: 'Alice', plays: 2 });
+    expect(week.topUsers[0]?.userKey).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(week.topMovies.map((m) => [m.label, m.plays])).toEqual([['Orbite', 2]]);
+    expect(week.topClients.map((c) => c.label)).toEqual(['Plex Web']);
+    const before = calls;
+    await current.browser.get('/api/tracearr/summary?range=7');
+    expect(calls).toBe(before);
+    // Période inconnue → 30 jours.
+    const fallback = (
+      await current.browser.get('/api/tracearr/summary?range=12')
+    ).json<WatchSummary>();
+    expect(fallback.range).toBe(30);
+  });
+
   it('graphiques : forme neutre en cas d’échec', async () => {
     const current = await open();
     current.agent
@@ -512,5 +635,157 @@ describe('Emby', () => {
       .intercept({ path: (p) => p.startsWith('/emby/Items?'), method: 'GET' })
       .reply(500, 'boom');
     expect((await current.browser.get('/api/emby/latest')).json()).toEqual([]);
+  });
+});
+
+describe('Plex', () => {
+  const json = { headers: { 'content-type': 'application/json' } };
+  const container = (body: Record<string, unknown>) => ({ MediaContainer: body });
+
+  it('droit de lecture exigé ; activité avec le jeton en en-tête', async () => {
+    const denied = await open('user', { emby: 'read' });
+    expect((await denied.browser.get('/api/plex/activity')).statusCode).toBe(403);
+    await denied.close();
+    env = undefined;
+    const current = await open();
+    current.agent
+      .get(PLEX)
+      .intercept({
+        path: '/status/sessions',
+        method: 'GET',
+        headers: { 'x-plex-token': 'p-token' },
+      })
+      .reply(
+        200,
+        container({ Metadata: [{ ratingKey: '1', type: 'movie', title: 'Film', Session: {} }] }),
+        json,
+      );
+    expect((await current.browser.get('/api/plex/activity')).json<Activity>()).toMatchObject({
+      connected: true,
+      directPlayCount: 1,
+      sessions: [{ title: 'Film', poster: 'api/plex/image?item=1' }],
+    });
+  });
+
+  it('jeton refusé → erreur « auth »', async () => {
+    const current = await open();
+    current.agent.get(PLEX).intercept({ path: '/status/sessions', method: 'GET' }).reply(401, '');
+    expect((await current.browser.get('/api/plex/activity')).json<Activity>().error).toBe('auth');
+  });
+
+  it('fiche TMDB (une saison remonte à sa série) ; identifiants invalides refusés', async () => {
+    const current = await open();
+    const pool = current.agent.get(PLEX);
+    pool
+      .intercept({ path: (p) => p.startsWith('/library/metadata/30?'), method: 'GET' })
+      .reply(200, container({ Metadata: [{ type: 'season', parentRatingKey: '20' }] }), json);
+    pool
+      .intercept({ path: (p) => p.startsWith('/library/metadata/20?'), method: 'GET' })
+      .reply(200, container({ Metadata: [{ type: 'show', Guid: [{ id: 'tmdb://1399' }] }] }), json);
+    expect((await current.browser.get('/api/plex/quicklook/30')).json()).toEqual({
+      type: 'tv',
+      id: 1399,
+    });
+    expect((await current.browser.get('/api/plex/quicklook/zz')).statusCode).toBe(400);
+    expect((await current.browser.get('/api/plex/image?item=..%2Fx')).statusCode).toBe(404);
+  });
+
+  it('affiche par le transcodeur de Plex, image matricielle seulement', async () => {
+    const current = await open();
+    current.agent
+      .get(PLEX)
+      .intercept({
+        path: (p) => p.startsWith('/photo/:/transcode?') && p.includes('metadata%2F5%2Fthumb'),
+        method: 'GET',
+      })
+      .reply(200, Buffer.from([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
+    const image = await current.browser.get('/api/plex/image?item=5');
+    expect(image.statusCode).toBe(200);
+    expect(image.headers['content-type']).toBe('image/jpeg');
+  });
+
+  it('bibliothèques : éléments et épisodes ; panne → liste vide, relue ensuite', async () => {
+    const current = await open();
+    const pool = current.agent.get(PLEX);
+    pool.intercept({ path: '/library/sections', method: 'GET' }).reply(500, 'boom');
+    expect((await current.browser.get('/api/plex/libraries')).json()).toEqual([]);
+    pool.intercept({ path: '/library/sections', method: 'GET' }).reply(
+      200,
+      container({
+        Directory: [
+          { key: '1', title: 'Films', type: 'movie' },
+          { key: '2', title: 'Séries', type: 'show' },
+          { key: '9', title: 'Vidéos perso', type: 'clip' },
+        ],
+      }),
+      json,
+    );
+    pool
+      .intercept({ path: (p) => p.startsWith('/library/sections/1/all?'), method: 'GET' })
+      .reply(200, container({ size: 0, totalSize: 120 }), json);
+    pool
+      .intercept({
+        path: (p) => p.startsWith('/library/sections/2/all?') && !p.includes('type=4'),
+        method: 'GET',
+      })
+      .reply(200, container({ size: 0, totalSize: 8 }), json);
+    pool
+      .intercept({
+        path: (p) => p.startsWith('/library/sections/2/all?') && p.includes('type=4'),
+        method: 'GET',
+      })
+      .reply(200, container({ size: 0, totalSize: 240 }), json);
+    expect((await current.browser.get('/api/plex/libraries')).json()).toEqual([
+      { name: 'Films', type: 'movie', count: 120, childCount: null },
+      { name: 'Séries', type: 'show', count: 8, childCount: 240 },
+    ]);
+  });
+
+  it('« Ouvrir dans Plex » : index lu une fois, lien app.plex.tv, absent → null', async () => {
+    const current = await open();
+    const pool = current.agent.get(PLEX);
+    pool
+      .intercept({ path: '/', method: 'GET' })
+      .reply(200, container({ machineIdentifier: 'm1', version: '1.41' }), json);
+    pool
+      .intercept({ path: '/library/sections', method: 'GET' })
+      .reply(200, container({ Directory: [{ key: '1', title: 'Films', type: 'movie' }] }), json);
+    pool
+      .intercept({
+        path: (p) => p.startsWith('/library/sections/1/all?') && p.includes('includeGuids=1'),
+        method: 'GET',
+      })
+      .reply(
+        200,
+        container({ Metadata: [{ ratingKey: '10', Guid: [{ id: 'tmdb://603' }] }] }),
+        json,
+      );
+    const found = await current.browser.get('/api/plex/locate?type=movie&tmdbId=603');
+    expect(found.json()).toEqual({
+      url: 'https://app.plex.tv/desktop/#!/server/m1/details?key=%2Flibrary%2Fmetadata%2F10',
+    });
+    // Index partagé : les intercepteurs sont consommés, aucun nouvel appel.
+    expect((await current.browser.get('/api/plex/locate?type=movie&tmdbId=604')).json()).toEqual({
+      url: null,
+    });
+    expect((await current.browser.get('/api/plex/locate?type=film')).statusCode).toBe(400);
+  });
+
+  it('« Ouvrir dans Plex » : Plex injoignable → null, sans garder l’échec', async () => {
+    const current = await open();
+    const pool = current.agent.get(PLEX);
+    pool.intercept({ path: '/', method: 'GET' }).reply(500, 'boom');
+    expect((await current.browser.get('/api/plex/locate?type=movie&tmdbId=603')).json()).toEqual({
+      url: null,
+    });
+    pool
+      .intercept({ path: '/', method: 'GET' })
+      .reply(200, container({ machineIdentifier: 'm1' }), json);
+    pool
+      .intercept({ path: '/library/sections', method: 'GET' })
+      .reply(200, container({ Directory: [] }), json);
+    expect((await current.browser.get('/api/plex/locate?type=movie&tmdbId=603')).statusCode).toBe(
+      200,
+    );
   });
 });

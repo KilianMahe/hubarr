@@ -120,6 +120,9 @@ const COLORS: Record<NotifyKind, string> = { success: 'success', error: 'error',
           <v-list-item-title class="text-body-medium notification-text">{{
             t(entry.key, entry.values ?? {})
           }}</v-list-item-title>
+          <v-list-item-subtitle v-if="entry.description" class="text-body-small">{{
+            t(entry.description.key, entry.description.values ?? {})
+          }}</v-list-item-subtitle>
           <v-list-item-subtitle class="text-body-small">
             <time
               :datetime="new Date(entry.at).toISOString()"

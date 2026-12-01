@@ -9,11 +9,11 @@ Seuls **Docker Engine**, **Docker Compose v2**, `git` et `make` sont nécessaire
 ```sh
 git clone https://github.com/KilianMahe/hubarr.git
 cd Hubarr
-make hooks   # une fois : make check-fast au commit, make check au push
+make hooks   # une fois : make check-staged au commit, make check au push
 make dev     # API :7070, front :5173, faux services :7171, doc :5174
 ```
 
-Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechargent à chaud ; la base de développement vit dans `data-dev/`. Les **faux services** (`e2e/mocks`) imitent Radarr, Sonarr, Prowlarr, Bazarr, Seerr, les clients de téléchargement, Tautulli, Tracearr, Emby et TMDB : renseignez par exemple `http://mocks:7171/radarr` avec la clé `e2e-radarr-key`. `make stack` ajoute une vraie stack (Radarr, Sonarr, Prowlarr, qBittorrent, SABnzbd) pour tester contre les applications réelles.
+Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechargent à chaud ; la base de développement vit dans `data-dev/`. Les **faux services** (`e2e/mocks`) imitent Radarr, Sonarr, Prowlarr, Bazarr, Seerr, les clients de téléchargement, Tautulli, Tracearr, Emby, Plex et TMDB : renseignez par exemple `http://mocks:7171/radarr` avec la clé `e2e-radarr-key`. `make stack` ajoute une vraie stack (Radarr, Sonarr, Prowlarr, qBittorrent, SABnzbd) pour tester contre les applications réelles.
 
 ## Commandes
 
@@ -23,7 +23,8 @@ Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechar
 | `make install`                               | Installe les dépendances (après un changement de `package.json`)                            |
 | `make sh`                                    | Shell dans le conteneur `server`                                                            |
 | `make lint`, `make typecheck`, `make test`   | ESLint + Prettier, types, tests Vitest                                                      |
-| `make check-fast`                            | Lint + types (hook pre-commit)                                                              |
+| `make check-fast`                            | Lint + types de tout le dépôt                                                               |
+| `make check-staged`                          | Hook pre-commit : lint et format des fichiers indexés (avec cache), types incrémentaux      |
 | `make check`                                 | Lint + types + tests + licences                                                             |
 | `make scan`                                  | Analyse Trivy des vulnérabilités des dépendances et de l'image `hubarr:local`, à la demande |
 | `make e2e`                                   | Build de l'image puis Playwright en desktop et mobile (`GREP=motif` pour filtrer)           |
@@ -33,7 +34,7 @@ Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechar
 | `make openapi SERVICE=radarr`                | Régénère les types d'un service depuis sa spécification OpenAPI                             |
 | `make docs`                                  | Build de la documentation                                                                   |
 | `make publish VERSION=x.y.z`                 | Pousse `naroner/hubarr:x.y.z` et `latest` (pas pour une préversion) sur Docker Hub          |
-| `make release VERSION=x.y.z`                 | Publication locale (voir plus bas)                                                          |
+| `make release VERSION=x.y.z`                 | Prépare une version (voir plus bas)                                                         |
 | `make help`                                  | Toutes les cibles                                                                           |
 
 ## Conventions
@@ -62,7 +63,7 @@ Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechar
 
 - **Vitest** : `apps/server/test` (routes via `fastify.inject`, clients contre `MockAgent`, cache, base en mémoire) et `apps/web/test` (composants avec `@vue/test-utils`). Lancer un sous-ensemble : `docker compose -f compose.dev.yml run --rm server sh -c 'cd apps/server && pnpm exec vitest run test/modules/web'`.
 - **Playwright** : l'image de production réelle (`e2e-app`, base neuve en mémoire), la même image sous un préfixe de chemin (`e2e-app-prefix`) et les faux services (`e2e-mocks`). Deux projets, desktop (1440 px) et mobile (Pixel 7), plus des contrôles d'accessibilité.
-- Le hook git (`make hooks`) lance `make check-fast` avant chaque commit. Ne le contournez pas. Lancez `make check` avant de pousser.
+- Le hook git (`make hooks`) lance `make check-staged` avant chaque commit : ESLint et Prettier (avec cache) sur les seuls fichiers indexés, et un typage incrémental de chaque paquet. Ne le contournez pas. Le typage complet du front (`vue-tsc`) demande environ 3 Go : ses scripts portent le tas de Node à 4 Go (`NODE_OPTIONS`), la limite par défaut (un quart de la mémoire) étant trop basse sur une machine de moins de 16 Go. `make check-fast` lint tout le dépôt, pour un changement qui pourrait casser un fichier non modifié. Lancez `make check` avant de pousser.
 - **Vulnérabilités** : `make scan` lance Trivy sur `pnpm-lock.yaml` et sur l'image de production. Il échoue sur une vulnérabilité HIGH ou CRITICAL corrigeable dans une dépendance de production ou dans l'image (`trivy.yaml`) ; les exceptions acceptées vont dans `.trivyignore.yaml`, chacune avec une justification et une date d'expiration.
 
 ## Publier une version
@@ -71,13 +72,13 @@ Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechar
 make release VERSION=1.2.0
 ```
 
-La cible vérifie que l'arbre est propre, lance `make check` et `make e2e`, reporte la section « Non publié » du `CHANGELOG.md` sous la nouvelle version, crée le commit (qui inclut aussi les captures de référence Playwright que `make e2e` vient de régénérer dans `e2e/playwright/screenshots`) et le tag `v1.2.0`, puis construit l'image et l'étiquette `hubarr:local`, `naroner/hubarr:1.2.0` et `naroner/hubarr:latest`.
+La cible vérifie que vous êtes sur `main` avec un arbre propre, lance `make e2e` (la CI ne lance pas les tests de bout en bout : c'est leur passage complet avant une version), reporte la section « Non publié » du `CHANGELOG.md` sous la nouvelle version, puis crée le commit (qui inclut aussi les captures de référence Playwright que `make e2e` vient de régénérer dans `e2e/playwright/screenshots`) et le tag `v1.2.0`. Elle ne lance pas `make check`, que la CI passe déjà sur chaque push sur `main`, et ne construit pas l'image de la version, que la CI construit elle-même (`make prod` construit `hubarr:local` pour essayer la version en local).
 
-Le push du tag (`git push origin main --follow-tags`) lance la chaîne de publication de la CI du projet, qui publie tout : l'image Docker Hub (`1.2.0`, et `latest` sauf pour une préversion comme `1.2.0-rc.1`), le dépôt public GitHub, la release GitHub et la description Docker Hub. Elle vérifie d'abord que le tag est sur `main` et que `package.json` et `CHANGELOG.md` portent la version. Chaque étape peut être relancée sans risque : une version déjà sur GitHub est laissée telle quelle et la page de release est mise à jour. Un tag contenant `dryrun` (par exemple `v0.0.0-dryrun.1`) déroule la même chaîne sans rien publier : il construit l'image, vérifie la connexion à Docker Hub et l'accès en écriture à GitHub, et affiche les notes de version.
+Le push du tag (`git push origin main --follow-tags`) lance la chaîne de publication de la CI du projet, qui publie tout : l'image Docker Hub (`1.2.0`, et `latest` sauf pour une préversion comme `1.2.0-rc.1`), le dépôt public GitHub, la release GitHub et la description Docker Hub. Elle vérifie d'abord que le tag est sur `main`, que `package.json` et `CHANGELOG.md` portent la version, que le commit de version ne change que ce que change `make release`, et que le job `check` est passé sur le commit de `main` dont il part. Chaque étape peut être relancée sans risque : une version déjà sur GitHub est laissée telle quelle et la page de release est mise à jour. Un tag contenant `dryrun` (par exemple `v0.0.0-dryrun.1`) déroule la même chaîne sans rien publier : il construit l'image, vérifie la connexion à Docker Hub et l'accès en écriture à GitHub, et affiche les notes de version.
 
 Les mêmes étapes se lancent aussi à la main :
 
-- `make publish VERSION=1.2.0` : Docker Hub ;
+- `make publish VERSION=1.2.0` : Docker Hub (construit d'abord l'image si elle manque) ;
 - `make publish-github VERSION=1.2.0` : dépôt public GitHub, un commit par version (en SSH avec le remote `github`, ou en HTTPS avec `GITHUB_PUSH_TOKEN` ; `DRY_RUN=1` vérifie l'accès sans pousser) ;
 - `GITHUB_TOKEN=… make github-release VERSION=1.2.0` : page de release GitHub à partir du changelog (`DRY_RUN=1` pour un aperçu) ;
 - `DOCKERHUB_TOKEN=… make dockerhub-description` (jeton de portée « Read, Write, Delete ») : description Docker Hub depuis `docker/DOCKERHUB.md`.

@@ -32,20 +32,26 @@ const session = useSessionStore();
 const router = useRouter();
 const theme = useHubarrTheme();
 
-// Bibliothèques : dans la barre du bas ; Accueil et Calendrier aussi.
+// Bibliothèques : dans la barre du bas (la section ne garde que
+// Maintenance) ; Accueil et Calendrier aussi.
 const sections = computed<DrawerServiceSection[]>(() =>
-  buildDrawerSections(session.services)
-    .filter((section) => section.titleKey !== 'sidebar.section.library')
-    .map((section) =>
-      section.titleKey === null
+  buildDrawerSections(session.services, { admin: session.isAdmin })
+    .map((section) => {
+      if (section.titleKey === 'sidebar.section.library') {
+        return {
+          ...section,
+          items: section.items.filter((item) => item.key === 'maintenance'),
+        };
+      }
+      return section.titleKey === null
         ? {
             titleKey: 'sidebar.section.explore',
             items: section.items.filter(
               (item) => item.key !== 'sidebar.nav.home' && item.key !== 'calendar',
             ),
           }
-        : section,
-    )
+        : section;
+    })
     .filter((section) => section.items.length > 0),
 );
 const links = computed(() =>

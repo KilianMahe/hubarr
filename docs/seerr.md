@@ -1,6 +1,6 @@
 # Connect Seerr
 
-Hubarr administers [Seerr](https://github.com/Fallenbagel/jellyseerr) (formerly Jellyseerr / Overseerr): user requests, accounts and permissions, settings, Radarr and Sonarr servers, jobs, cache and logs. These screens are reserved for administrators.
+Hubarr administers [Seerr](https://github.com/Fallenbagel/jellyseerr) (formerly Jellyseerr / Overseerr): user requests, accounts and permissions, settings, Radarr and Sonarr servers, jobs, cache and logs. These screens are reserved for administrators. Users with the **Request** level can [request titles from discover](./discover.md#request-with-seerr), as their own Seerr user; their requests page only lists their own requests (those of their Seerr user), and its **New request** button opens discover.
 
 ## Configure the service
 

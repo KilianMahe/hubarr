@@ -9,6 +9,12 @@ import { ApiError } from '../src/app/api/client';
 import { handleSessionError } from '../src/app/api/errors';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { resolveNavigation } from '../src/app/router/guards';
+import {
+  isSidebarRailShortcut,
+  readSidebarRail,
+  setSidebarRail,
+  SIDEBAR_RAIL_STORAGE_KEY,
+} from '../src/app/sidebar-rail';
 import { useNotifyStore } from '../src/app/stores/notify';
 import { loginErrorKey } from '../src/features/auth/login-error';
 import { avatarProblem, membershipOf } from '../src/features/profile/membership';
@@ -134,8 +140,7 @@ describe('assistant d’installation', () => {
     });
     expect(session.user).toEqual(ADMIN);
     expect(session.setupRequired).toBe(false);
-    expect(router.currentRoute.value.name).toBe('settings');
-    expect(router.currentRoute.value.hash).toBe('#section-services');
+    expect(router.currentRoute.value.name).toBe('settings-services');
     expect(useNotifyStore().queue.at(-1)?.key).toBe('setup.flash.connect_services');
   });
 
@@ -249,6 +254,31 @@ describe('shell connecté', () => {
     expect(wrapper.get('[data-test="drawer-profile"]').text()).toContain(t('users.role.admin'));
   });
 
+  it('barre latérale repliable en rail : bouton, touche `[`, choix mémorisé', async () => {
+    setSidebarRail(false);
+    fakeFetch({});
+    const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
+    await settle();
+    const drawer = () => wrapper.get('[data-test="nav-drawer"]');
+    const toggle = () => wrapper.get('[data-test="drawer-rail-toggle"]');
+    expect(toggle().attributes('aria-label')).toBe(t('sidebar.footer.collapse'));
+
+    await toggle().trigger('click');
+    expect(drawer().classes()).toContain('sidebar--rail');
+    expect(localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('rail');
+    expect(toggle().attributes('aria-label')).toBe(t('sidebar.footer.expand'));
+    // Libellés masqués, mais le lien Code source reste visible (icône nommée).
+    expect(drawer().find('[data-test="drawer-version"]').exists()).toBe(false);
+    const source = drawer().get('[data-test="drawer-footer-footer.source_code"]');
+    expect(source.attributes('href')).toBe(SOURCE_CODE_URL);
+    expect(source.attributes('aria-label')).toBe(t('footer.source_code'));
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }));
+    await settle();
+    expect(drawer().classes()).not.toContain('sidebar--rail');
+    expect(readSidebarRail()).toBe(false);
+  });
+
   it('cache les paramètres à un utilisateur non admin', async () => {
     fakeFetch({});
     const user = { ...ADMIN, role: 'user' as const };
@@ -291,6 +321,7 @@ describe('profil', () => {
     displayNameRaw: 'Admin',
     createdAt: '2026-01-01T00:00:00.000Z',
     lastLoginAt: null,
+    plexAccount: false,
     watchlist: { count: 0, recent: [] },
   };
 
@@ -320,6 +351,16 @@ describe('profil', () => {
       (wrapper.get('[data-test="profile-current-password"] input').element as HTMLInputElement)
         .value,
     ).toBe('');
+  });
+
+  it('compte Plex : pas de changement de mot de passe', async () => {
+    fakeFetch({ 'GET /api/profil': () => ({ body: { ...profile, plexAccount: true } }) });
+    const { wrapper } = await mountApp('/profil', bootstrapOf({ user: ADMIN }));
+    await settle();
+    expect(wrapper.get('[data-test="profile-password-plex"]').text()).toBe(
+      t('profile.password.plex'),
+    );
+    expect(wrapper.find('[data-test="profile-current-password"]').exists()).toBe(false);
   });
 
   it('affiche l’erreur du mot de passe actuel', async () => {
@@ -418,5 +459,34 @@ describe('accent unique', () => {
     // Lavande #8b8cf8.
     expect(css).toMatch(/--v-theme-primary:\s*139,\s*140,\s*248/);
     expect(css).toMatch(/--v-theme-service:\s*139,\s*140,\s*248/);
+  });
+});
+
+describe('raccourci du rail', () => {
+  const key = (init: KeyboardEventInit, target?: HTMLElement) => {
+    const event = new KeyboardEvent('keydown', { key: '[', ...init });
+    if (target) Object.defineProperty(event, 'target', { value: target });
+    return event;
+  };
+
+  it('touche `[` seule, hors champ de saisie et hors dialogue', () => {
+    expect(isSidebarRailShortcut(key({}))).toBe(true);
+    expect(isSidebarRailShortcut(key({}, document.createElement('button')))).toBe(true);
+    expect(isSidebarRailShortcut(key({ key: ']' }))).toBe(false);
+    expect(isSidebarRailShortcut(key({ ctrlKey: true }))).toBe(false);
+    expect(isSidebarRailShortcut(key({}, document.createElement('input')))).toBe(false);
+    const overlay = document.createElement('div');
+    overlay.className = 'v-overlay__content';
+    const inside = document.createElement('button');
+    overlay.append(inside);
+    expect(isSidebarRailShortcut(key({}, inside))).toBe(false);
+  });
+
+  it('valeur inconnue ou stockage absent : barre dépliée', () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, 'other');
+    expect(readSidebarRail()).toBe(false);
+    expect(readSidebarRail(null)).toBe(false);
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, 'rail');
+    expect(readSidebarRail()).toBe(true);
   });
 });

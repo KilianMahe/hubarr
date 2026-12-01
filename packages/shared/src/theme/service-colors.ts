@@ -9,6 +9,15 @@
 
 import type { ServiceId } from '../constants/services';
 
+/**
+ * Bouton « Se connecter avec Plex » (et « Se connecter à Plex ») : seule
+ * exception à la règle ci-dessus, à la demande de l'utilisateur. Comme les
+ * boutons de connexion d'un tiers, il reprend la couleur de l'application
+ * officielle de Plex (jaune #e5a00d, texte noir), identique dans les deux
+ * variantes du thème.
+ */
+export const PLEX_SIGN_IN_BUTTON = { background: '#e5a00d', text: '#000000' } as const;
+
 export const SERVICE_COLORS: Record<ServiceId, { dark: string; light: string }> = {
   radarr: { dark: '#f5c518', light: '#a16207' },
   sonarr: { dark: '#3fc1f0', light: '#0369a1' },
@@ -23,8 +32,10 @@ export const SERVICE_COLORS: Record<ServiceId, { dark: string; light: string }> 
   tautulli: { dark: '#f59e0b', light: '#b45309' },
   tracearr: { dark: '#e879f9', light: '#a21caf' },
   emby: { dark: '#4ade80', light: '#15803d' },
+  plex: { dark: '#e5a00d', light: '#a16207' },
   seerr: { dark: '#c084fc', light: '#7e22ce' },
   tmdb: { dark: '#22d3ee', light: '#0e7490' },
+  truenas: { dark: '#38bdf8', light: '#0369a1' },
 };
 
 /** Couleur de repère d'un service dans la variante affichée. */

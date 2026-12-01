@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Page TrueNAS (lot 5), droit de lecture sur TrueNAS :
+// - `GET /api/truenas` : système, processeur, mémoire, pools, alertes ;
+// - `GET /api/truenas/history?range=24h|7d` : courbes du processeur, de la
+//   mémoire et de la température (mesures du monitoring) ;
+// - `POST /api/truenas/settings` (admins) : seuils des notifications.
+
+import {
+  trueNasHistoryQuerySchema,
+  trueNasHistorySchema,
+  trueNasOverviewSchema,
+  trueNasSettingsSaveSchema,
+  trueNasSettingsSchema,
+} from '@hubarr/shared';
+import type { FastifyPluginAsync } from 'fastify';
+import type { ZodTypeProvider } from '../../http/zod';
+import { guardServiceModule } from '../../plugins/access';
+
+export const trueNasRoutes: FastifyPluginAsync = async (instance) => {
+  const app = instance.withTypeProvider<ZodTypeProvider>();
+  guardServiceModule(app);
+
+  app.get(
+    '/api/truenas',
+    { config: { service: 'truenas' }, schema: { response: { 200: trueNasOverviewSchema } } },
+    async (_request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      return app.truenas.overview();
+    },
+  );
+
+  app.get(
+    '/api/truenas/history',
+    {
+      config: { service: 'truenas' },
+      schema: {
+        querystring: trueNasHistoryQuerySchema,
+        response: { 200: trueNasHistorySchema },
+      },
+    },
+    async (request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      return app.truenas.history(request.query.range);
+    },
+  );
+
+  app.post(
+    '/api/truenas/settings',
+    {
+      config: { service: 'truenas', permission: 'admin', audit: { action: 'settings.update' } },
+      schema: { body: trueNasSettingsSaveSchema, response: { 200: trueNasSettingsSchema } },
+    },
+    async (request) => app.truenas.saveSettings(request.body),
+  );
+};

@@ -16,6 +16,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { Db } from '../../db/client';
+import { isPlexLoginEnabled } from '../plex-auth/plex-auth';
 import { colorOf, instanceInMenu, listInstances } from '../instances/instances';
 import { isServiceConfigured, isServiceDisabled } from '../services/config';
 import { readResolvedPreferences } from '../settings/preferences';
@@ -91,6 +92,7 @@ export const bootstrapRoutes: FastifyPluginAsync<BootstrapRoutesOptions> = async
         // Sans session : ni version ni préférences de l'installation, fuseau du
         // serveur compris (le client les relit après la connexion).
         version: request.user === null ? '' : options.version,
+        plexLogin: app.setup.isCompleted() && isPlexLoginEnabled(app.db),
         services:
           request.user === null || !app.setup.isCompleted()
             ? NO_SERVICES

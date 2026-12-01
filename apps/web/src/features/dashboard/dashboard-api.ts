@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Appels de l'API du tableau de bord (`/api/tableau-de-bord/…`, P4.1) et
 // logique d'affichage testée hors composants (jours de la semaine, dates
-// relatives, salutation, réordonnancement de la mise en page).
+// relatives, salutation).
 
 import {
   addDays,
@@ -10,6 +10,11 @@ import {
   dashboardDownloadsSchema,
   dashboardEmbySchema,
   dashboardHealthSchema,
+  dashboardMyRequestsSchema,
+  dashboardNotificationsSchema,
+  dashboardThroughputSchema,
+  homeShortcutsSchema,
+  dashboardStatusSchema,
   dashboardHeroSchema,
   dashboardPageSchema,
   dashboardRecentSchema,
@@ -18,10 +23,17 @@ import {
   dashboardTransmissionSchema,
   dashboardTrendingSchema,
   dashboardUpcomingSchema,
+  okResponseSchema,
   quickLookDetailSchema,
   type DashboardDownloads,
-  type DashboardLayout,
   type DashboardRef,
+  type DashboardThroughput,
+  type HomeShortcuts,
+  type MonitoredService,
+  type MyRequestState,
+  type MyWatchProgress,
+  type ProgressItem,
+  type HomeLayout,
   type UpcomingItem,
 } from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
@@ -32,12 +44,29 @@ const widget = (name: string) => `/api/tableau-de-bord/widget/${name}`;
 
 export const dashboardApi = {
   page: (signal?: AbortSignal) => api.get('/api/tableau-de-bord', dashboardPageSchema, signal),
+  /** Disposition des widgets du compte (lot 9). */
+  saveLayout: (layout: HomeLayout) =>
+    api.post('/api/tableau-de-bord/disposition', layout, okResponseSchema),
+  resetLayout: () =>
+    api.post('/api/tableau-de-bord/disposition/reinitialiser', {}, okResponseSchema),
   hero: (signal?: AbortSignal) => api.get(widget('hero'), dashboardHeroSchema, signal),
   upcoming: (signal?: AbortSignal) => api.get(widget('upcoming'), dashboardUpcomingSchema, signal),
   requests: (signal?: AbortSignal) => api.get(widget('requests'), dashboardRequestsSchema, signal),
   attention: (signal?: AbortSignal) =>
     api.get(widget('attention'), dashboardAttentionSchema, signal),
   health: (signal?: AbortSignal) => api.get(widget('health'), dashboardHealthSchema, signal),
+  /** Statut des services et mes demandes (lot 9.2). */
+  status: (signal?: AbortSignal) => api.get(widget('status'), dashboardStatusSchema, signal),
+  myRequests: (signal?: AbortSignal) =>
+    api.get(widget('my-requests'), dashboardMyRequestsSchema, signal),
+  /** Débit, dernières notifications et raccourcis (lot 9.3). */
+  throughput: (signal?: AbortSignal) =>
+    api.get(widget('throughput'), dashboardThroughputSchema, signal),
+  notifications: (signal?: AbortSignal) =>
+    api.get(widget('notifications'), dashboardNotificationsSchema, signal),
+  shortcuts: (signal?: AbortSignal) => api.get(widget('shortcuts'), homeShortcutsSchema, signal),
+  saveShortcuts: (value: HomeShortcuts) =>
+    api.post('/api/tableau-de-bord/raccourcis', value, homeShortcutsSchema),
   activity: (signal?: AbortSignal) => api.get(widget('plex'), dashboardActivitySchema, signal),
   emby: (signal?: AbortSignal) => api.get(widget('emby'), dashboardEmbySchema, signal),
   transmission: (signal?: AbortSignal) =>
@@ -125,20 +154,6 @@ export function refLocation(ref: DashboardRef): RouteLocationRaw {
   return mediaDetailLocation(ref.type === 'series' ? 'sonarr' : 'radarr', ref.slug, ref.id);
 }
 
-/** Déplace une section d'un cran (mode édition de la mise en page). */
-export function moveSection(
-  layout: DashboardLayout,
-  index: number,
-  delta: -1 | 1,
-): DashboardLayout {
-  const target = index + delta;
-  if (target < 0 || target >= layout.length) return layout;
-  const next = [...layout];
-  const [moved] = next.splice(index, 1);
-  if (moved !== undefined) next.splice(target, 0, moved);
-  return next;
-}
-
 /** Barre du graphique des téléchargements : hauteur relative (0 à 1) au jour le plus chargé. */
 export type DownloadBar<T extends { bytes: number } = DashboardDownloads['days'][number]> = T & {
   ratio: number;
@@ -170,4 +185,178 @@ export function shortDay(day: string, locale: string): string {
     month: 'short',
     timeZone: 'UTC',
   }).format(date);
+}
+
+// ── Widgets du lot 9.2 ──────────────────────────────────────────────────────
+
+/** Titres de « Reprendre » puis de « À suivre », sans doublon, 20 au plus. */
+export function resumeItems(progress: MyWatchProgress | undefined): ProgressItem[] {
+  if (!progress?.linked) return [];
+  const byId = new Map<string, ProgressItem>();
+  for (const item of [...progress.resume, ...progress.nextUp]) {
+    if (!byId.has(item.id)) byId.set(item.id, item);
+  }
+  return [...byId.values()].slice(0, 20);
+}
+
+/** Services dont une mise à jour est signalée, par nom. */
+export function pendingUpdates(services: readonly MonitoredService[]): MonitoredService[] {
+  return services
+    .filter((service) => service.update !== null)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Teinte de l'état d'une demande. */
+export const MY_REQUEST_COLORS: Record<MyRequestState, string> = {
+  pending: 'warning',
+  declined: 'error',
+  failed: 'error',
+  approved: 'info',
+  processing: 'info',
+  partial: 'info',
+  available: 'success',
+};
+
+/** Interface réseau TrueNAS du widget : première non masquée au lien actif, sinon première non masquée. */
+export function primaryInterface<T extends { hidden: boolean; linkUp: boolean | null }>(
+  interfaces: readonly T[],
+): T | null {
+  const shown = interfaces.filter((iface) => !iface.hidden);
+  return shown.find((iface) => iface.linkUp === true) ?? shown[0] ?? null;
+}
+
+/** Fiche ouverte au clic sur une sortie (aperçu rapide de sa bibliothèque), `null` sans id. */
+export function upcomingRef(item: UpcomingItem): DashboardRef | null {
+  if (item.id === null) return null;
+  return {
+    kind: 'library',
+    type: item.type === 'movie' ? 'movie' : 'series',
+    slug: item.slug,
+    id: item.id,
+  };
+}
+
+/**
+ * Ligne d'informations d'une sortie : heure de diffusion d'un épisode, son
+ * code, puis le type de sortie d'un film ou la chaîne.
+ */
+export function upcomingMeta(
+  item: UpcomingItem,
+  t: (key: string) => string,
+  time: (iso: string) => string | null,
+): string {
+  return [
+    item.at ? time(item.at) : null,
+    item.type === 'episode' ? item.episodeCode : null,
+    item.releaseKind ? t(`dashboard.release_badge.${item.releaseKind}`) : item.network,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Sorties du jour (premier jour de la fenêtre) : films d'abord, puis épisodes par heure. */
+export function todayReleases(
+  data: { today: string; items: readonly UpcomingItem[] } | undefined,
+): UpcomingItem[] {
+  if (data === undefined) return [];
+  return data.items
+    .filter((item) => item.day === data.today)
+    .sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '') || a.title.localeCompare(b.title));
+}
+
+// ── Débit en direct (lot 9.3) ──────────────────────────────────────────────
+
+/** Points gardés pour la courbe du débit : 30 relevés de 10 s (5 minutes). */
+export const THROUGHPUT_HISTORY = 30;
+
+export interface ThroughputSample {
+  /** Horodatage du relevé (ms). */
+  at: number;
+  down: number;
+  up: number;
+}
+
+/** Débits cumulés des clients joignables et téléchargements en cours. */
+export function throughputTotals(clients: DashboardThroughput['clients']): {
+  down: number;
+  up: number;
+  active: number;
+} {
+  const ok = clients.filter((client) => client.ok);
+  return {
+    down: ok.reduce((sum, client) => sum + client.down, 0),
+    up: ok.reduce((sum, client) => sum + client.up, 0),
+    active: ok.reduce((sum, client) => sum + client.active, 0),
+  };
+}
+
+/** Ajoute un relevé à l'historique, coupé aux `max` derniers. */
+export function pushSample(
+  history: readonly ThroughputSample[],
+  sample: ThroughputSample,
+  max = THROUGHPUT_HISTORY,
+): ThroughputSample[] {
+  return [...history, sample].slice(-max);
+}
+
+/** VPN connecté : serveur de contrôle joignable et tunnel en marche (état inconnu toléré). */
+export function vpnConnected(vpn: NonNullable<DashboardThroughput['vpn']>): boolean {
+  return vpn.ok && (vpn.status === null || vpn.status === 'running');
+}
+
+// ── Raccourcis (lot 9.3) ───────────────────────────────────────────────────
+
+export interface ShortcutPage {
+  label: string;
+  /** Chemin dans l'application (`/films`). */
+  path: string;
+  icon: string | undefined;
+}
+
+interface DrawerLike {
+  label?: string;
+  labelKey?: string;
+  icon?: string;
+  to?: RouteLocationRaw;
+  children?: DrawerLike[];
+}
+
+/**
+ * Pages proposées comme raccourcis : entrées de la barre latérale (et leurs
+ * entrées filles), une fois chacune, avec le chemin résolu par le routeur.
+ */
+export function shortcutPages(
+  sections: readonly { items: readonly DrawerLike[] }[],
+  translate: (key: string) => string,
+  resolve: (to: RouteLocationRaw) => string,
+): ShortcutPage[] {
+  const pages: ShortcutPage[] = [];
+  const seen = new Set<string>();
+  const visit = (item: DrawerLike, icon: string | undefined) => {
+    const ownIcon = item.icon ?? icon;
+    if (item.to !== undefined) {
+      const path = resolve(item.to);
+      if (!seen.has(path)) {
+        seen.add(path);
+        pages.push({
+          label: item.label ?? (item.labelKey ? translate(item.labelKey) : path),
+          path,
+          icon: ownIcon,
+        });
+      }
+    }
+    for (const child of item.children ?? []) visit(child, ownIcon);
+  };
+  for (const section of sections) for (const item of section.items) visit(item, undefined);
+  return pages;
+}
+
+/** Hôte affiché sous un raccourci externe (`nas.example.com`), chemin pour une page. */
+export function shortcutHint(url: string): string {
+  if (url.startsWith('/')) return url;
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }

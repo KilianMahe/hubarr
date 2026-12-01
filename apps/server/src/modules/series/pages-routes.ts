@@ -115,7 +115,13 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/queue/:queueId/delete`,
     {
-      config,
+      config: {
+        ...config,
+        audit: {
+          action: 'queue.remove',
+          fields: ['removeFromClient', 'blocklist', 'skipRedownload'],
+        },
+      },
       schema: {
         params: queueParams,
         body: queueDeleteRequestSchema,
@@ -131,7 +137,10 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
   // n° 203 : forcer le téléchargement d'un élément en attente (délai).
   app.post(
     `${base}/queue/:queueId/grab`,
-    { config, schema: { params: queueParams, response: { 200: okResponseSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.grab' } },
+      schema: { params: queueParams, response: { 200: okResponseSchema } },
+    },
     async (request) => {
       await clientOf(request).grabQueueItem(request.params.queueId);
       return { ok: true as const };
@@ -175,7 +184,7 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/queue/:queueId/manual-import`,
     {
-      config,
+      config: { ...config, audit: { action: 'media.manual_import' } },
       schema: {
         params: queueParams,
         body: episodeManualImportRequestSchema,
@@ -197,7 +206,7 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/queue/refresh`,
     {
-      config: { ...config, permission: 'read' },
+      config: { ...config, permission: 'read', audit: false },
       schema: { params: slugParams, response: { 200: okResponseSchema } },
     },
     async (request) => {

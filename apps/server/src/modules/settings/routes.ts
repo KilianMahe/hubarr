@@ -49,6 +49,7 @@ import { DATABASE_FILE } from '../../db/migrate';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardAdminModule } from '../../plugins/access';
+import { auditDetails } from '../../plugins/audit';
 import { instanceInMenu, listInstances, toPublicInstance } from '../instances/instances';
 import {
   applyServicePatch,
@@ -109,6 +110,7 @@ function flatServiceStates(db: Db): Record<FlatServiceId, FlatServiceState> {
       user: config.user,
       hasApiKey: config.apiKey !== '',
       hasPassword: config.password !== '',
+      ...('options' in spec ? { allowSelfSigned: config.allowSelfSigned } : {}),
     };
   }
   return out;
@@ -178,9 +180,17 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
 
   app.post(
     '/api/admin/settings',
-    { schema: { body: settingsSaveRequestSchema, response: { 200: settingsResponseSchema } } },
+    {
+      config: { audit: { action: 'settings.update' } },
+      schema: { body: settingsSaveRequestSchema, response: { 200: settingsResponseSchema } },
+    },
     async (request) => {
       const { services = {}, sidebar = {}, display, dashboard } = request.body;
+      // Sections et services modifiés, jamais les valeurs (clés d'API, mots de passe).
+      auditDetails(request, {
+        sections: Object.keys(request.body),
+        services: Object.keys(services),
+      });
       app.db.transaction((tx) => {
         for (const [id, patch] of Object.entries(services) as [
           FlatServiceId,
@@ -205,6 +215,7 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
   app.post(
     '/api/admin/settings/test/:service',
     {
+      config: { audit: false },
       schema: {
         params: serviceParams,
         body: serviceTestRequestSchema.optional(),
@@ -234,7 +245,10 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
 
   app.post(
     '/api/admin/settings/health/invalidate/:service',
-    { schema: { params: serviceParams, response: { 200: okResponseSchema } } },
+    {
+      config: { audit: false },
+      schema: { params: serviceParams, response: { 200: okResponseSchema } },
+    },
     async (request) => {
       const service = request.params.service.toLowerCase();
       if (!isServiceId(service) || !INVALIDATABLE.includes(service)) {
@@ -247,7 +261,10 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
 
   app.post(
     '/api/admin/settings/dashboard-layout',
-    { schema: { body: dashboardLayoutRequestSchema, response: { 200: okResponseSchema } } },
+    {
+      config: { audit: { action: 'settings.update' } },
+      schema: { body: dashboardLayoutRequestSchema, response: { 200: okResponseSchema } },
+    },
     async (request) => {
       saveDashboardLayout(app.db, request.body);
       return { ok: true as const };
@@ -256,7 +273,10 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
 
   app.post(
     '/api/admin/settings/reset-display',
-    { schema: { response: { 200: settingsResponseSchema } } },
+    {
+      config: { audit: { action: 'settings.update' } },
+      schema: { response: { 200: settingsResponseSchema } },
+    },
     async () => {
       app.db.transaction((tx) => {
         resetDisplay(tx);
@@ -277,6 +297,7 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
   app.post(
     '/api/admin/settings/languages/save',
     {
+      config: { audit: { action: 'settings.update' } },
       schema: { body: languagesSaveRequestSchema, response: { 200: languagesSaveResponseSchema } },
     },
     async (request) => saveLanguages(app, request.body),
@@ -307,29 +328,31 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
         done(null, body);
       },
     );
-    scope
-      .withTypeProvider<ZodTypeProvider>()
-      .post(
-        '/api/admin/settings/import',
-        { bodyLimit: IMPORT_MAX_BYTES, schema: { response: { 200: importResultSchema } } },
-        async (request) => {
-          const raw = typeof request.body === 'string' ? request.body : '';
-          if (raw.trim() === '')
-            throw new ApiError(400, 'VALIDATION', {
-              details: [{ message: 'admin.import.no_file' }],
-            });
-          const parsed = parseImport(raw);
-          if (!parsed.ok) {
-            throw new ApiError(400, 'VALIDATION', {
-              details: [{ message: `admin.import.${parsed.reason}` }],
-            });
-          }
-          const result = await applyImport(app.db, parsed.payload, {
-            resolve: app.upstream.resolve,
+    scope.withTypeProvider<ZodTypeProvider>().post(
+      '/api/admin/settings/import',
+      {
+        config: { audit: { action: 'settings.import' } },
+        bodyLimit: IMPORT_MAX_BYTES,
+        schema: { response: { 200: importResultSchema } },
+      },
+      async (request) => {
+        const raw = typeof request.body === 'string' ? request.body : '';
+        if (raw.trim() === '')
+          throw new ApiError(400, 'VALIDATION', {
+            details: [{ message: 'admin.import.no_file' }],
           });
-          app.serviceHealth.invalidate();
-          return result;
-        },
-      );
+        const parsed = parseImport(raw);
+        if (!parsed.ok) {
+          throw new ApiError(400, 'VALIDATION', {
+            details: [{ message: `admin.import.${parsed.reason}` }],
+          });
+        }
+        const result = await applyImport(app.db, parsed.payload, {
+          resolve: app.upstream.resolve,
+        });
+        app.serviceHealth.invalidate();
+        return result;
+      },
+    );
   });
 };

@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Corps de la fiche TMDB : en-tête (fond, affiche, titre, badges), actions
-// (watchlist, ajout ou ouverture dans la bibliothèque, bande-annonce, IMDb),
+// (watchlist, ajout ou ouverture dans la bibliothèque, demande Seerr,
+// bande-annonce, IMDb),
 // synopsis, épisodes, distribution, équipe, saisons, critiques, infos
 // rapides, plateformes, collection, titres alternatifs, galerie, similaires.
 //
@@ -16,13 +17,15 @@ import {
   msStar,
   msStarFill,
 } from '../../components/symbols';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { openQuickAdd } from '../../app/overlays';
+import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import { libStatusColor } from './discover-api';
 import MediaCard from './MediaCard.vue';
 import MediaRow from './MediaRow.vue';
+import SeerrRequestDialog from './SeerrRequestDialog.vue';
 import { useWatchlist } from './useWatchlist';
 import { mediaDetailLocation } from '../../app/media-links';
 
@@ -35,6 +38,18 @@ const session = useSessionStore();
 const watchlist = useWatchlist();
 
 const inWatchlist = computed(() => watchlist.has(props.d.type, props.d.id));
+const canAdd = computed(
+  () =>
+    !props.d.inLibrary && session.can(props.d.type === 'tv' ? 'sonarr' : 'radarr', null, 'write'),
+);
+/** Demande Seerr (lot 7) : niveau `request` sur Seerr, titre absent de la bibliothèque. */
+const canRequest = computed(
+  () =>
+    !props.d.inLibrary &&
+    isConfigured(session.services, 'seerr') &&
+    session.can('seerr', null, 'request'),
+);
+const requestOpen = ref(false);
 const statusKey = (status: string | null) =>
   status ? `decouverte.modal.tmdb_status.${status.toLowerCase().replace(/\s+/g, '_')}` : null;
 const minutes = (value: number | null) =>
@@ -170,7 +185,7 @@ function star(): void {
           }}</v-btn
         >
         <v-btn
-          v-if="!d.inLibrary && session.can(d.type === 'tv' ? 'sonarr' : 'radarr', null, 'write')"
+          v-if="canAdd"
           :prepend-icon="msAdd"
           color="primary"
           data-test="detail-add"
@@ -178,6 +193,14 @@ function star(): void {
           >{{
             t('decouverte.modal.add_to', { service: d.type === 'tv' ? 'Sonarr' : 'Radarr' })
           }}</v-btn
+        >
+        <v-btn
+          v-if="canRequest"
+          :color="canAdd ? undefined : 'primary'"
+          :variant="canAdd ? 'tonal' : 'flat'"
+          data-test="detail-request"
+          @click="requestOpen = true"
+          >{{ t('decouverte.request.action') }}</v-btn
         >
         <v-btn v-if="libraryLocation" :to="libraryLocation" variant="tonal">{{
           t('decouverte.modal.view_in', {
@@ -361,6 +384,13 @@ function star(): void {
         />
       </MediaRow>
     </v-card-text>
+    <SeerrRequestDialog
+      v-if="canRequest"
+      :id="d.id"
+      v-model="requestOpen"
+      :type="d.type"
+      :title="d.title"
+    />
   </div>
 </template>
 

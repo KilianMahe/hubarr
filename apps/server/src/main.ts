@@ -10,6 +10,10 @@ import { loadEnv } from './config/env';
 import { prepareDatabase } from './db/migrate';
 import { MIGRATIONS_FOLDER } from './db/paths';
 import { LogBuffer, createLogStream, defaultBufferLevel, loggerLevel } from './logs';
+import { setGithubApiOrigin } from './integrations/github/releases';
+import { setPlexTvOrigin } from './integrations/plex-tv/client';
+import { setPushoverApiOrigin } from './integrations/notify/pushover';
+import { setWebPushAllowHttp } from './integrations/notify/webpush';
 import { setTmdbApiOrigin } from './integrations/tmdb/origin';
 
 async function start() {
@@ -36,6 +40,10 @@ const existing = (relative: string): string | undefined => {
   return existsSync(path) ? path : undefined;
 };
 setTmdbApiOrigin(env.HUBARR_TMDB_API_URL);
+setGithubApiOrigin(env.HUBARR_GITHUB_API_URL);
+setPlexTvOrigin(env.HUBARR_PLEX_TV_URL);
+setPushoverApiOrigin(env.HUBARR_PUSHOVER_API_URL);
+setWebPushAllowHttp(env.HUBARR_WEB_PUSH_ALLOW_HTTP);
 const webRoot = existing('./public');
 const docsRoot = existing('./docs');
 
@@ -55,6 +63,9 @@ const app = buildApp({
   version: env.HUBARR_VERSION,
   database,
   dataDir: env.HUBARR_DATA_DIR,
+  monitoring: true,
+  stalledWatch: true,
+  plexLanguages: true,
   ...(webRoot === undefined ? {} : { webRoot }),
   ...(docsRoot === undefined ? {} : { docsRoot }),
 });

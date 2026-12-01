@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Contrats de l'activité des serveurs média (P3e) : Tautulli (Plex), Tracearr
-// et Emby partagent une forme de session et d'activité (`normalizeSession`
+// Contrats de l'activité des serveurs média (P3e) : Tautulli (Plex), Tracearr,
+// Emby et Plex partagent une forme de session et d'activité (`normalizeSession`
 // des trois clients de l'original), en `camelCase`. Les affiches sont des
 // chemins du **proxy** de Hubarr (`/api/<service>/image?…`), jamais une URL
 // de l'instance.
@@ -10,7 +10,7 @@ import { z } from 'zod';
 const nullableString = z.string().nullable();
 const nullableNumber = z.number().nullable();
 
-export const ACTIVITY_SERVICES = ['tautulli', 'tracearr', 'emby'] as const;
+export const ACTIVITY_SERVICES = ['tautulli', 'tracearr', 'emby', 'plex'] as const;
 export type ActivityServiceId = (typeof ACTIVITY_SERVICES)[number];
 
 /** Sources du widget d'activité, dans l'ordre historique (`ActivitySource::SERVICES`). */
@@ -41,7 +41,7 @@ export type QuickLook = z.infer<typeof quickLookSchema>;
 
 export const activitySessionSchema = z.object({
   sessionKey: nullableString,
-  /** Identifiant de l'élément (Plex `rating_key`, Emby `Id`) ; `null` pour Tracearr. */
+  /** Identifiant de l'élément (Plex `ratingKey`, Emby `Id`) ; `null` pour Tracearr. */
   ratingKey: nullableString,
   /** Fiche TMDB déjà connue (Tracearr), sinon `null`. */
   quickLook: quickLookSchema.nullable(),
@@ -104,7 +104,7 @@ export const activitySchema = z.object({
   directPlayCount: z.number(),
   directStreamCount: z.number(),
   transcodeCount: z.number(),
-  /** Bande passante en kbit/s (Tautulli, Emby) ; `null` pour Tracearr. */
+  /** Bande passante en kbit/s (Tautulli, Emby, Plex) ; `null` pour Tracearr. */
   bandwidth: z
     .object({ totalKbps: z.number(), lanKbps: z.number(), wanKbps: z.number() })
     .nullable(),
@@ -172,13 +172,19 @@ export const tautulliHistoryItemSchema = z.object({
 export const tautulliHistorySchema = z.array(tautulliHistoryItemSchema);
 export type TautulliHistoryItem = z.infer<typeof tautulliHistoryItemSchema>;
 
-export const tautulliLibrarySchema = z.object({
+/**
+ * Bibliothèque d'un serveur média (Tautulli, Plex) : nombre d'éléments
+ * (films, séries, artistes…) et, pour les séries, d'épisodes.
+ */
+export const mediaLibrarySchema = z.object({
   name: nullableString,
+  /** `movie`, `show`, `artist`, `photo`… */
   type: nullableString,
   count: z.number(),
   childCount: nullableNumber,
 });
-export const tautulliLibrariesSchema = z.array(tautulliLibrarySchema);
+export type MediaLibrary = z.infer<typeof mediaLibrarySchema>;
+export const mediaLibrariesSchema = z.array(mediaLibrarySchema);
 
 export const tautulliUserSchema = z.object({
   friendlyName: nullableString,
@@ -374,18 +380,88 @@ export const tracearrComparisonSchema = z.object({
 });
 export type TracearrComparison = z.infer<typeof tracearrComparisonSchema>;
 
-/** Dernier ajout d'Emby (page Emby, plan des écarts D2). */
-export const embyLatestItemSchema = z.object({
+/** Dernier ajout d'un serveur média (pages Emby et Plex). */
+export const mediaLatestItemSchema = z.object({
   id: z.string(),
   title: nullableString,
   /** Série d'un épisode, sinon `null`. */
   seriesName: nullableString,
   year: nullableString,
+  /** `movie`, `episode` ou `season` (saison ajoutée d'un bloc, Plex). */
   mediaType: nullableString,
   /** Chemin du proxy d'images de Hubarr. */
   poster: nullableString,
   /** Date d'ajout (ISO 8601). */
   addedAt: nullableString,
 });
-export type EmbyLatestItem = z.infer<typeof embyLatestItemSchema>;
-export const embyLatestSchema = z.array(embyLatestItemSchema);
+export type MediaLatestItem = z.infer<typeof mediaLatestItemSchema>;
+export const mediaLatestSchema = z.array(mediaLatestItemSchema);
+
+/** Recherche d'un film ou d'une série dans Plex (« Ouvrir dans Plex »). */
+export const plexLocateQuerySchema = z.object({
+  type: z.enum(['movie', 'show']),
+  tmdbId: z.coerce.number().int().positive().optional().catch(undefined),
+  tvdbId: z.coerce.number().int().positive().optional().catch(undefined),
+  imdbId: z
+    .string()
+    .regex(/^tt\d{1,10}$/)
+    .optional()
+    .catch(undefined),
+});
+export type PlexLocateQuery = z.infer<typeof plexLocateQuerySchema>;
+
+/**
+ * Lien vers l'élément dans l'application web de Plex (`app.plex.tv`), `null`
+ * s'il n'est pas dans les bibliothèques : jamais l'adresse du serveur.
+ */
+export const plexLocateSchema = z.object({ url: z.string().nullable() });
+export type PlexLocate = z.infer<typeof plexLocateSchema>;
+
+// ── Résumé du visionnage (lot 8.1) ───────────────────────────────────────────
+
+/** Périodes du résumé de Tracearr et de Tautulli, en jours. */
+export const WATCH_SUMMARY_RANGES = [7, 30, 90] as const;
+export type WatchSummaryRange = (typeof WATCH_SUMMARY_RANGES)[number];
+export const watchSummaryQuerySchema = z.object({
+  range: z.coerce.number().pipe(z.literal(WATCH_SUMMARY_RANGES)).catch(30),
+});
+
+/** Élément d'un classement : spectateur, film, série ou client. */
+export const watchRankItemSchema = z.object({
+  /** Identifiant unique dans le classement. */
+  id: z.string(),
+  label: z.string(),
+  /** Affiche (chemin du proxy de Hubarr) des films et séries. */
+  poster: nullableString,
+  /** Jeton de la fiche utilisateur Tracearr d'un spectateur. */
+  userKey: nullableString,
+  plays: z.number(),
+  watchTimeMs: z.number(),
+});
+export type WatchRankItem = z.infer<typeof watchRankItemSchema>;
+
+/**
+ * Résumé du visionnage sur une période, commun à Tracearr (calculé sur
+ * l'historique, au plus `scannedRows` lignes) et à Tautulli (ses agrégats) :
+ * indicateurs et classements des cinq premiers.
+ */
+export const watchSummarySchema = z.object({
+  range: z.number(),
+  /** Faux si le service n'a pas répondu : le résumé est vide. */
+  available: z.boolean(),
+  totals: z.object({
+    plays: z.number(),
+    watchTimeMs: z.number(),
+    /** Spectateurs distincts. */
+    viewers: z.number(),
+    /** Part des lectures transcodées (0-100), `null` si le mode de lecture est inconnu. */
+    transcodePercent: nullableNumber,
+  }),
+  topUsers: z.array(watchRankItemSchema),
+  topMovies: z.array(watchRankItemSchema),
+  topShows: z.array(watchRankItemSchema),
+  topClients: z.array(watchRankItemSchema),
+  /** Vrai si la période compte plus de lectures que celles parcourues (Tracearr). */
+  truncated: z.boolean(),
+});
+export type WatchSummary = z.infer<typeof watchSummarySchema>;

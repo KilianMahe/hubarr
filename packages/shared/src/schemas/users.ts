@@ -3,7 +3,9 @@
 //
 // Un admin a tous les droits. Un utilisateur n'a que ceux qui lui sont
 // accordés, service par service (`prowlarr`) et, pour Radarr/Sonarr, instance
-// par instance (`radarr:4k`) : lecture seule, ou lecture et écriture.
+// par instance (`radarr:4k`) : lecture seule, ou lecture et écriture. Seerr a
+// un niveau de plus entre les deux (lot 7) : `request`, lecture et demandes
+// depuis Découvrir, la page Seerr restant en lecture.
 // Côté serveur, une requête `GET` demande la lecture, toute autre l'écriture.
 
 import { z } from 'zod';
@@ -11,12 +13,25 @@ import { PASSWORD_MIN_LENGTH } from '../constants/auth';
 import { USER_ROLES } from '../constants/domain';
 import { DISPLAY_NAME_MAX_LENGTH } from '../constants/profile';
 import { SERVICES, isServiceId, type ServiceId } from '../constants/services';
+import { embyUserIdSchema } from './watch-progress';
 
-export const ACCESS_LEVELS = ['read', 'write'] as const;
+/** Niveaux, du plus faible au plus fort. */
+export const ACCESS_LEVELS = ['read', 'request', 'write'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
+/** Niveaux qu'on peut accorder sur un service : `request` n'existe que pour Seerr. */
+export function accessLevelsFor(service: ServiceId): readonly AccessLevel[] {
+  return service === 'seerr' ? ACCESS_LEVELS : ['read', 'write'];
+}
+
 /** Droits d'un compte : clé `service` ou `service:slug` (Radarr/Sonarr) → niveau. */
-export const userPermissionsSchema = z.record(z.string().max(120), z.enum(ACCESS_LEVELS));
+export const userPermissionsSchema = z
+  .record(z.string().max(120), z.enum(ACCESS_LEVELS))
+  .refine(
+    (permissions) =>
+      Object.entries(permissions).every(([key, level]) => level !== 'request' || key === 'seerr'),
+    { error: 'users.error.permission_level' },
+  );
 export type UserPermissions = z.infer<typeof userPermissionsSchema>;
 
 /** Clé d'un droit : par instance pour les services multi-instances, par service sinon. */
@@ -43,7 +58,7 @@ export interface AccessSubject {
 }
 
 function satisfies(granted: AccessLevel | undefined, level: AccessLevel): boolean {
-  return granted === 'write' || (granted === 'read' && level === 'read');
+  return granted !== undefined && ACCESS_LEVELS.indexOf(granted) >= ACCESS_LEVELS.indexOf(level);
 }
 
 /**
@@ -65,6 +80,19 @@ export function hasAccess(
     );
   }
   return satisfies(subject.permissions[permissionKey(service, slug)], level);
+}
+
+/**
+ * Niveau « Demande » sur Seerr (sans écriture) : le compte ne voit que ses
+ * propres demandes, celles de l'utilisateur Seerr qui lui est lié.
+ */
+export function ownSeerrRequestsOnly(subject: AccessSubject | null | undefined): boolean {
+  return (
+    subject !== null &&
+    subject !== undefined &&
+    subject.role !== 'admin' &&
+    subject.permissions.seerr === 'request'
+  );
 }
 
 // ── Administration des comptes (`/api/admin/users`) ─────────────────────────
@@ -91,6 +119,14 @@ export const managedUserSchema = z.object({
   permissions: userPermissionsSchema,
   createdAt: z.string(),
   lastLoginAt: z.string().nullable(),
+  /** Nom d'utilisateur Plex d'un compte importé (lot 7), sinon `null`. */
+  plexUsername: z.string().nullable(),
+  /** Mot de passe local défini (faux : connexion avec Plex seulement). */
+  hasPassword: z.boolean(),
+  /** Utilisateur Seerr choisi par l'admin (lot 7) ; `null` : lien automatique. */
+  seerrUserId: z.number().int().nullable(),
+  /** Utilisateur Emby relié par l'admin (suivi de lecture, lot 8.2), sinon `null`. */
+  embyUserId: z.string().nullable(),
 });
 export type ManagedUser = z.infer<typeof managedUserSchema>;
 
@@ -113,5 +149,9 @@ export const userUpdateRequestSchema = z.object({
   password: passwordSchema.optional(),
   role: z.enum(USER_ROLES).optional(),
   permissions: userPermissionsSchema.optional(),
+  /** Utilisateur Seerr des demandes ; `null` : lien automatique. */
+  seerrUserId: z.number().int().positive().nullable().optional(),
+  /** Utilisateur Emby relié ; `null` : aucun. */
+  embyUserId: embyUserIdSchema.nullable().optional(),
 });
 export type UserUpdateRequest = z.input<typeof userUpdateRequestSchema>;

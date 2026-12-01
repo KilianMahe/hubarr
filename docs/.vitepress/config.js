@@ -40,7 +40,10 @@ export default defineConfig({
         sidebar: [
           {
             text: 'Discover',
-            items: [{ text: 'Functional overview', link: '/overview' }],
+            items: [
+              { text: 'Functional overview', link: '/overview' },
+              { text: 'Comparison', link: '/comparison' },
+            ],
           },
           {
             text: 'Getting started',
@@ -48,6 +51,13 @@ export default defineConfig({
               { text: 'Installation', link: '/installation' },
               { text: 'First start', link: '/first-start' },
               { text: 'Settings', link: '/settings' },
+              { text: 'Notifications', link: '/notifications' },
+              { text: 'Monitoring', link: '/monitoring' },
+              { text: 'Stalled downloads', link: '/stalled-downloads' },
+              { text: 'Automatic import', link: '/auto-import' },
+              { text: 'Cleanup suggestions', link: '/cleanup' },
+              { text: 'Orphan files', link: '/orphan-files' },
+              { text: 'Automatic languages (Plex)', link: '/plex-languages' },
               { text: 'Users and access', link: '/users' },
               { text: 'Reverse proxy and remote access', link: '/reverse-proxy' },
               { text: 'Mobile app (PWA)', link: '/mobile-app' },
@@ -79,7 +89,9 @@ export default defineConfig({
               { text: 'Connect Tautulli', link: '/tautulli' },
               { text: 'Connect Tracearr', link: '/tracearr' },
               { text: 'Connect Emby', link: '/emby' },
+              { text: 'Connect Plex', link: '/plex' },
               { text: 'Connect Seerr', link: '/seerr' },
+              { text: 'Connect TrueNAS', link: '/truenas' },
             ],
           },
           {
@@ -107,7 +119,10 @@ export default defineConfig({
         sidebar: [
           {
             text: 'Découvrir',
-            items: [{ text: 'Présentation fonctionnelle', link: '/fr/presentation' }],
+            items: [
+              { text: 'Présentation fonctionnelle', link: '/fr/presentation' },
+              { text: 'Comparatif', link: '/fr/comparatif' },
+            ],
           },
           {
             text: 'Prise en main',
@@ -115,6 +130,13 @@ export default defineConfig({
               { text: 'Installation', link: '/fr/installation' },
               { text: 'Premier démarrage', link: '/fr/premier-demarrage' },
               { text: 'Paramètres', link: '/fr/parametres' },
+              { text: 'Notifications', link: '/fr/notifications' },
+              { text: 'Monitoring', link: '/fr/monitoring' },
+              { text: 'Téléchargements bloqués', link: '/fr/telechargements-bloques' },
+              { text: 'Import automatique', link: '/fr/import-automatique' },
+              { text: 'Suggestions de nettoyage', link: '/fr/nettoyage' },
+              { text: 'Fichiers orphelins', link: '/fr/fichiers-orphelins' },
+              { text: 'Langues automatiques (Plex)', link: '/fr/langues-automatiques' },
               { text: 'Utilisateurs et accès', link: '/fr/utilisateurs' },
               { text: 'Reverse proxy et accès distant', link: '/fr/reverse-proxy' },
               { text: 'Application mobile (PWA)', link: '/fr/application-mobile' },
@@ -146,7 +168,9 @@ export default defineConfig({
               { text: 'Connecter Tautulli', link: '/fr/tautulli' },
               { text: 'Connecter Tracearr', link: '/fr/tracearr' },
               { text: 'Connecter Emby', link: '/fr/emby' },
+              { text: 'Connecter Plex', link: '/fr/plex' },
               { text: 'Connecter Seerr', link: '/fr/seerr' },
+              { text: 'Connecter TrueNAS', link: '/fr/truenas' },
             ],
           },
           {

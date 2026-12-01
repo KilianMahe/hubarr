@@ -6,7 +6,7 @@
 
 import { expect, test } from '@playwright/test';
 import { MOCKS_URL } from './env';
-import { openServiceAdmin } from './nav';
+import { openServiceAdmin, settledBox } from './nav';
 
 test.beforeEach(async ({ request }) => {
   await request.post(`${MOCKS_URL}/prowlarr/__reset`);
@@ -29,6 +29,24 @@ test('indexeurs : en-tête, santé, bascule et test global', async ({ page, isMo
   if (isMobile) await page.getByTestId('prowlarr-page-more').click();
   await page.getByTestId('prowlarr-test-all').click();
   await expect(page.getByTestId('prowlarr-feedback')).toContainText('Délai dépassé');
+});
+
+test('fiche d’un indexeur : onglets à taille fixe, feuille du bas sur mobile', async ({ page }) => {
+  await page.goto('/prowlarr');
+  await page.getByTestId('prowlarr-indexer-name').first().click();
+  const info = page.getByTestId('indexer-info');
+  await expect(info.getByTestId('indexer-capability').first()).toBeVisible();
+  const dialog = page.getByTestId('responsive-dialog').filter({ has: info });
+  const before = await settledBox(dialog);
+  for (const tab of ['categories', 'history', 'details']) {
+    await page.getByTestId(`indexer-info-tab-${tab}`).click();
+    await expect(page.getByTestId(`indexer-info-tab-${tab}`)).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect((await dialog.boundingBox())?.height).toBeCloseTo(before?.height ?? 0, 0);
+  }
+  await expect(page.getByTestId('indexer-info-edit')).toBeVisible();
 });
 
 test('ajout d’un indexeur depuis le catalogue, test puis ajout', async ({ page }) => {

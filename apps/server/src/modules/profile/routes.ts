@@ -23,6 +23,7 @@ import { users, watchlistItems } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { revokeUserSessions } from '../../plugins/sessions';
+import { auditAction } from '../../plugins/audit';
 import { hashPassword, verifyPassword } from '../../security/password';
 import { SlidingWindowLimiter } from '../auth/login-throttle';
 import {
@@ -84,6 +85,7 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
       displayNameRaw: user.displayName ?? '',
       createdAt: user.createdAt.toISOString(),
       lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+      plexAccount: user.plexId !== null,
       watchlist: { count: total, recent },
     };
   }
@@ -91,7 +93,8 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
   function setAvatarFile(user: UserRow, avatarFile: string | null): UserRow {
     const [row] = app.db
       .update(users)
-      .set({ avatarFile })
+      // Avatar choisi ou retiré dans le profil : un import Plex ne le remplace plus.
+      .set({ avatarFile, plexThumb: null })
       .where(eq(users.id, user.id))
       .returning()
       .all();
@@ -107,7 +110,7 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
   app.post(
     '/api/profil',
     {
-      config: { access: 'user' },
+      config: { access: 'user', audit: { action: 'profile.update' } },
       schema: { body: profileUpdateRequestSchema, response: { 200: profileResponseSchema } },
     },
     async (request, reply) => {
@@ -119,6 +122,13 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
 
       // Le schéma garantit que les trois champs sont cohérents dès que l'un est rempli.
       const changesPassword = newPassword !== '';
+      if (changesPassword) auditAction(request, 'profile.password');
+      // Compte lié à Plex : la connexion passe par Plex, pas de mot de passe à changer ici.
+      if (changesPassword && user.plexId !== null) {
+        throw new ApiError(400, 'VALIDATION', {
+          details: [{ path: 'newPassword', code: 'custom', message: 'profile.password.plex' }],
+        });
+      }
       if (changesPassword) {
         const key = String(user.id);
         const wait = passwordChecks.retryAfter(key);
@@ -158,7 +168,7 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
   app.post(
     '/api/profil/preferences',
     {
-      config: { access: 'user' },
+      config: { access: 'user', audit: false },
       schema: { body: userPreferencesSchema, response: { 200: userPreferencesSchema } },
     },
     async (request) => {
@@ -181,7 +191,7 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
     scope.withTypeProvider<ZodTypeProvider>().post(
       '/api/profil/avatar',
       {
-        config: { access: 'user' },
+        config: { access: 'user', audit: { action: 'profile.update' } },
         bodyLimit: AVATAR_MAX_BYTES,
         schema: { response: { 200: profileResponseSchema } },
       },
@@ -203,7 +213,10 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
 
   app.post(
     '/api/profil/avatar/delete',
-    { config: { access: 'user' }, schema: { response: { 200: profileResponseSchema } } },
+    {
+      config: { access: 'user', audit: { action: 'profile.update' } },
+      schema: { response: { 200: profileResponseSchema } },
+    },
     async (request) => {
       const user = currentUser(request);
       if (user.avatarFile === null) return profileOf(user);

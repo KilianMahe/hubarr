@@ -6,7 +6,7 @@
 // n'est plus à traiter, comme la colonne « Santé » de la page Prowlarr).
 // Lectures partagées 5 min, relues aussitôt après une action sur Prowlarr
 // (`sharedKeysFor`), filtrées ensuite par compte ; une source injoignable est
-// ignorée.
+// ignorée. S'y ajoutent les téléchargements bloqués (lot 4, `modules/stalled`).
 
 import type { DashboardAttention } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
@@ -58,6 +58,7 @@ async function load(app: FastifyInstance): Promise<DashboardAttention> {
     }
   }
   return {
+    stalled: [],
     missing: missing.filter(
       (row): row is typeof row & { count: number } => row.count !== null && row.count > 0,
     ),
@@ -74,5 +75,7 @@ export async function dashboardAttention(
   return {
     missing: data.missing.filter((row) => scope.can(row.service, row.slug)),
     indexers: scope.can('prowlarr', null) ? data.indexers : null,
+    // Lu à chaque requête : état tenu par le sondeur des téléchargements bloqués.
+    stalled: app.stalled.list(scope),
   };
 }

@@ -1,16 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Faux serveurs d'activité (P3e.4) : Tautulli (`/tautulli`, `/api/v2?apikey=…
 // &cmd=…`), Tracearr (`/tracearr`, API publique v2 et v1, jeton Bearer) et
-// Emby (`/emby-mock/emby/…`, jeton `X-Emby-Token`). Données inventées (une
+// Emby (`/emby-mock/emby/…`, jeton `X-Emby-Token`) et Plex (`/plex`, jeton
+// `X-Plex-Token`, enveloppe `MediaContainer`). Données inventées (une
 // lecture en cours par service, statistiques, graphiques, historique sur deux
-// pages) ; les images renvoient un PNG d'un pixel. Sans état : rien à remettre
-// à zéro (`POST /__reset` répond quand même).
+// pages) ; les images renvoient un PNG d'un pixel. Sans état, sauf les pistes
+// des épisodes du faux Plex (`./plex-streams`), remises à zéro par `POST /plex/__reset`.
 
 import type { FastifyPluginAsync } from 'fastify';
+import { embyMediaItems, plexMediaRows } from '../media-files';
+import { plexStreamsMock } from './plex-streams';
 
 export const TAUTULLI_API_KEY = 'e2e-tautulli-key';
 export const TRACEARR_API_KEY = 'trr_pub_e2e';
 export const EMBY_API_KEY = 'e2e-emby-key';
+/** Utilisateurs du faux Emby (suivi de lecture, lot 8.2). */
+export const EMBY_ALICE = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
+export const EMBY_BOB = 'b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0';
+export const PLEX_TOKEN = 'e2e-plex-token';
+/** Jeton d'un utilisateur partagé sur le faux Plex (partages du faux plex.tv, lot 8.2). */
+export const plexShareToken = (id: number) => `e2e-plex-share-${String(id)}`;
+/** Serveur du faux Plex (liens `app.plex.tv`). */
+export const PLEX_MACHINE_ID = 'e2eplexmachine0001';
 export const TRACEARR_SERVER = '11111111-2222-3333-4444-555555555555';
 /** Série « Les Veilleurs » côté Tracearr (fiche v2 `/media/:id`). */
 export const TRACEARR_SHOW = '22222222-3333-4444-5555-666666666666';
@@ -72,6 +83,8 @@ export const tautulliMock: FastifyPluginAsync = async (app) => {
     if (q.cmd === 'pms_image_proxy') return reply.type('image/png').send(PIXEL);
     const ok = (data: unknown) => ({ response: { result: 'success', data } });
     switch (q.cmd) {
+      case 'get_tautulli_info':
+        return ok({ tautulli_version: 'v2.14.6', tautulli_branch: 'master' });
       case 'get_activity':
         return ok({
           stream_count: '1',
@@ -141,6 +154,10 @@ export const tautulliMock: FastifyPluginAsync = async (app) => {
           {
             stat_id: 'top_users',
             rows: [{ friendly_name: 'alice', total_plays: 25, total_duration: 90_000 }],
+          },
+          {
+            stat_id: 'top_platforms',
+            rows: [{ platform: 'Android', total_plays: 18, total_duration: 64_800 }],
           },
           {
             stat_id: 'most_concurrent',
@@ -262,7 +279,12 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
   }));
   // Sonde de santé de Hubarr (`diagnose.ts`) : sans elle, Tracearr passait pour
   // injoignable et ses onglets renvoyaient au résumé (P5c.7).
-  app.get('/api/v1/public/health', async () => ({ status: 'ok' }));
+  app.get('/api/v1/public/health', async () => ({
+    status: 'ok',
+    version: '3.2.1',
+    timestamp: new Date().toISOString(),
+    servers: [],
+  }));
   app.get('/api/v1/public/streams', async () => ({
     data: [stream],
     summary: { total: 1, transcodes: 1 },
@@ -432,32 +454,390 @@ export const embyMock: FastifyPluginAsync = async (app) => {
       },
     },
   ]);
-  app.get<{ Querystring: { SortBy?: string } }>('/emby/Items', async (request) =>
-    // Derniers ajouts (tri par date d'ajout), sinon fiche d'un élément (aperçu rapide).
-    request.query.SortBy === 'DateCreated'
-      ? {
-          Items: [
+  // Bibliothèques (fichiers orphelins, lot 16).
+  app.get('/emby/Library/VirtualFolders', async () => [
+    { Name: 'Films', CollectionType: 'movies', ItemId: '1', Locations: ['/media/movies'] },
+    { Name: 'Séries', CollectionType: 'tvshows', ItemId: '2', Locations: ['/media/tv'] },
+  ]);
+  app.post('/emby/Library/Media/Updated', async (_request, reply) => reply.code(204).send());
+  app.get<{ Querystring: { SortBy?: string; Fields?: string } }>('/emby/Items', async (request) =>
+    // Chemins des films et épisodes (fichiers orphelins), derniers ajouts (tri
+    // par date d'ajout), sinon fiche d'un élément (aperçu rapide).
+    request.query.Fields === 'Path'
+      ? { Items: embyMediaItems() }
+      : request.query.SortBy === 'DateCreated'
+        ? {
+            Items: [
+              {
+                Id: '3001',
+                Type: 'Movie',
+                Name: 'Le Phare des Brumes',
+                ProductionYear: 2018,
+                DateCreated: '2026-11-20T18:00:00.0000000Z',
+              },
+              {
+                Id: '3002',
+                Type: 'Episode',
+                Name: 'La Relève',
+                SeriesName: 'Marées Hautes',
+                SeriesId: '3100',
+                ProductionYear: 2026,
+                DateCreated: '2026-11-19T08:30:00.0000000Z',
+              },
+            ],
+          }
+        : { Items: [{ Id: '3001', Type: 'Movie', ProviderIds: { Tmdb: '303' } }] },
+  );
+  // Suivi de lecture (lot 8.2) : alice a un film commencé, un épisode à
+  // suivre et une série à moitié vue ; bob n'a rien en cours.
+  app.get('/emby/Users', async () => [
+    { Id: EMBY_ALICE, Name: 'alice' },
+    { Id: EMBY_BOB, Name: 'bob' },
+    { Id: 'c'.repeat(32), Name: 'ancien', Policy: { IsDisabled: true } },
+  ]);
+  app.get<{ Params: { id: string } }>('/emby/Users/:id/Items/Resume', async (request) => ({
+    Items:
+      request.params.id === EMBY_ALICE
+        ? [
             {
               Id: '3001',
               Type: 'Movie',
               Name: 'Le Phare des Brumes',
               ProductionYear: 2018,
-              DateCreated: '2026-11-20T18:00:00.0000000Z',
+              RunTimeTicks: 60_000_000_000,
+              UserData: {
+                PlaybackPositionTicks: 12_000_000_000,
+                PlayedPercentage: 20,
+                LastPlayedDate: '2026-11-20T21:00:00.0000000Z',
+              },
             },
+          ]
+        : [],
+  }));
+  app.get<{ Querystring: { UserId?: string } }>('/emby/Shows/NextUp', async (request) => ({
+    Items:
+      request.query.UserId === EMBY_ALICE
+        ? [
             {
               Id: '3002',
               Type: 'Episode',
               Name: 'La Relève',
               SeriesName: 'Marées Hautes',
               SeriesId: '3100',
-              ProductionYear: 2026,
-              DateCreated: '2026-11-19T08:30:00.0000000Z',
+              ParentIndexNumber: 1,
+              IndexNumber: 3,
             },
-          ],
-        }
-      : { Items: [{ Id: '3001', Type: 'Movie', ProviderIds: { Tmdb: '303' } }] },
-  );
+          ]
+        : [],
+  }));
+  // Séries d'alice : une vue il y a deux jours, une en pause depuis trois mois.
+  app.get<{ Params: { id: string } }>('/emby/Users/:id/Items', async (request) => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    return {
+      Items:
+        request.params.id === EMBY_ALICE
+          ? [
+              {
+                Id: '3100',
+                Type: 'Series',
+                Name: 'Marées Hautes',
+                UserData: {
+                  PlayedPercentage: 25,
+                  UnplayedItemCount: 6,
+                  LastPlayedDate: daysAgo(2),
+                },
+              },
+              {
+                Id: '3200',
+                Type: 'Series',
+                Name: 'Brumes du Nord',
+                UserData: {
+                  PlayedPercentage: 60,
+                  UnplayedItemCount: 4,
+                  LastPlayedDate: daysAgo(90),
+                },
+              },
+            ]
+          : [],
+    };
+  });
   app.get('/emby/Items/:id/Images/Primary', async (_request, reply) =>
     reply.type('image/png').send(PIXEL),
   );
+};
+
+/**
+ * Bibliothèques du faux Plex : « Orbite Basse » (film n° 1 du faux Radarr,
+ * TMDB 9001) et « Les Veilleurs » (série n° 1 du faux Sonarr, TVDB 70001),
+ * pour le lien « Ouvrir dans Plex » des fiches.
+ */
+const PLEX_SECTIONS = [
+  { key: '1', title: 'Films', type: 'movie', episodes: 0 },
+  { key: '2', title: 'Séries', type: 'show', episodes: 18 },
+  { key: '3', title: 'Musique', type: 'artist', episodes: 0 },
+] as const;
+/** Durées des films du faux Plex (temps de visionnage de l'historique). */
+const PLEX_DURATIONS: Record<string, { duration: number }> = {
+  '5001': { duration: 6_000_000 },
+  '5002': { duration: 5_400_000 },
+};
+const PLEX_ITEMS: Record<string, Record<string, unknown>[]> = {
+  '1': [
+    {
+      ratingKey: '5001',
+      type: 'movie',
+      title: 'Orbite Basse',
+      year: 2019,
+      Guid: [{ id: 'imdb://tt9000001' }, { id: 'tmdb://9001' }],
+    },
+    {
+      ratingKey: '5002',
+      type: 'movie',
+      title: 'Le Phare des Brumes',
+      year: 2018,
+      guid: 'com.plexapp.agents.themoviedb://303?lang=fr',
+    },
+  ],
+  '2': [
+    {
+      ratingKey: '5100',
+      type: 'show',
+      title: 'Les Veilleurs',
+      year: 2021,
+      Guid: [{ id: 'tvdb://70001' }, { id: 'tmdb://8101' }],
+      leafCount: 18,
+    },
+  ],
+  '3': [{ ratingKey: '5200', type: 'artist', title: 'Les Ondes' }],
+};
+
+/** Épisodes des Veilleurs vus par utilisateur (suivi de lecture, lot 8.2). */
+const PLEX_VIEWED: Record<string, number> = { [PLEX_TOKEN]: 18, [plexShareToken(101)]: 5 };
+
+/** « Reprendre » / « À suivre » de chaque utilisateur du faux Plex. */
+function plexOnDeck(token: string): Record<string, unknown>[] {
+  if (token === PLEX_TOKEN) {
+    return [
+      {
+        ratingKey: '5002',
+        type: 'movie',
+        title: 'Le Phare des Brumes',
+        year: 2018,
+        duration: 6_000_000,
+        viewOffset: 4_500_000,
+        lastViewedAt: 1_795_100_000,
+      },
+    ];
+  }
+  if (token === plexShareToken(101)) {
+    return [
+      {
+        ratingKey: '5106',
+        type: 'episode',
+        title: 'Le Guet',
+        grandparentTitle: 'Les Veilleurs',
+        grandparentRatingKey: '5100',
+        parentIndex: 1,
+        index: 6,
+        duration: 2_700_000,
+      },
+    ];
+  }
+  return [];
+}
+
+export const plexMock: FastifyPluginAsync = async (app) => {
+  // Jetons acceptés : celui du service, et ceux des partages (lectures d'un utilisateur).
+  const userTokens = new Set([PLEX_TOKEN, plexShareToken(101), plexShareToken(102)]);
+  const USER_ROUTES =
+    /^\/plex\/library\/(onDeck|sections(\/\d+\/all)?|metadata\/\d+(\/allLeaves)?|parts\/\d+)(\?|$)/;
+  app.post('/__reset', async () => {
+    streams.reset();
+    return { ok: true };
+  });
+  app.addHook('onRequest', async (request, reply) => {
+    if (request.url.endsWith('/__reset') || request.url.endsWith('/__play-episode')) return;
+    const token = request.headers['x-plex-token'];
+    const allowed =
+      token === PLEX_TOKEN ||
+      (typeof token === 'string' && userTokens.has(token) && USER_ROUTES.test(request.url));
+    if (!allowed) await reply.code(401).send('Unauthorized');
+  });
+  // Pistes des épisodes et WebSocket (langues automatiques, lot 17).
+  const streams = plexStreamsMock(app, {
+    prefix: '/plex',
+    serviceToken: PLEX_TOKEN,
+    tokens: { owner: PLEX_TOKEN, carol: plexShareToken(101) },
+  });
+  app.get('/', async () => ({
+    MediaContainer: {
+      friendlyName: 'Plex E2E',
+      machineIdentifier: PLEX_MACHINE_ID,
+      version: '1.41.3.9314-a0bfb8370',
+    },
+  }));
+  // Aucune mise à jour proposée.
+  app.get('/updater/status', async () => ({ MediaContainer: { size: 0 } }));
+  app.get('/status/sessions', async () => {
+    // Épisode lu après `POST /plex/__play-episode` (langues automatiques).
+    const episode = streams.playing();
+    const metadata: Record<string, unknown>[] = [
+      {
+        sessionKey: '7',
+        ratingKey: '5001',
+        type: 'movie',
+        title: 'Orbite Basse',
+        year: 2019,
+        duration: 6_000_000,
+        viewOffset: 1_800_000,
+        Media: [
+          {
+            videoResolution: '1080',
+            videoCodec: 'hevc',
+            audioCodec: 'eac3',
+            selected: true,
+            Part: [{ Stream: [{ streamType: 1, codec: 'hevc', colorTrc: 'bt709' }] }],
+          },
+        ],
+        User: { title: 'carol' },
+        Player: {
+          title: 'Salon',
+          product: 'Plex for Android (TV)',
+          platform: 'Android',
+          state: 'playing',
+        },
+        Session: { id: 'plex-session-1', bandwidth: 12_000, location: 'lan' },
+        TranscodeSession: {
+          videoDecision: 'transcode',
+          audioDecision: 'copy',
+          sourceVideoCodec: 'hevc',
+          videoCodec: 'h264',
+        },
+      },
+    ];
+    if (episode !== null) metadata.push(episode);
+    return { MediaContainer: { size: metadata.length, Metadata: metadata } };
+  });
+  app.get('/library/sections', async () => ({
+    MediaContainer: {
+      size: PLEX_SECTIONS.length,
+      // Dossiers des bibliothèques vus par Plex (fichiers orphelins, lot 16).
+      Directory: PLEX_SECTIONS.map(({ key, title, type }) => ({
+        key,
+        title,
+        type,
+        Location: [
+          {
+            id: Number(key),
+            path: type === 'movie' ? '/data/movies' : type === 'show' ? '/data/tv' : '/data/music',
+          },
+        ],
+      })),
+    },
+  }));
+  // Analyse d'un dossier (fichiers orphelins, lot 16).
+  app.get('/library/sections/:key/refresh', async (_request, reply) => reply.code(200).send(''));
+  app.get<{ Params: { key: string }; Querystring: Record<string, string | undefined> }>(
+    '/library/sections/:key/all',
+    async (request, reply) => {
+      const section = PLEX_SECTIONS.find((entry) => entry.key === request.params.key);
+      if (section === undefined) return reply.code(404).send('Not Found');
+      const items = PLEX_ITEMS[section.key] ?? [];
+      if (request.query['X-Plex-Container-Size'] === '0') {
+        const total = request.query.type === '4' ? section.episodes : items.length;
+        return { MediaContainer: { size: 0, totalSize: total } };
+      }
+      // Épisodes (`type=4`) : fichiers des épisodes (fichiers orphelins, lot 16).
+      if (request.query.type === '4' && section.type === 'show') {
+        const episodes = plexMediaRows('show');
+        return { MediaContainer: { size: episodes.length, Metadata: episodes } };
+      }
+      // Séries vues par l'utilisateur du jeton (suivi de lecture).
+      const viewed = PLEX_VIEWED[String(request.headers['x-plex-token'])] ?? 0;
+      // Saisons (`type=3`, suggestions de nettoyage) : les Veilleurs en deux saisons de 9 épisodes.
+      if (request.query.type === '3') {
+        const seasons = items.flatMap((item) =>
+          item.type === 'show'
+            ? [1, 2].map((index) => ({
+                ratingKey: `${String(item.ratingKey)}${index}`,
+                type: 'season',
+                parentRatingKey: item.ratingKey,
+                index,
+                leafCount: 9,
+                viewedLeafCount: Math.min(9, Math.max(0, viewed - (index - 1) * 9)),
+                lastViewedAt: 1_795_000_000,
+              }))
+            : [],
+        );
+        return { MediaContainer: { size: seasons.length, Metadata: seasons } };
+      }
+      const rows = items.map((item) =>
+        item.type === 'show'
+          ? { ...item, viewedLeafCount: viewed, lastViewedAt: 1_795_000_000 }
+          : item,
+      );
+      // Films (`type=1`) : fichiers des films vus par Plex (fichiers orphelins, lot 16).
+      if (request.query.type === '1' && section.type === 'movie')
+        rows.push(...plexMediaRows('movie'));
+      return { MediaContainer: { size: rows.length, Metadata: rows } };
+    },
+  );
+  app.get('/library/onDeck', async (request) => {
+    const metadata = plexOnDeck(String(request.headers['x-plex-token']));
+    return { MediaContainer: { size: metadata.length, Metadata: metadata } };
+  });
+  // Historique : lectures récentes du propriétaire (compte local n° 1) et de Carol.
+  app.get('/status/sessions/history/all', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    return {
+      MediaContainer: {
+        size: 3,
+        Metadata: [
+          { accountID: 1, ratingKey: '5002', type: 'movie', viewedAt: now - 3_600 },
+          { accountID: 101, ratingKey: '5001', type: 'movie', viewedAt: now - 86_400 },
+          { accountID: 101, ratingKey: '5001', type: 'movie', viewedAt: now - 2 * 86_400 },
+        ],
+      },
+    };
+  });
+  app.get('/library/recentlyAdded', async () => ({
+    MediaContainer: {
+      Metadata: [
+        {
+          ratingKey: '5001',
+          type: 'movie',
+          title: 'Orbite Basse',
+          year: 2019,
+          addedAt: 1_795_000_000,
+        },
+        {
+          ratingKey: '5101',
+          type: 'season',
+          title: 'Saison 2',
+          parentTitle: 'Les Veilleurs',
+          parentRatingKey: '5100',
+          parentYear: 2021,
+          addedAt: 1_794_900_000,
+        },
+        // Écarté de la page : la musique n'est pas montrée.
+        { ratingKey: '5201', type: 'album', title: 'Fréquences', addedAt: 1_794_800_000 },
+      ],
+    },
+  }));
+  app.get<{ Params: { id: string } }>('/library/metadata/:id', async (request, reply) => {
+    // Épisodes avec leurs pistes, vus par l'utilisateur du jeton (lot 17).
+    const episode = streams.episode(request.params.id, String(request.headers['x-plex-token']));
+    if (episode !== null) return { MediaContainer: { size: 1, Metadata: [episode] } };
+    const all = Object.values(PLEX_ITEMS).flat();
+    const season = { ratingKey: '5101', type: 'season', parentRatingKey: '5100' };
+    // Plusieurs éléments à la fois (`5001,5002`) : durées pour l'historique.
+    const found = request.params.id
+      .split(',')
+      .map((id) => (id === '5101' ? season : all.find((entry) => entry.ratingKey === id)))
+      .filter((entry) => entry !== undefined)
+      .map((entry) => ({ ...entry, ...(PLEX_DURATIONS[String(entry.ratingKey)] ?? {}) }));
+    if (found.length === 0) return reply.code(404).send('Not Found');
+    return { MediaContainer: { size: found.length, Metadata: found } };
+  });
+  app.get('/photo/::/transcode', async (_request, reply) => reply.type('image/png').send(PIXEL));
 };

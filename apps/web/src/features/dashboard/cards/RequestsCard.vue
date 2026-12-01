@@ -36,7 +36,7 @@ const ago = (iso: string | null) => {
   >
     <p
       v-if="query.data.value && query.data.value.items.length === 0"
-      class="text-body-medium text-muted text-center py-4"
+      class="dash-card__empty text-body-medium text-muted text-center py-4"
     >
       {{ t('dashboard.requests.empty') }}
     </p>

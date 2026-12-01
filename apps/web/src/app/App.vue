@@ -2,12 +2,12 @@
 <script setup lang="ts">
 // Racine : une seule `v-app` (mise en page Vuetify), les layouts des routes
 // dedans (shell, assistant, connexion) et les messages éphémères.
-import AppSnackbar from '../components/AppSnackbar.vue';
+import AppToaster from '../components/AppToaster.vue';
 </script>
 
 <template>
   <v-app>
     <router-view />
-    <AppSnackbar />
+    <AppToaster />
   </v-app>
 </template>

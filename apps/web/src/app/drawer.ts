@@ -4,8 +4,10 @@
 // compte, rangés par usage et non plus par famille de services :
 // - en tête : Accueil, Découvrir, Calendrier, Demandes ;
 // - BIBLIOTHÈQUE : Films (Radarr), Séries (Sonarr), une ligne par instance
-//   active, ou un lien direct s'il n'y en a qu'une ;
-// - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité.
+//   active, ou un lien direct s'il n'y en a qu'une ; Maintenance pour les
+//   admins (onglets Nettoyage et Fichiers orphelins) ;
+// - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité ;
+// - INFRASTRUCTURE : TrueNAS.
 // Un groupe qui ne garde qu'une entrée devient un lien direct vers elle.
 
 import {
@@ -16,7 +18,9 @@ import {
 } from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
 import {
+  msBuild,
   msCalendarMonth,
+  msDns,
   msDownload,
   msExplore,
   msHomeFill,
@@ -27,6 +31,7 @@ import {
   msTranslate,
   msTv,
 } from '../components/symbols';
+import { MAINTENANCE_ROUTE_NAMES } from '../features/maintenance/maintenance-nav';
 import { calendarTabVisible, discoverTabVisible } from './home-tabs';
 import {
   SERVICE_PAGES,
@@ -90,7 +95,7 @@ const DOWNLOAD_ROUTES: ReadonlySet<string> = new Set([
   'usenet',
   'usenet-history',
 ]);
-const ACTIVITY_SOURCES: ServiceId[] = ['tautulli', 'tracearr', 'emby'];
+const ACTIVITY_SOURCES: ServiceId[] = ['tautulli', 'tracearr', 'emby', 'plex'];
 
 function shown(services: BootstrapServices, id: ServiceId): boolean {
   return isConfigured(services, id) && isVisibleInSidebar(services, id);
@@ -165,7 +170,10 @@ function library(services: BootstrapServices, id: 'radarr' | 'sonarr'): DrawerSe
 }
 
 /** Sections de la barre latérale pour les services du compte. */
-export function buildDrawerSections(services: BootstrapServices): DrawerServiceSection[] {
+export function buildDrawerSections(
+  services: BootstrapServices,
+  options: { admin?: boolean } = {},
+): DrawerServiceSection[] {
   const head: DrawerServiceItem[] = [
     {
       key: 'sidebar.nav.home',
@@ -200,6 +208,16 @@ export function buildDrawerSections(services: BootstrapServices): DrawerServiceS
     });
 
   const libraryItems = [library(services, 'radarr'), library(services, 'sonarr')];
+  // Maintenance (onglets Nettoyage et Fichiers orphelins) : admins, avec une
+  // bibliothèque affichée ; active sur ses deux onglets.
+  if (options.admin === true && libraryItems.some((item) => item !== null))
+    libraryItems.push({
+      key: 'maintenance',
+      labelKey: 'sidebar.nav.maintenance',
+      icon: msBuild,
+      to: { name: 'cleanup' },
+      activeRoutes: MAINTENANCE_ROUTE_NAMES,
+    });
 
   // Téléchargements : la page unifiée (refonte §4), active aussi sur la page de
   // chaque client ; compteur des téléchargements actifs de tous les clients.
@@ -247,6 +265,9 @@ export function buildDrawerSections(services: BootstrapServices): DrawerServiceS
   const pipelineShown = present(pipelineItems);
   if (pipelineShown.length > 0)
     sections.push({ titleKey: 'sidebar.section.pipeline', items: pipelineShown });
+  const infrastructureShown = present([single('truenas', 'sidebar.nav.truenas', msDns)]);
+  if (infrastructureShown.length > 0)
+    sections.push({ titleKey: 'sidebar.section.infrastructure', items: infrastructureShown });
   return sections;
 }
 

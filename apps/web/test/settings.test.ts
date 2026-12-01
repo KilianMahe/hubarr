@@ -3,10 +3,13 @@
 
 import {
   DASHBOARD_SECTIONS,
+  NOTIFICATION_EVENTS,
   SERVICE_IDS,
   defaultDisplayValues,
   type FlatServiceId,
   type FlatServiceState,
+  type NotificationLogEntry,
+  type NotificationChannel,
   type ScheduledTask,
   type ServiceInstance,
   type ServicesHealthResponse,
@@ -161,6 +164,27 @@ describe('paramètres : services', () => {
     );
     expect(call?.body).toEqual({ services: { prowlarr: { url: 'http://new', apiKey: '' } } });
     expect(call?.headers['x-csrf-token']).toBe('csrf-1');
+  });
+
+  it('TrueNAS : certificat auto-signé, avertissement sur une adresse en clair', async () => {
+    const { wrapper, fake } = await open(
+      settingsOf({ truenas: { saved: true, url: 'http://nas', hasApiKey: true } }),
+      { 'POST /api/admin/settings': () => ({ body: settingsOf() }) },
+    );
+    const card = wrapper.get('[data-service-card="truenas"]');
+    expect(card.find('[data-test="service-insecure"]').exists()).toBe(true);
+    await card.get('input[name="truenas-url"]').setValue('https://nas');
+    expect(card.find('[data-test="service-insecure"]').exists()).toBe(false);
+    await card.get('[data-test="service-allow-self-signed"] input').setValue(true);
+    await card.get('form').trigger('submit');
+    await settle();
+    expect(
+      fake.calls.find((item) => item.method === 'POST' && item.url === '/api/admin/settings')?.body,
+    ).toEqual({
+      services: {
+        truenas: { url: 'https://nas', apiKey: '', user: '', allowSelfSigned: true },
+      },
+    });
   });
 
   it('« Tester » affiche la catégorie traduite', async () => {
@@ -363,8 +387,7 @@ describe('paramètres : administration des services (P5c.4, D140)', () => {
     });
     const { router } = await mountApp('/prowlarr/serveur', bootstrapOf({ user: ADMIN }));
     await settle();
-    expect(router.currentRoute.value.name).toBe('settings');
-    expect(router.currentRoute.value.hash).toBe('#section-services');
+    expect(router.currentRoute.value.name).toBe('settings-services');
   });
 });
 
@@ -442,36 +465,304 @@ describe('paramètres : à propos', () => {
   });
 });
 
-describe('paramètres sur mobile (lot 3)', () => {
+describe('paramètres : groupes et adresses (lot 13)', () => {
   const desktopWidth = window.innerWidth;
   afterEach(() => {
     setViewportWidth(desktopWidth);
   });
 
-  it('groupes en onglets sous le titre, section nommée en sous-titre', async () => {
+  it('desktop : sections groupées, « Services » ouvert par défaut', async () => {
+    const { wrapper, router } = await open(settingsOf());
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/services');
+    expect(wrapper.findAll('[data-test^="settings-group-"]').map((group) => group.text())).toEqual([
+      t('admin.nav.group_services'),
+      t('admin.nav.users'),
+      t('admin.nav.group_interface'),
+      t('admin.nav.group_automation'),
+      t('admin.nav.notifications'),
+      t('admin.nav.group_system'),
+    ]);
+    expect(wrapper.get('[data-test="tab-services"]').classes()).toContain('settings-nav__active');
+    await wrapper.get('[data-test="tab-tasks"]').trigger('click');
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/automation/tasks');
+  });
+
+  it('les anciennes adresses mènent à la section', async () => {
+    const { router } = await open(settingsOf(), {}, '#section-stalled');
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/automation/stalled');
+    await router.push('/admin/settings#section-backup');
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/system/backup');
+  });
+
+  it('mobile : liste des sections, puis la section en page avec retour', async () => {
     setViewportWidth(412);
-    const { wrapper, router } = await open(settingsOf(), {}, '#section-about');
+    const { wrapper, router } = await open(settingsOf());
     const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
-    expect($('[data-test="route-tabs"]')).not.toBeNull();
+    expect(router.currentRoute.value.name).toBe('settings');
+    expect($('[data-test="route-tabs"]')).toBeNull();
     expect($('[data-test="mobile-nav-more"]')?.classList).toContain('v-btn--active');
-    // Plus d'onglets dans la page.
-    expect(wrapper.find('.settings-layout .v-tabs').exists()).toBe(false);
-    // « À propos » est dans le groupe « Système », actif.
-    expect($('[data-test="tab-group-system"]')?.getAttribute('aria-current')).toBe('page');
-    expect($('[data-test="tab-about"]')).toBeNull();
-    expect($('[data-test="page-header"] .page-header__meta')?.textContent.trim()).toBe(
-      t('admin.nav.about'),
-    );
-    // Le groupe « Interface » ouvre ses sections dans un menu.
-    $('[data-test="tab-group-interface"]')?.click();
+    expect(wrapper.findAll('[data-test^="tab-"]')).toHaveLength(15);
+    expect(wrapper.find('.settings-content').exists()).toBe(false);
+
+    await wrapper.get('[data-test="tab-about"]').trigger('click');
     await settle();
-    $('[data-test="tab-display"]')?.click();
-    await settle();
-    expect(router.currentRoute.value.hash).toBe('#section-display');
-    expect($('[data-test="tab-group-interface"]')?.getAttribute('aria-current')).toBe('page');
-    expect($('[data-test="tab-group-system"]')?.getAttribute('aria-current')).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/system/about');
+    expect($('[data-test="page-title"]')?.textContent.trim()).toBe(t('admin.nav.about'));
     expect($('[data-test="page-header"] .page-header__meta')?.textContent.trim()).toBe(
-      t('admin.nav.display'),
+      t('admin.nav.group_system'),
     );
+    expect(wrapper.find('[data-test="settings-nav"]').exists()).toBe(false);
+    expect(wrapper.find('[data-section="about"]').exists()).toBe(true);
+
+    $('[data-test="page-back"]')?.click();
+    await settle();
+    expect(router.currentRoute.value.name).toBe('settings');
+  });
+
+  it('mobile : section ouverte directement, le retour mène à la liste', async () => {
+    setViewportWidth(412);
+    const { router } = await open(settingsOf(), {}, '#section-notifications');
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/notifications');
+    document.querySelector<HTMLElement>('[data-test="page-back"]')?.click();
+    await settle();
+    expect(router.currentRoute.value.name).toBe('settings');
+    // Ancienne adresse depuis la liste (même route) : redirigée aussi.
+    await router.push('/admin/settings#section-backup');
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/system/backup');
+  });
+});
+
+describe('paramètres : notifications', () => {
+  const URL = '/api/admin/settings/notifications';
+  const EVENTS = Object.fromEntries(
+    NOTIFICATION_EVENTS.map((id) => [id, { enabled: id !== 'download_completed', priority: 3 }]),
+  ) as NotificationChannel['events'];
+  const NTFY_CONFIG = {
+    type: 'ntfy' as const,
+    serverUrl: 'https://ntfy.sh',
+    topic: 'maison',
+    auth: 'token' as const,
+    user: '',
+    hasToken: true,
+    hasPassword: false,
+  };
+  const NTFY: NotificationChannel = {
+    id: 1,
+    type: 'ntfy',
+    name: 'Téléphone',
+    enabled: true,
+    ready: true,
+    config: NTFY_CONFIG,
+    events: EVENTS,
+  };
+  const DISCORD: NotificationChannel = {
+    id: 2,
+    type: 'discord',
+    name: 'Discord',
+    enabled: false,
+    ready: true,
+    config: { type: 'discord', hasWebhookUrl: true },
+    events: EVENTS,
+  };
+  const LOG: NotificationLogEntry[] = [
+    {
+      id: 2,
+      at: '2026-11-18T12:00:00.000Z',
+      event: 'test',
+      channel: { name: 'Téléphone', type: 'ntfy' },
+      title: 'Hubarr : test',
+      status: 'failed',
+      error: 'unauthorized',
+      httpStatus: 401,
+    },
+  ];
+  const snapshot = (channels: NotificationChannel[], log: NotificationLogEntry[] = []) => ({
+    publicUrl: '',
+    channels,
+    log,
+  });
+  /** Formulaire de la fenêtre du canal. */
+  const dialog = () => must(document.body.querySelector('[data-test="channel-dialog"]'));
+  const input = (root: ParentNode, test: string) =>
+    must(root.querySelector<HTMLInputElement>(`[data-test="${test}"] input`));
+
+  it('liste vide, puis canaux avec leur état, et historique avec le canal', async () => {
+    const empty = await open(
+      settingsOf(),
+      { [`GET ${URL}`]: () => ({ body: snapshot([]) }) },
+      '#section-notifications',
+    );
+    const section = empty.wrapper.get('[data-section="notifications"]');
+    expect(section.get('[data-test="channels-empty"]').text()).toBe(
+      t('admin.notifications.channels_empty'),
+    );
+    expect(section.get('[data-test="notifications-log-empty"]').text()).toBe(
+      t('admin.notifications.log_empty'),
+    );
+    empty.wrapper.unmount();
+    document.body.innerHTML = '';
+
+    const { wrapper } = await open(
+      settingsOf(),
+      { [`GET ${URL}`]: () => ({ body: snapshot([NTFY, DISCORD], LOG) }) },
+      '#section-notifications',
+    );
+    const rows = wrapper.findAll('[data-test="channel-row"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.text()).toContain('Téléphone');
+    expect(rows[0]?.text()).toContain(t('admin.notifications.events_count', { count: 7 }));
+    expect(rows[0]?.get('[data-test="channel-state"]').text()).toBe(
+      t('admin.notifications.channel_state.enabled'),
+    );
+    expect(rows[1]?.get('[data-test="channel-state"]').text()).toBe(
+      t('admin.notifications.channel_state.disabled'),
+    );
+    const log = wrapper.get('[data-test="notifications-log-row"]');
+    expect(log.text()).toContain('Hubarr : test');
+    expect(log.text()).toContain(t('admin.notifications.events.test.label'));
+    expect(log.text()).toContain('Téléphone');
+    expect(log.text()).toContain(t('admin.notifications.error.unauthorized', { status: 401 }));
+    expect(log.text()).toContain(t('admin.notifications.status.failed'));
+  });
+
+  it('ntfy : modification sans renvoyer le jeton, puis test depuis la liste', async () => {
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        [`GET ${URL}`]: () => ({ body: snapshot([NTFY]) }),
+        [`POST ${URL}/channels/1/edit`]: () => ({
+          body: {
+            ...snapshot([{ ...NTFY, config: { ...NTFY_CONFIG, topic: 'chalet' } }]),
+            channelId: 1,
+            secret: null,
+          },
+        }),
+        [`POST ${URL}/channels/1/test`]: () => ({
+          body: { ok: true, error: null, httpStatus: null },
+        }),
+      },
+      '#section-notifications',
+    );
+    await wrapper.get('[data-test="channel-row"]').trigger('click');
+    await settle();
+    // Jeton jamais réaffiché : champ vide, indication « enregistré ».
+    expect(input(dialog(), 'ntfy-token').value).toBe('');
+    expect(dialog().textContent).toContain(t('admin.services.secret_saved'));
+    type('chalet', input(dialog(), 'ntfy-topic'));
+    await settle();
+    dialog().dispatchEvent(new Event('submit'));
+    await settle();
+    const body = fake.calls.find((item) => item.url === `${URL}/channels/1/edit`)?.body as {
+      config: Record<string, unknown>;
+    };
+    expect(body.config).toMatchObject({ type: 'ntfy', topic: 'chalet', auth: 'token' });
+    expect(body.config).not.toHaveProperty('token');
+    expect(useNotifyStore().queue.map((item) => item.key)).toContain('admin.notifications.saved');
+
+    await wrapper.get('[data-test="channel-row-test"]').trigger('click');
+    await settle();
+    expect(fake.calls.some((item) => item.url === `${URL}/channels/1/test`)).toBe(true);
+    expect(useNotifyStore().queue.map((item) => item.key)).toContain(
+      'admin.notifications.test_sent',
+    );
+  });
+
+  it('webhook : création, secret montré une fois, fenêtre gardée ouverte', async () => {
+    const created: NotificationChannel = {
+      id: 3,
+      type: 'webhook',
+      name: 'Domotique',
+      enabled: true,
+      ready: true,
+      config: { type: 'webhook', url: 'https://hooks.example/in', hasSecret: true },
+      events: EVENTS,
+    };
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        [`GET ${URL}`]: () => ({ body: snapshot([]) }),
+        [`POST ${URL}/channels/add`]: () => ({
+          body: { ...snapshot([created]), channelId: 3, secret: 'whsec_abc' },
+        }),
+      },
+      '#section-notifications',
+    );
+    await wrapper.get('[data-test="channel-add"]').trigger('click');
+    await settle();
+    must(
+      document.body.querySelector<HTMLElement>(
+        '[data-test="channel-add-menu"] [data-type="webhook"]',
+      ),
+    ).click();
+    await settle();
+    type('Domotique', input(dialog(), 'channel-name'));
+    type('https://hooks.example/in', input(dialog(), 'webhook-url'));
+    await settle();
+    dialog().dispatchEvent(new Event('submit'));
+    await settle();
+    expect(fake.calls.find((item) => item.url === `${URL}/channels/add`)?.body).toMatchObject({
+      name: 'Domotique',
+      enabled: true,
+      config: { type: 'webhook', url: 'https://hooks.example/in' },
+      events: { service_down: { enabled: true } },
+    });
+    expect(
+      must(document.body.querySelector('[data-test="webhook-secret-value"]')).textContent,
+    ).toBe('whsec_abc');
+    expect(wrapper.findAll('[data-test="channel-row"]')).toHaveLength(1);
+  });
+
+  it('Discord : événements sans priorité', async () => {
+    const { wrapper } = await open(
+      settingsOf(),
+      { [`GET ${URL}`]: () => ({ body: snapshot([NTFY, DISCORD]) }) },
+      '#section-notifications',
+    );
+    await wrapper.findAll('[data-test="channel-row"]')[1]?.trigger('click');
+    await settle();
+    must(document.body.querySelector<HTMLElement>('[data-test="channel-tab-events"]')).click();
+    await settle();
+    const events = must(dialog().querySelector('[data-test="channel-events"]'));
+    expect(events.querySelectorAll('[data-test="channel-event-enabled"]')).toHaveLength(
+      NOTIFICATION_EVENTS.length,
+    );
+    expect(events.querySelectorAll('[data-test="channel-event-priority"]')).toHaveLength(0);
+    expect(dialog().textContent).toContain(t('admin.notifications.discord.priority_hint'));
+  });
+});
+
+describe('paramètres : téléchargements bloqués', () => {
+  it('seuil et remplacement automatique enregistrés, vérification immédiate', async () => {
+    const settings = { thresholdMinutes: 30, autoAction: false, autoActionMinutes: 60 };
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        'GET /api/admin/settings/stalled': () => ({ body: { settings } }),
+        'POST /api/admin/settings/stalled': (call) => ({
+          body: { settings: { ...settings, ...(call.body as object) } },
+        }),
+        'POST /api/admin/settings/stalled/check': () => ({ body: { settings } }),
+      },
+      '#section-stalled',
+    );
+    const section = wrapper.get('[data-section="stalled"]');
+    expect(section.find('[data-test="stalled-auto-minutes"]').exists()).toBe(false);
+    await section.get('[data-test="stalled-threshold"] input').setValue('45');
+    await section.get('[data-test="stalled-auto"] input').setValue(true);
+    await settle();
+    expect(section.find('[data-test="stalled-auto-minutes"]').exists()).toBe(true);
+    await section.get('[data-test="stalled-save"]').trigger('click');
+    await settle();
+    expect(
+      fake.calls.find(
+        (item) => item.method === 'POST' && item.url === '/api/admin/settings/stalled',
+      )?.body,
+    ).toEqual({ thresholdMinutes: 45, autoAction: true, autoActionMinutes: 60 });
+    await section.get('[data-test="stalled-check"]').trigger('click');
+    await settle();
+    expect(fake.calls.some((item) => item.url === '/api/admin/settings/stalled/check')).toBe(true);
   });
 });

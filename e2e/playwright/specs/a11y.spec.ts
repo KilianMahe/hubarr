@@ -71,15 +71,35 @@ for (const [name, path, ready] of [
   ['file d’attente Sonarr', '/medias/series/series/file-attente', 'sonarr-queue-page'],
   ['Tracearr', '/tracearr', 'tracearr-page'],
   ['paramètres', '/admin/settings', 'tab-services'],
+  ['journal d’activité', '/admin/settings/system/audit', 'audit-list'],
   // Écrans ajoutés ou retouchés en P5d.
   ['utilisateurs Tracearr', '/tracearr/utilisateurs', 'tracearr-users'],
   ['statistiques Tracearr', '/tracearr/statistiques', 'tracearr-quality'],
   ['comparaison Tracearr', '/tracearr/comparaison', 'tracearr-compare-row'],
+  // Lot 8.1 : résumé du visionnage.
+  ['résumé Tautulli', '/tautulli', 'watch-summary-movies'],
   ['paramètres d’un service', '/medias/films/radarr/tags', 'service-settings-nav'],
   ['Transmission', '/transmission', 'torrents-transmission'],
   ['SABnzbd', '/usenet/sabnzbd', 'usenet-row'],
   // Lot 4.
   ['journaux', '/admin/logs', 'logs-list'],
+  // Lot 3 des évolutions 1.5.
+  ['monitoring', '/monitoring', 'monitoring-stats'],
+  // Lot 5.
+  ['TrueNAS', '/truenas', 'truenas-widgets'],
+  // Lot 6.
+  ['Plex', '/plex', 'plex-libraries'],
+  // Lot 8.2.
+  ['suivi de lecture Plex', '/plex/suivi', 'progress-user-card'],
+  ['suivi d’un utilisateur Plex', '/plex/suivi/101', 'progress-user-stats'],
+  // Lot 15.
+  ['nettoyage', '/nettoyage', 'cleanup-view'],
+  ['réglages du nettoyage', '/admin/settings/automation/cleanup', 'cleanup-exclusions'],
+  // Lot 16.
+  ['fichiers orphelins', '/fichiers-orphelins', 'orphans-view'],
+  ['réglages des fichiers orphelins', '/admin/settings/automation/orphans', 'orphans-exclusions'],
+  // Lot 17.
+  ['langues automatiques', '/admin/settings/automation/plex-languages', 'plex-languages-history'],
 ] as const) {
   test(`noms accessibles : ${name}`, async ({ page }) => {
     await page.goto(path);

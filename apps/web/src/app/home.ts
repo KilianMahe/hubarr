@@ -97,6 +97,8 @@ const SERVICE_OF_ROUTE: Record<string, Parameters<typeof isConfigured>[1]> = {
   tautulli: 'tautulli',
   bazarr: 'bazarr',
   tracearr: 'tracearr',
+  plex: 'plex',
+  truenas: 'truenas',
 };
 
 export function resolveHome(

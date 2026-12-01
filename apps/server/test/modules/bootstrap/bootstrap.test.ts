@@ -36,6 +36,7 @@ describe('GET /api/bootstrap', () => {
       locale: 'en',
       // Ni version ni préférences de l'installation sans session.
       version: '',
+      plexLogin: false,
       services: { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} },
       preferences: defaultDisplayValues(),
       userPreferences: DEFAULT_USER_PREFERENCES,

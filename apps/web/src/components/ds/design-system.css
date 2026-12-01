@@ -52,6 +52,22 @@
   }
 }
 
+/* Flou derrière les dialogues modaux (dialogue et feuille du bas, avec voile) :
+   posé sur la couche plein écran du dialogue, pas sur le voile, dont
+   l'opacité atténuerait le flou ; menus et infobulles ne sont pas concernés.
+   Rayon modéré pour le coût sur mobile ; aucun flou si l'utilisateur réduit
+   la transparence ou si le navigateur ne le gère pas (voile seul). */
+.v-dialog.v-overlay--active:has(> .v-overlay__scrim) {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .v-dialog.v-overlay--active:has(> .v-overlay__scrim) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .detail-page {
   padding-bottom: 32px;
 }

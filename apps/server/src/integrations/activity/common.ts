@@ -1,9 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Outils communs des clients d'activité (P3e.1) : lecture tolérante des
 // valeurs, code d'épisode, contrôle du type des images proxifiées
-// (`ProxiedImage`), activité vide.
+// (`ProxiedImage`), activité vide ; lecture sans exception et image
+// proxifiée des serveurs média (Emby, Plex) ; résumé du visionnage vide et
+// classements (lot 8.1).
 
-import type { Activity } from '@hubarr/shared';
+import type { Activity, WatchRankItem, WatchSummary } from '@hubarr/shared';
+import { UpstreamError, type HttpClient, type Query } from '../http';
+
+/**
+ * Fichiers des bibliothèques vidéo d'un serveur média (fichiers orphelins,
+ * lot 16), chemins tels que le serveur les voit.
+ */
+export interface MediaServerFiles {
+  /** Dossiers des bibliothèques ; `library` : clé de la bibliothèque (rafraîchissement Plex). */
+  locations: { library: string; path: string }[];
+  files: string[];
+}
 
 /** Texte sans espaces autour ; vide, tableau, booléen ou absent → `null` (`str` de l'original). */
 export function text(value: unknown): string | null {
@@ -100,4 +113,96 @@ export function emptyActivity(enabled: boolean, configured: boolean, bandwidth: 
     totalBitrate: null,
     sessions: [],
   };
+}
+
+/**
+ * Réponse d'une lecture qui ne lève pas : `ok` avec les données, `{ ok: false }`
+ * si le service a répondu par une erreur (statut, réponse illisible : jeton
+ * refusé le plus souvent), `null` s'il est injoignable ou non configuré.
+ */
+export type SafeResponse = { ok: true; data: unknown } | { ok: false } | null;
+
+export async function safeGet(
+  http: HttpClient | null,
+  path: string,
+  query: Query = {},
+): Promise<SafeResponse> {
+  if (http === null) return null;
+  try {
+    return { ok: true, data: await http.get(path, query) };
+  } catch (error) {
+    if (
+      error instanceof UpstreamError &&
+      (error.kind === 'http' || error.kind === 'invalid_response')
+    ) {
+      return { ok: false };
+    }
+    return null;
+  }
+}
+
+/** Image matricielle lue sur le service, `null` si absente, vide ou d'un autre type. */
+export async function fetchImage(
+  http: HttpClient | null,
+  path: string,
+  query: Query,
+): Promise<ProxiedImage | null> {
+  if (http === null) return null;
+  try {
+    const response = await http.request<Uint8Array>({
+      path,
+      query,
+      responseType: 'bytes',
+      timeoutMs: 10_000,
+    });
+    const contentType = rasterContentType(response.headers['content-type']);
+    return contentType === null || response.data.length === 0
+      ? null
+      : { body: response.data, contentType };
+  } catch {
+    return null;
+  }
+}
+
+/** Date d'ajout ISO 8601 d'un horodatage Unix en secondes, `null` s'il manque. */
+export function isoFromUnix(value: unknown): string | null {
+  const seconds = int(value);
+  return seconds > 0 ? new Date(seconds * 1000).toISOString() : null;
+}
+
+/** Éléments de chaque classement du résumé du visionnage. */
+export const WATCH_RANK_SIZE = 5;
+
+/** Résumé du visionnage d'un service qui n'a pas répondu. */
+export function emptyWatchSummary(range: number): WatchSummary {
+  return {
+    range,
+    available: false,
+    totals: { plays: 0, watchTimeMs: 0, viewers: 0, transcodePercent: null },
+    topUsers: [],
+    topMovies: [],
+    topShows: [],
+    topClients: [],
+    truncated: false,
+  };
+}
+
+/** Élément de classement sans affiche ni utilisateur. */
+export function rankItem(
+  id: string,
+  label: string,
+  plays: number,
+  watchTimeMs: number,
+): WatchRankItem {
+  return { id, label, poster: null, userKey: null, plays, watchTimeMs };
+}
+
+/** Les `WATCH_RANK_SIZE` premiers : lectures, puis durée, puis libellé. */
+export function topRanked(items: Iterable<WatchRankItem>): WatchRankItem[] {
+  return [...items]
+    .sort(
+      (a, b) =>
+        b.plays - a.plays || b.watchTimeMs - a.watchTimeMs || a.label.localeCompare(b.label),
+    )
+    .slice(0, WATCH_RANK_SIZE);
 }

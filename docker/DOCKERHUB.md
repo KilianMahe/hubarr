@@ -25,8 +25,22 @@ Hubarr is a self-hosted web app that drives your media services through their AP
 | Indexers and subtitles | **Prowlarr**, **Bazarr**                                                                  |
 | Downloads              | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Requests               | **Seerr** (Jellyseerr, Overseerr)                                                         |
-| Activity               | **Tautulli** (Plex), **Tracearr**, **Emby**                                               |
+| Activity               | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex**                                     |
 | Discover               | **TMDB**                                                                                  |
+| Infrastructure         | **TrueNAS**                                                                               |
+
+## Features
+
+- **Libraries**: several Radarr and Sonarr instances, bulk actions, interactive release search, full Radarr, Sonarr and Prowlarr administration.
+- **Discover and search**: TMDB trends and collections, shared watchlist, calendar with an iCal feed, global search.
+- **Requests**: Seerr requests, and a **Request** access level to request titles from discover.
+- **Downloads**: one list for every torrent and Usenet client, stalled download detection, automatic import of what Radarr or Sonarr could not import.
+- **Activity**: live streams and watching summaries from Plex, Emby, Tautulli and Tracearr; automatic audio and subtitle languages per Plex user.
+- **Maintenance**: cleanup suggestions and orphan files.
+- **Monitoring and notifications**: service uptime, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push.
+- **Home page in widgets**, per account; **users and access** per service, sign in with Plex, activity log; **mobile-first PWA**.
+
+Details: [features](https://github.com/KilianMahe/hubarr#features).
 
 ## Quick start
 

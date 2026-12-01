@@ -42,6 +42,8 @@ export const flatServiceStateSchema = z.object({
   user: z.string(),
   hasApiKey: z.boolean(),
   hasPassword: z.boolean(),
+  /** Certificat TLS accepté sans vérification (option des services qui la proposent). */
+  allowSelfSigned: z.boolean().optional(),
 });
 export type FlatServiceState = z.infer<typeof flatServiceStateSchema>;
 
@@ -112,6 +114,7 @@ export const servicePatchSchema = z.object({
   user: trimmed.optional(),
   password: z.string().max(2048).optional(),
   enabled: z.boolean().optional(),
+  allowSelfSigned: z.boolean().optional(),
   clear: z.array(z.enum(['user', 'password'])).optional(),
   remove: z.boolean().optional(),
 });
@@ -131,6 +134,7 @@ export const serviceTestRequestSchema = z.object({
   apiKey: z.string().optional(),
   user: z.string().optional(),
   password: z.string().optional(),
+  allowSelfSigned: z.boolean().optional(),
 });
 export type ServiceTestRequest = z.infer<typeof serviceTestRequestSchema>;
 

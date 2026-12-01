@@ -75,8 +75,7 @@ describe('journaux : section des paramètres', () => {
     });
     const { router, wrapper } = await mountApp('/admin/logs', bootstrapOf({ user: ADMIN }));
     await settle();
-    expect(router.currentRoute.value.name).toBe('settings');
-    expect(router.currentRoute.value.hash).toBe('#section-logs');
+    expect(router.currentRoute.value.name).toBe('settings-logs');
     expect(wrapper.find('[data-section="logs"]').exists()).toBe(true);
     expect(wrapper.get('[data-test="drawer-footer"]').text()).not.toContain(t('admin.nav.logs'));
   });

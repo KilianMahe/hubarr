@@ -182,7 +182,7 @@ test('demandes Seerr', async ({ page, isMobile }, info) => {
 
 test('activité Tautulli', async ({ page, isMobile }, info) => {
   test.skip(isMobile, 'Desktop seulement');
-  await open(page, '/tautulli');
+  await open(page, '/tautulli/statistiques');
   await shoot(page, info, 'activity', page.getByTestId('tautulli-stats'));
 });
 

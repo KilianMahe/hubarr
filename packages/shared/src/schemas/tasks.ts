@@ -5,12 +5,17 @@
 import { z } from 'zod';
 
 /** Tâches connues. */
-export const SCHEDULED_TASK_IDS = ['sonarr_tba_refresh'] as const;
+export const SCHEDULED_TASK_IDS = [
+  'sonarr_tba_refresh',
+  'arr_auto_import',
+  'cleanup_suggestions',
+  'orphan_files',
+] as const;
 export type ScheduledTaskId = (typeof SCHEDULED_TASK_IDS)[number];
 export const scheduledTaskIdSchema = z.enum(SCHEDULED_TASK_IDS);
 
 /** Fréquences proposées, en minutes. */
-export const SCHEDULED_TASK_INTERVALS = [15, 30, 60, 120, 180, 360, 720] as const;
+export const SCHEDULED_TASK_INTERVALS = [15, 30, 60, 120, 180, 360, 720, 1440] as const;
 export type ScheduledTaskInterval = (typeof SCHEDULED_TASK_INTERVALS)[number];
 export const scheduledTaskIntervalSchema = z.literal(SCHEDULED_TASK_INTERVALS);
 
@@ -29,7 +34,7 @@ export const DEFAULT_SCHEDULED_TASK_CONFIG: ScheduledTaskConfig = {
 /** Bilan du dernier passage. */
 export const scheduledTaskRunSchema = z.object({
   at: z.iso.datetime(),
-  /** Éléments traités (séries actualisées pour `sonarr_tba_refresh`). */
+  /** Éléments traités (séries actualisées pour `sonarr_tba_refresh`, téléchargements importés pour `arr_auto_import`, suggestions pour `cleanup_suggestions`, entrées pour `orphan_files`). */
   processed: z.number().int().nonnegative(),
   /** Instances injoignables pendant le passage. */
   failed: z.array(z.string()),

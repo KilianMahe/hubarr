@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 
 test('journaux : liste, détail, recherche et téléchargement', async ({ page }) => {
   await page.goto('/admin/logs');
-  await expect(page).toHaveURL(/\/admin\/settings#section-logs$/);
+  await expect(page).toHaveURL(/\/admin\/settings\/system\/logs$/);
   const list = page.getByTestId('logs-list');
   const entry = list.locator('.log-row', { hasText: 'migrations appliquées' }).first();
   await expect(entry).toBeVisible();

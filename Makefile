@@ -27,7 +27,7 @@ MOUNTS  := data-dev node_modules apps/server/node_modules apps/web/node_modules 
 .PHONY: help dev stack down logs ps image install sh lint lint-files lint-fix \
         format typecheck test test-watch check outdated clean hooks build prod \
         prod-down prod-logs db-generate db-migrate openapi docs e2e \
-        screenshots check-fast scan release smoke-arm64 publish publish-github github-release dockerhub-description
+        screenshots check-fast check-staged scan release smoke-arm64 publish publish-github github-release dockerhub-description
 
 help: ## Affiche cette aide
 	@grep -E '^[a-z][a-z-]+:.*## ' $(MAKEFILE_LIST) \
@@ -101,8 +101,11 @@ screenshots: $(MOUNTS) build ## Captures de présentation (README, doc) dans doc
 	$(COMPOSE) --profile e2e rm -sf e2e-app e2e-app-prefix e2e-mocks >/dev/null 2>&1; \
 	exit $$status
 
-check-fast: $(MOUNTS) ## lint + typecheck (hook pre-commit)
+check-fast: $(MOUNTS) ## lint + typecheck de tout le dépôt
 	$(RUN) sh -c 'pnpm lint && pnpm typecheck'
+
+check-staged: $(MOUNTS) ## Hook pre-commit : lint et format des fichiers indexés, typecheck incrémental
+	$(RUN) sh tools/check-staged.sh $$(git diff --cached --name-only --diff-filter=ACMR)
 
 check: $(MOUNTS) ## lint + typecheck + test + licences (à la demande)
 	$(RUN) pnpm check
@@ -110,9 +113,9 @@ check: $(MOUNTS) ## lint + typecheck + test + licences (à la demande)
 outdated: $(MOUNTS) ## Dépendances à mettre à jour
 	$(RUN) pnpm -r outdated
 
-hooks: ## Installe le hook git pre-commit (make check-fast)
+hooks: ## Installe le hook git pre-commit (make check-staged)
 	git config core.hooksPath .githooks
-	@echo 'Hook actif : .githooks/pre-commit (make check-fast)'
+	@echo 'Hook actif : .githooks/pre-commit (make check-staged)'
 
 ## --- Base de données ---
 
@@ -160,12 +163,15 @@ DOCKER_REPO ?= naroner/hubarr
 PUBLISH_NODE ?= $(COMPOSE) run --rm --no-deps -e GITHUB_TOKEN -e DOCKERHUB_TOKEN \
                 -e DOCKERHUB_USERNAME -e DOCKER_REPO -e DRY_RUN server node
 
-publish: ## Pousse l'image d'une version sur Docker Hub (VERSION=x.y.z ; DOCKER_REPO, naroner/hubarr par défaut ; pas latest pour une préversion)
+publish: ## Pousse l'image d'une version sur Docker Hub, construite si elle manque (VERSION=x.y.z ; DOCKER_REPO, naroner/hubarr par défaut ; pas latest pour une préversion)
 	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make publish VERSION=1.0.0'; exit 2; }
+	@docker image inspect $(DOCKER_REPO):$(VERSION) >/dev/null 2>&1 || \
+	  $(MAKE) build VERSION=$(VERSION) IMAGE=$(DOCKER_REPO):$(VERSION)
 	docker push $(DOCKER_REPO):$(VERSION)
 	@# Préversion (x.y.z-rc.1) : `latest` reste sur la dernière version stable.
 	@case "$(VERSION)" in *-*) echo "Préversion : $(DOCKER_REPO):latest inchangé." ;; \
-	  *) docker push $(DOCKER_REPO):latest ;; esac
+	  *) docker tag $(DOCKER_REPO):$(VERSION) $(DOCKER_REPO):latest && \
+	     docker push $(DOCKER_REPO):latest ;; esac
 
 publish-github: ## Publie une version sur GitHub (VERSION=x.y.z) : historique public sans CLAUDE.md, PLAN, MEMOIRE, design/ (DRY_RUN=1 : essai)
 	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make publish-github VERSION=1.0.0'; exit 2; }
@@ -178,7 +184,7 @@ github-release: ## Page de release GitHub d'une version (VERSION=x.y.z, jeton da
 dockerhub-description: ## Description du dépôt Docker Hub depuis docker/DOCKERHUB.md (jeton dans DOCKERHUB_TOKEN)
 	$(PUBLISH_NODE) tools/publish-notes.js dockerhub
 
-release: ## Publication locale (VERSION=x.y.z) : contrôles, e2e, CHANGELOG, commit et tag, images hubarr:x.y.z et hubarr:local
+release: ## Prépare une version (VERSION=x.y.z) sur main : e2e, CHANGELOG, commit et tag (publiés par la CI au push du tag)
 	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make release VERSION=1.0.0'; exit 2; }
 	DOCKER_REPO=$(DOCKER_REPO) ./tools/release.sh $(VERSION)
 

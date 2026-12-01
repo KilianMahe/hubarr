@@ -79,7 +79,7 @@ describe('resolveServiceAccess', () => {
 
   it('non configuré : services des paramètres pour un admin, accueil sinon, avec message', () => {
     expect(resolveServiceAccess(resolve('/prowlarr'), admin)).toEqual({
-      to: { name: 'settings', hash: '#section-services' },
+      to: { name: 'settings-services' },
       flash: {
         key: 'error.service_not_configured.service_unavailable_flash',
         values: { service: 'Prowlarr' },
@@ -117,7 +117,7 @@ describe('resolveServiceAccess', () => {
     expect(
       resolveServiceAccess(resolve('/calendrier'), { isAdmin: true, services: none }),
     ).toMatchObject({
-      to: { name: 'settings' },
+      to: { name: 'settings-services' },
     });
   });
 
@@ -152,15 +152,17 @@ describe('tiroir', () => {
     expect(sections[2]?.items[0]?.to).toEqual({ name: 'downloads' });
   });
 
-  it('Activité : Emby est une source avec sa page (plan des écarts D2)', () => {
+  it('Activité : Emby et Plex sont des sources avec leur page', () => {
     const services = servicesOf();
     services.states.emby = { configured: true, disabled: false };
+    services.states.plex = { configured: true, disabled: false };
     const activity = buildDrawerSections(services)[2]?.items.find(
       (item) => item.key === 'activity',
     );
     expect(activity?.children?.map((child) => [child.key, child.to])).toEqual([
       ['tautulli', { name: 'tautulli' }],
       ['emby', { name: 'emby' }],
+      ['plex', { name: 'plex' }],
     ]);
   });
 
@@ -238,6 +240,9 @@ describe('shell : santé et gardes', () => {
     await settle();
     expect(document.body.querySelector('[data-test="health-card-manage"]')).not.toBeNull();
     expect(
+      document.body.querySelector('[data-test="health-card-monitoring"]')?.getAttribute('href'),
+    ).toBe('/monitoring');
+    expect(
       document.body.querySelector('[data-health-row="radarr:radarr-4k"]')?.textContent,
     ).toContain(t('topbar.health.status.down'));
     expect(document.body.querySelector('[data-health-row="tautulli"]')).toBeNull();
@@ -311,7 +316,7 @@ describe('shell : santé et gardes', () => {
       bootstrapOf({ user: ADMIN, services: servicesOf() }),
     );
     await settle();
-    expect(app.currentRoute.value.name).toBe('settings');
+    expect(app.currentRoute.value.name).toBe('settings-services');
     expect(useNotifyStore().queue.at(-1)).toMatchObject({
       key: 'error.service_not_configured.service_unavailable_flash',
       values: { service: 'Prowlarr' },
@@ -321,7 +326,7 @@ describe('shell : santé et gardes', () => {
   it('route n° 70 : admin → services des paramètres, sinon accueil', async () => {
     fakeFetch({});
     const admin = await mountApp('/services/configurer', bootstrapOf({ user: ADMIN }));
-    expect(admin.router.currentRoute.value.fullPath).toBe('/admin/settings#section-services');
+    expect(admin.router.currentRoute.value.fullPath).toBe('/admin/settings/services');
     admin.wrapper.unmount();
     const user = await mountApp(
       '/services/configurer',
@@ -354,5 +359,21 @@ describe('shell : santé et gardes', () => {
     expect(
       calls.some((call) => call.url === '/api/admin/settings/health/invalidate/qbittorrent'),
     ).toBe(true);
+  });
+
+  it('jeton Plex refusé : invitation à se reconnecter à Plex (lot 7.4)', async () => {
+    fakeFetch({
+      'GET /api/health/services': () => ({ body: { ...HEALTH, services: { plex: false } } }),
+      'GET /api/health/diagnose/plex': () => ({
+        body: { ok: false, category: 'auth', http: 401, url: 'http://plex:32400' },
+      }),
+    });
+    const services = servicesOf();
+    services.states.plex = { configured: true, disabled: false };
+    const { wrapper } = await mountApp('/plex', bootstrapOf({ user: ADMIN, services }));
+    await settle();
+    const banner = wrapper.get('[data-test="service-down-banner"]');
+    expect(banner.text()).toContain(t('error.service_banner.cta_plex_reconnect'));
+    expect(banner.html()).toContain(t('error.service_banner.body_plex_auth'));
   });
 });

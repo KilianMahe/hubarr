@@ -45,6 +45,7 @@ import { useActionBar } from '../../app/service-chrome';
 import { useFormat } from '../../app/format';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import OpenInPlexLink from '../../components/OpenInPlexLink.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
@@ -897,6 +898,7 @@ function onFilesChanged(): void {
           <a v-if="tmdbUrl" :href="tmdbUrl" target="_blank" rel="noopener" class="detail-link"
             >TMDB</a
           >
+          <OpenInPlexLink type="movie" :tmdb-id="movie.tmdbId" :imdb-id="movie.imdbId" />
         </div>
         <DetailFacts v-if="movie" :facts="facts" />
       </template>

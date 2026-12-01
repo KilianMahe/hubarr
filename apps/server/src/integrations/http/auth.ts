@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Stratégies d'authentification des services :
 // - `apiKeyHeader` : Radarr, Sonarr, Prowlarr, Seerr (`X-Api-Key`), Bazarr
-//   (`X-API-KEY`), Emby (`X-Emby-Token`), Gluetun ;
+//   (`X-API-KEY`), Emby (`X-Emby-Token`), Plex (`X-Plex-Token`), Gluetun ;
 // - `apiKeyQuery` : TMDB (`api_key`), SABnzbd et Tautulli (`apikey`) ;
 // - `basicAuth` : NZBGet, Transmission ;
 // - `bearer` : Tracearr ;

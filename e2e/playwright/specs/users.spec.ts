@@ -17,7 +17,7 @@ test('utilisateurs : compte en lecture seule sur une instance', async ({
   const email = `lecteur-${info.project.name}@hubarr.test`;
   const password = 'lecteur-e2e-123';
 
-  await page.goto('/admin/settings#section-users');
+  await page.goto('/admin/settings/users');
   await expect(page.getByTestId('user-add')).toBeVisible();
   await page.getByTestId('user-add').click();
   const dialog = page.getByTestId('user-dialog');

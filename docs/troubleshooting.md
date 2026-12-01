@@ -4,7 +4,7 @@
 
 ### Logs page {#logs-page}
 
-Administrators find the last 1,000 log entries in the **Logs** section of [Settings](./settings.md#logs) (`/admin/settings#section-logs`; the former address `/admin/logs` leads there), without opening a terminal:
+Administrators find the last 1,000 log entries in the **Logs** section of [Settings](./settings.md#logs) (`/admin/settings/system/logs`; the former address `/admin/logs` leads there), without opening a terminal:
 
 - filter by minimum level, by service and by text (message and details);
 - click an entry to see its details, and **Copy** it as JSON to attach to a bug report;

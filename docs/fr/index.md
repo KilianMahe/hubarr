@@ -16,7 +16,7 @@ hero:
       link: /fr/presentation
 features:
   - title: Une seule interface
-    details: 15 services pilotés par leurs API, une seule connexion, la même navigation partout. Vos services restent tels quels.
+    details: 17 services pilotés par leurs API, une seule connexion, la même navigation partout. Vos services restent tels quels.
   - title: Pensé pour le mobile
     details: Barre du bas, appui long, tirer pour actualiser, installation comme une application (PWA).
   - title: Vue d'ensemble

@@ -3,7 +3,7 @@
 import { DARK_PALETTE, LIGHT_PALETTE, THEME_MODE_STORAGE_KEY } from '@hubarr/shared';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { h } from 'vue';
+import { h, type Component } from 'vue';
 import { VBtn, VCard, VSelect, VTextField } from 'vuetify/components';
 import themeInitSource from '../public/theme-init.js?raw';
 import { createHubarrVuetify } from '../src/app/plugins/vuetify';
@@ -184,7 +184,10 @@ describe('defaults des composants (DESIGN.md §6)', () => {
   });
 
   it('champs de formulaire à contour, compacts', () => {
-    for (const component of [VTextField, VSelect]) {
+    // Type explicite : l'union des deux composants génériques n'est pas toujours
+    // inférée de la même façon par la vérification incrémentale.
+    const components: Component[] = [VTextField, VSelect];
+    for (const component of components) {
       const field = mount(() => h(component, { label: 'Champ' }), { global });
       expect(field.classes()).toContain('v-input--density-compact');
       expect(field.find('.v-field').classes()).toContain('v-field--variant-outlined');

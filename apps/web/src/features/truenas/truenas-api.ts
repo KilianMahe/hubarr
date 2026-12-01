@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Page TrueNAS : aperçu (relu toutes les 10 s), historique de la période,
+// seuils des notifications ; teintes des états des pools et des alertes.
+
+import {
+  trueNasHistorySchema,
+  trueNasOverviewSchema,
+  trueNasSettingsSchema,
+  type TrueNasAlertLevel,
+  type TrueNasDiskDetail,
+  type TrueNasPool,
+  type TrueNasRange,
+  type TrueNasSettings,
+} from '@hubarr/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
+import type { Ref } from 'vue';
+import { api } from '../../app/api/client';
+
+export const TRUENAS_KEY = ['truenas'] as const;
+
+export function useTrueNasOverview() {
+  return useQuery({
+    queryKey: TRUENAS_KEY,
+    queryFn: ({ signal }) => api.get('/api/truenas', trueNasOverviewSchema, signal),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useTrueNasHistory(range: Ref<TrueNasRange>) {
+  return useQuery({
+    queryKey: [...TRUENAS_KEY, 'history', range] as const,
+    queryFn: ({ signal }) =>
+      api.get(`/api/truenas/history?range=${range.value}`, trueNasHistorySchema, signal),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useTrueNasSettingsSave() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<TrueNasSettings>) =>
+      api.post('/api/truenas/settings', body, trueNasSettingsSchema),
+    onSuccess: () => client.invalidateQueries({ queryKey: TRUENAS_KEY }),
+  });
+}
+
+/** Teinte de l'état d'un pool : en ligne, dégradé, hors service. */
+export function poolTone(pool: Pick<TrueNasPool, 'healthy' | 'status'>): string {
+  if (pool.healthy && pool.status === 'ONLINE') return 'success';
+  if (pool.status === 'DEGRADED' || pool.healthy) return 'warning';
+  return 'error';
+}
+
+/** Teinte de l'état d'un disque. */
+export function diskTone(status: string, errors: number): string {
+  if (status !== 'ONLINE') return 'error';
+  return errors > 0 ? 'warning' : 'success';
+}
+
+export function alertTone(level: TrueNasAlertLevel): string {
+  switch (level) {
+    case 'INFO':
+    case 'NOTICE':
+      return 'info';
+    case 'WARNING':
+      return 'warning';
+    default:
+      return 'error';
+  }
+}
+
+/** Teinte d'une jauge : orange à partir de `warning`, rouge à partir de `error`. */
+export function meterTone(value: number | null, warning = 80, error = 90): string {
+  if (value === null) return 'neutral';
+  if (value >= error) return 'error';
+  if (value >= warning) return 'warning';
+  return 'success';
+}
+
+/**
+ * Teinte de la température d'un disque : un SSD chauffe davantage qu'un
+ * disque dur (seuils 60 / 70 °C contre 45 / 55 °C).
+ */
+export function diskTemperatureTone(disk: Pick<TrueNasDiskDetail, 'temperature' | 'type'>): string {
+  const ssd = disk.type !== null && /SSD|NVME/i.test(disk.type);
+  return meterTone(disk.temperature, ssd ? 60 : 45, ssd ? 70 : 55);
+}
+
+/** Durée de fonctionnement : jours, heures, minutes. */
+export function uptimeParts(
+  seconds: number | null,
+): { days: number; hours: number; minutes: number } | null {
+  if (seconds === null) return null;
+  const total = Math.floor(seconds / 60);
+  return {
+    days: Math.floor(total / 1440),
+    hours: Math.floor((total % 1440) / 60),
+    minutes: total % 60,
+  };
+}
+
+/** Valeur la plus haute (arrondie) et nombre d'éléments qui l'atteignent (threads, cœurs). */
+export function peak(values: readonly number[]): { value: number; count: number } | null {
+  if (values.length === 0) return null;
+  const rounded = values.map((value) => Math.round(value));
+  const value = Math.max(...rounded);
+  return { value, count: rounded.filter((item) => item === value).length };
+}
+
+/** Part utilisée d'un pool (%), `null` si sa taille est inconnue. */
+export function poolUsedPercent(pool: Pick<TrueNasPool, 'size' | 'allocated'>): number | null {
+  return pool.size !== null && pool.allocated !== null && pool.size > 0
+    ? (pool.allocated / pool.size) * 100
+    : null;
+}
+
+/** Disques d'un pool en erreur ou hors ligne. */
+export function poolDisksWithErrors(pool: Pick<TrueNasPool, 'disks'>): number {
+  return pool.disks.filter((disk) => disk.errors > 0 || disk.status !== 'ONLINE').length;
+}
+
+/** Topologie d'un pool (« 2 × RAIDZ1 · 3 disques par vdev »), `—` si inconnue. */
+export function poolTopologyLabel(
+  pool: Pick<TrueNasPool, 'topology'>,
+  t: (key: string, values: Record<string, unknown>) => string,
+): string {
+  const { dataVdevs, vdevType, width } = pool.topology;
+  if (dataVdevs === 0 || vdevType === null) return '—';
+  const base = t('truenas.pool.topology_vdevs', { count: dataVdevs, type: vdevType });
+  return width === null || width <= 1
+    ? base
+    : `${base} · ${t('truenas.pool.topology_width', { width })}`;
+}

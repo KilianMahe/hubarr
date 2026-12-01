@@ -3,8 +3,8 @@
 // En-tête des pages d'activité (refonte « Salle de contrôle », DESIGN.md §4
 // Activité) : « Activité », « Lectures en cours et statistiques », sélecteur
 // de source à droite (sous le titre sur mobile). Avec une seule source, son
-// nom passe dans le sous-titre. Sources : Tautulli, Tracearr et Emby (plan
-// des écarts D2).
+// nom passe dans le sous-titre. Sources : Tautulli, Tracearr, Emby (plan
+// des écarts D2) et Plex (lot 6).
 import {
   ACTIVITY_SERVICES,
   SERVICE_SETTINGS,

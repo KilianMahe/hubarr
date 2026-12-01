@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Catalogue des 15 services pilotés par Hubarr et leur famille, qui
+// Catalogue des 17 services pilotés par Hubarr et leur famille, qui
 // ordonne le tiroir de navigation (ARRS, TÉLÉCHARGEMENTS, SERVEUR,
 // DEMANDES, AUTRES). L'ordre des clés est l'ordre d'affichage.
 
@@ -20,8 +20,10 @@ export const SERVICES = {
   tautulli: { family: 'server', multiInstance: false },
   tracearr: { family: 'server', multiInstance: false },
   emby: { family: 'server', multiInstance: false },
+  plex: { family: 'server', multiInstance: false },
   seerr: { family: 'requests', multiInstance: false },
   tmdb: { family: 'others', multiInstance: false },
+  truenas: { family: 'others', multiInstance: false },
 } as const satisfies Record<string, { family: ServiceFamily; multiInstance: boolean }>;
 
 export type ServiceId = keyof typeof SERVICES;

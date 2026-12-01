@@ -4,7 +4,13 @@
 // Chaque définition est fusionnée par Vuetify sur son thème de base (`dark`
 // ou `light`) : les couleurs absentes (secondary…) gardent celles du framework.
 
-import { DARK_PALETTE, LIGHT_PALETTE, type ThemeMode, type ThemePalette } from '@hubarr/shared';
+import {
+  DARK_PALETTE,
+  LIGHT_PALETTE,
+  PLEX_SIGN_IN_BUTTON,
+  type ThemeMode,
+  type ThemePalette,
+} from '@hubarr/shared';
 import type { ThemeDefinition } from 'vuetify';
 
 export const THEME_NAMES = { dark: 'hubarrDark', light: 'hubarrLight' } as const;
@@ -59,6 +65,9 @@ export function definitionFor(palette: ThemePalette): Definition {
     'service-bar': palette.topbar,
     'service-container': palette.accentSoft,
     'on-service-container': palette.onAccentSoft,
+    // Boutons de connexion à Plex : couleur de l'application officielle.
+    plex: PLEX_SIGN_IN_BUTTON.background,
+    'on-plex': PLEX_SIGN_IN_BUTTON.text,
   };
   const variables: Record<string, string | number> = {
     'border-color': palette.border,

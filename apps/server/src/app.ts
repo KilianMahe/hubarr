@@ -32,9 +32,12 @@ import { calendarRoutes } from './modules/calendar/routes';
 import { dashboardRoutes } from './modules/dashboard/routes';
 import { discoverRoutes } from './modules/discover/routes';
 import { eventsRoutes, registerSharedInvalidation } from './modules/events/routes';
+import { plexAuthRoutes } from './modules/plex-auth/routes';
+import { seerrRequestRoutes } from './modules/seerr-request/routes';
 import { healthRoutes } from './modules/health/routes';
 import { ServiceHealthMonitor } from './modules/health/service-health';
 import { instanceRoutes } from './modules/instances/routes';
+import { auditAdminRoutes, auditProfileRoutes } from './modules/audit/routes';
 import { logsRoutes } from './modules/logs/routes';
 import { movieAddRoutes } from './modules/movies/add-routes';
 import { movieDetailRoutes } from './modules/movies/detail-routes';
@@ -55,13 +58,35 @@ import { setupRoutes } from './modules/setup/routes';
 import { themeRoutes } from './modules/theme/routes';
 import { torrentRoutes } from './modules/torrents/routes';
 import { tracearrWatchRoutes } from './modules/tracearr-watch/routes';
+import { watchProgressRoutes } from './modules/watch-progress/routes';
 import { userRoutes } from './modules/users/routes';
 import { TracearrWatchSync, WATCH_SYNC_INTERVAL_MS } from './modules/tracearr-watch/sync';
+import { monitoringRoutes } from './modules/monitoring/routes';
+import { ServiceMonitor } from './modules/monitoring/monitor';
+import { notificationRoutes } from './modules/notifications/routes';
+import { pushRoutes } from './modules/notifications/push-routes';
+import { stalledActionRoutes, stalledSettingsRoutes } from './modules/stalled/routes';
+import { StalledWatcher } from './modules/stalled/watcher';
+import { autoImportRoutes } from './modules/auto-import/routes';
+import { AutoImporter } from './modules/auto-import/service';
+import { cleanupRoutes } from './modules/cleanup/routes';
+import { CleanupService } from './modules/cleanup/service';
+import { orphanRoutes } from './modules/orphans/routes';
+import {
+  plexLanguageAdminRoutes,
+  plexLanguageProfileRoutes,
+} from './modules/plex-languages/routes';
+import { PlexLanguageService } from './modules/plex-languages/service';
+import { OrphanService } from './modules/orphans/service';
+import { trueNasRoutes } from './modules/truenas/routes';
+import { TrueNasService } from './modules/truenas/service';
+import { Notifier, type Sleep } from './modules/notifications/notifier';
 import { taskRoutes } from './modules/tasks/routes';
 import { TaskScheduler } from './modules/tasks/scheduler';
 import { usenetRoutes } from './modules/usenet/routes';
 import { webRoutes } from './modules/web/routes';
 import access from './plugins/access';
+import audit from './plugins/audit';
 import csrf from './plugins/csrf';
 import securityHeaders from './plugins/security-headers';
 import serviceGuard from './plugins/service-guard';
@@ -86,6 +111,22 @@ declare module 'fastify' {
     watchSync: TracearrWatchSync;
     /** Tâches planifiées (Paramètres › Tâches planifiées). */
     tasks: TaskScheduler;
+    /** Notifications ntfy : bus d'événements, historique (Paramètres › Notifications). */
+    notifications: Notifier;
+    /** Monitoring des services : sondeur de fond, versions, mises à jour. */
+    monitoring: ServiceMonitor;
+    /** Téléchargements bloqués : sondeur, liste d'« À traiter », actions. */
+    stalled: StalledWatcher;
+    /** Import automatique des téléchargements non importés (Radarr/Sonarr). */
+    autoImport: AutoImporter;
+    /** Suggestions de nettoyage : calcul (tâche planifiée) et actions. */
+    cleanup: CleanupService;
+    /** Fichiers orphelins : calcul (tâche planifiée) et actions. */
+    orphans: OrphanService;
+    /** Langues audio et sous-titres automatiques de Plex (lot 17). */
+    plexLanguages: PlexLanguageService;
+    /** TrueNAS : connexion WebSocket, aperçu, mesures et alertes. */
+    truenas: TrueNasService;
   }
 }
 
@@ -121,6 +162,17 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
    * `0` la désactive (tests).
    */
   watchSyncIntervalMs?: number;
+  /**
+   * Démarre le sondeur du monitoring (serveur réel) ; absent dans les tests,
+   * qui lancent les passages eux-mêmes (`app.monitoring.tick()`).
+   */
+  monitoring?: boolean;
+  /** Démarre le sondeur des téléchargements bloqués (serveur réel) ; les tests appellent `tick()`. */
+  stalledWatch?: boolean;
+  /** Démarre l'écoute de Plex des langues automatiques (serveur réel) ; les tests appellent `tick()`. */
+  plexLanguages?: boolean;
+  /** Attente avant un nouvel essai de notification (tests : immédiate). */
+  notificationSleep?: Sleep;
   /** Routes supplémentaires, enregistrées après les plugins (tests). */
   routes?: FastifyPluginAsync[];
 };
@@ -137,10 +189,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
   app.decorate('db', options.database.db);
   app.decorate('logs', options.logBuffer ?? new LogBuffer());
-  const upstream = {
+  const upstream: DiagnoseDeps & { health: ServiceHealthCache } = {
     health: new ServiceHealthCache(options.now ? { now: options.now } : {}),
     ...(options.dispatcher ? { dispatcher: options.dispatcher } : {}),
     ...(options.resolve ? { resolve: options.resolve } : {}),
+    // TrueNAS se diagnostique par sa connexion WebSocket (posée une fois le service créé).
+    truenas: (overrides) => app.truenas.diagnose(overrides),
   };
   app.decorate('upstream', upstream);
   app.decorate(
@@ -148,6 +202,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     new ServiceHealthMonitor({
       db: options.database.db,
       deps: upstream,
+      pingers: { truenas: () => app.truenas.ping() },
       ...(options.now ? { now: options.now } : {}),
     }),
   );
@@ -164,12 +219,53 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   // Tâches désactivées par défaut : rien n'est planifié tant qu'un admin ne les active pas.
   app.decorate('tasks', new TaskScheduler(app, options.now));
   const stopTasks = app.tasks.start();
+  app.decorate(
+    'notifications',
+    new Notifier({
+      db: options.database.db,
+      dispatcher: options.dispatcher,
+      logger: app.log,
+      ...(options.notificationSleep ? { sleep: options.notificationSleep } : {}),
+      ...(options.now ? { now: options.now } : {}),
+    }),
+  );
+  const stopNotifications = app.notifications.start();
+  app.decorate('monitoring', new ServiceMonitor(app, options.now ? { now: options.now } : {}));
+  const stopMonitoring = options.monitoring === true ? app.monitoring.start() : () => undefined;
+  app.decorate(
+    'truenas',
+    new TrueNasService(app, {
+      ...(options.now ? { now: options.now } : {}),
+      resolve: options.resolve,
+    }),
+  );
+  app.decorate('stalled', new StalledWatcher(app, options.now ? { now: options.now } : {}));
+  const stopStalled = options.stalledWatch === true ? app.stalled.start() : () => undefined;
+  app.decorate('autoImport', new AutoImporter(app, options.now ? { now: options.now } : {}));
+  app.decorate('cleanup', new CleanupService(app, options.now));
+  app.decorate('orphans', new OrphanService(app));
+  app.decorate(
+    'plexLanguages',
+    new PlexLanguageService(app, options.now ? { now: options.now } : {}),
+  );
+  const stopPlexLanguages =
+    options.plexLanguages === true ? app.plexLanguages.start() : () => undefined;
   app.addHook('onClose', async () => {
     stopMetrics();
     stopWatchSync();
     stopTasks();
+    stopNotifications();
+    stopMonitoring();
+    stopStalled();
+    stopPlexLanguages();
+    await app.monitoring.idle();
+    await app.stalled.idle();
+    await app.autoImport.idle();
+    await app.plexLanguages.idle();
+    app.truenas.close();
     await app.watchSync.idle();
     await app.tasks.idle();
+    await app.notifications.idle();
     // Les rafraîchissements en cours se terminent avant la fermeture de la base.
     await app.cache.queue.close();
     options.database.close();
@@ -184,6 +280,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors },
   );
   void app.register(sessions, now);
+  void app.register(audit, now);
   void app.register(csrf);
   void app.register(setupGuard);
   void app.register(access);
@@ -201,8 +298,18 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
   void app.register(instanceRoutes);
   void app.register(userRoutes);
+  void app.register(plexAuthRoutes, { avatarsDir: join(options.dataDir, 'avatars'), ...now });
+  void app.register(seerrRequestRoutes);
   void app.register(taskRoutes);
+  void app.register(notificationRoutes);
+  void app.register(pushRoutes);
+  void app.register(monitoringRoutes, now);
+  void app.register(stalledSettingsRoutes);
+  void app.register(stalledActionRoutes);
+  void app.register(trueNasRoutes);
   void app.register(logsRoutes);
+  void app.register(auditAdminRoutes);
+  void app.register(auditProfileRoutes);
   void app.register(movieRoutes);
   void app.register(movieDetailRoutes);
   void app.register(movieReleaseRoutes);
@@ -213,12 +320,18 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(seriesEpisodeRoutes);
   void app.register(seriesPagesRoutes);
   void app.register(arrAdminRoutes);
+  void app.register(autoImportRoutes);
+  void app.register(cleanupRoutes);
+  void app.register(orphanRoutes);
+  void app.register(plexLanguageAdminRoutes);
+  void app.register(plexLanguageProfileRoutes);
   void app.register(prowlarrRoutes);
   void app.register(bazarrRoutes);
   void app.register(torrentRoutes);
   void app.register(usenetRoutes);
   void app.register(activityRoutes);
   void app.register(tracearrWatchRoutes);
+  void app.register(watchProgressRoutes);
   void app.register(seerrRoutes);
   void app.register(discoverRoutes);
   void app.register(calendarRoutes, now);

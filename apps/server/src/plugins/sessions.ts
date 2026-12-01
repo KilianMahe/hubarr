@@ -40,6 +40,10 @@ export interface SessionData {
    * existe (clé `_locale` de la session d'origine). Perdue à la régénération.
    */
   locale?: Locale;
+  /** PIN plex.tv en attente de la connexion avec Plex (lot 7). */
+  plexPin?: { id: number; expiresAt: number };
+  /** PIN plex.tv en attente de la configuration du service Plex (lot 7.4, admin). */
+  plexSetupPin?: { id: number; expiresAt: number };
 }
 
 export interface ActiveSession {
@@ -101,13 +105,21 @@ function digest(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+function isPlexPin(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const pin = value as Record<string, unknown>;
+  return Number.isSafeInteger(pin.id) && typeof pin.expiresAt === 'number';
+}
+
 function isSessionData(value: unknown): value is SessionData {
   if (typeof value !== 'object' || value === null) return false;
   const data = value as Record<string, unknown>;
   return (
     typeof data.csrfToken === 'string' &&
     typeof data.persistent === 'boolean' &&
-    (data.locale === undefined || isLocale(data.locale))
+    (data.locale === undefined || isLocale(data.locale)) &&
+    (data.plexPin === undefined || isPlexPin(data.plexPin)) &&
+    (data.plexSetupPin === undefined || isPlexPin(data.plexSetupPin))
   );
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "@hubarr/server",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "API Fastify de Hubarr ; sert aussi le front buildé.",
   "license": "AGPL-3.0-or-later",
@@ -9,6 +9,7 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json",
+    "typecheck:fast": "tsc -p tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/cli/main.ts db:migrate"
@@ -29,8 +30,10 @@
     "@hubarr/shared": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
     "@types/proxy-addr": "^2.0.3",
+    "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "ws": "^8.23.1"
   }
 }

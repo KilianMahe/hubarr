@@ -38,7 +38,7 @@ test('paramètres de Hubarr vers les indexeurs de l’instance, puis retour', as
     await expect(page.getByTestId('admin-link-radarr-indexers')).toHaveClass(/v-tab--selected/);
   }
   await page.getByTestId('settings-back').click();
-  await expect(page).toHaveURL(/\/admin\/settings#section-services$/);
+  await expect(page).toHaveURL(/\/admin\/settings\/services$/);
 });
 
 test('indexeur ajouté par modèle : test refusé, puis enregistré', async ({ page }) => {

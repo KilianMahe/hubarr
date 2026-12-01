@@ -52,6 +52,7 @@ import {
   type SonarrClient,
 } from '../../integrations/sonarr/client';
 import { guardServiceModule } from '../../plugins/access';
+import { auditTarget } from '../../plugins/audit';
 import { defaultQualityProfileIdOf } from '../instances/instances';
 import { commandStatusOf } from '../movies/routes';
 import { sonarrClient } from '../services/clients';
@@ -188,7 +189,7 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/add`,
     {
-      config,
+      config: { ...config, audit: { action: 'series.add', fields: ['tvdbId'] } },
       schema: {
         params: slugParams,
         body: seriesAddRequestSchema,
@@ -228,6 +229,7 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
         },
       });
       invalidateSeries(instance, request);
+      auditTarget(request, { id: series.id, label: series.title });
       return { ok: true as const, series };
     },
   );
@@ -260,7 +262,7 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/bulk/edit`,
     {
-      config,
+      config: { ...config, audit: { action: 'series.edit', fields: ['seriesIds'] } },
       schema: {
         params: slugParams,
         body: seriesBulkEditRequestSchema,
@@ -279,7 +281,13 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/bulk/delete`,
     {
-      config,
+      config: {
+        ...config,
+        audit: {
+          action: 'series.delete',
+          fields: ['seriesIds', 'deleteFiles', 'addImportExclusion'],
+        },
+      },
       schema: {
         params: slugParams,
         body: seriesBulkDeleteRequestSchema,
@@ -298,7 +306,11 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
   const instanceCommand = (path: string, run: (sonarr: SonarrClient) => Promise<number | null>) => {
     app.post(
       `${base}/command/${path}`,
-      { config, schema: { params: slugParams, response: { 200: commandStartedResponseSchema } } },
+      {
+        config:
+          path === 'missing-search' ? { ...config, audit: { action: 'media.search' } } : config,
+        schema: { params: slugParams, response: { 200: commandStartedResponseSchema } },
+      },
       async (request) => ({ ok: true as const, cmdId: await run(clientOf(request)) }),
     );
   };

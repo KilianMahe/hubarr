@@ -8,6 +8,7 @@
 // lectures en cours en lignes denses et les dernières lectures de
 // l'historique. Une lecture en cours s'ouvre sur son détail (V19). L'onglet
 // « Comparaison » classe les utilisateurs par période (`TracearrComparison`).
+// Le résumé montre aussi le résumé du visionnage (lot 8.1, `WatchSummary`).
 import { TRACEARR_PERIODS, type ActivitySession, type TracearrHistory } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
@@ -29,8 +30,14 @@ import ActivityHeader from './ActivityHeader.vue';
 import { msGroup, msSearch } from '../../components/symbols';
 import EmptyState from '../../components/EmptyState.vue';
 import TracearrComparison from './TracearrComparison.vue';
-import TracearrTabs from './TracearrTabs.vue';
-import { TRACEARR_ROUTES, TRACEARR_USER_ROUTE, tracearrSectionOf } from './tracearr-nav';
+import WatchSummary from './WatchSummary.vue';
+import SectionTabs from './SectionTabs.vue';
+import {
+  TRACEARR_ROUTES,
+  TRACEARR_SECTIONS,
+  TRACEARR_USER_ROUTE,
+  tracearrSectionOf,
+} from './tracearr-nav';
 
 const { t } = useI18n();
 const format = useFormat();
@@ -156,7 +163,13 @@ const chartList = computed(() =>
   <v-container fluid data-test="tracearr-page" :data-section="section">
     <ServiceDownBanner service="tracearr" />
     <ActivityHeader current="tracearr" />
-    <TracearrTabs :section="section" />
+    <SectionTabs
+      :section="section"
+      :sections="TRACEARR_SECTIONS"
+      :routes="TRACEARR_ROUTES"
+      label-prefix="tracearr.nav"
+      data-test="tracearr-nav"
+    />
 
     <!-- Compteurs : résumé et statistiques -->
     <div
@@ -197,6 +210,8 @@ const chartList = computed(() =>
         @open="(session) => (detail = session)"
       />
     </template>
+
+    <WatchSummary v-if="section === 'summary'" service="tracearr" />
 
     <template v-if="section === 'stats'">
       <div class="d-flex align-center mb-2">

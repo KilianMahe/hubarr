@@ -20,6 +20,7 @@ import {
   normalizeTautulliHistory,
   normalizeTautulliMetadata,
   normalizeTautulliStats,
+  tautulliSummary,
   tmdbIdFromMetadata,
 } from '../../../src/integrations/activity/tautulli';
 import {
@@ -33,6 +34,7 @@ import {
   normalizeTracearrStreams,
   normalizeTracearrUsers,
   tracearrComparison,
+  tracearrSummary,
 } from '../../../src/integrations/activity/tracearr';
 
 describe('source de l’activité', () => {
@@ -236,6 +238,87 @@ describe('Tautulli', () => {
     ).toEqual({ type: 'tv', id: 1399 });
     expect(tmdbIdFromMetadata({ media_type: 'season', parent_guids: ['tvdb://1'] })).toBeNull();
     expect(tmdbIdFromMetadata({ media_type: 'track', guids: ['tmdb://1'] })).toBeNull();
+  });
+});
+
+describe('Tautulli, résumé', () => {
+  it('totaux des graphiques, spectateurs comptés, classements en millisecondes', () => {
+    const stats = normalizeTautulliStats([
+      {
+        stat_id: 'top_movies',
+        rows: [
+          {
+            rating_key: '42',
+            title: 'Orbite',
+            thumb: '/library/metadata/42/thumb/1',
+            total_plays: 3,
+            total_duration: 60,
+          },
+          { rating_key: '43', title: null, total_plays: 9 },
+        ],
+      },
+      {
+        stat_id: 'top_tv',
+        rows: [{ rating_key: '90', title: 'Les Veilleurs', total_plays: 5, total_duration: 10 }],
+      },
+      {
+        stat_id: 'top_platforms',
+        rows: [{ platform: 'Android', total_plays: 4, total_duration: 2 }],
+      },
+    ]);
+    const users = normalizeTautulliStats([
+      {
+        stat_id: 'top_users',
+        rows: [
+          { friendly_name: 'alice', total_plays: 6, total_duration: 30 },
+          { friendly_name: 'bob', total_plays: 2, total_duration: 5 },
+        ],
+      },
+    ]).topUsers;
+    const chart = (series: [string, number[]][]) => ({
+      categories: ['a', 'b'],
+      series: series.map(([name, data]) => ({ name, data })),
+    });
+    const summary = tautulliSummary(
+      30,
+      stats,
+      users,
+      chart([
+        ['Movies', [1, 2]],
+        ['TV', [3, 2]],
+      ]),
+      chart([['Movies', [60, 40]]]),
+      chart([
+        ['Direct Play', [2, 3]],
+        ['Direct Stream', [1, 0]],
+        ['Transcode', [1, 1]],
+      ]),
+    );
+    expect(summary.totals).toEqual({
+      plays: 8,
+      watchTimeMs: 100_000,
+      viewers: 2,
+      transcodePercent: 25,
+    });
+    expect(summary.topMovies).toEqual([
+      {
+        id: 'movie:42',
+        label: 'Orbite',
+        poster: 'api/tautulli/image?img=%2Flibrary%2Fmetadata%2F42%2Fthumb%2F1',
+        userKey: null,
+        plays: 3,
+        watchTimeMs: 60_000,
+      },
+    ]);
+    expect(summary.topShows.map((m) => m.label)).toEqual(['Les Veilleurs']);
+    expect(summary.topUsers.map((u) => [u.label, u.watchTimeMs])).toEqual([
+      ['alice', 30_000],
+      ['bob', 5_000],
+    ]);
+    expect(summary.topClients.map((c) => c.label)).toEqual(['Android']);
+    expect(summary).toMatchObject({ available: true, truncated: false });
+    const empty = { categories: [], series: [] };
+    expect(tautulliSummary(7, stats, [], empty, empty, empty).totals.transcodePercent).toBeNull();
   });
 });
 
@@ -528,6 +611,81 @@ describe('Tracearr', () => {
       totals: { plays: 5, watchTimeMs: 960 },
       scannedRows: 9,
       truncated: true,
+    });
+  });
+
+  it('résumé : indicateurs, classements et part transcodée des lectures au mode connu', () => {
+    const base = {
+      quickLook: null,
+      year: null,
+      poster: null,
+      serverName: null,
+      showTitle: null,
+      watched: true,
+      percentComplete: 100,
+      watchedAt: 1,
+      platform: 'Web',
+    };
+    const movie = (user: string | null, name: string | null, title: string, extra = {}) => ({
+      ...base,
+      userKey: user,
+      userDisplayName: name,
+      mediaType: 'movie',
+      title,
+      durationMs: 1000,
+      ...extra,
+    });
+    const rows = [
+      movie('k1', 'alice', 'Orbite', {
+        quickLook: { type: 'movie' as const, id: 42 },
+        poster: 'api/tracearr/image?a',
+        transcodeDecision: 'transcode',
+      }),
+      movie('k1', 'alice', 'Orbite (copie)', {
+        quickLook: { type: 'movie' as const, id: 42 },
+        transcodeDecision: 'direct play',
+      }),
+      movie(null, 'carol', 'Seul', { year: '2020', platform: null, product: 'Plex HTPC' }),
+      {
+        ...base,
+        userKey: 'k2',
+        userDisplayName: 'bob',
+        mediaType: 'episode',
+        title: 'Les Veilleurs - S01E01',
+        showTitle: 'Les Veilleurs',
+        platform: 'TV',
+        durationMs: 500,
+        transcodeDecision: 'copy',
+      },
+      movie(null, null, 'Anonyme', { platform: null }),
+    ];
+    const summary = tracearrSummary(rows, 30, new Map([['k1', 'Alice']]), true);
+    expect(summary).toMatchObject({
+      range: 30,
+      available: true,
+      totals: { plays: 5, watchTimeMs: 4500, viewers: 3, transcodePercent: 33 },
+      truncated: true,
+    });
+    expect(summary.topUsers.map((u) => [u.label, u.plays, u.userKey])).toEqual([
+      ['Alice', 2, 'k1'],
+      ['carol', 1, null],
+      ['bob', 1, 'k2'],
+    ]);
+    // Même fiche TMDB : un seul film, avec la première affiche.
+    expect(summary.topMovies.map((m) => [m.label, m.plays, m.poster])).toEqual([
+      ['Orbite', 2, 'api/tracearr/image?a'],
+      ['Anonyme', 1, null],
+      ['Seul', 1, null],
+    ]);
+    expect(summary.topShows.map((m) => [m.label, m.watchTimeMs])).toEqual([['Les Veilleurs', 500]]);
+    expect(summary.topClients.map((c) => [c.label, c.plays])).toEqual([
+      ['Web', 2],
+      ['Plex HTPC', 1],
+      ['TV', 1],
+    ]);
+    // Aucun mode de lecture connu : part transcodée inconnue.
+    expect(tracearrSummary([movie('k1', 'a', 'X')], 7, new Map(), false).totals).toMatchObject({
+      transcodePercent: null,
     });
   });
 

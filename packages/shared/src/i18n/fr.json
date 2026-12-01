@@ -54,6 +54,10 @@
       "skip_to_content": "Aller au contenu",
       "refreshing_cache": "Mise à jour…"
     },
+    "toast": {
+      "region": "Notifications ({hotkey})",
+      "service": "Service : {service}"
+    },
     "ds": {
       "selected": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
       "clear_selection": "Quitter la sélection",
@@ -94,7 +98,9 @@
       "downloads": "Téléchargements",
       "indexers": "Indexeurs",
       "subtitles": "Sous-titres",
-      "activity": "Activité"
+      "activity": "Activité",
+      "truenas": "TrueNAS",
+      "maintenance": "Maintenance"
     },
     "mobile": {
       "more": "Plus"
@@ -103,7 +109,8 @@
       "explore": "Explorer",
       "app": "Application",
       "library": "Bibliothèque",
-      "pipeline": "Pipeline"
+      "pipeline": "Pipeline",
+      "infrastructure": "Infrastructure"
     },
     "aria_label": "Navigation principale",
     "search": "Rechercher…",
@@ -114,7 +121,8 @@
       "count": "{ok} services sur {total} répondent",
       "all_ok": "Tous les services répondent",
       "incident": "{name} injoignable",
-      "manage": "Gérer les services"
+      "manage": "Gérer les services",
+      "monitoring": "Monitoring"
     },
     "footer": {
       "collapse": "Réduire la barre latérale",
@@ -281,6 +289,19 @@
       "invalid": "Identifiants invalides.",
       "throttled": "Trop de tentatives, réessayez dans quelques minutes.",
       "generic": "Impossible de vous connecter pour le moment."
+    },
+    "plex": {
+      "or": "ou",
+      "submit": "Se connecter avec Plex",
+      "waiting": "Autorisez Hubarr dans la fenêtre de Plex…",
+      "open": "Ouvrir la page de Plex",
+      "error": {
+        "unknown": "Ce compte Plex n'a pas accès à Hubarr. Demandez à l'administrateur de l'importer.",
+        "no_access": "Ce compte Plex n'a plus accès au serveur Plex de cette instance.",
+        "expired": "La demande de connexion a expiré. Réessayez.",
+        "disabled": "La connexion avec Plex n'est pas activée.",
+        "unreachable": "Plex ne répond pas pour le moment. Réessayez plus tard."
+      }
     }
   },
   "setup": {
@@ -401,7 +422,19 @@
       "missing_episodes": "{count, plural, one {# épisode manquant surveillé} other {# épisodes manquants surveillés}}",
       "missing_action": "Voir les manquants",
       "indexers": "{count, plural, one {# indexeur en erreur} other {# indexeurs en erreur}}",
-      "indexers_action": "Examiner"
+      "indexers_action": "Examiner",
+      "stalled": "Bloqué : {name}",
+      "stalled_since": "bloqué {since}",
+      "stalled_menu": "Actions sur {name}",
+      "stalled_retry": "Relancer",
+      "stalled_remove": "Supprimer, liste noire et rechercher",
+      "stalled_ignore": "Ignorer",
+      "stalled_remove_confirm": "Supprimer « {name} » du client, mettre la release en liste noire dans {instance} et lancer une nouvelle recherche ?",
+      "stalled_done": {
+        "retry": "Téléchargement relancé",
+        "remove": "Téléchargement supprimé, nouvelle recherche lancée",
+        "ignore": "Téléchargement ignoré tant qu'il reste bloqué"
+      }
     },
     "title": "Tableau de bord",
     "greeting": {
@@ -418,10 +451,13 @@
       "years_ago": "il y a {count, plural, one {# an} other {# ans}}"
     },
     "hero": {
-      "title": "Mise en avant",
       "stats": {
         "films": "Films",
-        "series": "Séries"
+        "series": "Séries",
+        "upcoming": "Sous 7 j",
+        "speed": "Débit",
+        "queue": "En file",
+        "streams": "Lectures"
       }
     },
     "weekdays": {
@@ -439,12 +475,112 @@
       "more": "{count, plural, one {+ # autre} other {+ # autres}}",
       "calendar_cta": "Calendrier →"
     },
+    "today": {
+      "title": "Sorties du jour",
+      "empty": "Aucune sortie aujourd'hui."
+    },
     "requests": {
       "title": "Demandes en attente",
       "empty": "Aucune demande en attente.",
       "manage_cta": "Gérer →",
       "by": "par",
       "status_pending": "En attente"
+    },
+    "my_requests": {
+      "title": "Mes demandes",
+      "empty": "Vous n'avez encore fait aucune demande.",
+      "unlinked": "Votre compte n'est relié à aucun utilisateur Seerr : demandez à un administrateur de le relier.",
+      "unavailable": "Seerr est injoignable.",
+      "state_pending": "En attente",
+      "state_declined": "Refusée",
+      "state_failed": "En échec",
+      "state_approved": "Approuvée",
+      "state_processing": "En cours",
+      "state_partial": "Disponible en partie",
+      "state_available": "Disponible"
+    },
+    "resume": {
+      "title": "Reprendre",
+      "title_service": "Reprendre sur {service}",
+      "service_plex": "Plex",
+      "service_emby": "Emby",
+      "cta": "Ouvrir"
+    },
+    "status": {
+      "title": "Statut des services",
+      "cta": "Monitoring",
+      "empty": "Aucun service surveillé.",
+      "uptime_day": "Disponibilité sur 24 heures"
+    },
+    "updates": {
+      "title": "Mises à jour disponibles",
+      "none": "Tous les services sont à jour.",
+      "notes": "Notes de version de {service}"
+    },
+    "truenas": {
+      "title": "TrueNAS",
+      "cta": "TrueNAS",
+      "unreachable": "TrueNAS est injoignable."
+    },
+    "truenas_network": {
+      "title": "Réseau TrueNAS",
+      "title_iface": "Réseau · {name}",
+      "none": "Aucune interface réseau affichée."
+    },
+    "watch_stats": {
+      "title": "Statistiques de visionnage",
+      "cta": "Résumé",
+      "period": "30 derniers jours",
+      "watch_time": "Temps de visionnage",
+      "plays": "Lectures",
+      "top_movie": "Film le plus regardé",
+      "top_show": "Série la plus regardée",
+      "unavailable": "Statistiques indisponibles."
+    },
+    "search": {
+      "title": "Recherche rapide"
+    },
+    "throughput": {
+      "title": "Débit",
+      "cta": "Téléchargements",
+      "none": "Aucun client de téléchargement ni VPN.",
+      "active": "{count, plural, =0 {Aucun téléchargement en cours} one {# téléchargement en cours} other {# téléchargements en cours}}",
+      "down": "Réception",
+      "up": "Envoi",
+      "chart": "Débit des 5 dernières minutes",
+      "collecting": "Courbe en cours de relevé…",
+      "unreachable": "Injoignable",
+      "vpn": "VPN",
+      "vpn_up": "Connecté",
+      "vpn_down": "Déconnecté",
+      "vpn_port": "port {port}"
+    },
+    "notifications": {
+      "title": "Dernières notifications",
+      "cta": "Paramètres",
+      "empty": "Aucune notification envoyée ces 30 derniers jours.",
+      "disabled": "Désactivées"
+    },
+    "shortcuts": {
+      "title": "Raccourcis",
+      "edit": "Modifier les raccourcis",
+      "empty": "Aucun raccourci : ajoutez vos pages favorites ou des services externes.",
+      "external": "{label} (nouvel onglet)",
+      "dialog_title": "Raccourcis",
+      "hint": "Une page de Hubarr (chemin commençant par /) ou une adresse en http(s), ouverte dans un nouvel onglet.",
+      "none": "Aucun raccourci pour l'instant.",
+      "label": "Libellé",
+      "label_required": "Libellé requis.",
+      "url": "Page ou adresse",
+      "url_placeholder": "https://…",
+      "invalid_url": "Chemin commençant par / ou adresse en http(s) attendu.",
+      "add_page": "Ajouter une page",
+      "add_url": "Ajouter une adresse",
+      "move_up": "Monter {label}",
+      "move_down": "Descendre {label}",
+      "remove": "Retirer {label}",
+      "max": "{max} raccourcis au plus.",
+      "saved": "Raccourcis enregistrés."
     },
     "health": {
       "title": "Santé des services",
@@ -601,7 +737,73 @@
       "edit": "Modifier la disposition",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "hide": "Masquer"
+      "saved": "Disposition de l'accueil enregistrée.",
+      "toolbar": "Disposition de l'accueil",
+      "add": "Ajouter un widget",
+      "catalog": {
+        "title": "Ajouter des widgets",
+        "confirm": "{count, plural, =0 {Ajouter} one {Ajouter # widget} other {Ajouter # widgets}}",
+        "preview": "Aperçu du widget",
+        "preview_empty": "Rien à afficher pour l'instant avec vos données.",
+        "preview_hint": "Aperçu avec vos données, à la taille par défaut du widget.",
+        "group": {
+          "general": "Général",
+          "libraries": "Films et séries · Radarr, Sonarr",
+          "downloads": "Téléchargements",
+          "playback": "Lecture · Plex, Emby, Tautulli, Tracearr",
+          "requests": "Demandes · Seerr",
+          "discover": "Découverte · TMDB",
+          "monitoring": "Supervision · services, TrueNAS"
+        },
+        "describe": {
+          "stats": "Films, séries, téléchargements et demandes en chiffres.",
+          "attention": "Manquants, indexeurs en erreur, téléchargements bloqués.",
+          "search": "Le champ de la recherche globale.",
+          "queue": "Files d'attente de Radarr et de Sonarr.",
+          "upcoming": "Sorties des 7 prochains jours.",
+          "today": "Films et épisodes qui sortent aujourd'hui.",
+          "recent": "Derniers titres ajoutés aux bibliothèques.",
+          "disks": "Espace des disques des dossiers racine.",
+          "downloads": "Données téléchargées par jour sur 30 jours.",
+          "transmission": "Débits et téléchargements actifs de Transmission.",
+          "plex": "Lectures en cours et récentes (Tautulli ou Tracearr).",
+          "emby": "Lectures en cours sur Emby.",
+          "resume": "Vos titres en cours et prochains épisodes sur Plex et Emby.",
+          "watch_stats": "Temps de visionnage et titres les plus regardés sur 30 jours.",
+          "requests": "Demandes Seerr en attente.",
+          "my_requests": "Vos demandes Seerr et leur état.",
+          "trending": "Titres tendance de la semaine.",
+          "watchlist": "Derniers titres de votre liste de suivi.",
+          "health": "Une pastille par service configuré.",
+          "status": "Statut et disponibilité sur 24 h de chaque service.",
+          "updates": "Services pour lesquels une mise à jour est disponible.",
+          "truenas": "Processeur, mémoire et état des pools.",
+          "truenas_network": "Adresse, débits et courbe de la dernière heure de l'interface principale.",
+          "throughput": "Débits en direct des clients de téléchargement et état du VPN.",
+          "notifications": "Dernières notifications envoyées.",
+          "shortcuts": "Vos liens vers des pages de Hubarr ou des services externes."
+        }
+      },
+      "reset": "Réinitialiser",
+      "empty": "Aucun widget sur l'accueil : ajoutez-en avec « Modifier la disposition ».",
+      "empty_editing": "Aucun widget : ajoutez-en avec « Ajouter un widget ».",
+      "size": "{w} × {h}",
+      "move": "Déplacer {name}",
+      "move_up": "Monter {name}",
+      "move_down": "Descendre {name}",
+      "remove": "Retirer {name}",
+      "resize": "Redimensionner {name}",
+      "no_content": "Rien à afficher pour l'instant.",
+      "move_hint": "Espace ou Entrée pour saisir le widget, flèches pour le déplacer, Espace ou Entrée pour le déposer, Échap pour annuler.",
+      "resize_hint": "Flèches gauche et droite pour la largeur, haut et bas pour la hauteur.",
+      "announce": {
+        "grabbed": "{name} saisi, position {position} sur {total}. Flèches pour déplacer, Espace pour déposer, Échap pour annuler.",
+        "moved": "{name} : position {position} sur {total}.",
+        "dropped": "{name} déposé, position {position} sur {total}.",
+        "cancelled": "Déplacement de {name} annulé, position {position} sur {total}.",
+        "removed": "{name} retiré de l'accueil.",
+        "resized": "{name} : {w, plural, one {# colonne} other {# colonnes}} sur 12, {h, plural, one {# rangée} other {# rangées}}."
+      }
     },
     "queue": {
       "title": "Files d'attente",
@@ -684,7 +886,6 @@
       "stats": "Statistiques",
       "plays": "Lectures dans le temps",
       "history": "Historique",
-      "libraries": "Bibliothèques",
       "activity_hour": "Lectures par heure",
       "clients": "Lectures par plateforme et type de flux",
       "source_res": "Lectures par résolution source",
@@ -733,10 +934,9 @@
     "history": {
       "load_more": "Charger plus"
     },
-    "libraries": {
-      "empty": "Aucune bibliothèque",
-      "items": "{count, plural, one {# élément} other {# éléments}}",
-      "episodes": "{count, plural, one {# épisode} other {# épisodes}}"
+    "nav": {
+      "summary": "Résumé",
+      "stats": "Statistiques"
     }
   },
   "tracearr": {
@@ -864,7 +1064,8 @@
       "current": "Mot de passe actuel",
       "new": "Nouveau mot de passe",
       "confirm": "Confirmation",
-      "save": "Mettre à jour le mot de passe"
+      "save": "Mettre à jour le mot de passe",
+      "plex": "Compte Plex : la connexion passe par Plex, le mot de passe ne se change pas ici."
     },
     "avatar": {
       "upload_button": "Choisir une image",
@@ -919,6 +1120,47 @@
       "unavailable_unconfigured": "Tracearr n’est pas configuré ou est désactivé.",
       "unavailable_unsupported": "Cette version de Tracearr n’a pas l’API v2 : mettez Tracearr à jour pour utiliser « Vu ».",
       "unavailable_unreachable": "Tracearr ne répond pas : la liste des comptes est indisponible."
+    },
+    "activity": {
+      "title": "Mes dernières actions",
+      "subtitle": "Vos actions récentes dans Hubarr, d'après le journal d'activité.",
+      "empty": "Aucune action pour le moment."
+    },
+    "push": {
+      "section": "Notifications",
+      "hint": "Recevez les alertes de Hubarr sur ce navigateur, même quand l'application est fermée. Chaque appareil choisit ses types d'événements.",
+      "no_events": "Aucune notification n'est disponible pour votre compte : elles dépendent de vos droits d'accès.",
+      "support": {
+        "insecure": "Les notifications demandent une connexion sécurisée (HTTPS) : ouvrez Hubarr par son adresse HTTPS.",
+        "unsupported": "Ce navigateur ne prend pas en charge les notifications web. Sur iPhone et iPad, installez d'abord Hubarr sur l'écran d'accueil."
+      },
+      "blocked": "Les notifications sont bloquées pour Hubarr dans ce navigateur : autorisez-les dans les réglages du site, puis rechargez la page.",
+      "off_here": "Les notifications sont désactivées sur cet appareil.",
+      "active_here": "Activées sur cet appareil",
+      "events": "Événements reçus sur cet appareil",
+      "enable": "Activer sur cet appareil",
+      "disable": "Désactiver",
+      "test": "Envoyer un test",
+      "test_sent": "Notification de test envoyée.",
+      "enabled": "Notifications activées sur cet appareil.",
+      "disabled": "Appareil désabonné.",
+      "denied": "Permission refusée : le navigateur n'affichera pas les notifications de Hubarr.",
+      "other_devices": "Autres appareils",
+      "unknown_device": "Appareil inconnu",
+      "since": "Abonné depuis le {date}",
+      "remove_device": "Désabonner cet appareil",
+      "not_found": "Appareil introuvable.",
+      "error": {
+        "subscribe": "Impossible d'activer les notifications sur ce navigateur.",
+        "invalid_subscription": "Abonnement du navigateur invalide."
+      }
+    },
+    "plex_languages": {
+      "section": "Langues automatiques",
+      "hint": "Quand vous changez de piste audio ou de sous-titres sur un épisode dans Plex, le même choix est appliqué aux autres épisodes de la série.",
+      "enabled": "Appliquer mes choix aux autres épisodes",
+      "saved_on": "Langues automatiques activées",
+      "saved_off": "Langues automatiques désactivées"
     }
   },
   "error": {
@@ -969,7 +1211,9 @@
       "body_host_whitelist": "{service} a refusé la requête car l'hôte n'est pas autorisé. Ajoutez cet hôte à la liste blanche de {service} (host_whitelist), puis réessayez.",
       "cta_configure": "Configurer {service}",
       "cta_edit": "Modifier la configuration",
-      "cta_retry": "Réessayer"
+      "cta_retry": "Réessayer",
+      "body_plex_auth": "Plex a refusé le jeton de Hubarr (appareil révoqué dans Plex, par exemple). Reconnectez-vous à Plex depuis les réglages du service pour en obtenir un nouveau.",
+      "cta_plex_reconnect": "Se reconnecter à Plex"
     }
   },
   "admin": {
@@ -988,15 +1232,25 @@
       "aria_label": "Sections des paramètres",
       "users": "Utilisateurs",
       "tasks": "Tâches",
+      "notifications": "Notifications",
       "group_interface": "Interface",
-      "group_system": "Système"
+      "group_system": "Système",
+      "stalled": "Téléchargements bloqués",
+      "audit": "Journal d'activité",
+      "monitoring": "Monitoring",
+      "group_services": "Services",
+      "group_automation": "Automatisations",
+      "cleanup": "Nettoyage",
+      "orphans": "Fichiers orphelins",
+      "plex_languages": "Langues automatiques"
     },
     "services": {
       "group": {
         "indexers": "Indexeurs & requêtes",
         "downloads": "Téléchargements",
         "monitoring": "Supervision",
-        "media": "Médias"
+        "media": "Médias",
+        "infrastructure": "Infrastructure"
       },
       "subtitle": {
         "tmdb": "Recherche films & séries, watchlist",
@@ -1013,7 +1267,9 @@
         "tautulli": "Activité Plex (via Tautulli)",
         "bazarr": "Gestionnaire de sous-titres (via Bazarr)",
         "tracearr": "Activité Plex / Jellyfin / Emby (via Tracearr)",
-        "emby": "Lecture Emby en cours"
+        "emby": "Lecture Emby en cours",
+        "plex": "Lectures en cours, bibliothèques et derniers ajouts",
+        "truenas": "Stockage et système (via TrueNAS SCALE)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Afficher dans le menu latéral",
@@ -1044,7 +1300,24 @@
       "secret_saved": "Enregistré, laissez vide pour le conserver",
       "remove_confirm": "Retirer {service} ? Son URL et ses identifiants seront effacés.",
       "connected_count": "{connected} connectés sur {total}",
-      "latency": "{ms} ms"
+      "latency": "{ms} ms",
+      "plex": {
+        "connect": "Se connecter à Plex",
+        "hint": "Choisissez un de vos serveurs : l'adresse et le jeton sont remplis pour vous.",
+        "server": "Serveur",
+        "address": "Adresse",
+        "kind": {
+          "local": "Locale",
+          "remote": "Distante",
+          "relay": "Relais"
+        },
+        "relay_warning": "Le relais de Plex limite le débit : préférez une adresse locale ou distante.",
+        "use": "Utiliser ce serveur",
+        "none": "Ce compte Plex n'est propriétaire d'aucun serveur.",
+        "shared": "{count, plural, one {# serveur partagé avec ce compte n'est pas proposé : son jeton ne donne accès ni à l'historique, ni aux sessions, ni aux utilisateurs.} other {# serveurs partagés avec ce compte ne sont pas proposés : leur jeton ne donne accès ni à l'historique, ni aux sessions, ni aux utilisateurs.}}",
+        "filled": "Adresse et jeton remplis. Enregistrez pour les garder.",
+        "reconnect": "Reconnectez-vous à Plex pour obtenir un nouveau jeton."
+      }
     },
     "instances": {
       "add": "+ Ajouter une instance {service}",
@@ -1155,8 +1428,8 @@
         "description": "Choisis quels services et fonctionnalités apparaissent dans la barre latérale gauche."
       },
       "dashboard_layout": {
-        "title": "Disposition du tableau de bord",
-        "description": "Glissez pour réordonner les sections, et choisissez celles à afficher.",
+        "title": "Disposition par défaut de l'accueil",
+        "description": "Pour les comptes qui n'ont pas personnalisé leur accueil (« Modifier la disposition » sur l'accueil) : glissez pour réordonner les sections, et choisissez celles à afficher.",
         "reset_hint": "Utilisez « Réinitialiser les préférences d'affichage » ci-dessous pour rétablir la disposition par défaut.",
         "move_up": "Monter",
         "move_down": "Descendre",
@@ -1280,6 +1553,15 @@
       "clear": "Effacer",
       "tmdb": {
         "api_key": "Clé API v3"
+      },
+      "truenas": {
+        "user": "Utilisateur de la clé (facultatif)"
+      },
+      "allow_self_signed": "Accepter un certificat auto-signé",
+      "allow_self_signed_hint": "TrueNAS utilise par défaut un certificat auto-signé. La connexion reste chiffrée, mais le certificat n'est pas vérifié : à réserver au réseau local.",
+      "insecure_url": "Adresse en http : la clé d'API passerait en clair, et TrueNAS révoque une clé reçue sans chiffrement. Utilisez une adresse https (cochez « Accepter un certificat auto-signé » si besoin).",
+      "plex": {
+        "token": "Jeton Plex (X-Plex-Token)"
       }
     },
     "internal": {
@@ -1453,6 +1735,322 @@
         "title": "Imports Sonarr bloqués par un titre TBA",
         "description": "Sonarr n'importe pas un épisode récent dont le titre est encore « TBA » (ou vide) avant sa propre actualisation des séries, toutes les 12 heures. Cette tâche lance « Actualiser & scanner » sur la série de chaque téléchargement bloqué pour cette raison, sur toutes les instances Sonarr actives.",
         "processed": "{count, plural, =0 {aucune série actualisée} one {# série actualisée} other {# séries actualisées}}"
+      },
+      "arr_auto_import": {
+        "title": "Import automatique Radarr et Sonarr",
+        "description": "Retrouve les téléchargements terminés que Radarr ou Sonarr n'ont pas pu importer (« Unknown Movie », « Unable to parse »…) et les importe quand la correspondance est sûre. Ne traite que les instances cochées ci-dessous.",
+        "processed": "{count, plural, =0 {aucun téléchargement importé} one {# téléchargement importé} other {# téléchargements importés}}",
+        "instances_title": "Instances traitées",
+        "instances_hint": "Cochez les instances Radarr et Sonarr à traiter ; l'aperçu montre ce qu'un passage ferait sur chacune.",
+        "instances_empty": "Aucune instance Radarr ou Sonarr active.",
+        "instance_last_run": "Dernier passage : {date}, {count, plural, =0 {aucun import} one {# import} other {# imports}}",
+        "open_preview": "Aperçu",
+        "open_preview_of": "Aperçu de l'import automatique de {name}",
+        "preview": {
+          "title": "Aperçu de l’import automatique — {name}",
+          "hint": "Ce que ferait un passage maintenant, fichier par fichier. Rien n’est modifié tant que vous ne lancez pas le passage.",
+          "error": "Impossible de lire la file de l’instance.",
+          "refresh": "Actualiser",
+          "run_now": "Lancer maintenant",
+          "run_done": "{imported, plural, =0 {Passage terminé : aucun import} one {Passage terminé : # téléchargement importé} other {Passage terminé : # téléchargements importés}}",
+          "run_error": "Le passage a échoué.",
+          "empty": "Aucun téléchargement bloqué à l'import.",
+          "will_import": "À importer",
+          "skipped": "Ignoré",
+          "imported": "Import lancé",
+          "import_failed": "Import refusé",
+          "match": "Correspondance : {source}",
+          "source": {
+            "app": "l'application",
+            "grab": "historique du grab",
+            "parse": "analyseur de noms",
+            "title": "titre exact"
+          },
+          "reason": {
+            "sample": "Échantillon",
+            "multiple_videos": "Plusieurs fichiers vidéo dans un téléchargement de film",
+            "conflict": "Les indices se contredisent",
+            "no_match": "Aucune correspondance sûre",
+            "year_mismatch": "L'année de la release ne correspond pas",
+            "no_episodes": "Épisodes introuvables",
+            "rejected": "Refusé par l'application",
+            "check_failed": "Vérification par l'application impossible"
+          },
+          "run_partial": "Passage terminé, mais une partie de l’instance était injoignable."
+        }
+      },
+      "cleanup_suggestions": {
+        "title": "Suggestions de nettoyage",
+        "description": "Repère les films, séries et saisons qui occupent de la place sans être regardés, ou que tous les comptes choisis ont vus, d'après Plex et Tracearr. Ne supprime rien : le résultat s'affiche sur la page Nettoyage.",
+        "processed": "{count, plural, =0 {aucune suggestion} one {# suggestion} other {# suggestions}}"
+      },
+      "orphan_files": {
+        "title": "Fichiers orphelins",
+        "description": "Parcourt les dossiers racines de Radarr et Sonarr et repère les fichiers qu'aucune application n'utilise : vidéos inconnues, vidéos absentes de Plex ou d'Emby, annexes isolées, dossiers vides. Ne supprime rien : le résultat s'affiche sur la page Fichiers orphelins.",
+        "processed": "{count, plural, =0 {aucun fichier orphelin} one {# entrée} other {# entrées}}"
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Hubarr envoie ses événements (service injoignable, mise à jour, téléchargement bloqué…) à un ou plusieurs canaux : ntfy, Discord, Pushover ou un webhook signé. Chaque canal a ses événements et leurs priorités. Réglage commun à tous les comptes.",
+      "server_url": "Adresse du serveur",
+      "server_url_placeholder": "https://ntfy.sh",
+      "topic": "Topic",
+      "topic_hint": "Lettres, chiffres, - et _ (64 caractères au plus). Sur ntfy.sh, choisissez un nom difficile à deviner.",
+      "topic_invalid": "Topic invalide : lettres, chiffres, - et _ seulement (64 caractères au plus).",
+      "url_invalid": "Adresse invalide : elle doit commencer par http:// ou https://.",
+      "auth_label": "Authentification",
+      "auth": {
+        "none": "Aucune",
+        "token": "Jeton d'accès",
+        "basic": "Utilisateur et mot de passe"
+      },
+      "token": "Jeton d'accès",
+      "user": "Utilisateur",
+      "password": "Mot de passe",
+      "clear_secret": "Effacer l'identifiant enregistré",
+      "public_url": "Adresse publique de Hubarr",
+      "public_url_placeholder": "https://hubarr.exemple.fr",
+      "public_url_hint": "Facultative : un clic sur la notification ouvre la page concernée (préfixe de chemin compris, par exemple https://exemple.fr/hubarr).",
+      "events_hint": "Cochez les événements à envoyer et choisissez leur priorité. Un même événement n'est pas renvoyé en boucle : il attend son délai de répétition.",
+      "priority_label": "Priorité",
+      "priority": {
+        "p1": "Minimale",
+        "p2": "Basse",
+        "p3": "Normale",
+        "p4": "Haute",
+        "p5": "Urgente"
+      },
+      "events": {
+        "service_down": {
+          "label": "Service injoignable",
+          "hint": "Un service ne répond plus depuis plusieurs minutes."
+        },
+        "service_up": {
+          "label": "Service rétabli",
+          "hint": "Un service injoignable répond de nouveau."
+        },
+        "update_available": {
+          "label": "Mise à jour disponible",
+          "hint": "Une nouvelle version d'un service est publiée."
+        },
+        "download_stalled": {
+          "label": "Téléchargement bloqué",
+          "hint": "Un téléchargement ne progresse plus depuis le délai choisi."
+        },
+        "auto_action": {
+          "label": "Action automatique",
+          "hint": "Hubarr a agi seul (suppression, liste noire et nouvelle recherche d'un téléchargement bloqué…)."
+        },
+        "truenas_alert": {
+          "label": "Alerte TrueNAS",
+          "hint": "Pool dégradé, alerte critique, processeur ou mémoire au-dessus du seuil."
+        },
+        "seerr_request": {
+          "label": "Nouvelle demande Seerr",
+          "hint": "Un utilisateur a demandé un film ou une série."
+        },
+        "download_completed": {
+          "label": "Téléchargement terminé",
+          "hint": "Un téléchargement est arrivé à 100 %."
+        },
+        "test": {
+          "label": "Test",
+          "hint": "Message envoyé par le bouton « Envoyer un test »."
+        }
+      },
+      "saved": "Canal enregistré",
+      "test": "Envoyer un test",
+      "test_sent": "Notification de test envoyée",
+      "log_title": "Derniers envois",
+      "log_empty": "Aucune notification envoyée ces 30 derniers jours.",
+      "status": {
+        "sent": "Envoyée",
+        "failed": "Échec"
+      },
+      "error": {
+        "not_configured": "Renseignez les champs requis du canal, puis enregistrez.",
+        "blocked": "Adresse refusée.",
+        "network": "Canal injoignable.",
+        "timeout": "Le canal n'a pas répondu à temps.",
+        "unauthorized": "Accès refusé (HTTP {status}) : vérifiez le jeton ou les identifiants.",
+        "http": "Envoi refusé (HTTP {status}).",
+        "rate_limited": "Trop d'envois : le canal limite le débit (HTTP {status}).",
+        "expired": "Abonnement expiré ou révoqué par le navigateur : appareil retiré."
+      },
+      "general_title": "Lien des notifications",
+      "general_saved": "Adresse publique enregistrée",
+      "channels_title": "Canaux",
+      "channels_empty": "Aucun canal : ajoutez-en un pour recevoir les événements de Hubarr.",
+      "add_channel": "Ajouter un canal",
+      "channel_types": {
+        "ntfy": "ntfy",
+        "discord": "Discord",
+        "pushover": "Pushover",
+        "webhook": "Webhook"
+      },
+      "channel_type_hints": {
+        "ntfy": "Application ntfy (Android, iOS, web), sur ntfy.sh ou votre serveur.",
+        "discord": "Message dans un salon, par un webhook Discord.",
+        "pushover": "Application Pushover (Android, iOS, ordinateur).",
+        "webhook": "Requête POST JSON signée vers votre propre adresse (domotique, scripts…)."
+      },
+      "channel_state": {
+        "enabled": "Actif",
+        "disabled": "Désactivé",
+        "incomplete": "Incomplet"
+      },
+      "events_count": "{count, plural, =0 {Aucun événement} one {# événement} other {# événements}}",
+      "delete_message": "Le canal « {name} » ne recevra plus rien. Son historique reste visible 30 jours.",
+      "deleted": "Canal supprimé",
+      "add_title": "Nouveau canal {type}",
+      "edit_title": "Canal « {name} »",
+      "tab_connection": "Connexion",
+      "tab_events": "Événements",
+      "name": "Nom",
+      "channel_enabled": "Actif",
+      "not_found": "Canal introuvable.",
+      "discord": {
+        "webhook_url": "Adresse du webhook",
+        "webhook_url_hint": "Dans Discord : paramètres du salon › Intégrations › Webhooks › Copier l'URL du webhook. Elle contient un jeton : elle n'est plus affichée une fois enregistrée.",
+        "priority_hint": "Discord n'a pas de priorité : la couleur du message suit la gravité de l'événement."
+      },
+      "pushover": {
+        "app_token": "Jeton de l'application",
+        "app_token_hint": "« API Token » d'une application créée sur pushover.net.",
+        "user_key": "Clé de l'utilisateur ou du groupe",
+        "device": "Appareils",
+        "device_hint": "Facultatif : noms séparés par des virgules ; vide, tous les appareils.",
+        "key_invalid": "Clé invalide : 30 lettres et chiffres."
+      },
+      "webhook": {
+        "url": "Adresse de réception",
+        "url_hint": "Hubarr y envoie un POST JSON signé (en-têtes X-Hubarr-Timestamp et X-Hubarr-Signature).",
+        "secret_title": "Secret de signature",
+        "secret_once": "Copiez ce secret maintenant et gardez-le avec le destinataire : il ne sera plus affiché.",
+        "secret_saved": "Secret enregistré, jamais réaffiché. Régénérez-le si vous l'avez perdu : l'ancien cesse aussitôt de valoir.",
+        "secret_hint": "Hubarr génère le secret à l'enregistrement du canal.",
+        "regenerate": "Régénérer le secret",
+        "regenerate_message": "L'ancien secret cesse aussitôt de valoir : le destinataire refusera les envois tant qu'il n'aura pas le nouveau.",
+        "copy": "Copier le secret",
+        "copied": "Secret copié"
+      },
+      "error_save": {
+        "limit": "20 canaux au plus.",
+        "type_mismatch": "Le type d'un canal ne change pas."
+      },
+      "delete_channel": "Supprimer le canal {name}"
+    },
+    "stalled": {
+      "title": "Téléchargements bloqués",
+      "description": "Un téléchargement qui ne progresse plus (torrent sans source, avertissement de Radarr ou Sonarr) apparaît dans « À traiter » de l'accueil une fois le délai écoulé, et part en notification. Réglage commun à tous les comptes.",
+      "threshold": "Bloqué après",
+      "threshold_hint": "Durée sans progression avant de signaler le téléchargement (1 à 1 440 minutes).",
+      "minutes": "min",
+      "auto_action": "Remplacer automatiquement",
+      "auto_action_hint": "Pour un téléchargement suivi par Radarr ou Sonarr : le supprimer du client, mettre la release en liste noire et lancer une nouvelle recherche. Chaque remplacement est journalisé et notifié.",
+      "auto_action_minutes": "Délai supplémentaire",
+      "auto_action_minutes_hint": "Temps laissé après le signalement avant le remplacement automatique (15 à 1 440 minutes).",
+      "range_error": "Entre {min} et {max}.",
+      "saved": "Réglages des téléchargements bloqués enregistrés",
+      "check": "Vérifier maintenant",
+      "checked": "Vérification terminée"
+    },
+    "audit": {
+      "title": "Journal d'activité",
+      "description": "Qui a fait quoi dans Hubarr : connexions, ajouts et suppressions, recherches, actions sur les téléchargements, réglages, ainsi que les actions automatiques de Hubarr. Les mots de passe et les clés ne sont jamais consignés.",
+      "subtitle": "{count, plural, =0 {Aucune entrée} one {# entrée} other {# entrées}}",
+      "download": "Télécharger (.csv)",
+      "retention": {
+        "label": "Conservation",
+        "hint": "Les entrées plus anciennes sont supprimées chaque jour.",
+        "days": "{count, plural, one {# jour} other {# jours}}",
+        "saved": "Durée de conservation enregistrée"
+      },
+      "filter": {
+        "actor": "Compte",
+        "action": "Action",
+        "service": "Service",
+        "no_service": "Aucun service dans le journal",
+        "result": "Résultat",
+        "period": "Période",
+        "search": "Rechercher (cible, compte, adresse IP)"
+      },
+      "actor": {
+        "system": "Hubarr (automatique)",
+        "anonymous": "Anonyme"
+      },
+      "role": {
+        "admin": "administrateur",
+        "user": "utilisateur",
+        "anonymous": "sans compte",
+        "system": "système"
+      },
+      "result": {
+        "success": "Réussi",
+        "failure": "Échec"
+      },
+      "period": {
+        "24": "24 dernières heures",
+        "168": "7 derniers jours",
+        "720": "30 derniers jours"
+      },
+      "empty": {
+        "title": "Aucune action",
+        "text": "Les actions des comptes et de Hubarr apparaîtront ici.",
+        "filtered": "Aucune action ne correspond aux filtres"
+      },
+      "detail": {
+        "title": "Action",
+        "at": "Date",
+        "actor": "Auteur",
+        "target": "Cible",
+        "target_id": "Identifiant",
+        "service": "Service",
+        "instance": "Instance",
+        "error": "Erreur",
+        "ip": "Adresse IP",
+        "route": "Requête",
+        "details": "Détails"
+      }
+    },
+    "plex_languages": {
+      "title": "Langues automatiques (Plex)",
+      "description": "Quand un utilisateur choisit une piste audio ou des sous-titres sur un épisode dans Plex, Hubarr applique le même choix aux autres épisodes de la série, pour cet utilisateur seulement. Inspiré de Plex-Auto-Languages.",
+      "plex_missing": "Configurez le service Plex pour utiliser cette fonction.",
+      "enabled": "Activer les langues automatiques",
+      "scope": "Épisodes mis à jour",
+      "scope_next": "Épisodes suivants de la série",
+      "scope_season": "Toute la saison",
+      "scope_show": "Toute la série",
+      "subtitles": "Suivre aussi les sous-titres",
+      "subtitles_hint": "Sinon, seule la piste audio est reprise.",
+      "new_episodes": "Régler les nouveaux épisodes",
+      "new_episodes_hint": "À l’ajout d’un épisode, chaque utilisateur retrouve les pistes de son dernier épisode vu de la série.",
+      "notify": "Notifier chaque changement",
+      "notify_hint": "Notification « Action automatique » à chaque série mise à jour.",
+      "saved": "Langues automatiques enregistrées",
+      "listener": {
+        "connected": "À l’écoute de Plex",
+        "polling": "Connexion à Plex indisponible : lectures vérifiées toutes les 30 secondes",
+        "stopped": "Arrêté"
+      },
+      "users": {
+        "title": "Utilisateurs",
+        "hint": "Utilisateurs du serveur Plex concernés. Un compte Hubarr relié à Plex peut aussi s’exclure depuis son profil.",
+        "unavailable": "Utilisateurs de Plex illisibles pour le moment.",
+        "owner": "Propriétaire"
+      },
+      "history": {
+        "title": "Derniers changements",
+        "empty": "Aucun changement pour le moment.",
+        "episodes": "{count, plural, one {# épisode} other {# épisodes}}",
+        "trigger_play": "Lecture",
+        "trigger_new_episode": "Nouvel épisode",
+        "audio": "Audio : {track}",
+        "subtitle": "Sous-titres : {track}",
+        "no_subtitle": "Sous-titres : aucun",
+        "reference": "d’après {episode}"
       }
     }
   },
@@ -1778,6 +2376,47 @@
       "progress": "{owned} / {total} films",
       "empty": "Aucune collection à montrer",
       "error": "Impossible de charger les collections"
+    },
+    "request": {
+      "action": "Demander",
+      "title": "Demander « {title} »",
+      "requester": "La demande part au nom de {name} sur Seerr.",
+      "requester_none": "La demande part avec la clé d'API de Seerr (administrateur).",
+      "quota": "Quota : {remaining, plural, one {# demande restante} other {# demandes restantes}} sur {limit}, par période de {days, plural, one {# jour} other {# jours}}.",
+      "seasons": "Saisons",
+      "season": "Saison {n}",
+      "episodes": "{count, plural, one {# épisode} other {# épisodes}}",
+      "select_all": "Toutes les saisons",
+      "options": {
+        "title": "Options",
+        "profile": "Profil de qualité",
+        "folder": "Dossier racine",
+        "tags": "Étiquettes",
+        "server": "Sur {server}, valeurs par défaut préremplies.",
+        "server_label": "Serveur",
+        "default_server": "{server} (par défaut)",
+        "not_advanced": "Seerr applique ses réglages par défaut (profil, dossier, étiquettes) : il faut à {name} la permission « Demandes avancées » dans Seerr pour les choisir."
+      },
+      "selected": "{count, plural, =0 {Aucune saison} one {# saison} other {# saisons}}",
+      "already": "Ce titre est déjà demandé ou disponible dans Seerr.",
+      "submit": "{count, plural, =0 {Demander} one {Demander # saison} other {Demander # saisons}}",
+      "state": {
+        "requested": "Demandé",
+        "partial": "En partie disponible",
+        "available": "Disponible"
+      },
+      "flash": {
+        "pending": "Demande envoyée à Seerr, en attente d’approbation.",
+        "approved": "Demande envoyée à Seerr et approuvée."
+      },
+      "error": {
+        "load": "Impossible de lire ce titre dans Seerr.",
+        "send": "La demande n'a pas pu être envoyée à Seerr.",
+        "quota": "Quota de demandes atteint sur Seerr.",
+        "forbidden": "Votre compte Seerr n'a pas le droit de demander ce titre.",
+        "already": "Déjà demandé ou disponible dans Seerr.",
+        "no_season": "Choisissez au moins une saison."
+      }
     }
   },
   "media": {
@@ -4310,7 +4949,8 @@
       "free_space": "{size} libres",
       "remove_filter": "Retirer le filtre {filter}",
       "clear_filters": "Tout effacer"
-    }
+    },
+    "open_in_plex": "Ouvrir dans Plex"
   },
   "qbittorrent": {
     "page_title": "Téléchargements",
@@ -5864,6 +6504,7 @@
       "default_server": "par défaut",
       "requested_4k": "demandé en 4K",
       "more_actions": "Plus d'actions",
+      "new_request": "Nouvelle demande",
       "approve_all": "Tout approuver ({count})",
       "confirm_approve_all": "{count, plural, one {Approuver # demande en attente ?} other {Approuver les # demandes en attente ?}}",
       "approved_count": "{count, plural, =0 {Aucune demande approuvée} one {# demande approuvée} other {# demandes approuvées}}",
@@ -6813,6 +7454,7 @@
       "search_missing": "Rechercher tous les manquants",
       "search_missing_confirm": "Lancer la recherche de tous les éléments manquants suivis ? Les indexeurs seront interrogés pour chacun."
     },
+    "command_starting": "Lancement de la commande : {name}…",
     "command_started": "Commande lancée : {name}",
     "command_error": "Impossible de lancer la commande : {name}",
     "stats": {
@@ -6889,8 +7531,23 @@
       "bandwidth": "{total} Mbps (LAN {lan} · WAN {wan})"
     },
     "emby": {
-      "title": "Emby",
-      "latest": "Derniers ajouts"
+      "title": "Emby"
+    },
+    "plex": {
+      "title": "Plex",
+      "empty": "Aucun flux Plex en cours",
+      "error": {
+        "unconfigured": "Plex n'est pas configuré",
+        "unreachable": "Plex est injoignable",
+        "auth": "Jeton Plex invalide ou non autorisé"
+      }
+    },
+    "latest": "Derniers ajouts",
+    "libraries": {
+      "title": "Bibliothèques",
+      "empty": "Aucune bibliothèque",
+      "items": "{count, plural, one {# élément} other {# éléments}}",
+      "episodes": "{count, plural, one {# épisode} other {# épisodes}}"
     },
     "progress_minutes": "{position} / {duration} min",
     "history_detail": {
@@ -6912,7 +7569,8 @@
     "level": {
       "none": "Aucun",
       "read": "Lecture",
-      "write": "Écriture"
+      "write": "Écriture",
+      "request": "Demande"
     },
     "action": {
       "add": "Ajouter un utilisateur",
@@ -6924,7 +7582,7 @@
     "summary": {
       "all": "Tous les droits",
       "none": "Aucun accès",
-      "counts": "Écriture : {write} · Lecture : {read}"
+      "counts": "Écriture : {write} · {request, plural, =0 {} other {Demande : # · }}Lecture : {read}"
     },
     "last_login": {
       "never": "Jamais connecté",
@@ -6949,13 +7607,15 @@
       "password_reset": "Nouveau mot de passe provisoire",
       "password_reset_hint": "Laisser vide pour le garder. Un nouveau mot de passe ferme les sessions ouvertes du compte.",
       "role": "Rôle",
-      "role_self_hint": "Vous ne pouvez pas changer votre propre rôle."
+      "role_self_hint": "Vous ne pouvez pas changer votre propre rôle.",
+      "password_set": "Mot de passe local",
+      "password_set_hint": "Facultatif : ce compte se connecte avec Plex. {min} caractères au moins pour permettre aussi la connexion par mot de passe."
     },
     "permissions": {
       "title": "Accès aux services",
       "admin_all": "Un admin a tous les droits sur tous les services, ainsi que sur les paramètres de Hubarr.",
       "set_all": "Tout :",
-      "hint": "Lecture : consulter les pages du service. Écriture : aussi y agir (ajouter, modifier, supprimer, lancer une recherche…). Les réglages des services restent réservés aux admins.",
+      "hint": "Lecture : consulter les pages du service. Demande (Seerr) : aussi demander des films et des séries depuis Découvrir. Écriture : aussi y agir (ajouter, modifier, supprimer, lancer une recherche…). Les réglages des services restent réservés aux admins.",
       "no_service": "Aucun service n'est configuré pour l'instant."
     },
     "read_only": {
@@ -6967,7 +7627,652 @@
       "password_too_short": "Le mot de passe doit contenir au moins {min} caractères.",
       "email_taken": "Un compte existe déjà avec cet e-mail.",
       "last_admin": "Impossible : vous ne pouvez ni supprimer votre propre compte ni retirer votre rôle d'admin, et Hubarr doit garder au moins un admin.",
-      "forbidden": "Action non autorisée : votre compte n'a pas ce droit sur ce service."
+      "forbidden": "Action non autorisée : votre compte n'a pas ce droit sur ce service.",
+      "permission_level": "Le niveau « Demande » n'existe que pour Seerr."
+    },
+    "plex": {
+      "title": "Plex",
+      "description": "Importez les utilisateurs qui ont accès à votre serveur Plex ; ils pourront se connecter avec leur compte Plex.",
+      "action": {
+        "import": "Importer depuis Plex"
+      },
+      "login_enabled": "Connexion avec Plex",
+      "login_enabled_hint": "Affiche « Se connecter avec Plex » sur l'écran de connexion. Seuls les comptes importés qui ont toujours accès au serveur Plex peuvent l'utiliser.",
+      "chip": "Plex · {name}",
+      "only": "Connexion avec Plex uniquement",
+      "import_title": "Importer depuis Plex",
+      "import_hint": "Propriétaire et utilisateurs avec qui le serveur Plex est partagé. Un utilisateur déjà importé est mis à jour (nom, avatar) ; un compte existant de même adresse e-mail est lié. Leurs droits ne changent pas.",
+      "select_all": "Tout sélectionner",
+      "selected": "{count} / {total} sélectionné(s)",
+      "list_label": "Utilisateurs Plex",
+      "owner": "Propriétaire",
+      "state": {
+        "new": "Nouveau",
+        "imported": "Déjà importé",
+        "linkable": "Compte existant"
+      },
+      "empty": "Aucun utilisateur n'a accès à ce serveur Plex.",
+      "new_accounts": "Comptes créés",
+      "new_accounts_hint": "Rôle et droits des nouveaux comptes. Ils n'ont pas de mot de passe local et se connectent avec Plex.",
+      "import": "{count, plural, =0 {Importer} one {Importer # utilisateur} other {Importer # utilisateurs}}",
+      "error": {
+        "import": "L'import a échoué.",
+        "load": "Impossible de lire les utilisateurs de Plex."
+      },
+      "flash": {
+        "enabled": "Connexion avec Plex activée",
+        "disabled": "Connexion avec Plex désactivée",
+        "imported": "Import Plex : {created} créé(s), {linked} lié(s), {updated} mis à jour"
+      }
+    },
+    "seerr": {
+      "label": "Utilisateur Seerr des demandes",
+      "auto": "Automatique : {name}",
+      "auto_none": "Automatique : aucun (clé d'API de Seerr)",
+      "hint": "Les demandes faites depuis Découvrir partent au nom de cet utilisateur Seerr : ses droits et son quota s'appliquent. Automatique : même compte Plex, sinon même adresse e-mail ; sans lien, la clé d'API de Seerr est utilisée.",
+      "error": {
+        "load": "Impossible de lire les utilisateurs de Seerr."
+      }
+    },
+    "emby": {
+      "label": "Utilisateur Emby",
+      "none": "Aucun",
+      "hint": "« Reprendre » et « À suivre » de la page Emby viennent de cet utilisateur.",
+      "error": {
+        "load": "Impossible de lire les utilisateurs d'Emby."
+      }
+    }
+  },
+  "notifications": {
+    "ntfy": {
+      "test": {
+        "title": "Hubarr : test",
+        "message": "Les notifications de Hubarr arrivent bien ici."
+      },
+      "service_down": {
+        "title": "{service} injoignable",
+        "message": "{service} ne répond plus depuis {minutes} min."
+      },
+      "service_up": {
+        "title": "{service} rétabli",
+        "message": "{service} répond de nouveau."
+      },
+      "update_available": {
+        "title": "Mise à jour de {service}",
+        "message": "La version {version} de {service} est disponible (installée : {current})."
+      },
+      "download_stalled": {
+        "title": "Téléchargement bloqué",
+        "message": "{name} ne progresse plus depuis {minutes} min ({client})."
+      },
+      "auto_action": {
+        "title": "Action automatique",
+        "message": "{action} : {name}."
+      },
+      "truenas_alert": {
+        "title": "Alerte TrueNAS",
+        "message": "{message}"
+      },
+      "seerr_request": {
+        "title": "Nouvelle demande",
+        "message": "{user} a demandé {title}."
+      },
+      "download_completed": {
+        "title": "Téléchargement terminé",
+        "message": "{name} est terminé ({client})."
+      }
+    },
+    "actions": {
+      "stalled_replaced": "Supprimé, mis en liste noire et recherché de nouveau",
+      "auto_imported": "Importé automatiquement",
+      "plex_languages": "{count, plural, one {Pistes audio et sous-titres réglées sur # épisode} other {Pistes audio et sous-titres réglées sur # épisodes}}"
+    },
+    "truenas": {
+      "pool": "Pool {pool} : état {status}.",
+      "cpu": "Processeur à {value} % depuis {minutes} min (seuil {threshold} %).",
+      "memory": "Mémoire à {value} % depuis {minutes} min (seuil {threshold} %)."
+    }
+  },
+  "monitoring": {
+    "title": "Monitoring",
+    "subtitle": "Dernière sonde {when}",
+    "subtitle_pending": "Première sonde en cours…",
+    "services": "Services",
+    "status": {
+      "up": "En ligne",
+      "slow": "Lent",
+      "very_slow": "Très lent",
+      "down": "Injoignable",
+      "degraded": "Injoignable (en pause)",
+      "pending": "En attente"
+    },
+    "latency": "Latence",
+    "latency_ms": "{ms} ms",
+    "latency_title": "Latence de {service} · {range}",
+    "version": "Version",
+    "update": {
+      "available": "Version {version} disponible",
+      "notes": "Notes de version"
+    },
+    "uptime": {
+      "day": "24 h",
+      "week": "7 jours",
+      "month": "30 jours",
+      "meter": "Disponibilité sur {period}"
+    },
+    "down_since": "Incident en cours, commencé {since}",
+    "strip": {
+      "period": "{from} – {to}",
+      "no_data": "Aucune sonde",
+      "uptime": "Disponibilité : {value}",
+      "label": "Disponibilité de {service} sur {range}",
+      "empty": "Pas encore d'historique.",
+      "summary": "{name} : {uptime} de disponibilité, {incidents, plural, =0 {aucune tranche avec incident} one {# tranche avec incident} other {# tranches avec incident}}",
+      "summary_empty": "{name} : aucune sonde sur la période"
+    },
+    "range": {
+      "label": "Période",
+      "24h": "24 h",
+      "7d": "7 jours",
+      "30d": "30 jours"
+    },
+    "stats": {
+      "online": "En ligne",
+      "uptime": "Disponibilité 24 h",
+      "latency": "Latence moyenne",
+      "updates": "Mises à jour"
+    },
+    "empty": {
+      "title": "Aucun service configuré",
+      "text": "Le monitoring suit les services configurés dans les réglages.",
+      "action": "Configurer les services"
+    },
+    "settings": {
+      "title": "Réglages du monitoring",
+      "description": "Sondes de fond de la page Monitoring : fréquence des contrôles, délai avant l'alerte « service injoignable » et vérification des mises à jour.",
+      "interval": "Intervalle des sondes",
+      "interval_hint": "Chaque service est interrogé à cet intervalle (30 à 3 600 secondes).",
+      "seconds": "s",
+      "down_after": "Délai avant alerte",
+      "down_after_hint": "La notification « service injoignable » part après cette durée d'indisponibilité continue (1 à 240 minutes).",
+      "minutes": "min",
+      "github": "Vérifier les mises à jour sur GitHub",
+      "github_hint": "Pour les services dont l'API ne signale pas les mises à jour : dernière version publiée, vérifiée toutes les 6 h. Désactivé, Hubarr ne contacte jamais GitHub.",
+      "range_error": "Entre {min} et {max}.",
+      "saved": "Réglages du monitoring enregistrés"
+    }
+  },
+  "truenas": {
+    "title": "TrueNAS",
+    "transport_legacy": "API historique (24.10)",
+    "now": "Maintenant",
+    "metric": {
+      "label": "Mesure",
+      "cpu": "Processeur",
+      "memory": "Mémoire",
+      "temperature": "Température",
+      "network": "Réseau"
+    },
+    "range": {
+      "label": "Période",
+      "24h": "24 h",
+      "7d": "7 jours"
+    },
+    "history": "Historique",
+    "history_empty": "Pas encore de mesures : elles sont relevées à chaque passage du monitoring.",
+    "history_none": "Pas de mesure",
+    "pools_empty": "Aucun pool.",
+    "alerts": "Alertes",
+    "alerts_empty": "Aucune alerte active.",
+    "level": {
+      "INFO": "Information",
+      "NOTICE": "Remarque",
+      "WARNING": "Avertissement",
+      "ERROR": "Erreur",
+      "CRITICAL": "Critique",
+      "ALERT": "Alerte",
+      "EMERGENCY": "Urgence"
+    },
+    "error": {
+      "network": "TrueNAS ne répond pas. Vérifiez l'adresse et que l'interface web est joignable.",
+      "blocked": "Adresse refusée par Hubarr.",
+      "timeout": "TrueNAS met trop de temps à répondre.",
+      "auth": "Clé d'API refusée. Avec TrueNAS 25.04 et plus, renseignez l'utilisateur de la clé dans les paramètres.",
+      "method": "TrueNAS a refusé une demande (version non prise en charge ?).",
+      "protocol": "Réponse inattendue de TrueNAS."
+    },
+    "pool": {
+      "used": "Espace utilisé",
+      "status": {
+        "online": "En ligne",
+        "degraded": "Dégradé",
+        "faulted": "En panne",
+        "offline": "Hors ligne",
+        "unavail": "Indisponible",
+        "removed": "Retiré"
+      },
+      "scan": {
+        "scrub": "Scrub en cours : {percent} %",
+        "resilver": "Reconstruction en cours : {percent} %"
+      },
+      "scan_label": "Progression de la vérification du pool {pool}",
+      "errors": "{count, plural, one {# erreur} other {# erreurs}}",
+      "topology": "Topologie",
+      "topology_vdevs": "{count} × {type}",
+      "topology_width": "{width} disques par vdev",
+      "usable": "Capacité utile",
+      "free": "Espace libre",
+      "last_scrub": "Dernier scrub",
+      "scrub_duration": "Durée du scrub",
+      "duration": "{hours} h {minutes} min",
+      "used_short": "utilisé",
+      "disks_errors": "Disques en erreur",
+      "of": "{count} sur {total}",
+      "data_vdevs": "Vdevs de données",
+      "caches": "Caches",
+      "logs": "Logs",
+      "spares": "Spares",
+      "total_disks": "Disques"
+    },
+    "settings": {
+      "title": "Réglages TrueNAS",
+      "description": "Une notification « Alerte TrueNAS » part quand le processeur ou la mémoire reste au-dessus de son seuil pendant la durée choisie (les pools dégradés et les alertes critiques sont toujours notifiés).",
+      "cpu": "Processeur",
+      "memory": "Mémoire",
+      "minutes": "Durée avant l’alerte",
+      "minutes_hint": "Dépassement continu nécessaire (1 à 120 minutes).",
+      "minutes_unit": "min",
+      "range_error": "Entre {min} et {max}.",
+      "saved": "Réglages TrueNAS enregistrés",
+      "interfaces": "Interfaces réseau affichées",
+      "interfaces_hint": "Décochez les interfaces qui ne servent pas : elles disparaissent de la page et du cumul réseau de l'historique."
+    },
+    "cpu_temperature": "Température du processeur",
+    "disks": "Disques",
+    "disk": {
+      "name": "Disque",
+      "model": "Modèle",
+      "serial": "N° de série",
+      "size": "Taille",
+      "pool": "Pool",
+      "temperature": "Température",
+      "state": "État",
+      "errors": "Erreurs",
+      "no_pool": "Hors pool",
+      "hdd_rpm": "{type} · {rpm} tr/min"
+    },
+    "cpu": {
+      "title": "Processeur",
+      "average": "Moyenne",
+      "cores": "Cœurs",
+      "threads": "Threads",
+      "highest": "Utilisation max",
+      "highest_value": "{value} % ({count, plural, one {# thread} other {# threads}})",
+      "hottest": "Plus chaud",
+      "hottest_value": "{value} °C ({count, plural, one {# cœur} other {# cœurs}})",
+      "bar": "{index} : {usage} %, {temperature} °C",
+      "usage_legend": "Utilisation (%)",
+      "temp_legend": "Température (°C)"
+    },
+    "memory": {
+      "title": "Mémoire",
+      "total": "disponible au total",
+      "free": "Libre",
+      "zfs": "Cache ZFS",
+      "services": "Services",
+      "unavailable": "Répartition indisponible."
+    },
+    "network": {
+      "up": "Lien actif",
+      "down": "Lien coupé",
+      "in": "Entrant",
+      "out": "Sortant",
+      "chart": "Débits de {name} sur la dernière heure",
+      "collecting": "Courbe en cours de collecte (un point toutes les 30 s).",
+      "hide": "Masquer {name}",
+      "hidden": "{name} masquée (réaffichable dans les réglages TrueNAS)"
+    },
+    "uptime": "en marche depuis {days} j {hours} h {minutes} min"
+  },
+  "watch_summary": {
+    "title": "Visionnage",
+    "tiles": {
+      "watch_time": "Temps de visionnage",
+      "plays": "Lectures",
+      "viewers": "Spectateurs",
+      "transcoded": "Lectures transcodées"
+    },
+    "top": {
+      "users": "Top spectateurs",
+      "movies": "Films les plus vus",
+      "shows": "Séries les plus vues",
+      "clients": "Top clients"
+    },
+    "plays": "{count, plural, one {# lecture} other {# lectures}}",
+    "empty": "Aucune lecture sur la période",
+    "unavailable": "Le service n'a pas répondu : résumé indisponible.",
+    "truncated": "Période très chargée : le résumé ne porte que sur les lectures les plus récentes."
+  },
+  "watch_progress": {
+    "resume": "Reprendre",
+    "next_up": "À suivre",
+    "progress": "Vu à {percent} %",
+    "paused": "Séries en pause",
+    "paused_hint": "Commencées, pas finies, et absentes de « Reprendre » et de « À suivre ».",
+    "remaining": "{count, plural, one {# épisode restant} other {# épisodes restants}}",
+    "nav": {
+      "activity": "Activité",
+      "users": "Suivi des utilisateurs"
+    },
+    "tiles": {
+      "plays": "Lectures ({days} j)",
+      "watch_time": "Temps de visionnage ({days} j)",
+      "resume": "En cours",
+      "next_up": "À suivre",
+      "paused": "Séries en pause"
+    },
+    "users": {
+      "subtitle": {
+        "plex": "Lectures sur {days} jours d'après l'historique de Plex ; le temps de visionnage est estimé d'après la durée des titres vus.",
+        "emby": "Emby ne garde pas d'historique des lectures : Tracearr ou Tautulli donnent le temps de visionnage."
+      },
+      "unavailable": "Le serveur n'a pas répondu : suivi de lecture indisponible.",
+      "empty": "Aucun utilisateur.",
+      "account": "Compte Hubarr : {name}",
+      "open": "Ouvrir le suivi de {name}",
+      "back": "Tous les utilisateurs",
+      "not_found": "Utilisateur introuvable sur ce serveur.",
+      "user_unavailable": "Suivi illisible pour cet utilisateur.",
+      "nothing": "Rien en cours."
+    }
+  },
+  "audit": {
+    "action": {
+      "auth_login": "Connexion",
+      "auth_logout": "Déconnexion",
+      "auth_plex_login": "Connexion avec Plex",
+      "setup_admin": "Création du compte administrateur",
+      "profile_update": "Modification du profil",
+      "profile_password": "Changement de mot de passe",
+      "movie_add": "Ajout d'un film",
+      "movie_edit": "Modification d'un film",
+      "movie_delete": "Suppression d'un film",
+      "series_add": "Ajout d'une série",
+      "series_edit": "Modification d'une série",
+      "series_delete": "Suppression d'une série",
+      "media_file_delete": "Suppression d'un fichier",
+      "media_search": "Recherche manuelle",
+      "media_grab": "Téléchargement d'une release",
+      "media_manual_import": "Import manuel",
+      "queue_remove": "Retrait de la file d'attente",
+      "torrent_add": "Ajout d'un torrent",
+      "torrent_action": "Action sur des torrents",
+      "torrent_delete": "Suppression de torrents",
+      "usenet_add": "Ajout d'un téléchargement Usenet",
+      "usenet_action": "Action sur la file Usenet",
+      "usenet_delete": "Suppression de téléchargements Usenet",
+      "seerr_request": "Demande Seerr",
+      "seerr_approve": "Approbation d'une demande",
+      "seerr_decline": "Refus d'une demande",
+      "seerr_request_delete": "Suppression d'une demande",
+      "stalled_retry": "Relance d'un téléchargement bloqué",
+      "stalled_remove": "Remplacement d'un téléchargement bloqué",
+      "stalled_ignore": "Téléchargement bloqué ignoré",
+      "stalled_auto": "Remplacement automatique d'un téléchargement bloqué",
+      "auto_import_run": "Lancement de l'import automatique",
+      "auto_import_import": "Import automatique d'un téléchargement",
+      "settings_update": "Modification des paramètres",
+      "settings_import": "Import de la configuration",
+      "service_create": "Ajout d'une instance",
+      "service_update": "Modification d'une instance",
+      "service_delete": "Suppression d'une instance",
+      "user_create": "Création d'un compte",
+      "user_update": "Modification d'un compte",
+      "user_delete": "Suppression d'un compte",
+      "user_import_plex": "Import de comptes Plex",
+      "task_run": "Lancement d'une tâche",
+      "other": "Autre action",
+      "cleanup_delete": "Titre supprimé (nettoyage)",
+      "cleanup_unmonitor": "Suivi arrêté (nettoyage)",
+      "cleanup_exclude": "Titre exclu du nettoyage",
+      "orphans_ignore": "Fichier orphelin ignoré",
+      "orphans_refresh_media": "Serveur média rafraîchi (fichier orphelin)",
+      "orphans_import": "Fichier orphelin importé"
+    }
+  },
+  "cleanup": {
+    "title": "Nettoyage",
+    "subtitle": "Calculé {when}",
+    "refresh": "Recalculer",
+    "failed": "Instances injoignables, ignorées pendant le calcul : {names}",
+    "unlinked": "Comptes choisis pour « vu par tous » sans Plex ni Tracearr relié : {names}. La règle ne peut rien proposer tant qu'ils ne sont pas reliés.",
+    "list_title": "{count, plural, =0 {Aucune suggestion} one {# suggestion} other {# suggestions}}",
+    "select_all": "Tout sélectionner",
+    "never": {
+      "title": "Pas encore de calcul",
+      "text": "Hubarr compare vos bibliothèques Radarr et Sonarr aux lectures de Plex et Tracearr. Lancez un premier calcul, ou activez la tâche planifiée « Suggestions de nettoyage »."
+    },
+    "no_source": {
+      "title": "Aucune source de lectures",
+      "text": "Configurez Plex ou Tracearr : sans lectures, Hubarr ne peut pas savoir ce qui a été regardé.",
+      "action": "Gérer les services"
+    },
+    "empty": {
+      "title": "Rien à nettoyer",
+      "text": "Aucun titre ne répond aux règles choisies."
+    },
+    "error": {
+      "plex_unavailable": "Le dernier calcul a échoué : Plex ne répond pas. Le résultat précédent est conservé.",
+      "seerr_unavailable": "Le dernier calcul a échoué : Seerr ne répond pas et les demandes récentes ne peuvent pas être épargnées. Le résultat précédent est conservé."
+    },
+    "stats": {
+      "size": "Place récupérable",
+      "count": "Suggestions",
+      "unwatched": "Jamais regardés",
+      "watched_by_all": "Vus par tous"
+    },
+    "filter": {
+      "label": "Raison",
+      "all": "Tout",
+      "unwatched": "Jamais regardés",
+      "watched_by_all": "Vus par tous"
+    },
+    "reason": {
+      "unwatched": "Jamais regardé",
+      "watched_by_all": "Vu par tous"
+    },
+    "item": {
+      "season_of": "{title} — Saison {season}",
+      "last_watched": "Vu le {date}",
+      "viewers": "Par {names}",
+      "unmonitored": "Non suivi",
+      "open": "Ouvrir la fiche",
+      "actions": "Actions pour {title}"
+    },
+    "action": {
+      "delete": "Supprimer",
+      "unmonitor": "Arrêter le suivi",
+      "exclude": "Exclure"
+    },
+    "confirm": {
+      "delete_title": "{count, plural, one {Supprimer ce titre ?} other {Supprimer # titres ?}}",
+      "delete_text": "{count, plural, one {Le titre est retiré de Radarr ou Sonarr.} other {Les titres sont retirés de Radarr ou Sonarr.}}",
+      "unmonitor_title": "{count, plural, one {Arrêter le suivi de ce titre ?} other {Arrêter le suivi de # titres ?}}",
+      "unmonitor_text": "Radarr et Sonarr ne chercheront plus de nouvelle version. Les fichiers restent en place.",
+      "exclude_title": "{count, plural, one {Exclure ce titre ?} other {Exclure # titres ?}}",
+      "exclude_text": "{count, plural, one {Il ne sera plus proposé.} other {Ils ne seront plus proposés.}} La liste d'exclusion se gère dans les réglages du nettoyage.",
+      "others": "{count, plural, one {et # autre} other {et # autres}}",
+      "freed": "Place libérée : {size}",
+      "kept_files": "Les fichiers restent sur le disque.",
+      "delete_files": "Supprimer aussi les fichiers",
+      "delete_requests": "{count, plural, one {Supprimer aussi la demande Seerr} other {Supprimer aussi les # demandes Seerr}}",
+      "seasons_hint": "Une saison perd toujours ses fichiers, et son suivi est arrêté pour qu'ils ne reviennent pas.",
+      "progress": "{done} sur {total}"
+    },
+    "done": {
+      "delete": "{count, plural, one {Titre supprimé} other {# titres supprimés}}",
+      "unmonitor": "{count, plural, one {Suivi arrêté} other {Suivi arrêté pour # titres}}",
+      "exclude": "{count, plural, one {Titre exclu} other {# titres exclus}}",
+      "failed": "{count, plural, one {Un titre n'a pas pu être traité} other {# titres n'ont pas pu être traités}}"
+    },
+    "settings": {
+      "title": "Nettoyage",
+      "description": "Règles des suggestions de nettoyage. Rien n'est jamais supprimé automatiquement : chaque action se confirme sur la page Nettoyage.",
+      "open": "Voir les suggestions",
+      "task": "Tâche planifiée",
+      "rules": "Règles",
+      "unwatched": "Proposer ce qui n'a pas été regardé depuis longtemps",
+      "months": "Aucune lecture depuis",
+      "months_suffix": "mois",
+      "months_hint": "Un titre ajouté (ou un épisode diffusé) pendant cette période n'est pas proposé.",
+      "watched_by_all": "Proposer ce que tous les comptes choisis ont vu en entier",
+      "users": "Comptes",
+      "users_hint": "Comptes reliés à Plex ou à Tracearr. Une série est proposée quand ils ont vu toutes ses saisons, sinon saison par saison.",
+      "no_users": "Aucun compte relié",
+      "no_users_hint": "Reliez des comptes à Plex (import des utilisateurs) ou à Tracearr (fenêtre d'un compte).",
+      "protect": "Protections",
+      "tags": "Étiquettes protégées",
+      "tags_hint": "Un titre qui porte l'une de ces étiquettes Radarr ou Sonarr n'est jamais proposé. Saisissez le nom puis Entrée.",
+      "requests": "Demandes Seerr épargnées",
+      "days_suffix": "jours",
+      "requests_hint": "Une demande plus récente que ce nombre de jours protège le titre. 0 : désactivé.",
+      "exclusions": "{count, plural, =0 {Titres exclus} other {Titres exclus (#)}}",
+      "exclusions_empty": "Aucun titre exclu. « Exclure » sur la page Nettoyage en ajoute un.",
+      "exclusion_remove": "Ne plus exclure {title}",
+      "range_error": "Entre {min} et {max}",
+      "saved": "Règles enregistrées"
+    },
+    "kind": {
+      "label": "Type de titre",
+      "all": "Tout",
+      "movies": "Films",
+      "series": "Séries"
+    },
+    "pagination": {
+      "no_results": "Aucun titre ne correspond aux filtres.",
+      "range": "{first} – {last} sur {total}",
+      "filtered_from": "filtrés sur {total}",
+      "prev": "Page précédente",
+      "next": "Page suivante",
+      "aria_label": "Pagination des suggestions",
+      "jump_label": "Aller à",
+      "jump_aria": "Aller à une page précise"
+    }
+  },
+  "orphans": {
+    "title": "Fichiers orphelins",
+    "subtitle": "Calculé {when} · {folders, plural, one {# dossier parcouru} other {# dossiers parcourus}}",
+    "refresh": "Recalculer",
+    "failed": "Instances injoignables pendant le calcul : {names}.",
+    "server": {
+      "plex": "Plex",
+      "emby": "Emby"
+    },
+    "server_state": {
+      "error": "{server} ne répond pas : la présence des vidéos sur ce serveur est inconnue.",
+      "unmatched": "Aucune bibliothèque de {server} ne recoupe les dossiers de Radarr et Sonarr : réglez la correspondance des chemins.",
+      "configure": "Régler"
+    },
+    "error": {
+      "no_instance": "Aucune instance Radarr ou Sonarr active : rien à parcourir."
+    },
+    "never": {
+      "title": "Pas encore de calcul",
+      "text": "Hubarr parcourt les dossiers racines de Radarr et Sonarr par leur API et liste les fichiers qu'aucune application n'utilise. Le parcours peut prendre quelques minutes sur une grosse bibliothèque."
+    },
+    "stats": {
+      "size": "Place occupée",
+      "untracked": "Vidéos non suivies",
+      "not_in_media_server": "Hors serveur média",
+      "leftovers": "Annexes, autres, vides"
+    },
+    "service": {
+      "label": "Application",
+      "all": "Tout",
+      "radarr": "Films",
+      "sonarr": "Séries"
+    },
+    "list_title": "{count, plural, =0 {Aucune entrée} one {# entrée} other {# entrées}}",
+    "empty": {
+      "title": "Rien à signaler",
+      "text": "Aucun fichier orphelin ne correspond à ces filtres."
+    },
+    "kind": {
+      "untracked": "Non suivi",
+      "not_in_media_server": "Absent du serveur média",
+      "extra": "Annexe isolée",
+      "other": "Fichier inattendu",
+      "empty_folder": "Dossier vide"
+    },
+    "item": {
+      "actions": "Actions pour {name}",
+      "files": "{count, plural, one {# fichier} other {# fichiers}}",
+      "modified": "Modifié le {date}",
+      "in_media_server": "Connu du serveur média",
+      "not_in_media_server": "Inconnu du serveur média",
+      "missing_from": "Absent de {servers}",
+      "copy_failed": "Copie impossible : le navigateur refuse l'accès au presse-papiers."
+    },
+    "action": {
+      "copy": "Copier le chemin",
+      "import": "Importer…",
+      "refresh_media": "Rafraîchir le serveur média",
+      "ignore": "Ignorer"
+    },
+    "done": {
+      "ignore": "{name} est ignoré.",
+      "refresh_media": "Analyse du dossier de {name} demandée au serveur média."
+    },
+    "import": {
+      "title": "Importer",
+      "help": "Choisissez le film, ou la série et les épisodes, de chaque fichier. Radarr ou Sonarr le range ensuite dans sa bibliothèque.",
+      "preview_failed": "Aperçu de l'import impossible.",
+      "no_files": "Radarr ou Sonarr ne propose aucun fichier à importer ici.",
+      "confirm": "{count, plural, =0 {Importer} one {Importer # fichier} other {Importer # fichiers}}",
+      "done": "{name} est importé.",
+      "failed": "L'import a échoué."
+    },
+    "no_delete": "Hubarr ne supprime pas ces fichiers : aucune API de Radarr, Sonarr, Plex ou Emby ne le permet. Copiez le chemin pour les supprimer à la main.",
+    "pagination": {
+      "no_results": "Aucune entrée ne correspond aux filtres.",
+      "range": "{first} – {last} sur {total}",
+      "filtered_from": "filtrées sur {total}",
+      "prev": "Page précédente",
+      "next": "Page suivante",
+      "aria_label": "Pagination des fichiers orphelins",
+      "jump_label": "Aller à",
+      "jump_aria": "Aller à une page précise"
+    },
+    "settings": {
+      "title": "Fichiers orphelins",
+      "description": "Plex et Emby voient parfois les dossiers sous d'autres chemins que Radarr et Sonarr (montages différents des conteneurs). Sans correspondance réglée pour un serveur, Hubarr la détecte d'après les fichiers communs.",
+      "open": "Voir les fichiers orphelins",
+      "task": "Planifier le calcul",
+      "mappings": "Correspondance des chemins",
+      "mappings_hint": "Préfixe vu par le serveur média → préfixe vu par Radarr/Sonarr.",
+      "server": "Serveur",
+      "from": "Chemin du serveur média",
+      "to": "Chemin de Radarr/Sonarr",
+      "required": "Obligatoire",
+      "mapping_add": "Ajouter une correspondance",
+      "mapping_remove": "Retirer la correspondance",
+      "detected": "Détectées au dernier calcul (cliquer pour les garder) :",
+      "use_detected": "Garder cette correspondance",
+      "exclusions": "{count, plural, =0 {Chemins ignorés} other {Chemins ignorés (#)}}",
+      "exclusions_empty": "Aucun chemin ignoré. « Ignorer » sur la page Fichiers orphelins en ajoute ici.",
+      "exclusion_remove": "Ne plus ignorer {path}",
+      "saved": "Réglages des fichiers orphelins enregistrés.",
+      "from_placeholder": "/data/movies",
+      "to_placeholder": "/movies"
+    },
+    "hide_untracked": "Masquer les non suivis",
+    "hide_empty": "Masquer les dossiers vides"
+  },
+  "maintenance": {
+    "title": "Maintenance",
+    "tab": {
+      "cleanup": "Nettoyage",
+      "orphans": "Fichiers orphelins"
     }
   }
 }

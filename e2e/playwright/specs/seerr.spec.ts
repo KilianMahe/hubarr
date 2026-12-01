@@ -37,11 +37,16 @@ test('utilisateurs : création puis permissions d’un utilisateur', async ({ pa
   await page.getByTestId('seerr-create-password').locator('input').fill('motdepasse-e2e');
   await page.getByTestId('seerr-create-submit').click();
   await expect(page.getByTestId('seerr-user-row')).toHaveCount(4);
+  // Les toasts s'empilent : celui de la création est fermé, pour que
+  // « Enregistré » désigne ensuite l'enregistrement des permissions.
+  await expect(page.getByTestId('toast')).toContainText('Enregistré');
+  await page.getByTestId('toast-close').click();
+  await expect(page.getByTestId('toast')).toHaveCount(0);
   await page.getByRole('link', { name: 'bob' }).click();
   await page.getByTestId('seerr-tab-perms').click();
   await page.getByTestId('seerr-perm-128').locator('input').check();
   await page.getByTestId('seerr-perms-save').click();
-  await expect(page.getByText('Enregistré')).toBeVisible();
+  await expect(page.getByTestId('toast')).toContainText('Enregistré');
 });
 
 test('réglages : aucun secret affiché, serveur Radarr enregistré, tâche lancée', async ({
@@ -56,8 +61,8 @@ test('réglages : aucun secret affiché, serveur Radarr enregistré, tâche lanc
   await expect(page.getByTestId('seerr-server-key').locator('input')).toHaveValue('********');
   await page.getByTestId('seerr-server-test').click();
   await expect(page.getByText('Connexion réussie')).toBeVisible();
-  // Sur mobile, la snackbar recouvre les actions de la feuille du bas (dette d'UX, P5b).
-  await page.getByRole('status').getByRole('button', { name: 'Fermer' }).click();
+  // Sur mobile, le toast recouvre les actions de la feuille du bas (dette d'UX, P5b).
+  await page.getByTestId('toast-close').click();
   await page.getByTestId('seerr-server-name').locator('input').fill('Radarr renommé');
   await page.getByTestId('seerr-server-save').click();
   await expect(page.getByTestId('seerr-server')).toContainText('Radarr renommé');

@@ -54,7 +54,10 @@ export function registerSearchRoutes(instance: FastifyInstance): void {
   // n° 247 : `guid` et `indexerId` requis (400 sans appeler Prowlarr).
   app.post(
     `${base}/grab`,
-    { config, schema: { body: prowlarrGrabRequestSchema, response: { 200: arrOkSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.grab' } },
+      schema: { body: prowlarrGrabRequestSchema, response: { 200: arrOkSchema } },
+    },
     async (request) => {
       await prowlarrClient(instance).grab(request.body.guid, request.body.indexerId);
       return { ok: true as const };

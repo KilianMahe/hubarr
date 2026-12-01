@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Page TrueNAS (lot 5), desktop et mobile, sur le faux TrueNAS : jauges,
+// pools (scrub en cours, disques), alertes, avertissement d'adresse en clair,
+// seuils ; installation 24.10 (seul `/websocket` répond) : repli automatique
+// sur l'API historique. Entrée « Infrastructure » du menu (desktop).
+
+import { expect, test, type Page } from '@playwright/test';
+import { MOCKS_URL, TRUENAS_KEY } from './env';
+
+async function configure(page: Page, url: string) {
+  const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
+  const response = await page.request.post('/api/admin/settings', {
+    data: { services: { truenas: { url, apiKey: TRUENAS_KEY } } },
+    headers: { 'x-csrf-token': token },
+  });
+  expect(response.ok()).toBe(true);
+}
+
+test.afterEach(async ({ page }) => {
+  await configure(page, `${MOCKS_URL}/truenas`);
+});
+
+test('TrueNAS : jauges, pools, alertes, seuils, repli 24.10', async ({ page, isMobile }) => {
+  await page.goto('/truenas');
+  // Widgets : processeur, mémoire, réseau, pools.
+  const cpuWidget = page.getByTestId('truenas-cpu');
+  await expect(cpuWidget).toContainText('AMD Ryzen 5 5600G');
+  await expect(cpuWidget.locator('[role="meter"]')).toHaveAttribute('aria-valuenow', '24');
+  await expect(cpuWidget.getByTestId('cpu-bars')).toBeVisible();
+  await expect(page.getByTestId('truenas-memory').locator('[data-segment]')).toHaveCount(3);
+  const iface = page.locator('[data-interface="enp5s0"]');
+  await expect(iface.getByTestId('interface-address')).toHaveText('192.168.1.22');
+  await expect(iface).toContainText('Lien actif');
+  await expect(page.getByTestId('truenas-insecure')).toBeVisible();
+
+  const tank = page.locator('[data-pool="tank"]');
+  await expect(tank.getByTestId('pool-status')).toHaveText('En ligne');
+  await expect(tank.getByTestId('pool-topology')).toHaveText('1 × RAIDZ1 · 3 disques par vdev');
+  await expect(tank.getByTestId('pool-scan')).toContainText('Scrub en cours : 42 %');
+  await expect(page.locator('[data-pool="apps"]').getByTestId('pool-last-scrub')).not.toHaveText(
+    '—',
+  );
+  await expect(page.getByTestId('truenas-alerts')).toContainText('truenas_default');
+
+  // Détail des disques : modèle, numéro de série, température.
+  const disks = page.getByTestId('truenas-disks');
+  await expect(disks.locator('[data-disk]')).toHaveCount(4);
+  await expect(disks.locator('[data-disk="sdc"]')).toContainText('WD-CA03E2E');
+  await expect(disks.locator('[data-disk="sdc"]')).toContainText('41 °C');
+  await expect(disks.locator('[data-disk="nvme0n1"]')).toContainText('SSD');
+
+  // En-tête : version et durée de fonctionnement (desktop) ; historique réseau.
+  if (!isMobile)
+    await expect(page.getByTestId('page-header')).toContainText('24.10.2 · en marche depuis 12 j');
+  await page.getByTestId('truenas-metric-network').click();
+  await expect(
+    page.getByTestId('truenas-chart').or(page.getByTestId('truenas-chart-empty')),
+  ).toBeVisible();
+
+  // Interface masquée depuis son widget, réaffichée depuis les réglages.
+  await page.locator('[data-interface="enp5s0"]').getByTestId('interface-hide').click();
+  await expect(page.locator('[data-interface="enp5s0"]')).toHaveCount(0);
+  await page.getByTestId('truenas-settings').click();
+  await page.locator('[data-interface-toggle="enp5s0"] input').check();
+  await page.getByTestId('truenas-settings-save').click();
+  await expect(page.locator('[data-interface="enp5s0"]')).toBeVisible();
+
+  // Seuils : enregistrés puis remis à leur valeur.
+  await page.getByTestId('truenas-settings').click();
+  const cpu = page.getByTestId('truenas-cpu-threshold').locator('input');
+  await cpu.fill('80');
+  await page.getByTestId('truenas-settings-save').click();
+  await expect(page.getByTestId('toast-region')).toContainText('Réglages TrueNAS enregistrés');
+  await page.getByTestId('truenas-settings').click();
+  await expect(cpu).toHaveValue('80');
+  await cpu.fill('90');
+  await page.getByTestId('truenas-settings-save').click();
+  await expect(page.getByTestId('truenas-cpu-threshold')).toBeHidden();
+
+  // TrueNAS 24.10 : `/api/current` refusé, repli sur `/websocket`.
+  await configure(page, `${MOCKS_URL}/truenas-2410`);
+  await page.reload();
+  if (!isMobile)
+    await expect(page.getByTestId('page-header')).toContainText('API historique (24.10)');
+  await expect(page.locator('[data-pool="tank"]')).toBeVisible();
+  // 24.10 : mémoire (`virtual_memory`, classes), températures par cœur.
+  await expect(page.getByTestId('memory-total')).toHaveText(/32/);
+  await expect(page.getByTestId('truenas-memory').locator('[data-segment]')).toHaveCount(3);
+  await expect(page.getByTestId('cpu-hottest')).toContainText('48 °C');
+
+  if (!isMobile) {
+    await page.goto('/tableau-de-bord');
+    await page.locator('[data-drawer-item="truenas"]').first().click();
+    await expect(page).toHaveURL(/\/truenas$/);
+  }
+});

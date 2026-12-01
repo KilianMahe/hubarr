@@ -619,3 +619,136 @@ describe('recherche globale', () => {
     expect(document.querySelector('[data-test="quicklook"]')).not.toBeNull();
   });
 });
+
+describe('demande Seerr (lot 7)', () => {
+  const SONARR = {
+    id: 0,
+    name: 'Sonarr',
+    isDefault: true,
+    profiles: [
+      { id: 4, name: 'HD-1080p' },
+      { id: 6, name: 'UHD' },
+    ],
+    rootFolders: ['/series', '/series-enfants'],
+    tags: [
+      { id: 2, label: 'hubarr' },
+      { id: 3, label: 'enfants' },
+    ],
+    profileId: 4,
+    rootFolder: '/series',
+    tagIds: [2],
+  };
+  const OPTIONS = { advanced: true, servers: [SONARR] };
+  const withSeerr: BootstrapServices = {
+    ...services,
+    states: { ...services.states, seerr: { configured: true, disabled: false } },
+  };
+  const requester = (level: 'read' | 'request') => ({
+    ...ADMIN,
+    id: 2,
+    role: 'user' as const,
+    permissions: { tmdb: 'read' as const, seerr: level },
+  });
+  const show = { ...detail, type: 'tv', title: 'Show', inLibrary: false, libStatus: null };
+
+  async function openDetail(level: 'read' | 'request', extra: Record<string, FakeHandler>) {
+    const fake = fakeFetch(
+      discoverRoutes({ 'GET /api/decouverte/detail/tv/2': () => ({ body: show }), ...extra }),
+    );
+    const { wrapper } = await mountApp(
+      '/decouverte?detail=tv/2',
+      bootstrapOf({ user: requester(level), services: withSeerr }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    return fake;
+  }
+  const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
+
+  it('lecture seule sur Seerr : pas de bouton « Demander »', async () => {
+    await openDetail('read', {});
+    expect($('[data-test="tmdb-detail"]')).not.toBeNull();
+    expect($('[data-test="detail-request"]')).toBeNull();
+  });
+
+  it('saisons à demander, demandeur et quota, envoi puis notification', async () => {
+    const { calls } = await openDetail('request', {
+      'GET /api/decouverte/demande/tv/2': () => ({
+        body: {
+          state: 'partial',
+          requester: { id: 7, name: 'Bob' },
+          quota: { limit: 5, remaining: 3, days: 7, restricted: false },
+          seasons: [
+            { number: 1, episodeCount: 10, state: 'available' },
+            { number: 2, episodeCount: 8, state: 'none' },
+            { number: 3, episodeCount: 6, state: 'none' },
+          ],
+          options: { ...OPTIONS, advanced: false },
+        },
+      }),
+      'POST /api/decouverte/demande': () => ({ body: { status: 'approved' } }),
+    });
+    // Sans écriture sur Sonarr : « Demander » seul.
+    expect($('[data-test="detail-add"]')).toBeNull();
+    $('[data-test="detail-request"]')?.click();
+    await settle();
+    expect($('[data-test="request-requester"]')?.textContent).toContain('Bob');
+    expect($('[data-test="request-quota"]')?.textContent).toContain('3 requests left out of 5');
+    expect($('[data-test="request-season-state-1"]')?.textContent).toBe('Available');
+    expect($('[data-test="request-submit"]')?.textContent).toContain('Request 2 seasons');
+    // Bob sans « Demandes avancées » dans Seerr : options non proposées.
+    expect($('[data-test="request-profile"]')).toBeNull();
+    expect($('[data-test="request-options-default"]')?.textContent).toContain('Bob needs');
+    $('[data-test="request-season-3"] input')?.click();
+    await settle();
+    $('[data-test="request-submit"]')?.click();
+    await settle();
+    expect(calls.find((c) => c.url === '/api/decouverte/demande')?.body).toEqual({
+      type: 'tv',
+      id: 2,
+      seasons: [2],
+    });
+    expect(document.body.textContent).toContain('Request sent to Seerr and approved.');
+  });
+
+  it('options préremplies (profil, dossier, étiquettes) envoyées ; refus de Seerr traduit', async () => {
+    const { calls } = await openDetail('request', {
+      'GET /api/decouverte/demande/tv/2': () => ({
+        body: {
+          state: 'none',
+          requester: null,
+          quota: null,
+          seasons: [{ number: 1, episodeCount: 10, state: 'none' }],
+          options: {
+            ...OPTIONS,
+            servers: [SONARR, { ...SONARR, id: 1, name: 'Sonarr Anime', isDefault: false }],
+          },
+        },
+      }),
+      'POST /api/decouverte/demande': () => ({
+        status: 403,
+        body: { code: 'SEERR_QUOTA_EXCEEDED', message: 'decouverte.request.error.quota' },
+      }),
+    });
+    $('[data-test="detail-request"]')?.click();
+    await settle();
+    expect($('[data-test="request-requester"]')?.textContent).toContain('Seerr API key');
+    // Plusieurs serveurs : choix proposé, celui par défaut présélectionné.
+    expect($('[data-test="request-server"]')?.textContent).toContain('Sonarr (default)');
+    expect($('[data-test="request-profile"]')?.textContent).toContain('HD-1080p');
+    expect($('[data-test="request-folder"]')?.textContent).toContain('/series');
+    expect($('[data-test="request-tags"]')?.textContent).toContain('hubarr');
+    $('[data-test="request-submit"]')?.click();
+    await settle();
+    expect(calls.find((c) => c.url === '/api/decouverte/demande')?.body).toEqual({
+      type: 'tv',
+      id: 2,
+      seasons: [1],
+      serverId: 0,
+      profileId: 4,
+      rootFolder: '/series',
+      tags: [2],
+    });
+    expect($('[data-test="request-error"]')?.textContent).toBe('Request quota reached on Seerr.');
+  });
+});

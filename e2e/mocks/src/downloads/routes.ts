@@ -336,8 +336,15 @@ const TR_SESSION = 'e2e-transmission-session';
 export const transmissionMock: FastifyPluginAsync = async (app) => {
   let state = torrents();
   let counter = 0x30;
+  // Scénario « téléchargement bloqué » (lot 4) : les torrents en cours n'ont plus ni source ni débit.
+  let stalled = false;
   app.post('/__reset', async () => {
     state = torrents();
+    stalled = false;
+    return { ok: true };
+  });
+  app.post('/__stall', async () => {
+    stalled = true;
     return { ok: true };
   });
   const status = (t: FakeTorrent) => (t.state === 'paused' ? 0 : t.state === 'seeding' ? 6 : 4);
@@ -388,11 +395,11 @@ export const transmissionMock: FastifyPluginAsync = async (app) => {
               downloadedEver: Math.round(t.size * t.progress),
               uploadedEver: 1000,
               percentDone: t.progress,
-              rateDownload: t.state === 'downloading' ? t.dlspeed : 0,
+              rateDownload: t.state === 'downloading' && !stalled ? t.dlspeed : 0,
               rateUpload: t.state === 'seeding' ? t.upspeed : 0,
               eta: t.state === 'downloading' ? 1_800 : -1,
               uploadRatio: 0.4,
-              peersSendingToUs: 5,
+              peersSendingToUs: stalled && t.state === 'downloading' ? 0 : 5,
               peersGettingFromUs: 1,
               addedDate: t.added,
               doneDate: doneAt(t) ?? 0,
@@ -420,6 +427,8 @@ export const transmissionMock: FastifyPluginAsync = async (app) => {
             }));
           return success({ torrents: rows });
         }
+        case 'torrent-reannounce':
+          return success();
         case 'torrent-stop':
           for (const t of state.filter((row) => ids.includes(row.hash))) t.state = 'paused';
           return success();

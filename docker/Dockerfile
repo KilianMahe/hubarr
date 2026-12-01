@@ -79,9 +79,12 @@ ARG HUBARR_VERSION=0.0.0-local
 # su-exec : abandon des droits root au démarrage (PUID/PGID, docker/entrypoint.sh).
 # npm, npx, yarn et corepack de l'image de base sont retirés : le serveur ne les
 # utilise pas, et leurs dépendances embarquées remontaient des failles (Trivy).
+# `apk upgrade` : correctifs de sécurité Alpine publiés après l'image de base
+# (OpenSSL…), sans attendre une nouvelle image Node.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+ && apk upgrade --no-cache \
  && apk add --no-cache tini tzdata su-exec \
  && mkdir -p /data && chown node:node /data \
  && printf '#!/bin/sh\nif [ "$(id -u)" = 0 ]; then exec su-exec "${PUID:-1000}:${PGID:-1000}" node /app/cli.js "$@"; fi\nexec node /app/cli.js "$@"\n' > /usr/local/bin/hubarr \

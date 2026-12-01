@@ -27,7 +27,10 @@ import PasswordField from '../../components/PasswordField.vue';
 import UserAvatar from '../../components/UserAvatar.vue';
 import { avatarProblem, membershipOf } from './membership';
 import DisplayPreferencesCard from './DisplayPreferencesCard.vue';
+import ProfileActivityCard from './ProfileActivityCard.vue';
+import PushNotificationsCard from './PushNotificationsCard.vue';
 import TracearrLinkCard from './TracearrLinkCard.vue';
+import PlexLanguagesProfileCard from '../plex-languages/PlexLanguagesProfileCard.vue';
 
 const PROFILE_KEY = ['profile'] as const;
 const TMDB_POSTER = 'https://image.tmdb.org/t/p/w185';
@@ -265,7 +268,12 @@ const dateOf = (iso: string | null) =>
             <v-card-title class="text-title-medium">{{
               t('profile.password.section')
             }}</v-card-title>
-            <v-card-text>
+            <v-card-text v-if="profile.data.value.plexAccount">
+              <p class="text-body-medium text-muted" data-test="profile-password-plex">
+                {{ t('profile.password.plex') }}
+              </p>
+            </v-card-text>
+            <v-card-text v-else>
               <p class="text-body-small text-muted mb-4">{{ t('profile.password.hint') }}</p>
               <PasswordField
                 v-model="form.currentPassword"
@@ -308,6 +316,16 @@ const dateOf = (iso: string | null) =>
         <DisplayPreferencesCard class="mt-4" />
 
         <TracearrLinkCard v-if="isConfigured(session.services, 'tracearr')" class="mt-4" />
+
+        <PlexLanguagesProfileCard
+          v-if="isConfigured(session.services, 'plex')"
+          :plex-account="profile.data.value.plexAccount"
+          class="mt-4"
+        />
+
+        <PushNotificationsCard class="mt-4" />
+
+        <ProfileActivityCard class="mt-4" />
 
         <v-card v-if="profile.data.value.watchlist.recent.length" rounded="xl" class="pa-2 mt-4">
           <v-card-title class="text-title-medium">{{

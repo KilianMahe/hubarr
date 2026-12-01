@@ -61,6 +61,8 @@ export interface ServiceHealthMonitorOptions {
   deps: DiagnoseDeps;
   now?: () => number;
   ping?: Pinger;
+  /** Sondes propres à un service sans sonde HTTP (TrueNAS : WebSocket). */
+  pingers?: Partial<Record<ServiceId, () => Promise<{ ok: boolean; latencyMs: number }>>>;
 }
 
 export class ServiceHealthMonitor {
@@ -68,6 +70,7 @@ export class ServiceHealthMonitor {
   readonly #deps: DiagnoseDeps;
   readonly #now: () => number;
   readonly #ping: Pinger;
+  readonly #pingers: NonNullable<ServiceHealthMonitorOptions['pingers']>;
   readonly #cache = new Map<string, { at: number; result: StatusResult }>();
   readonly #inFlight = new Map<string, Promise<StatusResult>>();
   /** Incrémenté à chaque invalidation : un résultat en vol plus ancien n'est pas gardé. */
@@ -78,6 +81,7 @@ export class ServiceHealthMonitor {
     this.#deps = options.deps;
     this.#now = options.now ?? Date.now;
     this.#ping = options.ping ?? ((service, instance) => this.#defaultPing(service, instance));
+    this.#pingers = options.pingers ?? {};
   }
 
   get breaker() {
@@ -138,6 +142,8 @@ export class ServiceHealthMonitor {
     service: ServiceId,
     instance: string | undefined,
   ): Promise<{ ok: boolean; latencyMs: number } | null> {
+    const custom = this.#pingers[service];
+    if (custom !== undefined) return custom();
     let row;
     if (instance !== undefined && (service === 'radarr' || service === 'sonarr')) {
       row = getInstanceBySlug(this.#db, service, instance);

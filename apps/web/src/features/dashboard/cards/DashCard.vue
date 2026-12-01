@@ -57,7 +57,23 @@ defineProps<{
 .dash-card__link {
   font-weight: 500;
 }
+/* La carte remplit sa case : le contenu prend la hauteur sous le titre et
+   défile s'il la dépasse ; un message vide (`.dash-card__empty`) s'y centre. */
+.dash-card {
+  display: flex;
+  flex-direction: column;
+}
 .dash-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   padding: 0 20px 20px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.dash-card__body > :slotted(.dash-card__empty) {
+  margin-block: auto;
+  text-align: center;
 }
 </style>

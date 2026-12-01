@@ -25,9 +25,13 @@ Sur ordinateur, le menu latéral est toujours affiché ; il n'y a plus de barre 
 - **Bibliothèque** : **Films** et **Séries**, une ligne par instance Radarr ou Sonarr, chacune avec son carré de couleur (un lien direct s'il n'y a qu'une instance) ;
 - **Pipeline** : **Téléchargements** (la page qui rassemble tous les clients, avec le nombre de téléchargements actifs), **Indexeurs** (Prowlarr), **Sous-titres** (Bazarr) et **Activité** (Tautulli, Tracearr, avec le nombre de lectures en cours) ;
 - la carte **Services** : combien de services répondent, un segment par service et le premier incident ; un clic liste chaque service, avec un lien vers **Paramètres → Services** pour les administrateurs ;
-- votre compte, les boutons Paramètres et Déconnexion, les liens **Aide** et **Code source** et le bouton clair/sombre.
+- votre compte, les boutons Paramètres et Déconnexion, les liens **Aide** et **Code source**, le bouton clair/sombre et le bouton qui replie le menu.
 
 Un service ou une instance injoignable porte une pastille rouge à côté de son nom.
+
+Le menu se replie en une colonne étroite d'icônes, avec le bouton de son pied ou la touche `[` : le nom de chaque entrée s'affiche au survol, les compteurs et les incidents deviennent une pastille sur l'icône, et **Films**, **Séries** ou **Activité** ouvrent leurs instances dans un petit menu. Chaque navigateur mémorise ce choix.
+
+Les fenêtres à onglets (fiche d'un torrent, fiche d'un indexeur) gardent la même taille d'un onglet à l'autre : seul leur contenu défile. Derrière une fenêtre, la page est assombrie et légèrement floutée (sans flou quand le système demande de réduire la transparence).
 
 ## Accueil
 

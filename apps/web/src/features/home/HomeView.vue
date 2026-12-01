@@ -29,7 +29,7 @@ const CARDS = [
     <v-row>
       <v-col v-for="card in CARDS" :key="card.key" cols="12" sm="6" lg="3">
         <v-card
-          :to="session.isAdmin ? { name: 'settings', hash: '#section-services' } : undefined"
+          :to="session.isAdmin ? { name: 'settings-services' } : undefined"
           rounded="xl"
           class="h-100 text-center pa-4"
           :data-test="`home-card-${card.key}`"

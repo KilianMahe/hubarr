@@ -98,7 +98,7 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/command/refresh-downloads`,
     {
-      config: { ...config, permission: 'read' },
+      config: { ...config, permission: 'read', audit: false },
       schema: { params: slugParams, response: { 200: okResponseSchema } },
     },
     async (request) => {
@@ -143,7 +143,7 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/queue/:queueId/manual-import`,
     {
-      config,
+      config: { ...config, audit: { action: 'media.manual_import' } },
       schema: {
         params: queueParams,
         body: movieManualImportRequestSchema,
@@ -164,7 +164,13 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     `${base}/queue/:queueId/delete`,
     {
-      config,
+      config: {
+        ...config,
+        audit: {
+          action: 'queue.remove',
+          fields: ['removeFromClient', 'blocklist', 'skipRedownload'],
+        },
+      },
       schema: {
         params: queueParams,
         body: queueDeleteRequestSchema,
@@ -180,7 +186,10 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
   // n° 175 : forcer le téléchargement d'un élément en attente (délai).
   app.post(
     `${base}/queue/:queueId/grab`,
-    { config, schema: { params: queueParams, response: { 200: okResponseSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.grab' } },
+      schema: { params: queueParams, response: { 200: okResponseSchema } },
+    },
     async (request) => {
       await radarrOf(request).grabQueueItem(request.params.queueId);
       return { ok: true as const };
@@ -247,7 +256,10 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
   // n° 177 : rechercher tous les films manquants (`MissingMoviesSearch`).
   app.post(
     `${base}/recherche-manquants`,
-    { config, schema: { params: slugParams, response: { 200: commandStartedResponseSchema } } },
+    {
+      config: { ...config, audit: { action: 'media.search' } },
+      schema: { params: slugParams, response: { 200: commandStartedResponseSchema } },
+    },
     async (request) => ({ ok: true as const, cmdId: await radarrOf(request).searchAllMissing() }),
   );
 

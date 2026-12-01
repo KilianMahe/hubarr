@@ -100,8 +100,8 @@ describe('préférences d’affichage', () => {
 });
 
 describe('mise en page du tableau de bord', () => {
-  it('ordre par défaut, tout visible ; 13 sections connues (files d’attente P5d.1, statistiques lot 13, mise en avant)', () => {
-    expect(DASHBOARD_SECTIONS).toHaveLength(13);
+  it('ordre par défaut, tout visible ; 12 sections connues (files d’attente P5d.1, statistiques lot 13 ; la mise en avant est le bandeau fixe)', () => {
+    expect(DASHBOARD_SECTIONS).toHaveLength(12);
     expect(DASHBOARD_SECTIONS.slice(0, 4)).toEqual(['queue', 'upcoming', 'trending', 'downloads']);
     expect(readDashboardLayout(database.db)).toEqual(
       DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
@@ -110,12 +110,12 @@ describe('mise en page du tableau de bord', () => {
 
   it('ordre enregistré respecté, inconnues et doublons ignorés, manquantes ajoutées', () => {
     saveDashboardLayout(database.db, {
-      order: ['recent', 'nope', 'health', 'recent'],
+      order: ['recent', 'nope', 'hero', 'health', 'recent'],
       hidden: ['plex', 'zzz'],
     });
     const layout = readDashboardLayout(database.db);
     expect(layout.slice(0, 3).map((row) => row.key)).toEqual(['recent', 'health', 'queue']);
-    expect(layout).toHaveLength(13);
+    expect(layout).toHaveLength(12);
     expect(layout.find((row) => row.key === 'plex')?.visible).toBe(false);
     // Ordre de l'original (chaîne « a,b ») toujours lu.
     setSetting(database.db, 'dashboard_section_order', 'trending, upcoming');

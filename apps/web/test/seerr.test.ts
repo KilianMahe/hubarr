@@ -3,7 +3,12 @@
 // (demandes et approbation, utilisateurs, fiche et permissions, services
 // avec clé masquée, tâches).
 
-import type { SeerrDestinationServer, SeerrRequest, SeerrUserDetail } from '@hubarr/shared';
+import type {
+  BootstrapResponse,
+  SeerrDestinationServer,
+  SeerrRequest,
+  SeerrUserDetail,
+} from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../src/app/plugins/i18n';
@@ -127,7 +132,11 @@ const SERVERS: SeerrDestinationServer[] = [
   },
 ];
 
-async function mount(path: string, routes: Parameters<typeof fakeFetch>[0]) {
+async function mount(
+  path: string,
+  routes: Parameters<typeof fakeFetch>[0],
+  user: BootstrapResponse['user'] = ADMIN,
+) {
   const fetch = fakeFetch({
     'GET /api/health/services': () => ({
       body: {
@@ -141,11 +150,14 @@ async function mount(path: string, routes: Parameters<typeof fakeFetch>[0]) {
     ...routes,
   });
   const services = {
-    states: { seerr: { configured: true, disabled: false } },
+    states: {
+      seerr: { configured: true, disabled: false },
+      tmdb: { configured: true, disabled: false },
+    },
     instances: { radarr: [], sonarr: [] },
     sidebar: {},
   };
-  const app = await mountApp(path, bootstrapOf({ user: ADMIN, services }));
+  const app = await mountApp(path, bootstrapOf({ user, services }));
   mounted.push(app.wrapper);
   await settle();
   return { ...app, fetch };
@@ -243,6 +255,35 @@ describe('pages', () => {
     await settle();
     for (const id of [1, 2])
       expect(fetch.calls.some((c) => c.url === `/api/jellyseerr/request/${id}/approve`)).toBe(true);
+  });
+
+  it('demandes : « Nouvelle demande » vers Découvrir avec le niveau « Demande »', async () => {
+    const list = () => ({
+      body: {
+        requests: [],
+        pageInfo: { pages: 1, results: 0, page: 1 },
+        counts: { total: 0 },
+        status: null,
+      },
+    });
+    const user = (seerr: 'read' | 'request') => ({
+      ...ADMIN,
+      id: 2,
+      role: 'user' as const,
+      permissions: { seerr, tmdb: 'read' as const },
+    });
+    await mount('/jellyseerr', { 'GET /api/jellyseerr': list }, user('read'));
+    expect(document.querySelector('[data-test="seerr-new-request"]')).toBeNull();
+    for (const wrapper of mounted.splice(0)) wrapper.unmount();
+    document.body.innerHTML = '';
+    const { router } = await mount('/jellyseerr', { 'GET /api/jellyseerr': list }, user('request'));
+    expect(document.querySelector('[data-test="seerr-new-request"]')?.textContent).toContain(
+      'New request',
+    );
+    expect(document.querySelector('[data-test="seerr-approve-all"]')).toBeNull();
+    click('[data-test="seerr-new-request"]');
+    await settle();
+    expect(router.currentRoute.value.name).toBe('tmdb');
   });
 
   it('modification d’une demande : étiquettes du serveur envoyées à Seerr (V11)', async () => {

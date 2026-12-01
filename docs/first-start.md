@@ -25,9 +25,13 @@ On a computer, the side menu is always visible; there is no top bar, each page c
 - **Library**: **Films** and **Series**, one line per Radarr or Sonarr instance, each with its colour square (a direct link when there is a single instance);
 - **Pipeline**: **Downloads** (the page gathering every client, with the number of active downloads), **Indexers** (Prowlarr), **Subtitles** (Bazarr) and **Activity** (Tautulli, Tracearr, with the number of streams playing);
 - the **Services** card: how many services respond, one segment per service and the first incident; a click lists every service, with a link to **Settings → Services** for administrators;
-- your account, the settings and logout buttons, the **Help** and **Source code** links and the light/dark button.
+- your account, the settings and logout buttons, the **Help** and **Source code** links, the light/dark button and the button that collapses the menu.
 
 An unreachable service or instance gets a red dot next to its name.
+
+The menu can be collapsed to a narrow column of icons, with the button at its bottom or the `[` key: each entry's name shows on hover, counters and incidents become a dot on the icon, and **Films**, **Series** or **Activity** open their instances in a small menu. Each browser remembers the choice.
+
+Windows with tabs (a torrent's sheet, an indexer's sheet) keep the same size from one tab to the next: only their content scrolls. Behind any window, the page is dimmed and slightly blurred (no blur when the system asks to reduce transparency).
 
 ## Home
 

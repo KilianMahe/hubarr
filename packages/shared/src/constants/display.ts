@@ -155,8 +155,7 @@ export const DASHBOARD_SECTIONS = [
   'transmission',
   'watchlist',
   'recent',
-  // Mise en avant d'un titre et compteurs de la bibliothèque (ancien bandeau, refonte §4).
-  'hero',
+  // La mise en avant n'est plus une section : bandeau fixe en tête de l'accueil (lot 9.3).
 ] as const;
 export type DashboardSection = (typeof DASHBOARD_SECTIONS)[number];
 
