@@ -4,6 +4,12 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-06
+
+### Changed
+
+- **Documentation up to date with 1.6.0**: the README and the Docker Hub page list Lidarr, Chaptarr, Jellyfin, single sign-on, recommendations, the weekly digest, the storage forecast, playback alerts and daily scheduled tasks; the sign-in pages describe the per-account doubling delay, and the security notes say that only an administrator links a Tracearr account.
+
 ## [1.6.0] - 2026-12-05
 
 ### Added
@@ -312,6 +318,13 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v1.0.1...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v1.6.1...main
+[1.6.1]: https://github.com/KilianMahe/hubarr/compare/v1.6.0...v1.6.1
+[1.6.0]: https://github.com/KilianMahe/hubarr/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/KilianMahe/hubarr/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/KilianMahe/hubarr/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/KilianMahe/hubarr/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/KilianMahe/hubarr/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/KilianMahe/hubarr/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/KilianMahe/hubarr/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/KilianMahe/hubarr/releases/tag/v1.0.0

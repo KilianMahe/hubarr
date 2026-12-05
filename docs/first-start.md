@@ -64,7 +64,7 @@ Hubarr reads the latest release of its public GitHub repository along with the [
 
 ## Signing in
 
-The sign-in screen asks for the e-mail address and password. After **5 failures within 15 minutes**, sign-in is blocked for that account and IP address until the window ends.
+The sign-in screen asks for the e-mail address and password. After **5 failures within 15 minutes**, sign-in is blocked for that account and IP address until the window ends. After 10 attempts on the same account from any address, each new attempt waits a delay that doubles (up to 1 minute), except from the addresses where the account has signed in within the last 30 days (see [Troubleshooting](./troubleshooting.md)).
 
 "Remember me" keeps the session open for 7 days after your last visit, even after the browser is closed.
 

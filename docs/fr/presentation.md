@@ -127,7 +127,7 @@ Réservés à l'administrateur : connexion et test des services, instances Radar
 ## Règles de gestion
 
 - **Installation** : tant que l'assistant n'est pas terminé, toutes les pages y renvoient. Il crée le premier administrateur et se ferme définitivement.
-- **Connexion** : 5 échecs en 15 minutes bloquent la connexion pour ce compte et cette adresse IP jusqu'à la fin de la fenêtre. Une session dure 7 jours après la dernière visite.
+- **Connexion** : 5 échecs en 15 minutes bloquent la connexion pour ce compte et cette adresse IP jusqu'à la fin de la fenêtre ; après 10 tentatives sur un compte depuis n'importe où, chaque tentative attend un délai qui double, sauf depuis les adresses où il s'est connecté récemment. Une session dure 7 jours après la dernière visite.
 - **Mot de passe** : au moins 8 caractères. Pas de réinitialisation par e-mail : une commande en ligne de commande s'en charge, et ferme toutes les sessions du compte.
 - **Secrets** : une clé d'API ou un mot de passe enregistré n'est jamais renvoyé au navigateur ; un champ laissé vide conserve la valeur existante.
 - **Adresses des services** : les schémas autres que `http`/`https` et les adresses de lien local (métadonnées des clouds) sont refusés ; les adresses du réseau local sont acceptées.

@@ -64,7 +64,7 @@ Hubarr lit la dernière release de son dépôt GitHub public avec les [mises à 
 
 ## Se connecter
 
-L'écran de connexion demande l'adresse e-mail et le mot de passe. Après **5 échecs en 15 minutes**, la connexion est bloquée pour ce compte et cette adresse IP jusqu'à la fin de la fenêtre.
+L'écran de connexion demande l'adresse e-mail et le mot de passe. Après **5 échecs en 15 minutes**, la connexion est bloquée pour ce compte et cette adresse IP jusqu'à la fin de la fenêtre. Après 10 tentatives sur le même compte, depuis n'importe quelle adresse, chaque nouvelle tentative attend un délai qui double (jusqu'à 1 minute), sauf depuis les adresses où le compte s'est connecté dans les 30 derniers jours (voir [Dépannage](./depannage.md)).
 
 « Se souvenir de moi » garde la session ouverte 7 jours après la dernière visite, même après la fermeture du navigateur.
 

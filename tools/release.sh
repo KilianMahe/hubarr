@@ -11,6 +11,7 @@
 #     vert sur le commit de la version ;
 #  3. reporte la section "Unreleased" du CHANGELOG sous la nouvelle version
 #     (si `CHANGELOG.md` contient déjà la section de la version, il la garde),
+#     régénère les liens de comparaison du bas (`tools/changelog-links.sh`),
 #     met à jour la version des package.json ;
 #  4. crée le commit `chore(release): x.y.z` et le tag annoté `vx.y.z` ; le
 #     commit inclut les captures de référence que `make e2e` vient de
@@ -54,6 +55,8 @@ if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
     /^## \[Unreleased\]/ && !done { print ""; print "## [" version "] - " today; done = 1 }
   ' CHANGELOG.md > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
 fi
+# Liens de comparaison (`[Unreleased]`, `[x.y.z]`) d'après les sections.
+sh tools/changelog-links.sh CHANGELOG.md
 for manifest in package.json apps/server/package.json apps/web/package.json packages/shared/package.json docs/package.json; do
   sed -i "0,/\"version\": \"[^\"]*\"/s//\"version\": \"$VERSION\"/" "$manifest"
 done

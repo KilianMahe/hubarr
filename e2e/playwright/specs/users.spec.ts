@@ -75,7 +75,11 @@ test('utilisateurs : compte en lecture seule sur une instance', async ({
     await expect(reader.locator('[data-drawer-item="prowlarr"]')).toHaveCount(0);
   } else {
     const drawer = reader.getByTestId('nav-drawer');
-    await expect(drawer.locator('[data-drawer-item="radarr"]')).toHaveText('Films');
+    // Le titre seul : le nombre de films de l'instance s'ajoute à l'entrée dès
+    // que le compteur arrive (« Films16 »).
+    await expect(drawer.locator('[data-drawer-item="radarr"] .v-list-item-title')).toHaveText(
+      'Films',
+    );
     await expect(drawer.locator('[data-drawer-item="prowlarr"]')).toHaveCount(0);
     await expect(drawer.locator('[data-drawer-item="sonarr"]')).toHaveCount(0);
   }

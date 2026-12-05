@@ -26,10 +26,10 @@
 
 A media stack quickly grows to a dozen services, each with its own interface, password and logic, and most are awkward on a phone. Hubarr replaces none of them: it **drives them through their APIs** and brings them together behind **one interface and one login**.
 
-- **Everything in one place**: 17 services, the same navigation everywhere, a global search (`Ctrl+K`) across your libraries and TMDB.
+- **Everything in one place**: 20 services, the same navigation everywhere, a global search (`Ctrl+K`) across your libraries and TMDB.
 - **Built for mobile**: bottom bar, long press to select, pull to refresh, installable as an app (PWA).
 - **The big picture**: customizable dashboard, calendar of all your instances (with an iCal feed), continuous service health.
-- **Full administration**: quality profiles, custom formats, indexers, clients, notifications, tasks and logs of Radarr, Sonarr and Prowlarr, without switching tabs.
+- **Full administration**: quality profiles, custom formats, indexers, clients, notifications, tasks and logs of Radarr, Sonarr, Prowlarr, Lidarr and Chaptarr, without switching tabs.
 - **Real time**: downloads, queues and active streams update live, without hammering your services.
 - **Safe to expose**: the browser only talks to Hubarr; service addresses and keys stay on the server.
 - **Lightweight**: one Docker image, one SQLite database, no external dependency.
@@ -49,14 +49,14 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 ## Features
 
 - **Libraries**: several Radarr and Sonarr instances, grid, list or table with filters and bulk actions, detail pages with files, history and interactive release search, quick add from any screen; a **Music** page for Lidarr (artists, albums, tracks, releases, album releases in the calendar); a **Books** page for Chaptarr (books and audiobooks, authors, releases); full Radarr, Sonarr and Prowlarr administration, Bazarr subtitles. → [Radarr/Sonarr administration](docs/arr-administration.md), [Lidarr](docs/lidarr.md), [Chaptarr](docs/chaptarr.md)
-- **Discover and search**: TMDB trends, collections and people with each title's state in your libraries, shared watchlist, calendar of every instance with an iCal feed, global search (`Ctrl+K`). → [Discover](docs/discover.md), [Calendar](docs/calendar.md)
+- **Discover and search**: TMDB trends, collections and people with each title's state in your libraries, shared watchlist, recommendations from what you watched, calendar of every instance with an iCal feed, a weekly digest of what was imported, global search (`Ctrl+K`). → [Discover](docs/discover.md), [Calendar](docs/calendar.md), [Weekly digest](docs/weekly-digest.md)
 - **Requests**: approve or decline Seerr requests and manage its users; a **Request** access level lets an account request movies and shows from discover. → [Seerr](docs/seerr.md)
 - **Downloads**: one list for every torrent and Usenet client, detail sheets, bulk actions, speed limits, VPN status; stalled downloads detected, and downloads Radarr, Sonarr, Lidarr or Chaptarr could not import imported automatically. → [Stalled downloads](docs/stalled-downloads.md), [Automatic import](docs/auto-import.md)
 - **Activity and statistics**: live streams from Plex, Emby, Jellyfin, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next. → [Plex](docs/plex.md), [Automatic languages](docs/plex-languages.md)
 - **Library maintenance**: cleanup suggestions (titles nobody watches, or that everyone has watched, sorted by the space they would free) and orphan files on disk. → [Cleanup](docs/cleanup.md), [Orphan files](docs/orphan-files.md)
-- **Monitoring and notifications**: status, latency and uptime of every service, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](docs/monitoring.md), [Notifications](docs/notifications.md)
+- **Monitoring and notifications**: status, latency and uptime of every service, storage forecast, TrueNAS widgets, playback alerts, scheduled tasks (at an interval or daily), alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](docs/monitoring.md), [Playback alerts](docs/playback-alerts.md), [Notifications](docs/notifications.md)
 - **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a grid, under a **To do** list of what needs attention. → [Dashboard](docs/dashboard.md)
-- **Users and access**: administrators and users, read, request or write access per service and per instance, sign in with Plex and import of Plex users, activity log. → [Users and access](docs/users.md)
+- **Users and access**: administrators and users, personal, read, request or write access per service and per instance, single sign-on (OpenID Connect), sign in with Plex, Emby or Jellyfin and import of their users, activity log. → [Users and access](docs/users.md)
 - **Mobile and PWA**: mobile-first interface installable as an app, bottom bar, long press to select, pull to refresh; dark and light themes, English and French. → [Mobile app](docs/mobile-app.md)
 
 How does it compare with similar projects? See the [comparison with Prismarr and StreamForge](docs/comparison.md).

@@ -127,7 +127,7 @@ Administrator only: service connection and testing, Radarr/Sonarr instances, dis
 ## Business rules
 
 - **Setup**: until the wizard is complete, every page leads to it. It creates the first administrator and then closes for good.
-- **Login**: 5 failures in 15 minutes block login for that account and IP address until the window ends. A session lasts 7 days after the last visit.
+- **Login**: 5 failures in 15 minutes block login for that account and IP address until the window ends; after 10 attempts on one account from anywhere, each attempt waits a doubling delay, except from the addresses it recently signed in from. A session lasts 7 days after the last visit.
 - **Password**: at least 8 characters. No e-mail reset: a command-line tool handles it and closes all of the account's sessions.
 - **Secrets**: a saved API key or password is never sent back to the browser; a field left empty keeps the existing value.
 - **Service addresses**: schemes other than `http`/`https` and link-local addresses (cloud metadata) are refused; local network addresses are accepted.

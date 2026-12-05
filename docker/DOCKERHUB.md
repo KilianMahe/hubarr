@@ -21,24 +21,24 @@ Hubarr is a self-hosted web app that drives your media services through their AP
 
 | Family                 | Services                                                                                  |
 | ---------------------- | ----------------------------------------------------------------------------------------- |
-| Libraries              | **Radarr**, **Sonarr** (several instances each)                                           |
+| Libraries              | **Radarr**, **Sonarr**, **Lidarr** (several instances each), **Chaptarr** (books)         |
 | Indexers and subtitles | **Prowlarr**, **Bazarr**                                                                  |
 | Downloads              | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Requests               | **Seerr** (Jellyseerr, Overseerr)                                                         |
-| Activity               | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex**                                     |
+| Activity               | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex**                       |
 | Discover               | **TMDB**                                                                                  |
 | Infrastructure         | **TrueNAS**                                                                               |
 
 ## Features
 
-- **Libraries**: several Radarr and Sonarr instances, bulk actions, interactive release search, full Radarr, Sonarr and Prowlarr administration.
-- **Discover and search**: TMDB trends and collections, shared watchlist, calendar with an iCal feed, global search.
+- **Libraries**: several Radarr and Sonarr instances, bulk actions, interactive release search, Music (Lidarr) and Books (Chaptarr) pages, full Radarr, Sonarr, Prowlarr, Lidarr and Chaptarr administration.
+- **Discover and search**: TMDB trends and collections, recommendations from what you watched, shared watchlist, calendar with an iCal feed, weekly digest, global search.
 - **Requests**: Seerr requests, and a **Request** access level to request titles from discover.
-- **Downloads**: one list for every torrent and Usenet client, stalled download detection, automatic import of what Radarr or Sonarr could not import.
-- **Activity**: live streams and watching summaries from Plex, Emby, Tautulli and Tracearr; automatic audio and subtitle languages per Plex user.
+- **Downloads**: one list for every torrent and Usenet client, stalled download detection, automatic import of what Radarr, Sonarr, Lidarr or Chaptarr could not import.
+- **Activity**: live streams and watching summaries from Plex, Emby, Jellyfin, Tautulli and Tracearr; playback alerts; automatic audio and subtitle languages per Plex user.
 - **Maintenance**: cleanup suggestions and orphan files.
-- **Monitoring and notifications**: service uptime, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push.
-- **Home page in widgets**, per account; **users and access** per service, sign in with Plex, activity log; **mobile-first PWA**.
+- **Monitoring and notifications**: service uptime, storage forecast, TrueNAS widgets, scheduled tasks, alerts through ntfy, Discord, Pushover, a signed webhook or browser push.
+- **Home page in widgets**, per account; **users and access** per service, single sign-on (OpenID Connect), sign in with Plex, Emby or Jellyfin, activity log; **mobile-first PWA**.
 
 Details: [features](https://github.com/KilianMahe/hubarr#features).
 
