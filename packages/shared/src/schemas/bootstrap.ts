@@ -33,6 +33,8 @@ export const bootstrapServicesSchema = z.object({
   instances: z.object({
     radarr: z.array(bootstrapInstanceSchema),
     sonarr: z.array(bootstrapInstanceSchema),
+    /** Absente des réponses antérieures à Lidarr (cache du navigateur). */
+    lidarr: z.array(bootstrapInstanceSchema).optional(),
   }),
   /** Visibilité dans le menu latéral, par service ou page interne (`calendar`). */
   sidebar: z.record(z.string(), z.boolean()),
@@ -51,6 +53,15 @@ export const bootstrapResponseSchema = z.object({
   version: z.string(),
   /** Bouton « Se connecter avec Plex » (Plex configuré et connexion activée). */
   plexLogin: z.boolean(),
+  /** Bouton « Se connecter avec Emby » (lot 29) ; absent d'un serveur plus ancien. */
+  embyLogin: z.boolean().optional(),
+  /** Bouton « Se connecter avec Jellyfin » (lot 29). */
+  jellyfinLogin: z.boolean().optional(),
+  /**
+   * Bouton « Se connecter avec … » de l'authentification unique (lot 40) :
+   * nom du fournisseur, ou `null` si elle est désactivée.
+   */
+  oidcLogin: z.string().nullable().optional(),
   /** Services configurés et instances ; vide sans session authentifiée. */
   services: bootstrapServicesSchema,
   /**

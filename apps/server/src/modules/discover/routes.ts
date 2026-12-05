@@ -60,7 +60,6 @@ import {
   type TmdbRaw,
 } from '../../integrations/tmdb/client';
 import { defaultQualityProfileIdOf } from '../instances/instances';
-import { recentWatchedTitles, watchedOf } from '../tracearr-watch/sync';
 import type { AccessScope } from '../users/access-scope';
 import { findUserById } from '../users/users';
 import {
@@ -83,7 +82,7 @@ import {
   yearFromDate,
 } from './enrich';
 import { FolderSuggestions } from './folders';
-import { rankRecommendations, type Seed as RecSeed } from './personal';
+import { personalRecommendations } from './recommendations';
 import { animeDiscoverParams } from '../search/ranker';
 import { smartSearch } from './smart-search';
 import { suggestionRows } from './suggestions';
@@ -256,52 +255,6 @@ async function myRecommendations(
   };
 }
 
-/** Titres regardés qui servent de point de départ, cartes affichées. */
-const WATCHED_SEEDS = 12;
-const WATCHED_SHOWN = 20;
-
-/**
- * « D'après ce que vous avez regardé » (lot 8) : recommandations des derniers
- * titres regardés (lectures Tracearr synchronisées), sans les titres déjà
- * vus. Les titres en bibliothèque restent proposés, marqués : on peut avoir
- * un film sans l'avoir regardé.
- */
-async function watchedSuggestions(
-  app: FastifyInstance,
-  tmdb: TmdbClient,
-  index: LibraryIndex,
-  tracearrUserId: string,
-) {
-  const seeds: RecSeed[] = [];
-  for (const title of recentWatchedTitles(app.db, tracearrUserId, WATCHED_SEEDS)) {
-    let id = title.tmdbId ?? 0;
-    if (!id && title.mediaType === 'tv' && title.tvdbId !== null) {
-      id = (await tmdb.findTmdbIdByTvdbId(title.tvdbId)) ?? 0;
-    }
-    if (id > 0) seeds.push({ type: title.mediaType, id });
-  }
-  if (seeds.length === 0) return { linked: true, seeds: 0, results: [] };
-  const watched = watchedOf(app.db, tracearrUserId);
-  const seenMovies = new Set(watched.movies);
-  const seenShows = new Set(watched.shows.flatMap((show) => show.tmdbId ?? []));
-  const lists = await Promise.all(
-    seeds.map((seed) =>
-      seed.type === 'movie' ? tmdb.movieRecommendations(seed.id) : tmdb.tvRecommendations(seed.id),
-    ),
-  );
-  const ranked = rankRecommendations(seeds, lists.map(resultsOf), (type, id) =>
-    type === 'movie' ? seenMovies.has(id) : seenShows.has(id),
-  );
-  return {
-    linked: true,
-    seeds: seeds.length,
-    results: ranked
-      .slice(0, WATCHED_SHOWN)
-      .map((rec) => toCard(rec.item, index, rec.type))
-      .filter((card): card is TmdbCard => card !== null),
-  };
-}
-
 export const discoverRoutes: FastifyPluginAsync = async (instance) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const tmdb = () => tmdbClient(instance);
@@ -431,20 +384,20 @@ export const discoverRoutes: FastifyPluginAsync = async (instance) => {
     },
   );
 
-  // Lot 8 : d'après les lectures récentes (Tracearr) de l'utilisateur connecté.
+  // Lots 8 et 31 : d'après les derniers titres regardés par l'utilisateur connecté.
   app.get(
     '/api/decouverte/regardes',
     { config, schema: { response: { 200: watchedSuggestionsSchema } } },
     async (request) => {
       const user = request.user === null ? undefined : findUserById(app.db, request.user.id);
-      const tracearrUserId = user?.tracearrUserId ?? null;
-      if (tracearrUserId === null) return { linked: false, seeds: 0, results: [] };
+      if (user === undefined) return { linked: false, seeds: 0, sources: [], results: [] };
       const client = tmdb();
-      return watchedSuggestions(
+      return personalRecommendations(
         instance,
         client,
         await libraryIndex(client, request.access),
-        tracearrUserId,
+        user,
+        request.access,
       );
     },
   );

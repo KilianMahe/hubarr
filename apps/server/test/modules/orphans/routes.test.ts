@@ -2,7 +2,9 @@
 // Fichiers orphelins (lot 16) de bout en bout : parcours des dossiers par
 // l'explorateur de Radarr/Sonarr, vidéos suivies, fichiers de Plex avec une
 // correspondance de chemins détectée ; actions (ignorer, rafraîchir Plex,
-// importer), journal, instance en panne, droits.
+// importer), journal, instance en panne, droits ; dossiers Lidarr (lot 35c)
+// et leur import, limité aux pistes que Lidarr identifie (lot 35d) ; dossiers
+// Chaptarr (lot 36c, bibliothèques Calibre écartées ; import, lot 36d).
 
 import {
   orphanResponseSchema,
@@ -12,7 +14,10 @@ import {
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { auditLog } from '../../../src/db/schema';
+import { createInstance } from '../../../src/modules/instances/instances';
+import { authorFolders } from '../../../src/modules/orphans/service';
 import { applyServicePatch } from '../../../src/modules/services/config';
+import { noDns } from '../movies/radarr-env';
 import { fakeUpstream, type FakeUpstream } from '../torrents/torrent-env';
 import { mediaEnv, movie, series, type MediaEnv } from '../media-env';
 
@@ -29,8 +34,12 @@ interface Entry {
   size?: number;
 }
 /** Arborescence des faux Radarr/Sonarr : chemin → contenu. */
-function filesystem(upstream: FakeUpstream, tree: Record<string, Entry[]>): void {
-  upstream.on('GET /api/v3/filesystem', (call) => {
+function filesystem(
+  upstream: FakeUpstream,
+  tree: Record<string, Entry[]>,
+  route = 'GET /api/v3/filesystem',
+): void {
+  upstream.on(route, (call) => {
     const path = (call.query.get('path') ?? '').replace(/\/$/, '');
     const entries = tree[path];
     if (entries === undefined) return { status: 500, text: 'denied' };
@@ -144,7 +153,7 @@ describe('fichiers orphelins', () => {
   it('classe les fichiers, triés par taille', async () => {
     const { result, error } = await refresh();
     expect(error).toBeNull();
-    expect(result?.servers).toEqual({ plex: 'ok', emby: 'unconfigured' });
+    expect(result?.servers).toEqual({ plex: 'ok', emby: 'unconfigured', jellyfin: 'unconfigured' });
     expect(result?.mappings).toEqual([
       { server: 'plex', from: '/data/movies', to: '/movies', detected: true },
     ]);
@@ -298,6 +307,406 @@ describe('fichiers orphelins', () => {
     expect(error).toBeNull();
     expect(result?.servers.plex).toBe('error');
     expect(result?.items.every((item) => item.inMediaServer === null)).toBe(true);
+  });
+});
+
+describe('Lidarr (lot 35c)', () => {
+  let up: FakeUpstream;
+
+  beforeEach(async () => {
+    up = fakeUpstream(env.agent, 'http://lidarr.test');
+    await createInstance(
+      env.database.db,
+      'lidarr',
+      { name: 'Musique', url: 'http://lidarr.test', apiKey: 'k4' },
+      noDns,
+    );
+    up.on('GET /api/v1/rootfolder', { body: [{ id: 1, path: '/music' }] });
+    up.on('GET /api/v1/artist', {
+      body: [{ id: 1, artistName: 'Artiste', path: '/music/Artiste' }],
+    });
+    up.on('GET /api/v1/trackfile', (call) => {
+      expect(call.query.get('artistId')).toBe('1');
+      return { body: [{ id: 1, path: '/music/Artiste/Album/01.flac' }] };
+    });
+    filesystem(
+      up,
+      {
+        '/music': [dir('/music/Artiste'), dir('/music/Inconnu')],
+        '/music/Artiste': [dir('/music/Artiste/Album')],
+        '/music/Artiste/Album': [
+          file('/music/Artiste/Album/01.flac', 30 * MB),
+          file('/music/Artiste/Album/02.flac', 30 * MB),
+          file('/music/Artiste/Album/cover.jpg', 1),
+        ],
+        '/music/Inconnu': [file('/music/Inconnu/a.mp3', 5 * MB)],
+      },
+      'GET /api/v1/filesystem',
+    );
+  });
+
+  it('pistes non suivies d’un artiste, sans serveur média ni rafraîchissement', async () => {
+    const items = (await refresh()).result?.items.filter((item) => item.service === 'lidarr');
+    expect(items?.map((item) => [item.kind, item.name, item.inMediaServer])).toEqual([
+      ['untracked', 'Artiste/Album/02.flac', null],
+      ['untracked', 'Inconnu', null],
+    ]);
+    const key = 'lidarr:musique:/music/Artiste/Album/02.flac';
+    const preview = await env.browser.get(
+      `/api/fichiers-orphelins/import/radarr?${new URLSearchParams({ key }).toString()}`,
+    );
+    expect(preview.statusCode).toBe(400);
+    const media = await env.browser.post('/api/fichiers-orphelins/refresh-media', { key });
+    expect(media.statusCode).toBe(400);
+    const ignore = await env.browser.post('/api/fichiers-orphelins/ignore', { key });
+    expect(ignore.statusCode).toBe(200);
+  });
+
+  it('import (lot 35d) : seules les pistes identifiées par Lidarr, aperçu relu', async () => {
+    await refresh();
+    const identified = {
+      path: '/music/Artiste/Album/02.flac',
+      name: '02.flac',
+      size: 30 * MB,
+      artist: { id: 1, artistName: 'Artiste' },
+      album: { id: 5, title: 'Album', releaseDate: '2026-03-01T00:00:00Z' },
+      albumReleaseId: 50,
+      tracks: [{ id: 502, trackNumber: '2', title: 'Deux' }],
+      quality: { quality: { id: 6, name: 'FLAC' } },
+      rejections: [],
+    };
+    let reads = 0;
+    up.on('GET /api/v1/manualimport', (call) => {
+      expect(call.query.get('folder')).toBe('/music/Artiste/Album');
+      reads += 1;
+      // Fichier hors de l'entrée : jamais proposé.
+      return { body: [identified, { ...identified, path: '/music/Artiste/Album/01.flac' }] };
+    });
+    up.on('POST /api/v1/command', { body: { id: 88, name: 'ManualImport' } });
+    const key = 'lidarr:musique:/music/Artiste/Album/02.flac';
+    const query = new URLSearchParams({ key }).toString();
+    const preview = await env.browser.get(`/api/fichiers-orphelins/import/lidarr?${query}`);
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toEqual({
+      files: [
+        {
+          path: '/music/Artiste/Album/02.flac',
+          name: '02.flac',
+          size: 30 * MB,
+          quality: 'FLAC',
+          rejections: [],
+          artist: { id: 1, name: 'Artiste' },
+          album: { id: 5, title: 'Album', year: 2026 },
+          tracks: [{ id: 502, trackNumber: '2', title: 'Deux' }],
+          importable: true,
+        },
+      ],
+    });
+    // Chemin hors de l'entrée : refusé, rien n'est lancé.
+    const outside = await env.browser.post('/api/fichiers-orphelins/import/lidarr', {
+      key,
+      paths: ['/music/Artiste/Album/01.flac'],
+    });
+    expect(outside.statusCode).toBe(400);
+    const done = await env.browser.post('/api/fichiers-orphelins/import/lidarr', {
+      key,
+      paths: ['/music/Artiste/Album/02.flac'],
+    });
+    expect(done.statusCode).toBe(200);
+    expect(done.json()).toEqual({ ok: true, cmdId: 88 });
+    expect(reads).toBe(3);
+    const [command] = up.callsTo('POST /api/v1/command');
+    expect(command?.body).toMatchObject({
+      name: 'ManualImport',
+      importMode: 'move',
+      files: [
+        {
+          path: '/music/Artiste/Album/02.flac',
+          artistId: 1,
+          albumId: 5,
+          albumReleaseId: 50,
+          trackIds: [502],
+        },
+      ],
+    });
+    // L'entrée importée quitte le résultat.
+    const after = orphanResponseSchema.parse(
+      (await env.browser.get('/api/fichiers-orphelins')).json(),
+    );
+    expect(after.result?.items.some((item) => item.key === key)).toBe(false);
+  });
+
+  it('import refusé si Lidarr n’identifie plus la piste', async () => {
+    await refresh();
+    up.on('GET /api/v1/manualimport', {
+      body: [
+        {
+          path: '/music/Artiste/Album/02.flac',
+          name: '02.flac',
+          artist: { id: 1, artistName: 'Artiste' },
+          album: { id: 5, title: 'Album' },
+          albumReleaseId: 50,
+          tracks: [{ id: 502 }],
+          rejections: [{ reason: 'Album match is not close enough: 62%' }],
+        },
+      ],
+    });
+    const key = 'lidarr:musique:/music/Artiste/Album/02.flac';
+    const query = new URLSearchParams({ key }).toString();
+    const preview = await env.browser.get(`/api/fichiers-orphelins/import/lidarr?${query}`);
+    expect(preview.json()).toMatchObject({
+      files: [{ importable: false, rejections: ['Album match is not close enough: 62%'] }],
+    });
+    const response = await env.browser.post('/api/fichiers-orphelins/import/lidarr', {
+      key,
+      paths: ['/music/Artiste/Album/02.flac'],
+    });
+    expect(response.statusCode).toBe(400);
+    expect(up.callsTo('POST /api/v1/command')).toHaveLength(0);
+  });
+});
+
+describe('Chaptarr (lot 36c)', () => {
+  let up: FakeUpstream;
+
+  beforeEach(() => {
+    up = fakeUpstream(env.agent, 'http://chaptarr.test');
+    applyServicePatch(env.database.db, 'chaptarr', { url: 'http://chaptarr.test', apiKey: 'k5' });
+    up.on('GET /api/v1/rootfolder', {
+      body: [
+        { id: 1, path: '/books' },
+        { id: 2, path: '/audiobooks' },
+        // Bibliothèque Calibre : jamais parcourue.
+        { id: 3, path: '/calibre', isCalibreLibrary: true },
+      ],
+    });
+    // Livres sous /books, livres audio sous /audiobooks : un dossier par racine.
+    up.on('GET /api/v1/author', {
+      body: [{ id: 1, authorName: 'Ursula Le Guin', path: '/books/Ursula Le Guin' }],
+    });
+    up.on('GET /api/v1/bookfile', (call) => {
+      expect(call.query.get('authorId')).toBe('1');
+      return {
+        body: [
+          { id: 1, path: '/books/Ursula Le Guin/Terremer/Terremer.epub' },
+          { id: 2, path: '/audiobooks/Ursula Le Guin/Terremer/01.m4b' },
+        ],
+      };
+    });
+    filesystem(
+      up,
+      {
+        '/books': [dir('/books/Ursula Le Guin'), dir('/books/Inconnu'), file('/books/a.txt', 1)],
+        '/books/Ursula Le Guin': [dir('/books/Ursula Le Guin/Terremer')],
+        '/books/Ursula Le Guin/Terremer': [
+          file('/books/Ursula Le Guin/Terremer/Terremer.epub', 2 * MB),
+          file('/books/Ursula Le Guin/Terremer/Terremer.mobi', 2 * MB),
+          file('/books/Ursula Le Guin/Terremer/metadata.opf', 1),
+          file('/books/Ursula Le Guin/Terremer/cover.jpg', 1),
+        ],
+        '/books/Inconnu': [file('/books/Inconnu/livre.pdf', 5 * MB)],
+        '/audiobooks': [dir('/audiobooks/Ursula Le Guin')],
+        '/audiobooks/Ursula Le Guin': [dir('/audiobooks/Ursula Le Guin/Terremer')],
+        '/audiobooks/Ursula Le Guin/Terremer': [
+          file('/audiobooks/Ursula Le Guin/Terremer/01.m4b', 300 * MB),
+          file('/audiobooks/Ursula Le Guin/Terremer/02.m4b', 300 * MB),
+        ],
+      },
+      'GET /api/v1/filesystem',
+    );
+  });
+
+  it('livres non suivis d’un auteur, Calibre écarté, sans serveur média', async () => {
+    const items = (await refresh()).result?.items.filter((item) => item.service === 'chaptarr');
+    expect(items?.map((item) => [item.kind, item.name, item.instance, item.inMediaServer])).toEqual(
+      [
+        ['untracked', 'Ursula Le Guin/Terremer/02.m4b', 'Chaptarr', null],
+        ['untracked', 'Inconnu', 'Chaptarr', null],
+        ['untracked', 'Ursula Le Guin/Terremer/Terremer.mobi', 'Chaptarr', null],
+        ['other', 'a.txt', 'Chaptarr', null],
+      ],
+    );
+    expect(items?.[0]?.title).toBe('Ursula Le Guin');
+    expect(
+      up.callsTo('GET /api/v1/filesystem').map((call) => call.query.get('path')),
+    ).not.toContain('/calibre');
+    const key = 'chaptarr:chaptarr:/books/Ursula Le Guin/Terremer/Terremer.mobi';
+    for (const service of ['radarr', 'sonarr', 'lidarr']) {
+      const preview = await env.browser.get(
+        `/api/fichiers-orphelins/import/${service}?${new URLSearchParams({ key }).toString()}`,
+      );
+      expect(preview.statusCode).toBe(400);
+    }
+    const media = await env.browser.post('/api/fichiers-orphelins/refresh-media', { key });
+    expect(media.statusCode).toBe(400);
+    const ignore = await env.browser.post('/api/fichiers-orphelins/ignore', { key });
+    expect(ignore.statusCode).toBe(200);
+    const again = (await refresh()).result?.items.map((item) => item.key);
+    expect(again).not.toContain(key);
+  });
+
+  it('import Chaptarr (lot 36d) : livres identifiés seulement, revalidés, déplacés', async () => {
+    await refresh();
+    const key = 'chaptarr:chaptarr:/books/Ursula Le Guin/Terremer/Terremer.mobi';
+    const mobi = '/books/Ursula Le Guin/Terremer/Terremer.mobi';
+    const identified = {
+      path: mobi,
+      name: 'Terremer.mobi',
+      size: 2 * MB,
+      author: { id: 1, authorName: 'Ursula Le Guin' },
+      book: { id: 7, title: 'Terremer', releaseDate: '1968-01-01T00:00:00Z', mediaType: 'ebook' },
+      editionId: 70 as number | null,
+      foreignEditionId: 'hc-ed:70',
+      quality: { quality: { id: 2, name: 'MOBI' }, revision: { version: 1, real: 0 } },
+      indexerFlags: 0,
+      rejections: [],
+    };
+    const previews = [
+      [
+        identified,
+        // Fichier voisin, hors de l'entrée : jamais proposé.
+        { ...identified, path: '/books/Ursula Le Guin/Terremer/Terremer.epub' },
+      ],
+    ];
+    let reads = 0;
+    up.on('GET /api/v1/manualimport', (call) => {
+      expect(call.query.get('folder')).toBe('/books/Ursula Le Guin/Terremer');
+      const body = previews[Math.min(reads, previews.length - 1)];
+      reads += 1;
+      return { body };
+    });
+    up.on('POST /api/v1/command', { status: 201, body: { id: 91, name: 'ManualImport' } });
+
+    const preview = await env.browser.get(
+      `/api/fichiers-orphelins/import/chaptarr?${new URLSearchParams({ key }).toString()}`,
+    );
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toEqual({
+      files: [
+        {
+          path: mobi,
+          name: 'Terremer.mobi',
+          size: 2 * MB,
+          quality: 'MOBI',
+          rejections: [],
+          author: { id: 1, name: 'Ursula Le Guin' },
+          book: { id: 7, title: 'Terremer', year: 1968, mediaType: 'ebook' },
+          importable: true,
+        },
+      ],
+    });
+
+    // Plus identifié à la revalidation : rien n'est importé.
+    previews.push([{ ...identified, editionId: null }]);
+    const refused = await env.browser.post('/api/fichiers-orphelins/import/chaptarr', {
+      key,
+      paths: [mobi],
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(up.callsTo('POST /api/v1/command')).toHaveLength(0);
+
+    previews.push([identified]);
+    const response = await env.browser.post('/api/fichiers-orphelins/import/chaptarr', {
+      key,
+      paths: [mobi],
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ ok: true, cmdId: 91 });
+    expect(up.callsTo('POST /api/v1/command')[0]?.body).toEqual({
+      name: 'ManualImport',
+      importMode: 'move',
+      replaceExistingFiles: false,
+      files: [
+        {
+          path: mobi,
+          authorId: 1,
+          bookId: 7,
+          editionId: 70,
+          foreignEditionId: 'hc-ed:70',
+          quality: { quality: { id: 2, name: 'MOBI' }, revision: { version: 1, real: 0 } },
+          releaseGroup: null,
+          indexerFlags: 0,
+          downloadId: null,
+          disableReleaseSwitching: false,
+        },
+      ],
+    });
+    // L'entrée a quitté le résultat.
+    const after = orphanResponseSchema.parse(
+      (await env.browser.get('/api/fichiers-orphelins')).json(),
+    );
+    expect(after.result?.items.map((item) => item.key)).not.toContain(key);
+  });
+
+  it('Chaptarr injoignable : signalé, les autres sont parcourues', async () => {
+    up.on('GET /api/v1/rootfolder', { status: 500, body: {} });
+    const result = (await refresh()).result;
+    expect(result?.failed).toContain('Chaptarr');
+    expect(result?.items.some((item) => item.service === 'radarr')).toBe(true);
+  });
+
+  it('dossiers d’un auteur : chemin, dossiers par format, dossiers de ses fichiers', () => {
+    expect(
+      authorFolders(
+        {
+          path: '/books/Ursula Le Guin',
+          ebookFolder: 'Le Guin',
+          ebookRootFolderPath: '/ebooks/',
+          audiobookFolder: '/audio/Ursula',
+          audiobookRootFolderPath: '/audio',
+        },
+        ['/books', '/mixed'],
+        ['/mixed/U. Le Guin/Terremer/a.epub', '/ailleurs/x.epub', '/books/Ursula Le Guin/b.epub'],
+      ),
+    ).toEqual(['/books/Ursula Le Guin', '/ebooks/Le Guin', '/audio/Ursula', '/mixed/U. Le Guin']);
+    // Dossier relatif sans racine : ignoré.
+    expect(authorFolders({ ebookFolder: 'Le Guin' }, [], [])).toEqual([]);
+  });
+});
+
+describe('Jellyfin', () => {
+  const JELLYFIN = 'http://jellyfin.test:8096';
+
+  it('fichiers lus avec le jeton MediaBrowser, vidéo absente puis analyse du dossier', async () => {
+    const jellyfin = fakeUpstream(env.agent, JELLYFIN);
+    const auth = (body: unknown) => (call: { headers: Record<string, string> }) =>
+      call.headers.authorization === 'MediaBrowser Token="j-key"'
+        ? { body }
+        : { status: 401, text: 'Unauthorized' };
+    jellyfin.on(
+      'GET /Library/VirtualFolders',
+      auth([
+        { CollectionType: 'movies', ItemId: 'a', Locations: ['/jf/movies'] },
+        { CollectionType: 'tvshows', ItemId: 'b', Locations: ['/jf/tv'] },
+      ]),
+    );
+    // Tout sauf l'épisode.
+    jellyfin.on(
+      'GET /Items',
+      auth({
+        Items: [
+          { Path: '/jf/movies/Movie 1 (2001)/Movie 1.mkv' },
+          { Path: '/jf/movies/Inconnu (2020)/Inconnu.mkv' },
+        ],
+      }),
+    );
+    jellyfin.on('POST /Library/Media/Updated', { status: 204, text: '' });
+    applyServicePatch(env.database.db, 'jellyfin', { url: JELLYFIN, apiKey: 'j-key' });
+    await env.browser.post('/api/admin/settings/orphans', {
+      pathMappings: [
+        { server: 'jellyfin', from: '/jf/movies', to: '/movies' },
+        { server: 'jellyfin', from: '/jf/tv', to: '/tv' },
+      ],
+    });
+    const { result } = await refresh();
+    expect(result?.servers.jellyfin).toBe('ok');
+    const key = 'sonarr:series:/tv/Show 1/Season 1/Show 1 - S01E01.mkv';
+    expect(result?.items.find((item) => item.key === key)?.missingFrom).toContain('jellyfin');
+    const response = await env.browser.post('/api/fichiers-orphelins/refresh-media', { key });
+    expect(response.statusCode).toBe(200);
+    expect(jellyfin.callsTo('POST /Library/Media/Updated')[0]?.body).toEqual({
+      Updates: [{ Path: '/jf/tv/Show 1/Season 1', UpdateType: 'Modified' }],
+    });
   });
 });
 

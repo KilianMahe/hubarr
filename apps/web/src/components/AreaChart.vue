@@ -9,7 +9,8 @@
 // carte ; étiquettes et point sont en HTML pour ne pas être déformés.
 // `secondary` ajoute une seconde série (trait orange, sans aplat : débit
 // sortant face au débit entrant), nommée avec la première dans `seriesNames`
-// (légende et infobulle).
+// (légende et infobulle) ; `tertiary` une troisième (trait pointillé neutre :
+// total des deux autres, par exemple).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { niceScale, useBarHover } from '../app/chart-hover';
 import ChartTooltip from './ChartTooltip.vue';
@@ -27,14 +28,17 @@ const props = withDefaults(
     emptyText?: string;
     /** Seconde série, même échelle. */
     secondary?: (number | null)[] | undefined;
-    /** Noms des deux séries (légende, infobulle). */
-    seriesNames?: [string, string] | undefined;
+    /** Troisième série, même échelle. */
+    tertiary?: (number | null)[] | undefined;
+    /** Noms des séries (légende, infobulle) : deux, ou trois avec `tertiary`. */
+    seriesNames?: [string, string] | [string, string, string] | undefined;
   }>(),
   {
     height: 200,
     format: (value: number) => String(value),
     emptyText: '—',
     secondary: undefined,
+    tertiary: undefined,
     seriesNames: undefined,
   },
 );
@@ -46,7 +50,9 @@ const scale = computed(() =>
   niceScale(
     Math.max(
       0,
-      ...[...props.values, ...(props.secondary ?? [])].filter((v): v is number => v !== null),
+      ...[...props.values, ...(props.secondary ?? []), ...(props.tertiary ?? [])].filter(
+        (v): v is number => v !== null,
+      ),
     ),
   ),
 );
@@ -88,6 +94,9 @@ function segmentsOf(values: readonly (number | null)[]) {
 const segments = computed(() => segmentsOf(props.values));
 const secondarySegments = computed(() =>
   props.secondary === undefined ? [] : segmentsOf(props.secondary),
+);
+const tertiarySegments = computed(() =>
+  props.tertiary === undefined ? [] : segmentsOf(props.tertiary),
 );
 
 const ticks = computed(() =>
@@ -143,6 +152,7 @@ const active = computed(() => {
     index,
     value,
     second: props.secondary?.[index] ?? null,
+    third: props.tertiary?.[index] ?? null,
     left: `${((index + 0.5) / Math.max(1, count.value)) * 100}%`,
     bottom: value === null ? null : `${(value / scale.value.max) * 100}%`,
   };
@@ -196,6 +206,12 @@ const active = computed(() => {
               :d="segment.line"
               class="area-chart__line area-chart__line--secondary"
             />
+            <path
+              v-for="(segment, i) in tertiarySegments"
+              :key="`t${i}`"
+              :d="segment.line"
+              class="area-chart__line area-chart__line--tertiary"
+            />
             <line
               v-if="active"
               :x1="x(active.index)"
@@ -214,15 +230,18 @@ const active = computed(() => {
         </div>
         <ChartTooltip v-if="active" :index="active.index" :count="count">
           <div class="font-weight-medium mb-1">{{ labels[active.index] }}</div>
+          <!-- Espace hors du nom : en fin d'élément, Vue le supprimerait. -->
           <div class="mono" data-test="area-chart-tip-value">
-            <span v-if="seriesNames" class="area-chart__tip-name">{{ seriesNames[0] }} </span>{{
-              active.value === null ? emptyText : format(active.value)
-            }}
+            <span v-if="seriesNames" class="area-chart__tip-name">{{ seriesNames[0] }}</span>
+            {{ active.value === null ? emptyText : format(active.value) }}
           </div>
           <div v-if="secondary" class="mono" data-test="area-chart-tip-secondary">
-            <span v-if="seriesNames" class="area-chart__tip-name">{{ seriesNames[1] }} </span>{{
-              active.second === null ? emptyText : format(active.second)
-            }}
+            <span v-if="seriesNames" class="area-chart__tip-name">{{ seriesNames[1] }}</span>
+            {{ active.second === null ? emptyText : format(active.second) }}
+          </div>
+          <div v-if="tertiary" class="mono" data-test="area-chart-tip-tertiary">
+            <span v-if="seriesNames?.[2]" class="area-chart__tip-name">{{ seriesNames[2] }}</span>
+            {{ active.third === null ? emptyText : format(active.third) }}
           </div>
         </ChartTooltip>
         <div
@@ -245,6 +264,11 @@ const active = computed(() => {
       <span
         ><span class="area-chart__key area-chart__key--secondary" aria-hidden="true" />{{
           seriesNames[1]
+        }}</span
+      >
+      <span v-if="tertiary && seriesNames[2]"
+        ><span class="area-chart__key area-chart__key--tertiary" aria-hidden="true" />{{
+          seriesNames[2]
         }}</span
       >
     </div>
@@ -321,6 +345,10 @@ const active = computed(() => {
 .area-chart__line--secondary {
   stroke: rgb(var(--v-theme-warning));
 }
+.area-chart__line--tertiary {
+  stroke: rgba(var(--v-theme-on-surface), 0.6);
+  stroke-dasharray: 5 3;
+}
 .area-chart__tip-name {
   font-family: inherit;
   opacity: 0.7;
@@ -341,6 +369,13 @@ const active = computed(() => {
 }
 .area-chart__key--secondary {
   background: rgb(var(--v-theme-warning));
+}
+.area-chart__key--tertiary {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(var(--v-theme-on-surface), 0.6) 0 4px,
+    transparent 4px 6px
+  );
 }
 .area-chart__cursor {
   stroke: rgba(var(--v-theme-on-surface), 0.35);

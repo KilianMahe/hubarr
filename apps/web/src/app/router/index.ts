@@ -35,7 +35,12 @@ import {
   TAUTULLI_SECTIONS,
   TAUTULLI_TABS,
 } from '../../features/activity/tautulli-nav';
-import { mediaServerRoutes, mediaServerTabs } from '../../features/activity/media-server-nav';
+import {
+  mediaServerRoutes,
+  mediaServerSectionLabelKey,
+  mediaServerSections,
+  mediaServerTabs,
+} from '../../features/activity/media-server-nav';
 import { MAINTENANCE_TABS } from '../../features/maintenance/maintenance-nav';
 import { SEERR_BOTTOM_NAV } from '../../features/seerr/seerr-nav';
 import {
@@ -46,8 +51,10 @@ import {
   settingsSectionPath,
   type SettingsSection,
 } from '../../features/settings/sections';
-import { DISCOVER_TABS } from '../home-tabs';
+import { DISCOVER_TABS, WEEKLY_DIGEST_SERVICES } from '../home-tabs';
 import { SONARR_BOTTOM_NAV, SONARR_FAB } from '../../features/series/sonarr-pages';
+import { CHAPTARR_BOTTOM_NAV, CHAPTARR_FAB } from '../../features/books/chaptarr-pages';
+import { LIDARR_BOTTOM_NAV, LIDARR_FAB } from '../../features/music/lidarr-pages';
 import { USENET_BOTTOM_NAV, USENET_FAB } from '../../features/usenet/usenet-nav';
 import type { BottomNavItem, RouteFab } from '../navigation';
 import { installGuards, type GuardOptions } from './guards';
@@ -146,6 +153,50 @@ function sonarrPage(
   };
 }
 
+/** Page d'une instance Lidarr (droit de lecture sur l'instance, barre basse du service). */
+function lidarrPage(
+  path: string,
+  name: string,
+  titleKey: string,
+  component: RouteRecordSingleView['component'],
+  extra: { serviceIndex?: true } = {},
+): RouteRecordRaw {
+  return {
+    path,
+    name,
+    component,
+    meta: {
+      ...extra,
+      service: 'lidarr',
+      titleKey,
+      bottomNav: LIDARR_BOTTOM_NAV,
+      fab: LIDARR_FAB,
+    },
+  };
+}
+
+/** Page de Chaptarr (instance unique : droit de lecture sur le service, barre basse du service). */
+function chaptarrPage(
+  path: string,
+  name: string,
+  titleKey: string,
+  component: RouteRecordSingleView['component'],
+  extra: { serviceIndex?: true } = {},
+): RouteRecordRaw {
+  return {
+    path,
+    name,
+    component,
+    meta: {
+      ...extra,
+      service: 'chaptarr',
+      titleKey,
+      bottomNav: CHAPTARR_BOTTOM_NAV,
+      fab: CHAPTARR_FAB,
+    },
+  };
+}
+
 export const routes: RouteRecordRaw[] = [
   {
     path: '/login',
@@ -196,6 +247,15 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('../../features/profile/ProfileView.vue'),
         meta: { titleKey: 'profile.title' },
       },
+      {
+        // Page « À propos » (lot 22) : ouverte à tous les comptes.
+        path: 'a-propos',
+        name: 'about',
+        component: () => import('../../features/about/AboutView.vue'),
+        meta: { titleKey: 'about.title' },
+      },
+      // Ancienne section « À propos » des paramètres, remplacée par la page.
+      { path: 'admin/settings/system/about', redirect: { name: 'about' } },
       {
         // Paramètres (lot 13) : liste des sections sur mobile, première section sur
         // desktop ; les anciennes adresses `#section-<id>` mènent à leur section.
@@ -285,6 +345,17 @@ export const routes: RouteRecordRaw[] = [
         meta: { service: 'tmdb', titleKey: 'sidebar.nav.discovery', bottomNav: DISCOVER_TABS },
       },
       {
+        // Lot 31 : toutes les recommandations personnelles, filtres et tri.
+        path: 'decouverte/recommandations',
+        name: 'tmdb-recommendations',
+        component: () => import('../../features/discover/RecommendationsView.vue'),
+        meta: {
+          service: 'tmdb',
+          titleKey: 'decouverte.section.watched.title',
+          bottomNav: DISCOVER_TABS,
+        },
+      },
+      {
         path: 'decouverte/collections',
         name: 'tmdb-collections',
         component: () => import('../../features/discover/CollectionsView.vue'),
@@ -307,6 +378,16 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           titleKey: 'sidebar.nav.calendar',
           requiresAnyService: ['radarr', 'sonarr'],
+        },
+      },
+      {
+        // Résumé de la semaine (lot 39) : ajouts et titres les plus regardés.
+        path: 'resume-semaine',
+        name: 'weekly-digest',
+        component: () => import('../../features/weekly-digest/WeeklyDigestView.vue'),
+        meta: {
+          titleKey: 'weekly_digest.title',
+          requiresAnyService: WEEKLY_DIGEST_SERVICES,
         },
       },
       {
@@ -473,15 +554,26 @@ export const routes: RouteRecordRaw[] = [
           () => import('../../features/series/SonarrSystemView.vue'),
         ),
       ),
-      // Administration Radarr/Sonarr (P3b), aux URL de l'original.
+      // Administration Radarr/Sonarr (P3b), aux URL de l'original, Lidarr (lot 35b)
+      // et Chaptarr (lot 36b, sous `/livres`).
       ...adminRoutes((kind, settings) =>
         settings
           ? { service: kind, requiresAdmin: true, serviceSettings: true }
           : {
               service: kind,
               requiresAdmin: true,
-              bottomNav: kind === 'radarr' ? RADARR_BOTTOM_NAV : SONARR_BOTTOM_NAV,
-              fab: kind === 'radarr' ? RADARR_FAB : SONARR_FAB,
+              bottomNav: {
+                radarr: RADARR_BOTTOM_NAV,
+                sonarr: SONARR_BOTTOM_NAV,
+                lidarr: LIDARR_BOTTOM_NAV,
+                chaptarr: CHAPTARR_BOTTOM_NAV,
+              }[kind],
+              fab: {
+                radarr: RADARR_FAB,
+                sonarr: SONARR_FAB,
+                lidarr: LIDARR_FAB,
+                chaptarr: CHAPTARR_FAB,
+              }[kind],
             },
       ),
       // Routes n° 526 à 529 : l'original rendait ces pages Sonarr avec le gabarit
@@ -504,6 +596,76 @@ export const routes: RouteRecordRaw[] = [
         'sonarr-series',
         'sidebar.nav.series',
         () => import('../../features/series/SeriesDetailView.vue'),
+      ),
+      // Musique : instance Lidarr (lot 35), URL propres à Hubarr.
+      lidarrPage(
+        'medias/:slug/musique',
+        'lidarr',
+        'sidebar.nav.music',
+        () => import('../../features/music/MusicView.vue'),
+        { serviceIndex: true },
+      ),
+      lidarrPage(
+        'medias/:slug/musique/sorties',
+        'lidarr-releases',
+        'music.releases.title',
+        () => import('../../features/music/MusicReleasesView.vue'),
+      ),
+      lidarrPage(
+        'medias/:slug/musique/file-attente',
+        'lidarr-queue',
+        'media.queue_page.title',
+        () => import('../../features/music/MusicQueueView.vue'),
+      ),
+      lidarrPage(
+        'medias/:slug/musique/albums/:id(\\d+)',
+        'lidarr-album',
+        'sidebar.nav.music',
+        () => import('../../features/music/AlbumDetailView.vue'),
+      ),
+      lidarrPage(
+        'medias/:slug/musique/:id(\\d+)',
+        'lidarr-artist',
+        'sidebar.nav.music',
+        () => import('../../features/music/ArtistDetailView.vue'),
+      ),
+      // Livres : Chaptarr (lot 36), instance unique, URL propres à Hubarr.
+      chaptarrPage(
+        'livres',
+        'chaptarr',
+        'sidebar.nav.books',
+        () => import('../../features/books/BooksView.vue'),
+        { serviceIndex: true },
+      ),
+      chaptarrPage(
+        'livres/auteurs',
+        'chaptarr-authors',
+        'books.nav.authors',
+        () => import('../../features/books/AuthorsView.vue'),
+      ),
+      chaptarrPage(
+        'livres/auteurs/:id(\\d+)',
+        'chaptarr-author',
+        'sidebar.nav.books',
+        () => import('../../features/books/AuthorDetailView.vue'),
+      ),
+      chaptarrPage(
+        'livres/sorties',
+        'chaptarr-releases',
+        'books.releases.title',
+        () => import('../../features/books/BooksReleasesView.vue'),
+      ),
+      chaptarrPage(
+        'livres/file-attente',
+        'chaptarr-queue',
+        'media.queue_page.title',
+        () => import('../../features/books/BooksQueueView.vue'),
+      ),
+      chaptarrPage(
+        'livres/:id(\\d+)',
+        'chaptarr-book',
+        'sidebar.nav.books',
+        () => import('../../features/books/BookDetailView.vue'),
       ),
       // Prowlarr (P3c), aux URL de l'original.
       {
@@ -767,33 +929,59 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('../../features/truenas/TrueNasView.vue'),
         meta: { serviceIndex: true, service: 'truenas', titleKey: 'truenas.title' },
       },
-      // Emby (plan des écarts D2) et Plex (lot 6) : suivi de lecture du compte
-      // (lot 8.2), lectures en cours, derniers ajouts et, pour Plex,
-      // bibliothèques ; suivi de tous les utilisateurs sur un second onglet (admin).
-      ...(['emby', 'plex'] as const).flatMap((service): RouteRecordRaw[] => {
+      // Emby (plan des écarts D2), Jellyfin (lot 28) et Plex (lot 6) : une page
+      // à onglets sur le modèle de Tracearr (lot 26.2) ; résumé, statistiques
+      // et historique pour Plex seulement (Emby et Jellyfin n'ont pas
+      // d'historique), suivi de tous les
+      // utilisateurs (lot 8.2) pour les admins, « Mon Plex » (lot 26.3), seul
+      // onglet d'un compte au niveau `personal`. L'ancien `/<service>/suivi`
+      // mène à « Utilisateurs ».
+      ...(['emby', 'jellyfin', 'plex'] as const).flatMap((service): RouteRecordRaw[] => {
         const routes = mediaServerRoutes(service);
         const bottomNav = mediaServerTabs(service);
+        const sections = mediaServerSections(service, { isAdmin: true, canRead: true }).filter(
+          (section) => section !== 'users',
+        );
+        const usersMeta = {
+          service,
+          requiresAdmin: true,
+          titleKey: 'media_server.nav.users',
+          bottomNav,
+        };
         return [
-          {
-            path: routes.activity.path,
-            name: routes.activity.name,
+          ...sections.map((section): RouteRecordRaw => ({
+            path: routes[section].path,
+            name: routes[section].name,
             component: () => import('../../features/activity/MediaServerView.vue'),
             props: { service },
-            meta: { serviceIndex: true, service, titleKey: `activity.${service}.title`, bottomNav },
-          },
+            meta: {
+              ...(routes[section].name === service ? { serviceIndex: true } : {}),
+              service,
+              titleKey:
+                routes[section].name === service
+                  ? `activity.${service}.title`
+                  : mediaServerSectionLabelKey(service, section),
+              bottomNav,
+            },
+          })),
           {
             path: routes.users.path,
             name: routes.users.name,
             component: () => import('../../features/activity/WatchProgressUsersView.vue'),
             props: { service },
-            meta: { service, requiresAdmin: true, titleKey: 'watch_progress.nav.users', bottomNav },
+            meta: usersMeta,
           },
           {
             path: routes.user.path,
             name: routes.user.name,
             component: () => import('../../features/activity/WatchProgressUserView.vue'),
             props: (to) => ({ service, user: String(to.params.user) }),
-            meta: { service, requiresAdmin: true, titleKey: 'watch_progress.nav.users', bottomNav },
+            meta: usersMeta,
+          },
+          { path: `${service}/suivi`, redirect: { name: routes.users.name } },
+          {
+            path: `${service}/suivi/:user`,
+            redirect: (to) => ({ name: routes.user.name, params: { user: to.params.user } }),
           },
         ];
       }),

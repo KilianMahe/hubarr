@@ -70,7 +70,7 @@ import {
 } from './torrents';
 import { torrentKeys, torrentsApi } from './torrents-api';
 import { useTorrentI18n } from './use-torrent-i18n';
-import { useLiveQuery } from '../../app/live';
+import { useLiveQuery, useRefreshInterval } from '../../app/live';
 import { vWrite } from '../../app/access';
 
 const props = defineProps<{ client: TorrentClientId }>();
@@ -120,6 +120,7 @@ const listInterval = useLiveQuery({
   topic: () => `downloads.${props.client}`,
   queryKey: () => torrentKeys.all(props.client),
   fallbackMs: TORRENT_POLL_MS,
+  family: 'downloads',
 });
 const list = useQuery({
   queryKey: computed(() => torrentKeys.list(props.client, params.value)),
@@ -132,7 +133,7 @@ const vpn = useQuery({
   queryKey: computed(() => torrentKeys.vpn(props.client)),
   queryFn: ({ signal }) => api.value.vpn(signal),
   enabled: computed(() => caps.value.vpn),
-  refetchInterval: VPN_POLL_MS,
+  refetchInterval: useRefreshInterval('monitoring', VPN_POLL_MS),
   retry: false,
 });
 

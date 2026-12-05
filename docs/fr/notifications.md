@@ -27,7 +27,7 @@ Comme pour les services, les secrets ne reviennent jamais au navigateur : une fo
 
 Dans Discord, ouvrez les paramètres du salon, puis **Intégrations → Webhooks → Nouveau webhook**, et **Copier l'URL du webhook**. Collez-la dans **Adresse du webhook** : elle contient le jeton du webhook, Hubarr ne l'affiche donc plus une fois enregistrée.
 
-Chaque notification est un embed avec le titre, le message, un lien vers la page de Hubarr concernée et une couleur qui suit la gravité de l'événement (rouge pour un service injoignable ou une alerte TrueNAS, orange pour un téléchargement bloqué, vert pour un service rétabli ou un téléchargement terminé, bleu sinon). Discord n'a pas de priorité. Les mentions comme `@everyone` dans un nom ne sont jamais déclenchées.
+Chaque notification est un embed avec le titre, le message, un lien vers la page de Hubarr concernée et une couleur qui suit la gravité de l'événement (rouge pour un service injoignable ou une alerte TrueNAS, orange pour un téléchargement bloqué ou une alerte de lecture, vert pour un service rétabli ou un téléchargement terminé, bleu sinon). Discord n'a pas de priorité. Les mentions comme `@everyone` dans un nom ne sont jamais déclenchées.
 
 ### Pushover
 
@@ -51,15 +51,15 @@ Pour chaque notification, Hubarr envoie une requête `POST` avec un corps JSON �
 }
 ```
 
-| Champ       | Contenu                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `version`   | Version du corps, `1`. Elle ne change que si un champ disparaît ou change de sens.                                                                                                   |
-| `id`        | Identifiant unique de l'envoi, pour ignorer un doublon.                                                                                                                              |
-| `event`     | `service_down`, `service_up`, `update_available`, `download_stalled`, `auto_action`, `truenas_alert`, `seerr_request`, `download_completed`, ou `test` (bouton **Envoyer un test**). |
-| `severity`  | `error`, `warning`, `success` ou `info`.                                                                                                                                             |
-| `priority`  | De `1` (minimale) à `5` (urgente), comme choisie pour l'événement.                                                                                                                   |
-| `url`       | La page de Hubarr concernée, ou `null` sans adresse publique.                                                                                                                        |
-| `timestamp` | Moment de l'événement (ISO 8601).                                                                                                                                                    |
+| Champ       | Contenu                                                                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`   | Version du corps, `1`. Elle ne change que si un champ disparaît ou change de sens.                                                                                                                                                                                       |
+| `id`        | Identifiant unique de l'envoi, pour ignorer un doublon.                                                                                                                                                                                                                  |
+| `event`     | `service_down`, `service_up`, `update_available`, `hubarr_update`, `download_stalled`, `auto_action`, `truenas_alert`, `seerr_request`, `download_completed`, `playback_alert`, `storage_full`, `weekly_digest`, `oidc_pending`, ou `test` (bouton **Envoyer un test**). |
+| `severity`  | `error`, `warning`, `success` ou `info`.                                                                                                                                                                                                                                 |
+| `priority`  | De `1` (minimale) à `5` (urgente), comme choisie pour l'événement.                                                                                                                                                                                                       |
+| `url`       | La page de Hubarr concernée, ou `null` sans adresse publique.                                                                                                                                                                                                            |
+| `timestamp` | Moment de l'événement (ISO 8601).                                                                                                                                                                                                                                        |
 
 En-têtes :
 
@@ -119,29 +119,35 @@ Hubarr envoie un événement à tous les canaux actifs qui l'ont coché, en mêm
 
 Dans l'onglet **Événements** de chaque canal, chaque type d'événement est coché ou non, avec sa priorité (de **Minimale** à **Urgente** ; Discord n'en a pas). Un même événement (même service, même téléchargement…) n'est pas envoyé en boucle à un canal : il n'y est renvoyé qu'après son délai de répétition, même si Hubarr redémarre entre-temps. Un canal ajouté plus tard reçoit quand même les événements déjà envoyés ailleurs.
 
-| Événement              | Par défaut       | Délai de répétition         |
-| ---------------------- | ---------------- | --------------------------- |
-| Service injoignable    | coché, haute     | 6 heures                    |
-| Service rétabli        | coché, normale   | 5 minutes                   |
-| Mise à jour disponible | coché, basse     | une fois par version        |
-| Téléchargement bloqué  | coché, normale   | 12 heures                   |
-| Action automatique     | coché, normale   | 5 minutes                   |
-| Alerte TrueNAS         | coché, haute     | 6 heures                    |
-| Nouvelle demande Seerr | décoché, normale | une fois par demande        |
-| Téléchargement terminé | décoché, basse   | une fois par téléchargement |
+| Événement                       | Par défaut       | Délai de répétition         |
+| ------------------------------- | ---------------- | --------------------------- |
+| Service injoignable             | coché, haute     | 6 heures                    |
+| Service rétabli                 | coché, normale   | 5 minutes                   |
+| Mise à jour disponible          | coché, basse     | une fois par version        |
+| Nouvelle version de Hubarr      | coché, normale   | une fois par version        |
+| Téléchargement bloqué           | coché, normale   | 12 heures                   |
+| Action automatique              | coché, normale   | 5 minutes                   |
+| Alerte TrueNAS                  | coché, haute     | 6 heures                    |
+| Nouvelle demande Seerr          | décoché, normale | une fois par demande        |
+| Téléchargement terminé          | décoché, basse   | une fois par téléchargement |
+| Alerte de lecture               | coché, normale   | 1 heure                     |
+| Stockage bientôt plein          | coché, haute     | 1 semaine par volume        |
+| Résumé de la semaine            | décoché, basse   | une fois par semaine        |
+| Compte en attente de validation | coché, normale   | une fois par compte         |
 
-Les événements sont produits par les fonctions qui les surveillent, au fur et à mesure de leur arrivée : le [monitoring des services](./monitoring.md) envoie **Service injoignable** (après le délai avant alerte réglé dans **Paramètres → Automatisations → Monitoring**, 5 minutes par défaut), **Service rétabli** et **Mise à jour disponible** ; les [téléchargements bloqués](./telechargements-bloques.md) envoient **Téléchargement bloqué** et, pour les remplacements automatiques, **Action automatique** ; l'import automatique des téléchargements Radarr et Sonarr envoie **Action automatique** ; [TrueNAS](./truenas.md) envoie **Alerte TrueNAS** (pool qui n'est plus sain, alerte critique, processeur ou mémoire au-dessus du seuil).
+Les événements sont produits par les fonctions qui les surveillent, au fur et à mesure de leur arrivée : le [monitoring des services](./monitoring.md) envoie **Service injoignable** (après le délai avant alerte réglé dans **Paramètres → Automatisations → Monitoring**, 5 minutes par défaut), **Service rétabli** et **Mise à jour disponible**, et **Nouvelle version de Hubarr** quand une nouvelle version de Hubarr est publiée ([Avis de nouvelle version](./premier-demarrage.md#avis-de-nouvelle-version)) ; les [téléchargements bloqués](./telechargements-bloques.md) envoient **Téléchargement bloqué** et, pour les remplacements automatiques, **Action automatique** ; l'import automatique des téléchargements Radarr et Sonarr envoie **Action automatique** ; [TrueNAS](./truenas.md) envoie **Alerte TrueNAS** (pool qui n'est plus sain, alerte critique, processeur ou mémoire au-dessus du seuil) ; les [alertes de lecture](./alertes-de-lecture.md) envoient **Alerte de lecture** (trop de transcodages, bande passante dépassée, fichier 4K transcodé) ; la [prévision du stockage](./monitoring.md#prevision-du-stockage) envoie **Stockage bientôt plein** quand un disque ou un pool sera plein avant l'alerte de stockage (30 jours par défaut) ; le [résumé de la semaine](./resume-de-la-semaine.md) envoie **Résumé de la semaine** une fois par semaine, au jour et à l'heure réglés dans la carte **Résumé de la semaine** de **Paramètres → Notifications** (lundi, 9 h par défaut) ; l'[authentification unique](./utilisateurs.md#valider-les-comptes) envoie **Compte en attente de validation** quand une personne inconnue se connecte par le fournisseur OpenID Connect.
 
 ## Notifications du navigateur (web push)
 
-En plus des canaux, **chaque compte** peut recevoir des notifications directement dans son navigateur, sur ordinateur ou téléphone, même quand Hubarr est fermé : **Profil → Notifications → Activer sur cet appareil**. Le navigateur demande l'autorisation, puis l'appareil apparaît avec sa propre liste d'événements à cocher. **Envoyer un test** vérifie que tout fonctionne ; **Désactiver** le désabonne. Les autres appareils abonnés du compte sont listés en dessous, chacun avec un bouton pour le désabonner (téléphone perdu, ancien navigateur).
+En plus des canaux, **chaque compte** peut recevoir des notifications directement dans son navigateur, sur ordinateur ou téléphone, même quand Hubarr est fermé : **Profil → Notifications → Activer sur cet appareil**. Le navigateur demande l'autorisation, puis l'appareil apparaît avec sa propre liste d'événements à cocher. **Envoyer un test** vérifie que tout fonctionne ; **Désactiver** le désabonne. Les autres appareils abonnés du compte sont listés en dessous, chacun avec un bouton pour le désabonner (téléphone perdu, ancien navigateur). **Se déconnecter** désabonne aussi l'appareil, pour que la personne suivante sur un ordinateur partagé ne reçoive pas vos notifications ; réactivez-les après vous être reconnecté.
 
 Un compte ne reçoit que les événements que ses droits permettent, vérifiés à chaque envoi (un droit retiré coupe aussitôt les notifications correspondantes) :
 
 | Événement                                     | Qui peut le recevoir                                        |
 | --------------------------------------------- | ----------------------------------------------------------- |
 | Service injoignable, rétabli, mise à jour     | administrateurs                                             |
-| Action automatique                            | administrateurs                                             |
+| Action automatique, alerte de lecture         | administrateurs                                             |
+| Stockage bientôt plein, résumé de la semaine  | administrateurs                                             |
 | Téléchargement bloqué, téléchargement terminé | accès à au moins un client de téléchargement                |
 | Alerte TrueNAS                                | accès à TrueNAS                                             |
 | Nouvelle demande Seerr                        | accès **Écriture** à Seerr (ceux qui valident les demandes) |
@@ -150,7 +156,7 @@ Conditions :
 
 - Hubarr doit être ouvert en **HTTPS** (ou sur `localhost`) : les navigateurs refusent les notifications sur une adresse `http`. Derrière un [reverse proxy](./reverse-proxy.md), passez par son adresse HTTPS.
 - Sur **iPhone et iPad** (iOS 16.4 ou plus récent), [ajoutez d'abord Hubarr à l'écran d'accueil](./application-mobile.md), puis activez les notifications depuis l'application installée.
-- Hubarr doit joindre en HTTPS le service de push du navigateur (Google pour Chrome, Edge et Android, Mozilla pour Firefox, Apple pour Safari). Le message est chiffré de bout en bout pour le navigateur : le service de push ne peut pas le lire.
+- Hubarr doit joindre en HTTPS le service de push du navigateur (Google pour Chrome, Edge et Android, Mozilla pour Firefox, Apple pour Safari). Le message est chiffré de bout en bout pour le navigateur : le service de push ne peut pas le lire. Seuls les services de push de l'Internet public sont acceptés : un abonnement qui pointe vers une adresse du réseau local est refusé.
 
 Un même événement n'est pas répété avant son délai, comme pour les canaux. Un clic sur une notification ouvre la page de Hubarr concernée (sans adresse publique). L'historique de **Paramètres → Notifications** montre une ligne **Web push** par envoi, réussie si un appareil au moins l'a reçue ; un appareil dont l'abonnement a expiré ou a été révoqué par le navigateur est retiré de lui-même. Hubarr garde jusqu'à 10 appareils par compte : en abonner un onzième remplace le plus ancien.
 

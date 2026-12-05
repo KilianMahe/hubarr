@@ -1,17 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Flux temps réel `GET /api/events?topics=a,b` (P5.1) : Server-Sent
-// Events multiplexés, utilisateur connecté requis. Chaque sujet accepté (droits
+// Events multiplexés, utilisateur connecté requis (session et droits relus à
+// chaque battement, #249). Chaque sujet accepté (droits
 // et service configuré, `topics.ts`) abonne la connexion au poller partagé du
 // sujet ; chaque relecture est envoyée en `data: {"topic","data"}`. Les sujets
 // refusés sont annoncés dans l'événement `ready` (le navigateur garde alors le
 // polling pour eux). Battement toutes les 15 s, `retry` de 3 s ; la connexion
-// se ferme proprement à l'arrêt du serveur.
+// se ferme à l'arrêt du serveur, dès `preClose` : Fastify attend la fin de
+// toutes les connexions avant ses hooks `onClose`, un flux encore ouvert
+// bloquerait l'arrêt (ticket 173). `rate` : cadence de
+// rafraîchissement du compte (lot 25), appliquée aux sujets qui ont une
+// famille ; le navigateur rouvre le flux quand elle change.
 //
 // Toute mutation (`POST`) sur un jeu de données partagé (torrents, file
 // Usenet, file d'attente d'une instance) invalide sa lecture partagée : la
 // relecture suivante montre aussitôt l'effet de l'action.
 
-import type { LibraryCounts, ServicesHealthResponse } from '@hubarr/shared';
+import {
+  REFRESH_RATES,
+  refreshInterval,
+  type AuthUser,
+  type LibraryCounts,
+  type ServicesHealthResponse,
+} from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
@@ -36,19 +47,40 @@ export function registerSharedInvalidation(app: FastifyInstance): void {
 export const HEARTBEAT_MS = 15_000;
 const MAX_TOPICS = 32;
 
-const querySchema = z.object({ topics: z.string().max(2_000).catch('') });
+const querySchema = z.object({
+  topics: z.string().max(2_000).catch(''),
+  rate: z.enum(REFRESH_RATES).catch('normal'),
+});
+
+/** Rôle et droits d'un compte, pour voir s'ils ont changé depuis l'ouverture du flux. */
+function rightsOf(user: AuthUser): string {
+  const permissions = Object.entries(user.permissions)
+    .map(([key, level]) => `${key}=${level}`)
+    .sort();
+  return `${user.id}:${user.role}:${permissions.join(',')}`;
+}
 
 function write(reply: FastifyReply, chunk: string): void {
   if (!reply.raw.writableEnded && !reply.raw.destroyed) reply.raw.write(chunk);
 }
 
-export const eventsRoutes: FastifyPluginAsync = async (instance) => {
+export interface EventsRoutesOptions {
+  /** Battement (15 s par défaut). */
+  heartbeatMs?: number;
+}
+
+export const eventsRoutes: FastifyPluginAsync<EventsRoutesOptions> = async (instance, options) => {
+  const heartbeatMs = options.heartbeatMs ?? HEARTBEAT_MS;
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const open = new Set<FastifyReply>();
 
-  instance.addHook('onClose', async () => {
+  // Avant la fermeture du serveur HTTP : sinon `server.close()` attend des flux
+  // qui ne finissent jamais, et l'arrêt du conteneur va jusqu'au SIGKILL.
+  instance.addHook('preClose', async () => {
     for (const reply of open) reply.raw.end();
     open.clear();
+  });
+  instance.addHook('onClose', async () => {
     instance.live.close();
   });
 
@@ -103,17 +135,35 @@ export const eventsRoutes: FastifyPluginAsync = async (instance) => {
           : name === 'library.counts'
             ? scopeLibraryCounts(data as LibraryCounts, scope)
             : data;
+      const { rate } = request.query;
       const unsubscribe = specs.map((spec) =>
-        instance.live.subscribe(spec, (data) => {
-          write(
-            reply,
-            `data: ${JSON.stringify({ topic: spec.name, data: view(spec.name, data) })}\n\n`,
-          );
-        }),
+        instance.live.subscribe(
+          spec,
+          (data) => {
+            write(
+              reply,
+              `data: ${JSON.stringify({ topic: spec.name, data: view(spec.name, data) })}\n\n`,
+            );
+          },
+          spec.family === undefined
+            ? spec.intervalMs
+            : refreshInterval(spec.family, spec.intervalMs, rate),
+        ),
       );
+      // Au battement, session et droits relus (#249) : session fermée ou
+      // révoquée, compte supprimé ou droits changés → flux fermé ; le
+      // navigateur se reconnecte et redemande ses sujets avec ses droits du
+      // moment (ou retombe sur une erreur 401).
+      const sessionId = request.session?.id;
+      const signature = rightsOf(user);
       const heartbeat = setInterval(() => {
+        const current = sessionId === undefined ? null : instance.sessions.currentUser(sessionId);
+        if (current === null || rightsOf(current) !== signature) {
+          reply.raw.end();
+          return;
+        }
         write(reply, ': ping\n\n');
-      }, HEARTBEAT_MS);
+      }, heartbeatMs);
       const cleanup = () => {
         clearInterval(heartbeat);
         for (const stop of unsubscribe) stop();

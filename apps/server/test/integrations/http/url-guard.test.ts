@@ -6,6 +6,8 @@ import type { LookupAddress } from 'node:dns';
 import {
   BLOCKED_LOOKUP_CODE,
   createGuardedLookup,
+  isPublicAddress,
+  publicUrlBlockedReason,
   urlBlockedReason,
   type RawLookup,
 } from '../../../src/integrations/http/url-guard';
@@ -61,6 +63,55 @@ describe('urlBlockedReason', () => {
         Promise.resolve(['1.2.3.4']),
       ),
     ).toBeNull();
+  });
+});
+
+describe('adresses publiques seulement (abonnements push, PT-GRIS-02)', () => {
+  it.each([
+    '10.1.2.3',
+    '172.20.0.1',
+    '192.168.1.1',
+    '127.0.0.1',
+    '0.0.0.0',
+    '100.64.0.1',
+    '169.254.169.254',
+    '224.0.0.1',
+    '::1',
+    '::',
+    'fd00::1',
+    'fe80::1',
+    '::ffff:192.168.1.1',
+    '::ffff:c0a8:101',
+  ])('%s n’est pas publique', (address) => {
+    expect(isPublicAddress(address)).toBe(false);
+  });
+
+  it.each(['142.250.74.10', '2a00:1450:4007:80c::200a', '::ffff:8.8.8.8'])(
+    '%s est publique',
+    (address) => {
+      expect(isPublicAddress(address)).toBe(true);
+    },
+  );
+
+  it('résout le nom : une seule adresse privée suffit à refuser', async () => {
+    const resolve = (host: string) =>
+      Promise.resolve(host === 'nas.lan' ? ['8.8.8.8', '192.168.1.5'] : ['142.250.74.10']);
+    expect(await publicUrlBlockedReason('https://nas.lan/push', resolve)).toBe('private');
+    expect(await publicUrlBlockedReason('https://fcm.googleapis.com/x', resolve)).toBeNull();
+    expect(await publicUrlBlockedReason('https://localhost/x', resolve)).toBe('private');
+    expect(await publicUrlBlockedReason('https://10.0.0.1/x', resolve)).toBe('private');
+  });
+
+  it('résolution à la connexion : refuse une adresse privée', async () => {
+    const raw: RawLookup = (_host, _options, callback) => {
+      callback(null, [{ address: '10.0.0.2', family: 4 }]);
+    };
+    const error = await new Promise<NodeJS.ErrnoException | null>((resolve) => {
+      createGuardedLookup(raw, true)('push.example', { all: false }, (e) => {
+        resolve(e);
+      });
+    });
+    expect(error?.code).toBe(BLOCKED_LOOKUP_CODE);
   });
 });
 

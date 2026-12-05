@@ -18,6 +18,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
+import { isP256PublicKey, webPushEndpointBlocked } from '../../integrations/notify/webpush';
 import {
   allowedEvents,
   deleteDevice,
@@ -66,6 +67,16 @@ export const pushRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) => {
       const id = userId(request);
+      // Adresse choisie par le compte : Internet public en HTTPS seulement, et
+      // clé du navigateur vérifiée maintenant plutôt qu'au premier envoi (#236).
+      if (
+        (await webPushEndpointBlocked(request.body.endpoint, app.upstream.resolve)) ||
+        !isP256PublicKey(request.body.keys.p256dh)
+      ) {
+        throw new ApiError(400, 'VALIDATION', {
+          message: 'profile.push.error.invalid_subscription',
+        });
+      }
       app.db.transaction((tx) => subscribeDevice(tx, id, request.body));
       return snapshot(id);
     },

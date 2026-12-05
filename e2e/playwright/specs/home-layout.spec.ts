@@ -204,7 +204,9 @@ test('nouveaux widgets (lot 9.2) : ajoutés depuis le catalogue, relus après re
   await expect(page.getByTestId('my-requests-unlinked')).toBeVisible();
   // Recherche rapide : le champ ouvre la recherche globale.
   await page.getByTestId('card-search').getByTestId('global-search-open').click();
-  await expect(page.getByPlaceholder('Rechercher un film, une série, un torrent…')).toBeVisible();
+  await expect(
+    page.getByPlaceholder('Rechercher un film, une série, un artiste, un livre…'),
+  ).toBeVisible();
 });
 
 test('widgets du lot 9.3 : débit et VPN, dernières notifications, raccourcis', async ({ page }) => {
@@ -258,4 +260,25 @@ test('widgets du lot 9.3 : débit et VPN, dernières notifications, raccourcis',
   await expect(links.nth(0)).toHaveAttribute('href', new RegExp(`${pagePath}$`));
   await expect(links.nth(1)).toHaveAttribute('href', 'https://nas.example.com');
   await expect(links.nth(1)).toHaveAttribute('target', '_blank');
+});
+
+test('widget Prévision du stockage (lot 38) : ajouté depuis le catalogue', async ({ page }) => {
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await page.getByTestId('layout-add').click();
+  const catalog = page.getByTestId('layout-catalog');
+  await catalog
+    .getByTestId('layout-catalog-group-monitoring')
+    .getByTestId('layout-catalog-storage_forecast')
+    .click();
+  await page.getByTestId('layout-catalog-confirm').click();
+  await page.getByTestId('layout-save').click();
+  await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+
+  // Volumes relevés par le sondeur, ou message vide avant le premier relevé.
+  const card = page.getByTestId('card-storage-forecast');
+  await expect(
+    card.getByTestId('storage-forecast-row').or(card.getByTestId('storage-forecast-empty')),
+  ).not.toHaveCount(0);
 });

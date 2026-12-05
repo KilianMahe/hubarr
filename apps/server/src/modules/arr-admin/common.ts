@@ -5,23 +5,39 @@
 //
 // Chemins : `/api` + chemin source (règle R1), soit
 // `/api/medias/:slug/<kind>/<page>` ; les mêmes routes servent Radarr et
-// Sonarr, enregistrées une fois par service (`routes.ts`).
+// Sonarr, enregistrées une fois par service (`routes.ts`). Chaptarr (lot 36b),
+// instance unique, est servi sous `/api/livres/<page>`, sans `:slug`.
 
 import { ARR_ADMIN_CAPABILITIES, type ArrAdminCapability, type ArrKind } from '@hubarr/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
+import { apiKeyServiceClient } from '../services/clients';
 import { ArrAdminClient, type ArrRecord, type ConfigSection } from '../../integrations/arr/admin';
 import type { InstanceRow } from '../instances/instances';
 import { boundInstance } from '../movies/common';
 import { arrClient } from '../services/clients';
+import { slugParams } from '../movies/common';
 
 export { idParams, positiveInt, rawQuery, scalar, slugParams } from '../movies/common';
 
+/** Identifiant numérique positif d'un élément (`:id`). */
+export const itemParams = z.object({
+  slug: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  id: z.coerce.number().int().positive(),
+});
+/** Paramètres d'une page de Chaptarr (instance unique : pas de `:slug`). */
+export const singleParams = z.object({});
+export const singleItemParams = z.object({ id: z.coerce.number().int().positive() });
+
 export interface AdminContext {
   kind: ArrKind;
-  /** `/api/medias/:slug/<kind>`. */
+  /** `/api/medias/:slug/<kind>` ; `/api/livres` pour Chaptarr. */
   base: string;
+  /** Paramètres d'une page (`:slug`, aucun pour Chaptarr). */
+  params: typeof slugParams | typeof singleParams;
+  /** Paramètres d'un élément (`:slug` et `:id`, `:id` seul pour Chaptarr). */
+  itemParams: typeof itemParams | typeof singleItemParams;
   /** Garde de service (instance liée à `:slug`, D67). */
   config: { service: ArrKind };
   instanceOf(request: FastifyRequest): InstanceRow;
@@ -32,10 +48,28 @@ export interface AdminContext {
 }
 
 export function adminContext(app: FastifyInstance, kind: ArrKind): AdminContext {
+  if (kind === 'chaptarr') {
+    return {
+      kind,
+      base: '/api/livres',
+      params: singleParams,
+      itemParams: singleItemParams,
+      config: { service: kind },
+      instanceOf: () => {
+        throw new ApiError(404, 'NOT_FOUND', { service: kind });
+      },
+      clientOf: () => new ArrAdminClient(apiKeyServiceClient(app, 'chaptarr'), kind),
+      // Qualité, profils et dossiers ne changent pas la bibliothèque affichée.
+      invalidateLibrary: () => undefined,
+      has: (capability) => ARR_ADMIN_CAPABILITIES[kind][capability],
+    };
+  }
   const instanceOf = (request: FastifyRequest) => boundInstance(request, kind);
   return {
     kind,
     base: `/api/medias/:slug/${kind}`,
+    params: slugParams,
+    itemParams,
     config: { service: kind },
     instanceOf,
     clientOf: (request) => new ArrAdminClient(arrClient(app, instanceOf(request)), kind),
@@ -45,12 +79,6 @@ export function adminContext(app: FastifyInstance, kind: ArrKind): AdminContext 
     has: (capability) => ARR_ADMIN_CAPABILITIES[kind][capability],
   };
 }
-
-/** Identifiant numérique positif d'un élément (`:id`). */
-export const itemParams = z.object({
-  slug: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
-  id: z.coerce.number().int().positive(),
-});
 
 /** Section absente de l'instance → 404 `media.api.config_not_found` (comme l'original). */
 export function configNotFound(service: ArrKind): ApiError {

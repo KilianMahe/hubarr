@@ -18,8 +18,14 @@ import type { ServiceId } from '@hubarr/shared';
 import { Agent, request as undiciRequest, type Dispatcher } from 'undici';
 import { noAuth, type AuthStrategy, type OutgoingRequest, type ResponseHead } from './auth';
 import type { ServiceHealthCache } from './circuit-breaker';
+import { BODY_LIMITS, BodyTooLargeError, readCapped, readCappedText } from './body-limit';
 import { UpstreamError, extractApiErrorMessage, sanitizeLogBody } from './errors';
-import { BLOCKED_LOOKUP_CODE, guardedLookup, staticUrlBlockedReason } from './url-guard';
+import {
+  BLOCKED_LOOKUP_CODE,
+  guardedLookup,
+  publicGuardedLookup,
+  staticUrlBlockedReason,
+} from './url-guard';
 
 export const CONNECT_TIMEOUT_MS = 4_000;
 export const DEFAULT_TIMEOUT_MS = 8_000;
@@ -59,6 +65,16 @@ let sharedAgent: Agent | null = null;
 export function defaultDispatcher(): Dispatcher {
   sharedAgent ??= new Agent({ connect: { timeout: CONNECT_TIMEOUT_MS, lookup: guardedLookup } });
   return sharedAgent;
+}
+
+let publicAgent: Agent | null = null;
+
+/** Agent des adresses fournies par un simple compte : Internet public seulement. */
+export function publicDispatcher(): Dispatcher {
+  publicAgent ??= new Agent({
+    connect: { timeout: CONNECT_TIMEOUT_MS, lookup: publicGuardedLookup },
+  });
+  return publicAgent;
 }
 
 export interface UpstreamLogger {
@@ -128,6 +144,11 @@ export interface HttpClientOptions {
   headers?: Record<string, string>;
   /** Horloge monotone (latence) injectable. */
   clock?: () => number;
+  /**
+   * Réécriture des chemins avant l'envoi (Lidarr : chemins communs `/api/v3/…`
+   * servis en `/api/v1/…`, lot 35b).
+   */
+  rewritePath?: (path: string) => string;
 }
 
 interface RawResponse {
@@ -147,6 +168,7 @@ export class HttpClient {
   readonly #timeoutMs: number;
   readonly #headers: Record<string, string>;
   readonly #clock: () => number;
+  readonly #rewritePath: (path: string) => string;
 
   constructor(options: HttpClientOptions) {
     this.service = options.service;
@@ -159,6 +181,7 @@ export class HttpClient {
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.#headers = lowerKeys({ accept: 'application/json', ...options.headers });
     this.#clock = options.clock ?? (() => performance.now());
+    this.#rewritePath = options.rewritePath ?? ((path) => path);
   }
 
   get auth(): AuthStrategy {
@@ -306,7 +329,8 @@ export class HttpClient {
 
   /** URL complète d'un chemin, sans identifiants (logs, tests). */
   urlFor(path: string, query?: Query): URL {
-    const url = new URL(this.baseUrl + (path.startsWith('/') ? path : `/${path}`));
+    const target = this.#rewritePath(path);
+    const url = new URL(this.baseUrl + (target.startsWith('/') ? target : `/${target}`));
     if (query) appendQuery(url, query);
     return url;
   }
@@ -389,8 +413,20 @@ export class HttpClient {
       await response.body.dump();
       return null as T;
     }
-    if (type === 'bytes') return new Uint8Array(await response.body.arrayBuffer()) as T;
-    const text = await response.body.text();
+    const length = response.headers['content-length'];
+    let text: string;
+    try {
+      if (type === 'bytes')
+        return new Uint8Array(await readCapped(response.body, BODY_LIMITS.bytes, length)) as T;
+      text = await readCappedText(response.body, BODY_LIMITS.text, length);
+    } catch (cause) {
+      if (!(cause instanceof BodyTooLargeError)) throw cause;
+      throw new UpstreamError('invalid_response', {
+        ...info,
+        message: 'response too large',
+        cause,
+      });
+    }
     if (type === 'text') return text as T;
     if (text.trim() === '') return null as T;
     try {
@@ -421,7 +457,6 @@ export class HttpClient {
         cause: error,
       });
     }
-    const message = error instanceof Error ? error.message : String(error);
     if (isTimeout(error) || (code !== undefined && READ_TIMEOUT_CODES.has(code))) {
       return new UpstreamError('timeout', {
         ...base,
@@ -431,11 +466,13 @@ export class HttpClient {
       });
     }
     // Tout autre échec survient avant une réponse : connexion non établie.
+    // Message brut (hôte, adresse, chemin du certificat…) gardé pour les
+    // journaux par `cause` ; au navigateur, le code seulement (#246).
     const known = code !== undefined && CONNECT_ERROR_CODES.has(code);
     return new UpstreamError('network', {
       ...base,
       networkCode: code,
-      message: known ? code : message,
+      message: known ? code : (code ?? 'network error'),
       cause: error,
     });
   }
@@ -467,9 +504,10 @@ function appendQuery(url: URL, query: Query): void {
   }
 }
 
+/** Corps d'une erreur ou d'une sonde : plafonné, vide en cas d'échec de lecture. */
 async function safeText(body: RawResponse['body']): Promise<string> {
   try {
-    return await body.text();
+    return await readCappedText(body, BODY_LIMITS.small);
   } catch {
     return '';
   }

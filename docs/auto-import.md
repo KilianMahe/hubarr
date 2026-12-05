@@ -1,13 +1,13 @@
 # Automatic import
 
-Radarr and Sonarr sometimes finish a download without importing it: "Unknown Movie", "Unknown Series", "Unable to parse", "Found matching movie via grab history, but release was matched by ID"… The download then waits in the queue until someone opens the manual import. Hubarr can find these downloads and import them by itself, when the match is certain.
+Radarr, Sonarr, Lidarr and Chaptarr sometimes finish a download without importing it: "Unknown Movie", "Unknown Series", "Unable to parse", "Found matching movie via grab history, but release was matched by ID"… The download then waits in the queue until someone opens the manual import. Hubarr can find these downloads and import them by itself, when the match is certain.
 
 ## Set it up
 
-Everything is set in **Settings › Automation › Tasks**, on the **Radarr and Sonarr automatic import** task (administrators):
+Everything is set in **Settings › Automation › Tasks**, on the **Radarr, Sonarr, Lidarr and Chaptarr automatic import** task (administrators):
 
 - **Enabled** turns automatic import on as a whole, and **Frequency** sets how often it runs (every hour by default);
-- **Instances handled** lists every enabled Radarr and Sonarr instance: tick those to handle. None is ticked by default.
+- **Instances handled** lists every enabled Radarr, Sonarr and Lidarr instance, and Chaptarr when it is set up: tick those to handle. None is ticked by default.
 
 When the task is on, Hubarr runs on the ticked instances at the chosen frequency, and also shortly after a download gets stuck at import in one of their queues (spotted by the [stalled downloads](./stalled-downloads.md) check, every 2 minutes; once per download, the next attempts follow the task).
 
@@ -29,6 +29,26 @@ A file is **left alone** when:
 - it is a sample;
 - a movie download holds several video files;
 - Radarr or Sonarr would still reject it once matched ("Not an upgrade for existing movie file(s)"…): Hubarr checks each file with the application before importing.
+
+## Music (Lidarr)
+
+For [Lidarr](./lidarr.md), the rule is stricter, with no parser nor title matching: a file is imported only when
+
+- Lidarr itself identifies it in its manual import preview: artist, album, album release and tracks, **without any rejection** (Hubarr never overrides a Lidarr rejection such as "Album match is not close enough");
+- and that album is the one the release was **grabbed** for (grab history).
+
+Otherwise the file is left alone: **No certain match** (not identified), **Album found, tracks not identified**, **Rejected by the application**, **The clues disagree** (an album other than the grabbed one) or **No grab to compare the album with**. Just before importing, Hubarr reads Lidarr's preview again: a file whose identification changed in the meantime, or that Lidarr now rejects, is not imported. The import uses Lidarr's identification as is (`ManualImport` command).
+
+## Books (Chaptarr)
+
+For [Chaptarr](./chaptarr.md), the rule is the same as for Lidarr: a file is imported only when
+
+- Chaptarr itself identifies it in its manual import preview: author, book and edition, **without any rejection** (Hubarr never overrides a Chaptarr rejection);
+- and that book is the one the release was **grabbed** for (grab history).
+
+Otherwise the file is left alone: **No certain match** (not identified), **Book found, edition not identified**, **Rejected by the application**, **The clues disagree** (a book other than the grabbed one) or **No grab to compare the album or book with**. Just before importing, Hubarr reads Chaptarr's preview again: a file whose book changed in the meantime, or that Chaptarr now rejects, is not imported. The import uses Chaptarr's identification as is (`ManualImport` command).
+
+## Import command
 
 The import itself goes the same way as the queue's manual import (`ManualImport` command, Radarr or Sonarr picks copy, hardlink or move).
 

@@ -20,6 +20,7 @@ export type AppHealthResponse = z.infer<typeof appHealthResponseSchema>;
  */
 export const HEALTH_FLAT_SERVICES = [
   'tmdb',
+  'chaptarr',
   'prowlarr',
   'seerr',
   'qbittorrent',
@@ -30,6 +31,7 @@ export const HEALTH_FLAT_SERVICES = [
   'tautulli',
   'tracearr',
   'emby',
+  'jellyfin',
   'plex',
   'bazarr',
   'truenas',
@@ -54,6 +56,8 @@ export const servicesHealthResponseSchema = z.object({
   instances: z.object({
     radarr: z.array(instanceHealthSchema),
     sonarr: z.array(instanceHealthSchema),
+    /** Absente des réponses antérieures à Lidarr (cache du navigateur). */
+    lidarr: z.array(instanceHealthSchema).optional(),
   }),
   ok: z.number().int(),
   total: z.number().int(),

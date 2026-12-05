@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Configuration Trivy de la CI Forgejo (`.forgejo/workflows/security.yml`),
+# Configuration Trivy de la CI Forgejo (`.forgejo/workflows/check.yml`),
 # pour les dépendances (`trivy fs`) comme pour l'image (`trivy image`).
 #
 # Règle bloquante : une vulnérabilité HIGH ou CRITICAL, pour laquelle un

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pages d'administration Radarr/Sonarr (P3b) : un seul registre pour les deux
+// Pages d'administration Radarr/Sonarr (P3b), Lidarr (lot 35b : qualité,
+// profils de métadonnées, dossiers racine) et Chaptarr (lot 36b, mêmes pages,
+// instance unique sous `/livres/<segment>`) : un seul registre pour les quatre
 // services. Chaque page devient une route Vue à l'URL de l'original
 // (`/medias/:slug/<kind>/<segment>`, nom `<kind>-<id>`), groupée comme les
 // menus de `_radarr_nav.html.twig` et `_sonarr_nav.html.twig`. Depuis P5c.4
 // (D140), les groupes de configuration s'ouvrent depuis les paramètres de
 // Hubarr ; les pages d'usage restent dans la navigation de l'instance.
 
-import { ARR_KINDS, type ArrKind } from '@hubarr/shared';
+import { ARR_KINDS, FULL_ADMIN_KINDS, type ArrKind } from '@hubarr/shared';
 import {
   msArchive,
   msBarChart,
@@ -25,8 +27,10 @@ import {
   msHowToReg,
   msLabel,
   msLandscape,
+  msLibraryMusic,
   msLightbulbFill,
   msManageSearch,
+  msMenuBook,
   msNotificationsActive,
   msPlaylistAdd,
   msPlaylistRemove,
@@ -79,7 +83,7 @@ export interface AdminPageSpec {
   labelKey: string;
   icon: string;
   group: AdminGroup;
-  /** Services qui ont la page (les deux par défaut). */
+  /** Services qui ont la page (Radarr et Sonarr par défaut, `FULL_ADMIN_KINDS`). */
   kinds?: readonly ArrKind[];
   /** Autres URL de la page (Sonarr : `/suggestions` mène à l'import de bibliothèque). */
   aliases?: Partial<Record<ArrKind, string[]>>;
@@ -154,7 +158,30 @@ const PAGES: readonly AdminPageSpec[] = [
     labelKey: 'media.item.quality',
     icon: msLandscape,
     group: 'profiles',
+    kinds: ARR_KINDS,
     view: 'QualityView',
+  },
+  {
+    id: 'metadata-profiles',
+    segment: 'profils-metadonnees',
+    prefix: 'metadata_profiles',
+    labelKey: 'media.item.metadata_profiles',
+    icon: msLibraryMusic,
+    group: 'profiles',
+    kinds: ['lidarr'],
+    titleKey: 'media.arr_admin.metadata_profiles.title',
+    view: 'MetadataProfilesView',
+  },
+  {
+    id: 'book-metadata-profiles',
+    segment: 'profils-metadonnees',
+    prefix: 'book_metadata_profiles',
+    labelKey: 'media.item.metadata_profiles',
+    icon: msMenuBook,
+    group: 'profiles',
+    kinds: ['chaptarr'],
+    titleKey: 'media.arr_admin.book_metadata_profiles.title',
+    view: 'BookMetadataProfilesView',
   },
   {
     id: 'delay-profiles',
@@ -281,6 +308,7 @@ const PAGES: readonly AdminPageSpec[] = [
     labelKey: 'media.item.root_folders',
     icon: msFolderSpecial,
     group: 'general',
+    kinds: ARR_KINDS,
     view: 'RootFoldersView',
   },
   {
@@ -373,7 +401,7 @@ export const ADMIN_PAGES: readonly AdminPageSpec[] = PAGES.filter(
 
 /** Pages d'un service. */
 export function adminPagesOf(kind: ArrKind): AdminPageSpec[] {
-  return ADMIN_PAGES.filter((page) => page.kinds === undefined || page.kinds.includes(kind));
+  return ADMIN_PAGES.filter((page) => (page.kinds ?? FULL_ADMIN_KINDS).includes(kind));
 }
 
 export function adminRouteName(kind: ArrKind, id: string): string {
@@ -409,7 +437,12 @@ export function adminMenu(kind: ArrKind, scope: AdminScope): AdminMenuGroup[] {
     .filter((entry) => entry.pages.length > 0);
 }
 
-/** Toutes les routes d'administration, pour les deux services. */
+/** Chemin d'une page : sous l'instance (`medias/:slug/<kind>`), sous `livres` pour Chaptarr. */
+function adminPath(kind: ArrKind, segment: string): string {
+  return kind === 'chaptarr' ? `livres/${segment}` : `medias/:slug/${kind}/${segment}`;
+}
+
+/** Toutes les routes d'administration, pour les quatre services. */
 export function adminRoutes(
   meta: (kind: ArrKind, settings: boolean) => Record<string, unknown>,
 ): RouteRecordRaw[] {
@@ -419,11 +452,11 @@ export function adminRoutes(
       if (component === undefined) return [];
       return [
         {
-          path: `medias/:slug/${kind}/${page.segment}`,
+          path: adminPath(kind, page.segment),
           name: adminRouteName(kind, page.id),
           component,
           ...(page.aliases?.[kind]
-            ? { alias: page.aliases[kind].map((segment) => `medias/:slug/${kind}/${segment}`) }
+            ? { alias: page.aliases[kind].map((segment) => adminPath(kind, segment)) }
             : {}),
           meta: {
             ...meta(kind, isSettingsAdminPage(page)),

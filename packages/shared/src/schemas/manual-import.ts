@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Import manuel d'un téléchargement de la file d'attente (Radarr, Sonarr) :
+// Import manuel d'un téléchargement de la file d'attente (Radarr, Sonarr ;
+// Lidarr pour les fichiers orphelins, lot 35d ; Chaptarr, lot 36d) :
 // l'aperçu de l'instance (fichiers, correspondance proposée, qualité, langues,
 // motifs de refus), puis l'import des fichiers choisis avec la correspondance
 // corrigée. Les chemins envoyés doivent figurer dans l'aperçu du téléchargement.
 
 import { z } from 'zod';
+import { bookMediaTypeSchema } from './books';
 import { arrNamedItemSchema } from './movie-detail';
 
 const nullableString = z.string().nullable();
@@ -84,3 +86,65 @@ export const episodeManualImportRequestSchema = z.object({
     .max(1_000),
 });
 export type EpisodeManualImportRequest = z.infer<typeof episodeManualImportRequestSchema>;
+
+/**
+ * Fichier audio de l'aperçu de Lidarr (lot 35d) : Lidarr identifie lui-même
+ * l'artiste, l'album et les pistes ; Hubarr ne permet pas de corriger cette
+ * correspondance. `importable` : fichier entièrement identifié, sans refus.
+ */
+export const musicManualImportFileSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  size: z.number(),
+  quality: nullableString,
+  rejections: z.array(z.string()),
+  artist: z.object({ id: z.number(), name: z.string() }).nullable(),
+  album: z.object({ id: z.number(), title: z.string(), year: nullableNumber }).nullable(),
+  tracks: z.array(z.object({ id: z.number(), trackNumber: nullableString, title: nullableString })),
+  importable: z.boolean(),
+});
+export type MusicManualImportFile = z.infer<typeof musicManualImportFileSchema>;
+
+export const musicManualImportPreviewSchema = z.object({
+  files: z.array(musicManualImportFileSchema),
+});
+export type MusicManualImportPreview = z.infer<typeof musicManualImportPreviewSchema>;
+
+/** Fichiers choisis parmi ceux que Lidarr a identifiés (revalidés au moment de l'import). */
+export const musicManualImportRequestSchema = z.object({
+  paths: z.array(z.string().min(1).max(4_096)).min(1).max(500),
+});
+export type MusicManualImportRequest = z.infer<typeof musicManualImportRequestSchema>;
+
+/**
+ * Fichier de l'aperçu de Chaptarr (lot 36d) : Chaptarr identifie lui-même
+ * l'auteur, le livre et l'édition ; Hubarr ne permet pas de corriger cette
+ * correspondance. `importable` : fichier entièrement identifié, sans refus.
+ */
+export const bookManualImportFileSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  size: z.number(),
+  quality: nullableString,
+  rejections: z.array(z.string()),
+  author: z.object({ id: z.number(), name: z.string() }).nullable(),
+  book: z
+    .object({
+      id: z.number(),
+      title: z.string(),
+      year: nullableNumber,
+      mediaType: bookMediaTypeSchema.nullable(),
+    })
+    .nullable(),
+  importable: z.boolean(),
+});
+export type BookManualImportFile = z.infer<typeof bookManualImportFileSchema>;
+
+export const bookManualImportPreviewSchema = z.object({
+  files: z.array(bookManualImportFileSchema),
+});
+export type BookManualImportPreview = z.infer<typeof bookManualImportPreviewSchema>;
+
+/** Fichiers choisis parmi ceux que Chaptarr a identifiés (revalidés au moment de l'import). */
+export const bookManualImportRequestSchema = musicManualImportRequestSchema;
+export type BookManualImportRequest = z.infer<typeof bookManualImportRequestSchema>;

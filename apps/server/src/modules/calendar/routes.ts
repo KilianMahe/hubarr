@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Module Calendrier (P4.2, P4.3) : `CalendrierController`, ouvert à tout
-// utilisateur connecté (`ROLE_USER`), limité aux instances qu'il peut lire.
+// utilisateur connecté (`ROLE_USER`), limité aux instances qu'il peut lire
+// (Radarr, Sonarr et, depuis le lot 35c, Lidarr), plus Chaptarr (lot 36c,
+// instance unique) s'il est lisible.
 //
 //   GET /api/calendrier        données de la page `/calendrier` (n° 29) :
 //                              ±90 jours, toutes instances, dédoublonnés
@@ -15,15 +17,29 @@
 // bannière (l'utilisateur ne s'en sert pas). Le flux exige la session, comme
 // l'original.
 
-import { calendarResponseSchema, type CalendarEpisode, type Movie } from '@hubarr/shared';
+import {
+  CHAPTARR_CALENDAR_SLUG,
+  calendarResponseSchema,
+  type Book,
+  type CalendarEpisode,
+  type Movie,
+  type MusicAlbum,
+} from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { translator } from '../../i18n/translator';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { InstanceRow } from '../instances/instances';
-import { radarrClient, sonarrClient } from '../services/clients';
+import { chaptarrClient, lidarrClient, radarrClient, sonarrClient } from '../services/clients';
 import { readResolvedPreferences } from '../settings/preferences';
 import type { AccessScope } from '../users/access-scope';
-import { episodeEvents, movieEvents, sortEvents, type FromInstance } from './events';
+import {
+  albumEvents,
+  bookEvents,
+  episodeEvents,
+  movieEvents,
+  sortEvents,
+  type FromInstance,
+} from './events';
 import { ICAL_DAYS_AHEAD, ICAL_DAYS_BEFORE, buildIcal } from './ical';
 
 export interface CalendarRoutesOptions {
@@ -37,7 +53,7 @@ interface Fetched<T> {
 
 async function fanOut<T>(
   app: FastifyInstance,
-  type: 'radarr' | 'sonarr',
+  type: 'radarr' | 'sonarr' | 'lidarr' | 'chaptarr',
   rows: InstanceRow[],
   load: (row: InstanceRow) => Promise<T[]>,
   loadQueued?: (row: InstanceRow) => Promise<number[]>,
@@ -69,6 +85,9 @@ async function fanOut<T>(
   return { sources: lists.filter((l): l is FromInstance<T> => l !== null), failed };
 }
 
+/** Repère de Chaptarr dans les sorties (slug et nom affichés). */
+const CHAPTARR_ROW = { slug: CHAPTARR_CALENDAR_SLUG, name: 'Chaptarr' } as InstanceRow;
+
 export const calendarRoutes: FastifyPluginAsync<CalendarRoutesOptions> = async (
   instance,
   options,
@@ -98,6 +117,27 @@ export const calendarRoutes: FastifyPluginAsync<CalendarRoutesOptions> = async (
           ? async (row) => ids((await sonarrClient(instance, row).queue()).map((q) => q.episodeId))
           : undefined,
       ),
+      fanOut<MusicAlbum>(
+        instance,
+        'lidarr',
+        scope.instances('lidarr'),
+        // Albums non suivis compris, comme Radarr et Sonarr (filtre « Masquer les non suivis »).
+        (row) => lidarrClient(instance, row).calendar(ahead, before, at, true),
+        withQueue
+          ? async (row) =>
+              ids((await lidarrClient(instance, row).queue()).items.map((q) => q.albumId))
+          : undefined,
+      ),
+      // Chaptarr : instance unique, sans ligne d'instance (repère fixe).
+      fanOut<Book>(
+        instance,
+        'chaptarr',
+        scope.configured('chaptarr') ? [CHAPTARR_ROW] : [],
+        () => chaptarrClient(instance).calendar(ahead, before, at, true),
+        withQueue
+          ? async () => ids((await chaptarrClient(instance).queue()).items.map((q) => q.bookId))
+          : undefined,
+      ),
     ]);
   };
 
@@ -106,27 +146,41 @@ export const calendarRoutes: FastifyPluginAsync<CalendarRoutesOptions> = async (
     { config: { access: 'user' }, schema: { response: { 200: calendarResponseSchema } } },
     async (request) => {
       const scope = request.access;
-      const [radarr, sonarr] = await fetchAll(scope, 90, 90, true);
+      const [radarr, sonarr, lidarr, chaptarr] = await fetchAll(scope, 90, 90, true);
       const films = movieEvents(radarr.sources, now());
       const episodes = episodeEvents(sonarr.sources, now());
+      const albums = albumEvents(lidarr.sources, now());
+      const books = bookEvents(chaptarr.sources, now());
       const radarrConfigured = scope.instances('radarr').length > 0;
       const sonarrConfigured = scope.instances('sonarr').length > 0;
+      const lidarrConfigured = scope.instances('lidarr').length > 0;
+      const chaptarrConfigured = scope.configured('chaptarr');
       return {
-        events: sortEvents([...films, ...episodes]),
+        events: sortEvents([...films, ...episodes, ...albums, ...books]),
         totalFilms: films.length,
         totalEpisodes: episodes.length,
+        totalAlbums: albums.length,
+        totalBooks: books.length,
         radarrFailed: radarrConfigured && radarr.failed,
         sonarrFailed: sonarrConfigured && sonarr.failed,
+        lidarrFailed: lidarrConfigured && lidarr.failed,
+        chaptarrFailed: chaptarrConfigured && chaptarr.failed,
         radarrConfigured,
         sonarrConfigured,
+        lidarrConfigured,
+        chaptarrConfigured,
       };
     },
   );
 
   const ical = async (request: FastifyRequest, reply: FastifyReply) => {
-    const [radarr, sonarr] = await fetchAll(request.access, ICAL_DAYS_AHEAD, ICAL_DAYS_BEFORE);
+    const [radarr, sonarr, lidarr, chaptarr] = await fetchAll(
+      request.access,
+      ICAL_DAYS_AHEAD,
+      ICAL_DAYS_BEFORE,
+    );
     const prefs = readResolvedPreferences(instance.db);
-    const body = buildIcal(radarr.sources, sonarr.sources, {
+    const body = buildIcal(radarr.sources, sonarr.sources, lidarr.sources, chaptarr.sources, {
       now: now(),
       timezone: prefs.display_timezone,
       t: await translator(prefs.display_language),

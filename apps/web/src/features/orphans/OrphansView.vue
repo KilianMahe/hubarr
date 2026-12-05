@@ -9,7 +9,7 @@
 // chemin, importer, rafraîchir le serveur média, ignorer. Aucune suppression :
 // aucune API ne supprime un fichier quelconque.
 import type { MediaServer, OrphanEntry } from '@hubarr/shared';
-import { formatBytes, sizeParts } from '@hubarr/shared';
+import { MEDIA_SERVERS, formatBytes, sizeParts } from '@hubarr/shared';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -40,12 +40,14 @@ import { pageCount, pageOf } from '../cleanup/cleanup-api';
 import SectionTabs from '../activity/SectionTabs.vue';
 import { MAINTENANCE_ROUTES, MAINTENANCE_SECTIONS } from '../maintenance/maintenance-nav';
 import { settingsLocation } from '../settings/sections';
+import OrphanIdentifiedImportDialog from './OrphanIdentifiedImportDialog.vue';
 import OrphanImportDialog from './OrphanImportDialog.vue';
 import {
   ORPHANS_KEY,
   ORPHANS_PAGE_SIZE,
   entryActions,
   filterEntries,
+  identifiedService,
   isWithin,
   orphansApi,
   HIDEABLE_KINDS,
@@ -86,7 +88,7 @@ const items = computed(() => result.value?.items ?? []);
 const servers = computed(() =>
   result.value === null
     ? []
-    : (['plex', 'emby'] as const).map((server) => ({
+    : MEDIA_SERVERS.map((server) => ({
         server,
         state: result.value?.servers[server] ?? 'unconfigured',
       })),
@@ -94,12 +96,20 @@ const servers = computed(() =>
 
 const filter = ref<OrphanFilter>('all');
 const service = ref<OrphanServiceFilter>('all');
+// « Musique » (lot 35c) et « Livres » (lot 36c) seulement si le dernier calcul
+// a trouvé des entrées de Lidarr ou de Chaptarr.
 const serviceOptions = computed(() =>
-  (['all', 'radarr', 'sonarr'] as const).map((value) => ({
-    value,
-    label: t(`orphans.service.${value}`),
-    dataTest: `orphans-service-${value}`,
-  })),
+  (['all', 'radarr', 'sonarr', 'lidarr', 'chaptarr'] as const)
+    .filter(
+      (value) =>
+        (value !== 'lidarr' && value !== 'chaptarr') ||
+        items.value.some((item) => item.service === value),
+    )
+    .map((value) => ({
+      value,
+      label: t(`orphans.service.${value}`),
+      dataTest: `orphans-service-${value}`,
+    })),
 );
 // « Masquer les non suivis », « Masquer les dossiers vides » : natures écartées
 // de la liste et des totaux, mémorisées par navigateur. L'indicateur des non
@@ -486,8 +496,18 @@ async function recompute(): Promise<void> {
       </template>
     </template>
 
+    <!--
+      Lidarr (lot 35d), Chaptarr (lot 36d) : fichiers identifiés par
+      l'application, sans correspondance à corriger.
+    -->
+    <OrphanIdentifiedImportDialog
+      v-if="importing && identifiedService(importing)"
+      v-model="importOpen"
+      :item="importing"
+      @imported="(item: OrphanEntry) => forget((entry) => entry.key === item.key)"
+    />
     <OrphanImportDialog
-      v-if="importing"
+      v-else-if="importing"
       v-model="importOpen"
       :item="importing"
       @imported="(item: OrphanEntry) => forget((entry) => entry.key === item.key)"

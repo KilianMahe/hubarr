@@ -20,3 +20,6 @@ data-dev/
 # VitePress
 docs/.vitepress/cache/
 .trivy-image.tar
+# Vidages mémoire d'un processus Node qui plante (core.<pid>)
+core.[0-9]*
+

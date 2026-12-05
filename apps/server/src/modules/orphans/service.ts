@@ -2,10 +2,11 @@
 // Fichiers orphelins (lot 16) : calcul et actions.
 //
 // Le calcul est la tâche planifiée `orphan_files` (Paramètres › Tâches
-// planifiées), lancée aussi depuis la page. Pour chaque instance Radarr/Sonarr :
+// planifiées), lancée aussi depuis la page. Pour chaque instance Radarr/Sonarr
+// (et Lidarr, lot 35c : artistes et pistes suivies, fichiers audio) :
 // dossiers racines, titres et vidéos suivies, puis contenu de chaque dossier
 // par l'explorateur de l'instance (`/api/v3/filesystem`, un appel par dossier,
-// quelques appels en parallèle). Les fichiers des serveurs média (Plex, Emby)
+// quelques appels en parallèle). Les fichiers des serveurs média (Plex, Emby, Jellyfin)
 // sont ramenés côté Radarr/Sonarr par les correspondances réglées, sinon
 // détectées. Un serveur média injoignable ne bloque pas le calcul : la
 // présence sur ce serveur reste inconnue. Une instance injoignable est
@@ -14,13 +15,28 @@
 //
 // Actions (admin) : ignorer (liste d'exclusion), rafraîchir le serveur média
 // (dossier de l'entrée), importer (import manuel de Radarr/Sonarr limité aux
-// fichiers de l'entrée). Aucune API ne supprime un fichier quelconque : la
-// suppression se fait à la main, d'après le chemin affiché.
+// fichiers de l'entrée ; pour Lidarr, lot 35d, seulement les pistes que
+// Lidarr identifie lui-même, revalidées au moment de l'import). Aucune API ne
+// supprime un fichier quelconque : la suppression se fait à la main, d'après
+// le chemin affiché. Les pistes Lidarr ne sont pas comparées aux serveurs
+// média (leurs fichiers lus ne couvrent que les films et séries).
+//
+// Chaptarr (lot 36c, instance unique) : auteurs et fichiers de livres suivis,
+// livres numériques et audio ; ses bibliothèques Calibre ne sont pas
+// parcourues (Calibre y range ses propres fichiers). Pas de comparaison aux
+// serveurs média ; import (lot 36d) limité, comme Lidarr, aux fichiers que
+// Chaptarr identifie lui-même, revalidés au moment de l'import.
 
 import {
+  CHAPTARR_CALENDAR_SLUG,
+  MEDIA_SERVERS,
   orphanResultSchema,
   type MediaServer,
   type MovieManualImportFile,
+  type BookManualImportFile,
+  type MusicManualImportFile,
+  type OrphanBookImportRequest,
+  type OrphanMusicImportRequest,
   type EpisodeManualImportFile,
   type OrphanEntry,
   type OrphanEpisodeImportRequest,
@@ -28,13 +44,17 @@ import {
   type OrphanResponse,
   type OrphanResult,
   type OrphanServerState,
+  type OrphanService as OrphanServiceId,
 } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from '../../http/errors';
 import { EmbyClient } from '../../integrations/activity/emby';
+import { JellyfinClient } from '../../integrations/activity/jellyfin';
 import { PlexClient } from '../../integrations/activity/plex';
 import type { MediaServerFiles } from '../../integrations/activity/common';
 import type { ArrClient } from '../../integrations/arr/client';
+import { CHAPTARR_LIBRARY_TIMEOUT_MS } from '../../integrations/chaptarr/client';
+import { LIDARR_LIBRARY_TIMEOUT_MS } from '../../integrations/lidarr/client';
 import { LIBRARY_TIMEOUT_MS } from '../../integrations/radarr/client';
 import { LIBRARY_TIMEOUT_MS as SERIES_LIBRARY_TIMEOUT_MS } from '../../integrations/sonarr/client';
 import { httpFor } from '../activity/routes';
@@ -45,17 +65,19 @@ import {
   normalizeEpisodePreview,
   normalizeMoviePreview,
 } from '../media/manual-import';
-import { radarrClient, sonarrClient } from '../services/clients';
-import { hasRequiredFields, readServiceConfig } from '../services/config';
+import { chaptarrClient, lidarrClient, radarrClient, sonarrClient } from '../services/clients';
+import { hasRequiredFields, isServiceConfigured, readServiceConfig } from '../services/config';
 import { getSetting, setSetting } from '../settings/settings';
 import type { TaskOutcome } from '../tasks/scheduler';
 import { mapLimit } from '../watch-progress/progress';
+import { isIdentified, musicImportFile, normalizeMusicPreview } from '../music/manual-import';
+import { bookImportFile, isBookIdentified, normalizeBookPreview } from '../books/manual-import';
 import {
   classifyRootFile,
   classifyTitleFolder,
   classifyUnknownFolder,
   isExcluded,
-  isVideo,
+  isMediaFile,
   sortEntries,
   type ClassifyContext,
   type MediaCoverage,
@@ -67,9 +89,58 @@ import {
   isUnder,
   normalizePath,
   parentOf,
+  relativeTo,
   reverseMapping,
 } from './paths';
 import { readOrphanSettings, saveOrphanSettings } from './settings';
+
+/** Bibliothèque Calibre de Chaptarr (champ propre à Chaptarr, absent des autres). */
+function isCalibreLibrary(folder: object): boolean {
+  return 'isCalibreLibrary' in folder && folder.isCalibreLibrary === true;
+}
+
+/** Champs de dossier d'un auteur de Chaptarr. */
+interface ChaptarrAuthorFolders {
+  path?: string | null;
+  ebookFolder?: string | null;
+  audiobookFolder?: string | null;
+  ebookRootFolderPath?: string | null;
+  audiobookRootFolderPath?: string | null;
+}
+
+const isAbsolute = (path: string): boolean => path.startsWith('/') || /^[a-z]:/i.test(path);
+
+/**
+ * Dossiers d'un auteur de Chaptarr (normalisés) : son chemin, ceux de chaque
+ * format (absolus, ou relatifs à la racine du format), et le dossier de
+ * premier niveau, sous une racine, de chacun de ses fichiers suivis.
+ */
+export function authorFolders(
+  author: ChaptarrAuthorFolders,
+  roots: readonly string[],
+  tracked: readonly string[],
+): string[] {
+  const folders = new Set<string>();
+  const add = (path: string | null | undefined, root?: string | null): void => {
+    if (typeof path !== 'string' || path === '') return;
+    if (isAbsolute(path)) folders.add(normalizePath(path));
+    else if (typeof root === 'string' && root !== '') {
+      const base = normalizePath(root);
+      folders.add(normalizePath(base === '/' ? `/${path}` : `${base}/${path}`));
+    }
+  };
+  add(author.path);
+  add(author.ebookFolder, author.ebookRootFolderPath);
+  add(author.audiobookFolder, author.audiobookRootFolderPath);
+  for (const file of tracked) {
+    const root = roots.find((item) => isUnder(file, item) && file !== item);
+    const segment = root === undefined ? undefined : relativeTo(file, root).split('/')[0];
+    if (root !== undefined && segment !== undefined && segment !== '') {
+      folders.add(root === '/' ? `/${segment}` : `${root}/${segment}`);
+    }
+  }
+  return [...folders];
+}
 
 export const ORPHAN_TASK = 'orphan_files' as const;
 const RESULT_KEY = `task_${ORPHAN_TASK}_result` as const;
@@ -92,6 +163,13 @@ interface Title {
   files: string[] | null;
 }
 
+/** Chaptarr, instance unique : repère de ses entrées (slug et nom affichés). */
+const CHAPTARR_ROW = { slug: CHAPTARR_CALENDAR_SLUG, name: 'Chaptarr' } as InstanceRow;
+
+/** Services sans comparaison aux serveurs média (musique, livres). */
+const withoutMediaServer = (service: OrphanServiceId): boolean =>
+  service === 'lidarr' || service === 'chaptarr';
+
 function configured(app: FastifyInstance, service: MediaServer): boolean {
   const config = readServiceConfig(app.db, service);
   return config.enabled && hasRequiredFields(service, config);
@@ -100,14 +178,23 @@ function configured(app: FastifyInstance, service: MediaServer): boolean {
 /** Décompose une clé d'entrée (`<service>:<slug>:<chemin>`). */
 export function parseOrphanKey(
   key: string,
-): { service: 'radarr' | 'sonarr'; slug: string; path: string } | null {
+): { service: OrphanServiceId; slug: string; path: string } | null {
   const first = key.indexOf(':');
   const second = key.indexOf(':', first + 1);
   if (first < 0 || second < 0) return null;
   const service = key.slice(0, first);
   const slug = key.slice(first + 1, second);
   const path = key.slice(second + 1);
-  if ((service !== 'radarr' && service !== 'sonarr') || slug === '' || path === '') return null;
+  if (
+    (service !== 'radarr' &&
+      service !== 'sonarr' &&
+      service !== 'lidarr' &&
+      service !== 'chaptarr') ||
+    slug === '' ||
+    path === ''
+  ) {
+    return null;
+  }
   return { service, slug, path };
 }
 
@@ -160,7 +247,9 @@ export class OrphanService {
     const files =
       server === 'plex'
         ? await new PlexClient(http).mediaFiles()
-        : await new EmbyClient(http).mediaFiles();
+        : server === 'jellyfin'
+          ? await new JellyfinClient(http).mediaFiles()
+          : await new EmbyClient(http).mediaFiles();
     return files ?? 'error';
   }
 
@@ -176,6 +265,13 @@ export class OrphanService {
         row,
         service: 'sonarr' as const,
       })),
+      ...listEnabledInstances(this.app.db, 'lidarr').map((row) => ({
+        row,
+        service: 'lidarr' as const,
+      })),
+      ...(isServiceConfigured(this.app.db, 'chaptarr')
+        ? [{ row: CHAPTARR_ROW, service: 'chaptarr' as const }]
+        : []),
     ];
     if (rows.length === 0) {
       setSetting(this.app.db, ERROR_KEY, 'no_instance' satisfies OrphanError);
@@ -202,14 +298,17 @@ export class OrphanService {
     const servers: Record<MediaServer, OrphanServerState> = {
       plex: 'unconfigured',
       emby: 'unconfigured',
+      jellyfin: 'unconfigured',
     };
     const mappings: OrphanResult['mappings'] = [];
     const media: MediaCoverage[] = [];
-    const roots = instances.flatMap((instance) => instance.roots);
-    const tracked = instances.flatMap((instance) =>
+    // Films et séries seulement : les serveurs média ne livrent ni pistes audio, ni livres.
+    const video = instances.filter((instance) => !withoutMediaServer(instance.service));
+    const roots = video.flatMap((instance) => instance.roots);
+    const tracked = video.flatMap((instance) =>
       [...instance.titles.values()].flatMap((title) => title.files ?? []),
     );
-    for (const server of ['plex', 'emby'] as const) {
+    for (const server of MEDIA_SERVERS) {
       const files = await this.#mediaFiles(server);
       if (files === null) continue;
       if (files === 'error') {
@@ -245,7 +344,13 @@ export class OrphanService {
     const items: OrphanEntry[] = [];
     for (const instance of instances) {
       try {
-        items.push(...(await this.#scan(instance, media, counter)));
+        items.push(
+          ...(await this.#scan(
+            instance,
+            withoutMediaServer(instance.service) ? [] : media,
+            counter,
+          )),
+        );
       } catch (error) {
         this.app.log.warn(
           { err: error, instance: instance.row.slug },
@@ -270,12 +375,14 @@ export class OrphanService {
 
   /** Dossiers racines et titres d'une instance (lève si l'instance ne répond pas). */
   async #library(
-    service: 'radarr' | 'sonarr',
+    service: OrphanServiceId,
     row: InstanceRow,
   ): Promise<{ roots: string[]; titles: Map<string, Title> }> {
-    const client = service === 'radarr' ? radarrClient(this.app, row) : sonarrClient(this.app, row);
+    const client = this.#client(service, row);
     const roots = (await client.rootFolders()).flatMap((folder) =>
-      typeof folder.path === 'string' && folder.path !== '' ? [normalizePath(folder.path)] : [],
+      typeof folder.path === 'string' && folder.path !== '' && !isCalibreLibrary(folder)
+        ? [normalizePath(folder.path)]
+        : [],
     );
     const titles = new Map<string, Title>();
     if (service === 'radarr') {
@@ -290,6 +397,49 @@ export class OrphanService {
           files: typeof file === 'string' && file !== '' ? [normalizePath(file)] : [],
         });
       }
+    } else if (service === 'chaptarr') {
+      const chaptarr = chaptarrClient(this.app);
+      const list = (await chaptarr.rawAuthors(CHAPTARR_LIBRARY_TIMEOUT_MS)).flatMap((author) =>
+        typeof author.id !== 'number' ? [] : [{ ...author, id: author.id }],
+      );
+      // Fichiers de chaque auteur ; auteur illisible : `null`, ses dossiers seront sautés.
+      const files = await mapLimit(list, FOLDER_CONCURRENCY, async (author) => {
+        try {
+          return (await chaptarr.bookFilePaths(author.id)).map(normalizePath);
+        } catch {
+          return null;
+        }
+      });
+      list.forEach((author, index) => {
+        const tracked = files[index] ?? null;
+        // Un auteur suivi dans les deux formats a un dossier sous chaque racine.
+        for (const folder of authorFolders(author, roots, tracked ?? [])) {
+          if (titles.has(folder)) continue;
+          titles.set(folder, { id: author.id, title: author.authorName ?? '', files: tracked });
+        }
+      });
+    } else if (service === 'lidarr') {
+      const lidarr = lidarrClient(this.app, row);
+      const list = (await lidarr.rawArtists(LIDARR_LIBRARY_TIMEOUT_MS)).flatMap((artist) =>
+        typeof artist.path !== 'string' || artist.path === '' || typeof artist.id !== 'number'
+          ? []
+          : [{ id: artist.id, title: artist.artistName ?? '', path: artist.path }],
+      );
+      // Pistes de chaque artiste ; artiste illisible : `null`, son dossier sera sauté.
+      const files = await mapLimit(list, FOLDER_CONCURRENCY, async (artist) => {
+        try {
+          return (await lidarr.trackFilePaths(artist.id)).map(normalizePath);
+        } catch {
+          return null;
+        }
+      });
+      list.forEach((artist, index) => {
+        titles.set(normalizePath(artist.path), {
+          id: artist.id,
+          title: artist.title,
+          files: files[index] ?? null,
+        });
+      });
     } else {
       const sonarr = sonarrClient(this.app, row);
       const list = (await sonarr.seriesList(SERIES_LIBRARY_TIMEOUT_MS)).flatMap((series) =>
@@ -319,10 +469,20 @@ export class OrphanService {
     return { roots, titles };
   }
 
+  /** Client de l'instance (dossiers racines, explorateur de fichiers). */
+  #client(service: OrphanServiceId, row: InstanceRow): ArrClient<unknown> {
+    if (service === 'chaptarr') return chaptarrClient(this.app);
+    return service === 'radarr'
+      ? radarrClient(this.app, row)
+      : service === 'sonarr'
+        ? sonarrClient(this.app, row)
+        : lidarrClient(this.app, row);
+  }
+
   async #scan(
     instance: {
       row: InstanceRow;
-      service: 'radarr' | 'sonarr';
+      service: OrphanServiceId;
       roots: string[];
       titles: Map<string, Title>;
     },
@@ -330,7 +490,7 @@ export class OrphanService {
     counter: { folders: number },
   ): Promise<OrphanEntry[]> {
     const { row, service } = instance;
-    const client = service === 'radarr' ? radarrClient(this.app, row) : sonarrClient(this.app, row);
+    const client = this.#client(service, row);
     const out: OrphanEntry[] = [];
     for (const root of instance.roots) {
       // Dossier racine illisible : l'instance est signalée (lève).
@@ -363,6 +523,8 @@ export class OrphanService {
   }
 
   #row(item: OrphanEntry): InstanceRow {
+    // Chaptarr n'a pas de ligne d'instance : ses actions passent par `chaptarrClient`.
+    if (item.service === 'chaptarr') throw new ApiError(400, 'VALIDATION');
     const row = listEnabledInstances(this.app.db, item.service).find(
       (instance) => instance.slug === item.slug,
     );
@@ -387,20 +549,25 @@ export class OrphanService {
    */
   async refreshMedia(key: string): Promise<OrphanEntry> {
     const item = this.find(key);
-    if (!isVideo(item.name) && !item.folder) throw new ApiError(400, 'VALIDATION');
+    // Pistes Lidarr, livres Chaptarr : jamais comparés aux serveurs média.
+    if (withoutMediaServer(item.service)) throw new ApiError(400, 'VALIDATION');
+    if (!isMediaFile(item.name, item.service) && !item.folder) {
+      throw new ApiError(400, 'VALIDATION');
+    }
     const result = this.result();
     const folder = item.folder ? normalizePath(item.path) : parentOf(normalizePath(item.path));
     const targets: MediaServer[] =
       item.missingFrom.length > 0
         ? item.missingFrom
-        : (['plex', 'emby'] as const).filter((s) => result?.servers[s] === 'ok');
+        : MEDIA_SERVERS.filter((s) => result?.servers[s] === 'ok');
     if (targets.length === 0) throw new ApiError(400, 'SERVICE_NOT_CONFIGURED');
     for (const server of targets) {
       const mappings = (result?.mappings ?? []).filter((mapping) => mapping.server === server);
       const path = reverseMapping(folder, mappings);
       const http = httpFor(this.app, server);
-      if (server === 'emby') {
-        await new EmbyClient(http).refreshPath(path);
+      if (server === 'emby' || server === 'jellyfin') {
+        const client = server === 'jellyfin' ? new JellyfinClient(http) : new EmbyClient(http);
+        await client.refreshPath(path);
         continue;
       }
       const plex = new PlexClient(http);
@@ -424,6 +591,9 @@ export class OrphanService {
     | { service: 'sonarr'; files: EpisodeManualImportFile[] }
   > {
     const item = this.#importable(key);
+    if (item.service === 'lidarr' || item.service === 'chaptarr') {
+      throw new ApiError(400, 'VALIDATION');
+    }
     const row = this.#row(item);
     if (item.service === 'radarr') {
       const previews = await this.#moviePreviews(item, row);
@@ -464,10 +634,94 @@ export class OrphanService {
     return cmdId;
   }
 
+  /** Aperçu de l'import Lidarr : fichiers de l'entrée et ce que Lidarr en a identifié. */
+  async musicImportPreview(key: string): Promise<MusicManualImportFile[]> {
+    const item = this.#importable(key);
+    if (item.service !== 'lidarr') throw new ApiError(400, 'VALIDATION');
+    return (await this.#musicPreviews(item, this.#row(item))).map(normalizeMusicPreview);
+  }
+
+  /**
+   * Import Lidarr : aperçu relu (revalidation), puis seulement les fichiers
+   * demandés que Lidarr identifie entièrement, sans refus ; déplacés par Lidarr.
+   */
+  async importMusic(request: OrphanMusicImportRequest): Promise<number | null> {
+    const item = this.#importable(request.key);
+    if (item.service !== 'lidarr') throw new ApiError(400, 'VALIDATION');
+    const row = this.#row(item);
+    const wanted = new Set(request.paths);
+    const files = (await this.#musicPreviews(item, row)).filter(
+      (preview) => typeof preview.path === 'string' && wanted.has(preview.path),
+    );
+    // Un fichier demandé absent de l'aperçu, ou plus identifié : rien n'est importé.
+    if (files.length !== wanted.size || !files.every(isIdentified)) {
+      throw new ApiError(400, 'VALIDATION');
+    }
+    const cmdId = await lidarrClient(this.app, row).manualImport(
+      files.map((file) => musicImportFile(file, null)),
+      'move',
+    );
+    this.app.cache.library.invalidate('lidarr', row.slug);
+    this.#forget((entry) => entry.key === item.key);
+    return cmdId;
+  }
+
+  /** Aperçu de l'import Chaptarr (lot 36d) : fichiers de l'entrée et ce que Chaptarr en a identifié. */
+  async bookImportPreview(key: string): Promise<BookManualImportFile[]> {
+    const item = this.#importable(key);
+    if (item.service !== 'chaptarr') throw new ApiError(400, 'VALIDATION');
+    return (await this.#bookPreviews(item)).map(normalizeBookPreview);
+  }
+
+  /**
+   * Import Chaptarr : aperçu relu (revalidation), puis seulement les fichiers
+   * demandés que Chaptarr identifie entièrement, sans refus ; déplacés par Chaptarr.
+   */
+  async importBooks(request: OrphanBookImportRequest): Promise<number | null> {
+    const item = this.#importable(request.key);
+    if (item.service !== 'chaptarr') throw new ApiError(400, 'VALIDATION');
+    const wanted = new Set(request.paths);
+    const files = (await this.#bookPreviews(item)).filter(
+      (preview) => typeof preview.path === 'string' && wanted.has(preview.path),
+    );
+    // Un fichier demandé absent de l'aperçu, ou plus identifié : rien n'est importé.
+    if (files.length !== wanted.size || !files.every(isBookIdentified)) {
+      throw new ApiError(400, 'VALIDATION');
+    }
+    const cmdId = await chaptarrClient(this.app).manualImport(
+      files.map((file) => bookImportFile(file, null)),
+      'move',
+    );
+    this.#forget((entry) => entry.key === item.key);
+    return cmdId;
+  }
+
   #importable(key: string): OrphanEntry {
     const item = this.find(key);
     if (item.kind !== 'untracked') throw new ApiError(400, 'VALIDATION');
     return item;
+  }
+
+  async #bookPreviews(item: OrphanEntry) {
+    const scope = this.#scope(item);
+    const previews = await chaptarrClient(this.app).manualImportPreview(
+      { folder: scope.folder },
+      true,
+    );
+    return previews.filter(
+      (preview) => typeof preview.path === 'string' && scope.keep(preview.path),
+    );
+  }
+
+  async #musicPreviews(item: OrphanEntry, row: InstanceRow) {
+    const scope = this.#scope(item);
+    const previews = await lidarrClient(this.app, row).manualImportPreview(
+      { folder: scope.folder },
+      true,
+    );
+    return previews.filter(
+      (preview) => typeof preview.path === 'string' && scope.keep(preview.path),
+    );
   }
 
   /** Dossier lu par l'import manuel, et filtre des fichiers de l'entrée. */

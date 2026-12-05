@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Réglages communs des notifications, dans la table `setting` (`notifications`) :
-// l'adresse publique de Hubarr, base du lien de chaque notification. Les canaux
-// ont leur table (`channels.ts`).
+// l'adresse publique de Hubarr, base du lien de chaque notification, et le jour
+// et l'heure du résumé de la semaine (lot 39). Les canaux ont leur table
+// (`channels.ts`).
 //
 // Migration du lot 14 : jusque-là, cette clé gardait la configuration ntfy
 // entière (serveur, topic, secrets, événements). Au démarrage, une configuration
@@ -9,6 +10,11 @@
 // compris), l'historique existant lui est rattaché (l'anti-répétition continue),
 // et la clé ne garde que l'adresse publique (`version: 2`).
 
+import {
+  DEFAULT_WEEKLY_DIGEST_SCHEDULE,
+  weeklyDigestScheduleSchema,
+  type WeeklyDigestSchedule,
+} from '@hubarr/shared';
 import { isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { DbExecutor } from '../../db/client';
@@ -22,21 +28,29 @@ const SETTINGS_VERSION = 2;
 const generalSchema = z.object({
   version: z.literal(SETTINGS_VERSION),
   publicUrl: z.string().catch(''),
+  // Absent avant le lot 39 : lundi, 9 h.
+  digest: weeklyDigestScheduleSchema.catch(DEFAULT_WEEKLY_DIGEST_SCHEDULE),
 });
 
 export interface NotificationGeneral {
   publicUrl: string;
+  digest: WeeklyDigestSchedule;
 }
 
 export function readGeneral(db: DbExecutor): NotificationGeneral {
   const parsed = generalSchema.safeParse(getSetting(db, SETTING_KEYS.notifications));
-  return { publicUrl: parsed.success ? parsed.data.publicUrl : '' };
+  return parsed.success
+    ? { publicUrl: parsed.data.publicUrl, digest: parsed.data.digest }
+    : { publicUrl: '', digest: DEFAULT_WEEKLY_DIGEST_SCHEDULE };
 }
 
-export function saveGeneral(db: DbExecutor, general: NotificationGeneral): void {
+/** Enregistre les réglages communs ; un champ absent garde sa valeur. */
+export function saveGeneral(db: DbExecutor, general: Partial<NotificationGeneral>): void {
+  const current = readGeneral(db);
   setSetting(db, SETTING_KEYS.notifications, {
     version: SETTINGS_VERSION,
-    publicUrl: general.publicUrl.replace(/\/+$/, ''),
+    publicUrl: (general.publicUrl ?? current.publicUrl).replace(/\/+$/, ''),
+    digest: general.digest ?? current.digest,
   });
 }
 

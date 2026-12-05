@@ -37,7 +37,8 @@ import {
   type ArrRecord,
   type ProviderResource,
 } from '../../integrations/arr/admin';
-import { maskProviderSecrets, restoreProviderSecrets } from '../../integrations/arr/secrets';
+import { maskProviderSecrets } from '../../integrations/arr/secrets';
+import { restoreSecretsOrReject } from './restore-secrets';
 import {
   configNotFound,
   itemParams,
@@ -133,7 +134,7 @@ function providerRoutes(
       const client = ctx.clientOf(request);
       const { id } = request.params;
       const current = await currentOf(client, path, id);
-      const body = restoreProviderSecrets({ ...(request.body as ArrRecord), id }, current);
+      const body = restoreSecretsOrReject({ ...(request.body as ArrRecord), id }, current);
       return maskProviderSecrets(savedOr(await client.update(path, id, body), body), current);
     },
   );
@@ -162,7 +163,7 @@ function providerRoutes(
         const client = ctx.clientOf(request);
         const body = request.body as ArrRecord;
         const current = await currentOf(client, path, body.id);
-        return client.test(path, restoreProviderSecrets(body, current));
+        return client.test(path, restoreSecretsOrReject(body, current));
       },
     );
   }

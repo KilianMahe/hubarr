@@ -87,13 +87,22 @@ export function servicesFromSettings(settings: SettingsResponse): BootstrapServi
       color: color ?? null,
       inMenu: inMenu !== false,
     }));
-  // Radarr/Sonarr : dans le menu dès qu'une instance y est (réglage par instance).
+  // Services à instances : dans le menu dès qu'une instance y est (réglage par instance).
   const inMenu = (type: InstanceType) =>
     settings.instances[type].length === 0 ||
     settings.instances[type].some((row) => row.inMenu !== false);
   return {
     states,
-    instances: { radarr: instances('radarr'), sonarr: instances('sonarr') },
-    sidebar: { ...settings.sidebar, radarr: inMenu('radarr'), sonarr: inMenu('sonarr') },
+    instances: {
+      radarr: instances('radarr'),
+      sonarr: instances('sonarr'),
+      lidarr: instances('lidarr'),
+    },
+    sidebar: {
+      ...settings.sidebar,
+      radarr: inMenu('radarr'),
+      sonarr: inMenu('sonarr'),
+      lidarr: inMenu('lidarr'),
+    },
   };
 }

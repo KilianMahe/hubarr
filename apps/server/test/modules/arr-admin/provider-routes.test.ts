@@ -3,7 +3,12 @@
 // d'import, notifications, métadonnées, exclusions — pour Radarr et Sonarr ;
 // secrets masqués et restitués.
 
-import { ARR_KINDS, ARR_SECRET_MASK, type ExclusionPage, type Provider } from '@hubarr/shared';
+import {
+  FULL_ADMIN_KINDS,
+  ARR_SECRET_MASK,
+  type ExclusionPage,
+  type Provider,
+} from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { adminEnv, type AdminEnv } from './admin-env';
 
@@ -21,7 +26,7 @@ const indexer = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-describe.each(ARR_KINDS)('intégrations (%s)', (kind) => {
+describe.each(FULL_ADMIN_KINDS)('intégrations (%s)', (kind) => {
   let env: AdminEnv;
   beforeEach(async () => {
     env = await adminEnv(kind);
@@ -50,7 +55,7 @@ describe.each(ARR_KINDS)('intégrations (%s)', (kind) => {
       id: 99,
       name: 'Geek',
       fields: [
-        { name: 'baseUrl', value: 'https://new' },
+        { name: 'baseUrl', value: 'https://api.nzbgeek.info' },
         { name: 'apiKey', value: ARR_SECRET_MASK },
       ],
     });
@@ -59,10 +64,53 @@ describe.each(ARR_KINDS)('intégrations (%s)', (kind) => {
     const sent = env.upstream.callsTo('PUT', '/api/v3/indexer/4')[0]?.body as Provider;
     expect(sent.id).toBe(4);
     expect(sent.fields).toEqual([
-      { name: 'baseUrl', value: 'https://new' },
+      { name: 'baseUrl', value: 'https://api.nzbgeek.info' },
       { name: 'apiKey', value: 'secret-key' },
     ]);
     expect(JSON.stringify(response.json())).not.toContain('secret-key');
+  });
+
+  it('secret masqué et destination modifiée : refusé, rien n’est envoyé (PT-BLANC-02)', async () => {
+    env.upstream.on('GET', '/api/v3/indexer/4', indexer());
+    env.upstream.onCall('PUT', '/api/v3/indexer/4', (call) => ({ status: 202, body: call.body }));
+    env.upstream.on('POST', '/api/v3/indexer/test');
+    const moved = indexer({
+      fields: [
+        { name: 'baseUrl', value: 'https://attacker.example' },
+        { name: 'apiKey', value: ARR_SECRET_MASK },
+      ],
+    });
+    const otherKind = indexer({
+      implementation: 'Torznab',
+      fields: [
+        { name: 'baseUrl', value: 'https://api.nzbgeek.info' },
+        { name: 'apiKey', value: ARR_SECRET_MASK },
+      ],
+    });
+    for (const [path, body] of [
+      ['/indexeurs/4/modifier', moved],
+      ['/indexeurs/4/modifier', otherKind],
+      ['/indexeurs/tester', moved],
+    ] as const) {
+      const response = await env.browser.post(env.url(path), body);
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({
+        code: 'VALIDATION',
+        message: 'media.api.secret_reentry',
+      });
+    }
+    expect(env.upstream.callsTo('PUT', '/api/v3/indexer/4')).toHaveLength(0);
+    expect(env.upstream.callsTo('POST', '/api/v3/indexer/test')).toHaveLength(0);
+    // Secret ressaisi : la nouvelle adresse est acceptée telle quelle.
+    const retyped = indexer({
+      fields: [
+        { name: 'baseUrl', value: 'https://attacker.example' },
+        { name: 'apiKey', value: 'typed-key' },
+      ],
+    });
+    expect((await env.browser.post(env.url('/indexeurs/4/modifier'), retyped)).statusCode).toBe(
+      200,
+    );
   });
 
   it('ajout : corps transmis ; nom obligatoire', async () => {

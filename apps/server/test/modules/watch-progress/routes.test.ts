@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Suivi de lecture de Plex et d'Emby (lot 8.2) : gardes, vue personnelle
-// (jeton du propriétaire ou d'un partage), vue globale (historique de Plex),
-// lien Emby choisi par l'admin, jetons jamais renvoyés.
+// Suivi de lecture de Plex, d'Emby (lot 8.2) et de Jellyfin (lot 28) : gardes, vue personnelle
+// (jeton du propriétaire ou d'un partage), liste légère des utilisateurs
+// (historique de Plex, lot 26.1), lien Emby choisi par l'admin, jetons jamais
+// renvoyés.
 
 import type {
-  EmbyUsersResponse,
+  MediaServerUsersResponse,
   ManagedUser,
   MyWatchProgress,
-  WatchProgressOverview,
   WatchProgressUserDetail,
+  WatchProgressUsers,
 } from '@hubarr/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -31,6 +32,8 @@ import { fakeUpstream, type FakeUpstream } from '../torrents/torrent-env';
 const PLEX = 'http://plex.test:32400';
 const PLEX_TV = 'https://plex.tv';
 const EMBY = 'http://emby.test:8096';
+const JELLYFIN = 'http://jellyfin.test:8096';
+const JELLYFIN_AUTH = 'MediaBrowser Token="j-key"';
 const MACHINE = 'machine-hubarr';
 const SERVER_TOKEN = 'server-token';
 const CAROL_TOKEN = 'carol-secret-token';
@@ -49,6 +52,7 @@ let agent: MockAgent;
 let plex: FakeUpstream;
 let plexTv: FakeUpstream;
 let emby: FakeUpstream;
+let jellyfin: FakeUpstream;
 let app: FastifyInstance;
 let admin: TestBrowser;
 let adminId: number;
@@ -71,6 +75,7 @@ beforeEach(async () => {
   plex = fakeUpstream(agent, PLEX);
   plexTv = fakeUpstream(agent, PLEX_TV);
   emby = fakeUpstream(agent, EMBY);
+  jellyfin = fakeUpstream(agent, JELLYFIN);
 
   plex.on('GET /', { body: { MediaContainer: { machineIdentifier: MACHINE } } });
   plexTv.on('GET /api/v2/user', (call) =>
@@ -181,7 +186,7 @@ beforeEach(async () => {
 
   emby.on('GET /emby/Users', {
     body: [
-      { Id: ALICE, Name: 'alice' },
+      { Id: ALICE, Name: 'alice', LastActivityDate: '2026-12-01T20:00:00.0000000Z' },
       { Id: BOB, Name: 'bob' },
     ],
   });
@@ -225,6 +230,55 @@ beforeEach(async () => {
   });
   emby.on(`GET /emby/Users/${BOB}/Items`, { body: { Items: [] } });
 
+  // Jellyfin : mêmes réponses qu'Emby, chemins de Jellyfin 10.9+ et jeton
+  // `MediaBrowser` ; un autre en-tête est refusé.
+  const jellyfinAuth =
+    (respond: (call: { query: URLSearchParams }) => unknown) =>
+    (call: { query: URLSearchParams; headers: Record<string, string> }) =>
+      call.headers.authorization === JELLYFIN_AUTH
+        ? { body: respond(call) }
+        : { status: 401, text: 'Unauthorized' };
+  jellyfin.on(
+    'GET /Users',
+    jellyfinAuth(() => [{ Id: ALICE, Name: 'alice' }]),
+  );
+  jellyfin.on(
+    'GET /UserItems/Resume',
+    jellyfinAuth((call) => ({
+      Items:
+        call.query.get('userId') === ALICE
+          ? [
+              {
+                Id: 'f'.repeat(32),
+                Type: 'Movie',
+                Name: 'Film',
+                UserData: { PlayedPercentage: 30, PlaybackPositionTicks: 5 },
+              },
+            ]
+          : [],
+    })),
+  );
+  jellyfin.on(
+    'GET /Shows/NextUp',
+    jellyfinAuth(() => ({ Items: [] })),
+  );
+  jellyfin.on(
+    'GET /Items',
+    jellyfinAuth((call) => ({
+      Items:
+        call.query.get('userId') === ALICE
+          ? [
+              {
+                Id: 'e'.repeat(32),
+                Type: 'Series',
+                Name: 'Série',
+                UserData: { PlayedPercentage: 50, UnplayedItemCount: 2 },
+              },
+            ]
+          : [],
+    })),
+  );
+
   app = buildApp({ database, dataDir: temp.path, dispatcher: agent, ...noDns });
   adminId = await createUser(database, { email: 'admin@example.com', password: PASSWORD });
   carolId = await createUser(database, {
@@ -237,6 +291,7 @@ beforeEach(async () => {
   database.db.update(users).set({ plexId: '101' }).where(eq(users.id, carolId)).run();
   applyServicePatch(database.db, 'plex', { url: PLEX, apiKey: SERVER_TOKEN });
   applyServicePatch(database.db, 'emby', { url: EMBY, apiKey: 'e-key' });
+  applyServicePatch(database.db, 'jellyfin', { url: JELLYFIN, apiKey: 'j-key' });
   admin = await browserFor('admin@example.com');
 });
 
@@ -247,14 +302,30 @@ afterEach(async () => {
 });
 
 describe('gardes', () => {
-  it('vue personnelle : droit de lecture ; vue globale : admin seulement', async () => {
+  it('vue personnelle : droit de lecture (ou personnel) ; vue globale : admin seulement', async () => {
     const carol = await browserFor('carol@example.com');
     expect((await carol.get('/api/plex/progress/me')).statusCode).toBe(200);
-    expect((await carol.get('/api/plex/progress')).statusCode).toBe(403);
-    expect((await carol.get('/api/emby/progress')).statusCode).toBe(403);
+    expect((await carol.get('/api/plex/progress/users')).statusCode).toBe(403);
+    expect((await carol.get('/api/emby/progress/users')).statusCode).toBe(403);
     expect((await carol.get('/api/admin/users/emby')).statusCode).toBe(403);
     grantPermissions(database, carolId, {});
     expect((await carol.get('/api/plex/progress/me')).statusCode).toBe(403);
+  });
+
+  it('niveau personnel : son suivi, ses affiches et l’aperçu rapide, rien du serveur', async () => {
+    grantPermissions(database, carolId, { plex: 'personal', emby: 'personal' });
+    const carol = await browserFor('carol@example.com');
+    for (const service of ['plex', 'emby']) {
+      expect((await carol.get(`/api/${service}/progress/me`)).statusCode).toBe(200);
+      expect((await carol.get(`/api/${service}/image?item=1`)).statusCode).not.toBe(403);
+      expect((await carol.get(`/api/${service}/quicklook/1`)).statusCode).not.toBe(403);
+      for (const path of ['activity', 'latest', 'progress/users']) {
+        expect((await carol.get(`/api/${service}/${path}`)).statusCode).toBe(403);
+      }
+    }
+    for (const path of ['libraries', 'summary', 'stats', 'history', 'locate?title=x']) {
+      expect((await carol.get(`/api/plex/${path}`)).statusCode).toBe(403);
+    }
   });
 });
 
@@ -298,40 +369,40 @@ describe('Plex', () => {
     expect((await admin.get('/api/plex/progress/me')).json<MyWatchProgress>().linked).toBe(false);
   });
 
-  it('vue globale : progression par utilisateur et historique sur 30 jours', async () => {
-    const response = await admin.get('/api/plex/progress');
+  it('liste légère : utilisateurs et historique sur 30 jours, sans lire leur suivi', async () => {
+    const response = await admin.get('/api/plex/progress/users');
     expect(response.body).not.toContain(CAROL_TOKEN);
     expect(response.body).not.toContain(SERVER_TOKEN);
-    const overview = response.json<WatchProgressOverview>();
-    expect(overview.history).toEqual({
+    const list = response.json<WatchProgressUsers>();
+    expect(list.history).toEqual({
       days: 30,
       plays: 4,
       watchTimeMs: 6_000_000 + 2 * 1_800_000,
       viewers: 2,
       truncated: false,
     });
-    expect(overview.users.map((user) => user.name)).toEqual(['carol', 'Owner']);
-    const [carol, owner] = overview.users;
-    expect(carol).toMatchObject({
+    expect(list.users.map((user) => user.name)).toEqual(['carol', 'Owner']);
+    const [carol, owner] = list.users;
+    expect(carol).toEqual({
       id: '101',
+      name: 'carol',
       account: { id: carolId, displayName: 'carol@example.com' },
-      available: true,
+      lastActivityAt: expect.any(String) as unknown,
       plays: 3,
       watchTimeMs: 3_600_000,
-      resumeCount: 0,
-      nextUpCount: 1,
-      pausedCount: 1,
     });
-    expect(owner).toMatchObject({
-      id: '1',
-      plays: 1,
-      watchTimeMs: 6_000_000,
-      resumeCount: 1,
-      nextUpCount: 0,
-      pausedCount: 0,
-    });
+    // Dernière activité : la lecture la plus récente de l'historique (il y a 2 h).
+    const age = Date.now() - Date.parse(carol?.lastActivityAt ?? '');
+    expect(age).toBeGreaterThanOrEqual(7_200_000 - 5_000);
+    expect(age).toBeLessThan(7_200_000 + 5_000);
+    expect(owner).toMatchObject({ id: '1', plays: 1, watchTimeMs: 6_000_000 });
+    // Mesure : aucun appel de suivi par utilisateur (auparavant, pour ces deux
+    // utilisateurs, 2 « onDeck », 2 lectures des bibliothèques et 2 de leurs séries).
+    expect(plex.callsTo('GET /library/onDeck')).toHaveLength(0);
+    expect(plex.callsTo('GET /library/sections')).toHaveLength(0);
+    expect(plex.callsTo('GET /library/sections/2/all')).toHaveLength(0);
     // Gardée quelques minutes : l'historique n'est relu qu'une fois.
-    await admin.get('/api/plex/progress');
+    await admin.get('/api/plex/progress/users');
     expect(plex.callsTo('GET /status/sessions/history/all')).toHaveLength(1);
   });
 
@@ -340,7 +411,7 @@ describe('Plex', () => {
     expect(response.body).not.toContain(CAROL_TOKEN);
     const detail = response.json<WatchProgressUserDetail>();
     expect(detail.days).toBe(30);
-    expect(detail.user).toMatchObject({ id: '101', name: 'carol', plays: 3, pausedCount: 1 });
+    expect(detail.user).toMatchObject({ id: '101', name: 'carol', plays: 3 });
     expect(detail.progress.nextUp).toEqual([expect.objectContaining({ id: '21' })]);
     expect(detail.progress.paused).toEqual([expect.objectContaining({ id: '25' })]);
     expect((await admin.get('/api/plex/progress/users/999')).statusCode).toBe(404);
@@ -349,15 +420,24 @@ describe('Plex', () => {
     expect((await carol.get('/api/plex/progress/users/101')).statusCode).toBe(403);
   });
 
+  it('page d’un utilisateur : seul son suivi est lu, gardé une minute', async () => {
+    await admin.get('/api/plex/progress/users/101');
+    await admin.get('/api/plex/progress/users/101');
+    // Celui de Carol seulement, une fois : pas celui du propriétaire.
+    const deck = plex.callsTo('GET /library/onDeck');
+    expect(deck).toHaveLength(1);
+    expect(deck[0]?.headers['x-plex-token']).toBe(CAROL_TOKEN);
+  });
+
   it('partages illisibles : le propriétaire seul', async () => {
     plexTv.on(`GET /api/servers/${MACHINE}/shared_servers`, { status: 500, text: 'oops' });
-    const overview = (await admin.get('/api/plex/progress')).json<WatchProgressOverview>();
-    expect(overview.users.map((user) => user.id)).toEqual(['1']);
+    const list = (await admin.get('/api/plex/progress/users')).json<WatchProgressUsers>();
+    expect(list.users.map((user) => user.id)).toEqual(['1']);
   });
 
   it('Plex injoignable : indisponible, sans garder l’échec', async () => {
     plex.on('GET /', { status: 500, text: 'oops' });
-    expect((await admin.get('/api/plex/progress')).json<WatchProgressOverview>()).toEqual({
+    expect((await admin.get('/api/plex/progress/users')).json<WatchProgressUsers>()).toEqual({
       available: false,
       users: [],
       history: null,
@@ -367,7 +447,7 @@ describe('Plex', () => {
       available: false,
     });
     plex.on('GET /', { body: { MediaContainer: { machineIdentifier: MACHINE } } });
-    expect((await admin.get('/api/plex/progress')).json<WatchProgressOverview>().available).toBe(
+    expect((await admin.get('/api/plex/progress/users')).json<WatchProgressUsers>().available).toBe(
       true,
     );
   });
@@ -376,7 +456,7 @@ describe('Plex', () => {
 describe('Emby', () => {
   it('lien choisi par l’admin, puis « Reprendre » et « À suivre »', async () => {
     const list = await admin.get('/api/admin/users/emby');
-    expect(list.json<EmbyUsersResponse>().users).toEqual([
+    expect(list.json<MediaServerUsersResponse>().users).toEqual([
       { id: ALICE, name: 'alice' },
       { id: BOB, name: 'bob' },
     ]);
@@ -399,29 +479,66 @@ describe('Emby', () => {
     expect(mine.paused).toEqual([expect.objectContaining({ id: '3200', remaining: 7 })]);
   });
 
-  it('vue globale : sans historique, compte relié (lien relu malgré le cache)', async () => {
-    await admin.get('/api/emby/progress');
+  it('liste légère : sans historique, dernière activité du compte, lien relu malgré le cache', async () => {
+    await admin.get('/api/emby/progress/users');
     database.db.update(users).set({ embyUserId: ALICE }).where(eq(users.id, carolId)).run();
-    const overview = (await admin.get('/api/emby/progress')).json<WatchProgressOverview>();
-    expect(overview.history).toBeNull();
-    expect(overview.users).toEqual([
-      expect.objectContaining({
+    const list = (await admin.get('/api/emby/progress/users')).json<WatchProgressUsers>();
+    expect(list.history).toBeNull();
+    expect(list.users).toEqual([
+      {
         id: ALICE,
+        name: 'alice',
         account: { id: carolId, displayName: 'carol@example.com' },
+        lastActivityAt: '2026-12-01T20:00:00.0000000Z',
         plays: null,
-        resumeCount: 1,
-        nextUpCount: 1,
-        pausedCount: 1,
-      }),
-      expect.objectContaining({ id: BOB, account: null, resumeCount: 0, pausedCount: 0 }),
+        watchTimeMs: null,
+      },
+      expect.objectContaining({ id: BOB, account: null, lastActivityAt: null }),
     ]);
+    // Aucun suivi lu pour la liste.
+    expect(emby.callsTo(`GET /emby/Users/${ALICE}/Items/Resume`)).toHaveLength(0);
+    expect(emby.callsTo('GET /emby/Shows/NextUp')).toHaveLength(0);
   });
 
   it('Emby injoignable : liste des utilisateurs en erreur, progression indisponible', async () => {
     emby.on('GET /emby/Users', { status: 500, text: 'oops' });
     expect((await admin.get('/api/admin/users/emby')).statusCode).toBe(502);
-    expect((await admin.get('/api/emby/progress')).json<WatchProgressOverview>().available).toBe(
+    expect((await admin.get('/api/emby/progress/users')).json<WatchProgressUsers>().available).toBe(
       false,
     );
+  });
+});
+
+describe('Jellyfin', () => {
+  it('lien choisi par l’admin, distinct de celui d’Emby, puis le suivi par les chemins de Jellyfin', async () => {
+    const list = await admin.get('/api/admin/users/jellyfin');
+    expect(list.json<MediaServerUsersResponse>().users).toEqual([{ id: ALICE, name: 'alice' }]);
+
+    const saved = await admin.post(`/api/admin/users/${String(adminId)}/save`, {
+      jellyfinUserId: ALICE.toUpperCase(),
+    });
+    expect(saved.json<ManagedUser>()).toMatchObject({ jellyfinUserId: ALICE, embyUserId: null });
+    // Le lien Jellyfin ne relie pas le compte à Emby.
+    expect((await admin.get('/api/emby/progress/me')).json<MyWatchProgress>().linked).toBe(false);
+
+    const mine = (await admin.get('/api/jellyfin/progress/me')).json<MyWatchProgress>();
+    expect(mine).toMatchObject({ linked: true, available: true, nextUp: [] });
+    expect(mine.resume).toEqual([
+      expect.objectContaining({
+        id: 'f'.repeat(32),
+        progressPercent: 30,
+        poster: `api/jellyfin/image?item=${'f'.repeat(32)}`,
+      }),
+    ]);
+    expect(mine.paused).toEqual([expect.objectContaining({ id: 'e'.repeat(32), remaining: 2 })]);
+    // Aucune route `/Users/<id>/…` d'Emby.
+    expect(jellyfin.callsTo(`GET /Users/${ALICE}/Items/Resume`)).toHaveLength(0);
+  });
+
+  it('droit propre à Jellyfin ; injoignable → 502 pour la liste des utilisateurs', async () => {
+    const carol = await browserFor('carol@example.com');
+    expect((await carol.get('/api/jellyfin/progress/me')).statusCode).toBe(403);
+    jellyfin.on('GET /Users', { status: 500, text: 'oops' });
+    expect((await admin.get('/api/admin/users/jellyfin')).statusCode).toBe(502);
   });
 });

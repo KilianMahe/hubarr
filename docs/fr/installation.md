@@ -5,7 +5,7 @@ Hubarr est distribué sous forme d'image Docker, publiée sur Docker Hub : [`nar
 ## Prérequis
 
 - Docker Engine et Docker Compose v2 ;
-- une machine **amd64** (x86-64) ; sur une autre architecture, [construisez l'image](#construire-l-image-depuis-les-sources).
+- une machine **amd64** (x86-64) ou **arm64** (AArch64) : PC ou serveur, Raspberry Pi 4 ou 5 avec un système 64 bits, Mac Apple Silicon (Docker Desktop), NAS arm64. Docker télécharge de lui-même la bonne image.
 
 ## Lancer le conteneur
 
@@ -47,7 +47,7 @@ docker run -d --name hubarr --restart unless-stopped \
   -e PUID=$(id -u) -e PGID=$(id -g) naroner/hubarr:latest
 ```
 
-Hubarr répond sur `http://<votre-serveur>:7070`. Pour un accès depuis l'extérieur en HTTPS, voir [Reverse proxy et accès distant](./reverse-proxy.md). Le volume `hubarr_data` contient la base, sa sauvegarde et les avatars. Pour garder ces fichiers dans un dossier de l'hôte, remplacez-le par `./data:/data` : au démarrage, Hubarr attribue `/data` à l'utilisateur `PUID` et au groupe `PGID` (1000 par défaut) puis tourne sous cette identité ; indiquez les vôtres (`id -u`, `id -g`) pour que les fichiers vous appartiennent. Avec `user:` dans Compose, Hubarr démarre directement sous cet utilisateur, sans rien modifier.
+Hubarr répond sur `http://<votre-serveur>:7070`. Pour un accès depuis l'extérieur en HTTPS, voir [Reverse proxy et accès distant](./reverse-proxy.md). Le volume `hubarr_data` contient la base, sa sauvegarde et les avatars. Pour garder ces fichiers dans un dossier de l'hôte, remplacez-le par `./data:/data` : au démarrage, Hubarr attribue `/data` à l'utilisateur `PUID` et au groupe `PGID` (1000 par défaut) puis tourne sous cette identité ; indiquez les vôtres (`id -u`, `id -g`) pour que les fichiers vous appartiennent. Avec `user:` dans Compose, Hubarr démarre directement sous cet utilisateur, sans rien modifier. La base contient les clés d'API des services : Hubarr la garde lisible par son seul propriétaire, et crée ses autres fichiers sans accès pour les autres utilisateurs de l'hôte. Évitez `PUID=0` ou `PGID=0`, qui font tourner le serveur en root (Hubarr le signale au démarrage).
 
 Pour figer une version, remplacez `latest` par son numéro (`naroner/hubarr:1.0.0`) ; les versions sont listées dans le [CHANGELOG](https://github.com/KilianMahe/hubarr/blob/main/CHANGELOG.md).
 
@@ -82,7 +82,7 @@ Avant une mise à jour, une copie du dossier de données est une bonne précauti
 
 ## Construire l'image depuis les sources
 
-Pour une autre architecture ou une version modifiée, il faut en plus `git` et `make` (environ 1 Go de disque pendant la construction) :
+Pour une version modifiée (ou une autre architecture qu'amd64 et arm64), il faut en plus `git` et `make` (environ 1 Go de disque pendant la construction) :
 
 ```sh
 git clone https://github.com/KilianMahe/hubarr.git

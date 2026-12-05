@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Module d'activité des serveurs média (P3e) : les 19 routes de
 // `TautulliController`, les 8 de `TracearrController` et les 3
-// d'`EmbyController`, sous `/api/<service>` (R1), et celles de Plex (lot 6). Garde de service : droit
+// d'`EmbyController`, sous `/api/<service>` (R1), reprises pour Jellyfin
+// (lot 28), et celles de Plex (lot 6). Garde de service : droit
 // de lecture sur le service (l'original : tout utilisateur connecté).
 //
 // Écarts : les fragments HTML de l'original (en cours,
@@ -38,20 +39,47 @@ import {
   tracearrUsersSchema,
   watchSummaryQuerySchema,
   watchSummarySchema,
+  PLEX_HISTORY_PAGE_SIZE,
+  plexHistoryQuerySchema,
+  plexHistorySchema,
+  plexStatsQuerySchema,
+  plexStatsSchema,
 } from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
-import type { ProxiedImage } from '../../integrations/activity/common';
+import { emptyWatchSummary, type ProxiedImage } from '../../integrations/activity/common';
 import { EmbyClient, embyBaseUrl } from '../../integrations/activity/emby';
+import {
+  JellyfinClient,
+  jellyfinAuth,
+  jellyfinBaseUrl,
+} from '../../integrations/activity/jellyfin';
 import { PlexClient, isPlexRatingKey, locateInIndex } from '../../integrations/activity/plex';
 import { TautulliClient } from '../../integrations/activity/tautulli';
 import { TracearrClient, isUuid } from '../../integrations/activity/tracearr';
 import { HttpClient, apiKeyHeader, apiKeyQuery, bearer } from '../../integrations/http';
 import { hasRequiredFields, readServiceConfig } from '../services/config';
+import {
+  emptyPlexStats,
+  plexHistoryPage,
+  plexHistoryScan,
+  plexStats,
+  plexWatchSummary,
+} from './plex-history';
 
-type Service = 'tautulli' | 'tracearr' | 'emby' | 'plex';
+type Service = 'tautulli' | 'tracearr' | 'emby' | 'jellyfin' | 'plex';
+
+/** Serveurs de la famille Emby : Emby et Jellyfin (lot 28), mêmes routes. */
+export const EMBY_FAMILY = ['emby', 'jellyfin'] as const;
+export type EmbyFamilyService = (typeof EMBY_FAMILY)[number];
+
+/** Client d'activité d'Emby ou de Jellyfin. */
+export function embyFamilyClient(app: FastifyInstance, service: EmbyFamilyService): EmbyClient {
+  const http = httpFor(app, service);
+  return service === 'jellyfin' ? new JellyfinClient(http) : new EmbyClient(http);
+}
 
 /**
  * Client du service configuré ; `apiKey` remplace son jeton (Plex : jeton d'un
@@ -67,7 +95,12 @@ export function httpFor(
   const config = apiKey === undefined ? stored : { ...stored, apiKey };
   return new HttpClient({
     service,
-    baseUrl: service === 'emby' ? embyBaseUrl(config.url) : config.url,
+    baseUrl:
+      service === 'emby'
+        ? embyBaseUrl(config.url)
+        : service === 'jellyfin'
+          ? jellyfinBaseUrl(config.url)
+          : config.url,
     auth:
       service === 'tautulli'
         ? apiKeyQuery('apikey', config.apiKey)
@@ -75,7 +108,9 @@ export function httpFor(
           ? bearer(config.apiKey)
           : service === 'plex'
             ? apiKeyHeader('X-Plex-Token', config.apiKey)
-            : apiKeyHeader('X-Emby-Token', config.apiKey),
+            : service === 'jellyfin'
+              ? jellyfinAuth(config.apiKey)
+              : apiKeyHeader('X-Emby-Token', config.apiKey),
     health: app.upstream.health,
     logger: app.log,
     ...(app.upstream.dispatcher ? { dispatcher: app.upstream.dispatcher } : {}),
@@ -105,6 +140,8 @@ export function sharedActivity(app: FastifyInstance, service: Service): Promise<
     if (service === 'tautulli')
       return new TautulliClient(http).activity(config.enabled, configured);
     if (service === 'emby') return new EmbyClient(http).activity(config.enabled, configured);
+    if (service === 'jellyfin')
+      return new JellyfinClient(http).activity(config.enabled, configured);
     if (service === 'plex') return new PlexClient(http).activity(config.enabled, configured);
     return new TracearrClient(http, app.cache.store).activity(config.enabled, configured);
   });
@@ -123,7 +160,6 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const tautulli = () => new TautulliClient(httpFor(instance, 'tautulli'));
   const tracearr = () => new TracearrClient(httpFor(instance, 'tracearr'), instance.cache.store);
-  const emby = () => new EmbyClient(httpFor(instance, 'emby'));
   const plex = () => new PlexClient(httpFor(instance, 'plex'));
 
   // ── Tautulli (n° 531-549) ────────────────────────────────────────────────
@@ -389,40 +425,48 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
       sendImage(reply, await tracearr().image(request.query.server, request.query.img), 'tracearr'),
   );
 
-  // ── Emby (n° 64-66) ──────────────────────────────────────────────────────
-  const eConfig = { service: 'emby' as const };
-  app.get(
-    '/api/emby/activity',
-    { config: eConfig, schema: { response: { 200: activitySchema } } },
-    () => sharedActivity(instance, 'emby'),
-  );
-  // Derniers ajouts (page Emby, plan des écarts D2) : liste vide si Emby ne
-  // répond pas, comme les autres lectures de ce module.
-  app.get(
-    '/api/emby/latest',
-    { config: eConfig, schema: { response: { 200: mediaLatestSchema } } },
-    async () => (await instance.live.shared('emby.latest', 60_000, () => emby().latest())) ?? [],
-  );
-  app.get(
-    '/api/emby/image',
-    { config: eConfig, schema: { querystring: z.object({ item: z.string().catch('') }) } },
-    async (request, reply) => sendImage(reply, await emby().image(request.query.item), 'emby'),
-  );
-  app.get(
-    '/api/emby/quicklook/:itemId',
-    {
-      config: eConfig,
-      schema: {
-        params: z.object({ itemId: z.string().regex(/^[0-9a-fA-F]{1,32}$/) }),
-        response: { 200: quickLookSchema },
+  // ── Emby (n° 64-66) et Jellyfin (lot 28) : mêmes routes ─────────────────
+  for (const service of EMBY_FAMILY) {
+    const client = () => embyFamilyClient(instance, service);
+    const eConfig = { service };
+    // Affiches et aperçu rapide servent aussi l'onglet « Mon Emby » d'un compte
+    // au niveau `personal` (lot 26.3) ; le reste exige la lecture.
+    const ePersonal = { service, permission: 'personal' as const };
+    app.get(
+      `/api/${service}/activity`,
+      { config: eConfig, schema: { response: { 200: activitySchema } } },
+      () => sharedActivity(instance, service),
+    );
+    // Derniers ajouts (page Emby, plan des écarts D2) : liste vide si le
+    // serveur ne répond pas, comme les autres lectures de ce module.
+    app.get(
+      `/api/${service}/latest`,
+      { config: eConfig, schema: { response: { 200: mediaLatestSchema } } },
+      async () =>
+        (await instance.live.shared(`${service}.latest`, 60_000, () => client().latest())) ?? [],
+    );
+    app.get(
+      `/api/${service}/image`,
+      { config: ePersonal, schema: { querystring: z.object({ item: z.string().catch('') }) } },
+      async (request, reply) => sendImage(reply, await client().image(request.query.item), service),
+    );
+    app.get(
+      `/api/${service}/quicklook/:itemId`,
+      {
+        config: ePersonal,
+        schema: {
+          params: z.object({ itemId: z.string().regex(/^[0-9a-fA-F]{1,32}$/) }),
+          response: { 200: quickLookSchema },
+        },
       },
-    },
-    async (request) =>
-      (await emby().resolveTmdbId(request.params.itemId)) ?? { type: null, id: null },
-  );
+      async (request) =>
+        (await client().resolveTmdbId(request.params.itemId)) ?? { type: null, id: null },
+    );
+  }
 
   // ── Plex (lot 6) ─────────────────────────────────────────────────────────
   const pConfig = { service: 'plex' as const };
+  const pPersonal = { service: 'plex' as const, permission: 'personal' as const };
   app.get(
     '/api/plex/activity',
     { config: pConfig, schema: { response: { 200: activitySchema } } },
@@ -447,13 +491,13 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
   );
   app.get(
     '/api/plex/image',
-    { config: pConfig, schema: { querystring: z.object({ item: z.string().catch('') }) } },
+    { config: pPersonal, schema: { querystring: z.object({ item: z.string().catch('') }) } },
     async (request, reply) => sendImage(reply, await plex().image(request.query.item), 'plex'),
   );
   app.get(
     '/api/plex/quicklook/:ratingKey',
     {
-      config: pConfig,
+      config: pPersonal,
       schema: {
         params: z.object({ ratingKey: z.string().refine(isPlexRatingKey) }),
         response: { 200: quickLookSchema },
@@ -461,6 +505,43 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) =>
       (await plex().resolveTmdbId(request.params.ratingKey)) ?? { type: null, id: null },
+  );
+  // Résumé, statistiques et historique (lot 26.2), tirés de l'historique de
+  // Plex : lecture partagée des 90 derniers jours (`plex-history.ts`).
+  app.get(
+    '/api/plex/summary',
+    {
+      config: pConfig,
+      schema: { querystring: watchSummaryQuerySchema, response: { 200: watchSummarySchema } },
+    },
+    async (request) => {
+      const scan = await plexHistoryScan(instance);
+      return scan === null
+        ? emptyWatchSummary(request.query.range)
+        : plexWatchSummary(scan, request.query.range, Math.floor(Date.now() / 1000));
+    },
+  );
+  app.get(
+    '/api/plex/stats',
+    {
+      config: pConfig,
+      schema: { querystring: plexStatsQuerySchema, response: { 200: plexStatsSchema } },
+    },
+    async (request) => {
+      const scan = await plexHistoryScan(instance);
+      return scan === null
+        ? emptyPlexStats(request.query.range)
+        : plexStats(scan, request.query.range, request.query.user, Math.floor(Date.now() / 1000));
+    },
+  );
+  app.get(
+    '/api/plex/history',
+    {
+      config: pConfig,
+      schema: { querystring: plexHistoryQuerySchema, response: { 200: plexHistorySchema } },
+    },
+    async (request) =>
+      plexHistoryPage(instance, request.query.start, PLEX_HISTORY_PAGE_SIZE, request.query.user),
   );
   // « Ouvrir dans Plex » depuis une fiche film ou série : index des
   // bibliothèques partagé (une relecture complète au plus toutes les 15 min).

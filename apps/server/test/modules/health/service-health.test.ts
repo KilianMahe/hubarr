@@ -279,10 +279,11 @@ describe('GET /api/health/services', () => {
     // Droits partiels : services et instances illisibles retirés, compteurs recalculés.
     grantPermissions(database, userId, { 'radarr:radarr-4k': 'read', nzbget: 'read' });
     const scoped = (await browser.get('/api/health/services')).json<ServicesHealthResponse>();
-    expect(scoped.services).toEqual({ nzbget: false, radarr: false, sonarr: null });
+    expect(scoped.services).toEqual({ nzbget: false, radarr: false, sonarr: null, lidarr: null });
     expect(scoped.instances).toEqual({
       radarr: [{ slug: 'radarr-4k', name: 'Radarr 4K', state: false, latencyMs: null }],
       sonarr: [],
+      lidarr: [],
     });
     expect(Object.keys(scoped.latency ?? {})).toEqual(['nzbget']);
     expect(scoped).toMatchObject({ ok: 0, total: 2 });

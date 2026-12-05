@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Liste des torrents partagée entre la page, le résumé global et le flux
-// temps réel (P5.1) : un appel au client par fenêtre de 2 s, quel que soit le
-// nombre d'onglets.
+// temps réel (P5.1) : un appel au client par seconde au plus, quel que soit le
+// nombre d'onglets ou de comptes en cadence Rapide (lot 25).
 
-import type { TorrentClientId, TorrentPollSummary } from '@hubarr/shared';
+import { MIN_REFRESH_MS, type TorrentClientId, type TorrentPollSummary } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { torrentClient } from './clients';
 
-export const TORRENTS_SHARED_TTL_MS = 2_000;
+export const TORRENTS_SHARED_TTL_MS = MIN_REFRESH_MS;
 
 export function sharedTorrents(app: FastifyInstance, id: TorrentClientId) {
   return app.live.shared(`torrents.${id}`, TORRENTS_SHARED_TTL_MS, () =>

@@ -115,6 +115,26 @@ describe('HttpClient', () => {
     expect(health.isDown('radarr')).toBe(false);
   });
 
+  it('erreur réseau hors liste : code seul dans le message, détail gardé en cause (#246)', async () => {
+    const tls = Object.assign(new Error('Hostname/IP does not match certificate: 10.0.0.5'), {
+      code: 'ERR_TLS_CERT_ALTNAME_INVALID',
+    });
+    agent.get(ORIGIN).intercept({ path: '/api/v3/movie' }).replyWithError(tls);
+    const error = await rejection(client().get('/api/v3/movie'));
+    expect(error.info.message).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
+    expect((error.cause as Error).message).toContain('10.0.0.5');
+  });
+
+  it('réponse annoncée trop longue : erreur sans lecture du corps (#250)', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({ path: '/api/v3/movie' })
+      .reply(200, '[]', { headers: { 'content-length': String(512 * 1024 * 1024) } });
+    const error = await rejection(client().get('/api/v3/movie'));
+    expect(error.kind).toBe('invalid_response');
+    expect(error.info.message).toBe('response too large');
+  });
+
   it('une réponse trop lente après connexion ne marque pas le service injoignable', async () => {
     agent.get(ORIGIN).intercept({ path: '/api/v3/movie' }).reply(200, []).delay(200);
     const error = await rejection(client().get('/api/v3/movie', undefined, { timeoutMs: 50 }));

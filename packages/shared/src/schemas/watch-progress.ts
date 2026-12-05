@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Contrats du suivi de lecture de Plex et d'Emby (lot 8.2) :
-//   GET  /api/<plex|emby>/progress/me          « Reprendre », « À suivre » et séries en pause
+// Contrats du suivi de lecture de Plex, d'Emby (lot 8.2) et de Jellyfin (lot 28) :
+//   GET  /api/<plex|emby|jellyfin>/progress/me          « Reprendre », « À suivre » et séries en pause
 //                                              du compte connecté
-//   GET  /api/<plex|emby>/progress             liste des utilisateurs (admin) : résumé de
-//                                              chacun et, pour Plex, lectures sur 30 jours
-//   GET  /api/<plex|emby>/progress/users/:id   suivi d'un utilisateur (admin)
-//   GET  /api/admin/users/emby          utilisateurs Emby proposés au lien d'un compte (admin)
-// Le compte Hubarr est relié à Plex par son compte plex.tv (lot 7) et à Emby
-// par le choix de l'admin (`embyUserId`). Aucun jeton ne quitte le serveur.
+//   GET  /api/<…>/progress/users       liste légère des utilisateurs (admin) : nom,
+//                                              compte relié, dernière activité et, pour
+//                                              Plex, lectures sur 30 jours (lot 26.1)
+//   GET  /api/<…>/progress/users/:id   suivi d'un utilisateur (admin), seul à lire
+//                                              « Reprendre », « À suivre » et séries en pause
+//   GET  /api/admin/users/<emby|jellyfin>  utilisateurs proposés au lien d'un compte (admin)
+// Le compte Hubarr est relié à Plex par son compte plex.tv (lot 7), à Emby et
+// à Jellyfin par le choix de l'admin (`embyUserId`, `jellyfinUserId`). Aucun
+// jeton ne quitte le serveur.
 
 import { z } from 'zod';
 
-export const WATCH_PROGRESS_SERVICES = ['plex', 'emby'] as const;
+export const WATCH_PROGRESS_SERVICES = ['plex', 'emby', 'jellyfin'] as const;
 export type WatchProgressService = (typeof WATCH_PROGRESS_SERVICES)[number];
 
 /** Période de l'historique de la vue globale (jours). */
 export const WATCH_PROGRESS_HISTORY_DAYS = 30;
 
-/** Identifiant d'un utilisateur Emby : 32 caractères hexadécimaux. */
+/** Identifiant d'un utilisateur Emby ou Jellyfin : 32 caractères hexadécimaux. */
 export const embyUserIdSchema = z.string().regex(/^[0-9a-fA-F]{32}$/);
 
 /** Film ou épisode commencé (« Reprendre ») ou prochain épisode (« À suivre »). */
@@ -72,25 +75,28 @@ export const myWatchProgressSchema = userProgressSchema.extend({
 });
 export type MyWatchProgress = z.infer<typeof myWatchProgressSchema>;
 
-/** Utilisateur du serveur dans la liste du suivi (admin). */
+/**
+ * Utilisateur du serveur dans la liste du suivi (admin). Liste légère
+ * (lot 26.1) : rien de son suivi n'est lu ici, seulement à l'ouverture de sa page.
+ */
 export const watchProgressUserSchema = z.object({
   /** Identifiant de l'utilisateur sur le serveur. */
   id: z.string(),
   name: z.string(),
   /** Compte Hubarr relié, `null` s'il n'y en a pas. */
   account: z.object({ id: z.number().int(), displayName: z.string() }).nullable(),
-  /** Faux si son suivi n'a pas pu être lu (jeton Plex introuvable, panne). */
-  available: z.boolean(),
-  resumeCount: z.number().int(),
-  nextUpCount: z.number().int(),
-  pausedCount: z.number().int(),
+  /**
+   * Dernière activité connue (ISO 8601) : dernière lecture de l'historique
+   * (Plex, sur la période) ou dernière activité du compte (Emby, Jellyfin) ; `null` sinon.
+   */
+  lastActivityAt: z.string().nullable(),
   /** Lectures et temps de visionnage sur la période (Plex), `null` sinon. */
   plays: z.number().int().nullable(),
   watchTimeMs: z.number().nullable(),
 });
 export type WatchProgressUser = z.infer<typeof watchProgressUserSchema>;
 
-export const watchProgressOverviewSchema = z.object({
+export const watchProgressUsersSchema = z.object({
   available: z.boolean(),
   users: z.array(watchProgressUserSchema),
   /** Totaux de l'historique (Plex) sur `WATCH_PROGRESS_HISTORY_DAYS` jours, `null` sans historique. */
@@ -105,7 +111,7 @@ export const watchProgressOverviewSchema = z.object({
     })
     .nullable(),
 });
-export type WatchProgressOverview = z.infer<typeof watchProgressOverviewSchema>;
+export type WatchProgressUsers = z.infer<typeof watchProgressUsersSchema>;
 
 /** Suivi d'un utilisateur (admin) : son résumé et ses titres. */
 export const watchProgressUserDetailSchema = z.object({
@@ -119,7 +125,8 @@ export type WatchProgressUserDetail = z.infer<typeof watchProgressUserDetailSche
 /** Identifiant d'un utilisateur Plex (numérique) ou Emby (hexadécimal). */
 export const watchProgressUserIdSchema = z.string().regex(/^[0-9a-fA-F]{1,32}$/);
 
-export const embyUsersResponseSchema = z.object({
+/** Utilisateurs d'Emby ou de Jellyfin proposés au lien d'un compte. */
+export const mediaServerUsersResponseSchema = z.object({
   users: z.array(z.object({ id: z.string(), name: z.string() })),
 });
-export type EmbyUsersResponse = z.infer<typeof embyUsersResponseSchema>;
+export type MediaServerUsersResponse = z.infer<typeof mediaServerUsersResponseSchema>;

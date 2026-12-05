@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Radarr ou Sonarr dans la section « Services externes » : instances
+// Radarr, Sonarr ou Lidarr dans la section « Services externes » : instances
 // (`admin/_instance_rows.html.twig`) en tableau sur grand écran, en liste sur
 // mobile, avec défaut, activation, test, édition et suppression. Désactiver ou supprimer la dernière instance active demande
 // confirmation (le service disparaît du menu).
@@ -60,6 +60,11 @@ const aggregate = computed((): HealthState => {
   return states.includes('checking') ? 'checking' : 'unknown';
 });
 const label = computed(() => SERVICE_SETTINGS[props.type].label);
+/** Pages d'administration de l'instance (Lidarr : qualité, métadonnées, dossiers, lot 35b). */
+function settingsTo(row: ServiceInstance) {
+  if (!row.enabled) return undefined;
+  return serviceSettingsEntry(props.type, row.slug);
+}
 const enabledCount = computed(() => props.instances.filter((row) => row.enabled).length);
 
 const dialogOpen = ref(false);
@@ -240,7 +245,7 @@ function dotColor(row: ServiceInstance): string {
           <InstanceRowActions
             :row="row"
             :testing="test.isPending.value && test.variables.value?.id === row.id"
-            :settings-to="row.enabled ? serviceSettingsEntry(type, row.slug) : undefined"
+            :settings-to="settingsTo(row)"
             labelled
             @test="test.mutate(row)"
             @set-default="setDefault(row)"
@@ -286,7 +291,7 @@ function dotColor(row: ServiceInstance): string {
             <InstanceRowActions
               :row="row"
               :testing="test.isPending.value && test.variables.value?.id === row.id"
-              :settings-to="row.enabled ? serviceSettingsEntry(type, row.slug) : undefined"
+              :settings-to="settingsTo(row)"
               show-toggle
               @menu="setMenu(row, row.inMenu === false)"
               @test="test.mutate(row)"

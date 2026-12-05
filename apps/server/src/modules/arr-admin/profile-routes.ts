@@ -34,6 +34,7 @@ import {
   specificationSchema,
   tagLabelRequestSchema,
   type QualityLimits,
+  type QualityProfile,
 } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -61,6 +62,24 @@ async function qualityLimits(client: ArrAdminClient): Promise<QualityLimits | nu
     return null;
   }
   return { min: limits.min, max: limits.max };
+}
+
+/**
+ * Modèles d'un nouveau profil de qualité par format (Chaptarr :
+ * `/qualityprofile/schema?mediaType=…`) ; un modèle illisible vaut `null`.
+ */
+async function qualityTemplates(
+  client: ArrAdminClient,
+): Promise<{ ebook: QualityProfile | null; audiobook: QualityProfile | null }> {
+  const read = async (mediaType: 'ebook' | 'audiobook') => {
+    const template = await client
+      .one(`${SIMPLE_RESOURCES.qualityProfiles}/schema`, { mediaType })
+      .catch(() => null);
+    const parsed = template === null ? null : qualityProfileSchema.safeParse(template);
+    return parsed?.success === true ? { ...parsed.data, profileType: mediaType } : null;
+  };
+  const [ebook, audiobook] = await Promise.all([read('ebook'), read('audiobook')]);
+  return { ebook, audiobook };
 }
 
 /** Étiquettes `{ id, label }` lisibles. */
@@ -98,7 +117,7 @@ export function crudRoutes(
 
   typed.post(
     `${base}/${options.segment}/ajouter`,
-    { config, schema: { params: slugParams, body: options.save, response: { 200: options.item } } },
+    { config, schema: { params: ctx.params, body: options.save, response: { 200: options.item } } },
     async (request) => {
       const body = request.body;
       return savedOr(await ctx.clientOf(request).create(options.path, body), body);
@@ -107,7 +126,10 @@ export function crudRoutes(
 
   typed.post(
     `${base}/${options.segment}/:id/modifier`,
-    { config, schema: { params: itemParams, body: options.save, response: { 200: options.item } } },
+    {
+      config,
+      schema: { params: ctx.itemParams, body: options.save, response: { 200: options.item } },
+    },
     async (request) => {
       const body = { ...request.body, id: request.params.id };
       return savedOr(
@@ -119,7 +141,7 @@ export function crudRoutes(
 
   typed.post(
     `${base}/${options.segment}/:id/supprimer`,
-    { config, schema: { params: itemParams, response: { 200: arrOkSchema } } },
+    { config, schema: { params: ctx.itemParams, response: { 200: arrOkSchema } } },
     async (request) => {
       await ctx.clientOf(request).remove(options.path, request.params.id);
       return { ok: true as const };
@@ -127,7 +149,8 @@ export function crudRoutes(
   );
 }
 
-export function registerProfileRoutes(instance: FastifyInstance, ctx: AdminContext): void {
+/** Qualité : page, profils, définitions et limites (les trois services). */
+export function registerQualityRoutes(instance: FastifyInstance, ctx: AdminContext): void {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const { base, config } = ctx;
 
@@ -136,7 +159,7 @@ export function registerProfileRoutes(instance: FastifyInstance, ctx: AdminConte
   // n° 357 / 456 : profils, définitions, formats, langues, limites.
   app.get(
     `${base}/qualite`,
-    { config, schema: { params: slugParams, response: { 200: qualityPageSchema } } },
+    { config, schema: { params: ctx.params, response: { 200: qualityPageSchema } } },
     async (request) => {
       const client = ctx.clientOf(request);
       const [profiles, definitions, formats, languages, limits] = await Promise.all([
@@ -152,6 +175,7 @@ export function registerProfileRoutes(instance: FastifyInstance, ctx: AdminConte
         customFormats: namedRefs(formats),
         languages: namedRefs(languages),
         limits,
+        ...(ctx.has('bookFormats') ? { templates: await qualityTemplates(client) } : {}),
       };
     },
   );
@@ -170,7 +194,7 @@ export function registerProfileRoutes(instance: FastifyInstance, ctx: AdminConte
     {
       config,
       schema: {
-        params: slugParams,
+        params: ctx.params,
         body: qualityDefinitionsSaveSchema,
         response: { 200: arrOkSchema },
       },
@@ -184,9 +208,15 @@ export function registerProfileRoutes(instance: FastifyInstance, ctx: AdminConte
   // n° 362 / 461 : limites des tailles.
   app.get(
     `${base}/qualite/definitions/limites`,
-    { config, schema: { params: slugParams, response: { 200: qualityLimitsSchema.nullable() } } },
+    { config, schema: { params: ctx.params, response: { 200: qualityLimitsSchema.nullable() } } },
     async (request) => qualityLimits(ctx.clientOf(request)),
   );
+}
+
+export function registerProfileRoutes(instance: FastifyInstance, ctx: AdminContext): void {
+  const app = instance.withTypeProvider<ZodTypeProvider>();
+  const { base, config } = ctx;
+  registerQualityRoutes(instance, ctx);
 
   // ── Profils de délai ───────────────────────────────────────────────────────
 

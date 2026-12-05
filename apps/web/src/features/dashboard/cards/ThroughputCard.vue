@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../../app/format';
+import { useRefreshInterval } from '../../../app/live';
 import { serviceLabel } from '../../../app/services';
 import { useSessionStore } from '../../../app/stores/session';
 import AreaChart from '../../../components/AreaChart.vue';
@@ -30,7 +31,7 @@ const session = useSessionStore();
 const query = useQuery({
   queryKey: ['dashboard', 'throughput'],
   queryFn: ({ signal }) => dashboardApi.throughput(signal),
-  refetchInterval: LIVE_POLL_MS,
+  refetchInterval: useRefreshInterval('downloads', LIVE_POLL_MS),
   retry: false,
 });
 const data = computed(() => query.data.value);

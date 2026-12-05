@@ -21,6 +21,7 @@ const query = useQuery({
     topic: () => (session.can('transmission', null, 'read') ? 'downloads.transmission' : null),
     queryKey: ['dashboard', 'transmission'],
     fallbackMs: LIVE_POLL_MS,
+    family: 'downloads',
   }),
   retry: false,
 });

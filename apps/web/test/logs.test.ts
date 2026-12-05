@@ -77,7 +77,7 @@ describe('journaux : section des paramètres', () => {
     await settle();
     expect(router.currentRoute.value.name).toBe('settings-logs');
     expect(wrapper.find('[data-section="logs"]').exists()).toBe(true);
-    expect(wrapper.get('[data-test="drawer-footer"]').text()).not.toContain(t('admin.nav.logs'));
+    expect(wrapper.get('[data-test="nav-drawer"]').text()).not.toContain(t('admin.nav.logs'));
   });
 
   it('liste les entrées avec niveau, service et sous-titre', async () => {

@@ -365,15 +365,20 @@ describe('réglages', () => {
       intervalSeconds: 60,
       downAfterMinutes: 5,
       githubUpdates: true,
+      storageAlertDays: 30,
     });
     const saved = await browser.post('/api/monitoring/settings', { intervalSeconds: 120 });
     expect(monitoringResponseSchema.parse(saved.json()).settings).toEqual({
       intervalSeconds: 120,
       downAfterMinutes: 5,
       githubUpdates: true,
+      storageAlertDays: 30,
     });
     expect(
       (await browser.post('/api/monitoring/settings', { intervalSeconds: 5 })).statusCode,
+    ).toBe(400);
+    expect(
+      (await browser.post('/api/monitoring/settings', { storageAlertDays: 0 })).statusCode,
     ).toBe(400);
   });
 

@@ -24,7 +24,7 @@ The **Indexers** page has the counts under its title (indexers, enabled, synced 
 - **Sync apps**: pushes indexers to Radarr, Sonarr… and follows the command to completion.
 - **Selection**: tick indexers to enable, disable, change their profile, priority or tags, or delete them at once.
 
-Indexer passwords and keys are never sent to the browser: a secret field shows `********` and keeps its value unless you change it.
+Indexer passwords and keys are never sent to the browser: a secret field shows `********` and keeps its value unless you change it. If you change the indexer's address or type, re-enter the secret: Hubarr will not send the stored one to a new destination.
 
 ## Search
 

@@ -6,3 +6,4 @@ export * from './base-client';
 export * from './circuit-breaker';
 export * from './errors';
 export * from './url-guard';
+export * from './body-limit';

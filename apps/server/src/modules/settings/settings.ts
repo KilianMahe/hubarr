@@ -26,12 +26,21 @@ export const SETTING_KEYS = {
   plexLanguages: 'plex_languages',
   /** Langues automatiques de Plex : dernières propagations. */
   plexLanguagesHistory: 'plex_languages_history',
+  /** Alertes de lecture (`modules/playback-alerts`) : règles et seuils. */
+  playbackAlerts: 'playback_alerts',
   /** Seuils des alertes TrueNAS (`modules/truenas`). */
   truenas: 'truenas',
   /** Connexion avec Plex (`modules/plex-auth`). */
   plexAuth: 'plex_auth',
   /** Identifiant client de Hubarr auprès de plex.tv, tiré une fois. */
   plexClientId: 'plex_client_id',
+  /** Connexion avec Emby et Jellyfin (`modules/media-auth`). */
+  embyAuth: 'emby_auth',
+  jellyfinAuth: 'jellyfin_auth',
+  /** Identifiant d'appareil de Hubarr auprès d'Emby et de Jellyfin, tiré une fois. */
+  mediaDeviceId: 'media_device_id',
+  /** Authentification unique OpenID Connect (`modules/oidc`) : secret du client compris ; jamais exporté. */
+  oidc: 'oidc',
   /** Journal d'activité (`modules/audit`) : rétention. */
   audit: 'audit',
   /** Clés VAPID du web push (`modules/notifications/web-push`), tirées une fois ; jamais exporté. */

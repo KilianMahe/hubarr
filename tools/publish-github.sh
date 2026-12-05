@@ -24,7 +24,7 @@ set -eu
 VERSION="${1:-}"
 [ -n "$VERSION" ] || { echo 'VERSION est requis, par exemple : make publish-github VERSION=1.0.0' >&2; exit 2; }
 TAG="v$VERSION"
-PRIVATE='CLAUDE.md PLAN.md MEMOIRE.md design .forgejo .claude .mcp.json'
+PRIVATE='CLAUDE.md PLAN.md MEMOIRE.md design pentest .forgejo .claude .mcp.json'
 if [ -n "${GITHUB_PUSH_TOKEN:-}" ]; then
   REMOTE="${GITHUB_REMOTE:-https://github.com/KilianMahe/hubarr.git}"
   AUTH="$(printf 'x-access-token:%s' "$GITHUB_PUSH_TOKEN" | base64 | tr -d '\n')"

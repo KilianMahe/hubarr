@@ -16,12 +16,13 @@
 #     commit inclut les captures de référence que `make e2e` vient de
 #     régénérer (`e2e/playwright/screenshots`), état visuel de la version.
 # Aucune image n'est construite ici : la CI construit celle qu'elle publie
-# (`make prod` construit `hubarr:local` pour essayer la version en local).
+# (`make prod` construit `hubarr:local` pour essayer la version en local ;
+# `make smoke-arm64` teste l'image arm64 par émulation).
 # La publication suit le push du tag (`git push origin main --follow-tags`) :
 # la CI Forgejo (`.forgejo/workflows/release.yml`) attend le `check` vert du
 # commit, pousse l'image sur Docker Hub, publie le dépôt public GitHub, la
 # release et la description Docker Hub. À la main, à défaut : `make publish`
-# (construit l'image si elle manque), `make publish-github`,
+# (construit et pousse l'image amd64 + arm64), `make publish-github`,
 # `make github-release` et `make dockerhub-description`.
 set -eu
 

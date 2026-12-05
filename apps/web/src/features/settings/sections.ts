@@ -12,8 +12,8 @@ import {
   msGroup,
   msHistory,
   msHourglassTop,
-  msInfo,
   msLan,
+  msLiveTv,
   msMonitorHeart,
   msNotifications,
   msPalette,
@@ -36,6 +36,12 @@ export const SETTINGS_SECTIONS = [
   },
   { id: 'tasks', group: 'automation', labelKey: 'admin.nav.tasks', icon: msSchedule },
   { id: 'stalled', group: 'automation', labelKey: 'admin.nav.stalled', icon: msHourglassTop },
+  {
+    id: 'playback-alerts',
+    group: 'automation',
+    labelKey: 'admin.nav.playback_alerts',
+    icon: msLiveTv,
+  },
   { id: 'cleanup', group: 'automation', labelKey: 'admin.nav.cleanup', icon: msDeleteSweep },
   { id: 'orphans', group: 'automation', labelKey: 'admin.nav.orphans', icon: msFolderOpen },
   {
@@ -59,7 +65,6 @@ export const SETTINGS_SECTIONS = [
   { id: 'backup', group: 'system', labelKey: 'admin.nav.backup', icon: msSettingsBackupRestore },
   { id: 'audit', group: 'system', labelKey: 'admin.nav.audit', icon: msHistory },
   { id: 'logs', group: 'system', labelKey: 'admin.nav.logs', icon: msFindInPage },
-  { id: 'about', group: 'system', labelKey: 'admin.nav.about', icon: msInfo },
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id'];
 export type SettingsSectionInfo = (typeof SETTINGS_SECTIONS)[number];

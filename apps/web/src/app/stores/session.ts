@@ -16,13 +16,16 @@ import {
   type DisplayValues,
   type LoginRequest,
   type LoginResponse,
+  type LogoutRequest,
   type ServiceId,
   type SetupAdminResponse,
   type UserPreferences,
 } from '@hubarr/shared';
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { currentEndpoint, unsubscribeBrowser } from '../../features/profile/web-push';
 import { api } from '../api/client';
+import { live } from '../live';
 
 export const useSessionStore = defineStore('session', () => {
   const user = ref<AuthUser | null>(null);
@@ -30,6 +33,11 @@ export const useSessionStore = defineStore('session', () => {
   const version = ref('');
   /** Bouton « Se connecter avec Plex » de l'écran de connexion. */
   const plexLogin = ref(false);
+  /** Boutons « Se connecter avec Emby / Jellyfin » (lot 29). */
+  const embyLogin = ref(false);
+  const jellyfinLogin = ref(false);
+  /** Bouton de l'authentification unique (lot 40) : nom du fournisseur, ou `null`. */
+  const oidcLogin = ref<string | null>(null);
   /** Faux si `GET /api/bootstrap` n'a pas répondu : le serveur est injoignable. */
   const serverReachable = ref(true);
   /** Services configurés, instances et visibilité dans le menu (tiroir, gardes). */
@@ -41,6 +49,14 @@ export const useSessionStore = defineStore('session', () => {
 
   /** Préférences du compte connecté (modes et filtre d'ouverture des pages). */
   const userPreferences = ref<UserPreferences>({ ...DEFAULT_USER_PREFERENCES });
+  // Cadence de rafraîchissement (lot 25) : flux temps réel et relectures périodiques.
+  watch(
+    () => userPreferences.value.refreshRate,
+    (rate) => {
+      live.setRate(rate);
+    },
+    { immediate: true },
+  );
 
   const authenticated = computed(() => user.value !== null);
   const isAdmin = computed(() => user.value?.role === 'admin');
@@ -64,6 +80,9 @@ export const useSessionStore = defineStore('session', () => {
     setupRequired.value = bootstrap.setupRequired;
     version.value = bootstrap.version;
     plexLogin.value = bootstrap.plexLogin;
+    embyLogin.value = bootstrap.embyLogin ?? false;
+    jellyfinLogin.value = bootstrap.jellyfinLogin ?? false;
+    oidcLogin.value = bootstrap.oidcLogin ?? null;
     services.value = bootstrap.services;
     preferences.value = bootstrap.preferences;
     userPreferences.value = bootstrap.userPreferences;
@@ -115,9 +134,16 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   async function logout(): Promise<void> {
+    // Appareil partagé : l'abonnement web push de ce navigateur est retiré du
+    // compte, puis du service de push (#248). Un échec n'empêche pas la déconnexion.
+    const pushEndpoint = await currentEndpoint().catch(() => null);
     try {
-      await api.post('/api/auth/logout');
+      await api.post(
+        '/api/auth/logout',
+        pushEndpoint === null ? {} : ({ pushEndpoint } satisfies LogoutRequest),
+      );
     } finally {
+      if (pushEndpoint !== null) await unsubscribeBrowser().catch(() => undefined);
       user.value = null;
       services.value = emptyServices();
       userPreferences.value = { ...DEFAULT_USER_PREFERENCES };
@@ -154,6 +180,9 @@ export const useSessionStore = defineStore('session', () => {
     setupRequired,
     version,
     plexLogin,
+    embyLogin,
+    jellyfinLogin,
+    oidcLogin,
     serverReachable,
     services,
     preferences,
@@ -177,5 +206,5 @@ export const useSessionStore = defineStore('session', () => {
 });
 
 function emptyServices(): BootstrapServices {
-  return { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} };
+  return { states: {}, instances: { radarr: [], sonarr: [], lidarr: [] }, sidebar: {} };
 }

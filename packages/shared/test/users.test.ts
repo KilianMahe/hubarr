@@ -6,6 +6,7 @@ import {
   parsePermissionKey,
   permissionKey,
   userCreateRequestSchema,
+  userPermissionsSchema,
   userUpdateRequestSchema,
   type AccessSubject,
 } from '../src';
@@ -52,6 +53,28 @@ describe('hasAccess', () => {
     expect(hasAccess(user({ seerr: 'read' }), 'seerr', null, 'request')).toBe(false);
     expect(accessLevelsFor('seerr')).toEqual(['read', 'request', 'write']);
     expect(accessLevelsFor('prowlarr')).toEqual(['read', 'write']);
+  });
+
+  it('Plex/Emby : le suivi personnel est en deçà de la lecture', () => {
+    const subject = user({ plex: 'personal' });
+    expect(hasAccess(subject, 'plex', null, 'personal')).toBe(true);
+    expect(hasAccess(subject, 'plex', null, 'read')).toBe(false);
+    expect(hasAccess(subject, 'emby', null, 'personal')).toBe(false);
+    expect(hasAccess(user({ emby: 'read' }), 'emby', null, 'personal')).toBe(true);
+    expect(hasAccess(user({ plex: 'write' }), 'plex', null, 'personal')).toBe(true);
+    expect(accessLevelsFor('plex')).toEqual(['personal', 'read', 'write']);
+    expect(accessLevelsFor('emby')).toEqual(['personal', 'read', 'write']);
+  });
+
+  it('niveaux propres à un service refusés ailleurs', () => {
+    expect(userPermissionsSchema.safeParse({ plex: 'personal', seerr: 'request' }).success).toBe(
+      true,
+    );
+    expect(userPermissionsSchema.safeParse({ seerr: 'personal' }).success).toBe(false);
+    expect(userPermissionsSchema.safeParse({ 'radarr:films': 'personal' }).success).toBe(false);
+    expect(userPermissionsSchema.safeParse({ plex: 'request' }).success).toBe(false);
+    expect(userPermissionsSchema.safeParse({ inconnu: 'personal' }).success).toBe(false);
+    expect(userPermissionsSchema.safeParse({ inconnu: 'read' }).success).toBe(true);
   });
 
   it('Radarr/Sonarr : par instance ; sans slug, sur au moins une', () => {

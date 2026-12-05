@@ -2,11 +2,16 @@
 // Parcours P4 (P4.6), en desktop et en mobile, contre les faux Radarr,
 // Sonarr, Seerr et TMDB : tableau de bord (cartes indépendantes, aperçu
 // rapide), calendrier et flux iCal, découverte (fiche, watchlist, ajout
-// rapide à Radarr, suggestions du lot 8, sous-onglets du lot 12), recherche
-// globale.
+// rapide à Radarr, suggestions du lot 8, sous-onglets du lot 12,
+// recommandations personnelles du lot 31), calendrier dédoublonné entre
+// instances (lot 32), recherche globale.
 
 import { expect, test } from '@playwright/test';
-import { MOCKS_URL } from './env';
+import { ADMIN, MOCKS_URL, RADARR_KEY } from './env';
+import { setTracearrLink } from './tracearr';
+
+/** alice, utilisateur du faux Emby. */
+const EMBY_ALICE = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
 
 test.beforeEach(async ({ request }) => {
   for (const service of ['radarr', 'sonarr', 'seerr', 'tmdb']) {
@@ -54,6 +59,15 @@ test('calendrier : grille à points, liste du jour, filtres, flux iCal', async (
   // La grille ne montre aucun titre : des points, le détail dans la liste du jour.
   await expect(month.getByTestId('calendar-cell').locator('.cal-dot').first()).toBeVisible();
   await expect(month).not.toContainText('Cartographes');
+  // Cases dans leur colonne : voisines sans chevauchement, numéro entier (#270).
+  const cells = month.getByTestId('calendar-cell');
+  const [first, second] = [await cells.nth(0).boundingBox(), await cells.nth(1).boundingBox()];
+  expect(first && second && first.x + first.width <= second.x).toBe(true);
+  const [cell, number] = [
+    await cells.nth(10).boundingBox(),
+    await cells.nth(10).locator('.cal-cell__number').boundingBox(),
+  ];
+  expect(cell && number && number.x >= cell.x).toBe(true);
   const day = page.getByTestId('calendar-day');
   const queued = day.getByTestId('calendar-event').filter({ hasText: 'Cartographes' });
   await expect(queued.getByTestId('calendar-event-status')).toHaveText('En cours');
@@ -90,6 +104,50 @@ test('calendrier : grille à points, liste du jour, filtres, flux iCal', async (
   expect(body).toContain('UID:radarr-tmdb-9003-digital@hubarr.local');
 });
 
+test('calendrier : sortie suivie par deux instances affichée une fois, avec ses instances', async ({
+  page,
+  isMobile,
+}) => {
+  // Seconde instance Radarr (« Films 4K ») sur le même faux Radarr : chaque
+  // film y est donc suivi deux fois. Retirée en fin de test.
+  const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
+  const headers = { 'x-csrf-token': token };
+  const added = await page.request.post('/api/admin/instances/radarr/add', {
+    headers,
+    data: { name: 'Films 4K', url: `${MOCKS_URL}/radarr`, apiKey: RADARR_KEY },
+  });
+  expect(added.ok()).toBe(true);
+  const { instances } = (await added.json()) as {
+    instances: { id: number; slug: string; name: string }[];
+  };
+  const second = instances.find((row) => row.name === 'Films 4K');
+  if (second === undefined) throw new Error('instance « Films 4K » absente');
+  try {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    await page.goto(`/calendrier?date=${yesterday}`);
+    const day = page.getByTestId('calendar-day');
+    const queued = day.getByTestId('calendar-event').filter({ hasText: 'Cartographes' });
+    await expect(queued).toHaveCount(1);
+    await expect(queued.getByTestId('calendar-event-status')).toHaveText('En cours');
+    const pills = queued.getByTestId('calendar-event-instances');
+    if (!isMobile) {
+      await expect(pills.getByTestId('calendar-event-instance')).toHaveText(['Films', 'Films 4K']);
+    } else {
+      await expect(pills.getByTestId('service-dot')).toHaveCount(2);
+    }
+    // Filtre sur la seule instance 4K : la sortie reste, avec cette instance.
+    await page.getByTestId('calendar-filters-open').click();
+    const panel = page.getByTestId('calendar-filters');
+    await panel.getByTestId(`calendar-instance-${second.slug}`).locator('input').check();
+    await page.keyboard.press('Escape');
+    await expect(queued).toHaveCount(1);
+    // Une seule instance : son nom sur ordinateur, pas de repères sur mobile.
+    await expect(queued.getByTestId('service-dot')).toHaveCount(isMobile ? 0 : 1);
+  } finally {
+    await page.request.post(`/api/admin/instances/${second.id}/delete`, { headers });
+  }
+});
+
 test('découverte : fiche par l’URL, watchlist, puis page Watchlist', async ({ page }) => {
   await page.goto('/decouverte?onglet=tendances');
   await expect(
@@ -118,10 +176,9 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
   isMobile,
 }) => {
   // alice a vu « Orbite Basse » (TMDB 9001) et des épisodes des « Veilleurs ».
+  await setTracearrLink(page, 'alice');
   await page.goto('/profil');
   const card = page.getByTestId('profile-tracearr');
-  await card.getByTestId('profile-tracearr-account').click();
-  await page.getByRole('option', { name: 'alice' }).click();
   await expect(card.getByTestId('profile-tracearr-sync')).toContainText('3 lectures');
   try {
     // « Pour vous » par défaut, sans les requêtes des autres onglets.
@@ -181,9 +238,106 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
     );
     await expect(page.getByText('Films les mieux notés')).toBeVisible();
   } finally {
+    await setTracearrLink(page, null);
     await page.goto('/profil');
-    await page.getByTestId('profile-tracearr-account').locator('.v-field__clearable').click();
     await expect(page.getByTestId('profile-tracearr-sync')).toHaveCount(0);
+  }
+});
+
+test('recommandé pour vous : d’après Emby, en tête de « Pour vous » et en widget d’accueil', async ({
+  page,
+  isMobile,
+}) => {
+  // Lien Emby posé par l'API : la fenêtre du compte lirait aussi les
+  // utilisateurs Seerr, gardés une minute, et fausserait les tests Seerr suivants.
+  const link = async (embyUserId: string | null) => {
+    const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as {
+      token: string;
+    };
+    const { users } = (await (await page.request.get('/api/admin/users')).json()) as {
+      users: { id: number; email: string }[];
+    };
+    const admin = users.find((user) => user.email === ADMIN.email);
+    expect(admin).toBeDefined();
+    const saved = await page.request.post(`/api/admin/users/${String(admin?.id)}/save`, {
+      headers: { 'x-csrf-token': token },
+      data: { embyUserId },
+    });
+    expect(saved.ok()).toBe(true);
+  };
+  // alice a vu Orbite Basse (TMDB 9001) sur le faux Emby : ses recommandations
+  // TMDB (Le Grand Détour, Nébuleuse) sont proposées, sans Orbite Basse.
+  await link(EMBY_ALICE);
+  try {
+    await page.goto('/decouverte?onglet=pour-vous');
+    const row = page.getByTestId('discover-watched');
+    await expect(row).toContainText('Recommandé pour vous');
+    await expect(row.getByTestId('media-card-movie-9801')).toBeVisible();
+    await expect(row.getByTestId('media-card-movie-9001')).toHaveCount(0);
+    const open = row.getByTestId('media-card-movie-9801').getByTestId('media-card-open');
+    await expect(open).toHaveAttribute(
+      'aria-description',
+      /Parce que vous avez regardé .*Orbite Basse/,
+    );
+    if (!isMobile) {
+      await open.hover();
+      await expect(
+        page.getByRole('tooltip', { name: /Parce que vous avez regardé/ }),
+      ).toContainText('Orbite Basse');
+    }
+
+    // « Tout voir » : page dédiée, filtres (feuille du bas sur mobile) et tri.
+    await row.getByRole('link', { name: /Tout voir/ }).click();
+    await expect(page).toHaveURL(/\/decouverte\/recommandations$/);
+    const view = page.getByTestId('recommendations-view');
+    await expect(
+      view.getByTestId('recommendations-grid').getByTestId('media-card-movie-9801'),
+    ).toBeVisible();
+    const count = view.getByTestId('recommendations-count');
+    await expect(count).not.toHaveText('Aucun titre');
+    if (isMobile) await view.getByTestId('recommendations-filters-open').click();
+    const filters = isMobile ? page.locator('.v-bottom-sheet') : view;
+    await filters.getByRole('button', { name: 'Séries', exact: true }).click();
+    if (isMobile) await page.getByRole('button', { name: 'Appliquer' }).click();
+    // alice n'a vu aucune série reconnue par TMDB : rien à proposer en séries.
+    await expect(count).toHaveText('Aucun titre');
+    await expect(view.getByTestId('recommendations-no-results')).toBeVisible();
+    await view.getByRole('button', { name: 'Réinitialiser' }).click();
+    await expect(view.getByTestId('media-card-movie-9801')).toBeVisible();
+
+    // Année : décennies présentes suivies de leurs années (« Nébuleuse » : 2025).
+    if (isMobile) await view.getByTestId('recommendations-filters-open').click();
+    await filters.getByTestId('recommendations-year').click();
+    await expect(page.getByRole('option', { name: '– 2025' })).toBeVisible();
+    await page.getByRole('option', { name: 'Années 2020' }).click();
+    if (isMobile) await page.getByRole('button', { name: 'Appliquer' }).click();
+    await expect(view.getByTestId('media-card-movie-9801')).toBeVisible();
+    await view.getByRole('button', { name: 'Réinitialiser' }).click();
+
+    // Widget d'accueil « Recommandé pour vous », ajouté depuis le catalogue.
+    await page.goto('/tableau-de-bord');
+    await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+    await page.getByTestId('layout-edit').click();
+    await page.getByTestId('layout-add').click();
+    const catalog = page.getByTestId('layout-catalog');
+    await catalog
+      .getByTestId('layout-catalog-group-discover')
+      .getByTestId('layout-catalog-recommended')
+      .click();
+    await page.getByTestId('layout-catalog-confirm').click();
+    await page.getByTestId('layout-save').click();
+    await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+    const widget = page.getByTestId('card-recommended');
+    await expect(widget).toContainText('Recommandé pour vous');
+    await expect(widget.getByTestId('media-card-movie-9801')).toBeVisible();
+  } finally {
+    const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as {
+      token: string;
+    };
+    await page.request.post('/api/tableau-de-bord/disposition/reinitialiser', {
+      headers: { 'x-csrf-token': token },
+    });
+    await link(null);
   }
 });
 
@@ -274,9 +428,28 @@ test('recherche globale : bibliothèque et en ligne', async ({ page, isMobile })
     await page.getByTestId('global-search-open').click();
     await page.getByTestId('global-search').locator('input').fill('orbite');
     await expect(page.getByTestId('global-search-results')).toContainText('Orbite Basse II');
-    await page.getByTestId('search-hit-local').first().click();
+    // « Orbite Basse » commence par la requête : carte du meilleur résultat.
+    await page.getByTestId('search-best').click();
     await expect(page.getByTestId('quicklook')).toBeVisible();
   }
+});
+
+test('recherche globale : fautes tolérées, artistes et livres, filtre de type (lot 37)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(isMobile ? '/plus' : '/profil');
+  await page.getByTestId('global-search-open').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[data-test="global-search"] input').fill('phars');
+  const results = page.getByTestId('global-search-results');
+  // Faute de frappe : l'artiste Lidarr et le livre Chaptarr sont trouvés.
+  await expect(results).toContainText('Les Phares');
+  await expect(results).toContainText('Le Phare des brumes');
+  await page.getByTestId('search-type-livre').click();
+  await expect(results).not.toContainText('Les Phares');
+  await results.getByText('Le Phare des brumes').click();
+  await expect(page).toHaveURL(/\/livres\/13$/);
 });
 
 test('découverte : « Tout voir » d’une rangée, onglet Collections', async ({ page }) => {

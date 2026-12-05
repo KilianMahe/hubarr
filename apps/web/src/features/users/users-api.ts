@@ -4,20 +4,32 @@
 // regroupées par famille comme le tiroir.
 
 import {
-  SERVICES,
-  SERVICE_FAMILIES,
-  SERVICE_IDS,
-  SERVICE_SETTINGS,
   arrOkSchema,
-  embyUsersResponseSchema,
+  isInstanceType,
   managedUserSchema,
+  mediaAuthSettingsSchema,
+  mediaCandidatesResponseSchema,
+  mediaImportResponseSchema,
+  mediaServerUsersResponseSchema,
+  oidcRequestsResponseSchema,
+  oidcSettingsSchema,
+  permissionKey,
   plexAuthSettingsSchema,
   plexCandidatesResponseSchema,
   plexImportResponseSchema,
-  permissionKey,
   seerrLinksResponseSchema,
+  SERVICE_FAMILIES,
+  SERVICE_IDS,
+  SERVICE_SETTINGS,
+  SERVICES,
+  tracearrAdminLinkSchema,
   userListResponseSchema,
   type BootstrapServices,
+  type MediaAuthService,
+  type MediaAuthSettings,
+  type MediaImportRequest,
+  type OidcApproveRequest,
+  type OidcSettingsSave,
   type PlexAuthSettings,
   type PlexImportRequest,
   type ServiceFamily,
@@ -32,7 +44,22 @@ export const USERS_KEY = ['admin', 'users'] as const;
 export const PLEX_CANDIDATES_KEY = ['admin', 'users', 'plex'] as const;
 export const PLEX_AUTH_KEY = ['admin', 'users', 'plex-settings'] as const;
 export const SEERR_LINKS_KEY = ['admin', 'users', 'seerr'] as const;
-export const EMBY_USERS_KEY = ['admin', 'users', 'emby'] as const;
+/** Identité Tracearr d'un compte, choisie par l'admin (PT-BLANC-01). */
+export const tracearrLinkKey = (id: number) => ['admin', 'users', id, 'tracearr'] as const;
+/** Utilisateurs d'Emby ou de Jellyfin proposés au lien d'un compte. */
+export const mediaServerUsersKey = (service: 'emby' | 'jellyfin') =>
+  ['admin', 'users', service] as const;
+
+/** Utilisateurs d'Emby ou de Jellyfin importables (lot 29). */
+export const mediaCandidatesKey = (service: MediaAuthService) =>
+  ['admin', 'users', service, 'import'] as const;
+/** Authentification unique (lot 40) : réglage et demandes en attente. */
+export const OIDC_SETTINGS_KEY = ['admin', 'users', 'oidc-settings'] as const;
+export const OIDC_REQUESTS_KEY = ['admin', 'users', 'oidc-requests'] as const;
+
+/** Réglage de la connexion avec Emby ou Jellyfin. */
+export const mediaAuthKey = (service: MediaAuthService) =>
+  ['admin', 'users', `${service}-settings`] as const;
 
 export const usersApi = {
   list: (signal?: AbortSignal) => api.get('/api/admin/users', userListResponseSchema, signal),
@@ -48,11 +75,33 @@ export const usersApi = {
     api.get('/api/admin/users/plex/settings', plexAuthSettingsSchema, signal),
   savePlexSettings: (body: PlexAuthSettings) =>
     api.post('/api/admin/users/plex/settings', body, plexAuthSettingsSchema),
+  tracearrLink: (id: number, signal?: AbortSignal) =>
+    api.get(`/api/admin/users/${id}/tracearr`, tracearrAdminLinkSchema, signal),
+  setTracearrLink: (id: number, key: string | null) =>
+    api.post(`/api/admin/users/${id}/tracearr`, { key }, tracearrAdminLinkSchema),
   seerrLinks: (signal?: AbortSignal) =>
     api.get('/api/admin/users/seerr', seerrLinksResponseSchema, signal),
-  /** Utilisateurs Emby proposés au lien d'un compte (suivi de lecture, lot 8.2). */
-  embyUsers: (signal?: AbortSignal) =>
-    api.get('/api/admin/users/emby', embyUsersResponseSchema, signal),
+  mediaCandidates: (service: MediaAuthService, signal?: AbortSignal) =>
+    api.get(`/api/admin/users/${service}/import`, mediaCandidatesResponseSchema, signal),
+  mediaImport: (service: MediaAuthService, body: MediaImportRequest) =>
+    api.post(`/api/admin/users/${service}/import`, body, mediaImportResponseSchema),
+  mediaSettings: (service: MediaAuthService, signal?: AbortSignal) =>
+    api.get(`/api/admin/users/${service}/settings`, mediaAuthSettingsSchema, signal),
+  saveMediaSettings: (service: MediaAuthService, body: MediaAuthSettings) =>
+    api.post(`/api/admin/users/${service}/settings`, body, mediaAuthSettingsSchema),
+  /** Utilisateurs d'Emby (lot 8.2) ou de Jellyfin (lot 28) proposés au lien d'un compte. */
+  mediaServerUsers: (service: 'emby' | 'jellyfin', signal?: AbortSignal) =>
+    api.get(`/api/admin/users/${service}`, mediaServerUsersResponseSchema, signal),
+  oidcSettings: (signal?: AbortSignal) =>
+    api.get('/api/admin/users/oidc/settings', oidcSettingsSchema, signal),
+  saveOidcSettings: (body: OidcSettingsSave) =>
+    api.post('/api/admin/users/oidc/settings', body, oidcSettingsSchema),
+  oidcRequests: (signal?: AbortSignal) =>
+    api.get('/api/admin/users/oidc/requests', oidcRequestsResponseSchema, signal),
+  approveOidcRequest: (id: number, body: OidcApproveRequest) =>
+    api.post(`/api/admin/users/oidc/requests/${id}/approve`, body, managedUserSchema),
+  refuseOidcRequest: (id: number) =>
+    api.post(`/api/admin/users/oidc/requests/${id}/refuse`, {}, arrOkSchema),
 };
 
 export interface PermissionRow {
@@ -79,8 +128,8 @@ export function permissionGroups(
   const rows: PermissionRow[] = [];
   for (const id of SERVICE_IDS) {
     const label = SERVICE_SETTINGS[id].label;
-    if (id === 'radarr' || id === 'sonarr') {
-      for (const instance of services.instances[id]) {
+    if (isInstanceType(id)) {
+      for (const instance of services.instances[id] ?? []) {
         const key = permissionKey(id, instance.slug);
         rows.push({ key, service: id, label: `${label} · ${instance.name}` });
       }

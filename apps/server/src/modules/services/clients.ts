@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Fabrique des clients HTTP des services à clé d'API (Radarr, Sonarr, Prowlarr,
+// Fabrique des clients HTTP des services à clé d'API (Radarr, Sonarr, Lidarr, Prowlarr,
 // Seerr, Bazarr) sur le socle `integrations/http`, et clients typés par service.
 //
 // Pas de cache de clients : un client à clé d'API ne garde aucun état (le
@@ -8,10 +8,14 @@
 
 import type { FastifyInstance } from 'fastify';
 import { HttpClient, UpstreamError, apiKeyHeader } from '../../integrations/http';
+import { arrApiPath } from '../../integrations/arr/client';
 import { RadarrClient } from '../../integrations/radarr/client';
+import { ChaptarrClient } from '../../integrations/chaptarr/client';
+import { LidarrClient } from '../../integrations/lidarr/client';
 import { SonarrClient } from '../../integrations/sonarr/client';
 import { apiKeyOf, type InstanceRow } from '../instances/instances';
 import { isServiceConfigured, readServiceConfig } from './config';
+import { isInstanceType } from '@hubarr/shared';
 
 function options(app: FastifyInstance) {
   return {
@@ -21,13 +25,18 @@ function options(app: FastifyInstance) {
   };
 }
 
-/** Client d'une instance Radarr/Sonarr (disjoncteur propre à l'instance). */
+/**
+ * Client d'une instance Radarr/Sonarr/Lidarr (disjoncteur propre à
+ * l'instance). Lidarr sert en `/api/v1` les chemins communs écrits en
+ * `/api/v3` (administration, lot 35b).
+ */
 export function arrClient(app: FastifyInstance, row: InstanceRow): HttpClient {
   return new HttpClient({
-    service: row.type === 'sonarr' ? 'sonarr' : 'radarr',
+    service: isInstanceType(row.type) ? row.type : 'radarr',
     instance: row.slug,
     baseUrl: row.url,
     auth: apiKeyHeader('X-Api-Key', apiKeyOf(row) ?? ''),
+    ...(row.type === 'lidarr' ? { rewritePath: (path: string) => arrApiPath(path, 'v1') } : {}),
     ...options(app),
   });
 }
@@ -46,10 +55,22 @@ export function sonarrClient(app: FastifyInstance, row: InstanceRow): SonarrClie
   return new SonarrClient(arrClient(app, row));
 }
 
-/** Client de Prowlarr, de Seerr ou de Bazarr ; lève `not_configured` s'il ne l'est pas. */
+/** Client typé d'une instance Lidarr. */
+export function lidarrClient(app: FastifyInstance, row: InstanceRow): LidarrClient {
+  if (row.type !== 'lidarr')
+    throw new TypeError(`instance ${row.slug} : type ${row.type}, lidarr attendu`);
+  return new LidarrClient(arrClient(app, row));
+}
+
+/** Client typé de Chaptarr (instance unique, lot 36) ; lève `not_configured` s'il ne l'est pas. */
+export function chaptarrClient(app: FastifyInstance): ChaptarrClient {
+  return new ChaptarrClient(apiKeyServiceClient(app, 'chaptarr'));
+}
+
+/** Client de Prowlarr, de Chaptarr, de Seerr ou de Bazarr ; lève `not_configured` s'il ne l'est pas. */
 export function apiKeyServiceClient(
   app: FastifyInstance,
-  service: 'prowlarr' | 'seerr' | 'bazarr',
+  service: 'prowlarr' | 'chaptarr' | 'seerr' | 'bazarr',
 ): HttpClient {
   if (!isServiceConfigured(app.db, service)) {
     throw new UpstreamError('not_configured', { service });
@@ -59,6 +80,9 @@ export function apiKeyServiceClient(
     service,
     baseUrl: config.url,
     auth: apiKeyHeader(service === 'bazarr' ? 'X-API-KEY' : 'X-Api-Key', config.apiKey),
+    // Chaptarr sert en `/api/v1` les chemins communs de l'administration *arr,
+    // écrits en `/api/v3` (lot 36b) ; ses propres appels sont déjà en v1.
+    ...(service === 'chaptarr' ? { rewritePath: (path: string) => arrApiPath(path, 'v1') } : {}),
     ...options(app),
   });
 }

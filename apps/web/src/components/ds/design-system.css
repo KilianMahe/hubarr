@@ -120,6 +120,42 @@
   gap: 8px;
 }
 
+/* En-tête des statistiques (Tautulli, Plex) : titre, puis filtres à droite
+   (période, utilisateur), qui passent dessous sur un écran étroit. */
+.stats-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.stats-head__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.stats-head__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.stats-head__user {
+  min-width: 200px;
+  max-width: 240px;
+}
+@media (max-width: 959px) {
+  .stats-head__filters {
+    margin-inline-start: 0;
+    width: 100%;
+  }
+  .stats-head__user {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+}
+
 /* Champs en pilule (P5c.2, V13) : contour d'un seul tenant. Les trois
    segments de Vuetify (début, encoche, fin) laissaient des traits verticaux à
    leurs jonctions une fois les coins arrondis, surtout à une densité d'écran

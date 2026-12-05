@@ -12,6 +12,7 @@ import {
   DIAGNOSIS_CATEGORIES,
   INSTANCE_TYPES,
   INTERNAL_FEATURES,
+  isInstanceType,
   type FlatServiceId,
 } from '../constants/service-settings';
 import { SERVICE_IDS, type ServiceId } from '../constants/services';
@@ -23,9 +24,7 @@ import {
 } from './preferences';
 import { exportCountsSchema } from './backup';
 
-const FLAT_SERVICE_IDS = SERVICE_IDS.filter(
-  (id): id is FlatServiceId => id !== 'radarr' && id !== 'sonarr',
-);
+const FLAT_SERVICE_IDS = SERVICE_IDS.filter((id): id is FlatServiceId => !isInstanceType(id));
 
 export const flatServiceIdSchema = z.enum(FLAT_SERVICE_IDS as [FlatServiceId, ...FlatServiceId[]]);
 export const serviceIdSchema = z.enum(SERVICE_IDS as [ServiceId, ...ServiceId[]]);
@@ -72,18 +71,6 @@ const SIDEBAR_VISIBILITY_IDS: [string, ...string[]] = [...INTERNAL_FEATURES, ...
 /** Service ou page interne masquable du menu latéral. */
 export const sidebarVisibilityIdSchema = z.enum(SIDEBAR_VISIBILITY_IDS);
 
-export const aboutInfoSchema = z.object({
-  version: z.string(),
-  nodeVersion: z.string(),
-  databasePath: z.string(),
-  databaseSize: z.number().int(),
-  avatarsDir: z.string(),
-  userCount: z.number().int(),
-  serverTime: z.string(),
-  timezone: z.string(),
-});
-export type AboutInfo = z.infer<typeof aboutInfoSchema>;
-
 export const settingsResponseSchema = z.object({
   services: z.record(flatServiceIdSchema, flatServiceStateSchema),
   instances: z.record(instanceTypeSchema, z.array(serviceInstanceSchema)),
@@ -96,7 +83,6 @@ export const settingsResponseSchema = z.object({
   timezones: z.array(z.string()),
   dashboard: dashboardLayoutSchema,
   backup: exportCountsSchema,
-  about: aboutInfoSchema,
 });
 export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
 

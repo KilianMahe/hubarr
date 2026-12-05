@@ -201,7 +201,7 @@ describe('CRUD des indexeurs', () => {
       implementation: 'Cardigann',
       configContract: 'CardigannSettings',
       fields: [
-        { name: 'baseUrl', value: 'https://mirror.example/' },
+        { name: 'baseUrl', value: 'https://indexer1.example/' },
         { name: 'password', value: ARR_SECRET_MASK },
       ],
     });
@@ -209,10 +209,34 @@ describe('CRUD des indexeurs', () => {
     const sent = env.prowlarr.callsTo('PUT', '/api/v1/indexer/1')[0]?.body as Provider;
     expect(sent.id).toBe(1);
     expect(sent.fields).toEqual([
-      { name: 'baseUrl', value: 'https://mirror.example/' },
+      { name: 'baseUrl', value: 'https://indexer1.example/' },
       { name: 'password', value: 'secret-1' },
     ]);
     expect(response.body).not.toContain('secret-1');
+  });
+
+  it('secret masqué vers une autre adresse : refusé en modification et en test (PT-BLANC-02)', async () => {
+    env = await prowlarrEnv();
+    env.prowlarr.on('GET', '/api/v1/indexer/1', rawIndexer(1));
+    env.prowlarr.onCall('PUT', '/api/v1/indexer/1', (call) => ({ status: 202, body: call.body }));
+    env.prowlarr.on('POST', '/api/v1/indexer/test');
+    const payload = {
+      id: 1,
+      name: 'Indexer 1',
+      implementation: 'Cardigann',
+      configContract: 'CardigannSettings',
+      fields: [
+        { name: 'baseUrl', value: 'https://attacker.example/' },
+        { name: 'password', value: ARR_SECRET_MASK },
+      ],
+    };
+    for (const path of ['/indexer/1/update', '/indexer/test']) {
+      const response = await env.browser.post(env.url(path), payload);
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ message: 'media.api.secret_reentry' });
+    }
+    expect(env.prowlarr.callsTo('PUT', '/api/v1/indexer/1')).toHaveLength(0);
+    expect(env.prowlarr.callsTo('POST', '/api/v1/indexer/test')).toHaveLength(0);
   });
 
   it('suppression (n° 243) et suppression groupée (n° 290)', async () => {

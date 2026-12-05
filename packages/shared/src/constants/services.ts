@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Catalogue des 17 services pilotés par Hubarr et leur famille, qui
+// Catalogue des 20 services pilotés par Hubarr et leur famille, qui
 // ordonne le tiroir de navigation (ARRS, TÉLÉCHARGEMENTS, SERVEUR,
 // DEMANDES, AUTRES). L'ordre des clés est l'ordre d'affichage.
 
@@ -9,6 +9,8 @@ export type ServiceFamily = (typeof SERVICE_FAMILIES)[number];
 export const SERVICES = {
   radarr: { family: 'arrs', multiInstance: true },
   sonarr: { family: 'arrs', multiInstance: true },
+  lidarr: { family: 'arrs', multiInstance: true },
+  chaptarr: { family: 'arrs', multiInstance: false },
   prowlarr: { family: 'arrs', multiInstance: false },
   bazarr: { family: 'arrs', multiInstance: false },
   qbittorrent: { family: 'downloads', multiInstance: false },
@@ -20,6 +22,7 @@ export const SERVICES = {
   tautulli: { family: 'server', multiInstance: false },
   tracearr: { family: 'server', multiInstance: false },
   emby: { family: 'server', multiInstance: false },
+  jellyfin: { family: 'server', multiInstance: false },
   plex: { family: 'server', multiInstance: false },
   seerr: { family: 'requests', multiInstance: false },
   tmdb: { family: 'others', multiInstance: false },

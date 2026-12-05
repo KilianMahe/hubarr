@@ -30,6 +30,7 @@ const query = useQuery({
     topic: 'health',
     queryKey: ['dashboard', 'health'],
     fallbackMs: HEALTH_POLL_MS,
+    family: 'monitoring',
   }),
   retry: false,
 });

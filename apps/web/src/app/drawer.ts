@@ -7,17 +7,21 @@
 //   active, ou un lien direct s'il n'y en a qu'une ; Maintenance pour les
 //   admins (onglets Nettoyage et Fichiers orphelins) ;
 // - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité ;
-// - INFRASTRUCTURE : TrueNAS.
+// - INFRASTRUCTURE : TrueNAS ; Services (page Monitoring, compteur des
+//   services qui répondent) pour les admins.
 // Un groupe qui ne garde qu'une entrée devient un lien direct vers elle.
 
 import {
   instanceColor,
+  isInstanceType,
   type BootstrapServices,
+  type InstanceType,
   type ServiceId,
   type ServicesHealthResponse,
 } from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
 import {
+  msArticle,
   msBuild,
   msCalendarMonth,
   msDns,
@@ -25,6 +29,9 @@ import {
   msExplore,
   msHomeFill,
   msInbox,
+  msLibraryMusic,
+  msMenuBook,
+  msMonitorHeart,
   msMovie,
   msPlayCircle,
   msRadar,
@@ -32,17 +39,18 @@ import {
   msTv,
 } from '../components/symbols';
 import { MAINTENANCE_ROUTE_NAMES } from '../features/maintenance/maintenance-nav';
-import { calendarTabVisible, discoverTabVisible } from './home-tabs';
+import { calendarTabVisible, discoverTabVisible, weeklyDigestVisible } from './home-tabs';
 import {
-  SERVICE_PAGES,
+  instancesOf,
   isConfigured,
   isVisibleInSidebar,
+  SERVICE_PAGES,
   serviceIndexLocation,
   serviceLabel,
 } from './services';
 
 /** Compteur affiché à droite d'une entrée (relu par la barre latérale). */
-export type SidebarBadge = 'seerr' | 'streams' | 'download' | 'library';
+export type SidebarBadge = 'seerr' | 'streams' | 'download' | 'library' | 'health';
 
 export interface DrawerServiceItem {
   /** Identifiant stable (`data-drawer-item`) : clé i18n, service ou `service:slug`. */
@@ -95,7 +103,7 @@ const DOWNLOAD_ROUTES: ReadonlySet<string> = new Set([
   'usenet',
   'usenet-history',
 ]);
-const ACTIVITY_SOURCES: ServiceId[] = ['tautulli', 'tracearr', 'emby', 'plex'];
+const ACTIVITY_SOURCES: ServiceId[] = ['tautulli', 'tracearr', 'emby', 'jellyfin', 'plex'];
 
 function shown(services: BootstrapServices, id: ServiceId): boolean {
   return isConfigured(services, id) && isVisibleInSidebar(services, id);
@@ -140,13 +148,20 @@ function group(
   return { key, labelKey, icon, children: rows, ...extra };
 }
 
-/** Bibliothèque Radarr ou Sonarr : une ligne par instance active, avec sa couleur. */
-function library(services: BootstrapServices, id: 'radarr' | 'sonarr'): DrawerServiceItem | null {
+/** Libellé et icône de la bibliothèque de chaque service à instances. */
+const LIBRARIES: Record<InstanceType, { labelKey: string; icon: string }> = {
+  radarr: { labelKey: 'sidebar.nav.films', icon: msMovie },
+  sonarr: { labelKey: 'sidebar.nav.series', icon: msTv },
+  lidarr: { labelKey: 'sidebar.nav.music', icon: msLibraryMusic },
+};
+
+/** Bibliothèque Radarr, Sonarr ou Lidarr : une ligne par instance active, avec sa couleur. */
+function library(services: BootstrapServices, id: InstanceType): DrawerServiceItem | null {
   if (!shown(services, id)) return null;
   const route = SERVICE_PAGES[id]?.route ?? id;
   // Couleur : rang parmi les instances actives (comme les autres écrans), puis
   // seules les instances « dans le menu » sont gardées.
-  const rows = services.instances[id]
+  const rows = instancesOf(services, id)
     .filter((row) => row.enabled)
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => row.inMenu !== false)
@@ -162,8 +177,7 @@ function library(services: BootstrapServices, id: 'radarr' | 'sonarr'): DrawerSe
       to: { name: route, params: { slug: row.slug } },
       badge: 'library',
     }));
-  const labelKey = id === 'radarr' ? 'sidebar.nav.films' : 'sidebar.nav.series';
-  const icon = id === 'radarr' ? msMovie : msTv;
+  const { labelKey, icon } = LIBRARIES[id];
   const item = group(id, labelKey, icon, rows);
   // Lien direct : la clé reste celle du service (`data-drawer-item="radarr"`).
   return item && rows.length === 1 ? { ...item, key: id } : item;
@@ -197,6 +211,13 @@ export function buildDrawerSections(
       icon: msCalendarMonth,
       to: { name: 'calendar' },
     });
+  if (weeklyDigestVisible(services))
+    head.push({
+      key: 'weekly-digest',
+      labelKey: 'sidebar.nav.weekly_digest',
+      icon: msArticle,
+      to: { name: 'weekly-digest' },
+    });
   if (shown(services, 'seerr'))
     head.push({
       key: 'seerr',
@@ -207,7 +228,20 @@ export function buildDrawerSections(
       badge: 'seerr',
     });
 
-  const libraryItems = [library(services, 'radarr'), library(services, 'sonarr')];
+  const libraryItems = [
+    library(services, 'radarr'),
+    library(services, 'sonarr'),
+    library(services, 'lidarr'),
+    // Livres : Chaptarr, instance unique (lot 36).
+    shown(services, 'chaptarr')
+      ? group(
+          'chaptarr',
+          'sidebar.nav.books',
+          msMenuBook,
+          [serviceRow(services, 'chaptarr')].filter((i) => i !== null),
+        )
+      : null,
+  ];
   // Maintenance (onglets Nettoyage et Fichiers orphelins) : admins, avec une
   // bibliothèque affichée ; active sur ses deux onglets.
   if (options.admin === true && libraryItems.some((item) => item !== null))
@@ -265,7 +299,21 @@ export function buildDrawerSections(
   const pipelineShown = present(pipelineItems);
   if (pipelineShown.length > 0)
     sections.push({ titleKey: 'sidebar.section.pipeline', items: pipelineShown });
-  const infrastructureShown = present([single('truenas', 'sidebar.nav.truenas', msDns)]);
+  // Services : page Monitoring (admins), avec le nombre de services qui répondent.
+  const monitoring: DrawerServiceItem | null =
+    options.admin === true
+      ? {
+          key: 'monitoring',
+          labelKey: 'sidebar.nav.services',
+          icon: msMonitorHeart,
+          to: { name: 'monitoring' },
+          badge: 'health',
+        }
+      : null;
+  const infrastructureShown = present([
+    single('truenas', 'sidebar.nav.truenas', msDns),
+    monitoring,
+  ]);
   if (infrastructureShown.length > 0)
     sections.push({ titleKey: 'sidebar.section.infrastructure', items: infrastructureShown });
   return sections;
@@ -278,8 +326,8 @@ export function healthColor(
 ): string | null {
   if (health === undefined || item.service === undefined) return null;
   let state: boolean | null | undefined;
-  if ((item.service === 'radarr' || item.service === 'sonarr') && item.instance !== undefined) {
-    state = health.instances[item.service].find((row) => row.slug === item.instance)?.state;
+  if (isInstanceType(item.service) && item.instance !== undefined) {
+    state = (health.instances[item.service] ?? []).find((row) => row.slug === item.instance)?.state;
   } else {
     state = health.services[item.service];
   }

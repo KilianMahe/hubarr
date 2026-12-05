@@ -13,11 +13,14 @@
 // bloqué…). L'URL du service n'est renvoyée qu'aux admins.
 
 import {
-  HEALTH_FLAT_SERVICES,
   appHealthResponseSchema,
+  HEALTH_FLAT_SERVICES,
+  INSTANCE_TYPES,
+  isInstanceType,
   isServiceId,
   serviceDiagnosisResponseSchema,
   servicesHealthResponseSchema,
+  type InstanceType,
   type ServicesHealthResponse,
 } from '@hubarr/shared';
 import { sql } from 'drizzle-orm';
@@ -34,6 +37,8 @@ export interface HealthRoutesOptions {
   now?: () => number;
 }
 
+/** Santé des instances, par type (toutes les clés présentes). */
+type InstancesHealth = Record<InstanceType, ServicesHealthResponse['instances']['radarr']>;
 /**
  * État de chaque service et de chaque instance Radarr/Sonarr active (menu
  * santé, tiroir, paramètres, flux temps réel `health`).
@@ -58,8 +63,8 @@ export async function servicesHealth(
   const latency: Record<string, number | null> = Object.fromEntries(
     results.map(([service, result]) => [service, latencyOf(result.latencyMs)]),
   );
-  const instances: ServicesHealthResponse['instances'] = { radarr: [], sonarr: [] };
-  for (const type of ['radarr', 'sonarr'] as const) {
+  const instances: InstancesHealth = { radarr: [], sonarr: [], lidarr: [] };
+  for (const type of INSTANCE_TYPES) {
     const rows = listEnabledInstances(app.db, type);
     instances[type] = await Promise.all(
       rows.map(async (row) => {
@@ -78,8 +83,7 @@ export async function servicesHealth(
   }
   const all = [
     ...flat.map(([, state]) => state),
-    ...instances.radarr.map((row) => row.state),
-    ...instances.sonarr.map((row) => row.state),
+    ...INSTANCE_TYPES.flatMap((type) => instances[type].map((row) => row.state)),
   ];
   const known = all.filter((state) => state !== null);
   return {
@@ -103,21 +107,19 @@ export function scopeHealth(
   if (scope.admin) return health;
   const services: Record<string, boolean | null> = {};
   for (const [id, state] of Object.entries(health.services)) {
-    if (isServiceId(id) && id !== 'radarr' && id !== 'sonarr' && scope.can(id, null))
-      services[id] = state;
+    if (isServiceId(id) && !isInstanceType(id) && scope.can(id, null)) services[id] = state;
   }
-  const instances: ServicesHealthResponse['instances'] = { radarr: [], sonarr: [] };
-  for (const type of ['radarr', 'sonarr'] as const) {
-    instances[type] = health.instances[type].filter((row) => scope.can(type, row.slug));
+  const instances: InstancesHealth = { radarr: [], sonarr: [], lidarr: [] };
+  for (const type of INSTANCE_TYPES) {
+    instances[type] = (health.instances[type] ?? []).filter((row) => scope.can(type, row.slug));
     const states = instances[type].map((row) => row.state).filter((state) => state !== null);
     services[type] = states.length === 0 ? null : states.every(Boolean);
   }
   const known = [
     ...Object.entries(services)
-      .filter(([id]) => id !== 'radarr' && id !== 'sonarr')
+      .filter(([id]) => !isInstanceType(id))
       .map(([, state]) => state),
-    ...instances.radarr.map((row) => row.state),
-    ...instances.sonarr.map((row) => row.state),
+    ...INSTANCE_TYPES.flatMap((type) => instances[type].map((row) => row.state)),
   ].filter((state) => state !== null);
   const latency =
     health.latency === undefined
@@ -181,7 +183,7 @@ export const healthRoutes: FastifyPluginAsync<HealthRoutesOptions> = async (inst
       const slug = request.query.instance;
       if (!request.access.can(service, slug ?? null)) throw new ApiError(403, 'FORBIDDEN');
       const instance =
-        slug !== undefined && (service === 'radarr' || service === 'sonarr')
+        slug !== undefined && isInstanceType(service)
           ? getInstanceBySlug(app.db, service, slug)
           : undefined;
       if (instance === null) throw new ApiError(404, 'NOT_FOUND');

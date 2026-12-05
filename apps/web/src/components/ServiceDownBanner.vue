@@ -5,7 +5,7 @@
 // (SABnzbd) ou injoignable ; jeton Plex refusé : invitation à se reconnecter
 // à Plex depuis les paramètres (lot 7.4). « Réessayer » relance la détection (un admin vide
 // aussi le disjoncteur côté serveur).
-import { serviceDiagnosisResponseSchema, type ServiceId } from '@hubarr/shared';
+import { isInstanceType, serviceDiagnosisResponseSchema, type ServiceId } from '@hubarr/shared';
 import { msErrorFill } from './symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -25,9 +25,10 @@ const retrying = ref(false);
 const down = computed(() => {
   const data = health.data.value;
   if (data === undefined) return false;
-  if ((props.service === 'radarr' || props.service === 'sonarr') && props.instance !== undefined) {
+  if (isInstanceType(props.service) && props.instance !== undefined) {
     return (
-      data.instances[props.service].find((row) => row.slug === props.instance)?.state === false
+      (data.instances[props.service] ?? []).find((row) => row.slug === props.instance)?.state ===
+      false
     );
   }
   return data.services[props.service] === false;

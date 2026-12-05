@@ -7,6 +7,7 @@
 import type { Episode, EpisodeFile, SeriesDetail, SeriesRelease } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
+import { defaultDisplayValues } from '@hubarr/shared';
 import {
   episodeInfoRows,
   episodeStatus,
@@ -21,6 +22,7 @@ import {
 import { settle } from './helpers';
 import {
   SERIES,
+  SONARR_BAZARR_SERVICES,
   SONARR_READER,
   cleanupMounted,
   clickIn,
@@ -637,6 +639,114 @@ describe('Fiche série', () => {
     await settle();
     expect(router.currentRoute.value.name).toBe('sonarr');
     expect(document.body.textContent).toContain(SERIES[0]?.title ?? '');
+  });
+});
+
+describe('Fiche série avec Bazarr (lot 33)', () => {
+  const lang = (code: string) => ({ lang: code, hi: false, forced: false });
+  const subtitleRoutes = (tracked = true) =>
+    detailRoutes({
+      'GET /api/bazarr/subtitles/series/2': () => ({
+        body: {
+          tracked,
+          episodes: {
+            '1': { present: [lang('en')], missing: [{ lang: 'fr', hi: true, forced: false }] },
+            '2': { present: [lang('en'), lang('fr')], missing: [] },
+          },
+        },
+      }),
+      'GET /api/bazarr/search/episode/1': () => ({
+        body: {
+          results: [
+            {
+              provider: 'opensubtitles',
+              language: 'fr',
+              hi: true,
+              forced: false,
+              originalFormat: false,
+              score: 90,
+              release: 'Severance.S01E01',
+              uploader: null,
+              subtitle: 'tok',
+            },
+          ],
+        },
+      }),
+      'POST /api/bazarr/download/episode': () => ({ body: { ok: true } }),
+    });
+  const openSeason1 = async () => {
+    clickIn('[data-season="1"] .season__toggle');
+    await settle();
+  };
+
+  it('langues par épisode ; recherche d’un sous-titre manquant, téléchargé avec la série', async () => {
+    const { fetch } = await mountSeries(
+      '/medias/sonarr/series/2',
+      subtitleRoutes(),
+      {},
+      undefined,
+      { services: SONARR_BAZARR_SERVICES },
+    );
+    await openSeason1();
+    const rows = [...document.querySelectorAll('[data-test="episode-row"]')];
+    const rowOf = (code: string) => rows.find((row) => row.textContent.includes(code));
+    const first = rowOf('E01');
+    expect(first?.querySelector('[data-test="subtitle-lang-present"]')?.textContent).toBe('EN');
+    expect(first?.querySelector('[data-test="subtitle-lang-missing"]')?.textContent).toBe('FR HI');
+    // Épisode complet : pastilles sans bouton de recherche.
+    const second = rowOf('E02');
+    expect(second?.querySelectorAll('[data-test="subtitle-lang-present"]')).toHaveLength(2);
+    expect(second?.querySelector('[data-test="episode-subtitle-search"]')).toBeNull();
+
+    first?.querySelector<HTMLElement>('[data-test="episode-subtitle-search"]')?.click();
+    await settle();
+    clickIn('[data-test="bazarr-download"]');
+    await settle();
+    const download = fetch.calls.find((call) => call.url.endsWith('/api/bazarr/download/episode'));
+    expect(download?.body).toMatchObject({ seriesId: 2, episodeId: 1, provider: 'opensubtitles' });
+    expect(download?.headers['x-csrf-token']).toBe('csrf-1');
+  });
+
+  it('série non suivie par Bazarr, ou Bazarr absent : ni pastilles ni recherche', async () => {
+    const { fetch } = await mountSeries(
+      '/medias/sonarr/series/2',
+      subtitleRoutes(false),
+      {},
+      undefined,
+      {
+        services: SONARR_BAZARR_SERVICES,
+      },
+    );
+    await openSeason1();
+    expect(document.querySelector('[data-test="subtitle-langs"]')).toBeNull();
+    expect(document.querySelector('[data-test="episode-subtitle-search"]')).toBeNull();
+    cleanupMounted();
+    const second = await mountSeries('/medias/sonarr/series/2', subtitleRoutes());
+    await openSeason1();
+    expect(document.querySelector('[data-test="subtitle-langs"]')).toBeNull();
+    expect(second.fetch.calls.some((call) => call.url.includes('/api/bazarr/'))).toBe(false);
+    expect(fetch.calls.some((call) => call.url.includes('/api/bazarr/subtitles/series/2'))).toBe(
+      true,
+    );
+  });
+
+  it('option « Badges de sous-titres » désactivée : aucun badge dans la bibliothèque', async () => {
+    const statuses = { state: 'ready', items: { '2': { state: 'missing', count: 3 } } };
+    const library = (preferences: ReturnType<typeof defaultDisplayValues>) =>
+      mountSeries(
+        '/medias/sonarr/series',
+        { 'GET /api/bazarr/status/series': () => ({ body: statuses }) },
+        {},
+        undefined,
+        { services: SONARR_BAZARR_SERVICES, preferences },
+      );
+    const on = await library(defaultDisplayValues());
+    expect(document.querySelectorAll('[data-test="subtitle-badge"]')).toHaveLength(1);
+    cleanupMounted();
+    const off = await library({ ...defaultDisplayValues(), display_subtitle_badges: '0' });
+    expect(document.querySelectorAll('[data-test="subtitle-badge"]')).toHaveLength(0);
+    expect(off.fetch.calls.some((call) => call.url.includes('/api/bazarr/status'))).toBe(false);
+    expect(on.fetch.calls.some((call) => call.url.includes('/api/bazarr/status'))).toBe(true);
   });
 });
 

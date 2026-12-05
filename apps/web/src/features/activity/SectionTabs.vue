@@ -11,6 +11,8 @@ defineProps<{
   routes: Record<Section, { name: string }>;
   /** Préfixe des clés i18n des libellés (`<prefix>.<section>`). */
   labelPrefix: string;
+  /** Clé i18n d'un libellé, à la place du préfixe (« Mon Plex »). */
+  labelKey?: (section: Section) => string;
 }>();
 const { t } = useI18n();
 const { smAndDown } = useDisplay();
@@ -26,7 +28,7 @@ const { smAndDown } = useDisplay();
     class="mb-3"
   >
     <v-tab v-for="item in sections" :key="item" :value="item" :to="{ name: routes[item].name }">{{
-      t(`${labelPrefix}.${item}`)
+      t(labelKey?.(item) ?? `${labelPrefix}.${item}`)
     }}</v-tab>
   </v-tabs>
 </template>

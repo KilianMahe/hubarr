@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -52,6 +52,15 @@ describe('prepareDatabase', () => {
     tmp.remove();
   });
 
+  it('base et journal lisibles par leur propriétaire seulement (#251)', async () => {
+    mkdirSync(dataDir, { recursive: true });
+    // Base créée avant le correctif, lisible par tous.
+    writeFileSync(join(dataDir, DATABASE_FILE), '', { mode: 0o644 });
+    const { database } = await prepareDatabase({ dataDir, migrationsFolder: MIGRATIONS_FOLDER });
+    database.close();
+    expect(statSync(join(dataDir, DATABASE_FILE)).mode & 0o777).toBe(0o600);
+  });
+
   it('crée le dossier et la base, applique les migrations sans sauvegarde', async () => {
     const { database, report } = await prepareDatabase({
       dataDir,
@@ -59,12 +68,13 @@ describe('prepareDatabase', () => {
     });
     database.close();
 
-    expect(report).toEqual({ applied: 17, backupFile: null });
+    expect(report).toEqual({ applied: 21, backupFile: null });
     expect(tableNames(join(dataDir, DATABASE_FILE))).toEqual([
       '__drizzle_migrations',
       'audit_log',
       'notification_channel',
       'notification_log',
+      'oidc_request',
       'push_subscription',
       'service_instance',
       'service_sample',
@@ -72,6 +82,7 @@ describe('prepareDatabase', () => {
       'session',
       'setting',
       'stalled_download',
+      'storage_sample',
       'tracearr_sync',
       'tracearr_watch',
       'truenas_metric',

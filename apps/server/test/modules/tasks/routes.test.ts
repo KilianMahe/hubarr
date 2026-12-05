@@ -5,6 +5,7 @@
 
 import { scheduledTaskSchema, scheduledTasksResponseSchema } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSetting } from '../../../src/modules/settings/settings';
 import { sonarrEnv, type SonarrEnv } from '../series/sonarr-env';
 
 const BASE = '/api/admin/settings/tasks';
@@ -36,43 +37,50 @@ describe('tâches planifiées', () => {
     await env.close();
   });
 
-  it('sont désactivées par défaut, toutes les heures', async () => {
+  it('sont désactivées par défaut : toutes les heures, ou chaque jour à minuit', async () => {
     const response = await env.browser.get(BASE);
     expect(response.statusCode).toBe(200);
-    expect(scheduledTasksResponseSchema.parse(response.json()).tasks).toEqual([
-      {
-        id: 'sonarr_tba_refresh',
-        enabled: false,
+    const idle = { enabled: false, running: false, lastRun: null, nextRunAt: null };
+    expect(scheduledTasksResponseSchema.parse(response.json()).tasks).toEqual(
+      [
+        'sonarr_tba_refresh',
+        'arr_auto_import',
+        'cleanup_suggestions',
+        'orphan_files',
+        'plex_metadata_refresh',
+      ].map((id) => ({
+        id,
+        ...idle,
+        mode: id === 'plex_metadata_refresh' ? 'daily' : 'interval',
         intervalMinutes: 60,
-        running: false,
-        lastRun: null,
-        nextRunAt: null,
-      },
-      {
-        id: 'arr_auto_import',
-        enabled: false,
-        intervalMinutes: 60,
-        running: false,
-        lastRun: null,
-        nextRunAt: null,
-      },
-      {
-        id: 'cleanup_suggestions',
-        enabled: false,
-        intervalMinutes: 60,
-        running: false,
-        lastRun: null,
-        nextRunAt: null,
-      },
-      {
-        id: 'orphan_files',
-        enabled: false,
-        intervalMinutes: 60,
-        running: false,
-        lastRun: null,
-        nextRunAt: null,
-      },
-    ]);
+        dailyTime: '00:00',
+      })),
+    );
+  });
+
+  it('reprend les réglages enregistrés avant le mode quotidien', async () => {
+    setSetting(env.app.db, 'task_sonarr_tba_refresh', { enabled: true, intervalMinutes: 30 });
+    expect(env.app.tasks.config('sonarr_tba_refresh')).toEqual({
+      enabled: true,
+      mode: 'interval',
+      intervalMinutes: 30,
+      dailyTime: '00:00',
+    });
+  });
+
+  it('planifie une tâche quotidienne à l’heure choisie', async () => {
+    const saved = await env.browser.post(`${TASK}/save`, {
+      enabled: true,
+      mode: 'daily',
+      dailyTime: '03:15',
+    });
+    expect(saved.statusCode).toBe(200);
+    const task = scheduledTaskSchema.parse(saved.json());
+    expect(task).toMatchObject({ mode: 'daily', dailyTime: '03:15', intervalMinutes: 60 });
+    const next = new Date(task.nextRunAt ?? '');
+    expect([next.getHours(), next.getMinutes()]).toEqual([3, 15]);
+    expect(next.getTime()).toBeGreaterThan(Date.now());
+    expect(next.getTime()).toBeLessThanOrEqual(Date.now() + 25 * 3600_000);
   });
 
   it('enregistre activation et fréquence, et planifie le prochain passage', async () => {
@@ -98,6 +106,8 @@ describe('tâches planifiées', () => {
 
   it('refuse une fréquence non proposée ou une tâche inconnue', async () => {
     expect((await env.browser.post(`${TASK}/save`, { intervalMinutes: 7 })).statusCode).toBe(400);
+    expect((await env.browser.post(`${TASK}/save`, { dailyTime: '24:00' })).statusCode).toBe(400);
+    expect((await env.browser.post(`${TASK}/save`, { mode: 'weekly' })).statusCode).toBe(400);
     expect((await env.browser.post(`${BASE}/nope/save`, { enabled: true })).statusCode).toBe(400);
   });
 
@@ -131,6 +141,25 @@ describe('tâches planifiées', () => {
     await vi.waitFor(() => {
       expect(env.app.tasks.state('sonarr_tba_refresh').nextRunAt).not.toBeNull();
     });
+  });
+
+  it('passe chaque jour à heure fixe, une seule fois par jour', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 23, 50));
+    env.app.tasks.save('sonarr_tba_refresh', { enabled: true, mode: 'daily', dailyTime: '00:00' });
+    expect(env.app.tasks.state('sonarr_tba_refresh').nextRunAt).toBe(
+      new Date(2026, 11, 5, 0, 0).toISOString(),
+    );
+
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(env.sonarr.callsTo('GET', '/api/v3/queue')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => {
+      expect(env.app.tasks.state('sonarr_tba_refresh').nextRunAt).toBe(
+        new Date(2026, 11, 6, 0, 0).toISOString(),
+      );
+    });
+    expect(env.sonarr.callsTo('GET', '/api/v3/queue')).toHaveLength(1);
   });
 
   it('ne planifie rien tant que la tâche est désactivée', async () => {

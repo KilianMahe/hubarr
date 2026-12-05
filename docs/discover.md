@@ -13,8 +13,8 @@ Discover (`/decouverte`, the **Discover** tab of [**Home**](./first-start.md#hom
 Under the search field, four chips split the Discover home; only the rows of the chip shown are loaded. The chip is kept in the address (`/decouverte?onglet=tendances`), so it can be bookmarked and survives a reload. Without one, **For you** opens, or **Trending** when For you has nothing to show yet.
 
 - **For you**:
+  - **Recommended for you**, first: TMDB recommendations of the last 20 titles you watched, on every source linked to your account: Tracearr (see [Tracearr](./tracearr.md#watched)), and Plex, Emby or Jellyfin when you can open your **My Plex / My Emby / My Jellyfin** tab. A series counts once, however many episodes you watched. Titles recommended by several of them come first, then the most popular ones; titles you have already watched are left out, those in a library stay, marked, since owning a title does not mean having watched it. Hovering a poster says why it is offered (**Because you watched …**). The row shows the first 20; **View all** opens the [Recommended for you](#recommended-for-you) page. The list is computed when you open it and kept 3 hours for your account; the library state of each title is always current. The same list is the **Recommended for you** widget of the [dashboard](./dashboard.md#extra-widgets).
   - **From your library**: recommendations based on your latest additions.
-  - **Because you watched**: recommendations from the titles you watched last, when your account is linked to Tracearr (see [Tracearr](./tracearr.md#watched)). Titles you have already watched are left out; those in a library stay, marked, since owning a title does not mean having watched it.
   - **For “folder”**: one row per root folder of each Radarr and Sonarr instance, for example **For “Kids”**, subtitled with the instance (“Movies folder”). It gathers the TMDB recommendations of the titles last added to that folder (up to 20), ranks first those recommended by several of them, and leaves out titles already in a library. The rows are computed in the background and refreshed every 6 hours; a title you add disappears from them at once.
   - **Recently viewed** (kept in the browser).
 - **Trending**: the **#1 trending this week** in a compact block (poster, title, type, year, rating, overview), with **Add to [instance]**: the arrow next to it lists your Radarr (or Sonarr) instances, the default one marked, and the add window opens on the instance picked; **Add to watchlist** sits next to it. Then trending this week, popular movies and TV shows, upcoming theatrical releases, TV shows currently airing.
@@ -35,6 +35,20 @@ Rows have no scroll bar: arrows at their edges move them, on a computer as on mo
 
 A poster opens the title page: overview, cast, crew, seasons, streaming providers, rating, reviews, gallery and similar titles. Its address (`/decouverte?detail=movie/603`) can be shared. The trailer opens on YouTube.
 
+## Recommended for you
+
+`/decouverte/recommandations` (**View all** on the Discover row or on the dashboard widget) shows all your personal recommendations, up to 100, in a grid, with the number of titles kept. Filters, in a line above the grid (on mobile, in the **Filters** sheet, with the number of active filters on its button):
+
+- **Type**: all, movies or TV shows;
+- **Genre**: only the genres of the titles recommended;
+- **Year**: a decade (“2020s”) or a single year, among those of the recommendations;
+- **Based on**: one of the titles you watched, to keep only what it recommends;
+- **Rating**: minimum TMDB rating;
+- **Sort**: **Most relevant** (titles recommended by the most watched titles first, then the most popular: the order of the row), **Most popular**, **Top rated** or **Newest**;
+- **Hide what I have**: leaves out titles already in a library.
+
+**Reset** clears the filters. Without a source linked to your account, the page says how to get recommendations.
+
 ## Quick add
 
 Admins add a title to Radarr or Sonarr from a poster, a title page, a quick look or the global search: target instance (those that already have it are flagged), quality profile (the instance's one is preselected), root folder, then minimum availability and auto-search (movie), or series type, monitored episodes, season folders and missing search (TV show).
@@ -45,6 +59,8 @@ When [Seerr](./seerr.md) is configured, an account with **Request** (or **Write*
 
 - for a movie, sends the request;
 - for a series, lists the seasons (specials excluded): those already available or requested are shown and cannot be ticked, the others are ticked by default.
+
+On a computer, the poster of such a title also offers **Request** on hover when the account cannot add it to Radarr or Sonarr itself.
 
 **Options** then offer the Radarr or Sonarr server of Seerr (4K servers excluded; the default one is preselected, and the choice only appears when Seerr has several), then its quality profile, root folder and tags, prefilled with that server's defaults: picking another server loads its own. Seerr only keeps these choices when the Seerr user has the **Advanced requests** permission (or **Manage requests**): otherwise the window says that Seerr applies its defaults. A request sent with the Seerr API key (no linked user) can always choose.
 
@@ -67,3 +83,5 @@ A poster's star (shown when the pointer is over the poster on a computer; on mob
 ## Global search
 
 For admins, **Search…** in the side menu (`Ctrl+K`; on mobile, the magnifier of the dashboard or the **More** page, full screen) searches all your libraries then online through Radarr and Sonarr, with the subtitle status when Bazarr is linked. A result opens its quick look; a missing title is added in two clicks. Recent searches are kept in the browser.
+
+The library search covers movies (Radarr), TV shows (Sonarr), artists (Lidarr) and books (Chaptarr, also found by author or series). It ignores accents and case and tolerates typos ("interstelar", "daft punck"), words in any order and a word still being typed. A title that matches well (same title, or starting with your query) is shown first in a **Top result** card. Chips under the field narrow the results by **type** (All, Movies, TV shows, Music, Books: only the services you can read) and by **state** (**Available**: files present; **Missing**). A year at the end of the query ("dune 2021") filters on that year and shows a **Year** chip that removes it; when no title of that year matches, the year counts as part of the title ("blade runner 2049"). When nothing matches, **Did you mean…** suggests the closest title of your libraries. An artist or a book opens its page.

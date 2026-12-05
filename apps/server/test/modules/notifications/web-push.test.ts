@@ -27,8 +27,11 @@ import {
 } from 'node:crypto';
 import { MockAgent } from 'undici';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { buildApp } from '../../../src/app';
 import type { AppDatabase as Database } from '../../../src/db/client';
+import { pushSubscription } from '../../../src/db/schema';
+import { purgeInvalidDevices } from '../../../src/modules/notifications/web-push';
 import {
   encryptWebPush,
   generateVapidKeys,
@@ -46,6 +49,8 @@ import {
 import { EMAIL, PASSWORD, noDns } from '../movies/radarr-env';
 
 const URL = '/api/profil/notifications';
+/** Clé non compressée bien formée, mais hors de la courbe P-256 (#247). */
+const OFF_CURVE = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString('base64url');
 const PUSH = 'https://push.example.test';
 const USER_EMAIL = 'user@example.com';
 
@@ -169,6 +174,18 @@ describe('chiffrement et VAPID', () => {
       { vapid: generateVapidKeys(), subject: 'mailto:a@b.c', priority: 3 },
     );
     expect(result).toEqual({ ok: false, error: 'blocked', httpStatus: null });
+  });
+
+  it('refuse à l’envoi une adresse IP du réseau local (abonnement ancien)', async () => {
+    const keys = browserKeys('/a');
+    for (const endpoint of ['https://192.168.1.10/a', 'https://[::1]/a', 'https://100.64.0.1/a']) {
+      const result = await sendWebPush(
+        { ...subscription(keys).keys, endpoint },
+        { title: 't', body: 'b', path: '/', tag: 't', event: 'test' },
+        { vapid: generateVapidKeys(), subject: 'mailto:a@b.c', priority: 3 },
+      );
+      expect(result, endpoint).toEqual({ ok: false, error: 'blocked', httpStatus: null });
+    }
   });
 });
 
@@ -315,6 +332,28 @@ describe('abonnements', () => {
     }
   });
 
+  it('adresse du réseau local ou clé hors courbe refusées (PT-GRIS-02)', async () => {
+    const body = subscription(browserKeys('/x'));
+    const offCurve = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url');
+    for (const invalid of [
+      { ...body, endpoint: 'https://192.168.1.10/push' },
+      { ...body, endpoint: 'https://10.0.0.2:8443/push' },
+      { ...body, endpoint: 'https://127.0.0.1/push' },
+      { ...body, endpoint: 'https://[::1]/push' },
+      { ...body, endpoint: 'https://[fd12::1]/push' },
+      { ...body, endpoint: 'https://localhost/push' },
+      { ...body, endpoint: 'https://nas.localhost/push' },
+      { ...body, endpoint: 'https://169.254.169.254/latest' },
+      { ...body, endpoint: 'http://push.example.test/x' },
+      { ...body, keys: { ...body.keys, p256dh: offCurve } },
+    ]) {
+      const response = await user.post(`${URL}/subscribe`, invalid);
+      expect(response.statusCode, invalid.endpoint).toBe(400);
+      expect(response.json()).toMatchObject({ message: 'profile.push.error.invalid_subscription' });
+    }
+    expect((await state(user)).devices).toEqual([]);
+  });
+
   it('un navigateur réabonné change de compte ; au-delà de la limite, le plus ancien part', async () => {
     const keys = browserKeys('/shared');
     await subscribe(admin, subscription(keys));
@@ -331,6 +370,21 @@ describe('abonnements', () => {
     expect(data.devices).toHaveLength(WEB_PUSH_DEVICE_LIMIT);
     expect(data.devices.map((device) => device.endpoint)).not.toContain(`${PUSH}/d0`);
     expect(data.devices.at(-1)?.endpoint).toBe(`${PUSH}/last`);
+  });
+
+  it('déconnexion : l’appareil de ce navigateur est retiré du compte, pas celui d’un autre (#248)', async () => {
+    await subscribe(admin, subscription(browserKeys('/admin')));
+    await subscribe(user, subscription(browserKeys('/user'), []));
+    // Adresse d'un appareil d'un autre compte : ignorée.
+    expect(
+      (await user.post('/api/auth/logout', { pushEndpoint: `${PUSH}/admin` })).statusCode,
+    ).toBe(204);
+    expect((await state(admin)).devices).toHaveLength(1);
+    expect(
+      (await admin.post('/api/auth/logout', { pushEndpoint: `${PUSH}/admin` })).statusCode,
+    ).toBe(204);
+    const rows = database.db.select().from(pushSubscription).all();
+    expect(rows.map((row) => row.endpoint)).toEqual([`${PUSH}/user`]);
   });
 
   it('désabonnement', async () => {
@@ -414,6 +468,49 @@ describe('envoi', () => {
       (await admin.get('/api/admin/settings/notifications')).json(),
     ).log;
     expect(log[0]).toMatchObject({ status: 'failed', error: 'expired', httpStatus: 410 });
+  });
+
+  it('abonnement à clé invalide en base : envoi consigné, autres appareils servis, appareil supprimé (#247)', async () => {
+    await subscribe(admin, subscription(browserKeys('/ok')));
+    await subscribe(admin, subscription(browserKeys('/bad')));
+    // Abonnement enregistré avant le contrôle des clés (#236).
+    database.db
+      .update(pushSubscription)
+      .set({ p256dh: OFF_CURVE })
+      .where(eq(pushSubscription.endpoint, `${PUSH}/bad`))
+      .run();
+    pushReplies('/ok');
+    expect(await app.notifications.emit('service_down', payload)).toBe('sent');
+    expect(received.map((item) => item.path)).toEqual(['/ok']);
+    expect((await state(admin)).devices.map((device) => device.label)).toHaveLength(1);
+    const log = notificationsResponseSchema.parse(
+      (await admin.get('/api/admin/settings/notifications')).json(),
+    ).log;
+    expect(log[0]).toMatchObject({ event: 'service_down', status: 'sent' });
+    // Anti-répétition : l'envoi est bien consigné.
+    expect(await app.notifications.emit('service_down', payload)).toBe('skipped');
+  });
+
+  it('test d’un appareil à clé invalide : échec « invalid », appareil supprimé (#247)', async () => {
+    const data = await subscribe(admin, subscription(browserKeys('/bad'), []));
+    database.db.update(pushSubscription).set({ p256dh: OFF_CURVE }).run();
+    const response = await admin.post(`${URL}/${String(data.devices[0]?.id)}/test`);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ ok: false, error: 'invalid', httpStatus: null });
+    expect((await state(admin)).devices).toEqual([]);
+  });
+
+  it('purge des abonnements à clé invalide (#247)', async () => {
+    await subscribe(admin, subscription(browserKeys('/ok')));
+    await subscribe(admin, subscription(browserKeys('/bad')));
+    database.db
+      .update(pushSubscription)
+      .set({ p256dh: OFF_CURVE })
+      .where(eq(pushSubscription.endpoint, `${PUSH}/bad`))
+      .run();
+    expect(purgeInvalidDevices(database.db)).toBe(1);
+    expect(purgeInvalidDevices(database.db)).toBe(0);
+    expect((await state(admin)).devices).toHaveLength(1);
   });
 
   it('réessaie un échec passager', async () => {

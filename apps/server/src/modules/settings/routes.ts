@@ -17,21 +17,20 @@
 // (pas de formulaire unique où une case décochée vaut « masqué ») ; les secrets
 // ne sont jamais renvoyés au navigateur.
 
-import { statSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   dashboardLayoutRequestSchema,
+  IMPORT_MAX_BYTES,
+  importResultSchema,
+  INSTANCE_TYPES,
+  INTERNAL_FEATURES,
+  isInstanceType,
+  isServiceId,
   languagesResponseSchema,
   languagesSaveRequestSchema,
   languagesSaveResponseSchema,
-  IMPORT_MAX_BYTES,
-  INSTANCE_TYPES,
-  importResultSchema,
-  INTERNAL_FEATURES,
+  okResponseSchema,
   SERVICE_IDS,
   SERVICE_SETTINGS,
-  isServiceId,
-  okResponseSchema,
   serviceTestRequestSchema,
   serviceTestResponseSchema,
   settingsResponseSchema,
@@ -45,7 +44,6 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../../db/client';
-import { DATABASE_FILE } from '../../db/migrate';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardAdminModule } from '../../plugins/access';
@@ -58,7 +56,6 @@ import {
   readAllServiceConfigs,
 } from '../services/config';
 import { diagnose } from '../services/diagnose';
-import { countUsers } from '../users/users';
 import { applyImport, buildExport, exportCounts, parseImport } from './backup';
 import { loadLanguages, saveLanguages } from './languages';
 import {
@@ -72,11 +69,6 @@ import {
 } from './preferences';
 import { getSetting, setSetting, deleteSetting, sidebarHideKey } from './settings';
 
-export interface SettingsRoutesOptions {
-  version: string;
-  dataDir: string;
-}
-
 /** Services et pages internes qu'on peut masquer du menu latéral. */
 export const SIDEBAR_IDS: readonly string[] = [...SERVICE_IDS, ...INTERNAL_FEATURES];
 
@@ -85,8 +77,8 @@ export function readSidebarVisibility(db: Db): Record<string, boolean> {
   return Object.fromEntries(
     SIDEBAR_IDS.map((id) => [
       id,
-      // Radarr/Sonarr : visible dès qu'une instance est dans le menu (réglage par instance).
-      id === 'radarr' || id === 'sonarr'
+      // Services à instances : visible dès qu'une instance est dans le menu (réglage par instance).
+      isInstanceType(id)
         ? listInstances(db, id).length === 0 ||
           listInstances(db, id).some((row) => instanceInMenu(db, row))
         : getSetting(db, sidebarHideKey(id)) !== true,
@@ -125,29 +117,17 @@ export function instancesByType(db: Db): SettingsResponse['instances'] {
   ) as SettingsResponse['instances'];
 }
 
-function fileSize(path: string): number {
-  try {
-    return statSync(path).size;
-  } catch {
-    return 0;
-  }
-}
-
 /** Services dont la bannière « injoignable » peut relancer la détection. */
 const INVALIDATABLE: readonly ServiceId[] = SERVICE_IDS.filter(
-  (id) => id === 'radarr' || id === 'sonarr' || SERVICE_SETTINGS[id].toggleable,
+  (id) => isInstanceType(id) || SERVICE_SETTINGS[id].toggleable,
 );
 
 const serviceParams = z.object({ service: z.string() });
 
-export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
-  instance,
-  options,
-) => {
+export const settingsRoutes: FastifyPluginAsync = async (instance) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   guardAdminModule(app);
 
-  const databasePath = join(options.dataDir, DATABASE_FILE);
   const snapshot = (): SettingsResponse => ({
     services: flatServiceStates(app.db),
     instances: instancesByType(app.db),
@@ -157,16 +137,6 @@ export const settingsRoutes: FastifyPluginAsync<SettingsRoutesOptions> = async (
     timezones: listTimezones(),
     dashboard: readDashboardLayout(app.db),
     backup: exportCounts(app.db),
-    about: {
-      version: options.version,
-      nodeVersion: process.version,
-      databasePath,
-      databaseSize: fileSize(databasePath),
-      avatarsDir: join(options.dataDir, 'avatars'),
-      userCount: countUsers(app.db),
-      serverTime: new Date().toISOString(),
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    },
   });
 
   app.get(

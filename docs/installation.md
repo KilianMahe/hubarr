@@ -5,7 +5,7 @@ Hubarr ships as a Docker image published on Docker Hub: [`naroner/hubarr`](https
 ## Requirements
 
 - Docker Engine and Docker Compose v2;
-- an **amd64** (x86-64) machine; on another architecture, [build the image](#building-the-image-from-source).
+- an **amd64** (x86-64) or **arm64** (AArch64) machine: a PC or server, a Raspberry Pi 4 or 5 with a 64-bit system, a Mac with Apple Silicon (Docker Desktop), an arm64 NAS. Docker pulls the right image by itself.
 
 ## Running the container
 
@@ -47,7 +47,7 @@ docker run -d --name hubarr --restart unless-stopped \
   -e PUID=$(id -u) -e PGID=$(id -g) naroner/hubarr:latest
 ```
 
-Hubarr answers on `http://<your-server>:7070`. For HTTPS access from outside, see [Reverse proxy and remote access](./reverse-proxy.md). The `hubarr_data` volume holds the database, its backup and the avatars. To keep these files in a host folder, replace it with `./data:/data`: at startup, Hubarr hands `/data` to user `PUID` and group `PGID` (1000 by default) and then runs under that identity; set yours (`id -u`, `id -g`) so the files belong to you. With `user:` in Compose, Hubarr starts directly as that user, without changing anything.
+Hubarr answers on `http://<your-server>:7070`. For HTTPS access from outside, see [Reverse proxy and remote access](./reverse-proxy.md). The `hubarr_data` volume holds the database, its backup and the avatars. To keep these files in a host folder, replace it with `./data:/data`: at startup, Hubarr hands `/data` to user `PUID` and group `PGID` (1000 by default) and then runs under that identity; set yours (`id -u`, `id -g`) so the files belong to you. With `user:` in Compose, Hubarr starts directly as that user, without changing anything. The database holds the services' API keys: Hubarr keeps it readable by its owner only, and creates its other files without access for other users of the host. Avoid `PUID=0` or `PGID=0`, which run the server as root (Hubarr warns about it at startup).
 
 To pin a version, replace `latest` with its number (`naroner/hubarr:1.0.0`); versions are listed in the [CHANGELOG](https://github.com/KilianMahe/hubarr/blob/main/CHANGELOG.md).
 
@@ -82,7 +82,7 @@ Copying the data folder before an update is a good precaution: see [Backup and r
 
 ## Building the image from source
 
-For another architecture or a modified version, you also need `git` and `make` (about 1 GB of disk during the build):
+For a modified version (or an architecture other than amd64 and arm64), you also need `git` and `make` (about 1 GB of disk during the build):
 
 ```sh
 git clone https://github.com/KilianMahe/hubarr.git

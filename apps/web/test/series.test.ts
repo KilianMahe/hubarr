@@ -325,6 +325,20 @@ describe('SeriesView', () => {
 });
 
 describe('Bibliothèque en lecture seule', () => {
+  it('engrenage des paramètres de l’instance : admins seulement (lot 23)', async () => {
+    const { router } = await mountSeries('/medias/sonarr/series');
+    const gear = document.querySelector('[data-test="arr-settings"]');
+    expect(gear?.getAttribute('aria-label')).toBe(
+      t('admin.service_admin.open_instance', { name: 'Sonarr' }),
+    );
+    const target = router.resolve(gear?.getAttribute('href') ?? '');
+    expect(target.meta.serviceSettings).toBe(true);
+    expect(target.params.slug).toBe('sonarr');
+    cleanupMounted();
+    await mountSeries('/medias/sonarr/series', {}, {}, SONARR_READER);
+    expect(document.querySelector('[data-test="arr-settings"]')).toBeNull();
+  });
+
   it('suivi des cartes affiché, non cliquable ; ajout et sélection masqués', async () => {
     const { fetch } = await mountSeries('/medias/sonarr/series', {}, {}, SONARR_READER);
     const monitor = document.querySelector<HTMLElement>('[data-test="series-card-monitor"]');

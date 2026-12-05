@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Navigation des pages de paramètres d'un service (P5d.3, V24),
 // ouvertes par le bouton « Paramètres » de sa carte dans `/admin/settings` :
-// retour aux paramètres, puis une rangée d'onglets par groupe (configuration,
+// retour aux paramètres (ou à la page de l'instance quand on vient de son
+// engrenage, lot 23 : `admin-return.ts`), puis une rangée d'onglets par groupe (configuration,
 // système…) et une seconde avec les pages du groupe courant. Le service vient
 // de la route (`meta.service`), l'instance Radarr/Sonarr de son `slug`. Sur
 // mobile, la barre basse du shell porte les groupes et leurs pages : seul le
@@ -13,12 +14,15 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import { adminOrigin } from '../app/admin-return';
+import { useSessionStore } from '../app/stores/session';
 import {
   SETTINGS_SERVICES_LOCATION,
   activeAdminGroup,
   isAdministered,
   serviceAdminGroups,
 } from '../app/service-admin';
+import { instancesOf } from '../app/services';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -32,19 +36,35 @@ const groups = computed(() =>
 );
 const group = computed(() => activeAdminGroup(groups.value, route.name));
 const label = computed(() => (service.value === null ? '' : SERVICE_SETTINGS[service.value].label));
+const session = useSessionStore();
+// Nom de l'instance Radarr/Sonarr, sinon du service (libellé du retour à l'origine).
+const originName = computed(() => {
+  const value = service.value;
+  if (value !== 'radarr' && value !== 'sonarr') return label.value;
+  const slug = String(route.params.slug ?? '');
+  return instancesOf(session.services, value).find((row) => row.slug === slug)?.name ?? label.value;
+});
+const back = computed(() =>
+  adminOrigin.value === null
+    ? { to: SETTINGS_SERVICES_LOCATION, label: t('admin.service_admin.back') }
+    : {
+        to: adminOrigin.value,
+        label: t('admin.service_admin.back_to', { name: originName.value }),
+      },
+);
 </script>
 
 <template>
   <nav class="service-settings-nav mb-3" data-test="service-settings-nav">
     <v-btn
-      :to="SETTINGS_SERVICES_LOCATION"
+      :to="back.to"
       :prepend-icon="msArrowBack"
       variant="tonal"
       size="small"
       rounded="pill"
       class="mb-2"
       data-test="settings-back"
-      >{{ t('admin.service_admin.back') }}</v-btn
+      >{{ back.label }}</v-btn
     >
     <template v-if="groups.length > 0 && !smAndDown">
       <v-tabs

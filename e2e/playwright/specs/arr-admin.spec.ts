@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Parcours de l'administration Radarr/Sonarr (P3b.6), en desktop et en
 // mobile, contre les faux services : administration ouverte depuis les
-// paramètres de Hubarr (P5c.4, D140),
+// paramètres de Hubarr (P5c.4, D140) ou par l'engrenage de la page Films
+// (lot 23),
 // indexeur ajouté par modèle (test refusé puis enregistrement, secrets jamais
 // affichés), étiquettes, général (mot de passe non renvoyé), nommage
 // (exemples), sauvegarde suivie, parseur et calendrier Sonarr, redirection
@@ -41,6 +42,18 @@ test('paramètres de Hubarr vers les indexeurs de l’instance, puis retour', as
   await expect(page).toHaveURL(/\/admin\/settings\/services$/);
 });
 
+test('engrenage de la page Films vers les paramètres de l’instance, puis retour', async ({
+  page,
+}) => {
+  await page.goto('/medias/films/films');
+  await page.getByTestId('arr-settings').click();
+  await expect(page).toHaveURL(/\/medias\/films\/radarr\/[a-z-]+$/);
+  const back = page.getByTestId('settings-back');
+  await expect(back).toHaveAttribute('href', /\/medias\/films\/films$/);
+  await back.click();
+  await expect(page).toHaveURL(/\/medias\/films\/films$/);
+});
+
 test('indexeur ajouté par modèle : test refusé, puis enregistré', async ({ page }) => {
   await page.goto(`${RADARR}/indexeurs`);
   await expect(page.getByTestId('provider-row')).toHaveCount(2);
@@ -63,7 +76,7 @@ test('indexeur ajouté par modèle : test refusé, puis enregistré', async ({ p
   await expect(page.getByTestId('provider-row').nth(2)).toContainText('Indexeur E2E');
 });
 
-test('modification d’un client : mot de passe masqué, conservé à l’enregistrement', async ({
+test('modification d’un client : mot de passe masqué, à ressaisir si l’hôte change', async ({
   page,
 }) => {
   await page.goto(`${SONARR}/clients-telechargement`);
@@ -71,7 +84,13 @@ test('modification d’un client : mot de passe masqué, conservé à l’enregi
   const dialog = page.getByTestId('arr-admin-dialog');
   const password = dialog.getByTestId('provider-field-password').locator('input');
   await expect(password).toHaveValue('********');
+  // Le secret masqué ne part pas vers une autre destination : il faut le ressaisir.
   await dialog.getByTestId('provider-field-host').locator('input').fill('qbittorrent-2');
+  await dialog.getByTestId('arr-admin-dialog-save').click();
+  await expect(dialog.getByTestId('arr-admin-dialog-error')).toContainText(
+    'ressaisissez le mot de passe',
+  );
+  await password.fill('nouveau-mot-de-passe');
   await dialog.getByTestId('arr-admin-dialog-save').click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('provider-row').first()).toContainText('qbittorrent-2');

@@ -25,7 +25,7 @@ On a computer, the side menu is always visible; there is no top bar, each page c
 - **Library**: **Films** and **Series**, one line per Radarr or Sonarr instance, each with its colour square (a direct link when there is a single instance);
 - **Pipeline**: **Downloads** (the page gathering every client, with the number of active downloads), **Indexers** (Prowlarr), **Subtitles** (Bazarr) and **Activity** (Tautulli, Tracearr, with the number of streams playing);
 - the **Services** card: how many services respond, one segment per service and the first incident; a click lists every service, with a link to **Settings → Services** for administrators;
-- your account, the settings and logout buttons, the **Help** and **Source code** links, the light/dark button and the button that collapses the menu.
+- your account, the settings and logout buttons, then the **ⓘ** button, which opens the [About page](#about-page), the light/dark button and the button that collapses the menu.
 
 An unreachable service or instance gets a red dot next to its name.
 
@@ -42,7 +42,7 @@ Windows with tabs (a torrent's sheet, an indexer's sheet) keep the same size fro
 The interface adapts to narrow screens:
 
 - **Bottom bar**, on every screen: **Home**, **Films** and **Series** (the last instance you opened), **Calendar** and **More**. An entry whose service is not configured is hidden.
-- **More** page: your account (profile, notifications, logout), global search, the **Services** card, then **Explore** (Discover, Requests), **Pipeline** (Downloads, Indexers, Subtitles, Activity) and **App** (Settings, Help, Source code, light/dark). A page opened from there has a back button next to its title.
+- **More** page: your account (profile, notifications, logout), global search, the **Services** card, then **Explore** (Discover, Requests), **Pipeline** (Downloads, Indexers, Subtitles, Activity) and **App** (Settings, About, light/dark). A page opened from there has a back button next to its title.
 - **Page title and tabs**: there is no top bar; each page shows its title, and a service with several pages (Radarr, Sonarr, Prowlarr, Bazarr, Seerr, Tracearr, SABnzbd, NZBGet) shows them as tabs under the title, scrolling sideways. The main action (add a movie, a series, an indexer, an NZB) is a floating button above the bottom bar.
 - **Settings**: on the **Settings** page, the tabs hold its groups and the section shown is named under the title. On a service's settings pages, the tabs hold the groups (profiles, integrations, general, system…): a tap on a group lists its pages.
 - **Server tab** (Radarr, Sonarr): service version, library counters, other instance pages and commands. Service configuration opens from **Settings → Services**.
@@ -51,6 +51,16 @@ The interface adapts to narrow screens:
 - **Pull down** at the top of a library or download list to refresh it.
 - **Movie or series page**: the searches and refresh stay on the page, under the monitoring button; the floating button edits the movie, and on a series the lightning button gathers renaming, files and editing.
 - Confirmation messages appear at the top of the screen.
+
+## About page
+
+The **About** page (`/a-propos`), open to every account from the **ⓘ** button at the bottom of the side menu (**About** on the mobile **More** page), gathers the version, the **Help** link (this documentation, in the interface language), the **Source code**, the **License** (AGPL-3.0-or-later), the notices and credits (Hubarr is inspired by Prismarr) and the notable open-source libraries Hubarr is built on. The sign-in screen keeps its own **Source code** link.
+
+### New version notice
+
+Administrators also see an **Updates** card on the About page. When a new version of Hubarr is published, a dot appears on the **ⓘ** button (on the **About** entry of the **More** page on mobile), and the card shows the new version, its publication date, its release notes and a link to the release on GitHub; the **New Hubarr version** [notification](./notifications.md) is sent once per version. Otherwise the card says whether Hubarr is up to date or why it is not checked.
+
+Hubarr reads the latest release of its public GitHub repository along with the [services' updates](./monitoring.md#versions-and-updates), every 6 hours, and only when **Check for updates on GitHub** is ticked (**Settings → Automation → Monitoring**): unticked, Hubarr never contacts GitHub. Pre-releases are never offered, and a development version or a locally built image is never checked. Updating stays in your hands: pull the new image (see [Installation](./installation.md)).
 
 ## Signing in
 

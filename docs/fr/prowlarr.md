@@ -24,7 +24,7 @@ La page **Indexeurs** donne les compteurs sous son titre (indexeurs, actifs, app
 - **Synchroniser les applications** : pousse les indexeurs vers Radarr, Sonarr… et suit la commande jusqu'à sa fin.
 - **Sélection** : cochez des indexeurs pour les activer, les désactiver, changer leur profil, leur priorité ou leurs étiquettes, ou les supprimer d'un coup.
 
-Les mots de passe et clés des indexeurs ne sont jamais envoyés au navigateur : un champ secret affiche `********` et garde sa valeur si vous n'y touchez pas.
+Les mots de passe et clés des indexeurs ne sont jamais envoyés au navigateur : un champ secret affiche `********` et garde sa valeur si vous n'y touchez pas. Si vous changez l'adresse ou le type de l'indexeur, ressaisissez le secret : Hubarr n'envoie pas celui enregistré vers une nouvelle destination.
 
 ## Recherche
 

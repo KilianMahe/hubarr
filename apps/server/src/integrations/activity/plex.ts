@@ -137,6 +137,7 @@ export function normalizePlexSession(s: Record<string, unknown>): ActivitySessio
     device: text(player.device),
     platform: text(player.platform),
     quality: plexQuality(text(media.videoResolution)),
+    sourceResolution: plexQuality(text(media.videoResolution)),
     videoDecision: Object.keys(video).length === 0 && !transcoding ? null : videoDecision,
     audioDecision,
     subtitleDecision: transcoding ? decisionOf(transcode.subtitleDecision) : null,
@@ -490,6 +491,49 @@ export class PlexClient {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Films et épisodes ajoutés depuis `since` (secondes Unix) dans les
+   * bibliothèques de films et de séries (actualisation des métadonnées,
+   * lot 42) : `ratingKey` de chaque élément. `/library/recentlyAdded`
+   * regroupe les épisodes par saison ; la liste de chaque bibliothèque,
+   * filtrée sur `addedAt>>=`, donne chaque épisode. Lève si Plex ne répond pas.
+   */
+  async addedSince(since: number): Promise<string[]> {
+    if (this.http === null) throw new Error('plex unconfigured');
+    const http = this.http;
+    const sections = rows(container(await http.get('/library/sections')).Directory).flatMap(
+      (dir) => {
+        const key = text(dir.key);
+        const type = text(dir.type);
+        if (key === null || !/^\d+$/.test(key) || (type !== 'movie' && type !== 'show')) return [];
+        return [{ key, type }];
+      },
+    );
+    const keys = new Set<string>();
+    for (const section of sections) {
+      const data = await http.get(
+        `/library/sections/${section.key}/all`,
+        { type: section.type === 'movie' ? 1 : EPISODE_TYPE, 'addedAt>>': Math.floor(since) },
+        { timeoutMs: MEDIA_FILES_TIMEOUT_MS },
+      );
+      for (const item of rows(container(data).Metadata)) {
+        const key = text(item.ratingKey);
+        if (key !== null && isPlexRatingKey(key)) keys.add(key);
+      }
+    }
+    return [...keys];
+  }
+
+  /** Actualisation des métadonnées d'un élément (`PUT /library/metadata/<id>/refresh`). */
+  async refreshMetadata(id: string): Promise<void> {
+    if (this.http === null || !isPlexRatingKey(id)) return;
+    await this.http.request({
+      method: 'PUT',
+      path: `/library/metadata/${id}/refresh`,
+      responseType: 'none',
+    });
   }
 
   /** Analyse d'un dossier d'une bibliothèque (`/library/sections/<key>/refresh?path=`). */

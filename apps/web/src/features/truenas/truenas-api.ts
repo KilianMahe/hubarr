@@ -15,14 +15,17 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import type { Ref } from 'vue';
 import { api } from '../../app/api/client';
+import { useRefreshInterval } from '../../app/live';
 
 export const TRUENAS_KEY = ['truenas'] as const;
+/** Relecture de l'aperçu (processeur, mémoire, réseau) en cadence Normale. */
+export const TRUENAS_REFRESH_MS = 10_000;
 
 export function useTrueNasOverview() {
   return useQuery({
     queryKey: TRUENAS_KEY,
     queryFn: ({ signal }) => api.get('/api/truenas', trueNasOverviewSchema, signal),
-    refetchInterval: 10_000,
+    refetchInterval: useRefreshInterval('system', TRUENAS_REFRESH_MS),
   });
 }
 

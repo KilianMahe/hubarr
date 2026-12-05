@@ -58,6 +58,7 @@ const queue = useQuery({
     topic: () => `queue.sonarr.${props.slug}`,
     queryKey: () => seriesKeys.queue(props.slug),
     fallbackMs: SERIES_QUEUE_POLL_MS,
+    family: 'downloads',
   }),
   retry: false,
 });

@@ -36,6 +36,8 @@ import {
 
 type Metric = 'cpu' | 'memory' | 'temperature' | 'network';
 
+const GIB = 1024 ** 3;
+
 const { t } = useI18n();
 const { smAndDown } = useDisplay();
 const format = useFormat();
@@ -96,20 +98,44 @@ function labelsOf(value: TrueNasHistory): string[] {
     return (value.bucketMinutes >= 60 ? format.dayTime(at) : format.time(at)) ?? '';
   });
 }
-/** Série affichée, et la seconde (débit sortant) pour le réseau. */
+/**
+ * Série affichée, et les suivantes : débit sortant pour le réseau ; services
+ * et total utilisé (pointillé) pour la mémoire (couleurs du donut du widget :
+ * cache ZFS en primary, services en warning). Mémoire tracée en Gio pour une échelle ronde (0, 5, 10… Go), puis
+ * remise en octets à l'affichage.
+ */
+const toGib = (values: (number | null)[]) =>
+  values.map((item) => (item === null ? null : item / GIB));
 function seriesOf(value: TrueNasHistory): {
   values: (number | null)[];
   secondary: (number | null)[] | undefined;
+  tertiary: (number | null)[] | undefined;
 } {
-  if (metric.value === 'network') return { values: value.netIn, secondary: value.netOut };
-  return { values: value[metric.value], secondary: undefined };
+  if (metric.value === 'network')
+    return { values: value.netIn, secondary: value.netOut, tertiary: undefined };
+  if (metric.value === 'memory')
+    return {
+      values: toGib(value.memoryZfsCache),
+      secondary: toGib(value.memoryServices),
+      tertiary: toGib(value.memoryUsed),
+    };
+  return { values: value[metric.value], secondary: undefined, tertiary: undefined };
 }
+const seriesNames = computed((): [string, string] | [string, string, string] | undefined =>
+  metric.value === 'network'
+    ? [t('truenas.network.in'), t('truenas.network.out')]
+    : metric.value === 'memory'
+      ? [t('truenas.memory.zfs'), t('truenas.memory.services'), t('truenas.memory.used')]
+      : undefined,
+);
 const chartFormat = (value: number) =>
   metric.value === 'network'
     ? format.speed(value)
-    : metric.value === 'temperature'
-      ? `${String(value)} °C`
-      : `${String(value)} %`;
+    : metric.value === 'memory'
+      ? format.bytes(value * GIB)
+      : metric.value === 'temperature'
+        ? `${String(value)} °C`
+        : `${String(value)} %`;
 const chartName = computed(() => {
   const label =
     metric.value === 'temperature'
@@ -120,8 +146,8 @@ const chartName = computed(() => {
 const chartEmpty = computed(() => {
   const value = history.data.value;
   if (value === undefined) return true;
-  const { values, secondary } = seriesOf(value);
-  return [...values, ...(secondary ?? [])].every((item) => item === null);
+  const { values, secondary, tertiary } = seriesOf(value);
+  return [...values, ...(secondary ?? []), ...(tertiary ?? [])].every((item) => item === null);
 });
 </script>
 
@@ -208,9 +234,8 @@ const chartEmpty = computed(() => {
             v-else-if="history.data.value"
             :values="seriesOf(history.data.value).values"
             :secondary="seriesOf(history.data.value).secondary"
-            :series-names="
-              metric === 'network' ? [t('truenas.network.in'), t('truenas.network.out')] : undefined
-            "
+            :tertiary="seriesOf(history.data.value).tertiary"
+            :series-names="seriesNames"
             :labels="labelsOf(history.data.value)"
             :name="chartName"
             :format="chartFormat"

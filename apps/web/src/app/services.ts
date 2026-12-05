@@ -4,7 +4,13 @@
 // l'autorité (`plugins/service-guard.ts`) ; pour un compte non admin, le
 // bootstrap ne présente comme configurés que les services qu'il peut lire.
 
-import { SERVICE_SETTINGS, type BootstrapServices, type ServiceId } from '@hubarr/shared';
+import {
+  SERVICE_SETTINGS,
+  isInstanceType,
+  type BootstrapServices,
+  type InstanceType,
+  type ServiceId,
+} from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
 
 export interface ServicePage {
@@ -19,6 +25,8 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   tmdb: { route: 'tmdb', labelKey: 'sidebar.nav.discovery' },
   radarr: { route: 'radarr' },
   sonarr: { route: 'sonarr' },
+  lidarr: { route: 'lidarr', labelKey: 'sidebar.nav.music' },
+  chaptarr: { route: 'chaptarr', labelKey: 'sidebar.nav.books' },
   prowlarr: { route: 'prowlarr' },
   bazarr: { route: 'bazarr', labelKey: 'sidebar.nav.bazarr' },
   qbittorrent: { route: 'qbittorrent', labelKey: 'sidebar.nav.qbittorrent' },
@@ -29,6 +37,7 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   tautulli: { route: 'tautulli' },
   tracearr: { route: 'tracearr' },
   emby: { route: 'emby' },
+  jellyfin: { route: 'jellyfin' },
   plex: { route: 'plex' },
   seerr: { route: 'seerr', labelKey: 'sidebar.nav.jellyseerr' },
   truenas: { route: 'truenas' },
@@ -46,13 +55,18 @@ export function isVisibleInSidebar(services: BootstrapServices, id: string): boo
   return services.sidebar[id] !== false;
 }
 
+/** Instances d'un service (Lidarr absent des réponses antérieures : liste vide). */
+export function instancesOf(services: BootstrapServices, type: InstanceType) {
+  return services.instances[type] ?? [];
+}
+
 /** Instance par défaut active (`getDefault`), ou `null`. */
-export function defaultInstance(services: BootstrapServices, type: 'radarr' | 'sonarr') {
-  const enabled = services.instances[type].filter((row) => row.enabled);
+export function defaultInstance(services: BootstrapServices, type: InstanceType) {
+  const enabled = instancesOf(services, type).filter((row) => row.enabled);
   return enabled.find((row) => row.isDefault) ?? enabled[0] ?? null;
 }
 
-/** Lien vers l'index d'un service (instance par défaut pour Radarr/Sonarr). */
+/** Lien vers l'index d'un service (instance par défaut pour Radarr/Sonarr/Lidarr). */
 export function serviceIndexLocation(
   services: BootstrapServices,
   id: ServiceId,
@@ -60,7 +74,7 @@ export function serviceIndexLocation(
 ): RouteLocationRaw | null {
   const page = SERVICE_PAGES[id];
   if (page === undefined) return null;
-  if (id === 'radarr' || id === 'sonarr') {
+  if (isInstanceType(id)) {
     const target = slug ?? defaultInstance(services, id)?.slug;
     return target === undefined ? null : { name: page.route, params: { slug: target } };
   }

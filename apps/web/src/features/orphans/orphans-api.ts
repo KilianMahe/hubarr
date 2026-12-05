@@ -4,18 +4,23 @@
 // totaux de la page.
 
 import {
+  bookManualImportPreviewSchema,
   commandStartedResponseSchema,
   episodeManualImportPreviewSchema,
   movieManualImportPreviewSchema,
+  musicManualImportPreviewSchema,
   orphanActionResponseSchema,
   orphanResponseSchema,
   orphanSettingsResponseSchema,
+  type BookManualImportFile,
   type EpisodeManualImportRequest,
   type MovieManualImportRequest,
+  type MusicManualImportFile,
   type OrphanAction,
   type OrphanEntry,
   type OrphanKind,
   type OrphanResponse,
+  type OrphanService,
   type OrphanSettingsSave,
 } from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
@@ -80,7 +85,104 @@ export const orphansApi = {
     api.post(`${BASE}/import/radarr`, { ...body, key }, commandStartedResponseSchema),
   importEpisodes: (key: string, body: EpisodeManualImportRequest) =>
     api.post(`${BASE}/import/sonarr`, { ...body, key }, commandStartedResponseSchema),
+  // Lidarr (lot 35d) : pistes identifiées par Lidarr.
+  musicPreview: (key: string, signal?: AbortSignal) =>
+    api.get(
+      `${BASE}/import/lidarr?${new URLSearchParams({ key }).toString()}`,
+      musicManualImportPreviewSchema,
+      signal,
+    ),
+  importMusic: (key: string, paths: readonly string[]) =>
+    api.post(`${BASE}/import/lidarr`, { key, paths: [...paths] }, commandStartedResponseSchema),
+  // Chaptarr (lot 36d) : livres identifiés par Chaptarr.
+  bookPreview: (key: string, signal?: AbortSignal) =>
+    api.get(
+      `${BASE}/import/chaptarr?${new URLSearchParams({ key }).toString()}`,
+      bookManualImportPreviewSchema,
+      signal,
+    ),
+  importBooks: (key: string, paths: readonly string[]) =>
+    api.post(`${BASE}/import/chaptarr`, { key, paths: [...paths] }, commandStartedResponseSchema),
 };
+
+/** Services dont l'import ne porte que sur les fichiers qu'ils identifient eux-mêmes. */
+export type IdentifiedService = 'lidarr' | 'chaptarr';
+
+export const identifiedService = (
+  item: OrphanEntry,
+): item is OrphanEntry & { service: IdentifiedService } =>
+  item.service === 'lidarr' || item.service === 'chaptarr';
+
+/** Fichier de l'aperçu d'un import « identifié », pour la fenêtre commune. */
+export interface IdentifiedFile {
+  path: string;
+  name: string;
+  size: number;
+  quality: string | null;
+  rejections: string[];
+  /** Correspondance trouvée par l'application, `null` sinon. */
+  label: string | null;
+  importable: boolean;
+}
+
+const identifiedFile = (
+  file: MusicManualImportFile | BookManualImportFile,
+  label: string | null,
+): IdentifiedFile => ({
+  path: file.path,
+  name: file.name,
+  size: file.size,
+  quality: file.quality,
+  rejections: file.rejections,
+  label,
+  importable: file.importable,
+});
+
+/** Aperçu et import d'une entrée Lidarr ou Chaptarr. */
+export function identifiedImportApi(service: IdentifiedService): {
+  preview: (key: string, signal?: AbortSignal) => Promise<IdentifiedFile[]>;
+  run: (key: string, paths: readonly string[]) => Promise<unknown>;
+} {
+  if (service === 'lidarr') {
+    return {
+      preview: async (key, signal) =>
+        (await orphansApi.musicPreview(key, signal)).files.map((file) =>
+          identifiedFile(file, musicFileLabel(file)),
+        ),
+      run: orphansApi.importMusic,
+    };
+  }
+  return {
+    preview: async (key, signal) =>
+      (await orphansApi.bookPreview(key, signal)).files.map((file) =>
+        identifiedFile(file, bookFileLabel(file)),
+      ),
+    run: orphansApi.importBooks,
+  };
+}
+
+/** Libellé d'un fichier identifié par Chaptarr : « Auteur — Livre (année) ». */
+export function bookFileLabel(file: BookManualImportFile): string | null {
+  if (file.book === null) return null;
+  const book =
+    file.book.year === null ? file.book.title : `${file.book.title} (${String(file.book.year)})`;
+  return file.author === null ? book : `${file.author.name} — ${book}`;
+}
+
+/** Libellé d'un fichier identifié par Lidarr : « Artiste — Album (année) · pistes ». */
+export function musicFileLabel(file: MusicManualImportFile): string | null {
+  if (file.album === null) return null;
+  const album =
+    file.album.year === null
+      ? file.album.title
+      : `${file.album.title} (${String(file.album.year)})`;
+  const head = file.artist === null ? album : `${file.artist.name} — ${album}`;
+  const tracks = file.tracks
+    .map((track) => [track.trackNumber, track.title].filter(Boolean).join('. '))
+    .filter((label) => label !== '')
+    .join(', ');
+  return tracks === '' ? head : `${head} · ${tracks}`;
+}
 
 /** Retire du résultat en cache les entrées traitées (une entrée ignorée emporte son contenu). */
 export function withoutEntries(
@@ -107,7 +209,7 @@ export function isWithin(item: OrphanEntry, parent: OrphanEntry): boolean {
  * restes (annexes isolées, autres fichiers, dossiers vides).
  */
 export type OrphanFilter = 'all' | 'untracked' | 'not_in_media_server' | 'leftovers';
-export type OrphanServiceFilter = 'all' | 'radarr' | 'sonarr';
+export type OrphanServiceFilter = 'all' | OrphanService;
 
 export function matchesFilter(item: OrphanEntry, filter: OrphanFilter): boolean {
   if (filter === 'all') return true;

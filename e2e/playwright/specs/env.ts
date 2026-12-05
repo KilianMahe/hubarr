@@ -11,6 +11,12 @@ export const LIBRARY = '/medias/films/films';
 export const SONARR_KEY = 'e2e-sonarr-key';
 /** Bibliothèque de l'instance « Séries ». */
 export const SERIES_LIBRARY = '/medias/series/series';
+/** Clé attendue par le faux Lidarr (`e2e/mocks/src/lidarr/routes.ts`). */
+export const LIDARR_KEY = 'e2e-lidarr-key';
+/** Bibliothèque de l'instance « Musique ». */
+export const MUSIC_LIBRARY = '/medias/musique/musique';
+/** Clé attendue par le faux Chaptarr (`e2e/mocks/src/chaptarr/routes.ts`). */
+export const CHAPTARR_KEY = 'e2e-chaptarr-key';
 /** Clé attendue par le faux Prowlarr (`e2e/mocks/src/prowlarr/routes.ts`). */
 export const PROWLARR_KEY = 'e2e-prowlarr-key';
 /** Clé attendue par le faux Bazarr (`e2e/mocks/src/bazarr/routes.ts`). */
@@ -29,6 +35,7 @@ export const ACTIVITY = {
   tautulli: { apiKey: 'e2e-tautulli-key' },
   tracearr: { apiKey: 'trr_pub_e2e' },
   emby: { apiKey: 'e2e-emby-key' },
+  jellyfin: { apiKey: 'e2e-jellyfin-key' },
   plex: { apiKey: 'e2e-plex-token' },
 } as const;
 /** Clé du faux Seerr (`e2e/mocks/src/seerr/routes.ts`). */

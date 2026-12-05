@@ -10,12 +10,16 @@
 // clair pour l'admin), puis `guardedLookup` à chaque connexion de l'agent HTTP,
 // qui couvre les URL enregistrées sans résolution et un DNS qui change de
 // réponse entre la vérification et l'appel (rebinding).
+//
+// Variante « public seulement » pour une URL fournie par un simple compte
+// (adresse d'un abonnement push, PT-GRIS-02, #236) : réseau local, bouclage,
+// lien local et adresses réservées refusés.
 
 import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from 'node:dns';
 import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
-export type UrlBlockedReason = 'malformed' | 'scheme' | 'host' | 'link-local';
+export type UrlBlockedReason = 'malformed' | 'scheme' | 'host' | 'link-local' | 'private';
 
 /** Résolution DNS injectable (tests). Renvoie les adresses de l'hôte. */
 export type HostResolver = (host: string) => Promise<string[]>;
@@ -50,6 +54,50 @@ export function isLinkLocal(address: string): boolean {
   return ip.startsWith('fe80:') || ip.startsWith('fd00:ec2');
 }
 
+/** Plages qui ne sont pas l'Internet public (RFC 6890 et suivantes). */
+const NON_PUBLIC = (() => {
+  const list = new BlockList();
+  for (const [network, prefix] of [
+    ['0.0.0.0', 8],
+    ['10.0.0.0', 8],
+    ['100.64.0.0', 10],
+    ['127.0.0.0', 8],
+    ['169.254.0.0', 16],
+    ['172.16.0.0', 12],
+    ['192.0.0.0', 24],
+    ['192.0.2.0', 24],
+    ['192.168.0.0', 16],
+    ['198.18.0.0', 15],
+    ['198.51.100.0', 24],
+    ['203.0.113.0', 24],
+    ['224.0.0.0', 4],
+    ['240.0.0.0', 4],
+  ] as const) {
+    list.addSubnet(network, prefix, 'ipv4');
+  }
+  for (const [network, prefix] of [
+    ['::', 128],
+    ['::1', 128],
+    ['64:ff9b::', 96],
+    ['100::', 64],
+    ['2001:db8::', 32],
+    ['fc00::', 7],
+    ['fe80::', 10],
+    ['ff00::', 8],
+  ] as const) {
+    list.addSubnet(network, prefix, 'ipv6');
+  }
+  return list;
+})();
+
+/** Adresse IP de l'Internet public (ni réseau local, ni bouclage, ni réservée). */
+export function isPublicAddress(address: string): boolean {
+  const ip = unmapIpv4(address).toLowerCase();
+  const family = isIP(ip);
+  if (family === 0) return false;
+  return !NON_PUBLIC.check(ip, family === 4 ? 'ipv4' : 'ipv6');
+}
+
 /** Contrôles sans réseau : forme de l'URL, schéma, hôte, adresse littérale. */
 export function staticUrlBlockedReason(url: string): UrlBlockedReason | null {
   let parsed: URL;
@@ -78,6 +126,23 @@ export async function urlBlockedReason(
   if (isIP(host) !== 0) return null;
   const addresses = await resolve(host);
   return addresses.some(isLinkLocal) ? 'link-local' : null;
+}
+
+/**
+ * URL fournie par un simple compte : HTTPS vers une adresse publique seulement.
+ * Le nom est résolu ; la connexion repasse par `publicGuardedLookup`.
+ */
+export async function publicUrlBlockedReason(
+  url: string,
+  resolve: HostResolver = systemResolver,
+): Promise<UrlBlockedReason | null> {
+  const reason = staticUrlBlockedReason(url);
+  if (reason !== null) return reason;
+  const host = normalizeHost(new URL(url).hostname).toLowerCase();
+  if (host === 'localhost' || host.endsWith('.localhost')) return 'private';
+  if (isIP(host) !== 0) return isPublicAddress(host) ? null : 'private';
+  const addresses = await resolve(host);
+  return addresses.some((address) => !isPublicAddress(address)) ? 'private' : null;
 }
 
 /**
@@ -122,15 +187,20 @@ const systemLookup: RawLookup = (hostname, options, callback) => {
  * Toutes les adresses sont contrôlées, puis la forme attendue par l'appelant
  * (`all` ou adresse unique) est rendue.
  */
-export function createGuardedLookup(raw: RawLookup = systemLookup) {
+export function createGuardedLookup(raw: RawLookup = systemLookup, publicOnly = false) {
   return (hostname: string, options: LookupOptions, callback: LookupCallback): void => {
     raw(hostname, { ...options, all: true }, (error, addresses) => {
       if (error !== null) {
         callback(error, []);
         return;
       }
-      if (addresses.some((entry) => isLinkLocal(entry.address))) {
-        const blocked: NodeJS.ErrnoException = new Error(`blocked: link-local (${hostname})`);
+      const refused = publicOnly
+        ? (entry: LookupAddress) => !isPublicAddress(entry.address)
+        : (entry: LookupAddress) => isLinkLocal(entry.address);
+      if (addresses.some(refused)) {
+        const blocked: NodeJS.ErrnoException = new Error(
+          `blocked: ${publicOnly ? 'private' : 'link-local'} (${hostname})`,
+        );
         blocked.code = BLOCKED_LOOKUP_CODE;
         callback(blocked, []);
         return;
@@ -152,3 +222,6 @@ export function createGuardedLookup(raw: RawLookup = systemLookup) {
 }
 
 export const guardedLookup = createGuardedLookup();
+
+/** Résolution qui n'accepte que des adresses publiques (abonnements push). */
+export const publicGuardedLookup = createGuardedLookup(systemLookup, true);

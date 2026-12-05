@@ -2,11 +2,16 @@
 // Administration *arr, profils (P3b.2) : qualité, profils de délai, formats
 // personnalisés, auto-tags, étiquettes — pour Radarr et Sonarr.
 
-import { ARR_KINDS, type ArrTagUsage, type AutoTagsPage, type QualityPage } from '@hubarr/shared';
+import {
+  FULL_ADMIN_KINDS,
+  type ArrTagUsage,
+  type AutoTagsPage,
+  type QualityPage,
+} from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { adminEnv, type AdminEnv } from './admin-env';
 
-describe.each(ARR_KINDS)('profils (%s)', (kind) => {
+describe.each(FULL_ADMIN_KINDS)('profils (%s)', (kind) => {
   let env: AdminEnv;
   beforeEach(async () => {
     env = await adminEnv(kind);

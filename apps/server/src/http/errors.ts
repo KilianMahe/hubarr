@@ -61,6 +61,17 @@ export function toApiError(error: unknown): { status: number; body: ApiErrorBody
  * n'est pas configuré, 503 s'il est injoignable, 502 s'il a répondu en erreur.
  * `details` porte la méthode, le chemin et le statut reçus (jamais l'URL ni une clé).
  */
+/**
+ * Message d'un service amont sans URL ni adresse IP : un corps d'erreur court
+ * est renvoyé au navigateur, il ne doit pas révéler d'adresse interne (#246).
+ */
+export function scrubAddresses(message: string): string {
+  return message
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, '[url]')
+    .replace(/\[[0-9a-f:.]*:[0-9a-f:.]*\](?::\d+)?/gi, '[address]')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, '[address]');
+}
+
 export function upstreamToApiError(error: UpstreamError): { status: number; body: ApiErrorBody } {
   const { info } = error;
   const details = {
@@ -74,7 +85,7 @@ export function upstreamToApiError(error: UpstreamError): { status: number; body
   const body = (code: ApiErrorCode): ApiErrorBody => ({
     code,
     service: info.service,
-    ...(info.message === undefined ? {} : { message: info.message }),
+    ...(info.message === undefined ? {} : { message: scrubAddresses(info.message) }),
     details,
   });
   if (error.kind === 'not_configured') return { status: 409, body: body('SERVICE_NOT_CONFIGURED') };

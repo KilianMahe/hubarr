@@ -35,7 +35,18 @@ const request = (id: number, overrides: Record<string, unknown> = {}) => ({
   status: 1,
   type: 'movie',
   media: { tmdbId: 100 + id, status: 2, mediaType: 'movie' },
-  requestedBy: { id: 2, displayName: 'bob', plexToken: 'secret-token' },
+  requestedBy: {
+    id: 2,
+    displayName: 'bob',
+    plexToken: 'secret-token',
+    email: 'bob@example.com',
+    plexId: 4242,
+    plexUsername: 'bob-plex',
+    jellyfinUserId: 'jf-bob',
+    permissions: 32,
+    avatar: '/avatar/bob',
+  },
+  modifiedBy: { id: 1, displayName: '', username: 'admin', email: 'admin@example.com' },
   ...overrides,
 });
 
@@ -81,6 +92,35 @@ describe('gardes et compteur', () => {
   });
 });
 
+describe('demandeurs (PT-GRIS-01)', () => {
+  it('écriture exigée ; nom seul, ni adresse ni droits', async () => {
+    const users = {
+      results: [
+        { id: 1, displayName: 'owner', email: 'owner@seerr.test', permissions: 2 },
+        { id: 2, displayName: '', username: 'bob', email: 'bob@seerr.test', permissions: 32 },
+        { id: 3, email: 'carol@seerr.test', jellyfinUserId: 'jf-carol' },
+      ],
+    };
+    for (const level of ['read', 'request'] as const) {
+      env = await torrentEnv({ role: 'user', configure: {}, permissions: { seerr: level } });
+      applyServicePatch(env.database.db, 'seerr', { url: SEERR, apiKey: 'seerr-key' });
+      expect((await env.browser.get('/api/jellyseerr/users')).statusCode, level).toBe(403);
+      await env.close();
+    }
+    env = await torrentEnv({ role: 'user', configure: {}, permissions: { seerr: 'write' } });
+    applyServicePatch(env.database.db, 'seerr', { url: SEERR, apiKey: 'seerr-key' });
+    seerr = fakeUpstream(env.agent, SEERR);
+    seerr.on('GET /api/v1/user', { body: users });
+    const response = await env.browser.get('/api/jellyseerr/users');
+    expect(response.json()).toEqual([
+      { id: 1, displayName: 'owner' },
+      { id: 2, displayName: 'bob' },
+      { id: 3, displayName: '#3' },
+    ]);
+    expect(response.body).not.toContain('@seerr.test');
+  });
+});
+
 describe('demandes', () => {
   it('page : filtre passé à Seerr, fiche TMDB, statut, secrets masqués', async () => {
     const current = await open();
@@ -117,6 +157,29 @@ describe('demandes', () => {
       tmdb: { title: 'Orbite Basse', genres: ['SF'] },
     });
     expect(JSON.stringify(page)).not.toContain('secret-token');
+    // Demandeur et modificateur : nom seulement (#244).
+    expect(page.requests[0]?.requestedBy).toEqual({ id: 2, displayName: 'bob' });
+    expect(page.requests[0]?.modifiedBy).toEqual({ id: 1, displayName: 'admin' });
+    for (const leak of ['example.com', '4242', 'bob-plex', 'jf-bob', '/avatar/bob'])
+      expect(JSON.stringify(page)).not.toContain(leak);
+  });
+
+  it('niveau lecture : demandeurs réduits à leur nom aussi (#244)', async () => {
+    env = await torrentEnv({ role: 'user', configure: {}, permissions: { seerr: 'read' } });
+    applyServicePatch(env.database.db, 'seerr', { url: SEERR, apiKey: 'seerr-key' });
+    seerr = fakeUpstream(env.agent, SEERR);
+    seerr.on('GET /api/v1/status', { body: { version: '2.1.0' } });
+    seerr.on('GET /api/v1/request', { body: { results: [request(1)] } });
+    seerr.on('GET /api/v1/request/1', { body: request(1) });
+    seerr.on('GET /api/v1/request/count', { body: {} });
+    seerr.on('GET /api/v1/movie/101', { body: { title: 'Orbite Basse' } });
+    for (const path of ['/api/jellyseerr', '/api/jellyseerr/request/1']) {
+      const response = await env.browser.get(path);
+      expect(response.statusCode, path).toBe(200);
+      expect(response.body, path).toContain('"displayName":"bob"');
+      expect(response.body, path).not.toContain('example.com');
+      expect(response.body, path).not.toContain('bob-plex');
+    }
   });
 
   it('demandes par date de demande décroissante, quel que soit l’ordre de Seerr (V10)', async () => {

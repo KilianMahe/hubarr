@@ -12,6 +12,10 @@ set -eu
 
 DATA_DIR="${HUBARR_DATA_DIR:-/data}"
 
+# Fichiers créés sans lecture pour les autres utilisateurs de l'hôte : la base
+# contient les clés d'API des services (#251).
+umask 027
+
 if [ "$(id -u)" != 0 ]; then
   exec "$@"
 fi
@@ -21,6 +25,10 @@ PGID="${PGID:-1000}"
 case "$PUID$PGID" in
   *[!0-9]*) echo "PUID et PGID doivent être des nombres (reçu : PUID=$PUID, PGID=$PGID)" >&2; exit 1 ;;
 esac
+
+if [ "$PUID" = 0 ] || [ "$PGID" = 0 ]; then
+  echo "hubarr : attention, PUID ou PGID vaut 0 : le serveur tourne en root. Choisissez l'UID et le GID d'un utilisateur de l'hôte." >&2
+fi
 
 mkdir -p "$DATA_DIR"
 if [ "$(stat -c %u:%g "$DATA_DIR")" != "$PUID:$PGID" ]; then

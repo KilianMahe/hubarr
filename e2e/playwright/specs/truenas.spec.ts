@@ -56,6 +56,14 @@ test('TrueNAS : jauges, pools, alertes, seuils, repli 24.10', async ({ page, isM
   await expect(
     page.getByTestId('truenas-chart').or(page.getByTestId('truenas-chart-empty')),
   ).toBeVisible();
+  // Historique mémoire : cache ZFS, services et total utilisé (s'il y a déjà des mesures).
+  await page.getByTestId('truenas-metric-memory').click();
+  const chart = page.getByTestId('truenas-chart');
+  await expect(chart.or(page.getByTestId('truenas-chart-empty'))).toBeVisible();
+  if (await chart.isVisible())
+    await expect(chart.locator('.area-chart__legend')).toHaveText(
+      /Cache ZFS\s*Services\s*Total utilisé/,
+    );
 
   // Interface masquée depuis son widget, réaffichée depuis les réglages.
   await page.locator('[data-interface="enp5s0"]').getByTestId('interface-hide').click();

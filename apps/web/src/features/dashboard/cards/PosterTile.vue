@@ -19,6 +19,8 @@ defineProps<{
   watched?: WatchedProgress | null | undefined;
   /** Avancement (0-100) d'un titre commencé. */
   progress?: number | null | undefined;
+  /** Icône sans affiche (album, livre) ; par défaut film ou série selon `tv`. */
+  icon?: string | undefined;
 }>();
 const { t } = useI18n();
 const emit = defineEmits<{ open: [] }>();
@@ -29,7 +31,7 @@ const emit = defineEmits<{ open: [] }>();
     <v-img :src="poster ?? ''" :aspect-ratio="2 / 3" cover class="bg-surface-alt">
       <template #error>
         <div class="d-flex align-center justify-center fill-height">
-          <v-icon :icon="tv ? msTv : msMovie" size="28" />
+          <v-icon :icon="icon ?? (tv ? msTv : msMovie)" size="28" />
         </div>
       </template>
       <div class="d-flex pa-1 ga-1">

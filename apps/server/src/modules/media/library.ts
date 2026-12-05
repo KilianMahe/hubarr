@@ -13,13 +13,14 @@
 // `TmdbController`) : par id TMDB pour les films, par id TheTVDB et TMDB pour
 // les séries ; la première instance qui présente un titre l'emporte.
 
-import type { Movie, Series } from '@hubarr/shared';
+import type { Movie, MusicArtist, Series } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
+import { LIDARR_LIBRARY_TIMEOUT_MS } from '../../integrations/lidarr/client';
 import { LIBRARY_TIMEOUT_MS } from '../../integrations/radarr/client';
 import { LIBRARY_TIMEOUT_MS as SERIES_LIBRARY_TIMEOUT_MS } from '../../integrations/sonarr/client';
 import type { TmdbClient } from '../../integrations/tmdb/client';
 import { listEnabledInstances, type InstanceRow } from '../instances/instances';
-import { radarrClient, sonarrClient } from '../services/clients';
+import { lidarrClient, radarrClient, sonarrClient } from '../services/clients';
 import type { AccessScope } from '../users/access-scope';
 
 export interface Owned<T> {
@@ -30,7 +31,7 @@ export interface Owned<T> {
 
 async function collect<T>(
   app: FastifyInstance,
-  type: 'radarr' | 'sonarr',
+  type: 'radarr' | 'sonarr' | 'lidarr',
   load: (row: InstanceRow) => Promise<T[]>,
   scope?: AccessScope,
 ): Promise<Owned<T>[]> {
@@ -67,6 +68,22 @@ export function collectSeries(app: FastifyInstance, scope?: AccessScope): Promis
     (row) =>
       app.cache.library.series(row.slug, () =>
         sonarrClient(app, row).seriesList(SERIES_LIBRARY_TIMEOUT_MS),
+      ),
+    scope,
+  );
+}
+
+/** Artistes des instances Lidarr actives (recherche globale, lot 37). */
+export function collectArtists(
+  app: FastifyInstance,
+  scope?: AccessScope,
+): Promise<Owned<MusicArtist>[]> {
+  return collect(
+    app,
+    'lidarr',
+    (row) =>
+      app.cache.library.artists(row.slug, () =>
+        lidarrClient(app, row).artists(LIDARR_LIBRARY_TIMEOUT_MS),
       ),
     scope,
   );

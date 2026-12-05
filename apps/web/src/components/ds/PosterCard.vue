@@ -21,6 +21,8 @@ const props = withDefaults(
     quality?: string | null;
     progress?: number | null;
     compact?: boolean;
+    /** Image carrée (artiste, pochette d'album). */
+    square?: boolean;
     selectMode?: boolean;
     selected?: boolean;
   }>(),
@@ -36,6 +38,7 @@ const tooltip = [props.title, props.subtitle, props.quality].filter(Boolean).joi
     :class="{
       'poster-card--selected': selected,
       'poster-card--compact': compact,
+      'poster-card--square': square,
       'poster-card--dimmed': selectMode && !selected,
     }"
     data-test="poster-card"
@@ -134,6 +137,9 @@ const tooltip = [props.title, props.subtitle, props.quality].filter(Boolean).joi
   outline: 2px solid transparent;
   outline-offset: -2px;
   transition: outline-color 0.15s;
+}
+.poster-card--square .poster-card__poster {
+  aspect-ratio: 1;
 }
 .poster-card--selected .poster-card__poster {
   outline-color: rgb(var(--v-theme-primary));

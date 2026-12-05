@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { LIBRARY, MOCKS_URL } from './env';
 import { librarySearch, openServiceAdmin, openServicePage } from './nav';
+import { checkPosterZoom, fakePoster } from './poster';
 
 test.beforeEach(async ({ request }) => {
   await request.post(`${MOCKS_URL}/radarr/__reset`);
@@ -20,7 +21,8 @@ async function openLibrary(page: Page, query = ''): Promise<void> {
   await expect(page.getByTestId('movies-content')).toBeVisible();
 }
 
-test('bibliothèque : filtre, fiche et suivi', async ({ page, isMobile }) => {
+test('bibliothèque : filtre, fiche, affiche agrandie et suivi', async ({ page, isMobile }) => {
+  await fakePoster(page);
   await openLibrary(page);
   await (await librarySearch(page, isMobile, 'movies-search')).fill('Orbite');
   await expect(page).toHaveURL(/q=Orbite/);
@@ -31,6 +33,8 @@ test('bibliothèque : filtre, fiche et suivi', async ({ page, isMobile }) => {
   await content.getByText('Orbite Basse II', { exact: true }).first().click();
   const detail = page.getByTestId('movie-detail');
   await expect(detail.getByTestId('movie-title')).toHaveText('Orbite Basse II (2022)');
+  // Affiche agrandie au clic (ticket #204).
+  await checkPosterZoom(page, 'Orbite Basse II');
   // Onglets dans l'URL (plan des écarts C1) : informations techniques dans
   // « Fichiers », équipe dans « Distribution ».
   await detail.getByTestId('detail-tab-fichiers').click();

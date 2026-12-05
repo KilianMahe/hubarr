@@ -110,4 +110,41 @@ describe('pollers', () => {
     stop();
     hub.close();
   });
+
+  it('cadence par abonné : le plus court l’emporte, avance la relecture, plancher de 1 s', async () => {
+    const hub = new LiveHub();
+    let loads = 0;
+    const spec = { name: 'downloads.qbittorrent', intervalMs: 3_000, load: async () => ++loads };
+    const interval = () => hub.stats().topics[0]?.intervalMs;
+    const stopNormal = hub.subscribe(spec, () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loads).toBe(1);
+    expect(interval()).toBe(3_000);
+
+    // Un abonné Rapide arrive 500 ms après : la relecture prévue à 3 s est avancée à 1 s.
+    await vi.advanceTimersByTimeAsync(500);
+    const stopFast = hub.subscribe(spec, () => undefined, 1_000);
+    expect(interval()).toBe(1_000);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(loads).toBe(2);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(loads).toBe(3);
+
+    // Départ du Rapide : retour au Normal à la relecture suivante.
+    stopFast();
+    expect(interval()).toBe(3_000);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(loads).toBe(4);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(loads).toBe(4);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(loads).toBe(5);
+
+    // Demande sous le plancher : 1 s.
+    const stopTooFast = hub.subscribe(spec, () => undefined, 100);
+    expect(interval()).toBe(1_000);
+    stopTooFast();
+    stopNormal();
+    hub.close();
+  });
 });

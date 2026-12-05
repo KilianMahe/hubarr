@@ -80,7 +80,7 @@ Open `http://<your-server>:7070`: the setup wizard creates the administrator acc
 | `latest`               | Latest release                       |
 | `x.y.z` (e.g. `1.0.0`) | A specific release, to pin a version |
 
-Images are built for **linux/amd64**. For another architecture, build from source (`make build`, see the repository).
+Each tag is a multi-architecture image for **linux/amd64** and **linux/arm64** (Raspberry Pi 4 or 5 with a 64-bit system, Apple Silicon, arm64 NAS): Docker pulls the right one by itself.
 
 ## Environment variables
 

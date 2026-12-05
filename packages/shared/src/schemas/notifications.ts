@@ -7,17 +7,23 @@
 // sauf le secret de signature d'un webhook, montré une fois à sa création.
 
 import { z } from 'zod';
+import { weeklyDigestScheduleSchema } from './weekly-digest';
 
 /** Types d'événements notifiables. */
 export const NOTIFICATION_EVENTS = [
   'service_down',
   'service_up',
   'update_available',
+  'hubarr_update',
   'download_stalled',
   'auto_action',
   'truenas_alert',
   'seerr_request',
   'download_completed',
+  'playback_alert',
+  'storage_full',
+  'weekly_digest',
+  'oidc_pending',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
@@ -74,6 +80,13 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     tags: ['arrow_up'],
     repeatMinutes: 30 * DAY,
   },
+  hubarr_update: {
+    priority: 3,
+    enabled: true,
+    severity: 'info',
+    tags: ['sparkles'],
+    repeatMinutes: 30 * DAY,
+  },
   download_stalled: {
     priority: 3,
     enabled: true,
@@ -107,6 +120,37 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     enabled: false,
     severity: 'success',
     tags: ['tada'],
+    repeatMinutes: 30 * DAY,
+  },
+  playback_alert: {
+    priority: 3,
+    enabled: true,
+    severity: 'warning',
+    tags: ['tv'],
+    repeatMinutes: 60,
+  },
+  // Prévision du stockage (lot 38) : une fois par semaine et par volume au plus.
+  storage_full: {
+    priority: 4,
+    enabled: true,
+    severity: 'warning',
+    tags: ['floppy_disk'],
+    repeatMinutes: 7 * DAY,
+  },
+  // Résumé de la semaine (lot 39) : à cocher, une fois par semaine au plus.
+  weekly_digest: {
+    priority: 2,
+    enabled: false,
+    severity: 'info',
+    tags: ['newspaper'],
+    repeatMinutes: 6 * DAY,
+  },
+  // Authentification unique (lot 40) : compte en attente de validation, une fois par compte.
+  oidc_pending: {
+    priority: 3,
+    enabled: true,
+    severity: 'info',
+    tags: ['bust_in_silhouette'],
     repeatMinutes: 30 * DAY,
   },
 };
@@ -279,6 +323,8 @@ export type NotificationChannelCreate = z.infer<typeof notificationChannelCreate
 export const notificationGeneralSaveSchema = z.object({
   /** Adresse publique de Hubarr (préfixe compris), pour le lien des notifications. */
   publicUrl: httpUrl,
+  /** Jour et heure du résumé de la semaine (lot 39) ; absent : inchangés. */
+  digest: weeklyDigestScheduleSchema.optional(),
 });
 export type NotificationGeneralSave = z.infer<typeof notificationGeneralSaveSchema>;
 
@@ -293,6 +339,8 @@ export const NOTIFICATION_ERROR_CODES = [
   'http',
   // Abonnement web push expiré ou révoqué (404, 410) : supprimé.
   'expired',
+  // Abonnement web push illisible (clé hors courbe, adresse invalide) : supprimé (#247).
+  'invalid',
 ] as const;
 export type NotificationErrorCode = (typeof NOTIFICATION_ERROR_CODES)[number];
 
@@ -318,6 +366,8 @@ export type NotificationLogEntry = z.infer<typeof notificationLogEntrySchema>;
 
 export const notificationsResponseSchema = z.object({
   publicUrl: z.string(),
+  /** Résumé de la semaine : jour, heure et prochain envoi (fuseau du serveur). */
+  digest: weeklyDigestScheduleSchema.extend({ nextAt: z.iso.datetime() }),
   channels: z.array(notificationChannelSchema),
   /** Derniers envois, du plus récent au plus ancien (30 jours de rétention). */
   log: z.array(notificationLogEntrySchema),

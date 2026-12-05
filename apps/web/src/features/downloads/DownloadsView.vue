@@ -30,6 +30,7 @@ import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { relativeTime, useFormat } from '../../app/format';
+import { currentRefreshInterval, useRefreshInterval } from '../../app/live';
 import { isConfigured } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
@@ -104,7 +105,7 @@ const torrents = useQueries({
           },
           signal,
         ),
-      refetchInterval: POLL_MS,
+      refetchInterval: currentRefreshInterval('downloads', POLL_MS),
       retry: false,
     })),
   ),
@@ -114,7 +115,7 @@ const usenet = useQueries({
     usenetClients.value.map((client) => ({
       queryKey: ['downloads', 'unified', client],
       queryFn: ({ signal }: { signal: AbortSignal }) => usenetApi(client).queue(signal),
-      refetchInterval: POLL_MS,
+      refetchInterval: currentRefreshInterval('downloads', POLL_MS),
       retry: false,
     })),
   ),
@@ -127,7 +128,7 @@ const vpn = useQuery({
   queryKey: computed(() => ['downloads', 'unified', 'vpn', vpnClient.value]),
   queryFn: ({ signal }) => torrentsApi(vpnClient.value ?? 'qbittorrent').vpn(signal),
   enabled: computed(() => vpnClient.value !== null && isConfigured(session.services, 'gluetun')),
-  refetchInterval: 30_000,
+  refetchInterval: useRefreshInterval('monitoring', 30_000),
   retry: false,
 });
 

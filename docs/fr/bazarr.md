@@ -19,7 +19,16 @@ La **recherche de sous-titres** liste les résultats des fournisseurs (langue, m
 
 ## Badges dans les bibliothèques
 
-Les affiches des bibliothèques Radarr et Sonarr portent un badge : « Manquant n » (un film ouvre la recherche de sous-titres, une série mène à ses épisodes dans Bazarr) ou « Sous-titres » quand tout est là. La fiche d'un film montre aussi ses langues présentes et manquantes.
+Les affiches des bibliothèques Radarr et Sonarr portent un badge : « Manquant n » (un film ouvre la recherche de sous-titres, une série mène à ses épisodes dans Bazarr) ou « Sous-titres » quand tout est là. Un administrateur peut masquer ces badges avec **Badges de sous-titres dans les bibliothèques** (**Paramètres → Affichage**).
+
+## Sous-titres dans les fiches
+
+Les fiches montrent toujours les langues de sous-titres, sans quitter la page :
+
+- **Film** : langues présentes en vert, manquantes en contour orange (« HI » pour malentendants, « F » pour forcés), et **Rechercher** ouvre la recherche de sous-titres.
+- **Série** : chaque épisode de la saison ouverte montre sous son titre ses langues présentes et manquantes ; un épisode auquel il manque une langue porte un bouton **sous-titres** qui ouvre la recherche pour cet épisode.
+
+La recherche est ouverte à tout compte qui peut lire Bazarr ; **Télécharger** demande le droit d'écriture sur Bazarr.
 
 Bazarr ne connaît qu'une instance Radarr et une instance Sonarr : les badges ne s'affichent que si une seule instance du service est active dans Hubarr.
 

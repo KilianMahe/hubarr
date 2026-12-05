@@ -1,32 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// « Vu » via Tracearr (lot 7) : titres vus par l'utilisateur connecté
-// (`GET /api/tracearr/watched`), indexés pour les cartes de la bibliothèque et
-// les fiches. Rien n'est demandé tant que Tracearr n'est pas configuré ; sans
-// compte associé, l'index est vide et aucun badge n'apparaît.
+// « Vu » (lot 7, sources étendues au lot 30) : titres vus par l'utilisateur
+// connecté (`GET /api/watched` : Tracearr, Plex, Emby et Jellyfin réunis),
+// indexés pour les cartes de la bibliothèque, les fiches et le calendrier.
+// Rien n'est demandé tant qu'aucune de ces sources n'est configurée ; sans
+// compte relié, l'index est vide et aucun badge n'apparaît.
 
-import {
-  tracearrLinkSchema,
-  tracearrWatchedSchema,
-  type TracearrLinkRequest,
-  type TracearrWatched,
-} from '@hubarr/shared';
+import { tracearrLinkSchema, watchedSchema, type ServiceId, type Watched } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { api } from '../../app/api/client';
 import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 
-export const WATCHED_KEY = ['tracearr', 'watched'] as const;
+export const WATCHED_KEY = ['watched'] as const;
 export const TRACEARR_LINK_KEY = ['profile', 'tracearr'] as const;
-/** La synchronisation tourne toutes les 15 min : inutile de relire plus souvent. */
+/** Le serveur garde chaque source quelques minutes : inutile de relire plus souvent. */
 const WATCHED_STALE_MS = 5 * 60_000;
+/** Sources du « Vu ». */
+const WATCHED_SOURCES: readonly ServiceId[] = ['tracearr', 'plex', 'emby', 'jellyfin'];
 
 export const watchedApi = {
-  watched: (signal?: AbortSignal) =>
-    api.get('/api/tracearr/watched', tracearrWatchedSchema, signal),
+  watched: (signal?: AbortSignal) => api.get('/api/watched', watchedSchema, signal),
   link: (signal?: AbortSignal) => api.get('/api/profil/tracearr', tracearrLinkSchema, signal),
-  setLink: (body: TracearrLinkRequest) =>
-    api.post('/api/profil/tracearr', body, tracearrLinkSchema),
   resync: () => api.post('/api/admin/tracearr/resync', undefined, tracearrLinkSchema),
 };
 
@@ -43,7 +38,7 @@ export const EMPTY_WATCHED: WatchedIndex = { movies: new Set(), shows: new Map()
 
 export const episodeKey = (season: number, episode: number) => `${season}:${episode}`;
 
-export function indexWatched(data: TracearrWatched | undefined): WatchedIndex {
+export function indexWatched(data: Watched | undefined): WatchedIndex {
   if (!data?.linked) return EMPTY_WATCHED;
   const shows = new Map<string, Set<string>>();
   const add = (key: string, episodes: Set<string>) => {
@@ -106,7 +101,7 @@ export function watchedProgress(watched: number, total: number | null): WatchedP
 /** Index des titres vus, partagé par toutes les vues (une seule requête). */
 export function useWatched() {
   const session = useSessionStore();
-  const enabled = computed(() => isConfigured(session.services, 'tracearr'));
+  const enabled = computed(() => WATCHED_SOURCES.some((id) => isConfigured(session.services, id)));
   const query = useQuery({
     queryKey: WATCHED_KEY,
     queryFn: ({ signal }) => watchedApi.watched(signal),

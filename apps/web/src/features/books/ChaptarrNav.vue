@@ -1,0 +1,137 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<script setup lang="ts">
+// En-tête et navigation des pages de Chaptarr (page Livres, lot 36, instance
+// unique) : en-tête de service (titre « Livres », sous-titre de la page,
+// version et dossiers racine sur grand écran, point d'état), actions de la
+// page, puis onglets (livres, auteurs, sorties, file d'attente) sur grand
+// écran ; sur mobile, la barre basse les remplace. Administration (lot 36b) :
+// engrenage des paramètres de Chaptarr pour les admins (lot 23) ; sur ces
+// pages (`serviceSettings`), retour et onglets des paramètres à la place.
+import { SERVICE_SETTINGS, formatBytes, libraryInfoSchema } from '@hubarr/shared';
+import { useQuery } from '@tanstack/vue-query';
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { useDisplay } from 'vuetify';
+import { api } from '../../app/api/client';
+import { healthColor } from '../../app/drawer';
+import { useServicesHealth } from '../../app/health';
+import { serviceSettingsEntry } from '../../app/service-admin';
+import { useSessionStore } from '../../app/stores/session';
+import ServiceSettingsNav from '../../components/ServiceSettingsNav.vue';
+import { msSettings } from '../../components/symbols';
+import PageHeader from '../../components/ds/PageHeader.vue';
+import StatusDot from '../../components/ds/StatusDot.vue';
+import { CHAPTARR_PAGES } from './chaptarr-pages';
+
+defineProps<{
+  /** Complément du sous-titre (total de la bibliothèque…). */
+  subtitle?: string | null | undefined;
+}>();
+const { t, locale } = useI18n();
+const route = useRoute();
+const { smAndDown } = useDisplay();
+
+const healthQuery = useServicesHealth();
+const health = computed(() => healthColor(healthQuery.data.value, { service: 'chaptarr' }));
+// Version et dossiers racine (comme les bibliothèques *arr), grand écran.
+const info = useQuery({
+  queryKey: ['library-info', 'chaptarr'],
+  queryFn: ({ signal }) => api.get('/api/livres/info', libraryInfoSchema, signal),
+  enabled: computed(() => !smAndDown.value),
+  staleTime: 10 * 60_000,
+  retry: false,
+});
+const infoParts = computed(() => {
+  const data = info.data.value;
+  if (!data) return [];
+  const [first, ...others] = data.rootFolders;
+  return [
+    data.version ? `v${data.version}` : null,
+    first ? (others.length > 0 ? `${first.path} +${others.length}` : first.path) : null,
+    first?.freeSpace != null
+      ? t('media.library.free_space', { size: formatBytes(first.freeSpace, locale.value) })
+      : null,
+  ].filter((part): part is string => part !== null);
+});
+const session = useSessionStore();
+const settingsPage = computed(() => route.meta.serviceSettings === true);
+// Engrenage de l'en-tête : paramètres de Chaptarr, admins seulement ; leur
+// bouton retour ramène ici (`admin-return.ts`).
+const settingsEntry = computed(() =>
+  session.isAdmin && !settingsPage.value ? serviceSettingsEntry('chaptarr') : null,
+);
+const settingsLabel = computed(() =>
+  t('admin.service_admin.open_instance', { name: SERVICE_SETTINGS.chaptarr.label }),
+);
+const activeTab = computed(() =>
+  CHAPTARR_PAGES.some((page) => page.name === route.name) ? route.name : null,
+);
+</script>
+
+<template>
+  <div data-test="chaptarr-nav">
+    <PageHeader :service="smAndDown ? undefined : 'chaptarr'" :title="t('sidebar.nav.books')">
+      <template v-if="subtitle || health || infoParts.length > 0" #subtitle>
+        <span v-if="subtitle">{{ subtitle }}</span>
+        <span
+          v-if="infoParts.length > 0 && !smAndDown"
+          class="chaptarr-nav__info mono"
+          :title="info.data.value?.rootFolders.map((folder) => folder.path).join('\n')"
+          data-test="arr-library-info"
+          >{{ infoParts.join(' · ') }}</span
+        >
+        <StatusDot
+          v-if="health && !smAndDown"
+          :color="health === 'success' ? 'success' : 'error'"
+          :label="
+            health === 'success' ? t('topbar.health.status.ok') : t('topbar.health.status.down')
+          "
+        />
+      </template>
+      <template v-if="$slots.default || settingsEntry" #default>
+        <slot />
+        <v-tooltip v-if="settingsEntry" :text="settingsLabel" location="bottom">
+          <template #activator="{ props: tooltip }">
+            <v-btn
+              v-bind="tooltip"
+              :to="settingsEntry"
+              :icon="msSettings"
+              size="small"
+              variant="text"
+              :aria-label="settingsLabel"
+              data-test="arr-settings"
+            />
+          </template>
+        </v-tooltip>
+      </template>
+    </PageHeader>
+    <ServiceSettingsNav v-if="settingsPage" />
+    <v-tabs
+      v-else-if="!smAndDown"
+      :model-value="activeTab"
+      color="service-text"
+      density="compact"
+      show-arrows
+      class="chaptarr-nav__tabs mb-3"
+    >
+      <v-tab
+        v-for="page in CHAPTARR_PAGES"
+        :key="page.name"
+        :value="page.name"
+        :to="{ name: page.name }"
+        :prepend-icon="page.icon"
+        >{{ t(page.labelKey) }}</v-tab
+      >
+    </v-tabs>
+  </div>
+</template>
+
+<style scoped>
+.chaptarr-nav__info {
+  font-size: 0.75rem;
+}
+.chaptarr-nav__tabs {
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+</style>

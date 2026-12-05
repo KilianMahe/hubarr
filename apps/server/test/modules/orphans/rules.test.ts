@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fichiers orphelins (lot 16) : chemins (normalisation, correspondances et leur
-// détection) et classement des dossiers, sans appel réseau.
+// détection) et classement des dossiers, sans appel réseau ; dossiers Lidarr
+// (fichiers audio, lot 35c).
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -93,7 +94,12 @@ describe('chemins', () => {
       slug: 'sonarr-4k',
       path: 'D:/TV/Show',
     });
-    expect(parseOrphanKey('lidarr:x:/a')).toBeNull();
+    expect(parseOrphanKey('lidarr:musique:/music/a.flac')).toEqual({
+      service: 'lidarr',
+      slug: 'musique',
+      path: '/music/a.flac',
+    });
+    expect(parseOrphanKey('bazarr:x:/a')).toBeNull();
   });
 });
 
@@ -232,5 +238,62 @@ describe('classement', () => {
     expect(isExcluded(item, ['radarr:radarr:/movies'])).toBe(true);
     expect(isExcluded(item, ['radarr:autre:/movies'])).toBe(false);
     expect(isExcluded(item, ['radarr:radarr:/movies/film'])).toBe(false);
+  });
+});
+
+describe('dossiers Lidarr (lot 35c)', () => {
+  const music: ClassifyContext = {
+    service: 'lidarr',
+    slug: 'musique',
+    instance: 'Musique',
+    root: '/music',
+    media: [],
+  };
+
+  it('dossier d’un artiste : pistes non suivies, annexes d’album, paroles', () => {
+    const album = '/music/Artiste/Album (2026)';
+    const tree = folder(
+      '/music/Artiste',
+      [file('/music/Artiste/artist.jpg')],
+      [
+        folder(album, [
+          file(`${album}/01 - Titre.flac`),
+          file(`${album}/02 - Titre.flac`),
+          file(`${album}/01 - Titre.lrc`),
+          file(`${album}/cover.jpg`),
+          file(`${album}/Album.cue`),
+          file(`${album}/rip.log`),
+          file(`${album}/Paroles.lrc`),
+          file(`${album}/notes.txt`),
+        ]),
+        folder('/music/Artiste/Trailers', [file('/music/Artiste/Trailers/live-trailer.mp3')]),
+      ],
+    );
+    const items = classifyTitleFolder(
+      music,
+      tree,
+      'Artiste',
+      new Set([`${album}/01 - Titre.flac`]),
+    );
+    expect(items.map((item) => [item.kind, item.name])).toEqual([
+      ['untracked', 'Artiste/Album (2026)/02 - Titre.flac'],
+      ['extra', 'Artiste/Album (2026)/Paroles.lrc'],
+      ['other', 'Artiste/Album (2026)/notes.txt'],
+      // Pas de bonus Plex pour la musique : un mp3 est une piste.
+      ['untracked', 'Artiste/Trailers/live-trailer.mp3'],
+    ]);
+    expect(items[0]?.inMediaServer).toBeNull();
+  });
+
+  it('dossier inconnu de pistes et fichier audio à la racine : non suivis', () => {
+    expect(
+      classifyUnknownFolder(music, folder('/music/Inconnu', [file('/music/Inconnu/a.opus')])),
+    ).toMatchObject([
+      { kind: 'untracked', service: 'lidarr', key: 'lidarr:musique:/music/Inconnu' },
+    ]);
+    expect(classifyRootFile(music, file('/music/piste.mp3'))[0]?.kind).toBe('untracked');
+    // Une vidéo n'est pas un média pour Lidarr.
+    expect(classifyRootFile(music, file('/music/clip.mkv'))[0]?.kind).toBe('other');
+    expect(classifyRootFile(context(), file('/movies/theme.mp3'))[0]?.kind).toBe('extra');
   });
 });

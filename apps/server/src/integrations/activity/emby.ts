@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Client Emby (P3e.3) : port de `EmbyClient.php` (jeton `X-Emby-Token`,
-// préfixe `/emby` ajouté s'il manque).
+// préfixe `/emby` ajouté s'il manque). Jellyfin (lot 28), issu d'Emby, a la
+// même API : ce client le sert aussi (`flavor`), ses différences (jeton,
+// chemins sans `/emby`, suivi de lecture) vivent dans `jellyfin.ts`.
 //
 // Seules les sessions qui lisent quelque chose comptent ; décision de
 // lecture tirée de `PlayMethod`, bande passante répartie entre réseau local
@@ -23,6 +25,9 @@ import {
   type ProxiedImage,
 } from './common';
 
+/** Serveur de la famille Emby : Emby ou Jellyfin (lot 28). */
+export type EmbyFlavor = 'emby' | 'jellyfin';
+
 /** Identifiant Emby : numérique (20 chiffres au plus) ou 32 caractères hexadécimaux. */
 export function isEmbyItemId(id: string): boolean {
   return /^(?:[0-9]{1,20}|[0-9a-fA-F]{32})$/.test(id);
@@ -34,8 +39,11 @@ export function embyBaseUrl(url: string): string {
   return base.toLowerCase().endsWith('/emby') ? base : `${base}/emby`;
 }
 
-export function embyPoster(id: string | null): string | null {
-  return id !== null && isEmbyItemId(id) ? `api/emby/image?item=${encodeURIComponent(id)}` : null;
+/** Affiche proxifiée par Hubarr (`api/<emby|jellyfin>/image`). */
+export function embyPoster(id: string | null, flavor: EmbyFlavor = 'emby'): string | null {
+  return id !== null && isEmbyItemId(id)
+    ? `api/${flavor}/image?item=${encodeURIComponent(id)}`
+    : null;
 }
 
 export function qualityLabel(video: Record<string, unknown>): string | null {
@@ -130,7 +138,10 @@ function fullTitle(item: Record<string, unknown>, mediaType: string | null): str
   return parts.length === 0 ? null : parts.join(' - ');
 }
 
-export function normalizeEmbySession(s: Record<string, unknown>): ActivitySession {
+export function normalizeEmbySession(
+  s: Record<string, unknown>,
+  flavor: EmbyFlavor = 'emby',
+): ActivitySession {
   const item = record(s.NowPlayingItem);
   const play = record(s.PlayState);
   const trans = record(s.TranscodingInfo);
@@ -181,7 +192,7 @@ export function normalizeEmbySession(s: Record<string, unknown>): ActivitySessio
     episodeCode: null,
     year: text(item.ProductionYear),
     mediaType,
-    poster: embyPoster(posterId),
+    poster: embyPoster(posterId, flavor),
     serverName: null,
     userDisplayName: text(s.UserName),
     product: text(s.Client),
@@ -189,6 +200,7 @@ export function normalizeEmbySession(s: Record<string, unknown>): ActivitySessio
     device: null,
     platform: null,
     quality: qualityLabel(video),
+    sourceResolution: qualityLabel(video),
     videoDecision: decision === null ? null : videoDirect ? 'copy' : 'transcode',
     audioDecision: decision === null ? null : audioDirect ? 'copy' : 'transcode',
     subtitleDecision: null,
@@ -209,10 +221,11 @@ export function normalizeEmbySession(s: Record<string, unknown>): ActivitySessio
 
 export function normalizeEmbySessions(
   data: unknown,
+  flavor: EmbyFlavor = 'emby',
 ): Omit<Activity, 'enabled' | 'configured' | 'connected' | 'error'> {
   const sessions = rows(data)
     .filter((s) => typeof s.NowPlayingItem === 'object' && s.NowPlayingItem !== null)
-    .map(normalizeEmbySession);
+    .map((s) => normalizeEmbySession(s, flavor));
   let lan = 0;
   let wan = 0;
   for (const session of sessions) {
@@ -246,7 +259,7 @@ export function tmdbIdFromItem(item: Record<string, unknown>): QuickLook | null 
 }
 
 /** Derniers ajouts (`/Items` triés par date d'ajout) : films et épisodes. */
-export function normalizeEmbyLatest(data: unknown): MediaLatestItem[] {
+export function normalizeEmbyLatest(data: unknown, flavor: EmbyFlavor = 'emby'): MediaLatestItem[] {
   return rows(record(data).Items).flatMap((item) => {
     const id = text(item.Id);
     if (id === null || !isEmbyItemId(id)) return [];
@@ -259,7 +272,7 @@ export function normalizeEmbyLatest(data: unknown): MediaLatestItem[] {
         seriesName: episode ? text(item.SeriesName) : null,
         year: text(item.ProductionYear),
         mediaType: type === 'Movie' ? 'movie' : episode ? 'episode' : (type?.toLowerCase() ?? null),
-        poster: embyPoster(episode ? (text(item.SeriesId) ?? id) : id),
+        poster: embyPoster(episode ? (text(item.SeriesId) ?? id) : id, flavor),
         addedAt: text(item.DateCreated),
       },
     ];
@@ -272,7 +285,10 @@ export const EMBY_LATEST_LIMIT = 16;
 const EMBY_MEDIA_FILES_TIMEOUT_MS = 60_000;
 
 export class EmbyClient {
-  constructor(private readonly http: HttpClient | null) {}
+  constructor(
+    private readonly http: HttpClient | null,
+    private readonly flavor: EmbyFlavor = 'emby',
+  ) {}
 
   #request(path: string, query: Record<string, string> = {}) {
     return safeGet(this.http, path, query);
@@ -290,11 +306,11 @@ export class EmbyClient {
       configured: true,
       connected: true,
       error: null,
-      ...normalizeEmbySessions(response.data),
+      ...normalizeEmbySessions(response.data, this.flavor),
     };
   }
 
-  /** Derniers ajouts ; `null` si Emby ne répond pas. */
+  /** Derniers ajouts ; `null` si le serveur ne répond pas. */
   async latest(): Promise<MediaLatestItem[] | null> {
     const response = await this.#request('/Items', {
       Recursive: 'true',
@@ -305,7 +321,7 @@ export class EmbyClient {
       Fields: 'DateCreated,ProductionYear',
       Limit: String(EMBY_LATEST_LIMIT),
     });
-    return response?.ok ? normalizeEmbyLatest(response.data) : null;
+    return response?.ok ? normalizeEmbyLatest(response.data, this.flavor) : null;
   }
 
   async #item(id: string): Promise<Record<string, unknown> | null> {

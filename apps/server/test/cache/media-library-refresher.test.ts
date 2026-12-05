@@ -9,6 +9,7 @@ import {
 } from '../../src/cache/refreshers/media-library';
 import { ServiceHealthCache } from '../../src/integrations/http';
 import { createSwr, recordingLogger } from './helpers';
+import { type InstanceType } from '@hubarr/shared';
 
 const KEY = 'media.movies.radarr-1';
 
@@ -22,7 +23,7 @@ function setup(
   const health = new ServiceHealthCache({ now: env.clock.now });
   const instance =
     options.instance === undefined ? { slug: 'radarr-1', enabled: true } : options.instance;
-  const findInstance = vi.fn((service: 'radarr' | 'sonarr', slug: string) =>
+  const findInstance = vi.fn((service: InstanceType, slug: string) =>
     service === 'radarr' && slug === 'radarr-1' ? instance : null,
   );
   const load = vi.fn(options.load ?? (() => Promise.resolve([{ id: 5 }])));

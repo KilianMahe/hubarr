@@ -2,7 +2,8 @@
 // Notifications (Paramètres › Notifications), réservées aux admins :
 // - `GET /api/admin/settings/notifications` : adresse publique, canaux (sans
 //   secret) et historique ;
-// - `POST /api/admin/settings/notifications` : adresse publique ;
+// - `POST /api/admin/settings/notifications` : adresse publique, jour et heure
+//   du résumé de la semaine (lot 39, replanifié aussitôt) ;
 // - `POST …/channels/add`, `…/channels/:id/edit`, `…/channels/:id/delete` :
 //   canaux (création, modification partielle, suppression) ;
 // - `POST …/channels/:id/test` : envoi d'un message de test avec les réglages
@@ -61,6 +62,7 @@ export const notificationRoutes: FastifyPluginAsync = async (instance) => {
 
   const snapshot = (): NotificationsResponse => ({
     publicUrl: readGeneral(app.db).publicUrl,
+    digest: { ...readGeneral(app.db).digest, nextAt: app.weeklyDigest.nextAt().toISOString() },
     channels: listChannels(app.db).map(toPublicChannel),
     log: app.notifications.log(),
   });
@@ -98,14 +100,18 @@ export const notificationRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     BASE,
     {
-      config: { audit: { action: 'settings.update', fields: ['publicUrl'] } },
+      config: { audit: { action: 'settings.update', fields: ['publicUrl', 'digest'] } },
       schema: {
         body: notificationGeneralSaveSchema,
         response: { 200: notificationsResponseSchema },
       },
     },
     async (request) => {
-      saveGeneral(app.db, { publicUrl: request.body.publicUrl });
+      saveGeneral(app.db, {
+        publicUrl: request.body.publicUrl,
+        ...(request.body.digest === undefined ? {} : { digest: request.body.digest }),
+      });
+      app.weeklyDigest.reschedule();
       return snapshot();
     },
   );

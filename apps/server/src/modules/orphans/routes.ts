@@ -3,7 +3,7 @@
 // - `GET /api/fichiers-orphelins` : dernier résultat, calcul en cours, erreur ;
 // - `POST /api/fichiers-orphelins/refresh` : nouveau calcul (tâche `orphan_files`) ;
 // - `POST /api/fichiers-orphelins/<ignore|refresh-media>` : action sur une entrée ;
-// - `GET|POST /api/fichiers-orphelins/import/<radarr|sonarr>` : import manuel
+// - `GET|POST /api/fichiers-orphelins/import/<radarr|sonarr|lidarr|chaptarr>` : import manuel
 //   d'une entrée (aperçu limité à ses fichiers, puis import) ;
 // - `GET|POST /api/admin/settings/orphans` : correspondances de chemins, exclusions.
 // Chaque action est consignée au journal avec le chemin, le service et l'instance.
@@ -12,6 +12,10 @@ import {
   commandStartedResponseSchema,
   episodeManualImportPreviewSchema,
   movieManualImportPreviewSchema,
+  bookManualImportPreviewSchema,
+  musicManualImportPreviewSchema,
+  orphanBookImportRequestSchema,
+  orphanMusicImportRequestSchema,
   orphanActionRequestSchema,
   orphanActionResponseSchema,
   orphanEpisodeImportRequestSchema,
@@ -145,6 +149,62 @@ export const orphanRoutes: FastifyPluginAsync = async (instance) => {
     async (request) => {
       audit(request, app.orphans.find(request.body.key));
       const cmdId = await app.orphans.importEpisodes(request.body);
+      return { ok: true as const, cmdId };
+    },
+  );
+
+  // Lidarr (lot 35d) : pistes identifiées par Lidarr seulement.
+  app.get(
+    `${BASE}/import/lidarr`,
+    {
+      schema: {
+        querystring: orphanImportQuerySchema,
+        response: { 200: musicManualImportPreviewSchema },
+      },
+    },
+    async (request) => ({ files: await app.orphans.musicImportPreview(request.query.key) }),
+  );
+
+  app.post(
+    `${BASE}/import/lidarr`,
+    {
+      config: { audit: { action: 'orphans.import' } },
+      schema: {
+        body: orphanMusicImportRequestSchema,
+        response: { 200: commandStartedResponseSchema },
+      },
+    },
+    async (request) => {
+      audit(request, app.orphans.find(request.body.key));
+      const cmdId = await app.orphans.importMusic(request.body);
+      return { ok: true as const, cmdId };
+    },
+  );
+
+  // Chaptarr (lot 36d) : livres identifiés par Chaptarr seulement.
+  app.get(
+    `${BASE}/import/chaptarr`,
+    {
+      schema: {
+        querystring: orphanImportQuerySchema,
+        response: { 200: bookManualImportPreviewSchema },
+      },
+    },
+    async (request) => ({ files: await app.orphans.bookImportPreview(request.query.key) }),
+  );
+
+  app.post(
+    `${BASE}/import/chaptarr`,
+    {
+      config: { audit: { action: 'orphans.import' } },
+      schema: {
+        body: orphanBookImportRequestSchema,
+        response: { 200: commandStartedResponseSchema },
+      },
+    },
+    async (request) => {
+      audit(request, app.orphans.find(request.body.key));
+      const cmdId = await app.orphans.importBooks(request.body);
       return { ok: true as const, cmdId };
     },
   );

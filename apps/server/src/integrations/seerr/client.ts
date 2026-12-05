@@ -8,7 +8,7 @@
 // page (langues, régions, genres…) passent par `optional`, qui rend une
 // valeur de repli si la lecture échoue.
 
-import { SEERR_SECRET_MASK, type SeerrRequestStatus } from '@hubarr/shared';
+import { SEERR_SECRET_MASK, type SeerrRequester, type SeerrRequestStatus } from '@hubarr/shared';
 import type { HttpClient } from '../http';
 
 type Row = Record<string, unknown>;
@@ -45,6 +45,18 @@ export function requestDisplayStatus(request: Row): SeerrRequestStatus {
 const SECRET_KEYS = new Set(['apiKey', 'api_key', 'password', 'plexToken', 'jellyfinAuthToken']);
 
 /** Copie d'une ressource où chaque secret connu est remplacé par le masque. */
+/**
+ * Utilisateur Seerr réduit à `{ id, displayName }`, sans repli sur son adresse ;
+ * `null` si absent.
+ */
+export function seerrPersonOf(value: unknown): SeerrRequester | null {
+  if (!isRow(value) || typeof value.id !== 'number') return null;
+  const name = [value.displayName, value.username, value.plexUsername, value.jellyfinUsername].find(
+    (item): item is string => typeof item === 'string' && item.trim() !== '',
+  );
+  return { id: value.id, displayName: name ?? `#${value.id}` };
+}
+
 export function maskSecrets<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => maskSecrets(item as unknown)) as T;
   if (!isRow(value)) return value;
@@ -147,6 +159,10 @@ export class SeerrClient {
     const tmdb = await this.tmdb(request);
     return {
       ...maskSecrets(request),
+      // Demandeur et dernier modificateur réduits à leur nom : Seerr renvoie à
+      // la clé admin l'adresse, les identifiants Plex/Jellyfin et les droits.
+      requestedBy: seerrPersonOf(request.requestedBy),
+      modifiedBy: seerrPersonOf(request.modifiedBy),
       tmdb:
         tmdb === null
           ? null

@@ -253,6 +253,9 @@ export const NAMING_EXAMPLES: Record<ArrKind, { key: string; labelKey: string }[
     { key: 'seriesFolderExample', labelKey: `${MM}.naming.preview_series_folder` },
     { key: 'seasonFolderExample', labelKey: `${MM}.naming.preview_season_folder` },
   ],
+  // Gestion des médias absente de l'administration Lidarr (lot 35b).
+  lidarr: [],
+  chaptarr: [],
 };
 
 export const MEDIA_MANAGEMENT_FIELDS: ConfigField[] = [

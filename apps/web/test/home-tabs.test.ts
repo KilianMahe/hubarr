@@ -42,7 +42,9 @@ function servicesOf(overrides: Partial<BootstrapServices> = {}): BootstrapServic
 type Route = ReturnType<typeof useRoute>;
 const routeNamed = (name: string) => ({ name }) as unknown as Route;
 const names = (services: BootstrapServices, isAdmin = true) =>
-  visibleBottomNav(DISCOVER_TABS, { services, isAdmin }).map((item) => item.to.name);
+  visibleBottomNav(DISCOVER_TABS, { services, isAdmin, can: () => true }).map(
+    (item) => item.to.name,
+  );
 
 describe('onglets de Découvrir', () => {
   it('seulement avec TMDB configuré et visible', () => {
@@ -60,7 +62,11 @@ describe('onglets de Découvrir', () => {
 
   it('laisse intactes les barres sans condition (services)', () => {
     expect(
-      visibleBottomNav(RADARR_BOTTOM_NAV, { services: servicesOf({ states: {} }), isAdmin: true }),
+      visibleBottomNav(RADARR_BOTTOM_NAV, {
+        services: servicesOf({ states: {} }),
+        isAdmin: true,
+        can: () => true,
+      }),
     ).toHaveLength(RADARR_BOTTOM_NAV.length);
   });
 

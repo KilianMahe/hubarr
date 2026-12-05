@@ -145,6 +145,8 @@ function managed(overrides: Partial<ManagedUser> = {}): ManagedUser {
     hasPassword: false,
     seerrUserId: null,
     embyUserId: null,
+    jellyfinUserId: null,
+    oidcLinked: false,
     ...overrides,
   };
 }
@@ -213,8 +215,10 @@ describe('section Utilisateurs : Plex', () => {
     expect(must($('[data-test="user-plex-2"]')).textContent).toContain(
       t('users.plex.chip', { name: 'carol' }),
     );
-    expect(must($('[data-test="user-plex-only-2"]')).textContent).toBe(t('users.plex.only'));
-    expect($('[data-test="user-plex-only-1"]')).toBeNull();
+    expect(must($('[data-test="user-sign-in-only-2"]')).textContent).toBe(
+      t('users.external_only', { services: 'Plex' }),
+    );
+    expect($('[data-test="user-sign-in-only-1"]')).toBeNull();
   });
 
   it('active la connexion avec Plex', async () => {

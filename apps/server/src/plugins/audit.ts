@@ -56,6 +56,14 @@ declare module 'fastify' {
 }
 
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/** Connexions journalisées même sans acteur (échec d'identification). */
+const LOGIN_ACTIONS = new Set<AuditAction>([
+  'auth.login',
+  'auth.plex_login',
+  'auth.emby_login',
+  'auth.jellyfin_login',
+  'auth.oidc_login',
+]);
 /** Paramètres du chemin désignant la cible, par ordre de préférence. */
 const TARGET_PARAMS = ['id', 'hash', 'queueId', 'fileId', 'seriesId', 'radarrId', 'service'];
 const MAX_ARRAY = 20;
@@ -208,7 +216,7 @@ const auditPlugin: FastifyPluginAsync<{ now?: () => number }> = async (app, opti
     if (state.skip === true) return;
     const action = state.action ?? spec?.action ?? 'other';
     const actor = state.actor ?? null;
-    if (actor === null && action !== 'auth.login' && action !== 'auth.plex_login') return;
+    if (actor === null && !LOGIN_ACTIONS.has(action)) return;
 
     const params = paramsOf(request);
     let target: AuditTarget | null;

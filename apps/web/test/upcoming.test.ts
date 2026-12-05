@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { upcomingDays, upcomingStatus } from '../src/features/series/upcoming';
 
 function event(overrides: Partial<CalendarEvent>): CalendarEvent {
-  return {
+  const base: Omit<CalendarEvent, 'instances'> = {
     type: 'episode',
     releaseType: 'episode',
     date: '2026-11-22',
@@ -25,6 +25,8 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     monitored: true,
     downloadStatus: 'missing',
     id: 1,
+    tmdbId: null,
+    tvdbId: 70001,
     runtime: null,
     studio: null,
     network: null,
@@ -34,6 +36,16 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     instanceName: 'Sonarr',
     ...overrides,
   };
+  // Par défaut, une seule instance : celle de l'événement.
+  const instances = overrides.instances ?? [
+    {
+      slug: base.instanceSlug,
+      name: base.instanceName,
+      id: base.id,
+      downloadStatus: base.downloadStatus,
+    },
+  ];
+  return { ...base, instances };
 }
 
 describe('prochains épisodes', () => {
@@ -57,6 +69,21 @@ describe('prochains épisodes', () => {
       ['2026-11-23', [2, 3]],
       ['2026-12-05', [11]],
     ]);
+  });
+
+  it('épisode suivi par plusieurs instances : vu depuis celle de la page', () => {
+    const shared = event({
+      date: '2026-11-23',
+      instanceSlug: 'autre',
+      hasFile: true,
+      downloadStatus: 'downloaded',
+      instances: [
+        { slug: 'sonarr', name: 'Sonarr', id: 1, downloadStatus: 'missing' },
+        { slug: 'autre', name: 'Autre', id: 5, downloadStatus: 'downloaded' },
+      ],
+    });
+    const [day] = upcomingDays([shared], 'sonarr', '2026-11-22');
+    expect(day?.episodes[0]).toMatchObject({ instanceSlug: 'sonarr', id: 1, hasFile: false });
   });
 
   it('état : disponible, manquant si déjà diffusé, sinon à venir', () => {

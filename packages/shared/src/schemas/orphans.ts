@@ -1,31 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fichiers orphelins (lot 16) : fichiers des dossiers racines Radarr/Sonarr
-// qu'aucune application n'utilise. Tout passe par les API : le contenu des
+// (et Lidarr, lot 35c ; Chaptarr, lot 36c) qu'aucune application n'utilise. Tout passe par les API : le contenu des
 // dossiers vient de l'explorateur de Radarr/Sonarr (`/api/v3/filesystem`), les
 // fichiers suivis de leurs bibliothèques, et les fichiers connus des serveurs
-// média (Plex, Emby) de leurs bibliothèques, chemins rapprochés par des
+// média (Plex, Emby, Jellyfin) de leurs bibliothèques, chemins rapprochés par des
 // correspondances de préfixes (détectées ou réglées). Le calcul tourne en
 // tâche de fond (`orphan_files`) et son résultat est gardé. Aucune API ne
 // supprime un fichier quelconque : les actions sont importer (import manuel de
-// Radarr/Sonarr), rafraîchir le serveur média et ignorer.
+// Radarr/Sonarr/Lidarr), rafraîchir le serveur média et ignorer.
 //   GET  /api/fichiers-orphelins                 dernier résultat (admins)
 //   POST /api/fichiers-orphelins/refresh         nouveau calcul
 //   POST /api/fichiers-orphelins/<ignore|refresh-media>   action sur une entrée
-//   GET|POST /api/fichiers-orphelins/import/<radarr|sonarr>   import manuel d'une entrée
+//   GET|POST /api/fichiers-orphelins/import/<radarr|sonarr|lidarr>   import manuel d'une entrée
 //   GET|POST /api/admin/settings/orphans         correspondances et exclusions
 
 import { z } from 'zod';
-import { episodeManualImportRequestSchema, movieManualImportRequestSchema } from './manual-import';
+import {
+  episodeManualImportRequestSchema,
+  movieManualImportRequestSchema,
+  bookManualImportRequestSchema,
+  musicManualImportRequestSchema,
+} from './manual-import';
 
-/** Clé d'une entrée : `<radarr|sonarr>:<slug>:<chemin sur l'instance>`. */
+/**
+ * Services parcourus : Radarr, Sonarr, Lidarr (lot 35c ; import Lidarr, lot
+ * 35d) et Chaptarr (lot 36c, instance unique de slug `chaptarr`).
+ */
+export const ORPHAN_SERVICES = ['radarr', 'sonarr', 'lidarr', 'chaptarr'] as const;
+export type OrphanService = (typeof ORPHAN_SERVICES)[number];
+
+/** Clé d'une entrée : `<radarr|sonarr|lidarr|chaptarr>:<slug>:<chemin sur l'instance>`. */
 export const orphanKeySchema = z
   .string()
   .max(4_200)
-  .regex(/^(radarr|sonarr):[a-z0-9-]+:.+$/);
+  .regex(/^(radarr|sonarr|lidarr|chaptarr):[a-z0-9-]+:.+$/);
 
 /**
  * Nature d'une entrée :
- * - `untracked` : vidéo (ou dossier de vidéos) inconnue de Radarr/Sonarr ;
+ * - `untracked` : vidéo, piste audio ou livre (ou dossier) inconnu de Radarr/Sonarr/Lidarr/Chaptarr ;
  * - `not_in_media_server` : vidéo suivie par Radarr/Sonarr, absente du serveur média ;
  * - `extra` : fichier annexe isolé (sous-titres, `.nfo`, image sans vidéo) ;
  * - `other` : autre fichier inattendu (texte, archive, fichier temporaire…) ;
@@ -40,7 +52,7 @@ export const ORPHAN_KINDS = [
 ] as const;
 export type OrphanKind = (typeof ORPHAN_KINDS)[number];
 
-export const MEDIA_SERVERS = ['plex', 'emby'] as const;
+export const MEDIA_SERVERS = ['plex', 'emby', 'jellyfin'] as const;
 export type MediaServer = (typeof MEDIA_SERVERS)[number];
 
 /** Correspondance de préfixes : chemin vu par le serveur média → chemin vu par Radarr/Sonarr. */
@@ -81,7 +93,7 @@ export type OrphanSettingsResponse = z.infer<typeof orphanSettingsResponseSchema
 export const orphanEntrySchema = z.object({
   key: orphanKeySchema,
   kind: z.enum(ORPHAN_KINDS),
-  service: z.enum(['radarr', 'sonarr']),
+  service: z.enum(ORPHAN_SERVICES),
   slug: z.string(),
   /** Nom affiché de l'instance. */
   instance: z.string(),
@@ -94,7 +106,7 @@ export const orphanEntrySchema = z.object({
   fileCount: z.number().int().nonnegative(),
   sizeBytes: z.number().nonnegative(),
   modifiedAt: z.iso.datetime().nullable(),
-  /** Film ou série dont le dossier contient l'entrée (`null` : dossier inconnu). */
+  /** Film, série ou artiste dont le dossier contient l'entrée (`null` : dossier inconnu). */
   title: z.string().nullable(),
   /**
    * Vidéo connue des serveurs média qui couvrent son dossier : `true` si l'un
@@ -118,10 +130,12 @@ export const orphanResultSchema = z.object({
   servers: z.object({
     plex: z.enum(ORPHAN_SERVER_STATES),
     emby: z.enum(ORPHAN_SERVER_STATES),
+    // Jellyfin (lot 28) : absent d'un résultat calculé avant son arrivée.
+    jellyfin: z.enum(ORPHAN_SERVER_STATES).default('unconfigured'),
   }),
   /** Correspondances appliquées (réglées ou détectées). */
   mappings: z.array(orphanPathMappingSchema.extend({ detected: z.boolean() })),
-  /** Instances Radarr/Sonarr injoignables (noms affichés). */
+  /** Instances Radarr/Sonarr/Lidarr injoignables (noms affichés). */
   failed: z.array(z.string()),
   /** Dossiers parcourus. */
   scannedFolders: z.number().int().nonnegative(),
@@ -160,3 +174,15 @@ export const orphanEpisodeImportRequestSchema = episodeManualImportRequestSchema
   key: orphanKeySchema,
 });
 export type OrphanEpisodeImportRequest = z.infer<typeof orphanEpisodeImportRequestSchema>;
+
+/** `POST /api/fichiers-orphelins/import/lidarr` : pistes de l'entrée identifiées par Lidarr. */
+export const orphanMusicImportRequestSchema = musicManualImportRequestSchema.extend({
+  key: orphanKeySchema,
+});
+export type OrphanMusicImportRequest = z.infer<typeof orphanMusicImportRequestSchema>;
+
+/** `POST /api/fichiers-orphelins/import/chaptarr` : livres de l'entrée identifiés par Chaptarr (lot 36d). */
+export const orphanBookImportRequestSchema = bookManualImportRequestSchema.extend({
+  key: orphanKeySchema,
+});
+export type OrphanBookImportRequest = z.infer<typeof orphanBookImportRequestSchema>;

@@ -74,8 +74,7 @@
     "labelled_value": "{label}: {value}"
   },
   "app": {
-    "name": "Hubarr",
-    "tagline": "Self-hosted media stack"
+    "name": "Hubarr"
   },
   "sidebar": {
     "nav": {
@@ -100,7 +99,11 @@
       "subtitles": "Subtitles",
       "activity": "Activity",
       "truenas": "TrueNAS",
-      "maintenance": "Maintenance"
+      "services": "Services",
+      "maintenance": "Maintenance",
+      "music": "Music",
+      "books": "Books",
+      "weekly_digest": "Weekly digest"
     },
     "mobile": {
       "more": "More"
@@ -117,19 +120,14 @@
     "streams": "{count, plural, one {# stream playing} other {# streams playing}}",
     "pending": "{count, plural, one {# pending request} other {# pending requests}}",
     "health": {
-      "title": "Services",
       "count": "{ok} of {total} services responding",
-      "all_ok": "All services are responding",
-      "incident": "{name} unreachable",
-      "manage": "Manage services",
-      "monitoring": "Monitoring"
+      "incident": "{name} unreachable"
     },
     "footer": {
       "collapse": "Collapse sidebar",
       "expand": "Expand sidebar",
       "settings": "Settings",
-      "logout": "Sign out",
-      "aria_label": "Secondary links"
+      "logout": "Sign out"
     },
     "family": {
       "arrs": "Arrs",
@@ -146,7 +144,7 @@
       "home": "Back to home"
     },
     "search": {
-      "placeholder": "Search a movie, a TV show, a torrent…",
+      "placeholder": "Search a movie, a TV show, an artist, a book…",
       "placeholder_short": "Type at least 2 characters to start searching.",
       "label": "Global search",
       "shortcut_hint": "Ctrl+K",
@@ -154,37 +152,41 @@
         "all": "All",
         "films": "Movies",
         "series": "TV Shows",
-        "torrents": "Downloads"
+        "music": "Music",
+        "books": "Books"
       },
       "recent": "Recent searches",
       "empty": "No results",
-      "empty_short": "No results.",
-      "clear": "Clear",
       "forget": "Forget",
       "loading_online": "Loading…",
       "in_library_badge": "In library",
       "not_added_badge": "Not added",
-      "add": "Add",
       "group_local": "In your library",
       "group_online": "On TMDb / TheTVDB",
-      "more_local": "See more in your library",
-      "more_online": "See more on TMDb"
+      "state": {
+        "all": "Any state",
+        "available": "Available",
+        "missing": "Missing"
+      },
+      "state_label": {
+        "available": "Available",
+        "missing": "Missing"
+      },
+      "type": {
+        "film": "Movie",
+        "serie": "TV show",
+        "artiste": "Artist",
+        "livre": "Book"
+      },
+      "year_chip": "Year {year}",
+      "year_remove": "Remove the {year} year filter",
+      "best": "Top result",
+      "did_you_mean": "Did you mean “{title}”?"
     },
     "theme": {
       "toggle": "Toggle light/dark theme",
-      "light": "Light",
-      "dark": "Dark",
       "label_light": "Light theme",
       "label_dark": "Dark theme"
-    },
-    "locale": {
-      "toggle": "Change language",
-      "label": "Language",
-      "options": {
-        "fr": "Français",
-        "en": "English"
-      },
-      "use_default": "Use instance default language"
     },
     "notifications": {
       "title": "Notifications",
@@ -195,32 +197,18 @@
       "empty": "No notifications."
     },
     "health": {
-      "title": "Services health",
-      "summary_ok": "All services OK",
-      "summary_partial": "{count, plural, one {# service down} other {# services down}}",
-      "summary_unknown": "Checking status…",
-      "summary_no_service": "No service configured",
-      "loading": "Checking…",
       "status": {
-        "not_configured": "Not configured",
         "ok": "Up",
         "down": "Unreachable"
       }
     },
     "profile": {
-      "menu": "User menu",
-      "greeting": "Hi {name}",
-      "profile": "My profile",
-      "settings": "Settings",
-      "admin": "Administration",
       "logout": "Sign out"
     }
   },
   "footer": {
-    "made_with": "Powered by Hubarr",
     "version": "Version {version}",
-    "source_code": "Source code",
-    "help": "Help"
+    "source_code": "Source code"
   },
   "quickadd": {
     "close": "Close",
@@ -267,10 +255,7 @@
     },
     "error": {
       "network": "Network error",
-      "retry": "Retry",
       "missing_fields": "Pick a profile and a folder.",
-      "adding": "Adding…",
-      "generic": "Error: {reason}",
       "cannot_add": "Cannot add",
       "added_success": "{type} successfully added!",
       "added_done": "✓ Added!"
@@ -301,6 +286,42 @@
         "expired": "The sign-in request expired. Please try again.",
         "disabled": "Sign in with Plex is not enabled.",
         "unreachable": "Plex is not responding right now. Please try again later."
+      }
+    },
+    "media": {
+      "submit": "Sign in with {service}",
+      "title": "Sign in with {service}",
+      "subtitle": "Username and password of your {service} account",
+      "username": "Username",
+      "back": "Other sign-in methods",
+      "error": {
+        "invalid": "Sign-in refused. Check your {service} username and password; if the problem persists, ask the administrator to import your account.",
+        "protected": "This Hubarr account is protected: sign in with your Hubarr password or your usual sign-in method.",
+        "unknown": "This {service} account has no access to Hubarr. Ask the administrator to import it.",
+        "disabled": "Sign in with {service} is not enabled.",
+        "unreachable": "{service} is not responding right now. Try again later."
+      },
+      "quick_connect": {
+        "submit": "Use Quick Connect",
+        "hint": "Enter this code in a Jellyfin app that is already signed in (Quick Connect menu):",
+        "waiting": "Waiting for authorization…",
+        "error": {
+          "disabled": "Quick Connect is not enabled on the Jellyfin server.",
+          "expired": "The Quick Connect code has expired. Try again."
+        }
+      }
+    },
+    "oidc": {
+      "submit": "Sign in with {provider}",
+      "completing": "Signing you in…",
+      "error": {
+        "pending": "Your access request has been sent: an administrator must approve your account before you can sign in.",
+        "link_required": "This account already exists with a password or an administrator role: sign in with your password first, then link your account from your profile.",
+        "expired": "The sign-in request has expired. Please try again.",
+        "denied": "Sign-in was denied or cancelled at the identity provider.",
+        "failed": "The identity provider's response is invalid. Please try again; if the problem persists, tell your administrator.",
+        "disabled": "Single sign-on is not enabled.",
+        "unreachable": "The identity provider is not responding right now. Please try again later."
       }
     }
   },
@@ -504,6 +525,7 @@
       "title_service": "Continue watching on {service}",
       "service_plex": "Plex",
       "service_emby": "Emby",
+      "service_jellyfin": "Jellyfin",
       "cta": "Open"
     },
     "status": {
@@ -600,6 +622,9 @@
       "title": "My watchlist",
       "view_all": "View all →"
     },
+    "recommended": {
+      "title": "Recommended for you"
+    },
     "trending": {
       "title": "Trending this week",
       "discover_cta": "Search →"
@@ -683,6 +708,15 @@
         "auth": "Invalid Emby API key or unauthorized"
       }
     },
+    "jellyfin": {
+      "title": "Current Jellyfin activity",
+      "empty": "No active Jellyfin streams",
+      "error": {
+        "unconfigured": "Jellyfin is not configured",
+        "unreachable": "Unable to reach Jellyfin",
+        "auth": "Invalid Jellyfin API key or unauthorized"
+      }
+    },
     "type": {
       "film": "Movie",
       "series": "TV Show"
@@ -750,7 +784,7 @@
           "general": "General",
           "libraries": "Movies and series · Radarr, Sonarr",
           "downloads": "Downloads",
-          "playback": "Playback · Plex, Emby, Tautulli, Tracearr",
+          "playback": "Playback · Plex, Emby, Jellyfin, Tautulli, Tracearr",
           "requests": "Requests · Seerr",
           "discover": "Discover · TMDB",
           "monitoring": "Monitoring · services, TrueNAS"
@@ -768,11 +802,13 @@
           "transmission": "Transmission speeds and active downloads.",
           "plex": "Current and recent playback (Tautulli or Tracearr).",
           "emby": "Current playback on Emby.",
-          "resume": "Your titles in progress and next episodes on Plex and Emby.",
+          "jellyfin": "Current playback on Jellyfin.",
+          "resume": "Your titles in progress and next episodes on Plex, Emby and Jellyfin.",
           "watch_stats": "Watch time and most watched titles over 30 days.",
           "requests": "Pending Seerr requests.",
           "my_requests": "Your Seerr requests and their state.",
           "trending": "Trending titles of the week.",
+          "recommended": "Recommendations based on the last titles you watched.",
           "watchlist": "Latest titles of your watchlist.",
           "health": "One chip per configured service.",
           "status": "Status and 24-hour uptime of each service.",
@@ -781,7 +817,8 @@
           "truenas_network": "Address, speeds and last-hour chart of the main interface.",
           "throughput": "Live speeds of the download clients and VPN status.",
           "notifications": "Latest notifications sent.",
-          "shortcuts": "Your links to Hubarr pages or external services."
+          "shortcuts": "Your links to Hubarr pages or external services.",
+          "storage_forecast": "Volumes closest to filling up, with their estimated date."
         }
       },
       "reset": "Reset",
@@ -878,6 +915,10 @@
       "alert": "Almost full",
       "failed": "No answer: {instances}",
       "empty": "No disk found for the root folders."
+    },
+    "storage_forecast": {
+      "title": "Storage forecast",
+      "empty": "No volume measured yet."
     }
   },
   "tautulli": {
@@ -919,7 +960,6 @@
       "col": {
         "user": "User",
         "last_seen": "Last seen",
-        "last_played": "Last played",
         "plays": "Plays",
         "duration": "Watch time"
       }
@@ -983,8 +1023,6 @@
     "users": {
       "empty": "No user activity yet.",
       "col": {
-        "user": "User",
-        "server": "Server",
         "last_seen": "Last seen",
         "plays": "Plays",
         "trust": "Trust score"
@@ -1096,7 +1134,18 @@
       "torrents_filter": "Torrents filter",
       "view_auto": "Automatic (grid on desktop, extended on mobile)",
       "stalled_hint": "qBittorrent only: other clients open on “All”.",
-      "downloads_sort": "Downloads sort"
+      "downloads_sort": "Downloads sort",
+      "refresh_rate": "Refresh rate",
+      "refresh_rates": {
+        "eco": "Eco",
+        "normal": "Normal",
+        "fast": "Fast"
+      },
+      "refresh_rate_hints": {
+        "eco": "Reads three times less often: fewer calls to your services and less battery.",
+        "normal": "Default pace: speeds every 3 s, CPU every 10 s.",
+        "fast": "Speeds every second, CPU every 2 s, now playing every 5 s."
+      }
     },
     "watchlist_preview": {
       "title": "Latest additions to my watchlist",
@@ -1104,14 +1153,23 @@
       "type_film": "Movie",
       "type_tv": "TV Show"
     },
+    "oidc": {
+      "section": "Single sign-on",
+      "hint": "Link your account to {provider} to sign in with the “Sign in with {provider}” button on the sign-in screen.",
+      "linked_state": "Account linked to {provider}",
+      "link": "Link my {provider} account",
+      "relink": "Link another {provider} account",
+      "linked": "Account linked to {provider}",
+      "error": {
+        "taken": "This {provider} account is already linked to another Hubarr account."
+      }
+    },
     "tracearr": {
       "section": "Tracearr",
-      "hint": "Pick your Tracearr account: the movies and episodes you have watched are marked “Watched” on detail pages and in the library.",
-      "account": "My Tracearr account",
-      "none": "None",
+      "hint": "Movies and episodes you have watched are marked “Watched” on detail pages and in the library, from your Tracearr account. Your administrator links your account.",
+      "not_linked": "No Tracearr account linked: ask your administrator to link it.",
+      "linked_to": "Tracearr account: {name}",
       "unknown_account": "Account not found",
-      "linked": "Tracearr account linked: importing your plays",
-      "unlinked": "Tracearr account unlinked",
       "resync": "Resynchronize",
       "resynced": "Tracearr plays reimported",
       "sync_pending": "Importing plays…",
@@ -1119,7 +1177,7 @@
       "sync_error": "Last sync failed: Tracearr is not responding.",
       "unavailable_unconfigured": "Tracearr is not configured or is disabled.",
       "unavailable_unsupported": "This Tracearr version has no v2 API: update Tracearr to use “Watched”.",
-      "unavailable_unreachable": "Tracearr is not responding: the account list is unavailable."
+      "unavailable_unreachable": "Tracearr is not responding right now."
     },
     "activity": {
       "title": "My recent actions",
@@ -1161,6 +1219,50 @@
       "enabled": "Apply my choices to other episodes",
       "saved_on": "Automatic languages enabled",
       "saved_off": "Automatic languages disabled"
+    }
+  },
+  "about": {
+    "title": "About",
+    "tagline": "Hubarr runs your self-hosted media stack from a single interface: libraries, downloads, requests and media servers.",
+    "links": {
+      "title": "Links",
+      "help": "Help",
+      "help_hint": "Documentation in the interface language",
+      "source": "Source code",
+      "license": "License",
+      "notice": "Notices and credits",
+      "notice_hint": "Project NOTICE file"
+    },
+    "credits": {
+      "title": "Credits",
+      "intro": "Hubarr is inspired by Prismarr and bundles third-party resources.",
+      "role": {
+        "inspiration": "Original project",
+        "icons": "Icons",
+        "font": "Interface font",
+        "font_mono": "Monospace font"
+      }
+    },
+    "update": {
+      "title": "Updates",
+      "available": "Hubarr {version} is available",
+      "available_short": "New version available",
+      "installed": "Installed version: {version}",
+      "published": "Published on {date}",
+      "up_to_date": "Hubarr is up to date.",
+      "pending": "Check pending: it runs with the services’ update check, every 6 hours.",
+      "disabled": "Check turned off: “Check for updates on GitHub” is unticked in the monitoring settings.",
+      "unsupported": "Development version or locally built image: no check.",
+      "checked": "Checked {when}",
+      "notes": "Release notes",
+      "notes_empty": "This version has no notes.",
+      "open_release": "View on GitHub",
+      "all_releases": "All versions",
+      "settings": "Settings"
+    },
+    "dependencies": {
+      "title": "Notable dependencies",
+      "intro": "Main open-source libraries Hubarr is built on."
     }
   },
   "error": {
@@ -1222,13 +1324,10 @@
       "subtitle": "Changes apply immediately, without a restart."
     },
     "nav": {
-      "section": "Settings",
       "services": "External services",
       "display": "Display",
       "backup": "Backup",
       "logs": "Logs",
-      "updates": "Updates",
-      "about": "About",
       "aria_label": "Settings sections",
       "users": "Users",
       "tasks": "Tasks",
@@ -1236,6 +1335,7 @@
       "group_interface": "Interface",
       "group_system": "System",
       "stalled": "Stalled downloads",
+      "playback_alerts": "Playback alerts",
       "audit": "Activity log",
       "monitoring": "Monitoring",
       "group_services": "Services",
@@ -1268,18 +1368,12 @@
         "bazarr": "Subtitle manager (via Bazarr)",
         "tracearr": "Plex / Jellyfin / Emby activity (via Tracearr)",
         "emby": "Emby now playing",
+        "jellyfin": "Jellyfin now playing",
         "plex": "Now playing, libraries and recently added",
         "truenas": "Storage and system (via TrueNAS SCALE)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Show in sidebar",
-      "status": {
-        "not_tested": "Not tested",
-        "testing": "Testing…",
-        "connected": "Connected",
-        "unreachable": "Unreachable",
-        "error": "Error"
-      },
       "test": "Test",
       "enabled": "Enabled",
       "enabled_title": "When off, Hubarr stops polling this service and treats it as not configured. URL and API key are kept.",
@@ -1296,7 +1390,6 @@
         "new": "Not configured"
       },
       "remove": "Remove",
-      "remove_undo": "Undo remove",
       "secret_saved": "Saved, leave empty to keep it",
       "remove_confirm": "Remove {service}? Its URL and credentials will be erased.",
       "connected_count": "{connected} connected out of {total}",
@@ -1322,11 +1415,9 @@
     "instances": {
       "add": "+ Add a {service} instance",
       "empty": {
-        "title": "No {service} instance configured",
         "subtitle": "Add one to start managing your library through {service}."
       },
       "col": {
-        "default": "Default",
         "enabled": "Enabled",
         "actions": "Actions"
       },
@@ -1400,7 +1491,6 @@
       "hubarr_metadata_label": "TMDb metadata language",
       "hubarr_metadata_help": "Language for titles, overviews and metadata fetched from TMDb (for the Search page and enriched cards).",
       "services_section": "Connected services",
-      "col_instance": "Instance",
       "radarr_ui_label": "UI language",
       "radarr_info_label": "Movie info language",
       "radarr_info_help": "Movie info language drives titles and overviews fetched from TMDb by Radarr.",
@@ -1520,6 +1610,10 @@
           "500": "500 per page"
         }
       },
+      "subtitle_badges": {
+        "label": "Subtitle badges in libraries",
+        "help": "Shows the Bazarr subtitle status (\"Missing n\" or \"Subtitles\") on Radarr/Sonarr movie and series posters. Detail pages always show the present and missing languages."
+      },
       "language": {
         "label": "UI language",
         "help": "Default UI language. Every user can override it via the top-bar picker.",
@@ -1566,8 +1660,7 @@
     },
     "internal": {
       "calendar": {
-        "label": "Calendar",
-        "subtitle": "Aggregated movie + episode releases (Radarr + Sonarr)"
+        "label": "Calendar"
       }
     },
     "backup": {
@@ -1591,52 +1684,14 @@
         "confirm": "Reset all display preferences to their default values?"
       }
     },
-    "about": {
-      "title": "About",
-      "description": "Runtime info about this Hubarr install.",
-      "field": {
-        "version": "Version",
-        "environment": "Environment",
-        "symfony": "Symfony",
-        "php": "PHP",
-        "database": "Database",
-        "server_time": "Server time",
-        "memory_limit": "PHP memory limit",
-        "max_execution_time": "PHP max execution time",
-        "unlimited": "Unlimited (-1)"
-      },
-      "content": {
-        "title": "Content",
-        "users": "{count, plural, one {# user} other {# users}}",
-        "films": "{count, plural, one {# movie} other {# movies}}",
-        "series": "{count, plural, one {# TV show} other {# TV shows}}"
-      },
-      "links": {
-        "title": "Links",
-        "source": "Source code ↗",
-        "bug": "Report a bug ↗",
-        "docs": "Documentation ↗",
-        "roadmap": "Roadmap ↗",
-        "upstream": "Inspired by Prismarr ↗"
-      }
-    },
-    "support": {
-      "title": "Support & Community",
-      "donate": "Support Hubarr",
-      "discord": "Join our Discord",
-      "nav_donate": "Support"
-    },
     "save": "Save changes",
     "flash": {
       "saved": "Changes saved.",
-      "imported": "Configuration imported.",
       "import_failed": "Import failed.",
-      "display_reset": "Display preferences reset.",
       "display_reset_full": "Display preferences reset to their defaults."
     },
     "test": {
       "unknown_service": "Unknown service",
-      "unreachable": "Service unreachable",
       "category": {
         "ok": "Connected ({http})",
         "unconfigured": "Not configured (URL or key missing)",
@@ -1649,9 +1704,6 @@
         "unknown": "Unexpected response ({http})"
       }
     },
-    "export": {
-      "encode_failed": "Cannot encode."
-    },
     "import": {
       "no_file": "No file received.",
       "too_big": "File too large (64 KB max).",
@@ -1660,28 +1712,11 @@
       "unknown_format": "Unknown format (export v1 or v2 expected).",
       "result": "{applied, plural, =0 {No settings imported} one {# setting imported} other {# settings imported}}, {skipped, plural, one {# skipped.} other {# skipped.}} {instances_applied, plural, =0 {} one {# instance restored.} other {# instances restored.}}"
     },
-    "updates": {
-      "title": "Updates",
-      "description": "Track the version you are running and review release notes published on GitHub. Hubarr does not auto-update — you stay in control.",
-      "current_version": "Current version",
-      "update_available": "{version} available",
-      "badge_available": "Update",
-      "up_to_date": "Up to date",
-      "no_remote_info": "No remote info (GitHub unreachable)",
-      "view_on_github": "GitHub releases",
-      "docker_hub": "Docker Hub",
-      "roadmap": "Roadmap (GitHub project)",
-      "upgrade_hint_html": "To upgrade: <code>docker compose pull &amp;&amp; docker compose up -d</code>. Read the release notes below for any breaking change.",
-      "release_notes": "Release notes",
-      "no_releases": "No release information available right now (GitHub API unreachable).",
-      "installed": "Installed"
-    },
-    "dirty_one": "1 unsaved change",
-    "dirty_other": "__N__ unsaved changes",
     "service_admin": {
       "hint": "{service} configuration and system, opened in Hubarr.",
       "status": "System status",
       "back": "Back to settings",
+      "back_to": "Back to {name}",
       "open": "Settings",
       "open_instance": "{name} settings",
       "groups": "{service} settings"
@@ -1719,9 +1754,15 @@
       "title": "Scheduled tasks",
       "description": "Tasks Hubarr runs on its own, in the background, even when nobody has the app open. They are disabled by default.",
       "enabled": "Enabled",
+      "mode_label": "Schedule",
+      "mode": {
+        "interval": "At a regular interval",
+        "daily": "Every day at a set time"
+      },
       "interval_label": "Frequency",
       "every_minutes": "Every {count} minutes",
       "every_hours": "{count, plural, one {Every hour} other {Every # hours}}",
+      "time_label": "Time",
       "last_run": "Last run: {date}",
       "never_run": "Never run",
       "next_run": "Next run: {date}",
@@ -1737,12 +1778,12 @@
         "processed": "{count, plural, =0 {no series refreshed} one {# series refreshed} other {# series refreshed}}"
       },
       "arr_auto_import": {
-        "title": "Radarr and Sonarr automatic import",
-        "description": "Finds completed downloads that Radarr or Sonarr could not import (\"Unknown Movie\", \"Unable to parse\"…) and imports them when the match is certain. Only handles the instances ticked below.",
+        "title": "Radarr, Sonarr, Lidarr and Chaptarr automatic import",
+        "description": "Finds completed downloads that Radarr, Sonarr, Lidarr or Chaptarr could not import (\"Unknown Movie\", \"Unable to parse\"…) and imports them when the match is certain. For Lidarr and Chaptarr, only files they identify themselves, from the album or book that was grabbed. Only handles the instances ticked below.",
         "processed": "{count, plural, =0 {no download imported} one {# download imported} other {# downloads imported}}",
         "instances_title": "Instances handled",
-        "instances_hint": "Tick the Radarr and Sonarr instances to handle; the preview shows what a run would do on each.",
-        "instances_empty": "No enabled Radarr or Sonarr instance.",
+        "instances_hint": "Tick the Radarr, Sonarr, Lidarr and Chaptarr instances to handle; the preview shows what a run would do on each.",
+        "instances_empty": "No enabled Radarr, Sonarr, Lidarr or Chaptarr instance.",
         "instance_last_run": "Last run: {date}, {count, plural, =0 {nothing imported} one {# import} other {# imports}}",
         "open_preview": "Preview",
         "open_preview_of": "Automatic import preview of {name}",
@@ -1773,6 +1814,9 @@
             "no_match": "No certain match",
             "year_mismatch": "The release year does not match",
             "no_episodes": "Episodes not found",
+            "no_tracks": "Album found, tracks not identified",
+            "no_grab": "No grab to compare the album or book with",
+            "no_edition": "Book found, edition not identified",
             "rejected": "Rejected by the application",
             "check_failed": "The application could not check it"
           },
@@ -1786,8 +1830,13 @@
       },
       "orphan_files": {
         "title": "Orphan files",
-        "description": "Walks the Radarr and Sonarr root folders and finds files no application uses: unknown videos, videos missing from Plex or Emby, stray extras, empty folders. Deletes nothing: the result shows on the Orphan files page.",
+        "description": "Walks the Radarr, Sonarr, Lidarr and Chaptarr root folders and finds files no application uses: unknown videos, tracks or books, videos missing from Plex, Emby or Jellyfin, stray extras, empty folders. Deletes nothing: the result shows on the Orphan files page.",
         "processed": "{count, plural, =0 {no orphan file} one {# entry} other {# entries}}"
+      },
+      "plex_metadata_refresh": {
+        "title": "Metadata of recent Plex additions",
+        "description": "An item added early (\"TBA\" title, missing summary or thumbnail) is not fixed by Plex on its own. This task refreshes the metadata of every movie and episode added to Plex since its last successful run (24 hours on the first run, 7 days at most).",
+        "processed": "{count, plural, =0 {nothing refreshed} one {# item refreshed} other {# items refreshed}}"
       }
     },
     "notifications": {
@@ -1834,6 +1883,10 @@
           "label": "Update available",
           "hint": "A new version of a service is out."
         },
+        "hubarr_update": {
+          "label": "New Hubarr version",
+          "hint": "A new version of Hubarr is out."
+        },
         "download_stalled": {
           "label": "Stalled download",
           "hint": "A download has not moved for the chosen delay."
@@ -1854,9 +1907,25 @@
           "label": "Download finished",
           "hint": "A download reached 100 %."
         },
+        "playback_alert": {
+          "label": "Playback alert",
+          "hint": "Too many transcodes, bandwidth exceeded or a 4K file transcoded (Settings › Playback alerts)."
+        },
         "test": {
           "label": "Test",
           "hint": "Message sent by the Send a test button."
+        },
+        "storage_full": {
+          "label": "Storage almost full",
+          "hint": "The estimated date a disk or pool fills up is getting close (threshold set in Monitoring)."
+        },
+        "weekly_digest": {
+          "label": "Weekly digest",
+          "hint": "The week's imports and most watched titles, on the day and at the time set in the “Weekly digest” card."
+        },
+        "oidc_pending": {
+          "label": "Account awaiting approval",
+          "hint": "An unknown account signed in through single sign-on and awaits your approval (Settings › Users)."
         }
       },
       "saved": "Channel saved",
@@ -1876,7 +1945,8 @@
         "unauthorized": "Access refused (HTTP {status}): check the token or credentials.",
         "http": "Send refused (HTTP {status}).",
         "rate_limited": "Too many sends: the channel limits the rate (HTTP {status}).",
-        "expired": "Subscription expired or revoked by the browser: device removed."
+        "expired": "Subscription expired or revoked by the browser: device removed.",
+        "invalid": "Unreadable subscription (invalid encryption key): device removed."
       },
       "general_title": "Notification link",
       "general_saved": "Public address saved",
@@ -1939,7 +2009,16 @@
         "limit": "20 channels at most.",
         "type_mismatch": "A channel's type cannot change."
       },
-      "delete_channel": "Delete the {name} channel"
+      "delete_channel": "Delete the {name} channel",
+      "digest": {
+        "title": "Weekly digest",
+        "description": "Sent to the channels that tick “Weekly digest”, in the Hubarr server time zone.",
+        "day": "Day",
+        "hour": "Time",
+        "hour_option": "{hour}:00",
+        "next": "Next digest: {date}",
+        "saved": "Weekly digest saved"
+      }
     },
     "stalled": {
       "title": "Stalled downloads",
@@ -1955,6 +2034,35 @@
       "saved": "Stalled download settings saved",
       "check": "Check now",
       "checked": "Check done"
+    },
+    "playback_alerts": {
+      "title": "Playback alerts",
+      "description": "Every minute, Hubarr reads the streams in progress on Plex, Emby, Jellyfin, Tautulli and Tracearr (a stream seen by several sources is counted once) and sends a “Playback alert” notification when a rule is breached. Applies to all accounts.",
+      "transcodes": "Too many simultaneous transcodes",
+      "transcodes_hint": "Alert when the number of transcoded streams exceeds the limit.",
+      "transcodes_max": "Maximum transcodes",
+      "bandwidth": "Total bandwidth exceeded",
+      "bandwidth_hint": "Alert when the combined bitrate of the streams exceeds the limit.",
+      "bandwidth_max": "Limit",
+      "mbps": "Mbps",
+      "transcode_4k": "4K file transcoded",
+      "transcode_4k_hint": "Alert, once per stream, when the video of a 4K file is transcoded.",
+      "range_error": "Between {min} and {max}.",
+      "saved": "Playback alerts saved",
+      "check": "Check now",
+      "checked": "Check complete",
+      "snapshot": {
+        "title": "Latest reading",
+        "none": "No reading yet: enable a rule or run a check.",
+        "values": "{streams, plural, =0 {No streams} one {# stream} other {# streams}} · {transcodes, plural, =0 {no transcodes} one {# transcode} other {# transcodes}} · {bandwidth} Mbps · {transcodes4k, plural, =0 {no transcoded 4K} one {# transcoded 4K} other {# transcoded 4K}}",
+        "sources": "At {time}, from {sources}.",
+        "no_source": "At {time}: no source reachable (Plex, Emby, Jellyfin, Tautulli or Tracearr)."
+      },
+      "breached": {
+        "transcodes": "Transcodes over the limit",
+        "bandwidth": "Bandwidth over the limit",
+        "transcode_4k": "Transcoded 4K"
+      }
     },
     "audit": {
       "title": "Activity log",
@@ -2055,11 +2163,6 @@
     }
   },
   "decouverte": {
-    "title": "Search",
-    "search_placeholder": "Search a movie or TV show on TMDb…",
-    "actions": {
-      "filters": "Filters"
-    },
     "filters": {
       "drawer_title": "Filters",
       "type": "Type",
@@ -2068,34 +2171,23 @@
       "anime": "Anime",
       "genre": "Genre",
       "all": "All",
-      "year_from": "Year from",
-      "year_to": "to",
-      "vote_min": "Min rating: {value}/10",
       "sort": "Sort",
       "apply": "Apply",
       "reset": "Reset"
     },
     "search": {
-      "results": "Results",
-      "results_filtered": "Filtered results ({label})",
-      "close": "× Close",
       "no_results": "No results.",
       "no_filter_results": "No results with these filters.",
-      "searching": "Searching…",
-      "search_error": "Error while searching",
-      "count": "({count} results)",
-      "no_filter_item": "No result for this filter.",
-      "error_prefix": "Error: {message}"
+      "search_error": "Error while searching"
     },
     "section": {
       "my_recs": {
         "title": "From your library",
-        "subtitle": "based on your latest additions",
-        "loading": "Scanning your library…"
+        "subtitle": "based on your latest additions"
       },
       "watched": {
-        "title": "Because you watched",
-        "subtitle": "your recent plays, via Tracearr"
+        "title": "Recommended for you",
+        "subtitle": "{count, plural, =0 {based on what you watch} one {based on the last title you watched} other {based on the last # titles you watched}}"
       },
       "folder": {
         "title": "For “{folder}”",
@@ -2123,15 +2215,20 @@
       "clear": "Clear",
       "clear_title": "Clear history"
     },
-    "badge": {
-      "in_library": "In library"
-    },
     "action": {
       "add": "Add",
       "close": "Close"
     },
+    "recommended": {
+      "view_all": "View all →",
+      "from": "Based on",
+      "from_all": "All watched titles",
+      "unlinked": "Link your account to Plex, Emby, Jellyfin or Tracearr to get recommendations.",
+      "empty": "No recommendation yet: watch a few titles, then come back.",
+      "count": "{count, plural, =0 {No title} one {# title} other {# titles}}"
+    },
     "card": {
-      "rating": "Rating {value}/10",
+      "because": "Because you watched {titles}",
       "status_short": {
         "downloaded": "In library",
         "missing": "Missing",
@@ -2154,7 +2251,6 @@
       "available_on": "Available on",
       "synopsis": "Overview",
       "trailer": "Trailer",
-      "trailer_youtube_link": "Open on YouTube",
       "cast": "Main cast",
       "info": "Details",
       "seasons": "Seasons",
@@ -2171,17 +2267,10 @@
       "view_series": "TV shows",
       "network_error": "Network error",
       "impossible": "Cannot do it: {reason}",
-      "generic_error": "error",
       "type_film": "Movie",
       "type_series": "TV Show",
       "watchlist": "Watchlist",
       "in_watchlist": "In watchlist",
-      "in_library": "In library",
-      "not_monitored": "Not monitored",
-      "coming_soon": "Upcoming",
-      "in_production": "In production",
-      "ended_series": "Ended",
-      "canceled_series": "Canceled",
       "status": {
         "downloaded": "Downloaded",
         "missing": "Missing",
@@ -2208,11 +2297,9 @@
         "status": "Status",
         "certification": "Rating",
         "orig_language": "Original language",
-        "country": "Country",
         "budget": "Budget",
         "box_office": "Box office",
-        "votes": "TMDb votes",
-        "popularity": "Popularity"
+        "votes": "TMDb votes"
       },
       "provider": {
         "flatrate": "Subscription",
@@ -2228,16 +2315,9 @@
         "production": "Production",
         "network": "Network",
         "country": "Country",
-        "orig_language": "Original language",
         "languages": "Languages",
-        "classification": "Rating",
-        "budget": "Budget",
-        "revenue": "Revenue",
-        "episode_runtime": "Episode runtime",
-        "tags": "Tags",
-        "popularity_tmdb": "TMDb popularity"
-      },
-      "seasons_episodes": "{seasons, plural, one {# season} other {# seasons}} · {episodes, plural, one {# episode} other {# episodes}}"
+        "tags": "Tags"
+      }
     },
     "watchlist": {
       "title": "Watchlist",
@@ -2256,7 +2336,6 @@
       "type_film": "Movie",
       "type_tv": "TV Show",
       "empty_title": "Watchlist empty",
-      "empty_message": "Add movies and TV shows from the <a href=\"{path}\">Search page</a>.",
       "remove_confirm": "Remove \"{title}\" from the watchlist?",
       "removed_toast": "Removed from watchlist",
       "added_toast": "Added to watchlist",
@@ -2300,34 +2379,15 @@
       "search": "Search",
       "load_more": "Load more",
       "empty_hint": "Pick some filters and click Search, or choose a collection / actor.",
-      "loading": "Loading...",
-      "resolving": "Resolving...",
-      "no_results_js": "No results.",
       "network_error": "Network error",
       "results_count": "{count, plural, one {# result} other {# results}}",
       "titles_count": "{count, plural, one {# title} other {# titles}}",
       "filmography": "Filmography",
-      "watchlist": "Watchlist",
-      "watchlist_added": "✓",
-      "type_film": "Movie",
-      "type_series": "TV Show",
-      "add_to": "Add to {service}",
-      "view_in_movies": "View in Movies",
-      "view_in_series": "View in TV shows",
-      "status": {
-        "downloaded": "Available",
-        "missing": "Missing",
-        "announced": "Announced",
-        "inCinemas": "Theatres",
-        "partial": "Partial",
-        "unmonitored": "Unmonitored"
-      },
       "page": "Page {current} / {total}",
       "decade_label": "{decade}s"
     },
     "srch": {
       "placeholder": "Search a movie, a series, an actor or a director",
-      "shortcut": "Press / to search",
       "all_genres": "All genres",
       "rating": "Rating",
       "any_rating": "Any rating",
@@ -2340,12 +2400,9 @@
       "hide_owned": "Hide what I have",
       "people": "People",
       "more": "Load more",
-      "count": "__N__ results",
       "browse": "Browsing with your filters",
       "best": "Best match",
       "others": "Other results",
-      "filmography": "Filmography",
-      "back": "Back to results",
       "did_you_mean": "Did you mean __S__?",
       "showing_for": "Showing results for __S__.",
       "search_instead": "Search instead for \"__Q__\"",
@@ -2422,6 +2479,10 @@
   "media": {
     "detail": {
       "breadcrumb": "Breadcrumb",
+      "posterZoom": {
+        "open": "Enlarge the poster of {title}",
+        "dialog": "Poster of {title}"
+      },
       "tabs": {
         "apercu": "Overview",
         "saisons": "Seasons",
@@ -2443,6 +2504,7 @@
       "count": "{count, plural, one {· # instance} other {· # instances}}"
     },
     "api": {
+      "secret_reentry": "The address or type changed: re-enter the password or API key.",
       "tag_still_used": "This tag is still in use. Remove it from all movies before deleting it.",
       "delete_error": "Error while deleting.",
       "label_required": "Label required",
@@ -2521,7 +2583,8 @@
       "stats": "Stats",
       "parse": "Title parser",
       "backups": "Backups",
-      "updates": "Updates"
+      "updates": "Updates",
+      "metadata_profiles": "Metadata profiles"
     },
     "page": {
       "monitored": "Monitored",
@@ -3775,7 +3838,14 @@
         "confirm_delete_tpl": "Delete profile \"{name}\"?",
         "size_min_tooltip": "Minimum size",
         "size_pref_tooltip": "Preferred size",
-        "size_max_tooltip": "Maximum size"
+        "size_max_tooltip": "Maximum size",
+        "title_lidarr": "Quality — Lidarr",
+        "error_unreachable_lidarr": "Unable to reach Lidarr.",
+        "cutoff_help_lidarr": "Lidarr stops looking for a better quality once the cutoff is reached.",
+        "title_chaptarr": "Quality — Chaptarr",
+        "error_unreachable_chaptarr": "Cannot reach Chaptarr.",
+        "cutoff_help_chaptarr": "Chaptarr stops looking for a better quality once the cutoff is reached.",
+        "col_format": "Format"
       },
       "custom_formats": {
         "title_radarr": "Custom Formats — Radarr",
@@ -4422,7 +4492,30 @@
         "error_add_radarr": "Error — check that the path exists and is accessible by Radarr.",
         "error_add_sonarr": "Error — check that the path exists and is accessible by Sonarr.",
         "error_delete": "Error while deleting.",
-        "confirm_delete_tpl": "Delete folder \"{path}\"?\nThe movies it contains will not be deleted."
+        "confirm_delete_tpl": "Delete folder \"{path}\"?\nThe movies it contains will not be deleted.",
+        "title_lidarr": "Root Folders — Lidarr",
+        "error_unreachable_lidarr": "Cannot reach Lidarr.",
+        "path_hint_lidarr": "Absolute path accessible by Lidarr.",
+        "error_add_lidarr": "Error — check that the path exists and is accessible by Lidarr.",
+        "col_name": "Name",
+        "name_label": "Name",
+        "name_hint": "Defaults to the last folder of the path.",
+        "quality_profile_label": "Default quality profile",
+        "metadata_profile_label": "Default metadata profile",
+        "error_profiles_required": "Choose a default quality profile and metadata profile.",
+        "title_chaptarr": "Root Folders — Chaptarr",
+        "error_unreachable_chaptarr": "Cannot reach Chaptarr.",
+        "path_hint_chaptarr": "Absolute path accessible by Chaptarr.",
+        "error_add_chaptarr": "Error — check that the path exists and is writable by Chaptarr.",
+        "col_type": "Type",
+        "folder_type_label": "Folder type",
+        "folder_type_hint": "A mixed folder holds both books and audiobooks.",
+        "folder_type_ebook": "Books",
+        "folder_type_audiobook": "Audiobooks",
+        "folder_type_mixed": "Mixed",
+        "book_quality_profile_label": "Quality profile",
+        "book_metadata_profile_label": "Metadata profile",
+        "calibre": "Calibre"
       },
       "backups": {
         "title_radarr": "Radarr Backups",
@@ -4903,6 +4996,81 @@
         "error_unreachable_sonarr": "Unable to reach Sonarr.",
         "empty": "No episodes in the next 30 days.",
         "unmonitored": "Unmonitored"
+      },
+      "metadata_profiles": {
+        "title": "Metadata profiles — Lidarr",
+        "page_title": "Metadata profiles",
+        "error_unreachable_lidarr": "Unable to reach Lidarr.",
+        "add": "Add",
+        "empty": "No metadata profile.",
+        "col_name": "Name",
+        "col_primary": "Album types",
+        "col_secondary": "Secondary types",
+        "col_statuses": "Release statuses",
+        "col_actions": "Actions",
+        "edit": "Edit",
+        "delete": "Delete",
+        "none": "None",
+        "modal_add": "Add a metadata profile",
+        "modal_edit": "Edit profile “{name}”",
+        "name_label": "Name",
+        "primary": "Primary album types",
+        "secondary": "Secondary album types",
+        "statuses": "Release statuses",
+        "save": "Save",
+        "error_name_required": "Name is required.",
+        "error_save": "Error while saving the profile.",
+        "error_delete": "Error while deleting.",
+        "confirm_delete_tpl": "Delete profile “{name}”?",
+        "no_template": "Lidarr did not provide a template: profiles can only be edited."
+      },
+      "book_metadata_profiles": {
+        "title": "Metadata Profiles — Chaptarr",
+        "page_title": "Metadata profiles",
+        "error_unreachable_chaptarr": "Cannot reach Chaptarr.",
+        "add": "Add",
+        "empty": "No metadata profile.",
+        "col_name": "Name",
+        "col_type": "Type",
+        "col_minimums": "Minimums",
+        "col_languages": "Languages",
+        "col_actions": "Actions",
+        "edit": "Edit",
+        "delete": "Delete",
+        "type_general": "General",
+        "type_ebook": "Books",
+        "type_audiobook": "Audiobooks",
+        "type_label": "Type",
+        "type_hint": "Format of the root folders that can use this profile.",
+        "type_locked": "The type of an existing profile cannot change.",
+        "min_popularity": "Minimum popularity",
+        "min_pages": "Minimum page count",
+        "min_popularity_tpl": "Popularity ≥ {value}",
+        "min_pages_tpl": "{count, plural, one {# page minimum} other {# pages minimum}}",
+        "languages_label": "Accepted languages",
+        "languages_hint": "Comma-separated language codes (e.g. eng, fre); empty: all languages.",
+        "languages_all": "All",
+        "ignored_label": "Ignored terms",
+        "ignored_hint": "Editions whose title contains one of these terms are skipped (Enter to add).",
+        "skips": "Skip editions",
+        "skip": {
+          "skipMissingDate": "without a release date",
+          "skipMissingIsbn": "without an ISBN",
+          "skipMissingAsin": "without an ASIN",
+          "skipMissingIdentifierOmnibus": "omnibus without an identifier",
+          "skipOmnibus": "omnibus (collections of several books)",
+          "skipPartsAndSets": "parts and box sets",
+          "skipSeriesSecondary": "secondary works of a series (novellas, extras)"
+        },
+        "modal_add": "Add a metadata profile",
+        "modal_edit": "Edit profile “{name}”",
+        "name_label": "Name",
+        "save": "Save",
+        "error_name_required": "Name is required.",
+        "error_save": "Error while saving the profile.",
+        "error_delete": "Error while deleting.",
+        "confirm_delete_tpl": "Delete profile “{name}”?",
+        "no_template": "Chaptarr provided no template: profiles can only be edited."
       }
     },
     "import": {
@@ -5239,523 +5407,6 @@
       "no_valid_file": "No valid file",
       "torrent_not_found": "Torrent not found",
       "invalid_priority": "Invalid priority"
-    }
-  },
-  "deluge": {
-    "api": {
-      "empty_location": "Destination path is required",
-      "no_valid_file": "No valid file",
-      "no_valid_hash": "No valid hash",
-      "torrent_not_found": "Torrent not found"
-    },
-    "bulk": {
-      "cancel": "Cancel",
-      "delete": "Delete",
-      "pause": "Pause",
-      "recheck": "Recheck",
-      "resume": "Resume",
-      "selected_tpl": "{count, plural, one {# selected} other {# selected}}"
-    },
-    "count_tpl": "{count, plural, one {# torrent} other {# torrents}}",
-    "date": {
-      "days_ago_tpl": "__N__d ago",
-      "hours_ago_tpl": "__N__h ago",
-      "just_now": "just now",
-      "minutes_ago_tpl": "__N__min ago",
-      "months_ago_tpl": "__N__ months ago",
-      "years_ago_tpl": "{count, plural, one {# year ago} other {# years ago}}"
-    },
-    "empty": {
-      "no_match": "No torrent matches these criteria."
-    },
-    "filters": {
-      "active": "Active",
-      "active_title": "Torrents with speed > 0",
-      "all": "All",
-      "category_all": "All",
-      "completed": "Completed",
-      "downloading": "Downloading",
-      "error": "Errors",
-      "labels": "Labels",
-      "paused": "Paused",
-      "search_placeholder": "Search...",
-      "seeding": "Seeding",
-      "select_all": "Select all",
-      "sort_label": "Sort:"
-    },
-    "modal_add": {
-      "cancel": "Cancel",
-      "drop_browse": "or click to browse",
-      "drop_text": "Drag your <strong>.torrent</strong> files here",
-      "file_remove_title": "Remove",
-      "files_label": "Or .torrent files",
-      "start_label": "Start",
-      "start_now": "Start immediately",
-      "start_paused": "Add paused",
-      "submit": "Add",
-      "title": "Add a torrent",
-      "urls_hint": "One link per line to add multiple torrents.",
-      "urls_label": "Magnet link or .torrent URL",
-      "urls_placeholder": "magnet:?xt=urn:btih:... or https://..."
-    },
-    "modal_delete": {
-      "cancel": "Cancel",
-      "confirm": "Delete",
-      "delete_files": "Also delete files",
-      "msg_bulk_tpl": "{count, plural, one {Delete # torrent?} other {Delete # torrents?}}",
-      "msg_named_tpl": "Delete \"__NAME__\"?",
-      "msg_single": "Delete this torrent?",
-      "title": "Delete"
-    },
-    "modal_detail": {
-      "actions": {
-        "delete": "Delete",
-        "pause": "Pause",
-        "reannounce": "Reannounce",
-        "recheck": "Recheck",
-        "resume": "Resume"
-      },
-      "error_load": "Loading error",
-      "files": {
-        "col_name": "Name",
-        "col_progress": "Progress",
-        "col_size": "Size",
-        "empty": "No files"
-      },
-      "loading": "Loading...",
-      "peers": {
-        "col_client": "Client",
-        "col_dl": "DL",
-        "col_ip": "IP",
-        "col_progress": "%",
-        "col_up": "UP",
-        "empty": "No peers connected"
-      },
-      "props": {
-        "added": "Added",
-        "completed": "Completed",
-        "dl_speed": "DL speed",
-        "downloaded": "Downloaded",
-        "eta": "Time left",
-        "peers": "Peers",
-        "ratio": "Ratio",
-        "save_path": "Save folder",
-        "seeds": "Seeds",
-        "total_size": "Total size",
-        "up_speed": "UP speed",
-        "uploaded": "Uploaded"
-      },
-      "tab_files": "Files",
-      "tab_general": "General",
-      "tab_peers": "Peers",
-      "tab_trackers": "Trackers",
-      "trackers": {
-        "col_leechs": "Leechers",
-        "col_seeds": "Seeds",
-        "col_status": "Status",
-        "col_url": "URL",
-        "empty": "No trackers",
-        "status_disabled": "Disabled",
-        "status_error": "Error",
-        "status_not_contacted": "Not contacted",
-        "status_ok": "OK",
-        "status_running": "Running"
-      }
-    },
-    "pagination": {
-      "info_tpl": "__FROM__–__TO__ / __TOTAL__",
-      "per_page": "Per page:"
-    },
-    "row": {
-      "delete_title": "Delete",
-      "pause_title": "Pause",
-      "resume_title": "Resume",
-      "title_added_tpl": "Added on __DATE__",
-      "title_radarr": "View in Radarr",
-      "title_ratio": "Ratio",
-      "title_seeds_leechers": "Seeds / Leechers",
-      "title_sonarr": "View in Sonarr"
-    },
-    "session": {
-      "label": "Session",
-      "ratio": "Ratio"
-    },
-    "sort": {
-      "added_asc": "Added (oldest → newest)",
-      "added_desc": "Added (newest → oldest)",
-      "dlspeed_desc": "DL speed (↓)",
-      "name_asc": "Name (A → Z)",
-      "name_desc": "Name (Z → A)",
-      "progress_desc": "Progress (↓)",
-      "ratio_desc": "Ratio (↓)",
-      "seeds_desc": "Seeds (↓)",
-      "size_asc": "Size (↑)",
-      "size_desc": "Size (↓)",
-      "upspeed_desc": "UP speed (↓)"
-    },
-    "state": {
-      "checking": "Checking",
-      "completed": "Completed",
-      "downloading": "Downloading",
-      "error": "Error",
-      "moving": "Moving",
-      "paused": "Paused",
-      "queued": "Queued",
-      "seeding": "Seeding",
-      "stalled": "Stalled",
-      "unknown": "Unknown state"
-    },
-    "stats": {
-      "downloading": "Downloading",
-      "errored": "Errors",
-      "free_space": "Free",
-      "paused": "Paused",
-      "peak_dl": "Peak ↓",
-      "peak_up": "Peak ↑",
-      "seeding": "Seeding",
-      "session": "Session",
-      "total": "Total",
-      "total_downloaded": "Total downloaded",
-      "total_uploaded": "Total uploaded"
-    },
-    "table": {
-      "actions": "Actions",
-      "added": "Added",
-      "completed": "Completed",
-      "dl_speed": "DL/s",
-      "name": "Name",
-      "progress": "%",
-      "ratio": "Ratio",
-      "seeds": "Seeds",
-      "size": "Size",
-      "up_speed": "UP/s",
-      "uploaded": "Uploaded"
-    },
-    "title": "Deluge",
-    "toast": {
-      "action_sent": "Action sent",
-      "add_files_ko": "File upload failed",
-      "add_files_ok_tpl": "{count, plural, one {# file added} other {# files added}}",
-      "add_required": "Add a magnet/URL or a .torrent file",
-      "add_url_ko": "URL add failed",
-      "add_url_ok": "Torrent(s) added",
-      "bulk_deleted_tpl": "{count, plural, one {# torrent deleted} other {# torrents deleted}}",
-      "bulk_deleted_with_files_suffix": " + files",
-      "bulk_paused_tpl": "{count, plural, one {# torrent paused} other {# torrents paused}}",
-      "bulk_recheck_tpl": "{count, plural, one {Rechecking # torrent} other {Rechecking # torrents}}",
-      "bulk_resumed_tpl": "{count, plural, one {# torrent resumed} other {# torrents resumed}}",
-      "cat_resolve_error": "Resolution error",
-      "cat_resolve_no_match_tpl": "No match found for \"__NAME__\"",
-      "cat_resolve_search": "Searching...",
-      "error_generic": "error",
-      "failed_tpl": "Failed: __ERROR__",
-      "file_ignored_tpl": "Ignored (not .torrent): __NAME__",
-      "network_error": "Network error",
-      "pause_all": "All torrents paused",
-      "paused": "Torrent paused",
-      "reannounce_sent": "Reannounce sent",
-      "recheck_started": "Recheck started",
-      "resume_all": "All torrents resumed",
-      "resumed": "Torrent resumed"
-    },
-    "toolbar": {
-      "add": "Add",
-      "add_title": "Add a torrent",
-      "pause_all_title": "Pause all",
-      "resume_all_title": "Resume all"
-    },
-    "units": {
-      "bytes": "B",
-      "bytes_per_s": "B/s",
-      "duration_days_tpl": "__D__d __H__h",
-      "duration_hours_tpl": "__H__h __M__m",
-      "duration_minutes_tpl": "__M__m",
-      "eta_tpl": "__H__h__M__m",
-      "gb": "GB",
-      "kb": "KB",
-      "kb_per_s": "KB/s",
-      "mb": "MB",
-      "mb_per_s": "MB/s",
-      "uptime_hours_tpl": "__H__h __M__m",
-      "uptime_minutes_tpl": "__M__ min",
-      "uptime_seconds_tpl": "__S__s"
-    },
-    "upload": {
-      "forbidden_host": "This URL points to a forbidden host (cloud metadata)",
-      "invalid_format": "Only .torrent files are accepted",
-      "invalid_url": "Only http(s) and magnet: links are accepted",
-      "no_file": "No file received",
-      "too_large": "File too large (>10 MB)",
-      "unreadable": "Unreadable file"
-    },
-    "view": {
-      "aria_label": "Display mode",
-      "compact": "Compact",
-      "compact_title": "Compact view",
-      "list": "List",
-      "list_title": "List view",
-      "table": "Table",
-      "table_title": "Table view"
-    }
-  },
-  "transmission": {
-    "page_title": "Downloads",
-    "stats": {
-      "total": "Total",
-      "downloading": "Downloading",
-      "seeding": "Seeding",
-      "stalled": "Stalled",
-      "paused": "Paused",
-      "errored": "Errors",
-      "total_downloaded": "Total downloaded",
-      "total_uploaded": "Total uploaded",
-      "session": "Session",
-      "free_space": "Free",
-      "peak_dl": "Peak ↓",
-      "peak_up": "Peak ↑"
-    },
-    "session": {
-      "label": "Session",
-      "ratio": "Ratio"
-    },
-    "filters": {
-      "search_placeholder": "Search...",
-      "all": "All",
-      "active": "Active",
-      "active_title": "Torrents with speed > 0",
-      "downloading": "Downloading",
-      "seeding": "Seeding",
-      "stalled": "Stalled",
-      "paused": "Paused",
-      "completed": "Completed",
-      "error": "Errors",
-      "category_label": "Category:",
-      "category_all": "All",
-      "sort_label": "Sort:",
-      "select_all": "Select all"
-    },
-    "count_tpl": "{count, plural, one {# torrent} other {# torrents}}",
-    "sort": {
-      "added_desc": "Added (newest → oldest)",
-      "added_asc": "Added (oldest → newest)",
-      "name_asc": "Name (A → Z)",
-      "name_desc": "Name (Z → A)",
-      "size_desc": "Size (↓)",
-      "size_asc": "Size (↑)",
-      "progress_desc": "Progress (↓)",
-      "dlspeed_desc": "DL speed (↓)",
-      "upspeed_desc": "UP speed (↓)",
-      "ratio_desc": "Ratio (↓)",
-      "seeds_desc": "Seeds (↓)"
-    },
-    "view": {
-      "aria_label": "Display mode",
-      "list": "List",
-      "list_title": "List view",
-      "table": "Table",
-      "table_title": "Table view",
-      "compact": "Compact",
-      "compact_title": "Compact view"
-    },
-    "table": {
-      "name": "Name",
-      "size": "Size",
-      "progress": "%",
-      "dl_speed": "DL/s",
-      "up_speed": "UP/s",
-      "seeds": "Seeds",
-      "ratio": "Ratio",
-      "added": "Added",
-      "actions": "Actions"
-    },
-    "pagination": {
-      "per_page": "Per page:",
-      "info_tpl": "__FROM__–__TO__ / __TOTAL__"
-    },
-    "toolbar": {
-      "add": "Add",
-      "add_title": "Add a torrent",
-      "pause_all_title": "Pause all",
-      "resume_all_title": "Resume all"
-    },
-    "state": {
-      "downloading": "Downloading",
-      "seeding": "Seeding",
-      "paused": "Paused",
-      "queued": "Queued",
-      "checking": "Checking",
-      "error": "Error",
-      "completed": "Completed",
-      "stalled": "Stalled",
-      "moving": "Moving",
-      "unknown": "Unknown state"
-    },
-    "row": {
-      "title_seeds_leechers": "Seeds / Leechers",
-      "title_ratio": "Ratio",
-      "title_added_tpl": "Added on __DATE__",
-      "title_radarr": "View in Radarr",
-      "title_sonarr": "View in Sonarr",
-      "pause_title": "Pause",
-      "resume_title": "Resume",
-      "delete_title": "Delete"
-    },
-    "bulk": {
-      "selected_tpl": "{count, plural, one {# selected} other {# selected}}",
-      "resume": "Resume",
-      "pause": "Pause",
-      "delete": "Delete",
-      "recheck": "Recheck",
-      "cancel": "Cancel"
-    },
-    "empty": {
-      "no_match": "No torrent matches these criteria."
-    },
-    "modal_detail": {
-      "loading": "Loading...",
-      "tab_general": "General",
-      "tab_files": "Files",
-      "tab_trackers": "Trackers",
-      "tab_peers": "Peers",
-      "files": {
-        "col_name": "Name",
-        "col_size": "Size",
-        "col_progress": "Progress",
-        "col_priority": "Priority",
-        "empty": "No files",
-        "prio_low": "Low",
-        "prio_normal": "Normal",
-        "prio_high": "High"
-      },
-      "trackers": {
-        "col_url": "URL",
-        "col_status": "Status",
-        "col_seeds": "Seeds",
-        "col_leechs": "Leechers",
-        "empty": "No trackers",
-        "status_announcing": "Announcing",
-        "status_queued": "Queued",
-        "status_active": "Active",
-        "status_idle": "Idle"
-      },
-      "peers": {
-        "col_ip": "IP",
-        "col_client": "Client",
-        "col_progress": "%",
-        "col_dl": "DL",
-        "col_up": "UP",
-        "empty": "No peers connected"
-      },
-      "props": {
-        "downloaded": "Downloaded",
-        "uploaded": "Uploaded",
-        "ratio": "Ratio",
-        "dl_speed": "DL speed",
-        "up_speed": "UP speed",
-        "eta": "Time left",
-        "seeds": "Seeds",
-        "peers": "Peers",
-        "total_size": "Total size",
-        "added": "Added",
-        "completed": "Completed",
-        "save_path": "Save folder"
-      },
-      "actions": {
-        "pause": "Pause",
-        "resume": "Resume",
-        "recheck": "Recheck",
-        "reannounce": "Reannounce",
-        "delete": "Delete"
-      },
-      "error_load": "Loading error"
-    },
-    "modal_add": {
-      "title": "Add a torrent",
-      "urls_label": "Magnet link or .torrent URL",
-      "urls_placeholder": "magnet:?xt=urn:btih:... or https://...",
-      "urls_hint": "One link per line to add multiple torrents.",
-      "files_label": "Or .torrent files",
-      "drop_text": "Drag your <strong>.torrent</strong> files here",
-      "drop_browse": "or click to browse",
-      "file_remove_title": "Remove",
-      "start_label": "Start",
-      "start_now": "Start immediately",
-      "start_paused": "Add paused",
-      "cancel": "Cancel",
-      "submit": "Add"
-    },
-    "modal_delete": {
-      "title": "Delete",
-      "msg_single": "Delete this torrent?",
-      "msg_named_tpl": "Delete \"__NAME__\"?",
-      "msg_bulk_tpl": "{count, plural, one {Delete # torrent?} other {Delete # torrents?}}",
-      "delete_files": "Also delete files",
-      "cancel": "Cancel",
-      "confirm": "Delete"
-    },
-    "toast": {
-      "action_sent": "Action sent",
-      "network_error": "Network error",
-      "failed_tpl": "Failed: __ERROR__",
-      "error_generic": "error",
-      "paused": "Torrent paused",
-      "resumed": "Torrent resumed",
-      "recheck_started": "Recheck started",
-      "reannounce_sent": "Reannounce sent",
-      "bulk_resumed_tpl": "{count, plural, one {# torrent resumed} other {# torrents resumed}}",
-      "bulk_paused_tpl": "{count, plural, one {# torrent paused} other {# torrents paused}}",
-      "bulk_recheck_tpl": "{count, plural, one {Rechecking # torrent} other {Rechecking # torrents}}",
-      "bulk_deleted_tpl": "{count, plural, one {# torrent deleted} other {# torrents deleted}}",
-      "bulk_deleted_with_files_suffix": " + files",
-      "pause_all": "All torrents paused",
-      "resume_all": "All torrents resumed",
-      "add_files_ok_tpl": "{count, plural, one {# file added} other {# files added}}",
-      "add_files_ko": "File upload failed",
-      "add_url_ok": "Torrent(s) added",
-      "add_url_ko": "URL add failed",
-      "add_required": "Add a magnet/URL or a .torrent file",
-      "file_ignored_tpl": "Ignored (not .torrent): __NAME__",
-      "cat_resolve_search": "Searching...",
-      "cat_resolve_no_match_tpl": "No match found for \"__NAME__\"",
-      "cat_resolve_error": "Resolution error"
-    },
-    "date": {
-      "just_now": "just now",
-      "minutes_ago_tpl": "__N__min ago",
-      "hours_ago_tpl": "__N__h ago",
-      "days_ago_tpl": "__N__d ago",
-      "months_ago_tpl": "__N__ months ago",
-      "years_ago_tpl": "{count, plural, one {# year ago} other {# years ago}}"
-    },
-    "units": {
-      "gb": "GB",
-      "mb": "MB",
-      "kb": "KB",
-      "bytes": "B",
-      "mb_per_s": "MB/s",
-      "kb_per_s": "KB/s",
-      "bytes_per_s": "B/s",
-      "eta_tpl": "__H__h__M__m",
-      "duration_days_tpl": "__D__d __H__h",
-      "duration_hours_tpl": "__H__h __M__m",
-      "duration_minutes_tpl": "__M__m",
-      "uptime_hours_tpl": "__H__h __M__m",
-      "uptime_minutes_tpl": "__M__ min",
-      "uptime_seconds_tpl": "__S__s"
-    },
-    "upload": {
-      "invalid_url": "Only http(s) and magnet: links are accepted",
-      "forbidden_host": "This URL points to a forbidden host (cloud metadata)",
-      "no_file": "No file received",
-      "invalid_format": "Only .torrent files are accepted",
-      "too_large": "File too large (>10 MB)",
-      "unreadable": "Unreadable file"
-    },
-    "api": {
-      "no_valid_hash": "No valid hash",
-      "no_valid_file": "No valid file",
-      "torrent_not_found": "Torrent not found",
-      "empty_location": "Location cannot be empty"
     }
   },
   "usenet": {
@@ -6402,7 +6053,6 @@
       "users": "Users",
       "tasks_cache": "Tasks & Cache",
       "settings": "Settings",
-      "system": "System",
       "general": "General",
       "default_users": "Default users",
       "jellyfin": "Jellyfin",
@@ -6429,73 +6079,39 @@
     "common": {
       "movie": "Movie",
       "tv": "TV show",
-      "tv_show": "TV show",
       "yes": "Yes",
       "no": "No",
       "cancel": "Cancel",
       "save": "Save",
       "save_changes": "Save changes",
-      "save_changes_alt": "Save changes",
-      "saving": "Saving…",
       "saved": "Saved",
       "error": "Error",
-      "network_error": "Network error",
       "delete": "Delete",
       "edit": "Edit",
       "approve": "Approve",
       "decline": "Decline",
-      "validate": "Approve",
-      "test": "Test",
       "add": "Add",
-      "none": "None",
       "loading": "Loading",
-      "optional": "Optional",
-      "not_linked": "Not linked",
-      "linked": "Linked",
-      "linked_as_tpl": "Connected as __NAME__",
-      "by_user_tpl": "by __NAME__",
-      "open_in_jellyseerr": "Open Seerr",
-      "manage_in_jellyseerr": "Manage in Seerr",
       "season_tpl": "Season __N__",
       "confirm_delete_request": "Delete this request?",
       "confirm_delete_user_tpl": "Delete user \"__NAME__\"?",
       "confirm_delete_user_irreversible": "Delete this user? This action cannot be undone.",
       "confirm_delete_server_tpl": "Delete this __TYPE__ server? This action cannot be undone.",
-      "error_load": "Loading error",
-      "error_loading_short": "Loading error",
-      "error_action_failed": "Error: action failed",
-      "minutes": "minutes",
-      "hours": "hours",
-      "seconds": "seconds"
+      "error_action_failed": "Error: action failed"
     },
     "index": {
       "request_title": "Requests",
-      "stat_total": "Total",
-      "stat_pending": "Pending",
-      "stat_processing": "Processing",
-      "stat_approved": "Approved",
-      "stat_declined": "Declined",
       "pending_count": "{count, plural, one {# pending request} other {# pending requests}}",
       "filter_placeholder": "Filter by title or requester",
-      "stat_movies_count_tpl": "__N__ movies",
-      "stat_tv_count_tpl": "__N__ TV shows",
       "none_with_filter": "No request with this filter",
       "none": "No request",
       "edit_request_title": "Edit request",
       "edit_request_title_tpl": "Edit — __TITLE__",
       "edit_request_fallback_tpl": "Request #__ID__",
-      "season_col": "Season",
-      "episodes_col": "Episodes",
-      "status_col": "Status",
-      "not_requested": "Not requested",
       "seasons_label": "Seasons",
       "root_folder_label": "Root folder",
       "quality_profile_label": "Quality profile",
       "requested_by_label": "Requested by",
-      "season_status_available": "Available",
-      "season_status_approved": "Approved",
-      "season_status_pending": "Pending",
-      "season_status_processing": "Processing",
       "tags_hint": "Tags applied to the movie or series in {service}.",
       "destination": "Destination",
       "destination_to": "To",
@@ -6512,59 +6128,26 @@
       "type_label": "Type"
     },
     "user_detail": {
-      "page_title_tpl": "__NAME__ — Seerr",
-      "member_since_tpl": "Member since __DATE__",
-      "requests_count_tpl": "{count, plural, one {# request} other {# requests}}",
-      "back": "Back",
       "tab_general": "General settings",
       "tab_password": "Password",
       "tab_perms": "Permissions",
       "tab_notifs": "Notifications",
-      "tab_linked": "Linked accounts",
       "tab_requests": "Requests",
       "section_profile": "Profile",
       "section_regions_languages": "Regions & languages",
       "section_quotas": "Quotas",
-      "section_information": "Information",
       "field_display_name": "Display name",
       "field_email": "Email",
       "field_discord_id": "Discord user ID",
-      "field_display_language": "Display language",
-      "default_language_french": "Default language (French)",
       "discover_country": "Discover country",
       "discover_language": "Discover language",
       "streaming_country": "Streaming country",
-      "server_setting": "— Server setting —",
-      "filter_by_region": "Filter content by regional availability",
-      "filter_by_language": "Filter content by original language",
-      "streaming_by_region": "Show streaming sites by availability",
-      "all_languages": "All languages",
-      "languages_count_tpl": "{count, plural, one {# language} other {# languages}}",
-      "languages_count_one": "1 language",
-      "languages_count_many_tpl": "__N__ languages",
-      "languages_selected_count_tpl": "{count, plural, one {# language selected} other {# languages selected}}",
-      "languages_selected_count_one": "1 language selected",
-      "languages_selected_count_many_tpl": "__N__ languages selected",
-      "search_language": "Search a language…",
       "movie_request_limit": "Movie request limit",
       "tv_request_limit": "TV show request limit",
-      "bypass_global_limit": "Override global limit",
-      "movies_every": "movie(s) every",
-      "tv_every": "TV show(s) every",
       "days": "days",
-      "info_type": "Type",
-      "info_role": "Role",
-      "info_requests": "Requests",
-      "info_registered": "Registered",
-      "info_jellyfin_username": "Jellyfin",
-      "info_jellyfin_id": "Jellyfin ID",
-      "info_user_local": "Local",
-      "info_user_other": "Other",
       "role_admin": "Admin",
       "role_manager": "Manager",
       "role_user": "User",
-      "password_card_title": "Password",
-      "password_jellyfin_managed_html": "This user is logged in via <strong>Jellyfin</strong>. The password is managed directly by Jellyfin and cannot be changed here.",
       "password_warning": "Changing the password will sign the user out of all active sessions. They will need to sign in again with the new password.",
       "new_password": "New password",
       "confirm_password": "Confirm password",
@@ -6572,28 +6155,13 @@
       "save_password": "Save password",
       "password_min_length": "8 characters minimum",
       "password_mismatch": "Passwords do not match",
-      "notifs_unavailable_title": "Notifications not yet available",
-      "notifs_unavailable_desc": "User notification configuration will be available soon.",
-      "select_notif_channel": "Select a notification channel above to configure it.",
       "notif_discord_id_label": "Discord user ID",
-      "notif_discord_id_placeholder": "Enter your Discord ID",
       "notif_telegram_id_label": "Telegram chat ID",
-      "notif_telegram_id_placeholder": "Enter your chat ID",
       "notif_telegram_silent": "Send silently",
       "notif_pushbullet_label": "Pushbullet access token",
-      "notif_pushbullet_placeholder": "Access token",
       "notif_pushover_app_label": "Pushover application token",
-      "notif_pushover_app_placeholder": "Application token",
       "notif_pushover_user_label": "Pushover user key",
-      "notif_pushover_user_placeholder": "User key",
-      "notif_email_desc": "Email notifications will be sent to the address configured in the user profile.",
-      "notif_webpush_desc": "Web Push notifications will be sent to the user's browser.",
-      "linked_accounts_title": "Linked accounts",
-      "account_type_label": "Account type:",
-      "registered_label": "Registered on:",
-      "last_modified_label": "Last modified:",
       "no_requests": "No request",
-      "no_4k_server": "No 4K server configured",
       "perms": {
         "admin_label": "Administrator",
         "admin_desc": "Full access. All permissions are granted automatically.",
@@ -6663,53 +6231,22 @@
     },
     "users": {
       "page_title": "Users",
-      "user_list_title": "User list",
       "cannot_reach": "Cannot reach Seerr",
       "search_placeholder": "Search a user…",
       "create_user": "Create user",
       "import_jellyfin": "Import from Jellyfin",
       "col_requests": "Requests",
       "col_registered": "Registered",
-      "action_manage": "Manage",
       "action_delete": "Delete",
-      "cannot_delete_account": "This account cannot be deleted.",
       "create_user_modal_title": "Create local user",
       "create_btn": "Create",
       "import_modal_title": "Import from Jellyfin",
       "import_btn": "Import selection",
-      "local_login_disabled_html": "The <strong>Enable local login</strong> setting is currently disabled.",
-      "configure_app_url_html": "Configure the <strong>application URL</strong> as well as <strong>email notifications</strong> to enable automatic password generation.",
       "email_required_label": "Email",
       "email_placeholder": "email@example.com",
-      "username_label": "Username",
-      "username_placeholder": "Optional",
-      "autogen_password_label": "Auto-generate password",
-      "autogen_password_hint": "Configure the application URL and email notifications to enable this option.",
       "password_label": "Password",
-      "password_placeholder": "Password",
-      "email_required_error": "Email is required.",
-      "email_invalid_error": "Please enter a valid email address.",
-      "password_required_error": "Password is required.",
-      "creation_error": "Error during creation.",
-      "new_jellyfin_login_html": "The <strong>Enable new Jellyfin login</strong> setting is currently enabled. Jellyfin users with library access do not need to be imported to sign in.",
       "all_jellyfin_imported": "All Jellyfin users have already been imported.",
       "select_users_to_import": "Select users to import:",
-      "profile_registered_on_tpl": "Registered on __DATE__",
-      "stat_requests": "Requests",
-      "stat_pending": "Pending",
-      "stat_available": "Available",
-      "stat_movies_tv": "Movies / TV shows",
-      "profile_tab_requests": "Requests",
-      "profile_tab_info": "Info",
-      "profile_no_requests": "No request",
-      "profile_email_row": "Email",
-      "profile_jellyfin_name_row": "Jellyfin name",
-      "profile_type_row": "Type",
-      "profile_jellyfin_id_row": "Jellyfin ID",
-      "profile_registered_row": "Registered",
-      "profile_last_modified_row": "Last modified",
-      "profile_owner_locked": "Owner account — not editable",
-      "profile_manage_user": "Manage this user",
       "empty": "No users",
       "no_match": "No user matches the search"
     },
@@ -7082,7 +6619,6 @@
       "no_user_selected": "No user selected",
       "cannot_delete_owner": "The owner account cannot be deleted.",
       "cannot_delete_admin": "Administrator accounts cannot be deleted.",
-      "cannot_delete": "This account cannot be deleted.",
       "owner_protected": "Owner account is protected.",
       "password_too_short": "8 characters minimum",
       "empty_data": "Empty data",
@@ -7105,7 +6641,6 @@
     }
   },
   "bazarr": {
-    "title": "Bazarr",
     "subtitle": "Subtitle management — wanted movies and episodes",
     "nav": {
       "wanted": "Wanted",
@@ -7118,12 +6653,6 @@
       "episodes_wanted": "Episodes wanted",
       "providers": "Providers enabled"
     },
-    "wanted": {
-      "movies_title": "Movies missing subtitles",
-      "episodes_title": "Episodes missing subtitles",
-      "empty": "Nothing wanted",
-      "column_title": "Title"
-    },
     "landing": {
       "most_missing_title": "Most missing subtitles",
       "empty": "Nothing missing",
@@ -7132,22 +6661,11 @@
     },
     "movies": {
       "title": "Movies",
-      "empty": "No movies found",
-      "column_title": "Title",
-      "column_year": "Year",
-      "column_language": "Audio language",
-      "column_missing": "Missing subtitles",
-      "none_missing": "Complete",
-      "not_tracked": "Not tracked"
+      "empty": "No movies found"
     },
     "series": {
       "title": "Series",
       "empty": "No series found",
-      "column_title": "Title",
-      "column_year": "Year",
-      "column_episodes": "Episode files",
-      "column_missing": "Missing episodes",
-      "none_missing": "Complete",
       "not_tracked": "Not tracked"
     },
     "filter": {
@@ -7207,7 +6725,8 @@
     "detail": {
       "subtitles": "Subtitles",
       "search": "Search",
-      "episode_missing": "Missing subtitles"
+      "search_episode": "Search a subtitle for {code}",
+      "languages": "Subtitle languages: {present, plural, =0 {none present} other {# present}}, {missing, plural, =0 {none missing} other {# missing}}"
     },
     "auto": {
       "started": "Automatic search started",
@@ -7218,7 +6737,6 @@
       "download": "Download",
       "no_results": "No subtitles found",
       "searching": "Searching…",
-      "downloading": "Downloading…",
       "success": "Subtitle downloaded",
       "error": "Could not complete the request",
       "columns": {
@@ -7237,14 +6755,6 @@
     "email": {
       "already_exists": "An account with this email already exists."
     }
-  },
-  "watchlist_page": {
-    "back_to_discover": "Search",
-    "count_titles": "{count, plural, one {# title} other {# titles}}",
-    "films_suffix": "movies",
-    "series_suffix": "TV shows",
-    "added_on": "Added {date}",
-    "loading": "Loading..."
   },
   "calendar": {
     "title": "Calendar",
@@ -7280,11 +6790,17 @@
       "sonarr_unreachable_title": "Sonarr is currently unreachable",
       "sonarr_unreachable_body": "The calendar may be missing upcoming episodes. Check your Sonarr URL and API key in <a href=\"/admin/settings\">/admin/settings</a> or verify the service is running.",
       "both_unreachable_title": "Radarr and Sonarr are currently unreachable",
-      "both_unreachable_body": "The calendar cannot show upcoming releases. Check your service URLs and API keys in <a href=\"/admin/settings\">/admin/settings</a>."
+      "both_unreachable_body": "The calendar cannot show upcoming releases. Check your service URLs and API keys in <a href=\"/admin/settings\">/admin/settings</a>.",
+      "lidarr_unreachable_title": "Lidarr is currently unreachable",
+      "lidarr_unreachable_body": "The calendar may be missing album releases. Check the Lidarr URL and API key in Settings → Services, or verify the service is running.",
+      "chaptarr_unreachable_title": "Chaptarr is currently unreachable",
+      "chaptarr_unreachable_body": "The calendar may be missing book releases. Check the Chaptarr URL and API key in Settings → Services, or verify the service is running.",
+      "several_unreachable_title": "{services} are currently unreachable",
+      "several_unreachable_body": "The calendar may be missing releases from {services}. Check their URLs and API keys in Settings → Services, or verify the services are running."
     },
     "info": {
       "none_configured_title": "No media services configured",
-      "none_configured_body": "The calendar needs Radarr (movies) or Sonarr (episodes) to show upcoming releases. Configure at least one in <a href=\"/admin/settings\">/admin/settings</a>."
+      "none_configured_body": "The calendar needs Radarr (movies), Sonarr (episodes) or Lidarr (albums) to show upcoming releases. Configure at least one in Settings → Services."
     },
     "months": {
       "full": [
@@ -7317,7 +6833,8 @@
       "release_physical": "Physical release",
       "release_episode": "Episode",
       "release_unknown": "Unknown date",
-      "season_premiere": "Season premiere"
+      "season_premiere": "Season premiere",
+      "type_album": "Album"
     },
     "status": {
       "downloaded": "Downloaded",
@@ -7330,13 +6847,17 @@
       "empty": "Nothing scheduled this day.",
       "films": "{count, plural, one {# movie} other {# movies}}",
       "episodes": "{count, plural, one {# episode} other {# episodes}}",
-      "group": "{count, plural, one {# episode, show details} other {# episodes, show details}}"
+      "group": "{count, plural, one {# episode, show details} other {# episodes, show details}}",
+      "albums": "{count, plural, one {# album} other {# albums}}",
+      "books": "{count, plural, one {# book} other {# books}}"
     },
     "legend": {
       "film": "Movies",
       "episode": "Episodes",
       "premiere": "New season",
-      "premiere_hint": "first episode of a season"
+      "premiere_hint": "first episode of a season",
+      "album": "Albums",
+      "book": "Books"
     }
   },
   "flash": {
@@ -7347,17 +6868,12 @@
       "avatar_invalid_mime": "Unsupported format (JPG, PNG, WebP or GIF only).",
       "avatar_too_big": "The image exceeds 2 MB.",
       "avatar_upload_failed": "The image could not be saved.",
-      "avatar_no_file": "No file received or upload invalid.",
-      "avatar_not_found": "Avatar not found.",
       "preferences_updated": "Display preferences saved."
     },
     "password": {
       "current_wrong": "Current password is incorrect.",
       "too_short": "The new password must be at least 8 characters long.",
       "mismatch": "The two new passwords don't match."
-    },
-    "csrf": {
-      "invalid": "Invalid CSRF token."
     }
   },
   "service": {
@@ -7486,7 +7002,7 @@
       "all": "Watched",
       "some": "{watched}/{total} watched",
       "episodes": "{count, plural, one {# episode watched} other {# episodes watched}}",
-      "title": "Watched on your Tracearr account"
+      "title": "Watched on your account"
     },
     "terminate": {
       "action": "Stop playback",
@@ -7533,6 +7049,9 @@
     "emby": {
       "title": "Emby"
     },
+    "jellyfin": {
+      "title": "Jellyfin"
+    },
     "plex": {
       "title": "Plex",
       "empty": "No Plex streams playing",
@@ -7568,6 +7087,7 @@
     },
     "level": {
       "none": "None",
+      "personal": "Personal",
       "read": "Read",
       "write": "Write",
       "request": "Request"
@@ -7582,7 +7102,7 @@
     "summary": {
       "all": "Every right",
       "none": "No access",
-      "counts": "Write: {write} · {request, plural, =0 {} other {Request: # · }}Read: {read}"
+      "counts": "Write: {write} · {request, plural, =0 {} other {Request: # · }}Read: {read}{personal, plural, =0 {} other { · Personal: #}}"
     },
     "last_login": {
       "never": "Never signed in",
@@ -7615,7 +7135,7 @@
       "title": "Service access",
       "admin_all": "An admin has every right on every service, and on Hubarr's settings.",
       "set_all": "All:",
-      "hint": "Read: view the service pages. Request (Seerr): also request movies and series from Discover. Write: also act on them (add, edit, delete, run a search…). Service settings remain admin-only.",
+      "hint": "Personal (Plex, Emby, Jellyfin): only their own watch progress (“My Plex” tab). Read: view the service pages. Request (Seerr): also request movies and series from Discover. Write: also act on them (add, edit, delete, run a search…). Service settings remain admin-only.",
       "no_service": "No service is configured yet."
     },
     "read_only": {
@@ -7628,7 +7148,10 @@
       "email_taken": "An account already uses this email.",
       "last_admin": "Not allowed: you cannot delete your own account or remove your own admin role, and Hubarr must keep at least one admin.",
       "forbidden": "Not allowed: your account does not have this right on this service.",
-      "permission_level": "The “Request” level only exists for Seerr."
+      "permission_level": "The “Request” level only exists for Seerr.",
+      "emby_taken": "This Emby user is already linked to another account.",
+      "jellyfin_taken": "This Jellyfin user is already linked to another account.",
+      "tracearr_taken": "This Tracearr account is already linked to another account."
     },
     "plex": {
       "title": "Plex",
@@ -7639,7 +7162,6 @@
       "login_enabled": "Sign in with Plex",
       "login_enabled_hint": "Shows “Sign in with Plex” on the sign-in screen. Only imported accounts that still have access to the Plex server can use it.",
       "chip": "Plex · {name}",
-      "only": "Plex sign-in only",
       "import_title": "Import from Plex",
       "import_hint": "The owner and the users the Plex server is shared with. An already imported user is updated (name, avatar); an existing account with the same email address is linked. Their permissions do not change.",
       "select_all": "Select all",
@@ -7677,10 +7199,105 @@
     "emby": {
       "label": "Emby user",
       "none": "None",
-      "hint": "“Continue watching” and “Up next” on the Emby page come from this user.",
+      "hint": "“Continue watching” and “Up next” on the Emby page come from this user, who can also sign in with Emby when it is enabled.",
       "error": {
         "load": "Could not read the Emby users."
       }
+    },
+    "jellyfin": {
+      "label": "Jellyfin user",
+      "none": "None",
+      "hint": "“Continue watching” and “Up next” on the Jellyfin page come from this user, who can also sign in with Jellyfin when it is enabled.",
+      "error": {
+        "load": "Could not read the Jellyfin users."
+      }
+    },
+    "tracearr": {
+      "label": "Tracearr account",
+      "none": "None",
+      "hint": "Movies and episodes of this Tracearr account are marked “Watched” for this account. A Tracearr account can be linked to only one Hubarr account.",
+      "error": {
+        "load": "Unable to read the Tracearr accounts."
+      }
+    },
+    "media": {
+      "description": {
+        "emby": "Import the users of your Emby server; they can then sign in with their Emby account.",
+        "jellyfin": "Import the users of your Jellyfin server; they can then sign in with their Jellyfin account or with Quick Connect."
+      },
+      "action": {
+        "import": "Import from {service}"
+      },
+      "login_enabled": "Sign in with {service}",
+      "login_enabled_hint": "Shows “Sign in with {service}” on the sign-in screen. Only imported accounts (or accounts linked to a {service} user) whose account is active on the server can use it.",
+      "import_title": "Import from {service}",
+      "import_hint": "Active users of the {service} server. An already imported user, or one linked to an account, is updated (name); their permissions do not change.",
+      "list_label": "{service} users",
+      "server_admin": "Server admin",
+      "empty": "No active user on this {service} server.",
+      "new_accounts_hint": "Role and permissions of the new accounts. They have no local password and sign in with {service}.",
+      "error": {
+        "import": "The import failed.",
+        "load": "Unable to read the server users."
+      },
+      "flash": {
+        "enabled": "Sign in with {service} enabled",
+        "disabled": "Sign in with {service} disabled",
+        "imported": "{service} import: {created} created, {updated} updated"
+      }
+    },
+    "external_only": "{services} sign-in only",
+    "no_password": "No local password",
+    "oidc": {
+      "title": "Single sign-on (OpenID Connect)",
+      "description": "Sign in with Authentik, Authelia, Keycloak, Pocket ID or any other OpenID Connect provider. An account is matched by its identifier at the provider, then by a verified email address; an unknown account waits for your approval.",
+      "enabled": "Sign in with the provider",
+      "enabled_hint": "Shows “Sign in with …” on the sign-in screen.",
+      "provider_name": "Provider name",
+      "provider_name_hint": "Shown on the sign-in button; “SSO” when empty.",
+      "issuer": "Issuer URL",
+      "issuer_hint": "Hubarr reads /.well-known/openid-configuration from it.",
+      "client_id": "Client ID",
+      "client_secret": "Client secret",
+      "client_secret_hint": "Leave empty for a public client (PKCE only).",
+      "client_secret_saved": "Secret saved: leave empty to keep it.",
+      "clear_secret": "Clear the saved secret",
+      "redirect_uri": "Redirect URI",
+      "redirect_uri_hint": "Register it at the provider. If Hubarr is reached through another address, set the public URL in Notifications.",
+      "copy": "Copy the redirect URI",
+      "copied": "Redirect URI copied",
+      "issuer_invalid": "Invalid URL: a reachable http(s) address is required.",
+      "required": "The issuer URL and client ID are required to enable sign-in.",
+      "flash": {
+        "saved": "Single sign-on saved",
+        "approved": "Account for {name} created",
+        "refused": "Request from {name} refused"
+      },
+      "error": {
+        "save": "Could not save.",
+        "unreachable": "The provider is not responding, or its discovery document is invalid. Check the issuer URL.",
+        "load": "Could not load pending requests.",
+        "approve": "Approval failed."
+      },
+      "pending": {
+        "title": "Pending approval",
+        "description": "Accounts from the provider that Hubarr does not know. Approve them with a role and permissions, or refuse them.",
+        "email_unverified": "unverified address",
+        "last_attempt": "Last attempt: {date}",
+        "approve": "Approve {name}",
+        "refuse": "Refuse {name}",
+        "refuse_confirm": "Refuse the request from {name}? A new sign-in attempt will create a new request."
+      },
+      "approve": {
+        "title": "Approve {name}",
+        "hint": "The account is created without a local password and signs in with {provider}.",
+        "submit": "Create the account"
+      },
+      "action": {
+        "approve": "Approve",
+        "refuse": "Refuse"
+      },
+      "issuer_placeholder": "For example https://auth.example.com/application/o/hubarr/"
     }
   },
   "notifications": {
@@ -7701,6 +7318,10 @@
         "title": "{service} update",
         "message": "{service} {version} is available (installed: {current})."
       },
+      "hubarr_update": {
+        "title": "Hubarr {version} available",
+        "message": "A new version of Hubarr is out (installed: {current})."
+      },
       "download_stalled": {
         "title": "Stalled download",
         "message": "{name} has not moved for {minutes} min ({client})."
@@ -7720,6 +7341,22 @@
       "download_completed": {
         "title": "Download finished",
         "message": "{name} is done ({client})."
+      },
+      "playback_alert": {
+        "title": "Playback alert",
+        "message": "{message}"
+      },
+      "storage_full": {
+        "title": "Storage almost full",
+        "message": "{volume} will be full in {days, plural, =0 {less than a day} one {about # day} other {about # days}} ({percent}% used)."
+      },
+      "weekly_digest": {
+        "title": "Weekly digest",
+        "message": "{additions, select, other {Imported: {additions}.} none {No import service.}}{top, select, none {} other { Most watched: {top}.}}"
+      },
+      "oidc_pending": {
+        "title": "Account awaiting approval",
+        "message": "{name} signed in with {provider} and awaits your approval."
       }
     },
     "actions": {
@@ -7731,6 +7368,17 @@
       "pool": "Pool {pool}: {status}.",
       "cpu": "CPU at {value}% for {minutes} min (threshold {threshold}%).",
       "memory": "Memory at {value}% for {minutes} min (threshold {threshold}%)."
+    },
+    "playback": {
+      "transcodes": "{count} simultaneous transcodes (limit: {max}).",
+      "bandwidth": "Total bandwidth of {value} Mbps (limit: {max} Mbps).",
+      "transcode_4k": "{user} is watching {title} as transcoded 4K ({player})."
+    },
+    "weekly_digest": {
+      "movies": "{count, plural, one {# movie} other {# movies}}",
+      "episodes": "{count, plural, one {# episode} other {# episodes}}",
+      "albums": "{count, plural, one {# album} other {# albums}}",
+      "books": "{count, plural, one {# book} other {# books}}"
     }
   },
   "monitoring": {
@@ -7787,17 +7435,42 @@
       "text": "Monitoring follows the services configured in the settings.",
       "action": "Configure services"
     },
+    "storage": {
+      "title": "Storage",
+      "subtitle": "Usage recorded every hour, trend over the last 30 days.",
+      "empty": "No volume measured yet: the first reading happens at the next monitoring pass.",
+      "source": {
+        "arr": "Radarr · Sonarr",
+        "truenas": "TrueNAS pool"
+      },
+      "used": "{used} used of {total}",
+      "percent": "{percent}%",
+      "growth": "Growth",
+      "growth_value": "{size} per day",
+      "forecast": "Estimated full",
+      "filling": "{date} (in {days, plural, =0 {less than a day} one {# day} other {# days}})",
+      "stable": "Not filling up",
+      "insufficient": "Not enough readings yet (24 h minimum)",
+      "soon": "Filling soon",
+      "chart": "{volume} usage over 30 days",
+      "series_used": "Usage",
+      "series_trend": "Trend",
+      "no_data": "No reading"
+    },
     "settings": {
       "title": "Monitoring settings",
-      "description": "Background checks behind the Monitoring page: how often services are checked, delay before the “service unreachable” alert and update checks.",
+      "description": "Background checks behind the Monitoring page: how often services are checked, delay before the “service unreachable” alert, update checks and storage alert.",
       "interval": "Check interval",
       "interval_hint": "Each service is checked at this interval (30 to 3,600 seconds).",
       "seconds": "s",
       "down_after": "Alert delay",
       "down_after_hint": "The “service unreachable” notification is sent after this much continuous downtime (1 to 240 minutes).",
+      "storage_alert": "Storage alert",
+      "storage_alert_hint": "The “storage almost full” notification is sent when a volume's estimated full date is closer than this (1 to 365 days).",
       "minutes": "min",
+      "days": "days",
       "github": "Check for updates on GitHub",
-      "github_hint": "For services whose API does not report updates: latest published release, checked every 6 hours. When off, Hubarr never contacts GitHub.",
+      "github_hint": "New versions of Hubarr, and of services whose API does not report updates: latest published release, checked every 6 hours. When off, Hubarr never contacts GitHub.",
       "range_error": "Between {min} and {max}.",
       "saved": "Monitoring settings saved"
     }
@@ -7920,6 +7593,7 @@
       "free": "Free",
       "zfs": "ZFS cache",
       "services": "Services",
+      "used": "Total used",
       "unavailable": "Breakdown unavailable."
     },
     "network": {
@@ -7960,10 +7634,6 @@
     "paused": "Paused series",
     "paused_hint": "Started, not finished, and in neither “Continue watching” nor “Up next”.",
     "remaining": "{count, plural, one {# episode left} other {# episodes left}}",
-    "nav": {
-      "activity": "Activity",
-      "users": "Users' progress"
-    },
     "tiles": {
       "plays": "Plays ({days} d)",
       "watch_time": "Watch time ({days} d)",
@@ -7974,7 +7644,8 @@
     "users": {
       "subtitle": {
         "plex": "Plays over {days} days from the Plex history; watch time is estimated from the length of the titles watched.",
-        "emby": "Emby keeps no playback history: Tracearr or Tautulli give the watch time."
+        "emby": "Emby keeps no playback history: Tracearr or Tautulli give the watch time.",
+        "jellyfin": "Jellyfin keeps no playback history: Tracearr or Tautulli give the watch time."
       },
       "unavailable": "The server did not respond: watch progress is unavailable.",
       "empty": "No users.",
@@ -7983,7 +7654,9 @@
       "back": "All users",
       "not_found": "User not found on this server.",
       "user_unavailable": "Could not read this user's progress.",
-      "nothing": "Nothing in progress."
+      "nothing": "Nothing in progress.",
+      "last_activity": "Last active {when}",
+      "no_activity": "No known activity"
     }
   },
   "audit": {
@@ -7991,6 +7664,8 @@
       "auth_login": "Sign in",
       "auth_logout": "Sign out",
       "auth_plex_login": "Sign in with Plex",
+      "auth_emby_login": "Sign in with Emby",
+      "auth_jellyfin_login": "Sign in with Jellyfin",
       "setup_admin": "Administrator account created",
       "profile_update": "Profile updated",
       "profile_password": "Password changed",
@@ -8000,6 +7675,14 @@
       "series_add": "Series added",
       "series_edit": "Series edited",
       "series_delete": "Series deleted",
+      "artist_add": "Artist added",
+      "artist_edit": "Artist edited",
+      "artist_delete": "Artist deleted",
+      "book_add": "Book added",
+      "book_edit": "Book edited",
+      "book_delete": "Book deleted",
+      "author_edit": "Author edited",
+      "author_delete": "Author deleted",
       "media_file_delete": "File deleted",
       "media_search": "Manual search",
       "media_grab": "Release grabbed",
@@ -8030,6 +7713,8 @@
       "user_update": "Account edited",
       "user_delete": "Account deleted",
       "user_import_plex": "Plex accounts imported",
+      "user_import_emby": "Emby accounts imported",
+      "user_import_jellyfin": "Jellyfin accounts imported",
       "task_run": "Task run",
       "other": "Other action",
       "cleanup_delete": "Title deleted (cleanup)",
@@ -8037,7 +7722,11 @@
       "cleanup_exclude": "Title excluded from cleanup",
       "orphans_ignore": "Orphan file ignored",
       "orphans_refresh_media": "Media server refreshed (orphan file)",
-      "orphans_import": "Orphan file imported"
+      "orphans_import": "Orphan file imported",
+      "auth_oidc_login": "Single sign-on",
+      "profile_oidc_link": "Identity provider linked",
+      "user_oidc_approve": "Account approval (single sign-on)",
+      "user_oidc_refuse": "Account refusal (single sign-on)"
     }
   },
   "cleanup": {
@@ -8166,7 +7855,8 @@
     "failed": "Instances unreachable during the computation: {names}.",
     "server": {
       "plex": "Plex",
-      "emby": "Emby"
+      "emby": "Emby",
+      "jellyfin": "Jellyfin"
     },
     "server_state": {
       "error": "{server} is not responding: whether videos are on this server is unknown.",
@@ -8174,15 +7864,15 @@
       "configure": "Set up"
     },
     "error": {
-      "no_instance": "No active Radarr or Sonarr instance: nothing to scan."
+      "no_instance": "No active Radarr, Sonarr or Lidarr instance: nothing to scan."
     },
     "never": {
       "title": "Not computed yet",
-      "text": "Hubarr walks the Radarr and Sonarr root folders through their API and lists the files no application uses. On a large library the scan can take a few minutes."
+      "text": "Hubarr walks the Radarr, Sonarr and Lidarr root folders through their API and lists the files no application uses. On a large library the scan can take a few minutes."
     },
     "stats": {
       "size": "Space used",
-      "untracked": "Untracked videos",
+      "untracked": "Untracked media",
       "not_in_media_server": "Not on media server",
       "leftovers": "Extras, other, empty"
     },
@@ -8190,7 +7880,9 @@
       "label": "Application",
       "all": "All",
       "radarr": "Movies",
-      "sonarr": "Series"
+      "sonarr": "Series",
+      "lidarr": "Music",
+      "chaptarr": "Books"
     },
     "list_title": "{count, plural, =0 {No entry} one {# entry} other {# entries}}",
     "empty": {
@@ -8230,9 +7922,17 @@
       "no_files": "Radarr or Sonarr offers no file to import here.",
       "confirm": "{count, plural, =0 {Import} one {Import # file} other {Import # files}}",
       "done": "{name} is imported.",
-      "failed": "The import failed."
+      "failed": "The import failed.",
+      "music_help": "Only the tracks Lidarr identifies itself (artist, album and tracks, without rejection) can be imported; Lidarr checks them again and moves them into its library.",
+      "music_no_files": "Lidarr offers no file to import here.",
+      "music_unidentified": "Not identified by Lidarr",
+      "music_started": "Lidarr is importing {name}.",
+      "book_help": "Only the books Chaptarr identifies itself (author, book and edition, without rejection) can be imported; Chaptarr checks them again and moves them into its library.",
+      "book_no_files": "Chaptarr offers no file to import here.",
+      "book_unidentified": "Not identified by Chaptarr",
+      "book_started": "Chaptarr is importing {name}."
     },
-    "no_delete": "Hubarr does not delete these files: no Radarr, Sonarr, Plex or Emby API allows it. Copy the path to delete them by hand.",
+    "no_delete": "Hubarr does not delete these files: no Radarr, Sonarr, Lidarr, Plex, Emby or Jellyfin API allows it. Copy the path to delete them by hand.",
     "pagination": {
       "no_results": "No entry matches the filters.",
       "range": "{first} – {last} of {total}",
@@ -8245,7 +7945,7 @@
     },
     "settings": {
       "title": "Orphan files",
-      "description": "Plex and Emby sometimes see folders under different paths than Radarr and Sonarr (different container mounts). Without a mapping set for a server, Hubarr detects it from the files they share.",
+      "description": "Plex, Emby and Jellyfin sometimes see folders under different paths than Radarr and Sonarr (different container mounts). Without a mapping set for a server, Hubarr detects it from the files they share.",
       "open": "View orphan files",
       "task": "Schedule the computation",
       "mappings": "Path mapping",
@@ -8273,6 +7973,352 @@
     "tab": {
       "cleanup": "Cleanup",
       "orphans": "Orphan files"
+    }
+  },
+  "media_server": {
+    "nav": {
+      "summary": "Summary",
+      "now": "Now playing",
+      "stats": "Statistics",
+      "history": "History",
+      "mine_plex": "My Plex",
+      "mine_emby": "My Emby",
+      "mine_jellyfin": "My Jellyfin",
+      "users": "Users"
+    },
+    "mine": {
+      "unlinked": "Your Hubarr account is not linked to a {service} user: ask an admin to link it to see what you are watching here.",
+      "empty": "Nothing to resume: no started title or upcoming episode.",
+      "unavailable": "{service} did not respond: watch progress unavailable."
+    },
+    "see_all": "See all",
+    "estimated": "Watch time is estimated from the length of the titles watched (Plex history).",
+    "history": {
+      "latest": "Latest plays",
+      "empty": "No plays in the history.",
+      "load_more": "Load more"
+    },
+    "stats": {
+      "user": "User",
+      "all_users": "All users",
+      "busiest_day": "Busiest day",
+      "plays": "{count, plural, one {# play} other {# plays}}",
+      "hour": "{hour}:00",
+      "empty": "No plays in this period.",
+      "series": {
+        "movies": "Movies",
+        "episodes": "Episodes",
+        "plays": "Plays"
+      },
+      "chart": {
+        "daily": "Plays per day",
+        "hours": "Plays per hour",
+        "byUser": "Plays per user"
+      }
+    }
+  },
+  "music": {
+    "nav": {
+      "artists": "Artists"
+    },
+    "albums_count": "{count, plural, =0 {No albums} one {# album} other {# albums}}",
+    "tracks_count": "{files} / {total} tracks",
+    "album_type": "{type, select, Album {Albums} EP {EPs} Single {Singles} Broadcast {Broadcasts} other {Other}}",
+    "state": {
+      "complete": "Complete",
+      "partial": "Partial",
+      "missing": "Missing",
+      "unmonitored": "Unmonitored",
+      "upcoming": "Upcoming",
+      "empty": "No tracks"
+    },
+    "library": {
+      "artists_count": "{count, plural, one {# artist} other {# artists}}",
+      "search": "Search an artist, a genre…",
+      "empty": "No artist in this library yet.",
+      "no_match": "No artist matches the current filters."
+    },
+    "filters": {
+      "label": "Filter artists",
+      "all": "All",
+      "monitored": "Monitored",
+      "unmonitored": "Unmonitored",
+      "missing": "Missing tracks",
+      "complete": "Complete"
+    },
+    "sort": {
+      "label": "Sort by",
+      "name": "Name",
+      "added": "Date added",
+      "size": "Size",
+      "albums": "Albums",
+      "tracks": "Tracks"
+    },
+    "pagination": {
+      "no_results": "No artist matches the current filters.",
+      "range": "{first} – {last} of {total}",
+      "filtered_from": "filtered from {total}",
+      "prev": "Previous page",
+      "next": "Next page",
+      "aria_label": "Music library pagination",
+      "jump_label": "Go to",
+      "jump_aria": "Jump to a specific page"
+    },
+    "artist": {
+      "biography": "Biography",
+      "no_albums": "No album known for this artist.",
+      "status": {
+        "continuing": "Active",
+        "ended": "Ended"
+      }
+    },
+    "album": {
+      "overview": "Overview",
+      "tracks": "Tracks",
+      "no_tracks": "No track known for this album.",
+      "disc": "Disc {n}"
+    },
+    "track": {
+      "present": "Present",
+      "missing": "Missing"
+    },
+    "actions": {
+      "monitor": "Monitor",
+      "unmonitor": "Unmonitor",
+      "search_monitored": "Search monitored albums",
+      "search_album": "Search this album",
+      "refresh": "Refresh and scan",
+      "delete": "Delete the artist",
+      "search_started": "Search started for the monitored albums.",
+      "album_search_started": "Search started for “{title}”.",
+      "refresh_started": "Refresh and scan started.",
+      "deleted": "“{name}” deleted."
+    },
+    "delete": {
+      "delete_title": "Delete the artist",
+      "delete_warning_count": "Delete {count, plural, one {# artist} other {# artists}}? This action cannot be undone.",
+      "delete_files": "Delete files on disk",
+      "delete_exclude": "Add to import exclusion list",
+      "cancel": "Cancel",
+      "delete_confirm": "Delete"
+    },
+    "add": {
+      "title": "Add an artist",
+      "search_label": "Artist",
+      "search_placeholder": "Name of the artist to find",
+      "search_error": "Search failed.",
+      "no_result": "No artist found.",
+      "in_library": "In library",
+      "root_folder": "Root folder",
+      "quality_profile": "Quality profile",
+      "metadata_profile": "Metadata profile",
+      "monitor_label": "Monitored albums",
+      "monitor": {
+        "all": "All albums",
+        "future": "Future albums",
+        "missing": "Missing albums",
+        "existing": "Existing albums",
+        "latest": "Latest album",
+        "first": "First album",
+        "none": "None"
+      },
+      "search_missing": "Search for missing albums",
+      "confirm": "Add",
+      "added": "“{name}” added.",
+      "error": "The artist could not be added."
+    },
+    "queue": {
+      "count": "{count, plural, =0 {Empty} one {# download} other {# downloads}}",
+      "empty": "No album being downloaded."
+    },
+    "releases": {
+      "tab": "Releases",
+      "title": "Album releases",
+      "upcoming": "Upcoming",
+      "recent": "Recent",
+      "empty": "No monitored album released in the last {past} days or expected in the next {future} days."
+    },
+    "errors": {
+      "action": "The action failed.",
+      "artist_not_found": "Artist not found in this instance.",
+      "album_not_found": "Album not found in this instance."
+    }
+  },
+  "books": {
+    "nav": {
+      "books": "Books",
+      "authors": "Authors"
+    },
+    "media": {
+      "ebook": "Book",
+      "audiobook": "Audiobook"
+    },
+    "media_filter": {
+      "label": "Media type",
+      "all": "All",
+      "ebook": "Books",
+      "audiobook": "Audiobooks"
+    },
+    "state": {
+      "downloaded": "Present",
+      "missing": "Missing",
+      "downloading": "Downloading",
+      "unmonitored": "Unmonitored",
+      "upcoming": "Upcoming"
+    },
+    "library": {
+      "books_count": "{count, plural, =0 {No books} one {# book} other {# books}}",
+      "search": "Search a title, an author, a series…",
+      "empty": "No books in the library yet.",
+      "no_match": "No books match the current filters."
+    },
+    "filters": {
+      "label": "Filter books",
+      "all": "All",
+      "monitored": "Monitored",
+      "unmonitored": "Unmonitored",
+      "missing": "Missing",
+      "downloaded": "Present"
+    },
+    "sort": {
+      "label": "Sort by",
+      "title": "Title",
+      "author": "Author",
+      "added": "Date added",
+      "release": "Release date",
+      "size": "Size"
+    },
+    "pagination": {
+      "no_results": "No books match the current filters.",
+      "range": "{first} – {last} of {total}",
+      "filtered_from": "filtered from {total}",
+      "prev": "Previous page",
+      "next": "Next page",
+      "aria_label": "Book library pagination",
+      "jump_label": "Go to",
+      "jump_aria": "Go to a specific page"
+    },
+    "authors": {
+      "count": "{count, plural, =0 {No authors} one {# author} other {# authors}}",
+      "search": "Search an author…",
+      "empty": "No authors in the library yet.",
+      "no_match": "No authors match the search."
+    },
+    "author": {
+      "biography": "Biography",
+      "books": "Books",
+      "no_books": "No known books for this author.",
+      "files_count": "{files} / {total} books",
+      "complete": "Complete",
+      "incomplete": "Incomplete",
+      "monitor_format": "Monitor {format, select, ebook {books} other {audiobooks}}",
+      "unmonitor_format": "Unmonitor {format, select, ebook {books} other {audiobooks}}",
+      "status": {
+        "continuing": "Active",
+        "ended": "Ended"
+      }
+    },
+    "book": {
+      "overview": "Overview",
+      "files": "Files",
+      "no_files": "No files for this book.",
+      "pages": "{count, plural, one {# page} other {# pages}}",
+      "narrator": "Narrated by {name}",
+      "monitored": "Monitored",
+      "unmonitored": "Unmonitored"
+    },
+    "actions": {
+      "monitor": "Monitor",
+      "unmonitor": "Unmonitor",
+      "search": "Search this book",
+      "search_monitored": "Search monitored books",
+      "refresh": "Refresh and scan",
+      "delete": "Delete book",
+      "delete_author": "Delete author",
+      "search_started": "Search started for monitored books.",
+      "book_search_started": "Search started for “{title}”.",
+      "refresh_started": "Refresh and scan started.",
+      "deleted": "“{name}” deleted."
+    },
+    "delete": {
+      "delete_title": "Delete book",
+      "delete_warning_count": "Delete {count, plural, one {# book} other {# books}}? This cannot be undone.",
+      "delete_files": "Delete files from disk",
+      "delete_exclude": "Add to the import exclusion list",
+      "cancel": "Cancel",
+      "delete_confirm": "Delete"
+    },
+    "delete_author": {
+      "delete_title": "Delete author",
+      "delete_warning_count": "Delete {count, plural, one {# author} other {# authors}} and all their books, in both formats? This cannot be undone.",
+      "delete_files": "Delete files from disk",
+      "delete_exclude": "Add to the import exclusion list",
+      "cancel": "Cancel",
+      "delete_confirm": "Delete"
+    },
+    "add": {
+      "title": "Add a book",
+      "media_label": "Media type to add",
+      "search_label": "Book",
+      "search_placeholder": "Title, author or ISBN",
+      "search_error": "The search failed.",
+      "no_result": "No books found.",
+      "in_library": "In the library",
+      "root_folder": "Root folder",
+      "quality_profile": "Quality profile",
+      "metadata_profile": "Metadata profile",
+      "monitored": "Monitor this book",
+      "search_now": "Search for the book now",
+      "confirm": "Add",
+      "added": "“{name}” added.",
+      "pending": "Chaptarr is preparing the metadata for “{name}”: the book will appear in the library once it is ready.",
+      "ambiguous_title": "Several possible editions",
+      "ambiguous_help": "This title matches several editions Chaptarr already knows. Choose the one to open.",
+      "refused_title": "Addition refused",
+      "refused_default": "The metadata server refuses this title.",
+      "error": "The book could not be added."
+    },
+    "queue": {
+      "count": "{count, plural, =0 {Empty} one {# download} other {# downloads}}",
+      "empty": "No books downloading.",
+      "awaiting_import": "Import awaiting confirmation in Chaptarr"
+    },
+    "releases": {
+      "tab": "Releases",
+      "title": "Book releases",
+      "upcoming": "Upcoming",
+      "recent": "Recent",
+      "empty": "No monitored book released in the last {past} days or expected in the next {future}."
+    },
+    "errors": {
+      "action": "The action failed.",
+      "book_not_found": "Book not found in Chaptarr.",
+      "author_not_found": "Author not found in Chaptarr.",
+      "metadata_unavailable": "Chaptarr’s metadata server is temporarily unavailable. Try again in a few minutes."
+    }
+  },
+  "weekly_digest": {
+    "title": "Weekly digest",
+    "period": "From {from} to {to}",
+    "no_source": "None of the digest services is available to your account (Radarr, Sonarr, Lidarr, Chaptarr, Tracearr, Tautulli or Plex).",
+    "totals": {
+      "movies": "Movies imported",
+      "episodes": "Episodes imported",
+      "albums": "Albums imported",
+      "books": "Books imported"
+    },
+    "sections": {
+      "movies": "Movies",
+      "episodes": "Series",
+      "albums": "Albums",
+      "books": "Books"
+    },
+    "section_empty": "Nothing new this week.",
+    "episode_count": "{count, plural, one {# episode} other {# episodes}}",
+    "failed": "Incomplete digest, no response from: {names}.",
+    "watched": {
+      "title": "Most watched",
+      "source": "Last seven days, according to {service}."
     }
   }
 }

@@ -47,10 +47,10 @@ export const stalledDownloadSchema = z.object({
   client: torrentClientIdSchema.nullable(),
   /** Identifiant du téléchargement (empreinte du torrent), pour rapprocher les files. */
   downloadId: z.string().nullable(),
-  /** Élément de la file Radarr/Sonarr lié (supprimer + liste noire + rechercher). */
+  /** Élément de la file Radarr/Sonarr/Lidarr/Chaptarr lié (supprimer + liste noire + rechercher). */
   arr: z
     .object({
-      service: z.enum(['radarr', 'sonarr']),
+      service: z.enum(['radarr', 'sonarr', 'lidarr', 'chaptarr']),
       slug: z.string(),
       instance: z.string(),
       queueId: z.number().int(),

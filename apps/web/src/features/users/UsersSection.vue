@@ -5,24 +5,34 @@
 // (droits, mot de passe provisoire) et suppression. Le compte connecté ne
 // peut pas se supprimer ; le serveur garde toujours un admin.
 // Plex configuré (lot 7) : import des utilisateurs Plex et interrupteur de la
-// connexion avec Plex.
-import type { ManagedUser, PlexImportResponse } from '@hubarr/shared';
+// connexion avec Plex ; de même pour Emby et Jellyfin (lot 29).
+// Authentification unique OpenID Connect (lot 40) : réglage, comptes en
+// attente de validation, pastille du fournisseur sur les comptes reliés.
+import {
+  MEDIA_AUTH_SERVICES,
+  OIDC_DEFAULT_PROVIDER_NAME,
+  type ManagedUser,
+  type MediaAuthService,
+  type PlexImportResponse,
+} from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ApiError } from '../../app/api/client';
 import { useFormat } from '../../app/format';
-import { isConfigured } from '../../app/services';
+import { isConfigured, serviceLabel } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import UserAvatar from '../../components/UserAvatar.vue';
 import { msDelete, msEdit, msGroup, msPersonAdd } from '../../components/symbols';
+import MediaAccountsCard from './MediaAccountsCard.vue';
+import OidcCard from './OidcCard.vue';
 import PlexImportDialog from './PlexImportDialog.vue';
 import UserDialog from './UserDialog.vue';
-import { PLEX_AUTH_KEY, USERS_KEY, usersApi } from './users-api';
+import { OIDC_SETTINGS_KEY, PLEX_AUTH_KEY, USERS_KEY, usersApi } from './users-api';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const format = useFormat();
 const notify = useNotifyStore();
 const session = useSessionStore();
@@ -31,6 +41,9 @@ const queryClient = useQueryClient();
 const users = useQuery({ queryKey: USERS_KEY, queryFn: ({ signal }) => usersApi.list(signal) });
 
 const plexConfigured = computed(() => isConfigured(session.services, 'plex'));
+const mediaServers = computed(() =>
+  MEDIA_AUTH_SERVICES.filter((service) => isConfigured(session.services, service)),
+);
 const plexSettings = useQuery({
   queryKey: PLEX_AUTH_KEY,
   queryFn: ({ signal }) => usersApi.plexSettings(signal),
@@ -50,9 +63,43 @@ const savePlexSettings = useMutation({
 });
 const importOpen = ref(false);
 
+/** Nom du fournisseur d'authentification unique (pastille des comptes reliés). */
+const oidcSettings = useQuery({
+  queryKey: OIDC_SETTINGS_KEY,
+  queryFn: ({ signal }) => usersApi.oidcSettings(signal),
+});
+const oidcProvider = computed(() => {
+  const name = oidcSettings.data.value?.providerName.trim() ?? '';
+  return name === '' ? OIDC_DEFAULT_PROVIDER_NAME : name;
+});
+
 async function onImported(result: PlexImportResponse): Promise<void> {
   notify.success('users.plex.flash.imported', { ...result });
   await queryClient.invalidateQueries({ queryKey: USERS_KEY });
+}
+
+/** Utilisateurs Emby et Jellyfin reliés au compte (import ou lien du suivi de lecture). */
+function mediaLinks(user: ManagedUser): MediaAuthService[] {
+  return MEDIA_AUTH_SERVICES.filter((service) =>
+    service === 'emby' ? user.embyUserId !== null : user.jellyfinUserId !== null,
+  );
+}
+
+/** Serveurs média par lesquels un compte se connecte (Plex, Emby, Jellyfin). */
+function signInServices(user: ManagedUser): string[] {
+  const plex = user.plexUsername === null ? [] : [serviceLabel('plex')];
+  const oidc = user.oidcLinked ? [oidcProvider.value] : [];
+  return [...plex, ...mediaLinks(user).map((service) => serviceLabel(service)), ...oidc];
+}
+
+/** Ligne d'un compte sans mot de passe local. */
+function externalOnly(user: ManagedUser): string {
+  const names = signInServices(user);
+  return names.length === 0
+    ? t('users.no_password')
+    : t('users.external_only', {
+        services: new Intl.ListFormat(locale.value, { type: 'disjunction' }).format(names),
+      });
 }
 
 const dialogOpen = ref(false);
@@ -94,7 +141,10 @@ const remove = useMutation({
   },
 });
 
-/** Résumé des droits : tous (admin), sinon services en écriture, en demande (Seerr) et en lecture. */
+/**
+ * Résumé des droits : tous (admin), sinon services en écriture, en demande
+ * (Seerr), en lecture et au niveau personnel (Plex, Emby).
+ */
 function summary(user: ManagedUser): string {
   if (user.role === 'admin') return t('users.summary.all');
   const levels = Object.values(user.permissions);
@@ -103,6 +153,7 @@ function summary(user: ManagedUser): string {
     write: levels.filter((level) => level === 'write').length,
     request: levels.filter((level) => level === 'request').length,
     read: levels.filter((level) => level === 'read').length,
+    personal: levels.filter((level) => level === 'personal').length,
   });
 }
 </script>
@@ -150,6 +201,9 @@ function summary(user: ManagedUser): string {
       />
     </v-card>
 
+    <MediaAccountsCard v-for="service in mediaServers" :key="service" :service="service" />
+    <OidcCard />
+
     <v-progress-linear v-if="users.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="users.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
@@ -180,6 +234,21 @@ function summary(user: ManagedUser): string {
                 :data-test="`user-plex-${user.id}`"
                 >{{ t('users.plex.chip', { name: user.plexUsername }) }}</v-chip
               >
+              <v-chip
+                v-for="service in mediaLinks(user)"
+                :key="service"
+                size="x-small"
+                variant="outlined"
+                :data-test="`user-${service}-${user.id}`"
+                >{{ serviceLabel(service) }}</v-chip
+              >
+              <v-chip
+                v-if="user.oidcLinked"
+                size="x-small"
+                variant="outlined"
+                :data-test="`user-oidc-${user.id}`"
+                >{{ oidcProvider }}</v-chip
+              >
             </v-list-item-title>
             <v-list-item-subtitle>
               <span>{{ user.email }}</span>
@@ -187,8 +256,8 @@ function summary(user: ManagedUser): string {
               <span
                 v-if="!user.hasPassword"
                 class="d-block"
-                :data-test="`user-plex-only-${user.id}`"
-                >{{ t('users.plex.only') }}</span
+                :data-test="`user-sign-in-only-${user.id}`"
+                >{{ externalOnly(user) }}</span
               >
               <span class="d-block">{{
                 user.lastLoginAt === null

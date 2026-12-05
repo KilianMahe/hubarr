@@ -24,6 +24,16 @@ MOUNTS  := data-dev node_modules apps/server/node_modules apps/web/node_modules 
            packages/shared/node_modules e2e/mocks/node_modules e2e/playwright/node_modules \
            docs/node_modules
 
+# Hook pre-commit activé d'office dans chaque clone (`core.hooksPath` n'est pas
+# transmis par `git clone`) : un clone où l'on n'a jamais lancé `make hooks`
+# committait sans `make check-staged` (ticket #191).
+ifneq ($(shell git rev-parse --is-inside-work-tree 2>/dev/null),)
+ifneq ($(shell git config core.hooksPath),.githooks)
+$(shell git config core.hooksPath .githooks)
+$(info Hook git activé : .githooks/pre-commit (make check-staged))
+endif
+endif
+
 .PHONY: help dev stack down logs ps image install sh lint lint-files lint-fix \
         format typecheck test test-watch check outdated clean hooks build prod \
         prod-down prod-logs db-generate db-migrate openapi docs e2e \
@@ -96,7 +106,7 @@ e2e: $(MOUNTS) build ## Tests E2E Playwright (mobile + desktop) sur l'image de p
 
 screenshots: $(MOUNTS) build ## Captures de présentation (README, doc) dans docs/public/screenshots
 	@status=0; \
-	$(COMPOSE) --profile e2e run --rm --build -e E2E_SHOWCASE=1 e2e \
+	E2E_HUBARR_VERSION=$(VERSION) $(COMPOSE) --profile e2e run --rm --build -e E2E_SHOWCASE=1 e2e \
 	  ./node_modules/.bin/playwright test specs/showcase.spec.ts || status=$$?; \
 	$(COMPOSE) --profile e2e rm -sf e2e-app e2e-app-prefix e2e-mocks >/dev/null 2>&1; \
 	exit $$status
@@ -144,7 +154,7 @@ build: ## Construit l'image de prod hubarr:local (binaires natifs vérifiés pen
 	  --build-arg HUBARR_VERSION=$(VERSION) -t $(IMAGE) .
 	@docker image ls $(IMAGE)
 
-# À garder aligné sur TRIVY_VERSION dans .forgejo/workflows/security.yml.
+# À garder aligné sur TRIVY_VERSION dans .forgejo/workflows/check.yml.
 TRIVY_VERSION ?= 0.76.2
 TRIVY := docker run --rm -v "$(CURDIR)":/src:ro -w /src -v hubarr-trivy-cache:/root/.cache \
          -e TRIVY_NO_PROGRESS=true aquasec/trivy:$(TRIVY_VERSION)
@@ -163,17 +173,23 @@ DOCKER_REPO ?= naroner/hubarr
 PUBLISH_NODE ?= $(COMPOSE) run --rm --no-deps -e GITHUB_TOKEN -e DOCKERHUB_TOKEN \
                 -e DOCKERHUB_USERNAME -e DOCKER_REPO -e DRY_RUN server node
 
-publish: ## Pousse l'image d'une version sur Docker Hub, construite si elle manque (VERSION=x.y.z ; DOCKER_REPO, naroner/hubarr par défaut ; pas latest pour une préversion)
-	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make publish VERSION=1.0.0'; exit 2; }
-	@docker image inspect $(DOCKER_REPO):$(VERSION) >/dev/null 2>&1 || \
-	  $(MAKE) build VERSION=$(VERSION) IMAGE=$(DOCKER_REPO):$(VERSION)
-	docker push $(DOCKER_REPO):$(VERSION)
-	@# Préversion (x.y.z-rc.1) : `latest` reste sur la dernière version stable.
-	@case "$(VERSION)" in *-*) echo "Préversion : $(DOCKER_REPO):latest inchangé." ;; \
-	  *) docker tag $(DOCKER_REPO):$(VERSION) $(DOCKER_REPO):latest && \
-	     docker push $(DOCKER_REPO):latest ;; esac
+# Architectures publiées (manifeste multi-architecture). Pour arm64 sur une
+# machine amd64 : émulation QEMU (binfmt, voir tools/smoke-arm64.sh) et un
+# builder qui exporte plusieurs plateformes (démon au stockage containerd, ou
+# `docker buildx create --use`).
+PLATFORMS ?= linux/amd64,linux/arm64
 
-publish-github: ## Publie une version sur GitHub (VERSION=x.y.z) : historique public sans CLAUDE.md, PLAN, MEMOIRE, design/ (DRY_RUN=1 : essai)
+publish: ## Construit et pousse l'image multi-architecture d'une version sur Docker Hub (VERSION=x.y.z ; PLATFORMS, DOCKER_REPO ; pas latest pour une préversion ; DRY_RUN=1 : sans pousser)
+	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make publish VERSION=1.0.0'; exit 2; }
+	@# Préversion (x.y.z-rc.1) : `latest` reste sur la dernière version stable.
+	docker buildx build --platform $(PLATFORMS) -f docker/Dockerfile --target runtime \
+	  --build-arg HUBARR_VERSION=$(VERSION) -t $(DOCKER_REPO):$(VERSION) \
+	  $(if $(findstring -,$(VERSION)),,-t $(DOCKER_REPO):latest) \
+	  $(if $(filter 1,$(DRY_RUN)),,--push) .
+	@$(if $(findstring -,$(VERSION)),echo "Préversion : $(DOCKER_REPO):latest inchangé.",true)
+	@$(if $(filter 1,$(DRY_RUN)),echo "Essai : image construite sans être poussée.",true)
+
+publish-github: ## Publie une version sur GitHub (VERSION=x.y.z) : historique public sans CLAUDE.md, PLAN, MEMOIRE, design/, pentest/ (DRY_RUN=1 : essai)
 	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make publish-github VERSION=1.0.0'; exit 2; }
 	./tools/publish-github.sh $(VERSION)
 

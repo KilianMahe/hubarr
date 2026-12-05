@@ -8,6 +8,9 @@
 // personnalisés, qualités cochées et ordonnées (glisser-déposer ou flèches),
 // seuil parmi les qualités cochées. Écart : les bornes des tailles viennent de
 // `limits.max` (l'original lisait une clé absente et plafonnait à 400).
+// Chaptarr (lot 36b, `bookFormats`) : chaque profil est propre à un format
+// (colonne « Format ») ; un nouveau profil part du modèle de son format.
+import { BOOK_MEDIA_TYPES, type BookMediaType } from '@hubarr/shared';
 import {
   qualityPageSchema,
   qualityProfileSchema,
@@ -27,6 +30,7 @@ import { useI18n } from 'vue-i18n';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import AdminDialog from '../AdminDialog.vue';
 import AdminPage from '../AdminPage.vue';
+import MediaTypeChip from '../../books/MediaTypeChip.vue';
 import { useAdminPage, useConfirmAction } from '../admin-api';
 import {
   allowedQualities,
@@ -56,6 +60,10 @@ const { ctx, query, feedback, error, title, run } = useAdminPage(
 const confirm = useConfirmAction();
 const page = computed(() => query.data.value);
 const withLanguage = computed(() => ctx.has('profileLanguage'));
+const withFormats = computed(() => ctx.has('bookFormats'));
+/** Format du profil créé (Chaptarr), `null` pour une modification ou un autre service. */
+const newFormat = ref<BookMediaType | null>(null);
+const dialogFormat = computed(() => editing.value?.profileType ?? newFormat.value);
 
 // ── Profils ─────────────────────────────────────────────────────────────────
 
@@ -72,13 +80,22 @@ watch(cutoffs, (options) => {
   }
 });
 
-function edit(profile: QualityProfile | null): void {
+function edit(profile: QualityProfile | null, format: BookMediaType | null = null): void {
   const data = page.value;
   if (!data) return;
   editing.value = profile;
+  newFormat.value = profile === null ? format : null;
   formError.value = null;
   Object.assign(form, profileForm(profile, withLanguage.value));
-  items.value = editorItems(profile, data.profiles, data.definitions);
+  // Nouveau profil d'un format : qualités du modèle de ce format, sinon d'un
+  // profil existant du même format.
+  const template = format === null ? null : (data.templates?.[format] ?? null);
+  const siblings =
+    format === null ? data.profiles : data.profiles.filter((item) => item.profileType === format);
+  items.value =
+    profile === null && template !== null
+      ? editorItems(null, [template], data.definitions)
+      : editorItems(profile, siblings, data.definitions);
   open.value = true;
 }
 
@@ -108,6 +125,7 @@ async function save(): Promise<void> {
     data.languages,
     editing.value,
   );
+  if (newFormat.value !== null) payload.profileType = newFormat.value;
   try {
     const id = editing.value?.id;
     if (id === undefined) await ctx.post('/qualite/profils/ajouter', payload, qualityProfileSchema);
@@ -212,7 +230,29 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
             t(ctx.key('profiles_count_tpl'), { count: page.profiles.length })
           }}</v-chip>
           <v-spacer />
+          <v-menu v-if="withFormats" location="bottom end">
+            <template #activator="{ props: activator }">
+              <v-btn
+                v-bind="activator"
+                color="service"
+                size="small"
+                :prepend-icon="msAdd"
+                data-test="quality-profile-add"
+                >{{ t(ctx.key('add')) }}</v-btn
+              >
+            </template>
+            <v-list density="compact" nav>
+              <v-list-item
+                v-for="format in BOOK_MEDIA_TYPES"
+                :key="format"
+                :title="t(`books.media.${format}`)"
+                :data-test="`quality-profile-add-${format}`"
+                @click="edit(null, format)"
+              />
+            </v-list>
+          </v-menu>
           <v-btn
+            v-else
             color="service"
             size="small"
             :prepend-icon="msAdd"
@@ -225,6 +265,7 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
           <thead>
             <tr>
               <th>{{ t(ctx.key('col_name')) }}</th>
+              <th v-if="withFormats">{{ t(ctx.key('col_format')) }}</th>
               <th>{{ t(ctx.key('col_cutoff')) }}</th>
               <th>{{ t(ctx.key('col_qualities')) }}</th>
               <th class="text-end">{{ t(ctx.key('col_actions')) }}</th>
@@ -233,6 +274,9 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
           <tbody>
             <tr v-for="profile in page.profiles" :key="profile.id" data-test="quality-profile-row">
               <td class="font-weight-medium">{{ profile.name }}</td>
+              <td v-if="withFormats">
+                <MediaTypeChip :media-type="profile.profileType ?? null" />
+              </td>
               <td>
                 <v-chip size="x-small" label color="info" variant="tonal">{{
                   cutoffLabel(profile)
@@ -270,7 +314,7 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
               </td>
             </tr>
             <tr v-if="page.profiles.length === 0">
-              <td colspan="4" class="text-center text-muted py-6">
+              <td :colspan="withFormats ? 5 : 4" class="text-center text-muted py-6">
                 {{ t(ctx.key('empty_profiles')) }}
               </td>
             </tr>
@@ -391,6 +435,9 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
           t(ctx.key('delete'))
         }}</v-btn>
       </template>
+      <div v-if="withFormats && dialogFormat" class="mb-3" data-test="quality-profile-format">
+        <MediaTypeChip :media-type="dialogFormat" />
+      </div>
       <v-text-field
         v-model="form.name"
         :label="t(ctx.key('name_label'))"

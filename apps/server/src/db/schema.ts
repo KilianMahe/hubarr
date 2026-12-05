@@ -6,7 +6,7 @@
 // Conventions : horodatages en millisecondes (`timestamp_ms`), valeurs libres en
 // JSON validé par zod côté application, e-mails stockés en minuscules.
 
-import { ACCESS_LEVELS, MEDIA_TYPES, USER_ROLES } from '@hubarr/shared';
+import { ACCESS_LEVELS, MEDIA_TYPES, STORAGE_SOURCES, USER_ROLES } from '@hubarr/shared';
 import {
   index,
   integer,
@@ -62,8 +62,36 @@ export const users = sqliteTable(
     seerrUserId: integer('seerr_user_id'),
     /** Utilisateur Emby relié par l'admin (suivi de lecture, lot 8.2). */
     embyUserId: text('emby_user_id'),
+    /** Utilisateur Jellyfin relié par l'admin (suivi de lecture, lot 28). */
+    jellyfinUserId: text('jellyfin_user_id'),
+    /** Émetteur et identifiant (`sub`) du compte chez le fournisseur OpenID Connect (lot 40). */
+    oidcIssuer: text('oidc_issuer'),
+    oidcSubject: text('oidc_subject'),
   },
-  (table) => [uniqueIndex('user_plex_id_uq').on(table.plexId)],
+  (table) => [
+    uniqueIndex('user_plex_id_uq').on(table.plexId),
+    uniqueIndex('user_oidc_uq').on(table.oidcIssuer, table.oidcSubject),
+  ],
+);
+
+/**
+ * Comptes inconnus venus du fournisseur OpenID Connect (lot 40), en attente de
+ * la validation d'un admin : aucun compte n'existe avant la validation.
+ */
+export const oidcRequests = sqliteTable(
+  'oidc_request',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    issuer: text('issuer').notNull(),
+    subject: text('subject').notNull(),
+    name: text('name').notNull(),
+    email: text('email'),
+    emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+    username: text('username'),
+    createdAt: createdAt(),
+    lastAttemptAt: integer('last_attempt_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [uniqueIndex('oidc_request_subject_uq').on(table.issuer, table.subject)],
 );
 
 /** Sessions HTTP (store de `@fastify/session`, P0.6). */
@@ -351,12 +379,35 @@ export const truenasMetrics = sqliteTable(
     cpu: real('cpu'),
     memoryUsed: integer('memory_used'),
     memoryTotal: integer('memory_total'),
+    /** Ventilation de la mémoire occupée (octets) : cache ZFS (ARC) et services ; null avant le ticket #192. */
+    memoryZfsCache: integer('memory_zfs_cache'),
+    memoryServices: integer('memory_services'),
     temperature: real('temperature'),
     /** Débits entrant et sortant cumulés des interfaces (octets/s). */
     netIn: real('net_in'),
     netOut: real('net_out'),
   },
   (table) => [index('truenas_metric_at_idx').on(table.at)],
+);
+
+/**
+ * Occupation des volumes (lot 38) : une mesure par heure et par volume
+ * (`arr:<point de montage>`, `truenas:<pool>`), gardée 90 jours.
+ */
+export const storageSamples = sqliteTable(
+  'storage_sample',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    volume: text('volume').notNull(),
+    /** Point de montage ou nom du pool, au moment de la mesure. */
+    name: text('name').notNull(),
+    source: text('source', { enum: STORAGE_SOURCES }).notNull(),
+    /** Octets utilisés et taille totale. */
+    used: integer('used').notNull(),
+    total: integer('total').notNull(),
+  },
+  (table) => [index('storage_sample_volume_at_idx').on(table.volume, table.at)],
 );
 
 /**

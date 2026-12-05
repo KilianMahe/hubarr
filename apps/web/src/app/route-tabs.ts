@@ -21,7 +21,7 @@ export function useRouteTabs(): ComputedRef<BottomNavItem[]> {
       return serviceSettingsBottomNav(value, String(route.params.slug ?? ''));
     return visibleBottomNav(
       route.matched.flatMap((record) => record.meta.bottomNav ?? []),
-      { services: session.services, isAdmin: session.isAdmin },
+      { services: session.services, isAdmin: session.isAdmin, can: session.can },
     );
   });
 }

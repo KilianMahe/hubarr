@@ -4,7 +4,8 @@
 // de 7, 30 ou 90 jours, quatre indicateurs (temps de visionnage, lectures,
 // spectateurs, part transcodée) et quatre classements numérotés (spectateurs,
 // films, séries, clients). Le serveur fait le calcul (`/api/<service>/summary`) ;
-// un spectateur Tracearr mène à sa fiche.
+// un spectateur Tracearr mène à sa fiche. Plex (lot 26.2) : son historique ne
+// porte ni le client ni le mode de lecture, sans tuile ni classement pour eux.
 import { WATCH_SUMMARY_RANGES, type WatchRankItem, type WatchSummaryRange } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -13,6 +14,7 @@ import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import StatTile from '../../components/ds/StatTile.vue';
 import { durationLabel, watchSummaryApi, type WatchSummaryService } from './activity-api';
 import { TRACEARR_USER_ROUTE } from './tracearr-nav';
+import WatchRankCard from './WatchRankCard.vue';
 
 const props = defineProps<{ service: WatchSummaryService }>();
 const { t } = useI18n();
@@ -27,9 +29,11 @@ const query = useQuery({
 const data = computed(() => query.data.value);
 
 const hours = (ms: number) => durationLabel(Math.round(ms / 1000));
+/** Historique sans client ni mode de lecture (Plex). */
+const playbackKnown = computed(() => props.service !== 'plex');
 const tiles = computed(() => {
   const totals = data.value?.totals;
-  return [
+  const all = [
     { key: 'watch_time', value: totals ? hours(totals.watchTimeMs) : '—' },
     { key: 'plays', value: totals?.plays ?? '—' },
     { key: 'viewers', value: totals?.viewers ?? '—' },
@@ -41,6 +45,7 @@ const tiles = computed(() => {
           : `${totals.transcodePercent} %`,
     },
   ];
+  return playbackKnown.value ? all : all.filter((tile) => tile.key !== 'transcoded');
 });
 const rankings = computed(() => {
   const d = data.value;
@@ -48,15 +53,13 @@ const rankings = computed(() => {
     { key: 'users', items: d?.topUsers ?? [] },
     { key: 'movies', items: d?.topMovies ?? [] },
     { key: 'shows', items: d?.topShows ?? [] },
-    { key: 'clients', items: d?.topClients ?? [] },
+    ...(playbackKnown.value ? [{ key: 'clients', items: d?.topClients ?? [] }] : []),
   ];
 });
 const userLink = (item: WatchRankItem) =>
   props.service === 'tracearr' && item.userKey !== null
     ? { name: TRACEARR_USER_ROUTE.name, params: { key: item.userKey } }
     : null;
-const detail = (item: WatchRankItem) =>
-  `${t('watch_summary.plays', { count: item.plays })} · ${hours(item.watchTimeMs)}`;
 </script>
 
 <template>
@@ -106,51 +109,14 @@ const detail = (item: WatchRankItem) =>
       >{{ t('watch_summary.truncated') }}</v-alert
     >
     <div class="watch-summary__grid">
-      <v-card
+      <WatchRankCard
         v-for="ranking in rankings"
         :key="ranking.key"
-        variant="flat"
-        border
+        :title="t(`watch_summary.top.${ranking.key}`)"
+        :items="ranking.items"
+        :link-of="userLink"
         :data-test="`watch-summary-${ranking.key}`"
-      >
-        <v-card-title class="text-title-small">{{
-          t(`watch_summary.top.${ranking.key}`)
-        }}</v-card-title>
-        <p v-if="ranking.items.length === 0" class="text-muted text-body-small px-4 pb-4">
-          {{ t('watch_summary.empty') }}
-        </p>
-        <ol v-else class="watch-summary__list">
-          <li
-            v-for="(item, index) in ranking.items"
-            :key="item.id"
-            class="watch-summary__row"
-            data-test="watch-summary-row"
-          >
-            <span class="watch-summary__rank text-title-small">{{ index + 1 }}</span>
-            <v-img
-              v-if="item.poster"
-              :src="item.poster"
-              width="28"
-              height="42"
-              cover
-              class="rounded flex-grow-0"
-              alt=""
-            />
-            <div class="watch-summary__main">
-              <router-link
-                v-if="userLink(item)"
-                :to="userLink(item)!"
-                class="watch-summary__label text-body-medium"
-                >{{ item.label }}</router-link
-              >
-              <span v-else class="watch-summary__label text-body-medium text-truncate">{{
-                item.label
-              }}</span>
-              <span class="text-body-small text-muted mono">{{ detail(item) }}</span>
-            </div>
-          </li>
-        </ol>
-      </v-card>
+      />
     </div>
   </section>
 </template>
@@ -160,37 +126,5 @@ const detail = (item: WatchRankItem) =>
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
-}
-.watch-summary__list {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 8px;
-}
-.watch-summary__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 16px;
-}
-.watch-summary__rank {
-  width: 16px;
-  text-align: center;
-  opacity: 0.7;
-}
-.watch-summary__main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.watch-summary__label {
-  color: inherit;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-a.watch-summary__label:hover,
-a.watch-summary__label:focus-visible {
-  text-decoration: underline;
 }
 </style>

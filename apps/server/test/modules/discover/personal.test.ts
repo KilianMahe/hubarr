@@ -20,7 +20,7 @@ const rec = (id: number, vote = 7, popularity = 10) => ({
 });
 
 describe('rankRecommendations', () => {
-  it('la fréquence d’abord, puis la note ; sans les titres de départ ni les exclus', () => {
+  it('la fréquence d’abord, puis la popularité ; sans les titres de départ ni les exclus', () => {
     const seeds = [
       { type: 'movie' as const, id: 1 },
       { type: 'movie' as const, id: 2 },
@@ -29,8 +29,8 @@ describe('rankRecommendations', () => {
     const ranked = rankRecommendations(
       seeds,
       [
-        [rec(10, 5), rec(11, 9), rec(2), rec(99)],
-        [rec(10, 5), rec(10, 5), rec(12, 8)],
+        [rec(10, 5), rec(11, 2, 30), rec(2), rec(99)],
+        [rec(10, 5), rec(10, 5), rec(12, 9, 20)],
         [rec(10, 6)],
       ],
       (type, id) => type === 'movie' && id === 99,
@@ -44,6 +44,9 @@ describe('rankRecommendations', () => {
       'tv_10',
     ]);
     expect(ranked[0]?.hits).toBe(2);
+    // Titres de départ qui le recommandent, dans l'ordre des départs.
+    expect(ranked[0]?.because).toEqual([0, 1]);
+    expect(ranked.at(-1)?.because).toEqual([2]);
   });
 
   it('listes absentes ou vides : aucun résultat', () => {

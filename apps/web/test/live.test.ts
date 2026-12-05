@@ -2,13 +2,21 @@
 // Client du flux temps réel (P5.2) : une connexion multiplexée, sujets
 // acceptés, données distribuées, repli immédiat vers le polling quand le flux
 // tombe, reconnexion en arrière-plan ; intervalle de polling d'une requête
-// selon l'état du flux.
+// selon l'état du flux ; cadence de rafraîchissement du compte et flux fermé
+// quand l'onglet reste caché (lot 25).
 
 import { QueryClient, VueQueryPlugin, useQueryClient } from '@tanstack/vue-query';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { LiveClient, RECONNECT_MIN_MS, useLiveQuery } from '../src/app/live';
+import {
+  HIDDEN_SUSPEND_MS,
+  LiveClient,
+  RECONNECT_MIN_MS,
+  useLiveQuery,
+  useRefreshInterval,
+  type VisibilitySource,
+} from '../src/app/live';
 
 class FakeSource {
   static instances: FakeSource[] = [];
@@ -44,6 +52,17 @@ afterEach(() => {
 });
 
 const factory = (url: string) => new FakeSource(url) as unknown as EventSource;
+
+/** Monte un composant vide dont `setup` appelle les composables testés. */
+function mountProbe(queryClient: QueryClient, setup: () => void) {
+  const Probe = defineComponent({
+    setup() {
+      setup();
+      return () => h('div');
+    },
+  });
+  return mount(Probe, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
+}
 
 describe('client temps réel', () => {
   it('une connexion pour tous les sujets, données distribuées, repli puis reconnexion', async () => {
@@ -90,18 +109,14 @@ describe('client temps réel', () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     let interval: () => number | false = () => -1;
-    const Probe = defineComponent({
-      setup() {
-        const ref = useLiveQuery(
-          { topic: 'health', queryKey: ['health'], mode: 'set', fallbackMs: 60_000 },
-          client,
-        );
-        interval = () => ref.value;
-        useQueryClient();
-        return () => h('div');
-      },
+    const wrapper = mountProbe(queryClient, () => {
+      const ref = useLiveQuery(
+        { topic: 'health', queryKey: ['health'], mode: 'set', fallbackMs: 60_000 },
+        client,
+      );
+      interval = () => ref.value;
+      useQueryClient();
     });
-    const wrapper = mount(Probe, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
     expect(interval()).toBe(60_000);
     await vi.advanceTimersByTimeAsync(200);
     FakeSource.instances[0]?.ready(['health']);
@@ -112,6 +127,108 @@ describe('client temps réel', () => {
     expect(interval()).toBe(60_000);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['health'] });
     wrapper.unmount();
+    client.close();
+  });
+});
+
+/** Visibilité pilotée par le test. */
+function fakeVisibility() {
+  let hidden = false;
+  let notify: () => void = () => undefined;
+  const source: VisibilitySource = {
+    hidden: () => hidden,
+    onChange: (callback) => {
+      notify = callback;
+    },
+  };
+  return {
+    source,
+    set(next: boolean) {
+      hidden = next;
+      notify();
+    },
+  };
+}
+
+describe('cadence de rafraîchissement (lot 25)', () => {
+  it('cadence transmise au flux, rouvert quand elle change', async () => {
+    const client = new LiveClient(factory, null);
+    client.subscribe('downloads.qbittorrent', () => undefined);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(FakeSource.instances.at(-1)?.url).toBe('/api/events?topics=downloads.qbittorrent');
+    client.setRate('fast');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(FakeSource.instances).toHaveLength(2);
+    expect(FakeSource.instances[0]?.closed).toBe(true);
+    expect(FakeSource.instances.at(-1)?.url).toBe(
+      '/api/events?topics=downloads.qbittorrent&rate=fast',
+    );
+    // Même cadence : rien ne change.
+    client.setRate('fast');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(FakeSource.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it('repli et relectures suivent la cadence de leur famille', () => {
+    const client = new LiveClient(null, null);
+    const queryClient = new QueryClient();
+    let fallback: () => number | false = () => -1;
+    let truenas: () => number = () => -1;
+    const wrapper = mountProbe(queryClient, () => {
+      const live = useLiveQuery(
+        {
+          topic: 'downloads.qbittorrent',
+          queryKey: ['torrents'],
+          fallbackMs: 3_000,
+          family: 'downloads',
+        },
+        client,
+      );
+      const system = useRefreshInterval('system', 10_000, client);
+      fallback = () => live.value;
+      truenas = () => system.value;
+    });
+    expect([fallback(), truenas()]).toEqual([3_000, 10_000]);
+    client.setRate('fast');
+    expect([fallback(), truenas()]).toEqual([1_000, 2_000]);
+    client.setRate('eco');
+    expect([fallback(), truenas()]).toEqual([9_000, 30_000]);
+    wrapper.unmount();
+    client.close();
+  });
+
+  it('onglet caché plus de 15 s : flux fermé sans relecture, rouvert au retour', async () => {
+    const visibility = fakeVisibility();
+    const client = new LiveClient(factory, visibility.source);
+    const lost = vi.fn();
+    client.onLost(lost);
+    client.subscribe('health', () => undefined);
+    await vi.advanceTimersByTimeAsync(200);
+    FakeSource.instances[0]?.ready(['health']);
+    expect(client.isLive('health')).toBe(true);
+
+    // Retour avant le délai : rien ne bouge.
+    visibility.set(true);
+    await vi.advanceTimersByTimeAsync(HIDDEN_SUSPEND_MS - 1_000);
+    visibility.set(false);
+    await vi.advanceTimersByTimeAsync(HIDDEN_SUSPEND_MS);
+    expect(FakeSource.instances).toHaveLength(1);
+    expect(client.isLive('health')).toBe(true);
+
+    visibility.set(true);
+    await vi.advanceTimersByTimeAsync(HIDDEN_SUSPEND_MS);
+    expect(FakeSource.instances[0]?.closed).toBe(true);
+    expect(client.isLive('health')).toBe(false);
+    expect(lost).not.toHaveBeenCalled();
+    // Caché, aucune reconnexion, même si les sujets changent.
+    client.subscribe('activity.plex', () => undefined);
+    await vi.advanceTimersByTimeAsync(RECONNECT_MIN_MS * 2);
+    expect(FakeSource.instances).toHaveLength(1);
+
+    visibility.set(false);
+    expect(FakeSource.instances).toHaveLength(2);
+    expect(FakeSource.instances[1]?.url).toBe('/api/events?topics=activity.plex%2Chealth');
     client.close();
   });
 });

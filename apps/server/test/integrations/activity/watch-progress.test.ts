@@ -6,9 +6,11 @@ import {
   embyProgressItem,
   embyUnfinishedShows,
   embyUsers,
+  embyViewed,
 } from '../../../src/integrations/activity/emby-progress';
 import {
   byLastViewed,
+  plexAccountNames,
   plexHistoryRows,
   plexUnfinishedShows,
   splitOnDeck,
@@ -98,21 +100,72 @@ describe('Plex', () => {
     ]);
   });
 
-  it('historique : compte, élément et date ; lignes sans compte écartées', () => {
+  it('historique : compte, élément, date et titre ; lignes sans compte écartées', () => {
     expect(
       plexHistoryRows({
         MediaContainer: {
           Metadata: [
-            { accountID: 1, ratingKey: '10', viewedAt: 200 },
-            { accountID: 101, viewedAt: 100 },
+            {
+              accountID: 1,
+              ratingKey: '10',
+              viewedAt: 200,
+              historyKey: '/status/sessions/history/7',
+              type: 'episode',
+              title: 'Le signal',
+              grandparentTitle: 'Les Veilleurs',
+              grandparentKey: '/library/metadata/5100',
+              parentIndex: 2,
+              index: 3,
+            },
+            { accountID: 101, viewedAt: 100, type: 'movie', title: 'Orbite Basse' },
             { ratingKey: '11', viewedAt: 50 },
           ],
         },
       }),
     ).toEqual([
-      { accountId: '1', ratingKey: '10', viewedAt: 200 },
-      { accountId: '101', ratingKey: null, viewedAt: 100 },
+      {
+        accountId: '1',
+        ratingKey: '10',
+        viewedAt: 200,
+        historyKey: '/status/sessions/history/7',
+        mediaType: 'episode',
+        title: 'Le signal',
+        seriesName: 'Les Veilleurs',
+        seriesKey: '5100',
+        episodeCode: 'S02E03',
+      },
+      {
+        accountId: '101',
+        ratingKey: null,
+        viewedAt: 100,
+        historyKey: null,
+        mediaType: 'movie',
+        title: 'Orbite Basse',
+        seriesName: null,
+        seriesKey: null,
+        episodeCode: null,
+      },
     ]);
+  });
+
+  it('noms des comptes du serveur, sans le compte 0', () => {
+    expect(
+      plexAccountNames({
+        MediaContainer: {
+          Account: [
+            { id: 0, name: '' },
+            { id: 1, name: 'alex' },
+            { id: 101, name: 'carol' },
+            { id: 102 },
+          ],
+        },
+      }),
+    ).toEqual(
+      new Map([
+        ['1', 'alex'],
+        ['101', 'carol'],
+      ]),
+    );
   });
 
   it('tri par dernière lecture, sans date en dernier, puis par titre', () => {
@@ -199,17 +252,54 @@ describe('Emby', () => {
     ]);
   });
 
-  it('utilisateurs actifs, identifiant en minuscules, triés par nom', () => {
+  it('utilisateurs actifs, identifiant en minuscules, triés par nom, dernière activité', () => {
     expect(
       embyUsers([
-        { Id: EMBY_ID.toUpperCase(), Name: 'Zoé' },
+        {
+          Id: EMBY_ID.toUpperCase(),
+          Name: 'Zoé',
+          LastActivityDate: '2026-12-01T20:00:00Z',
+          Policy: { IsAdministrator: true },
+        },
         { Id: 'f'.repeat(32), Name: 'Bob', Policy: { IsDisabled: true } },
         { Id: 'court', Name: 'X' },
         { Id: 'a'.repeat(32), Name: 'Alice' },
       ]),
     ).toEqual([
-      { id: 'a'.repeat(32), name: 'Alice' },
-      { id: EMBY_ID, name: 'Zoé' },
+      { id: 'a'.repeat(32), name: 'Alice', lastActivityAt: null, admin: false },
+      { id: EMBY_ID, name: 'Zoé', lastActivityAt: '2026-12-01T20:00:00Z', admin: true },
+    ]);
+  });
+});
+
+describe('Emby : titres vus datés (recommandations, lot 31)', () => {
+  it('une date par film et par série (son dernier épisode vu), sans date : écarté', () => {
+    const played = (date: string | null) => ({ Played: true, LastPlayedDate: date });
+    const viewed = embyViewed(
+      [
+        { Id: '1', ProviderIds: { Tmdb: '603' }, UserData: played('2026-11-20T21:00:00.0000000Z') },
+        { Id: '2', ProviderIds: { Tmdb: '604' }, UserData: played(null) },
+      ],
+      [
+        {
+          SeriesId: '10',
+          ParentIndexNumber: 1,
+          IndexNumber: 1,
+          UserData: played('2026-11-01T10:00:00Z'),
+        },
+        {
+          SeriesId: '10',
+          ParentIndexNumber: 1,
+          IndexNumber: 2,
+          UserData: played('2026-11-25T10:00:00Z'),
+        },
+      ],
+      [{ Id: '10', ProviderIds: { Tvdb: '121361', Tmdb: '1399' } }],
+    );
+    expect(viewed.movies).toEqual([['tmdb://603'], ['tmdb://604']]);
+    expect(viewed.recent).toEqual([
+      { kind: 'movie', ids: ['tmdb://603'], at: '2026-11-20T21:00:00.000Z' },
+      { kind: 'show', ids: ['tvdb://121361', 'tmdb://1399'], at: '2026-11-25T10:00:00.000Z' },
     ]);
   });
 });

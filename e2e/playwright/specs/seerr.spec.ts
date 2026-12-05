@@ -26,6 +26,19 @@ test('demandes : en attente par défaut, destination préremplie, approbation', 
   await expect(page.getByTestId('seerr-request').first()).toContainText('Orbite Basse');
 });
 
+test('modification : demandeurs proposés par leur nom (PT-GRIS-01)', async ({ page }) => {
+  await page.goto('/jellyseerr');
+  await page.getByTestId('seerr-more').first().click();
+  await page.getByTestId('seerr-edit').click();
+  const requester = page.getByTestId('seerr-edit-requester');
+  await expect(requester).toContainText('bob');
+  await requester.locator('.v-field').click();
+  const options = page.getByRole('option');
+  await expect(options.filter({ hasText: 'owner' })).toHaveCount(1);
+  await expect(options.filter({ hasText: 'carol' })).toHaveCount(1);
+  await expect(page.getByRole('listbox')).not.toContainText('@');
+});
+
 test('utilisateurs : création puis permissions d’un utilisateur', async ({ page }) => {
   await page.goto('/jellyseerr/utilisateurs');
   await expect(page.getByTestId('seerr-user-row')).toHaveCount(3);

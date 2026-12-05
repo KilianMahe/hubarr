@@ -2,19 +2,29 @@
 <script setup lang="ts">
 // Liste du jour choisi (design/refonte/DESIGN.md §4 Calendrier) : titre du
 // jour et résumé, puis une carte par sortie (barre de la couleur du type,
-// affiche, titre, sous-titre, heure en mono et instance, état). Films d'abord
-// puis épisodes par heure, toutes affichées. Les épisodes d'une même série
+// affiche, titre, sous-titre, heure en mono et instance, état). Films d'abord,
+// puis albums (lot 35c : titre de l'album, artiste en sous-titre), livres
+// (lot 36c : auteur et format en sous-titre), puis
+// épisodes par heure, toutes affichées. Les épisodes d'une même série
 // forment une carte (« 3x01 – 3x04 », nombre d'épisodes) qui déplie leur
 // détail. La première d'une saison porte la mention « Nouvelle saison ». Une
-// carte d'épisode ou de film ouvre l'aperçu rapide de sa bibliothèque.
-import type { CalendarDownloadStatus, CalendarEvent } from '@hubarr/shared';
+// carte d'épisode ou de film ouvre l'aperçu rapide de sa bibliothèque, celle
+// d'un album ou d'un livre sa fiche.
+// Sorties déjà vues par le compte (« Vu », lot 30) : atténuées, avec une coche
+// (un groupe l'est quand tous ses épisodes sont vus).
+// Sortie suivie par plusieurs instances (lot 32) : une pastille par instance
+// (repère et nom sur ordinateur, repères seuls sur mobile), l'état de chacune
+// en infobulle ; la pastille d'état est celle de la plus avancée.
+import type { CalendarDownloadStatus, CalendarEvent, CalendarEventInstance } from '@hubarr/shared';
 import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
+import { msCheckCircleFill } from '../../components/symbols';
 import ServiceDot from '../../components/ds/ServiceDot.vue';
 import StatusDot from '../../components/ds/StatusDot.vue';
 import { useFormat } from '../../app/format';
 import { useSessionStore } from '../../app/stores/session';
+import { episodeKey, showEpisodes, useWatched } from '../activity/watched';
 import {
   dayHeading,
   episodeCode,
@@ -24,13 +34,14 @@ import {
   isSeasonPremiere,
   sortDay,
   summarize,
+  type CalendarColors,
 } from './calendar-api';
 
 const props = defineProps<{
   day: string;
   today: string;
   events: readonly CalendarEvent[];
-  colors: { film: string; episode: string };
+  colors: CalendarColors;
   /** Couleur de repère de chaque instance, par slug. */
   instanceColors: ReadonlyMap<string, string>;
 }>();
@@ -39,6 +50,15 @@ const { t, locale } = useI18n();
 const format = useFormat();
 const session = useSessionStore();
 const { smAndDown } = useDisplay();
+
+const watched = useWatched();
+function isWatched(ev: CalendarEvent): boolean {
+  if (ev.type === 'album' || ev.type === 'book') return false;
+  if (ev.type === 'film') return ev.tmdbId !== null && watched.value.movies.has(ev.tmdbId);
+  if (ev.season === null || ev.episode === null) return false;
+  const episodes = showEpisodes(watched.value, { tvdbId: ev.tvdbId, tmdbId: ev.tmdbId });
+  return episodes?.has(episodeKey(ev.season, ev.episode)) === true;
+}
 
 const sorted = computed(() => sortDay(props.events, session.preferences.display_timezone));
 
@@ -81,6 +101,18 @@ function activate(row: Row) {
 }
 const premiereOf = (row: Row) =>
   row.kind === 'group' ? row.events.some(isSeasonPremiere) : isSeasonPremiere(row.event);
+const rowWatched = (row: Row) =>
+  row.kind === 'group' ? row.events.every(isWatched) : isWatched(row.event);
+/** Instances d'une ligne (d'un groupe : celles de ses épisodes, sans doublon). */
+function rowInstances(row: Row): CalendarEventInstance[] {
+  if (row.kind === 'event') return row.event.instances;
+  const bySlug = new Map<string, CalendarEventInstance>();
+  for (const ev of row.events)
+    for (const i of ev.instances) if (!bySlug.has(i.slug)) bySlug.set(i.slug, i);
+  return [...bySlug.values()];
+}
+const instanceTitle = (i: CalendarEventInstance) =>
+  `${i.name} · ${t(`calendar.status.${i.downloadStatus}`)}`;
 const rowSubtitle = (row: Row) =>
   row.kind === 'group' ? episodeRange(row.events) : subtitleOf(row.event);
 
@@ -91,6 +123,8 @@ const summary = computed(() => {
   if (props.day === props.today) parts.push(t('calendar.nav.today'));
   const counts: string[] = [];
   if (s.films > 0) counts.push(t('calendar.day.films', { count: s.films }));
+  if (s.albums > 0) counts.push(t('calendar.day.albums', { count: s.albums }));
+  if (s.books > 0) counts.push(t('calendar.day.books', { count: s.books }));
   if (s.episodes > 0) counts.push(t('calendar.day.episodes', { count: s.episodes }));
   if (counts.length > 0) parts.push(counts.join(', '));
   return parts.join(' · ');
@@ -111,9 +145,15 @@ function statusStyle(status: CalendarDownloadStatus): Record<string, string> {
   return style;
 }
 
-const titleOf = (ev: CalendarEvent) => (ev.type === 'film' ? ev.title : (ev.seriesTitle ?? ''));
+const titleOf = (ev: CalendarEvent) => (ev.type === 'episode' ? (ev.seriesTitle ?? '') : ev.title);
 function subtitleOf(ev: CalendarEvent): string {
   if (ev.type === 'film') return t(`calendar.event.release_${ev.releaseType}`);
+  if (ev.type === 'album') return ev.artistName ?? t('calendar.event.type_album');
+  if (ev.type === 'book') {
+    // Livre (lot 36c) : auteur et format.
+    const media = t(`books.media.${ev.mediaType ?? 'ebook'}`);
+    return ev.authorName ? `${ev.authorName} · ${media}` : media;
+  }
   return ev.title ? `${episodeCode(ev)} · ${ev.title}` : episodeCode(ev);
 }
 const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc) : null);
@@ -138,6 +178,7 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
         <button
           type="button"
           class="agenda-item"
+          :class="{ 'agenda-item--watched': rowWatched(row) }"
           :disabled="row.kind === 'event' && row.event.id === null"
           :data-test="row.kind === 'group' ? 'calendar-event-group' : 'calendar-event'"
           :data-status="row.kind === 'event' ? row.event.downloadStatus : undefined"
@@ -146,7 +187,7 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
         >
           <span
             class="agenda-item__bar"
-            :style="{ background: row.event.type === 'film' ? colors.film : colors.episode }"
+            :style="{ background: colors[row.event.type] }"
             aria-hidden="true"
           />
           <span class="agenda-item__poster">
@@ -155,6 +196,15 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
           <span class="agenda-item__body">
             <span class="agenda-item__heading">
               <span class="agenda-item__title">{{ titleOf(row.event) }}</span>
+              <v-icon
+                v-if="rowWatched(row)"
+                class="agenda-item__watched"
+                :icon="msCheckCircleFill"
+                size="16"
+                role="img"
+                :aria-label="t('activity.watched.title')"
+                data-test="calendar-event-watched"
+              />
               <span
                 v-if="premiereOf(row)"
                 class="agenda-item__premiere"
@@ -168,12 +218,37 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
                 <span v-if="timeOf(row.event)" class="mono">{{ timeOf(row.event) }}</span>
                 <span v-if="timeOf(row.event)" aria-hidden="true">·</span>
                 <span class="text-truncate">{{ rowSubtitle(row) }}</span>
+                <span
+                  v-if="rowInstances(row).length > 1"
+                  class="agenda-item__instances"
+                  data-test="calendar-event-instances"
+                >
+                  <span
+                    v-for="i in rowInstances(row)"
+                    :key="i.slug"
+                    class="agenda-item__instance"
+                    :title="instanceTitle(i)"
+                  >
+                    <ServiceDot :color="instanceColors.get(i.slug)" />
+                    <span class="d-sr-only">{{ i.name }}</span>
+                  </span>
+                </span>
               </template>
               <template v-else>
                 <span v-if="timeOf(row.event)" class="mono">{{ timeOf(row.event) }}</span>
                 <span v-if="timeOf(row.event)" aria-hidden="true">·</span>
-                <ServiceDot :color="instanceColors.get(row.event.instanceSlug)" />
-                <span class="text-truncate">{{ row.event.instanceName }}</span>
+                <span class="agenda-item__instances" data-test="calendar-event-instances">
+                  <span
+                    v-for="i in rowInstances(row)"
+                    :key="i.slug"
+                    class="agenda-item__instance"
+                    :title="instanceTitle(i)"
+                    data-test="calendar-event-instance"
+                  >
+                    <ServiceDot :color="instanceColors.get(i.slug)" />
+                    <span class="text-truncate">{{ i.name }}</span>
+                  </span>
+                </span>
               </template>
             </span>
           </span>
@@ -258,6 +333,15 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
+.agenda-item--watched .agenda-item__poster,
+.agenda-item--watched .agenda-item__body {
+  opacity: 0.6;
+}
+.agenda-item__watched {
+  flex: none;
+  align-self: center;
+  color: rgb(var(--v-theme-success));
+}
 .agenda-item__bar {
   flex: none;
   align-self: stretch;
@@ -318,6 +402,19 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
   min-width: 0;
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
+}
+.agenda-item__instances {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+.agenda-item__instance {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 .agenda-item__status {
   flex: none;

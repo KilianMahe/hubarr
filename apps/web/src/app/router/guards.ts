@@ -12,17 +12,19 @@
 //    → services des paramètres (admin) ou accueil (message) ; injoignable et
 //    hors index → index du service, qui affiche la bannière.
 
-import type {
-  BootstrapServices,
-  MessageValues,
-  ServiceId,
-  ServicesHealthResponse,
+import {
+  isInstanceType,
+  type BootstrapServices,
+  type MessageValues,
+  type ServiceId,
+  type ServicesHealthResponse,
 } from '@hubarr/shared';
 import { isServiceId } from '@hubarr/shared';
 import type { Pinia } from 'pinia';
 import type { RouteLocationNormalized, RouteLocationRaw, Router } from 'vue-router';
+import { installAdminReturn } from '../admin-return';
 import { installLastVisited, readLastRoute, resolveHome } from '../home';
-import { isConfigured, serviceIndexLocation, serviceLabel } from '../services';
+import { instancesOf, isConfigured, serviceIndexLocation, serviceLabel } from '../services';
 import { useNotifyStore } from '../stores/notify';
 import { useSessionStore } from '../stores/session';
 
@@ -97,8 +99,8 @@ export function resolveServiceAccess(
   }
 
   const slug = typeof to.params.slug === 'string' ? to.params.slug : undefined;
-  if ((service === 'radarr' || service === 'sonarr') && slug !== undefined) {
-    const instance = services.instances[service].find((row) => row.slug === slug);
+  if (isInstanceType(service) && slug !== undefined) {
+    const instance = instancesOf(services, service).find((row) => row.slug === slug);
     if (instance === undefined) {
       return { to: { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') } } };
     }
@@ -137,8 +139,8 @@ function isDown(
   service: ServiceId,
   slug: string | undefined,
 ): boolean {
-  if ((service === 'radarr' || service === 'sonarr') && slug !== undefined) {
-    return health.instances[service].find((row) => row.slug === slug)?.state === false;
+  if (isInstanceType(service) && slug !== undefined) {
+    return (health.instances[service] ?? []).find((row) => row.slug === slug)?.state === false;
   }
   return health.services[service] === false;
 }
@@ -164,4 +166,5 @@ export function installGuards(router: Router, pinia: Pinia, options: GuardOption
     return decision.to;
   });
   installLastVisited(router);
+  installAdminReturn(router);
 }

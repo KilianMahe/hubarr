@@ -29,6 +29,20 @@ const item = (files: AutoImportFile[], imported: boolean | null = null): AutoImp
 describe('import automatique', () => {
   it('libellé du film ou de la série et de ses épisodes', () => {
     expect(autoImportFileLabel(file(), 'radarr')).toBe('Brise-Glace (2022)');
+    // Lidarr (lot 35d) : « Artiste — Album (année) ».
+    expect(
+      autoImportFileLabel(
+        file({ target: { id: 5, title: 'Artiste — Album', year: 2026 } }),
+        'lidarr',
+      ),
+    ).toBe('Artiste — Album (2026)');
+    // Chaptarr (lot 36d) : « Auteur — Livre (année) ».
+    expect(
+      autoImportFileLabel(
+        file({ target: { id: 13, title: 'Autrice — Livre', year: 2026 } }),
+        'chaptarr',
+      ),
+    ).toBe('Autrice — Livre (2026)');
     expect(autoImportFileLabel(file({ target: { id: 1, title: 'X', year: null } }), 'radarr')).toBe(
       'X',
     );

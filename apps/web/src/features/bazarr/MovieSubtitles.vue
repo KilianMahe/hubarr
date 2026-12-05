@@ -3,11 +3,11 @@
 // Langues de sous-titres d'un film dans sa fiche (route n° 22) : présentes et
 // manquantes (malentendants, forcés signalés), recherche manuelle. Rien hors
 // Bazarr, ni pour un film qu'il ne suit pas.
-import type { BazarrLang } from '@hubarr/shared';
 import { msSearch } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SubtitleLangs from './SubtitleLangs.vue';
 import SubtitleSearchDialog from './SubtitleSearchDialog.vue';
 import { bazarrApi, bazarrKeys, useBazarrAvailable } from './bazarr-api';
 
@@ -22,12 +22,6 @@ const subtitles = useQuery({
   retry: false,
 });
 const searchOpen = ref(false);
-const label = (lang: BazarrLang) =>
-  `${lang.lang.toUpperCase()}${lang.hi ? ' HI' : ''}${lang.forced ? ' F' : ''}`;
-const titleOf = (lang: BazarrLang) =>
-  [lang.hi ? t('bazarr.chips.hi_title') : null, lang.forced ? t('bazarr.chips.forced_title') : null]
-    .filter((part) => part !== null)
-    .join(' · ') || undefined;
 </script>
 
 <template>
@@ -37,24 +31,7 @@ const titleOf = (lang: BazarrLang) =>
     data-test="movie-subtitles"
   >
     <span class="text-body-small text-muted me-1">{{ t('bazarr.detail.subtitles') }}</span>
-    <v-chip
-      v-for="lang in subtitles.data.value.present"
-      :key="`p-${label(lang)}`"
-      size="x-small"
-      color="success"
-      variant="tonal"
-      :title="titleOf(lang)"
-      >{{ label(lang) }}</v-chip
-    >
-    <v-chip
-      v-for="lang in subtitles.data.value.missing"
-      :key="`m-${label(lang)}`"
-      size="x-small"
-      color="warning"
-      variant="outlined"
-      :title="titleOf(lang)"
-      >{{ label(lang) }}</v-chip
-    >
+    <SubtitleLangs :langs="subtitles.data.value" />
     <v-btn
       size="x-small"
       variant="text"

@@ -14,25 +14,25 @@ Comparison made on **1 December 2026**, with the Hubarr version this documentati
 | Stack               | Node.js, Fastify, Vue 3, Vuetify, SQLite                                         | PHP 8.4, Symfony 8, FrankenPHP, Tabler, Alpine.js, SQLite | Node.js, Express, React, Tailwind CSS, SQLite                                            |
 | License             | AGPL-3.0-or-later                                                                | AGPL-3.0                                                  | GPL-2.0                                                                                  |
 | First release       | 1.0.0, November 2026                                                             | 1.0.0, April 2026                                         | 1.0.0, November 2026                                                                     |
-| Docker image        | Docker Hub, amd64 (other architectures: build from source)                       | Docker Hub, amd64 and arm64                               | GitHub Container Registry, amd64 and arm64                                               |
+| Docker image        | Docker Hub, amd64 and arm64                                                      | Docker Hub, amd64 and arm64                               | GitHub Container Registry, amd64 and arm64                                               |
 | Interface languages | English, French                                                                  | English, French                                           | English, Spanish, French, German, Brazilian Portuguese                                   |
 | Mobile              | Mobile-first, installable (PWA), bottom bar, long press, pull to refresh         | Responsive                                                | Responsive, installable (PWA)                                                            |
 | Theme               | Dark and light                                                                   | Theme catalogue, accent colour, density                   | —                                                                                        |
 
 ## Supported services
 
-|                     | Hubarr                                           | Prismarr                                               | StreamForge                                            |
-| ------------------- | ------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------ |
-| Media servers       | Plex and Emby (both at once), Tautulli, Tracearr | Emby (widget), Tautulli and Tracearr (read-only pages) | **One** of Jellyfin, Plex, Emby or Silo per install    |
-| Libraries           | Radarr, Sonarr (several instances each)          | Radarr, Sonarr (several instances each)                | Radarr, Sonarr (several instances), Lidarr, Readarr    |
-| Indexers, subtitles | Prowlarr, Bazarr                                 | Prowlarr, Bazarr                                       | Prowlarr, Bazarr                                       |
-| Torrent clients     | qBittorrent, Transmission, Deluge                | qBittorrent, Transmission, Deluge                      | qBittorrent, Transmission                              |
-| Usenet clients      | SABnzbd, NZBGet                                  | SABnzbd, NZBGet                                        | SABnzbd, NZBGet                                        |
-| VPN                 | Gluetun                                          | Gluetun                                                | —                                                      |
-| Requests            | Seerr                                            | Seerr                                                  | Seerr, Silo, or its own request system                 |
-| Discovery           | TMDB                                             | TMDB                                                   | TMDB or Seerr                                          |
-| Storage, host       | TrueNAS (CPU, memory, network, ZFS pools)        | —                                                      | Infinidisk, CPU, memory, GPU and disks of its own host |
-| Other               | —                                                | —                                                      | Kometa (webhooks and collections), Moonfin             |
+|                     | Hubarr                                                    | Prismarr                                               | StreamForge                                            |
+| ------------------- | --------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| Media servers       | Plex, Emby and Jellyfin (all at once), Tautulli, Tracearr | Emby (widget), Tautulli and Tracearr (read-only pages) | **One** of Jellyfin, Plex, Emby or Silo per install    |
+| Libraries           | Radarr, Sonarr (several instances each)                   | Radarr, Sonarr (several instances each)                | Radarr, Sonarr (several instances), Lidarr, Readarr    |
+| Indexers, subtitles | Prowlarr, Bazarr                                          | Prowlarr, Bazarr                                       | Prowlarr, Bazarr                                       |
+| Torrent clients     | qBittorrent, Transmission, Deluge                         | qBittorrent, Transmission, Deluge                      | qBittorrent, Transmission                              |
+| Usenet clients      | SABnzbd, NZBGet                                           | SABnzbd, NZBGet                                        | SABnzbd, NZBGet                                        |
+| VPN                 | Gluetun                                                   | Gluetun                                                | —                                                      |
+| Requests            | Seerr                                                     | Seerr                                                  | Seerr, Silo, or its own request system                 |
+| Discovery           | TMDB                                                      | TMDB                                                   | TMDB or Seerr                                          |
+| Storage, host       | TrueNAS (CPU, memory, network, ZFS pools)                 | —                                                      | Infinidisk, CPU, memory, GPU and disks of its own host |
+| Other               | —                                                         | —                                                      | Kometa (webhooks and collections), Moonfin             |
 
 ## Features
 
@@ -41,9 +41,9 @@ Comparison made on **1 December 2026**, with the Hubarr version this documentati
 | Library browsing                 | Grid, list, table, filters, bulk actions, interactive release search                                   | Five view modes, quick add per instance   | Stats, queues, missing items, title pages, adding titles                                                        |
 | Administration of the apps       | Radarr, Sonarr and Prowlarr settings pages (profiles, custom formats, indexers, clients, tasks, logs…) | —                                         | **Configure apps**: preview of each change and undo (Sonarr, Radarr, Prowlarr, Bazarr, clients, media server)   |
 | Calendar                         | All instances, iCal feed                                                                               | All instances, deduplicated, iCal export  | Airing and release dates                                                                                        |
-| Global search                    | Libraries then TMDB (`Ctrl+K`)                                                                         | Libraries, TMDB and people, typo-tolerant | Media server, every *arr instance, Seerr (`Ctrl+K`)                                                             |
+| Global search                    | Libraries (movies, shows, music, books, typo-tolerant) then TMDB (`Ctrl+K`)                            | Libraries, TMDB and people, typo-tolerant | Media server, every *arr instance, Seerr (`Ctrl+K`)                                                             |
 | Dashboard                        | Widgets per account, **To do** list                                                                    | Fixed sections, each loading on its own   | Widgets per user and device                                                                                     |
-| Playback activity and statistics | Streams, watching summaries, continue watching (Plex, Emby, Tautulli, Tracearr)                        | Tautulli and Tracearr pages, Emby widget  | Streams with controls, stats, heatmap, history per user, buffering diagnosis, "will it play?" per device        |
+| Playback activity and statistics | Streams, watching summaries, continue watching (Plex, Emby, Jellyfin, Tautulli, Tracearr)              | Tautulli and Tracearr pages, Emby widget  | Streams with controls, stats, heatmap, history per user, buffering diagnosis, "will it play?" per device        |
 | Service monitoring               | Status, latency, uptime over 24 h / 7 d / 30 d                                                         | Live service health                       | Status, response time, uptime, storage forecast                                                                 |
 | Stalled downloads                | Detected, with retry, removal and blocklist                                                            | —                                         | Automatic cleanup                                                                                               |
 | Automatic import                 | Yes (Radarr, Sonarr)                                                                                   | —                                         | Yes (Radarr, Sonarr), with preview                                                                              |
@@ -66,7 +66,7 @@ Comparison made on **1 December 2026**, with the Hubarr version this documentati
 ## In short
 
 - **Hubarr** suits you if you want to **drive** the whole stack from one place, phone included: several Radarr and Sonarr instances with their administration, every download client (Deluge and Gluetun included), Plex and Emby side by side, TrueNAS, and access set per service for each account.
-- **Prismarr** suits you if you want a **straightforward dashboard** for the *arr stack and downloads, with a polished search and theme catalogue, and a ready-made arm64 image.
+- **Prismarr** suits you if you want a **straightforward dashboard** for the *arr stack and downloads, with a polished search and theme catalogue.
 - **StreamForge** suits you if your stack revolves around **one media server**, Jellyfin in particular: streams and their control, detailed statistics, its own request system, Lidarr and Readarr, single sign-on and two-factor sign-in.
 
 Hubarr does not support Jellyfin, Lidarr or Readarr, and offers neither single sign-on nor two-factor sign-in. If one of these matters to you, the other two projects are worth a look.

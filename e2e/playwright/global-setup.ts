@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Mise en place des E2E : installation de Hubarr sur une base neuve (langue,
-// admin), instances Radarr « Films » et Sonarr « Séries », Prowlarr, Bazarr et
+// admin), instances Radarr « Films », Sonarr « Séries » et Lidarr « Musique », Chaptarr, Prowlarr, Bazarr et
 // les clients de téléchargement branchés sur les faux services, session de l'admin enregistrée pour tous les tests.
 
 import { mkdir } from 'node:fs/promises';
@@ -10,6 +10,8 @@ import {
   ADMIN,
   BAZARR_KEY,
   DOWNLOADS,
+  LIDARR_KEY,
+  CHAPTARR_KEY,
   MOCKS_URL,
   PROWLARR_KEY,
   RADARR_KEY,
@@ -55,8 +57,14 @@ export default async function globalSetup(): Promise<void> {
     url: `${MOCKS_URL}/sonarr`,
     apiKey: SONARR_KEY,
   });
+  await post(api, '/api/admin/instances/lidarr/add', token, {
+    name: 'Musique',
+    url: `${MOCKS_URL}/lidarr`,
+    apiKey: LIDARR_KEY,
+  });
   await post(api, '/api/admin/settings', token, {
     services: {
+      chaptarr: { url: `${MOCKS_URL}/chaptarr`, apiKey: CHAPTARR_KEY },
       prowlarr: { url: `${MOCKS_URL}/prowlarr`, apiKey: PROWLARR_KEY },
       bazarr: { url: `${MOCKS_URL}/bazarr`, apiKey: BAZARR_KEY },
       qbittorrent: { url: `${MOCKS_URL}/qbittorrent`, ...DOWNLOADS.qbittorrent },
@@ -68,6 +76,7 @@ export default async function globalSetup(): Promise<void> {
       tautulli: { url: `${MOCKS_URL}/tautulli`, ...ACTIVITY.tautulli },
       tracearr: { url: `${MOCKS_URL}/tracearr`, ...ACTIVITY.tracearr },
       emby: { url: `${MOCKS_URL}/emby-mock`, ...ACTIVITY.emby },
+      jellyfin: { url: `${MOCKS_URL}/jellyfin`, ...ACTIVITY.jellyfin },
       plex: { url: `${MOCKS_URL}/plex`, ...ACTIVITY.plex },
       seerr: { url: `${MOCKS_URL}/seerr`, apiKey: SEERR_KEY },
       tmdb: { apiKey: TMDB_KEY },

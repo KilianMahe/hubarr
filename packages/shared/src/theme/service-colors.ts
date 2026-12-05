@@ -21,6 +21,8 @@ export const PLEX_SIGN_IN_BUTTON = { background: '#e5a00d', text: '#000000' } as
 export const SERVICE_COLORS: Record<ServiceId, { dark: string; light: string }> = {
   radarr: { dark: '#f5c518', light: '#a16207' },
   sonarr: { dark: '#3fc1f0', light: '#0369a1' },
+  lidarr: { dark: '#4ade80', light: '#15803d' },
+  chaptarr: { dark: '#f472b6', light: '#be185d' },
   prowlarr: { dark: '#fb923c', light: '#c2410c' },
   bazarr: { dark: '#a3e635', light: '#4d7c0f' },
   qbittorrent: { dark: '#3fd4c1', light: '#0f766e' },
@@ -32,6 +34,7 @@ export const SERVICE_COLORS: Record<ServiceId, { dark: string; light: string }> 
   tautulli: { dark: '#f59e0b', light: '#b45309' },
   tracearr: { dark: '#e879f9', light: '#a21caf' },
   emby: { dark: '#4ade80', light: '#15803d' },
+  jellyfin: { dark: '#818cf8', light: '#4338ca' },
   plex: { dark: '#e5a00d', light: '#a16207' },
   seerr: { dark: '#c084fc', light: '#7e22ce' },
   tmdb: { dark: '#22d3ee', light: '#0e7490' },

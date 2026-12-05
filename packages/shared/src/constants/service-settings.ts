@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Champs de configuration des 17 services (`AdminSettingsController::FIELDS`,
+// Champs de configuration des services (`AdminSettingsController::FIELDS`,
 // `SERVICE_LABELS`, `HealthService::isConfigured` et `TOGGLEABLE_SERVICES`
 // d'origine). Source unique : le serveur valide et stocke, le front affiche.
 
@@ -88,6 +88,20 @@ export const SERVICE_SETTINGS = {
     toggleable: false,
     testable: true,
   },
+  lidarr: {
+    label: 'Lidarr',
+    fields: [URL('http://host.docker.internal:8686'), API_KEY()],
+    required: ['url', 'apiKey'],
+    toggleable: false,
+    testable: true,
+  },
+  chaptarr: {
+    label: 'Chaptarr',
+    fields: [URL('http://host.docker.internal:8789'), API_KEY()],
+    required: ['url', 'apiKey'],
+    toggleable: true,
+    testable: true,
+  },
   prowlarr: {
     label: 'Prowlarr',
     fields: [URL('http://host.docker.internal:9696'), API_KEY()],
@@ -165,6 +179,13 @@ export const SERVICE_SETTINGS = {
     toggleable: true,
     testable: true,
   },
+  jellyfin: {
+    label: 'Jellyfin',
+    fields: [URL('http://host.docker.internal:8096'), API_KEY()],
+    required: ['url', 'apiKey'],
+    toggleable: true,
+    testable: true,
+  },
   plex: {
     label: 'Plex',
     fields: [
@@ -196,12 +217,12 @@ export const SERVICE_SETTINGS = {
   },
 } as const satisfies Record<ServiceId, ServiceSettingsSpec>;
 
-/** Services à instances multiples (Radarr, Sonarr) : gérés par `/api/admin/instances`. */
-export const INSTANCE_TYPES = ['radarr', 'sonarr'] as const;
+/** Services à instances multiples (Radarr, Sonarr, Lidarr) : gérés par `/api/admin/instances`. */
+export const INSTANCE_TYPES = ['radarr', 'sonarr', 'lidarr'] as const;
 export type InstanceType = (typeof INSTANCE_TYPES)[number];
 
 export function isInstanceType(value: unknown): value is InstanceType {
-  return value === 'radarr' || value === 'sonarr';
+  return typeof value === 'string' && (INSTANCE_TYPES as readonly string[]).includes(value);
 }
 
 /** Services à configuration unique (une ligne `service_instance` chacun). */
@@ -209,7 +230,10 @@ export type FlatServiceId = Exclude<ServiceId, InstanceType>;
 
 /** Regroupement de la section « Services externes » des paramètres. */
 export const SETTINGS_SERVICE_GROUPS = [
-  { labelKey: 'admin.services.group.media', ids: ['tmdb', 'radarr', 'sonarr'] },
+  {
+    labelKey: 'admin.services.group.media',
+    ids: ['tmdb', 'radarr', 'sonarr', 'lidarr', 'chaptarr'],
+  },
   { labelKey: 'admin.services.group.indexers', ids: ['prowlarr', 'seerr'] },
   {
     labelKey: 'admin.services.group.downloads',
@@ -217,7 +241,7 @@ export const SETTINGS_SERVICE_GROUPS = [
   },
   {
     labelKey: 'admin.services.group.monitoring',
-    ids: ['tautulli', 'tracearr', 'emby', 'plex', 'bazarr'],
+    ids: ['tautulli', 'tracearr', 'emby', 'jellyfin', 'plex', 'bazarr'],
   },
   { labelKey: 'admin.services.group.infrastructure', ids: ['truenas'] },
 ] as const satisfies readonly { labelKey: string; ids: readonly ServiceId[] }[];

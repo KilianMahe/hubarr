@@ -5,14 +5,23 @@
 import type { FastifyInstance } from 'fastify';
 import { LIBRARY_TIMEOUT_MS } from '../integrations/radarr/client';
 import { LIBRARY_TIMEOUT_MS as SERIES_LIBRARY_TIMEOUT_MS } from '../integrations/sonarr/client';
+import { LIDARR_LIBRARY_TIMEOUT_MS } from '../integrations/lidarr/client';
+import { CHAPTARR_LIBRARY_TIMEOUT_MS } from '../integrations/chaptarr/client';
 import { BazarrClient } from '../integrations/bazarr/client';
 import { BazarrSubtitleIndex } from '../integrations/bazarr/subtitle-index';
+import { BookLibraryStore } from '../modules/books/library-store';
 import { getInstanceBySlug, listEnabledInstances } from '../modules/instances/instances';
 import { FolderSuggestions } from '../modules/discover/folders';
 import { tmdbClient } from '../modules/discover/tmdb';
 import { buildLibraryIndex, collectMovies, collectSeries } from '../modules/media/library';
 import { SearchVocabulary } from '../modules/search/vocabulary';
-import { apiKeyServiceClient, radarrClient, sonarrClient } from '../modules/services/clients';
+import {
+  apiKeyServiceClient,
+  chaptarrClient,
+  lidarrClient,
+  radarrClient,
+  sonarrClient,
+} from '../modules/services/clients';
 import { MediaLibraryCache } from './library-cache';
 import { MemoryStore } from './memory-store';
 import { RefreshQueue } from './refresh-queue';
@@ -33,6 +42,8 @@ export interface AppCache {
   vocabulary: SearchVocabulary;
   /** Suggestions par dossier racine de la découverte (lot 8). */
   folders: FolderSuggestions;
+  /** Livres et auteurs de Chaptarr (page Livres, recherche globale), gardés une minute. */
+  books: BookLibraryStore;
 }
 
 export function createAppCache(
@@ -56,6 +67,7 @@ export function createAppCache(
       loaders: {
         movies: (row) => radarrClient(app, row).movies(LIBRARY_TIMEOUT_MS),
         series: (row) => sonarrClient(app, row).seriesList(SERIES_LIBRARY_TIMEOUT_MS),
+        artists: (row) => lidarrClient(app, row).artists(LIDARR_LIBRARY_TIMEOUT_MS),
       },
       logger: app.log,
     }),
@@ -98,6 +110,13 @@ export function createAppCache(
     logger: app.log,
   });
   queue.register(new FolderSuggestionsRefresher(folders, swr));
+  const books = new BookLibraryStore(async () => {
+    const chaptarr = chaptarrClient(app);
+    const authors = await chaptarr.authors(CHAPTARR_LIBRARY_TIMEOUT_MS);
+    const names = new Map(authors.map((author) => [author.id, author.name]));
+    const list = await chaptarr.books({ timeoutMs: CHAPTARR_LIBRARY_TIMEOUT_MS }, names);
+    return { books: list, authors };
+  }, options.now);
   return {
     store,
     swr,
@@ -106,6 +125,7 @@ export function createAppCache(
     bazarr,
     vocabulary,
     folders,
+    books,
   };
 }
 

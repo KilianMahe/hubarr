@@ -8,7 +8,7 @@
 
 import { expect, test } from '@playwright/test';
 import { createECDH, randomBytes } from 'node:crypto';
-import { MOCKS_URL } from './env';
+import { ADMIN, MOCKS_URL } from './env';
 
 interface FakePush {
   endpoint: string;
@@ -114,4 +114,52 @@ test('profil : notifications web push sur cet appareil', async ({ page, request 
   await card.getByTestId('profile-push-disable').click();
   await expect(card.getByTestId('profile-push-off')).toBeVisible();
   await expect(card.getByTestId('profile-push-enable')).toBeVisible();
+});
+
+test.describe('déconnexion', () => {
+  // Session propre : la déconnexion ne doit pas fermer celle des autres tests.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('profil : la déconnexion retire l’appareil du compte et le désabonne', async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    const endpoint = `${MOCKS_URL}/webpush/e2e-logout-${testInfo.project.name}`;
+    const ecdh = createECDH('prime256v1');
+    ecdh.generateKeys();
+    await page.addInitScript(fakePushManager, {
+      endpoint,
+      p256dh: [...ecdh.getPublicKey()],
+      auth: [...randomBytes(16)],
+    });
+    const login = async () => {
+      await page.goto('/login');
+      await page.getByTestId('login-email').locator('input').fill(ADMIN.email);
+      await page.getByTestId('login-password').locator('input').fill(ADMIN.password);
+      await page.getByTestId('login-submit').click();
+      await expect(page).not.toHaveURL(/\/login/);
+    };
+    const endpoints = async () =>
+      (
+        (await (await page.request.get('/api/profil/notifications')).json()) as {
+          devices: { endpoint: string }[];
+        }
+      ).devices.map((device) => device.endpoint);
+
+    await login();
+    await page.goto('/profil');
+    const card = page.getByTestId('profile-push');
+    await card.getByTestId('profile-push-enable').click();
+    await expect(card.getByTestId('profile-push-device')).toBeVisible();
+    expect(await endpoints()).toContain(endpoint);
+
+    if (isMobile) await page.getByTestId('mobile-nav-more').click();
+    await page.getByTestId('drawer-logout').click();
+    await expect(page).toHaveURL(/\/login/);
+
+    await login();
+    expect(await endpoints()).not.toContain(endpoint);
+    await page.goto('/profil');
+    await expect(card.getByTestId('profile-push-off')).toBeVisible();
+  });
 });

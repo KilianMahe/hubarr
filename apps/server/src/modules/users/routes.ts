@@ -6,6 +6,8 @@
 //   POST /api/admin/users/create       nouveau compte (mot de passe provisoire)
 //   POST /api/admin/users/:id/save     e-mail, nom, rôle, droits, mot de passe,
 //                                      utilisateur Seerr des demandes, utilisateur Emby
+//                                      ou Jellyfin (409 `MEDIA_USER_TAKEN` s'il est déjà
+//                                      relié à un autre compte : il sert à la connexion, lot 29)
 //   POST /api/admin/users/:id/delete   suppression (sessions comprises)
 //
 // Garde-fous (409 `LAST_ADMIN`) : un admin ne peut ni se retirer le rôle ni
@@ -32,6 +34,7 @@ import type { ZodTypeProvider } from '../../http/zod';
 import { guardAdminModule } from '../../plugins/access';
 import { auditDetails, auditTarget } from '../../plugins/audit';
 import { hashPassword } from '../../security/password';
+import { findUsersByMediaId } from '../media-auth/media-auth';
 import {
   findUserById,
   normalizeEmail,
@@ -59,7 +62,7 @@ function countAdmins(db: DbExecutor): number {
   return db.select({ n: count() }).from(users).where(eq(users.role, 'admin')).get()?.n ?? 0;
 }
 
-function toManagedUser(db: DbExecutor, row: UserRow): ManagedUser {
+export function toManagedUser(db: DbExecutor, row: UserRow): ManagedUser {
   const permissions = row.role === 'admin' ? {} : readUserPermissions(db, row.id);
   const { id, email, role, displayName, avatarUrl } = toAuthUser(row, permissions);
   return {
@@ -75,6 +78,8 @@ function toManagedUser(db: DbExecutor, row: UserRow): ManagedUser {
     hasPassword: row.passwordHash !== '',
     seerrUserId: row.seerrUserId,
     embyUserId: row.embyUserId,
+    jellyfinUserId: row.jellyfinUserId,
+    oidcLinked: row.oidcSubject !== null,
   };
 }
 
@@ -159,10 +164,28 @@ export const userRoutes: FastifyPluginAsync = async (instance) => {
           .filter(([, value]) => value !== undefined)
           .map(([key]) => key),
       });
-      const { email, displayName, password, role, permissions, seerrUserId, embyUserId } =
-        request.body;
+      const {
+        email,
+        displayName,
+        password,
+        role,
+        permissions,
+        seerrUserId,
+        embyUserId,
+        jellyfinUserId,
+      } = request.body;
       if (role !== undefined && role !== current.role && current.role === 'admin') {
         if (self || countAdmins(app.db) <= 1) throw new ApiError(409, 'LAST_ADMIN');
+      }
+      // Un utilisateur Emby ou Jellyfin ouvre la session d'un seul compte (lot 29).
+      for (const [service, id] of [
+        ['emby', embyUserId],
+        ['jellyfin', jellyfinUserId],
+      ] as const) {
+        if (id === undefined || id === null) continue;
+        const others = findUsersByMediaId(app.db, service, id);
+        if (others.some((other) => other.id !== current.id))
+          throw new ApiError(409, 'MEDIA_USER_TAKEN', { service });
       }
       const passwordHash = password === undefined ? undefined : await hashPassword(password);
       try {
@@ -175,6 +198,8 @@ export const userRoutes: FastifyPluginAsync = async (instance) => {
           if (passwordHash !== undefined) patch.passwordHash = passwordHash;
           if (seerrUserId !== undefined) patch.seerrUserId = seerrUserId;
           if (embyUserId !== undefined) patch.embyUserId = embyUserId?.toLowerCase() ?? null;
+          if (jellyfinUserId !== undefined)
+            patch.jellyfinUserId = jellyfinUserId?.toLowerCase() ?? null;
           if (Object.keys(patch).length > 0)
             tx.update(users).set(patch).where(eq(users.id, current.id)).run();
           const nextRole = role ?? current.role;

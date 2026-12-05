@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Aperçu rapide d'un élément de Plex ou d'Emby (épisode, saison : sa série),
+// Aperçu rapide d'un élément de Plex, d'Emby ou de Jellyfin (épisode, saison : sa série),
 // quand le serveur connaît sa fiche TMDB.
 
 import { quickLookSchema } from '@hubarr/shared';

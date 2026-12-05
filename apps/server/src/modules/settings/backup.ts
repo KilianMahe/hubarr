@@ -22,14 +22,15 @@ import {
   EXPORT_FORMAT_KEY,
   EXPORT_VERSION,
   INSTANCE_TYPES,
-  SERVICE_IDS,
   isDisplayOptionKey,
   isInstanceColorId,
   isInstanceType,
   isServiceId,
+  SERVICE_IDS,
+  type ExportCounts,
   type FlatServiceId,
   type ImportResult,
-  type ExportCounts,
+  type InstanceType,
 } from '@hubarr/shared';
 import type { Db, DbExecutor } from '../../db/client';
 import type { HostResolver } from '../../integrations/http';
@@ -59,9 +60,7 @@ import {
 } from './preferences';
 import { deleteSetting, listSettings, setSetting } from './settings';
 
-const FLAT_IDS = SERVICE_IDS.filter(
-  (id): id is FlatServiceId => id !== 'radarr' && id !== 'sonarr',
-);
+const FLAT_IDS = SERVICE_IDS.filter((id): id is FlatServiceId => !isInstanceType(id));
 
 /** Noms de clé qui trahissent un secret (`EXPORT_SENSITIVE_PATTERNS`). */
 const SENSITIVE = ['api_key', 'apikey', 'password', 'secret', 'token'];
@@ -248,7 +247,7 @@ export async function applyImport(
     }
     const services = isRecord(payload.services) ? payload.services : {};
     for (const [id, raw] of Object.entries(services)) {
-      if (!isServiceId(id) || id === 'radarr' || id === 'sonarr' || !isRecord(raw)) {
+      if (!isServiceId(id) || isInstanceType(id) || !isRecord(raw)) {
         skipped++;
         continue;
       }
@@ -320,7 +319,7 @@ export async function applyImport(
   }
   // Drapeaux « par défaut » posés à la fin, une fois tous les slugs en place.
   for (const [type, slug] of defaults) {
-    const row = getInstanceBySlug(db, type as 'radarr' | 'sonarr', slug);
+    const row = getInstanceBySlug(db, type as InstanceType, slug);
     if (row !== null) setDefaultInstance(db, row);
   }
   return { applied, skipped, instancesApplied, instancesSkipped };

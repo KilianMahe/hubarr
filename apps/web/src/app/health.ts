@@ -6,6 +6,7 @@
 
 import {
   HEALTH_FLAT_SERVICES,
+  INSTANCE_TYPES,
   SERVICE_SETTINGS,
   servicesHealthResponseSchema,
   type ServicesHealthResponse,
@@ -24,6 +25,7 @@ export function useServicesHealth() {
     mode: 'set',
     map: (data) => servicesHealthResponseSchema.parse(data),
     fallbackMs: SERVICES_HEALTH_INTERVAL_MS,
+    family: 'monitoring',
   });
   return useQuery({
     queryKey: SERVICES_HEALTH_KEY,
@@ -41,15 +43,15 @@ export interface HealthRow {
 }
 
 /**
- * Lignes de santé : TMDB, une ligne par instance Radarr/Sonarr (ou le service
+ * Lignes de santé : TMDB, une ligne par instance Radarr/Sonarr/Lidarr (ou le service
  * sans instance), puis les autres services ; les non configurés sont omis.
  */
 export function healthRows(data: ServicesHealthResponse): HealthRow[] {
   const rows: { key: string; name: string; state: boolean | null | undefined }[] = [
     { key: 'tmdb', name: SERVICE_SETTINGS.tmdb.label, state: data.services.tmdb },
   ];
-  for (const type of ['radarr', 'sonarr'] as const) {
-    const instances = data.instances[type];
+  for (const type of INSTANCE_TYPES) {
+    const instances = data.instances[type] ?? [];
     if (instances.length === 0)
       rows.push({ key: type, name: SERVICE_SETTINGS[type].label, state: data.services[type] });
     else

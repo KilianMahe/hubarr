@@ -58,6 +58,7 @@ const activity = useQuery({
     mode: 'set',
     map: (data) => activitySchema.parse(data),
     fallbackMs: NOW_PLAYING_POLL_MS,
+    family: 'playback',
   }),
   retry: false,
 });

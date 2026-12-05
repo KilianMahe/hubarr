@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MOCKS_URL, SERIES_LIBRARY } from './env';
 import { librarySearch, openServiceAdmin, openServicePage } from './nav';
+import { checkPosterZoom, fakePoster } from './poster';
 
 test.beforeEach(async ({ request }) => {
   await request.post(`${MOCKS_URL}/sonarr/__reset`);
@@ -20,7 +21,8 @@ async function openLibrary(page: Page, query = ''): Promise<void> {
   await expect(page.getByTestId('series-content')).toBeVisible();
 }
 
-test('bibliothèque : filtre, fiche et suivi', async ({ page }) => {
+test('bibliothèque : filtre, fiche, affiche agrandie et suivi', async ({ page }) => {
+  await fakePoster(page);
   await openLibrary(page);
   await page.getByTestId('status-ended').click();
   await expect(page).toHaveURL(/status=ended/);
@@ -31,6 +33,8 @@ test('bibliothèque : filtre, fiche et suivi', async ({ page }) => {
   await content.getByText('Brume', { exact: true }).first().click();
   const detail = page.getByTestId('series-detail');
   await expect(detail.getByTestId('series-title')).toHaveText('Brume (2016)');
+  // Affiche agrandie au clic (ticket #204).
+  await checkPosterZoom(page, 'Brume');
   await expect(detail.getByTestId('episode-row')).toHaveCount(4);
 
   // Rangée d'actions du bandeau (desktop) ou barre d'actions fixe (mobile, bouton carré nommé).

@@ -4,6 +4,7 @@
 // jour de diffusion, dans l'ordre des diffusions.
 
 import { addDays, type CalendarEvent } from '@hubarr/shared';
+import { forInstances } from '../calendar/calendar-api';
 
 export const UPCOMING_DAYS = 14;
 
@@ -30,9 +31,11 @@ export function upcomingDays(
 ): UpcomingDay[] {
   const last = addDays(today, days - 1);
   const byDay = new Map<string, CalendarEvent[]>();
-  for (const event of events) {
-    const day = event.date;
-    if (event.type !== 'episode' || event.instanceSlug !== slug || day === null) continue;
+  for (const merged of events) {
+    // Épisode suivi par plusieurs instances : vu depuis celle de la page.
+    const event = forInstances(merged, [slug]);
+    const day = event?.date ?? null;
+    if (event?.type !== 'episode' || day === null) continue;
     if (day < today || day > last) continue;
     byDay.set(day, [...(byDay.get(day) ?? []), event]);
   }

@@ -31,6 +31,7 @@ import {
   normalizeRealtime,
   withUsableCapacity,
 } from '../../../src/integrations/truenas/normalize';
+import { truenasMetrics } from '../../../src/db/schema';
 import { applyServicePatch } from '../../../src/modules/services/config';
 import { TestBrowser, UNUSED_DATA_DIR, createTestDatabase, createUser } from '../../helpers';
 import { EMAIL, PASSWORD, noDns } from '../movies/radarr-env';
@@ -316,7 +317,11 @@ async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake
               }
             : {
                 cpu: { cpu: { usage: state.cpu, temp: 50 } },
-                memory: { physical_memory_total: 16 * GIB, physical_memory_available: 4 * GIB },
+                memory: {
+                  physical_memory_total: 16 * GIB,
+                  physical_memory_available: 4 * GIB,
+                  arc_size: 2 * GIB,
+                },
                 interfaces: NET,
               };
           send(
@@ -594,7 +599,10 @@ describe('service', () => {
       (await browser.get('/api/truenas/history?range=24h')).json(),
     );
     expect(history.cpu.filter((value) => value !== null)).toEqual([95]);
-    expect(history.memory.filter((value) => value !== null)).toEqual([75]);
+    // 16 Gio : 2 libres, 2 de cache ZFS, 12 de services.
+    expect(history.memoryZfsCache.filter((value) => value !== null)).toEqual([2 * GIB]);
+    expect(history.memoryServices.filter((value) => value !== null)).toEqual([12 * GIB]);
+    expect(history.memoryUsed.filter((value) => value !== null)).toEqual([14 * GIB]);
     expect(history.temperature.filter((value) => value !== null)).toEqual([50]);
     expect(history.netIn.filter((value) => value !== null)).toEqual([1500]);
     expect(history.netOut.filter((value) => value !== null)).toEqual([3000]);
@@ -612,6 +620,19 @@ describe('service', () => {
       (await browser.get('/api/truenas/history?range=24h')).json(),
     );
     expect(next.netIn.filter((value) => value !== null)).toEqual([1500, 1000]);
+  });
+
+  it('historique mémoire : mesure sans ventilation reprise comme services', async () => {
+    database.db
+      .insert(truenasMetrics)
+      .values({ at: new Date(now - 60 * 60_000), memoryUsed: 8 * GIB, memoryTotal: 16 * GIB })
+      .run();
+    const history = trueNasHistorySchema.parse(
+      (await browser.get('/api/truenas/history?range=24h')).json(),
+    );
+    expect(history.memoryServices.filter((value) => value !== null)).toEqual([8 * GIB]);
+    expect(history.memoryUsed.filter((value) => value !== null)).toEqual([8 * GIB]);
+    expect(history.memoryZfsCache.every((value) => value === null)).toBe(true);
   });
 
   it('seuils : réglage réservé aux admins, bornes', async () => {

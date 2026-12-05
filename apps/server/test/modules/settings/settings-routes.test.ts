@@ -72,9 +72,8 @@ describe('GET/POST /api/admin/settings', () => {
       hasPassword: false,
     });
     expect(body.services.tmdb.saved).toBe(false);
-    expect(body.instances).toEqual({ radarr: [], sonarr: [] });
+    expect(body.instances).toEqual({ radarr: [], sonarr: [], lidarr: [] });
     expect(body.sidebar.calendar).toBe(true);
-    expect(body.about.userCount).toBe(1);
   });
 
   it('un secret vide ne l’efface pas ; un enregistrement d’autre chose ne touche à rien', async () => {

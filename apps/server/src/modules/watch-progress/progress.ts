@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Suivi de lecture de Plex et d'Emby (lot 8.2) : une source par serveur
+// Suivi de lecture de Plex, d'Emby (lot 8.2) et de Jellyfin (lot 28) : une source par serveur
 // derrière la même interface, comme les adaptateurs des clients torrent :
 // utilisateurs du serveur, suivi de l'un d'eux, lectures sur 30 jours.
-// Le suivi d'un utilisateur sert à la fois sa propre page, la liste des
-// utilisateurs et la page d'un utilisateur (admin).
+// Le suivi d'un utilisateur sert sa propre page et sa page vue par un admin ;
+// la liste des utilisateurs (admin) reste légère (lot 26.1) : utilisateurs du
+// serveur et historique, sans lire le suivi de chacun.
 //
 // « Séries en pause » : séries commencées et pas finies qui ne sont ni dans
 // « Reprendre » ni dans « À suivre » (le serveur les y laisse tant qu'elles
@@ -14,8 +15,8 @@
 // plex.tv donne au propriétaire (`shared_servers`). Ces jetons restent en
 // mémoire (relus toutes les 15 min) et ne quittent jamais le serveur. Un
 // compte Hubarr est relié à Plex par son compte plex.tv (`plexId`, lot 7).
-// Emby : la clé d'API lit tout utilisateur ; le lien est choisi par l'admin
-// (`embyUserId`).
+// Emby et Jellyfin : la clé d'API lit tout utilisateur ; le lien est choisi
+// par l'admin (`embyUserId`, `jellyfinUserId`).
 
 import {
   WATCH_PROGRESS_HISTORY_DAYS,
@@ -23,18 +24,20 @@ import {
   type PausedShow,
   type ProgressItem,
   type UserProgress,
-  type WatchProgressOverview,
   type WatchProgressService,
   type WatchProgressUser,
   type WatchProgressUserDetail,
+  type WatchProgressUsers,
 } from '@hubarr/shared';
 import { isNotNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { users } from '../../db/schema';
 import { EmbyProgressClient } from '../../integrations/activity/emby-progress';
+import { JellyfinProgressClient } from '../../integrations/activity/jellyfin';
 import { PlexClient } from '../../integrations/activity/plex';
 import { PlexProgressClient } from '../../integrations/activity/plex-progress';
 import { account, sharedServerTokens } from '../../integrations/plex-tv/client';
+import { plexHistoryScan, rowsSince } from '../activity/plex-history';
 import { httpFor } from '../activity/routes';
 import { plexTvDeps } from '../plex-auth/plex-auth';
 import { hasRequiredFields, readServiceConfig } from '../services/config';
@@ -44,15 +47,13 @@ import type { UserRow } from '../users/users';
 export const PLEX_SERVER_USERS_TTL_MS = 15 * 60_000;
 /** Suivi d'un utilisateur gardé une minute (séries : une lecture par bibliothèque). */
 export const USER_PROGRESS_TTL_MS = 60_000;
-/** Liste des utilisateurs gardée (un suivi par utilisateur, historique). */
-export const WATCH_PROGRESS_OVERVIEW_TTL_MS = 5 * 60_000;
-/** Utilisateurs lus en même temps pour la liste. */
-const CONCURRENCY = 4;
+/** Liste des utilisateurs gardée (utilisateurs du serveur, historique). */
+export const WATCH_PROGRESS_USERS_TTL_MS = 5 * 60_000;
 /** Séries en pause gardées par utilisateur. */
 const PAUSED_LIMIT = 100;
 
 const unavailable: UserProgress = { available: false, resume: [], nextUp: [], paused: [] };
-const noOverview: WatchProgressOverview = { available: false, users: [], history: null };
+const noUsers: WatchProgressUsers = { available: false, users: [], history: null };
 
 /** Séries non finies qui ne sont ni dans « Reprendre » ni dans « À suivre ». */
 export function pausedShows(
@@ -96,10 +97,18 @@ export async function mapLimit<T, R>(
   return out;
 }
 
+/** Colonne du compte Hubarr qui le relie à chaque serveur. */
+const LINK_COLUMNS = {
+  plex: 'plexId',
+  emby: 'embyUserId',
+  jellyfin: 'jellyfinUserId',
+} as const satisfies Record<WatchProgressService, keyof UserRow>;
+type LinkColumn = (typeof LINK_COLUMNS)[WatchProgressService];
+
 /** Comptes Hubarr reliés : identifiant sur le serveur → compte. */
 function linkedAccounts(
   app: FastifyInstance,
-  column: 'plexId' | 'embyUserId',
+  column: LinkColumn,
 ): Map<string, { id: number; displayName: string }> {
   const out = new Map<string, { id: number; displayName: string }>();
   for (const row of app.db.select().from(users).where(isNotNull(users[column])).all()) {
@@ -115,6 +124,8 @@ function linkedAccounts(
 interface ServerUser {
   id: string;
   name: string;
+  /** Dernière activité fournie par le serveur, `null` si inconnue. */
+  lastActivityAt: string | null;
   progress: () => Promise<UserProgress>;
 }
 
@@ -124,12 +135,19 @@ interface ServerAdapter {
   linkedId(user: UserRow): string | null;
   /** Utilisateurs du serveur ; `null` si le serveur ne répond pas. */
   users(): Promise<ServerUser[] | null>;
-  /** Lectures et temps de visionnage par utilisateur, `null` sans historique. */
+  /** Lectures, temps de visionnage et dernière lecture par utilisateur, `null` sans historique. */
   history(): Promise<{
-    perUser: Map<string, { plays: number; watchTimeMs: number }>;
+    perUser: Map<string, HistoryTotals>;
     plays: number;
     truncated: boolean;
   } | null>;
+}
+
+/** Lectures d'un utilisateur sur la période ; `lastViewedAt` en secondes Unix. */
+interface HistoryTotals {
+  plays: number;
+  watchTimeMs: number;
+  lastViewedAt: number;
 }
 
 // ── Plex ────────────────────────────────────────────────────────────────────
@@ -198,6 +216,7 @@ function plexAdapter(app: FastifyInstance): ServerAdapter {
       return server.users.map((user) => ({
         id: user.id,
         name: user.name,
+        lastActivityAt: null,
         progress: () =>
           sharedProgress(app, `plex.progress.user.${user.id}`, async () => {
             const userClient = client(user.token);
@@ -215,24 +234,22 @@ function plexAdapter(app: FastifyInstance): ServerAdapter {
       }));
     },
 
+    // Lecture partagée de l'historique (lot 26.2), réduite à la période de la liste.
     async history() {
       const server = await plexServerUsers(app);
-      const owner = server?.users.find((user) => user.id === server.ownerId);
-      if (server === null || owner === undefined) return null;
-      const ownerClient = client(owner.token);
+      if (server === null) return null;
+      const scan = await plexHistoryScan(app);
+      if (scan === null) return null;
       const since = Math.floor(Date.now() / 1000) - WATCH_PROGRESS_HISTORY_DAYS * 86_400;
-      const history = await ownerClient.history(since);
-      if (history === null) return null;
-      const durations = await ownerClient.durations(
-        history.rows.flatMap((row) => row.ratingKey ?? []),
-      );
+      const history = rowsSince(scan, since);
       // Compte local n° 1 du serveur : le propriétaire ; les autres portent l'identifiant plex.tv.
-      const perUser = new Map<string, { plays: number; watchTimeMs: number }>();
+      const perUser = new Map<string, HistoryTotals>();
       for (const row of history.rows) {
         const id = row.accountId === '1' ? server.ownerId : row.accountId;
-        const entry = perUser.get(id) ?? { plays: 0, watchTimeMs: 0 };
+        const entry = perUser.get(id) ?? { plays: 0, watchTimeMs: 0, lastViewedAt: 0 };
         entry.plays += 1;
-        entry.watchTimeMs += row.ratingKey === null ? 0 : (durations.get(row.ratingKey) ?? 0);
+        entry.lastViewedAt = Math.max(entry.lastViewedAt, row.viewedAt);
+        entry.watchTimeMs += row.ratingKey === null ? 0 : (scan.durations.get(row.ratingKey) ?? 0);
         perUser.set(id, entry);
       }
       return { perUser, plays: history.rows.length, truncated: history.truncated };
@@ -240,12 +257,18 @@ function plexAdapter(app: FastifyInstance): ServerAdapter {
   };
 }
 
-// ── Emby ────────────────────────────────────────────────────────────────────
+// ── Emby et Jellyfin ────────────────────────────────────────────────────────
 
-function embyAdapter(app: FastifyInstance): ServerAdapter {
-  const client = () => new EmbyProgressClient(httpFor(app, 'emby'));
+/** Client de suivi d'Emby ou de Jellyfin (mêmes réponses, chemins propres). */
+function embyFamilyProgress(app: FastifyInstance, service: 'emby' | 'jellyfin') {
+  const http = httpFor(app, service);
+  return service === 'jellyfin' ? new JellyfinProgressClient(http) : new EmbyProgressClient(http);
+}
+
+function embyAdapter(app: FastifyInstance, service: 'emby' | 'jellyfin'): ServerAdapter {
+  const client = () => embyFamilyProgress(app, service);
   const progressOf = (id: string) =>
-    sharedProgress(app, `emby.progress.user.${id}`, async () => {
+    sharedProgress(app, `${service}.progress.user.${id}`, async () => {
       const emby = client();
       const [resume, nextUp, unfinished] = await Promise.all([
         emby.resume(id),
@@ -256,20 +279,20 @@ function embyAdapter(app: FastifyInstance): ServerAdapter {
       return { available: true, resume, nextUp, paused: pausedShows(unfinished, resume, nextUp) };
     });
   return {
-    linkedId: (user) => user.embyUserId,
+    linkedId: (user) => user[LINK_COLUMNS[service]],
 
     async users() {
       const list = await client().users();
       return list?.map((user) => ({ ...user, progress: () => progressOf(user.id) })) ?? null;
     },
 
-    // Emby n'a pas d'historique des lectures sans greffon.
+    // Emby et Jellyfin n'ont pas d'historique des lectures sans greffon.
     history: async () => null,
   };
 }
 
 function adapterFor(app: FastifyInstance, service: WatchProgressService): ServerAdapter {
-  return service === 'plex' ? plexAdapter(app) : embyAdapter(app);
+  return service === 'plex' ? plexAdapter(app) : embyAdapter(app, service);
 }
 
 // ── Commun ──────────────────────────────────────────────────────────────────
@@ -292,32 +315,43 @@ export async function myProgress(
   return { linked: true, ...(await entry.progress()) };
 }
 
-async function loadOverview(adapter: ServerAdapter): Promise<WatchProgressOverview> {
+/** Plus récente des deux dates ISO 8601, `null` si aucune. */
+function latest(a: string | null, b: string | null): string | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return a > b ? a : b;
+}
+
+/**
+ * Liste légère : utilisateurs du serveur et historique (Plex), sans lire le
+ * suivi de chacun (lot 26.1). Le compte relié est ajouté par `sharedUsers`.
+ */
+async function loadUsers(adapter: ServerAdapter): Promise<WatchProgressUsers> {
   const list = await adapter.users();
-  if (list === null) return noOverview;
+  if (list === null) return noUsers;
   const history = await adapter.history();
-  const rows = await mapLimit(list, CONCURRENCY, async (user): Promise<WatchProgressUser> => {
-    const progress = await user.progress();
+  const rows = list.map((user): WatchProgressUser => {
     const totals = history?.perUser.get(user.id);
+    const lastPlay =
+      totals === undefined || totals.lastViewedAt <= 0
+        ? null
+        : new Date(totals.lastViewedAt * 1000).toISOString();
     return {
       id: user.id,
       name: user.name,
       account: null,
-      available: progress.available,
-      resumeCount: progress.resume.length,
-      nextUpCount: progress.nextUp.length,
-      pausedCount: progress.paused.length,
+      lastActivityAt: latest(user.lastActivityAt, lastPlay),
       plays: history === null ? null : (totals?.plays ?? 0),
       watchTimeMs: history === null ? null : (totals?.watchTimeMs ?? 0),
     };
   });
   return {
     available: true,
-    // Plus actifs d'abord : lectures, titres en cours, puis nom.
+    // Plus actifs d'abord : lectures, activité la plus récente, puis nom.
     users: rows.sort(
       (a, b) =>
         (b.plays ?? 0) - (a.plays ?? 0) ||
-        b.resumeCount + b.nextUpCount - (a.resumeCount + a.nextUpCount) ||
+        (b.lastActivityAt ?? '').localeCompare(a.lastActivityAt ?? '') ||
         a.name.localeCompare(b.name),
     ),
     history:
@@ -338,51 +372,47 @@ async function loadOverview(adapter: ServerAdapter): Promise<WatchProgressOvervi
  * gardée. Les comptes Hubarr reliés sont relus à chaque fois : un lien changé
  * par l'admin apparaît aussitôt.
  */
-export async function sharedOverview(
+export async function sharedUsers(
   app: FastifyInstance,
   service: WatchProgressService,
-): Promise<WatchProgressOverview> {
-  const key = `${service}.progress`;
-  const overview = await app.live.shared(key, WATCH_PROGRESS_OVERVIEW_TTL_MS, () =>
-    loadOverview(adapterFor(app, service)),
+): Promise<WatchProgressUsers> {
+  const key = `${service}.progress.users`;
+  const found = await app.live.shared(key, WATCH_PROGRESS_USERS_TTL_MS, () =>
+    loadUsers(adapterFor(app, service)),
   );
-  if (!overview.available) app.live.invalidate(key);
-  const accounts = linkedAccounts(app, service === 'plex' ? 'plexId' : 'embyUserId');
+  if (!found.available) app.live.invalidate(key);
+  const accounts = linkedAccounts(app, LINK_COLUMNS[service]);
   return {
-    ...overview,
-    users: overview.users.map((user) => ({
+    ...found,
+    users: found.users.map((user) => ({
       ...user,
       account: accounts.get(user.id.toLowerCase()) ?? null,
     })),
   };
 }
 
-/** Suivi d'un utilisateur du serveur (admin) ; `null` s'il n'est pas dans la liste. */
+/**
+ * Suivi d'un utilisateur du serveur (admin) ; `null` s'il n'est pas dans la
+ * liste. Seul son suivi est lu (gardé une minute par utilisateur).
+ */
 export async function userDetail(
   app: FastifyInstance,
   service: WatchProgressService,
   id: string,
 ): Promise<WatchProgressUserDetail | null> {
-  const overview = await sharedOverview(app, service);
-  const summary = overview.users.find((user) => user.id.toLowerCase() === id.toLowerCase());
+  const list = await sharedUsers(app, service);
+  const summary = list.users.find((user) => user.id.toLowerCase() === id.toLowerCase());
   if (summary === undefined) return null;
   const entry = (await adapterFor(app, service).users())?.find((user) => user.id === summary.id);
   const progress = entry === undefined ? unavailable : await entry.progress();
-  return {
-    // Compteurs à jour du suivi relu (la liste peut avoir quelques minutes).
-    user: {
-      ...summary,
-      available: progress.available,
-      resumeCount: progress.resume.length,
-      nextUpCount: progress.nextUp.length,
-      pausedCount: progress.paused.length,
-    },
-    progress,
-    days: WATCH_PROGRESS_HISTORY_DAYS,
-  };
+  return { user: summary, progress, days: WATCH_PROGRESS_HISTORY_DAYS };
 }
 
-/** Utilisateurs Emby proposés au lien d'un compte ; `null` si Emby ne répond pas. */
-export function embyUserList(app: FastifyInstance) {
-  return new EmbyProgressClient(httpFor(app, 'emby')).users();
+/**
+ * Utilisateurs d'Emby ou de Jellyfin proposés au lien d'un compte ; `null` si
+ * le serveur ne répond pas.
+ */
+export async function mediaServerUserList(app: FastifyInstance, service: 'emby' | 'jellyfin') {
+  const list = await embyFamilyProgress(app, service).users();
+  return list?.map(({ id, name }) => ({ id, name })) ?? null;
 }

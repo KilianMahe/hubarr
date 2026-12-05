@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Reprendre / À suivre (lot 9.2) : titres commencés puis prochains épisodes
-// du compte connecté sur Plex et sur Emby (lot 8.2), une rangée par serveur
+// du compte connecté sur Plex, Emby (lot 8.2) et Jellyfin (lot 28), une rangée par serveur
 // relié. Rien sans compte relié ; un titre ouvre l'aperçu rapide de sa fiche.
+import { WATCH_PROGRESS_SERVICES } from '@hubarr/shared';
 import { useQueries } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -16,8 +17,11 @@ import PosterTile from './PosterTile.vue';
 
 const { t } = useI18n();
 const session = useSessionStore();
-const SERVERS: MediaServerId[] = ['plex', 'emby'];
-const readable = computed(() => SERVERS.filter((service) => session.can(service, null, 'read')));
+const SERVERS: readonly MediaServerId[] = WATCH_PROGRESS_SERVICES;
+// Le niveau `personal` (lot 26.3) suffit : c'est le suivi du compte.
+const readable = computed(() =>
+  SERVERS.filter((service) => session.can(service, null, 'personal')),
+);
 const queries = useQueries({
   queries: computed(() =>
     readable.value.map((service) => ({
@@ -67,7 +71,7 @@ const title = (service: MediaServerId) =>
 </template>
 
 <style scoped>
-/* Les rangées (Plex, Emby) se partagent la hauteur du widget. */
+/* Les rangées (Plex, Emby, Jellyfin) se partagent la hauteur du widget. */
 .resume-rows {
   display: flex;
   flex-direction: column;

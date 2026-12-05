@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Sélecteur d'instance Radarr ou Sonarr (design/refonte/DESIGN.md §5,
+// Sélecteur d'instance Radarr, Sonarr ou Lidarr (design/refonte/DESIGN.md §5,
 // `InstanceSwitcher`) : sur grand écran, bouton « ● Nom · N instances ▾ » et
 // menu des instances de la même famille ; sur mobile, contrôle segmenté
 // pleine largeur (3 instances au plus) ou liste déroulante au-delà. Changer
 // d'instance garde la page affichée (bibliothèque, file d'attente…).
-import { instanceColor } from '@hubarr/shared';
+import { SERVICE_SETTINGS, instanceColor, type InstanceType } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -15,8 +15,9 @@ import { useHubarrTheme } from '../app/theme/controller';
 import SegmentedControl from './ds/SegmentedControl.vue';
 import ServiceDot from './ds/ServiceDot.vue';
 import { msCheck, msKeyboardArrowDown } from './symbols';
+import { instancesOf } from '../app/services';
 
-const props = defineProps<{ service: 'radarr' | 'sonarr' }>();
+const props = defineProps<{ service: InstanceType }>();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -25,7 +26,7 @@ const theme = useHubarrTheme();
 const { smAndDown } = useDisplay();
 
 const instances = computed(() =>
-  session.services.instances[props.service]
+  instancesOf(session.services, props.service)
     .filter((row) => row.enabled)
     .map((row, index) => ({
       ...row,
@@ -35,7 +36,7 @@ const instances = computed(() =>
 const slug = computed(() => String(route.params.slug ?? ''));
 const current = computed(() => instances.value.find((row) => row.slug === slug.value) ?? null);
 const label = computed(() =>
-  t('media.instance_switcher.label', { service: props.service === 'radarr' ? 'Radarr' : 'Sonarr' }),
+  t('media.instance_switcher.label', { service: SERVICE_SETTINGS[props.service].label }),
 );
 const targetOf = (target: string) => ({
   name: route.name ?? undefined,

@@ -12,7 +12,15 @@
 // moins de 5 s (critère de P5). La reconnexion est retentée en arrière-plan
 // (3 s, puis doublée jusqu'à 60 s). Sans `EventSource` (tests, vieux
 // navigateurs), tout reste en polling.
+//
+// Cadence (lot 25) : la préférence de rafraîchissement du compte (`setRate`)
+// part avec le flux (le serveur l'applique à ses pollers, qui le rouvre quand
+// elle change) et adapte l'intervalle de repli des requêtes d'une famille.
+// Onglet caché plus de 15 s : le flux est fermé (les pollers du serveur ne
+// tournent plus pour lui) et rouvert au retour ; TanStack Query suspend de son
+// côté le polling en arrière-plan et relit les requêtes au retour.
 
+import { refreshInterval, type RefreshFamily, type RefreshRate } from '@hubarr/shared';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import { appUrl } from './base-path';
 import {
@@ -30,14 +38,34 @@ type Handler = (data: unknown) => void;
 export const RECONNECT_MIN_MS = 3_000;
 export const RECONNECT_MAX_MS = 60_000;
 const DEBOUNCE_MS = 150;
+/** Délai avant de fermer le flux d'un onglet caché. */
+export const HIDDEN_SUSPEND_MS = 15_000;
 
 interface LiveState {
   connected: boolean;
   accepted: string[];
+  /** Cadence de rafraîchissement du compte. */
+  rate: RefreshRate;
 }
 
+/** Visibilité de l'onglet (remplaçable dans les tests). */
+export interface VisibilitySource {
+  hidden(): boolean;
+  onChange(callback: () => void): void;
+}
+
+const documentVisibility: VisibilitySource | null =
+  typeof document === 'undefined'
+    ? null
+    : {
+        hidden: () => document.visibilityState === 'hidden',
+        onChange: (callback) => {
+          document.addEventListener('visibilitychange', callback);
+        },
+      };
+
 export class LiveClient {
-  readonly state = reactive<LiveState>({ connected: false, accepted: [] });
+  readonly state = reactive<LiveState>({ connected: false, accepted: [], rate: 'normal' });
   readonly #handlers = new Map<string, Set<Handler>>();
   readonly #lost = new Set<() => void>();
   #source: EventSource | null = null;
@@ -45,13 +73,27 @@ export class LiveClient {
   #debounce: ReturnType<typeof setTimeout> | undefined;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #delay = RECONNECT_MIN_MS;
+  #hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+  #suspended = false;
 
   constructor(
     private readonly factory: ((url: string) => EventSource) | null = typeof EventSource ===
     'undefined'
       ? null
       : (url) => new EventSource(appUrl(url)),
-  ) {}
+    private readonly visibility: VisibilitySource | null = documentVisibility,
+  ) {
+    visibility?.onChange(() => {
+      this.#visibilityChanged();
+    });
+  }
+
+  /** Cadence du compte : le flux est rouvert si elle change. */
+  setRate(rate: RefreshRate): void {
+    if (rate === this.state.rate) return;
+    this.state.rate = rate;
+    this.#schedule();
+  }
 
   /** Abonne un écran à un sujet ; renvoie la fonction de désabonnement. */
   subscribe(topic: string, handler: Handler): () => void {
@@ -84,6 +126,7 @@ export class LiveClient {
   close(): void {
     clearTimeout(this.#debounce);
     clearTimeout(this.#retry);
+    clearTimeout(this.#hiddenTimer);
     this.#source?.close();
     this.#source = null;
     this.#topicsKey = '';
@@ -98,9 +141,35 @@ export class LiveClient {
     }, DEBOUNCE_MS);
   }
 
+  #visibilityChanged(): void {
+    clearTimeout(this.#hiddenTimer);
+    if (this.visibility?.hidden() === true) {
+      this.#hiddenTimer = setTimeout(() => {
+        this.#suspend();
+      }, HIDDEN_SUSPEND_MS);
+      return;
+    }
+    if (!this.#suspended) return;
+    this.#suspended = false;
+    this.#topicsKey = '';
+    this.#sync();
+  }
+
+  /** Onglet caché : flux fermé, sans relecture de repli (le polling est suspendu). */
+  #suspend(): void {
+    this.#suspended = true;
+    clearTimeout(this.#retry);
+    this.#source?.close();
+    this.#source = null;
+    this.#topicsKey = '';
+    this.#setConnected(false, [], false);
+  }
+
   #sync(): void {
+    if (this.#suspended) return;
     const topics = [...this.#handlers.keys()].sort();
-    const key = topics.join(',');
+    const rate = this.state.rate;
+    const key = `${topics.join(',')}|${rate}`;
     if (key === this.#topicsKey && this.#source !== null) return;
     this.#source?.close();
     this.#source = null;
@@ -110,7 +179,8 @@ export class LiveClient {
       this.#setConnected(false, []);
       return;
     }
-    const source = this.factory(`/api/events?topics=${encodeURIComponent(key)}`);
+    const query = `topics=${encodeURIComponent(topics.join(','))}`;
+    const source = this.factory(`/api/events?${query}${rate === 'normal' ? '' : `&rate=${rate}`}`);
     this.#source = source;
     source.addEventListener('ready', (event) => {
       const ready = parse((event as MessageEvent<string>).data) as { accepted?: string[] } | null;
@@ -135,11 +205,11 @@ export class LiveClient {
     };
   }
 
-  #setConnected(connected: boolean, accepted: string[]): void {
+  #setConnected(connected: boolean, accepted: string[], notify = true): void {
     const wasConnected = this.state.connected;
     this.state.connected = connected;
     this.state.accepted = accepted;
-    if (wasConnected && !connected) for (const callback of [...this.#lost]) callback();
+    if (notify && wasConnected && !connected) for (const callback of [...this.#lost]) callback();
   }
 }
 
@@ -161,8 +231,10 @@ export interface LiveQueryOptions {
   queryKey: MaybeRefOrGetter<QueryKey>;
   /** `set` : la donnée poussée devient la valeur ; `invalidate` : relecture de l'API. */
   mode?: 'set' | 'invalidate';
-  /** Intervalle de polling hors flux. */
+  /** Intervalle de polling hors flux (« Normal » si la requête a une famille). */
   fallbackMs: number;
+  /** Famille de rafraîchissement : `fallbackMs` suit la cadence du compte (lot 25). */
+  family?: RefreshFamily;
   /** Transformation de la donnée poussée avant de la poser (`set`). */
   map?: (data: unknown) => unknown;
   /** Traitement supplémentaire de chaque donnée poussée. */
@@ -171,7 +243,7 @@ export interface LiveQueryOptions {
 
 /**
  * Abonne la requête au sujet et renvoie son intervalle de polling : `false`
- * tant que le flux sert le sujet, `fallbackMs` sinon.
+ * tant que le flux sert le sujet, `fallbackMs` (adapté à la cadence) sinon.
  */
 export function useLiveQuery(
   options: LiveQueryOptions,
@@ -206,8 +278,32 @@ export function useLiveQuery(
   });
   return computed(() => {
     const topic = toValue(options.topic);
-    return topic !== null && client.isLive(topic) ? false : options.fallbackMs;
+    if (topic !== null && client.isLive(topic)) return false;
+    return options.family === undefined || options.fallbackMs <= 0
+      ? options.fallbackMs
+      : refreshInterval(options.family, options.fallbackMs, client.state.rate);
   });
+}
+
+/**
+ * Intervalle d'une relecture périodique hors flux temps réel, adapté à la
+ * cadence de rafraîchissement du compte (lot 25).
+ */
+export function useRefreshInterval(
+  family: RefreshFamily,
+  normalMs: MaybeRefOrGetter<number>,
+  client: LiveClient = live,
+): ComputedRef<number> {
+  return computed(() => refreshInterval(family, toValue(normalMs), client.state.rate));
+}
+
+/** Intervalle courant (hors composant, p. ex. dans `useQueries`). */
+export function currentRefreshInterval(
+  family: RefreshFamily,
+  normalMs: number,
+  client: LiveClient = live,
+): number {
+  return refreshInterval(family, normalMs, client.state.rate);
 }
 
 /**

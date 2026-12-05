@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Entrées de navigation (design/refonte/DESIGN.md §3) : sections, groupes
 // repliables (Films, Séries, Téléchargements, Activité) et compteurs (demandes
-// en attente, téléchargements actifs, lectures en cours). Partagées par la
+// en attente, téléchargements actifs, lectures en cours, services qui
+// répondent sur l'entrée Services des admins). Partagées par la
 // barre latérale et la page Plus du mobile.
 // En rail (barre repliée), icônes seules : libellé en infobulle, compteurs et
 // incidents en pastille sur l'icône, groupes ouverts en menu à droite.
@@ -14,7 +15,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { healthColor, type DrawerServiceItem, type DrawerServiceSection } from '../app/drawer';
 import { downloadBadges } from '../app/download-watch';
 import { compactSpeed, useLiveDownloadSpeed } from '../app/download-speed';
-import { useServicesHealth } from '../app/health';
+import { healthRows, useServicesHealth } from '../app/health';
 import { useLiveQuery } from '../app/live';
 import { isConfigured } from '../app/services';
 import { useStreamCount } from '../app/streams';
@@ -43,8 +44,20 @@ watch(
 
 const health = useServicesHealth();
 const label = (item: DrawerServiceItem) => item.label ?? t(item.labelKey ?? '');
-// Seul un service injoignable est signalé dans la liste (la carte Services résume le reste).
+// Seul un service injoignable est signalé dans la liste (l'entrée Services résume le reste).
 const down = (item: DrawerServiceItem) => healthColor(health.data.value, item) === 'error';
+// Entrée Services (admins) : services qui répondent sur services configurés.
+const healthSummary = computed(() => {
+  const rows = health.data.value ? healthRows(health.data.value) : [];
+  return { ok: rows.filter((row) => row.state).length, total: rows.length };
+});
+const healthIncident = computed(() => healthSummary.value.ok < healthSummary.value.total);
+const healthCount = (item: DrawerServiceItem): string | null =>
+  item.badge === 'health' && healthSummary.value.total > 0
+    ? `${healthSummary.value.ok}/${healthSummary.value.total}`
+    : null;
+const healthLabel = () =>
+  t('sidebar.health.count', { ok: healthSummary.value.ok, total: healthSummary.value.total });
 const markerColor = (item: DrawerServiceItem) =>
   item.color ? item.color[theme.dark.value ? 'dark' : 'light'] : undefined;
 // Entrée active sur plusieurs routes (Découvrir et ses onglets).
@@ -124,6 +137,7 @@ function badgeLabel(item: DrawerServiceItem): string | undefined {
 // libellé complet de l'infobulle.
 function railBadge(item: DrawerServiceItem): string | null {
   if (down(item) || (item.children ?? []).some(down)) return 'error';
+  if (item.badge === 'health') return healthIncident.value ? 'error' : null;
   if (speedOf(item) !== null) return 'success';
   if (badgeOf(item) === 0) return null;
   return item.badge === 'streams' ? 'success' : 'primary';
@@ -134,7 +148,9 @@ function railLabel(item: DrawerServiceItem): string {
       ? t('topbar.health.status.down')
       : speedOf(item) !== null
         ? t('sidebar.download_speed', { speed: speedOf(item) })
-        : (badgeLabel(item) ?? (badgeOf(item) > 0 ? capped(badgeOf(item)) : null));
+        : healthCount(item) !== null
+          ? healthLabel()
+          : (badgeLabel(item) ?? (badgeOf(item) > 0 ? capped(badgeOf(item)) : null));
   return detail === null ? label(item) : `${label(item)} · ${detail}`;
 }
 // Groupe actif en rail : la page courante est celle d'une de ses entrées.
@@ -321,6 +337,14 @@ const groupActive = (item: DrawerServiceItem) =>
               :title="t('topbar.health.status.down')"
             />
             <span
+              v-else-if="healthCount(item) !== null"
+              class="sidebar__total mono"
+              :class="{ 'sidebar__health--down': healthIncident }"
+              :aria-label="healthLabel()"
+              data-test="drawer-health-count"
+              >{{ healthCount(item) }}</span
+            >
+            <span
               v-else-if="speedOf(item)"
               class="sidebar__speed mono"
               :aria-label="t('sidebar.download_speed', { speed: speedOf(item) })"
@@ -360,6 +384,9 @@ const groupActive = (item: DrawerServiceItem) =>
 .sidebar__total {
   color: rgb(var(--v-theme-faint));
   font-size: 0.75rem;
+}
+.sidebar__total.sidebar__health--down {
+  color: rgb(var(--v-theme-error));
 }
 .sidebar__list {
   padding: 4px 10px;

@@ -27,7 +27,7 @@ As for the services, secrets never come back to the browser: once saved, the fie
 
 In Discord, open the settings of the channel, then **Integrations → Webhooks → New Webhook**, and **Copy Webhook URL**. Paste it in **Webhook address**: it holds the webhook's token, so Hubarr no longer shows it once saved.
 
-Each notification is an embed with the title, the message, a link to the Hubarr page concerned and a colour following the severity of the event (red for an unreachable service or a TrueNAS alert, orange for a stalled download, green for a service back or a finished download, blue otherwise). Discord has no priority. Mentions such as `@everyone` in a name are never triggered.
+Each notification is an embed with the title, the message, a link to the Hubarr page concerned and a colour following the severity of the event (red for an unreachable service or a TrueNAS alert, orange for a stalled download or a playback alert, green for a service back or a finished download, blue otherwise). Discord has no priority. Mentions such as `@everyone` in a name are never triggered.
 
 ### Pushover
 
@@ -51,15 +51,15 @@ Hubarr sends a `POST` request with a JSON body to the **Receiving address** for 
 }
 ```
 
-| Field       | Content                                                                                                                                                                          |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`   | Version of the body, `1`. It changes only if a field is removed or changes meaning.                                                                                              |
-| `id`        | Unique identifier of the send, to ignore a duplicate.                                                                                                                            |
-| `event`     | `service_down`, `service_up`, `update_available`, `download_stalled`, `auto_action`, `truenas_alert`, `seerr_request`, `download_completed`, or `test` (**Send a test** button). |
-| `severity`  | `error`, `warning`, `success` or `info`.                                                                                                                                         |
-| `priority`  | From `1` (min) to `5` (urgent), as chosen for the event.                                                                                                                         |
-| `url`       | The Hubarr page concerned, or `null` without a public address.                                                                                                                   |
-| `timestamp` | Time of the event (ISO 8601).                                                                                                                                                    |
+| Field       | Content                                                                                                                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`   | Version of the body, `1`. It changes only if a field is removed or changes meaning.                                                                                                                                                                                  |
+| `id`        | Unique identifier of the send, to ignore a duplicate.                                                                                                                                                                                                                |
+| `event`     | `service_down`, `service_up`, `update_available`, `hubarr_update`, `download_stalled`, `auto_action`, `truenas_alert`, `seerr_request`, `download_completed`, `playback_alert`, `storage_full`, `weekly_digest`, `oidc_pending`, or `test` (**Send a test** button). |
+| `severity`  | `error`, `warning`, `success` or `info`.                                                                                                                                                                                                                             |
+| `priority`  | From `1` (min) to `5` (urgent), as chosen for the event.                                                                                                                                                                                                             |
+| `url`       | The Hubarr page concerned, or `null` without a public address.                                                                                                                                                                                                       |
+| `timestamp` | Time of the event (ISO 8601).                                                                                                                                                                                                                                        |
 
 Headers:
 
@@ -119,29 +119,35 @@ Hubarr sends an event to every active channel that ticked it, all at once. A tem
 
 In the **Events** tab of each channel, every type of event is ticked or not, with its priority (from **Min** to **Urgent**; Discord has none). The same event (same service, same download…) is not sent over and over to a channel: it is sent again only after its repeat delay, even if Hubarr restarts in between. A channel added later still gets the events already sent elsewhere.
 
-| Event               | Default      | Repeat delay      |
-| ------------------- | ------------ | ----------------- |
-| Service unreachable | on, high     | 6 hours           |
-| Service back        | on, default  | 5 minutes         |
-| Update available    | on, low      | once per version  |
-| Stalled download    | on, default  | 12 hours          |
-| Automatic action    | on, default  | 5 minutes         |
-| TrueNAS alert       | on, high     | 6 hours           |
-| New Seerr request   | off, default | once per request  |
-| Download finished   | off, low     | once per download |
+| Event                     | Default      | Repeat delay      |
+| ------------------------- | ------------ | ----------------- |
+| Service unreachable       | on, high     | 6 hours           |
+| Service back              | on, default  | 5 minutes         |
+| Update available          | on, low      | once per version  |
+| New Hubarr version        | on, default  | once per version  |
+| Stalled download          | on, default  | 12 hours          |
+| Automatic action          | on, default  | 5 minutes         |
+| TrueNAS alert             | on, high     | 6 hours           |
+| New Seerr request         | off, default | once per request  |
+| Download finished         | off, low     | once per download |
+| Playback alert            | on, default  | 1 hour            |
+| Storage almost full       | on, high     | 1 week per volume |
+| Weekly digest             | off, low     | once per week     |
+| Account awaiting approval | on, default  | once per account  |
 
-The events are produced by the features that watch them, as they become available: [service monitoring](./monitoring.md) sends **Service unreachable** (after the alert delay set in **Settings → Automation → Monitoring**, 5 minutes by default), **Service back** and **Update available**; [stalled downloads](./stalled-downloads.md) send **Stalled download** and, for automatic replacements, **Automatic action**; the automatic import of Radarr and Sonarr downloads sends **Automatic action**; [TrueNAS](./truenas.md) sends **TrueNAS alert** (unhealthy pool, critical alert, CPU or memory above its threshold).
+The events are produced by the features that watch them, as they become available: [service monitoring](./monitoring.md) sends **Service unreachable** (after the alert delay set in **Settings → Automation → Monitoring**, 5 minutes by default), **Service back** and **Update available**, and **New Hubarr version** when a new version of Hubarr is published ([New version notice](./first-start.md#new-version-notice)); [stalled downloads](./stalled-downloads.md) send **Stalled download** and, for automatic replacements, **Automatic action**; the automatic import of Radarr and Sonarr downloads sends **Automatic action**; [TrueNAS](./truenas.md) sends **TrueNAS alert** (unhealthy pool, critical alert, CPU or memory above its threshold); [playback alerts](./playback-alerts.md) send **Playback alert** (too many transcodes, bandwidth exceeded, 4K file transcoded); the [storage forecast](./monitoring.md#storage-forecast) sends **Storage almost full** when a disk or pool will be full sooner than the storage alert (30 days by default); the [weekly digest](./weekly-digest.md) sends **Weekly digest** once a week, on the day and at the time set in the **Weekly digest** card of **Settings → Notifications** (Monday, 9:00 by default); [single sign-on](./users.md#approve-accounts) sends **Account awaiting approval** when an unknown person signs in through the OpenID Connect provider.
 
 ## Browser notifications (web push)
 
-Besides the channels, **every account** can get notifications straight in its browser, on a computer or a phone, even when Hubarr is closed: **Profile → Notifications → Turn on for this device**. The browser asks for permission, then the device appears with its own list of events to tick. **Send a test** checks that it works; **Turn off** unsubscribes it. Other subscribed devices of the account are listed below, each with a button to unsubscribe it (a lost phone, an old browser).
+Besides the channels, **every account** can get notifications straight in its browser, on a computer or a phone, even when Hubarr is closed: **Profile → Notifications → Turn on for this device**. The browser asks for permission, then the device appears with its own list of events to tick. **Send a test** checks that it works; **Turn off** unsubscribes it. Other subscribed devices of the account are listed below, each with a button to unsubscribe it (a lost phone, an old browser). **Signing out** also unsubscribes the device, so that the next person using a shared computer does not receive your notifications; turn them on again after signing back in.
 
 An account only gets the events its access allows, checked again at every send (an access removed stops the matching notifications at once):
 
 | Event                               | Who can get it                                             |
 | ----------------------------------- | ---------------------------------------------------------- |
 | Service unreachable, back, update   | administrators                                             |
-| Automatic action                    | administrators                                             |
+| Automatic action, playback alert    | administrators                                             |
+| Storage almost full, weekly digest  | administrators                                             |
 | Stalled download, download finished | access to at least one download client                     |
 | TrueNAS alert                       | access to TrueNAS                                          |
 | New Seerr request                   | **Write** access to Seerr (those who approve the requests) |
@@ -150,7 +156,7 @@ Requirements:
 
 - Hubarr must be opened over **HTTPS** (or on `localhost`): browsers refuse notifications on a plain `http` address. Behind a [reverse proxy](./reverse-proxy.md), use its HTTPS address.
 - On **iPhone and iPad** (iOS 16.4 or later), [add Hubarr to the Home Screen](./mobile-app.md) first, then turn notifications on from the installed app.
-- Hubarr must reach the push service of the browser (Google for Chrome, Edge and Android, Mozilla for Firefox, Apple for Safari) over HTTPS. The message is encrypted end to end for the browser: the push service cannot read it.
+- Hubarr must reach the push service of the browser (Google for Chrome, Edge and Android, Mozilla for Firefox, Apple for Safari) over HTTPS. The message is encrypted end to end for the browser: the push service cannot read it. Only push services on the public Internet are accepted: a subscription that points to an address of the local network is refused.
 
 The same event is not repeated within its delay, as for the channels. Clicking a notification opens the Hubarr page concerned (no public address needed). The history of **Settings → Notifications** shows one **Web push** line per send, successful when at least one device got it; a device whose subscription expired or was revoked by the browser is removed by itself. Hubarr keeps up to 10 devices per account: subscribing an eleventh replaces the oldest.
 

@@ -19,6 +19,7 @@ import {
   importable,
   movieImportRequest,
   movieRows,
+  type ArrService,
   type ImportRow,
 } from '../dashboard/manual-import';
 import { moviesApi } from '../movies/movies-api';
@@ -31,6 +32,8 @@ const emit = defineEmits<{ imported: [item: OrphanEntry] }>();
 const open = defineModel<boolean>({ required: true });
 const { t } = useI18n();
 const notify = useNotifyStore();
+// Entrées Radarr et Sonarr seulement : l'import Lidarr n'est pas proposé (lot 35d).
+const service = computed((): ArrService => (props.item.service === 'radarr' ? 'radarr' : 'sonarr'));
 
 const commands = useArrCommand({
   statusOf: (instance, cmdId) =>
@@ -64,7 +67,7 @@ watch(
 const running = ref(false);
 const progress = ref<string | null>(null);
 const failure = ref<string | null>(null);
-const selected = computed(() => importable(rows.value, props.item.service));
+const selected = computed(() => importable(rows.value, service.value));
 
 async function runImport(): Promise<void> {
   if (selected.value.length === 0) return;
@@ -129,7 +132,7 @@ function updateRow(index: number, value: ImportRow): void {
           v-for="(file, index) in rows"
           :key="file.path"
           :row="file"
-          :service="item.service"
+          :service="service"
           :slug="item.slug"
           @update:row="updateRow(index, $event)"
         />

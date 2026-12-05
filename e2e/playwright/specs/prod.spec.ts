@@ -23,6 +23,14 @@ test.describe('sous un préfixe de chemin', () => {
     await expect(page).toHaveURL(/\/hubarr\/setup\//);
     await expect(page.getByRole('button').first()).toBeVisible();
     expect(outside).toEqual([]);
+    // Cookie de session limité au préfixe (PT-NOIR-03, #229).
+    await expect
+      .poll(async () =>
+        (await page.context().cookies())
+          .filter((cookie) => cookie.name === 'hubarr_session')
+          .map((cookie) => cookie.path),
+      )
+      .toEqual(['/hubarr/']);
 
     await page.goto(`${PREFIX_URL}/docs/`);
     await expect(page.locator('.VPContent')).toBeVisible();

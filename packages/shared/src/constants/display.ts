@@ -88,6 +88,12 @@ export const DISPLAY_OPTIONS = {
     labelKey: 'admin.display.page_size.label',
     helpKey: 'admin.display.page_size.help',
   },
+  display_subtitle_badges: {
+    type: 'switch',
+    default: '1',
+    labelKey: 'admin.display.subtitle_badges.label',
+    helpKey: 'admin.display.subtitle_badges.help',
+  },
   display_language: {
     type: 'select',
     default: 'en',

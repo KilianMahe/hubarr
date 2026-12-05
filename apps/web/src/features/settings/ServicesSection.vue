@@ -3,10 +3,11 @@
 // Section « Services externes » (`admin/_services_list.html.twig`) : services
 // regroupés par catégorie, recherche, services connectés en premier et ouverts.
 import {
+  isInstanceType,
   SERVICE_SETTINGS,
   SETTINGS_SERVICE_GROUPS,
-  isInstanceType,
   type FlatServiceId,
+  type InstanceType,
   type ServiceId,
   type SettingsResponse,
 } from '@hubarr/shared';
@@ -78,12 +79,12 @@ function healthOf(id: ServiceId): HealthState {
   return healthStateOf(health.data.value?.services[id]);
 }
 
-function instanceHealth(type: 'radarr' | 'sonarr'): Record<string, HealthState> {
+function instanceHealth(type: InstanceType): Record<string, HealthState> {
   const rows = health.data.value?.instances[type] ?? [];
   return Object.fromEntries(rows.map((row) => [row.slug, healthStateOf(row.state)]));
 }
 
-function instanceLatency(type: 'radarr' | 'sonarr'): Record<string, number | null> {
+function instanceLatency(type: InstanceType): Record<string, number | null> {
   const rows = health.data.value?.instances[type] ?? [];
   return Object.fromEntries(rows.map((row) => [row.slug, row.latencyMs ?? null]));
 }
@@ -119,7 +120,7 @@ const flat = (id: ServiceId) => id as FlatServiceId;
       <v-expansion-panels v-model="opened" multiple variant="accordion" class="services-panels">
         <template v-for="id in group.ids" :key="id">
           <InstancesPanel
-            v-if="id === 'radarr' || id === 'sonarr'"
+            v-if="isInstanceType(id)"
             :type="id"
             :instances="settings.instances[id]"
             :health="instanceHealth(id)"

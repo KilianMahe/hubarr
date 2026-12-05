@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Contrats du « Vu » via Tracearr (lot 7) :
-//   GET  /api/profil/tracearr        association du compte et état de la synchronisation
-//   POST /api/profil/tracearr        choix de son identité Tracearr (`key: null` : aucune)
-//   POST /api/admin/tracearr/resync  réimport complet des lectures (admin)
-//   GET  /api/tracearr/watched       titres vus par l'utilisateur connecté
+// Contrats du « Vu » via Tracearr (lot 7 ; titres vus : `watched.ts`, lot 30) :
+//   GET  /api/profil/tracearr              association du compte et état de la synchronisation
+//   GET  /api/admin/users/:id/tracearr     identités proposées et association d'un compte (admin)
+//   POST /api/admin/users/:id/tracearr     identité Tracearr du compte (`key: null` : aucune, admin)
+//   POST /api/admin/tracearr/resync        réimport complet des lectures (admin)
+// Seul l'admin associe un compte à une identité, une identité à un seul
+// compte (PT-BLANC-01, #241) : sinon un compte lirait l'historique d'un autre.
 // Les identités Tracearr ne sont désignées que par un jeton opaque (`key`),
 // jamais par leur identifiant.
 
@@ -25,15 +27,21 @@ export const tracearrSyncStatusSchema = z.object({
 });
 export type TracearrSyncStatus = z.infer<typeof tracearrSyncStatusSchema>;
 
+/** Association du compte connecté (profil), sans la liste des identités. */
 export const tracearrLinkSchema = z.object({
-  /** `null` : association possible ; sinon la raison. */
+  /** `null` : Tracearr joignable ; sinon la raison. */
   unavailable: z.enum(TRACEARR_LINK_UNAVAILABLE).nullable(),
-  accounts: z.array(tracearrAccountSchema),
   /** Identité associée (`name` à `null` si Tracearr ne la connaît plus). */
   linked: z.object({ key: z.string(), name: z.string().nullable() }).nullable(),
   sync: tracearrSyncStatusSchema.nullable(),
 });
 export type TracearrLink = z.infer<typeof tracearrLinkSchema>;
+
+/** Association d'un compte vue par l'admin, avec les identités proposées. */
+export const tracearrAdminLinkSchema = tracearrLinkSchema.extend({
+  accounts: z.array(tracearrAccountSchema),
+});
+export type TracearrAdminLink = z.infer<typeof tracearrAdminLinkSchema>;
 
 export const tracearrLinkRequestSchema = z.object({
   key: z
@@ -42,22 +50,3 @@ export const tracearrLinkRequestSchema = z.object({
     .nullable(),
 });
 export type TracearrLinkRequest = z.infer<typeof tracearrLinkRequestSchema>;
-
-/** Épisode vu : `[saison, épisode]`. */
-const episodeRefSchema = z.tuple([z.number().int(), z.number().int()]);
-
-export const tracearrWatchedSchema = z.object({
-  /** Un compte Tracearr est associé à l'utilisateur connecté. */
-  linked: z.boolean(),
-  /** ID TMDB des films vus. */
-  movies: z.array(z.number().int()),
-  /** Séries dont au moins un épisode est vu, avec les épisodes vus (sans doublon). */
-  shows: z.array(
-    z.object({
-      tmdbId: z.number().int().nullable(),
-      tvdbId: z.number().int().nullable(),
-      episodes: z.array(episodeRefSchema),
-    }),
-  ),
-});
-export type TracearrWatched = z.infer<typeof tracearrWatchedSchema>;

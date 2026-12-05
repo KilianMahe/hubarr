@@ -139,6 +139,8 @@ export async function torrentEnv(
     configure?: Partial<Record<keyof typeof ORIGINS, Record<string, string>>>;
     /** Droits d'un utilisateur simple (aucun par défaut). */
     permissions?: UserPermissions;
+    /** Battement des flux temps réel (15 s par défaut). */
+    eventsHeartbeatMs?: number;
   } = {},
 ): Promise<TorrentEnv> {
   const database = await createTestDatabase();
@@ -147,7 +149,15 @@ export async function torrentEnv(
   const upstream = Object.fromEntries(
     Object.entries(ORIGINS).map(([id, origin]) => [id, fakeUpstream(agent, origin)]),
   ) as Record<keyof typeof ORIGINS, FakeUpstream>;
-  const app = buildApp({ database, dataDir: UNUSED_DATA_DIR, dispatcher: agent, ...noDns });
+  const app = buildApp({
+    database,
+    dataDir: UNUSED_DATA_DIR,
+    dispatcher: agent,
+    ...noDns,
+    ...(options.eventsHeartbeatMs === undefined
+      ? {}
+      : { eventsHeartbeatMs: options.eventsHeartbeatMs }),
+  });
   const userId = await createUser(database, {
     email: EMAIL,
     password: PASSWORD,

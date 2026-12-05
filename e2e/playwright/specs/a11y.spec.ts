@@ -62,6 +62,7 @@ for (const [name, path, ready] of [
   ['tableau de bord', '/tableau-de-bord', 'dashboard-view'],
   ['films', LIBRARY, 'movies-content'],
   ['découverte', '/decouverte', 'discover-view'],
+  ['recommandé pour vous', '/decouverte/recommandations', 'recommendations-view'],
   ['calendrier', '/calendrier', 'calendar-view'],
   ['qBittorrent', '/qbittorrent', 'torrents-qbittorrent'],
   // Écrans ajoutés ou retouchés en P5c.
@@ -72,6 +73,7 @@ for (const [name, path, ready] of [
   ['Tracearr', '/tracearr', 'tracearr-page'],
   ['paramètres', '/admin/settings', 'tab-services'],
   ['journal d’activité', '/admin/settings/system/audit', 'audit-list'],
+  ['utilisateurs et authentification unique', '/admin/settings/users', 'users-oidc'],
   // Écrans ajoutés ou retouchés en P5d.
   ['utilisateurs Tracearr', '/tracearr/utilisateurs', 'tracearr-users'],
   ['statistiques Tracearr', '/tracearr/statistiques', 'tracearr-quality'],
@@ -88,10 +90,16 @@ for (const [name, path, ready] of [
   // Lot 5.
   ['TrueNAS', '/truenas', 'truenas-widgets'],
   // Lot 6.
-  ['Plex', '/plex', 'plex-libraries'],
+  ['Plex', '/plex/en-cours', 'plex-libraries'],
   // Lot 8.2.
-  ['suivi de lecture Plex', '/plex/suivi', 'progress-user-card'],
-  ['suivi d’un utilisateur Plex', '/plex/suivi/101', 'progress-user-stats'],
+  ['suivi de lecture Plex', '/plex/utilisateurs', 'progress-user-card'],
+  ['suivi d’un utilisateur Plex', '/plex/utilisateurs/101', 'progress-user-stats'],
+  // Lot 26.2.
+  ['résumé Plex', '/plex', 'watch-summary-movies'],
+  // Lot 26.3 : suivi du compte connecté.
+  ['Mon Plex', '/plex/moi', 'plex-mine'],
+  ['statistiques Plex', '/plex/statistiques', 'plex-stats-weekdays'],
+  ['historique Plex', '/plex/historique', 'plex-history-row'],
   // Lot 15.
   ['nettoyage', '/nettoyage', 'cleanup-view'],
   ['réglages du nettoyage', '/admin/settings/automation/cleanup', 'cleanup-exclusions'],
@@ -100,6 +108,30 @@ for (const [name, path, ready] of [
   ['réglages des fichiers orphelins', '/admin/settings/automation/orphans', 'orphans-exclusions'],
   // Lot 17.
   ['langues automatiques', '/admin/settings/automation/plex-languages', 'plex-languages-history'],
+  // Lot 34.
+  ['alertes de lecture', '/admin/settings/automation/playback-alerts', 'playback-snapshot'],
+  // Lot 22.
+  ['à propos', '/a-propos', 'about-dependencies'],
+  // Lot 35 : page Musique (Lidarr).
+  ['musique', '/medias/musique/musique', 'music-grid'],
+  ['fiche d’un artiste', '/medias/musique/musique/1', 'album-row'],
+  ['fiche d’un album', '/medias/musique/musique/albums/12', 'track-row'],
+  ['sorties Lidarr', '/medias/musique/musique/sorties', 'music-release'],
+  ['file d’attente Lidarr', '/medias/musique/musique/file-attente', 'lidarr-queue-page'],
+  // Lot 35b : administration Lidarr.
+  ['profils de métadonnées', '/medias/musique/lidarr/profils-metadonnees', 'metadata-profile-row'],
+  ['dossiers racine Lidarr', '/medias/musique/lidarr/dossiers-racine', 'root-folder-row'],
+  // Lot 36b : administration Chaptarr.
+  ['qualité Chaptarr', '/livres/qualite', 'quality-profile-row'],
+  ['profils de métadonnées Chaptarr', '/livres/profils-metadonnees', 'metadata-profile-row'],
+  ['dossiers racine Chaptarr', '/livres/dossiers-racine', 'root-folder-row'],
+  // Lot 36 : page Livres (Chaptarr).
+  ['livres', '/livres', 'books-grid'],
+  ['fiche d’un livre', '/livres/12', 'book-file'],
+  ['fiche d’un auteur', '/livres/auteurs/1', 'author-book-row'],
+  ['auteurs', '/livres/auteurs', 'author-card'],
+  ['sorties Chaptarr', '/livres/sorties', 'books-release'],
+  ['file d’attente Chaptarr', '/livres/file-attente', 'books-queue-item'],
 ] as const) {
   test(`noms accessibles : ${name}`, async ({ page }) => {
     await page.goto(path);

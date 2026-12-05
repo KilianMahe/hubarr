@@ -82,6 +82,7 @@ const queueInterval = useLiveQuery({
   topic: () => `downloads.usenet.${client.value}`,
   queryKey: () => usenetKeys.queue(client.value),
   fallbackMs: USENET_POLL_MS,
+  family: 'downloads',
 });
 const queue = useQuery({
   queryKey: computed(() => usenetKeys.queue(client.value)),

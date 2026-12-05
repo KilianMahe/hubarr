@@ -77,8 +77,8 @@ const tagItems = computed(() =>
 );
 const userItems = computed(() =>
   (users.data.value ?? []).map((u) => ({
-    value: Number(u.id),
-    title: text(u.displayName, u.email, u.id),
+    value: u.id,
+    title: u.displayName,
   })),
 );
 const seasonItems = computed(() =>
@@ -163,6 +163,7 @@ async function save(): Promise<void> {
         :items="userItems"
         :label="t('jellyseerr.index.requested_by_label')"
         density="compact"
+        data-test="seerr-edit-requester"
       />
       <template v-if="request?.type === 'tv' && seasonItems.length > 0">
         <div class="text-caption text-muted mb-1">{{ t('jellyseerr.index.seasons_label') }}</div>

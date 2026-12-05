@@ -5,6 +5,7 @@
 import {
   DASHBOARD_SECTIONS,
   SERVICE_IDS,
+  isInstanceType,
   DEFAULT_USER_PREFERENCES,
   defaultDisplayValues,
   type AuthUser,
@@ -144,28 +145,15 @@ const EMPTY_SERVICE: FlatServiceState = {
 export function settingsOf(overrides: Partial<SettingsResponse> = {}): SettingsResponse {
   return {
     services: Object.fromEntries(
-      SERVICE_IDS.filter((id) => id !== 'radarr' && id !== 'sonarr').map((id) => [
-        id,
-        EMPTY_SERVICE,
-      ]),
+      SERVICE_IDS.filter((id) => !isInstanceType(id)).map((id) => [id, EMPTY_SERVICE]),
     ) as SettingsResponse['services'],
-    instances: { radarr: [], sonarr: [] },
+    instances: { radarr: [], sonarr: [], lidarr: [] },
     sidebar: Object.fromEntries([...SERVICE_IDS, 'calendar'].map((id) => [id, true])),
     display: { ...defaultDisplayValues(), display_timezone: '' },
     systemTimezone: 'Europe/Paris',
     timezones: ['Europe/Paris', 'UTC'],
     dashboard: DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
     backup: { exportable: 0, skipped: 0 },
-    about: {
-      version: '1.2.3',
-      nodeVersion: 'v24',
-      databasePath: '/data/hubarr.db',
-      databaseSize: 0,
-      avatarsDir: '/data/avatars',
-      userCount: 1,
-      serverTime: '2026-11-18T12:00:00.000Z',
-      timezone: 'UTC',
-    },
     ...overrides,
   };
 }

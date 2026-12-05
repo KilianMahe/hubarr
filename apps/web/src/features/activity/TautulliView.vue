@@ -31,6 +31,7 @@ import { useLiveQuery } from '../../app/live';
 import ActivityHeader from './ActivityHeader.vue';
 import { useRoute } from 'vue-router';
 import SectionTabs from './SectionTabs.vue';
+import TopTiles from './TopTiles.vue';
 import WatchSummary from './WatchSummary.vue';
 import { TAUTULLI_ROUTES, TAUTULLI_SECTIONS, tautulliSectionOf } from './tautulli-nav';
 
@@ -53,6 +54,7 @@ const activity = useQuery({
     mode: 'set',
     map: (data) => activitySchema.parse(data),
     fallbackMs: NOW_PLAYING_POLL_MS,
+    family: 'playback',
   }),
   retry: false,
 });
@@ -331,17 +333,12 @@ const statLists = computed(() => {
         </div>
       </div>
       <v-progress-linear v-if="stats.isPending.value" indeterminate color="primary" class="mb-4" />
-      <div v-else-if="tiles.length > 0" class="stat-tiles mb-4" data-test="activity-tiles">
-        <div v-for="tile in tiles" :key="tile.key" class="stat-tile" :data-tile="tile.key">
-          <div class="stat-tile__label">{{ t(tile.label) }}</div>
-          <div class="stat-tile__value text-truncate" :title="tile.value ?? ''">
-            {{ tile.value ?? '—' }}
-          </div>
-          <div v-if="tile.detail" class="stat-tile__detail mono text-truncate">
-            {{ tile.detail }}
-          </div>
-        </div>
-      </div>
+      <TopTiles
+        v-else-if="tiles.length > 0"
+        :tiles="tiles.map((tile) => ({ ...tile, label: t(tile.label) }))"
+        class="mb-4"
+        data-test="activity-tiles"
+      />
       <ChartCard
         :title="t('activity.weekdays')"
         :chart="weekdays.data.value"
@@ -492,77 +489,3 @@ const statLists = computed(() => {
     <TautulliMetadataDialog :rating-key="metadataKey" @close="metadataKey = null" />
   </v-container>
 </template>
-
-<style scoped>
-.stats-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  margin-bottom: 14px;
-}
-.stats-head__title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.stats-head__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-inline-start: auto;
-}
-.stats-head__user {
-  min-width: 200px;
-  max-width: 240px;
-}
-.stat-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.stat-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 16px 18px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 14px;
-  background: rgb(var(--v-theme-surface));
-}
-.stat-tile__label {
-  color: rgb(var(--v-theme-muted));
-  font-size: 0.75rem;
-}
-.stat-tile__value {
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-.stat-tile__detail {
-  color: rgb(var(--v-theme-muted));
-  font-size: 0.75rem;
-}
-@media (max-width: 1279px) {
-  .stat-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 959px) {
-  .stats-head__filters {
-    margin-inline-start: 0;
-    width: 100%;
-  }
-  .stats-head__user {
-    flex: 1 1 160px;
-    max-width: none;
-  }
-  .stat-tile {
-    padding: 12px 14px;
-  }
-  .stat-tile__value {
-    font-size: 0.9375rem;
-  }
-}
-</style>

@@ -21,6 +21,7 @@ import { torrentEnv, type TorrentEnv } from '../torrents/torrent-env';
 const TAUTULLI = 'http://tautulli.test:8181';
 const TRACEARR = 'http://tracearr.test:3000';
 const EMBY = 'http://emby.test:8096';
+const JELLYFIN = 'http://jellyfin.test:8096';
 const PLEX = 'http://plex.test:32400';
 const SERVER = '11111111-2222-3333-4444-555555555555';
 
@@ -36,6 +37,7 @@ async function open(
     tautulli: 'read',
     tracearr: 'read',
     emby: 'read',
+    jellyfin: 'read',
     plex: 'read',
   },
 ): Promise<TorrentEnv> {
@@ -43,6 +45,7 @@ async function open(
   applyServicePatch(env.database.db, 'tautulli', { url: TAUTULLI, apiKey: 't-key' });
   applyServicePatch(env.database.db, 'tracearr', { url: TRACEARR, apiKey: 'trr_pub_x' });
   applyServicePatch(env.database.db, 'emby', { url: EMBY, apiKey: 'e-key' });
+  applyServicePatch(env.database.db, 'jellyfin', { url: `${JELLYFIN}/`, apiKey: 'j-key' });
   applyServicePatch(env.database.db, 'plex', { url: PLEX, apiKey: 'p-token' });
   return env;
 }
@@ -635,6 +638,52 @@ describe('Emby', () => {
       .intercept({ path: (p) => p.startsWith('/emby/Items?'), method: 'GET' })
       .reply(500, 'boom');
     expect((await current.browser.get('/api/emby/latest')).json()).toEqual([]);
+  });
+});
+
+describe('Jellyfin', () => {
+  const auth = { authorization: 'MediaBrowser Token="j-key"' };
+
+  it('activité sans préfixe /emby, jeton MediaBrowser, affiches et fiche TMDB', async () => {
+    const current = await open();
+    const pool = current.agent.get(JELLYFIN);
+    pool
+      .intercept({ path: '/Sessions', method: 'GET', headers: auth })
+      .reply(200, [
+        {
+          Id: 's',
+          NowPlayingItem: { Id: 'ab'.repeat(16), Type: 'Movie', Name: 'Film' },
+          PlayState: { PlayMethod: 'Transcode' },
+        },
+      ])
+      .persist();
+    pool
+      .intercept({ path: (p) => p.startsWith('/Items?'), method: 'GET', headers: auth })
+      .reply(200, { Items: [{ Type: 'Series', ProviderIds: { Tmdb: '1399' } }] })
+      .persist();
+    expect((await current.browser.get('/api/jellyfin/activity')).json<Activity>()).toMatchObject({
+      connected: true,
+      transcodeCount: 1,
+      sessions: [{ title: 'Film', poster: `api/jellyfin/image?item=${'ab'.repeat(16)}` }],
+    });
+    expect(
+      (await current.browser.get(`/api/jellyfin/quicklook/${'cd'.repeat(16)}`)).json(),
+    ).toEqual({ type: 'tv', id: 1399 });
+    expect((await current.browser.get('/api/jellyfin/image?item=..%2Fx')).statusCode).toBe(404);
+  });
+
+  it('droit propre à Jellyfin : la lecture d’Emby ne suffit pas', async () => {
+    const current = await open('user', { emby: 'read' });
+    expect((await current.browser.get('/api/jellyfin/activity')).statusCode).toBe(403);
+  });
+
+  it('clé refusée → activité en erreur « auth »', async () => {
+    const current = await open();
+    current.agent.get(JELLYFIN).intercept({ path: '/Sessions', method: 'GET' }).reply(401, 'no');
+    expect((await current.browser.get('/api/jellyfin/activity')).json<Activity>()).toMatchObject({
+      connected: false,
+      error: 'auth',
+    });
   });
 });
 

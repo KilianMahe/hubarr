@@ -2,7 +2,7 @@
 // Activité (P3e) : logique des graphiques et pages Tautulli et Tracearr
 // montées (lectures en cours, statistiques, graphiques, historique).
 
-import type { Chart } from '@hubarr/shared';
+import type { Chart, UserPermissions } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
@@ -21,7 +21,7 @@ import {
 import { barIndexAt, niceScale } from '../src/app/chart-hover';
 import { ACTIVITY } from './activity-fixtures';
 import { click } from './arr-admin-fixtures';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
+import { ADMIN, bootstrapOf, fakeFetch, mountApp, setViewportWidth, settle } from './helpers';
 
 beforeAll(async () => {
   await setLocale('en');
@@ -108,6 +108,8 @@ async function mount(
   path: string,
   routes: Parameters<typeof fakeFetch>[0],
   role: 'admin' | 'user' = 'user',
+  // Lecture des sources : un compte sans droit sur Plex/Emby n'aurait que « Mon Plex ».
+  permissions: UserPermissions = { tautulli: 'read', tracearr: 'read', emby: 'read', plex: 'read' },
 ) {
   const fetch = fakeFetch({
     'GET /api/health/services': () => ({
@@ -131,7 +133,10 @@ async function mount(
     instances: { radarr: [], sonarr: [] },
     sidebar: {},
   };
-  const app = await mountApp(path, bootstrapOf({ user: { ...ADMIN, role }, services }));
+  const app = await mountApp(
+    path,
+    bootstrapOf({ user: { ...ADMIN, role, permissions }, services }),
+  );
   mounted.push(app.wrapper);
   await settle();
   return { ...app, fetch };
@@ -328,7 +333,7 @@ describe('pages', () => {
   });
 
   it('Plex : lectures, derniers ajouts (saison), bibliothèques ; bascule vers Emby', async () => {
-    const { fetch, router } = await mount('/plex', {
+    const { fetch, router } = await mount('/plex/en-cours', {
       'GET /api/plex/activity': () => ({ body: ACTIVITY }),
       'GET /api/plex/latest': () => ({
         body: [
@@ -379,7 +384,78 @@ describe('pages', () => {
     expect(fetch.calls.some((c) => c.url === '/api/emby/libraries')).toBe(false);
   });
 
-  it('Plex : mon suivi sur la page ; liste des utilisateurs puis page d’un utilisateur (admin)', async () => {
+  it('Plex : niveau personnel — « Mon Plex » seul, sans onglets ni lecture du serveur', async () => {
+    const { fetch, router } = await mount(
+      '/plex/historique',
+      {
+        'GET /api/plex/progress/me': () => ({
+          body: { linked: false, available: true, resume: [], nextUp: [], paused: [] },
+        }),
+      },
+      'user',
+      { plex: 'personal' },
+    );
+    expect(router.currentRoute.value.fullPath).toBe('/plex/moi');
+    expect(document.querySelector('[data-test="plex-nav"]')).toBeNull();
+    expect(document.querySelector('[data-test="plex-mine-unlinked"]')?.textContent).toContain(
+      t('media_server.mine.unlinked', { service: 'Plex' }),
+    );
+    expect(fetch.calls.filter((c) => c.url.startsWith('/api/plex/')).map((c) => c.url)).toEqual([
+      '/api/plex/progress/me',
+    ]);
+  });
+
+  it.each([
+    ['empty', true],
+    ['unavailable', false],
+  ])('Plex : « Mon Plex » sans titre (%s) : un message', async (state, available) => {
+    await mount(
+      '/plex/moi',
+      {
+        'GET /api/plex/progress/me': () => ({
+          body: { linked: true, available, resume: [], nextUp: [], paused: [] },
+        }),
+      },
+      'user',
+      { plex: 'read' },
+    );
+    expect(document.querySelector('[data-test="plex-nav"]')).not.toBeNull();
+    expect(document.querySelector(`[data-test="plex-mine-${state}"]`)).not.toBeNull();
+  });
+
+  it('Mon Plex sur mobile : séries en pause en rangée défilante, pas en grille', async () => {
+    setViewportWidth(390);
+    try {
+      const paused = (id: string) => ({
+        id,
+        title: `Série ${id}`,
+        poster: null,
+        remaining: 3,
+        percent: 40,
+        lastViewedAt: null,
+      });
+      await mount('/plex/moi', {
+        'GET /api/plex/progress/me': () => ({
+          body: {
+            linked: true,
+            available: true,
+            resume: [],
+            nextUp: [],
+            paused: [paused('1'), paused('2'), paused('3')],
+          },
+        }),
+      });
+      const row = document.querySelector('[data-test="plex-progress-paused"]');
+      expect(row?.classList.contains('media-row')).toBe(true);
+      expect(row?.querySelector('.progress-grid')).toBeNull();
+      expect(row?.querySelectorAll('[data-test="progress-grid-item"]')).toHaveLength(3);
+      expect(row?.querySelector('[data-test="poster-progress"]')).not.toBeNull();
+    } finally {
+      setViewportWidth(1280);
+    }
+  });
+
+  it('Plex : mon suivi dans son onglet ; liste des utilisateurs puis page d’un utilisateur (admin)', async () => {
     const movie = {
       id: '10',
       mediaType: 'movie',
@@ -416,19 +492,13 @@ describe('pages', () => {
       id: '101',
       name: 'carol',
       account: { id: 2, displayName: 'Carol' },
-      available: true,
-      resumeCount: 0,
-      nextUpCount: 1,
-      pausedCount: 1,
+      lastActivityAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
       plays: 3,
       watchTimeMs: 3_600_000,
     };
     const { fetch, router } = await mount(
-      '/plex',
+      '/plex/moi',
       {
-        'GET /api/plex/activity': () => ({ body: { ...ACTIVITY, sessions: [], streamCount: 0 } }),
-        'GET /api/plex/latest': () => ({ body: [] }),
-        'GET /api/plex/libraries': () => ({ body: [] }),
         'GET /api/plex/progress/me': () => ({
           body: {
             linked: true,
@@ -438,7 +508,7 @@ describe('pages', () => {
             paused: [paused],
           },
         }),
-        'GET /api/plex/progress': () => ({
+        'GET /api/plex/progress/users': () => ({
           body: {
             available: true,
             history: { days: 30, plays: 4, watchTimeMs: 9_600_000, viewers: 2, truncated: false },
@@ -470,20 +540,29 @@ describe('pages', () => {
     expect(grid?.querySelector('[data-test="progress-grid-item"]')?.textContent).toContain(
       'En pause',
     );
-    // Le suivi des autres n'est pas sur cette page : il a son onglet.
-    expect(fetch.calls.some((c) => c.url === '/api/plex/progress')).toBe(false);
+    // Le suivi des autres n'est pas sur cette page : il a son onglet ; les
+    // lectures en cours non plus.
+    expect(fetch.calls.some((c) => c.url.startsWith('/api/plex/progress/users'))).toBe(false);
+    expect(fetch.calls.some((c) => c.url === '/api/plex/activity')).toBe(false);
 
+    // Ancienne adresse de l'onglet : redirigée vers « Utilisateurs ».
     await router.push('/plex/suivi');
     await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/plex/utilisateurs');
     expect(document.querySelector('[data-tile="plays"]')?.textContent).toContain('4');
     expect(document.querySelector('[data-tile="watch_time"]')?.textContent).toContain('2h 40m');
     const card = document.querySelector<HTMLElement>('[data-test="progress-user-card"]');
     expect(card?.textContent).toContain('carol');
     expect(card?.textContent).toContain(t('watch_progress.users.account', { name: 'Carol' }));
     expect(card?.textContent).toContain('1h 00m');
+    expect(card?.querySelector('[data-test="progress-user-activity"]')?.textContent).toContain(
+      t('watch_progress.users.last_activity', { when: '2 hours ago' }),
+    );
+    // Liste légère : le suivi d'un utilisateur n'est lu qu'à l'ouverture de sa page.
+    expect(fetch.calls.some((c) => c.url === '/api/plex/progress/users/101')).toBe(false);
     card?.click();
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/plex/suivi/101');
+    expect(router.currentRoute.value.fullPath).toBe('/plex/utilisateurs/101');
     expect(document.querySelector('[data-test="progress-user-name"]')?.textContent).toContain(
       'carol',
     );
@@ -502,7 +581,134 @@ describe('pages', () => {
     expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/31')).toBe(true);
   });
 
-  it('Emby : compte non relié ou non admin → ni rangées, ni onglets, ni page du suivi', async () => {
+  it('Plex : onglets (lot 26.2) — résumé, statistiques et historique tirés de l’historique', async () => {
+    const rank = (id: string, label: string, plays: number) => ({
+      id,
+      label,
+      poster: null,
+      userKey: null,
+      plays,
+      watchTimeMs: plays * 3_600_000,
+    });
+    const chart = (categories: string[]) => ({
+      categories,
+      series: [
+        { name: 'movies', data: categories.map(() => 1) },
+        { name: 'episodes', data: categories.map(() => 2) },
+      ],
+    });
+    const historyRow = (i: number) => ({
+      id: `h${String(i)}`,
+      ratingKey: i === 0 ? '5001' : null,
+      mediaType: i === 0 ? 'movie' : 'episode',
+      title: i === 0 ? 'Orbite Basse' : `Épisode ${String(i)}`,
+      seriesName: i === 0 ? null : 'Les Veilleurs',
+      episodeCode: i === 0 ? null : `S01E${String(i).padStart(2, '0')}`,
+      poster: null,
+      userName: 'carol',
+      viewedAt: 1_795_000_000 - i * 3_600,
+      durationMs: i === 0 ? 6_000_000 : null,
+    });
+    const { fetch, router } = await mount('/plex', {
+      'GET /api/plex/summary': () => ({
+        body: {
+          range: 30,
+          available: true,
+          totals: { plays: 12, watchTimeMs: 7_200_000, viewers: 2, transcodePercent: null },
+          topUsers: [rank('user:101', 'carol', 8)],
+          topMovies: [rank('movie:5001', 'Orbite Basse', 3)],
+          topShows: [],
+          topClients: [],
+          truncated: false,
+        },
+      }),
+      'GET /api/plex/history': (call) => {
+        const start = Number(new URL(call.url, 'http://x').searchParams.get('start') ?? '0');
+        return {
+          body: {
+            available: true,
+            rows:
+              start === 0 ? Array.from({ length: 6 }, (_, i) => historyRow(i)) : [historyRow(9)],
+            nextStart: start === 0 ? 25 : null,
+          },
+        };
+      },
+      'GET /api/plex/stats': () => ({
+        body: {
+          range: 30,
+          available: true,
+          truncated: false,
+          users: [
+            { id: '1', name: 'alex' },
+            { id: '101', name: 'carol' },
+          ],
+          totals: { plays: 12, watchTimeMs: 7_200_000 },
+          topMovie: rank('movie:5001', 'Orbite Basse', 3),
+          topShow: rank('show:5100', 'Les Veilleurs', 6),
+          topUser: rank('user:101', 'carol', 8),
+          busiestDay: { date: '2026-11-21', plays: 5 },
+          daily: chart(['2026-11-20', '2026-11-21']),
+          weekdays: chart(['1', '2', '3', '4', '5', '6', '7']),
+          hours: chart(['0', '1']),
+          byUser: { categories: ['carol'], series: [{ name: 'plays', data: [8] }] },
+        },
+      }),
+      'GET /api/plex/quicklook/5001': () => ({ body: { type: 'movie', id: 7001 } }),
+      'GET /api/tableau-de-bord/quicklook/tmdb/movie/7001': () => ({ status: 404, body: {} }),
+    });
+    // Résumé : page d'entrée, sans tuile transcodée ni classement des clients.
+    expect(document.querySelector('[data-test="plex-page"]')?.getAttribute('data-section')).toBe(
+      'summary',
+    );
+    const totals = document.querySelector('[data-test="watch-summary-totals"]');
+    expect(totals?.querySelector('[data-tile="plays"]')?.textContent).toContain('12');
+    expect(totals?.querySelector('[data-tile="transcoded"]')).toBeNull();
+    expect(document.querySelector('[data-test="watch-summary-clients"]')).toBeNull();
+    expect(document.querySelector('[data-test="watch-summary-users"]')?.textContent).toContain(
+      'carol',
+    );
+    // Dernières lectures : cinq, puis « Tout voir » ; pas de lecture en cours ici.
+    expect(document.querySelectorAll('[data-test="plex-history-row"]')).toHaveLength(5);
+    expect(fetch.calls.some((c) => c.url === '/api/plex/activity')).toBe(false);
+    const tabs = [...document.querySelectorAll('[data-test="plex-nav"] .v-tab')].map((tab) =>
+      tab.textContent.trim(),
+    );
+    expect(tabs).toEqual(['Summary', 'Now playing', 'My Plex', 'Statistics', 'History']);
+
+    // Statistiques : tuiles, jours traduits, filtre utilisateur.
+    await router.push('/plex/statistiques');
+    await settle();
+    const tiles = document.querySelector('[data-test="plex-stats-tiles"]');
+    expect(tiles?.querySelector('[data-tile="movie"]')?.textContent).toContain('Orbite Basse');
+    expect(tiles?.querySelector('[data-tile="show"]')?.textContent).toContain('Les Veilleurs');
+    expect(tiles?.querySelector('[data-tile="user"]')?.textContent).toContain('8 plays');
+    expect(tiles?.querySelector('[data-tile="day"]')?.textContent).toContain('5 plays');
+    expect(document.querySelector('[data-test="plex-stats-weekdays"]')?.textContent).toContain(
+      t('calendar.weekdays.short.0'),
+    );
+    expect(document.querySelector('[data-test="plex-stats-weekdays"]')?.textContent).toContain(
+      'Movies',
+    );
+    expect(fetch.calls.some((c) => c.url === '/api/plex/stats?range=30')).toBe(true);
+
+    // Historique : page suivante, ouverture d'une lecture encore sur le serveur.
+    await router.push('/plex/historique');
+    await settle();
+    expect(document.querySelectorAll('[data-test="plex-history-row"]')).toHaveLength(6);
+    document.querySelector<HTMLElement>('[data-test="plex-history-more"]')?.click();
+    await settle();
+    expect(fetch.calls.some((c) => c.url === '/api/plex/history?start=25')).toBe(true);
+    expect(document.querySelectorAll('[data-test="plex-history-row"]')).toHaveLength(7);
+    expect(document.querySelector('[data-test="plex-history-more"]')).toBeNull();
+    const first = document.querySelector<HTMLElement>('[data-test="plex-history-row"]');
+    expect(first?.textContent).toContain('Orbite Basse');
+    expect(first?.textContent).toContain('carol');
+    first?.click();
+    await settle();
+    expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/5001')).toBe(true);
+  });
+
+  it('Emby : compte non relié ou non admin → message dans « Mon Emby », ni page du suivi', async () => {
     const { fetch, router } = await mount('/emby', {
       'GET /api/emby/activity': () => ({ body: ACTIVITY }),
       'GET /api/emby/latest': () => ({ body: [] }),
@@ -510,13 +716,20 @@ describe('pages', () => {
         body: { linked: false, available: true, resume: [], nextUp: [], paused: [] },
       }),
     });
-    expect(document.querySelector('[data-test="emby-progress-resume"]')).toBeNull();
-    expect(document.querySelector('.v-tabs')).toBeNull();
-    expect(fetch.calls.some((c) => c.url === '/api/emby/progress/me')).toBe(true);
-    await router.push('/emby/suivi');
+    const tabs = [...document.querySelectorAll('[data-test="emby-nav"] .v-tab')].map((tab) =>
+      tab.textContent.trim(),
+    );
+    expect(tabs).toEqual(['Now playing', 'My Emby']);
+    // Le suivi du compte n'est lu que dans son onglet.
+    expect(fetch.calls.some((c) => c.url === '/api/emby/progress/me')).toBe(false);
+    await router.push('/emby/moi');
     await settle();
-    expect(router.currentRoute.value.name).not.toBe('emby-progress');
-    expect(fetch.calls.some((c) => c.url === '/api/emby/progress')).toBe(false);
+    expect(document.querySelector('[data-test="emby-progress-resume"]')).toBeNull();
+    expect(document.querySelector('[data-test="emby-mine-unlinked"]')).not.toBeNull();
+    await router.push('/emby/utilisateurs');
+    await settle();
+    expect(router.currentRoute.value.name).not.toBe('emby-users');
+    expect(fetch.calls.some((c) => c.url === '/api/emby/progress/users')).toBe(false);
   });
 
   it('Tracearr : onglets (V9) — résumé, statistiques, historique paginé', async () => {

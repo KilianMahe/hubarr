@@ -4,7 +4,7 @@
 // Sonarr, qBittorrent), sinon écran de bienvenue. « Dernière page visitée » est
 // gardée dans le navigateur (`localStorage`, cookie dans l'original).
 
-import type { BootstrapServices } from '@hubarr/shared';
+import { INSTANCE_TYPES, isInstanceType, type BootstrapServices } from '@hubarr/shared';
 import type { RouteLocationNormalized, RouteLocationRaw, Router } from 'vue-router';
 import { isConfigured, serviceIndexLocation } from './services';
 
@@ -72,8 +72,7 @@ function lastVisitedTarget(
   hasRoute: (name: string) => boolean,
 ): RouteLocationRaw | null {
   if (last === null || !hasRoute(last.name)) return null;
-  if (last.name === 'radarr' || last.name === 'sonarr')
-    return serviceIndexLocation(services, last.name);
+  if (isInstanceType(last.name)) return serviceIndexLocation(services, last.name);
   if (last.name === 'usenet') {
     const client = last.params?.client;
     return client === 'sabnzbd' || client === 'nzbget'
@@ -90,6 +89,7 @@ function lastVisitedTarget(
 const SERVICE_OF_ROUTE: Record<string, Parameters<typeof isConfigured>[1]> = {
   tmdb: 'tmdb',
   prowlarr: 'prowlarr',
+  chaptarr: 'chaptarr',
   seerr: 'seerr',
   qbittorrent: 'qbittorrent',
   deluge: 'deluge',
@@ -128,7 +128,7 @@ export function resolveHome(
   if (preferred !== null) return preferred;
   // Repli : premier service configuré (un service désactivé n'est pas configuré).
   if (isConfigured(services, 'tmdb')) return { name: 'tmdb' };
-  for (const type of ['radarr', 'sonarr'] as const) {
+  for (const type of INSTANCE_TYPES) {
     const index = isConfigured(services, type) ? serviceIndexLocation(services, type) : null;
     if (index !== null) return index;
   }

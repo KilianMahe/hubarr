@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Carte « Tracearr » du profil (lot 7) : choix de son compte Tracearr, qui
-// alimente les badges « Vu » des fiches et de la bibliothèque ; état de la
-// synchronisation ; « Resynchroniser » (réimport complet) pour l'admin. Le
-// premier import tourne en arrière-plan : la carte se relit jusqu'à sa fin.
+// Carte « Tracearr » du profil (lot 7) : compte Tracearr associé par l'admin
+// (PT-BLANC-01, #241), qui alimente les badges « Vu » des fiches et de la
+// bibliothèque ; état de la synchronisation ; « Resynchroniser » (réimport
+// complet) pour l'admin. Le premier import tourne en arrière-plan : la carte
+// se relit jusqu'à sa fin.
 import type { TracearrLink } from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, watch } from 'vue';
@@ -46,16 +47,6 @@ function received(next: TracearrLink): void {
   void queryClient.invalidateQueries({ queryKey: WATCHED_KEY });
 }
 
-const setLink = useMutation({
-  mutationFn: (key: string | null) => watchedApi.setLink({ key }),
-  onSuccess: (next) => {
-    received(next);
-    notify.success(next.linked ? 'profile.tracearr.linked' : 'profile.tracearr.unlinked');
-  },
-  onError: () => {
-    notify.error('error.generic.message');
-  },
-});
 const resync = useMutation({
   mutationFn: () => watchedApi.resync(),
   onSuccess: (next) => {
@@ -67,20 +58,11 @@ const resync = useMutation({
   },
 });
 
-const items = computed(() => {
-  const data = link.data.value;
-  if (data === undefined) return [];
-  const accounts = data.accounts.map((account) => ({ title: account.name, value: account.key }));
-  // Compte associé que Tracearr ne connaît plus : reste affiché pour être retiré.
-  if (data.linked !== null && !accounts.some((item) => item.value === data.linked?.key)) {
-    accounts.unshift({
-      title: data.linked.name ?? t('profile.tracearr.unknown_account'),
-      value: data.linked.key,
-    });
-  }
-  return accounts;
+const linkedName = computed(() => {
+  const linked = link.data.value?.linked;
+  if (!linked) return null;
+  return linked.name ?? t('profile.tracearr.unknown_account');
 });
-const selected = computed(() => link.data.value?.linked?.key ?? null);
 
 const syncText = computed(() => {
   const sync = link.data.value?.sync;
@@ -110,18 +92,13 @@ const syncText = computed(() => {
           data-test="profile-tracearr-unavailable"
           >{{ t(`profile.tracearr.unavailable_${link.data.value.unavailable}`) }}</v-alert
         >
-        <v-select
-          :model-value="selected"
-          :items="items"
-          :label="t('profile.tracearr.account')"
-          :placeholder="t('profile.tracearr.none')"
-          :disabled="link.data.value.unavailable !== null && selected === null"
-          :loading="setLink.isPending.value"
-          clearable
-          persistent-placeholder
-          data-test="profile-tracearr-account"
-          @update:model-value="(key: string | null) => setLink.mutate(key ?? null)"
-        />
+        <div class="text-body-medium mb-2" data-test="profile-tracearr-account">
+          {{
+            linkedName === null
+              ? t('profile.tracearr.not_linked')
+              : t('profile.tracearr.linked_to', { name: linkedName })
+          }}
+        </div>
         <div
           v-if="syncText"
           class="d-flex align-center ga-2 text-body-small"

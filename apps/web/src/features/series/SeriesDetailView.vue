@@ -75,6 +75,8 @@ import SeriesFileManager from './SeriesFileManager.vue';
 import SeriesHistoryPanel from './SeriesHistoryPanel.vue';
 import SeriesRenamePanel from './SeriesRenamePanel.vue';
 import SeriesSeasons from './SeriesSeasons.vue';
+import SubtitleSearchDialog from '../bazarr/SubtitleSearchDialog.vue';
+import { useSeriesSubtitles } from '../bazarr/bazarr-api';
 import { episodeCode } from './library';
 import { seriesApi, seriesKeys } from './series-api';
 import { queuedEpisodes, releaseLabels, type SearchState } from './series-detail';
@@ -149,10 +151,18 @@ const queue = useQuery({
     topic: () => (open.value ? `queue.sonarr.${props.value.slug}` : null),
     queryKey: () => seriesKeys.queue(props.value.slug),
     fallbackMs: SERIES_QUEUE_POLL_MS,
+    family: 'downloads',
   }),
   retry: false,
 });
 const queued = computed(() => queuedEpisodes(queue.data.value ?? [], id.value));
+
+// Sous-titres des épisodes (Bazarr, lot 33) : langues par épisode et recherche.
+const subtitles = useSeriesSubtitles(() => id.value);
+const subtitleSearch = ref<{ open: boolean; episodeId: number | null }>({
+  open: false,
+  episodeId: null,
+});
 // Un épisode sorti de la file vient d'être importé : épisodes et fichiers à relire.
 watch(queued, (current, previous) => {
   if (![...previous.keys()].some((key) => !current.has(key))) return;
@@ -233,6 +243,9 @@ const year = computed(() => series.value?.year ?? preview.value?.year ?? null);
 const fanart = computed(() => posterUrl(series.value?.fanart ?? null, 'w1280'));
 const poster = computed(() =>
   posterUrl(series.value?.poster ?? preview.value?.poster ?? null, 'w342'),
+);
+const posterLarge = computed(() =>
+  posterUrl(series.value?.poster ?? preview.value?.poster ?? null, 'w780'),
 );
 
 /** Relit la fiche, ses épisodes et ses fichiers (après une commande ou une modification). */
@@ -690,6 +703,7 @@ useActionBar(() =>
       :title="title"
       :fanart="fanart"
       :poster="poster"
+      :poster-large="posterLarge"
       title-test="series-title"
       back-test="series-detail-close"
       tone="series"
@@ -896,6 +910,7 @@ useActionBar(() =>
               :searches="searches"
               :watched="watchedEpisodes"
               :queued="queued"
+              :subtitles="subtitles.episodes.value"
               @season-monitor="seasonMonitor"
               @episode-monitor="episodeMonitor"
               @search-episode="searchEpisode"
@@ -910,6 +925,16 @@ useActionBar(() =>
               @season-rename="(season) => openPanel({ kind: 'rename', season })"
               @season-history="(season) => openPanel({ kind: 'history', season })"
               @delete-file="askDeleteFile"
+              @subtitle-search="
+                (episode) => (subtitleSearch = { open: true, episodeId: episode.id })
+              "
+            />
+            <SubtitleSearchDialog
+              v-model="subtitleSearch.open"
+              kind="episode"
+              :item-id="subtitleSearch.episodeId"
+              :series-id="id"
+              @downloaded="subtitles.query.refetch()"
             />
           </DetailCard>
 

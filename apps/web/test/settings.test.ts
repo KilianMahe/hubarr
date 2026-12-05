@@ -6,6 +6,7 @@ import {
   NOTIFICATION_EVENTS,
   SERVICE_IDS,
   defaultDisplayValues,
+  isInstanceType,
   type FlatServiceId,
   type FlatServiceState,
   type NotificationLogEntry,
@@ -53,30 +54,20 @@ function settingsOf(
   instances: Partial<SettingsResponse['instances']> = {},
 ): SettingsResponse {
   const all = Object.fromEntries(
-    SERVICE_IDS.filter((id) => id !== 'radarr' && id !== 'sonarr').map((id) => [
+    SERVICE_IDS.filter((id) => !isInstanceType(id)).map((id) => [
       id,
       { ...EMPTY, ...services[id] },
     ]),
   ) as SettingsResponse['services'];
   return {
     services: all,
-    instances: { radarr: [], sonarr: [], ...instances },
+    instances: { radarr: [], sonarr: [], lidarr: [], ...instances },
     sidebar: Object.fromEntries([...SERVICE_IDS, 'calendar'].map((id) => [id, true])),
     display: { ...defaultDisplayValues(), display_timezone: '' },
     systemTimezone: 'Europe/Paris',
     timezones: ['Europe/Paris', 'UTC'],
     dashboard: DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
     backup: { exportable: 0, skipped: 0 },
-    about: {
-      version: '1.2.3',
-      nodeVersion: 'v24.0.0',
-      databasePath: '/data/hubarr.db',
-      databaseSize: 4096,
-      avatarsDir: '/data/avatars',
-      userCount: 1,
-      serverTime: '2026-11-18T12:00:00.000Z',
-      timezone: 'UTC',
-    },
   };
 }
 
@@ -395,7 +386,9 @@ describe('paramètres : tâches planifiées', () => {
   const TASK: ScheduledTask = {
     id: 'sonarr_tba_refresh',
     enabled: false,
+    mode: 'interval',
     intervalMinutes: 60,
+    dailyTime: '00:00',
     running: false,
     lastRun: null,
     nextRunAt: null,
@@ -429,6 +422,49 @@ describe('paramètres : tâches planifiées', () => {
     expect(card.text()).not.toContain(t('admin.tasks.not_scheduled'));
   });
 
+  it('tâche quotidienne : heure affichée, enregistrée seulement si elle change', async () => {
+    const daily: ScheduledTask = {
+      ...TASK,
+      id: 'plex_metadata_refresh',
+      mode: 'daily',
+      enabled: true,
+      nextRunAt: '2026-11-18T23:00:00.000Z',
+    };
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        'GET /api/admin/settings/tasks': () => ({ body: { tasks: [daily] } }),
+        'POST /api/admin/settings/tasks/plex_metadata_refresh/save': () => ({
+          body: { ...daily, dailyTime: '03:30' },
+        }),
+      },
+      '#section-tasks',
+    );
+    const card = wrapper.get('[data-task="plex_metadata_refresh"]');
+    expect(card.text()).toContain(t('admin.tasks.plex_metadata_refresh.title'));
+    expect(card.text()).toContain(t('admin.tasks.mode.daily'));
+    expect(card.find('[data-test="task-interval"]').exists()).toBe(false);
+    const time = card.get<HTMLInputElement>('[data-test="task-time"] input');
+    expect(time.element.value).toBe('00:00');
+
+    const saves = () =>
+      fake.calls.filter(
+        (item) => item.url === '/api/admin/settings/tasks/plex_metadata_refresh/save',
+      );
+    // Heure inchangée ou incomplète : rien n'est envoyé.
+    await time.trigger('change');
+    time.element.value = '';
+    await time.trigger('change');
+    await settle();
+    expect(saves()).toHaveLength(0);
+
+    time.element.value = '03:30';
+    await time.trigger('change');
+    await settle();
+    expect(saves().map((call) => call.body)).toEqual([{ dailyTime: '03:30' }]);
+    expect(card.get<HTMLInputElement>('[data-test="task-time"] input').element.value).toBe('03:30');
+  });
+
   it('« Lancer maintenant » affiche le bilan du passage', async () => {
     const done: ScheduledTask = {
       ...TASK,
@@ -455,13 +491,6 @@ describe('paramètres : tâches planifiées', () => {
     const notify = useNotifyStore();
     expect(notify.queue.map((item) => item.key)).toContain('admin.tasks.run_done');
     expect(notify.history.map((entry) => entry.key)).not.toContain('admin.tasks.run_done');
-  });
-});
-
-describe('paramètres : à propos', () => {
-  it('l’ancre ouvre l’onglet et affiche la version', async () => {
-    const { wrapper } = await open(settingsOf(), {}, '#section-about');
-    expect(wrapper.get('#section-about').text()).toContain('1.2.3');
   });
 });
 
@@ -506,15 +535,15 @@ describe('paramètres : groupes et adresses (lot 13)', () => {
     expect(wrapper.findAll('[data-test^="tab-"]')).toHaveLength(15);
     expect(wrapper.find('.settings-content').exists()).toBe(false);
 
-    await wrapper.get('[data-test="tab-about"]').trigger('click');
+    await wrapper.get('[data-test="tab-backup"]').trigger('click');
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/system/about');
-    expect($('[data-test="page-title"]')?.textContent.trim()).toBe(t('admin.nav.about'));
+    expect(router.currentRoute.value.fullPath).toBe('/admin/settings/system/backup');
+    expect($('[data-test="page-title"]')?.textContent.trim()).toBe(t('admin.nav.backup'));
     expect($('[data-test="page-header"] .page-header__meta')?.textContent.trim()).toBe(
       t('admin.nav.group_system'),
     );
     expect(wrapper.find('[data-test="settings-nav"]').exists()).toBe(false);
-    expect(wrapper.find('[data-section="about"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="backup"]').exists()).toBe(true);
 
     $('[data-test="page-back"]')?.click();
     await settle();
@@ -581,6 +610,7 @@ describe('paramètres : notifications', () => {
   ];
   const snapshot = (channels: NotificationChannel[], log: NotificationLogEntry[] = []) => ({
     publicUrl: '',
+    digest: { day: 1, hour: 9, nextAt: '2026-11-23T09:00:00.000Z' },
     channels,
     log,
   });
@@ -613,7 +643,11 @@ describe('paramètres : notifications', () => {
     const rows = wrapper.findAll('[data-test="channel-row"]');
     expect(rows).toHaveLength(2);
     expect(rows[0]?.text()).toContain('Téléphone');
-    expect(rows[0]?.text()).toContain(t('admin.notifications.events_count', { count: 7 }));
+    expect(rows[0]?.text()).toContain(
+      t('admin.notifications.events_count', {
+        count: NOTIFICATION_EVENTS.length - 1,
+      }),
+    );
     expect(rows[0]?.get('[data-test="channel-state"]').text()).toBe(
       t('admin.notifications.channel_state.enabled'),
     );
@@ -667,6 +701,37 @@ describe('paramètres : notifications', () => {
     expect(fake.calls.some((item) => item.url === `${URL}/channels/1/test`)).toBe(true);
     expect(useNotifyStore().queue.map((item) => item.key)).toContain(
       'admin.notifications.test_sent',
+    );
+  });
+
+  it('résumé de la semaine : prochain envoi, jour et heure enregistrés', async () => {
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        [`GET ${URL}`]: () => ({ body: snapshot([]) }),
+        [`POST ${URL}`]: () => ({
+          body: {
+            ...snapshot([]),
+            digest: { day: 5, hour: 18, nextAt: '2026-11-27T18:00:00.000Z' },
+          },
+        }),
+      },
+      '#section-notifications',
+    );
+    const card = wrapper.get('[data-test="notifications-digest"]');
+    expect(card.get('[data-test="notifications-digest-next"]').text()).toContain('2026');
+    const save = card.get('[data-test="notifications-digest-save"]');
+    expect(save.attributes('disabled')).toBeDefined();
+    await card.getComponent('[data-test="notifications-digest-day"]').setValue(5);
+    await card.getComponent('[data-test="notifications-digest-hour"]').setValue(18);
+    await settle();
+    expect(save.attributes('disabled')).toBeUndefined();
+    card.get('form').element.dispatchEvent(new Event('submit'));
+    await settle();
+    const body = fake.calls.find((item) => item.method === 'POST' && item.url === URL)?.body;
+    expect(body).toEqual({ publicUrl: '', digest: { day: 5, hour: 18 } });
+    expect(useNotifyStore().queue.map((item) => item.key)).toContain(
+      'admin.notifications.digest.saved',
     );
   });
 

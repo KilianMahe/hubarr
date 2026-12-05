@@ -4,6 +4,8 @@
 //   mise à jour, disponibilité 24 h / 7 j / 30 j) et réglages ;
 // - `GET /api/monitoring/history?range=24h|7d|30d` : disponibilité et latence
 //   moyenne par tranche, pour chaque cible ;
+// - `GET /api/monitoring/storage` : occupation des volumes, prévision de
+//   saturation et courbe des 30 derniers jours (lot 38) ;
 // - `POST /api/monitoring/refresh` : passage immédiat (mises à jour comprises) ;
 // - `POST /api/monitoring/settings` : intervalle, seuil de notification, GitHub.
 
@@ -13,6 +15,7 @@ import {
   monitoringHistoryResponseSchema,
   monitoringResponseSchema,
   monitoringSettingsSaveSchema,
+  storageForecastResponseSchema,
 } from '@hubarr/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
@@ -59,6 +62,15 @@ export const monitoringRoutes: FastifyPluginAsync<MonitoringRoutesOptions> = asy
         bucketMinutes: MONITORING_RANGE_SPECS[range].bucketMinutes,
         series: Object.fromEntries(result.series),
       };
+    },
+  );
+
+  app.get(
+    '/api/monitoring/storage',
+    { schema: { response: { 200: storageForecastResponseSchema } } },
+    async (_request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      return app.storage.snapshot(now());
     },
   );
 

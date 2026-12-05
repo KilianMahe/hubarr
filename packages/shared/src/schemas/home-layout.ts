@@ -36,6 +36,12 @@ export const HOME_EXTRA_WIDGETS = [
   'throughput',
   'notifications',
   'shortcuts',
+  // Lecture en cours sur Jellyfin (lot 28).
+  'jellyfin',
+  // Recommandations personnelles (lot 31).
+  'recommended',
+  // Prévision du stockage (lot 38, admins).
+  'storage_forecast',
 ] as const;
 
 /**
@@ -104,6 +110,9 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   throughput: size([3, 12, 6], [4, 14, 10]),
   notifications: size([4, 12, 6], [3, 16, 6]),
   shortcuts: size([3, 12, 6], [2, 12, 4]),
+  jellyfin: size([4, 12, 6], [3, 16, 5]),
+  recommended: size([4, 12, 12], [5, 10, 6]),
+  storage_forecast: size([3, 12, 6], [3, 16, 5]),
 };
 
 const homeWidgetSchema = z.enum(HOME_WIDGETS);

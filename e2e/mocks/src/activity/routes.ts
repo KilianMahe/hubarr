@@ -9,6 +9,7 @@
 
 import type { FastifyPluginAsync } from 'fastify';
 import { embyMediaItems, plexMediaRows } from '../media-files';
+import { isAuthRequest, registerMediaAuth } from './media-auth';
 import { plexStreamsMock } from './plex-streams';
 
 export const TAUTULLI_API_KEY = 'e2e-tautulli-key';
@@ -29,7 +30,7 @@ export const TRACEARR_SHOW = '22222222-3333-4444-5555-666666666666';
 export const TRACEARR_SESSION = '33333333-4444-5555-6666-777777777777';
 
 /** PNG transparent d'un pixel. */
-const PIXEL = Buffer.from(
+export const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64',
 );
@@ -108,6 +109,7 @@ export const tautulliMock: FastifyPluginAsync = async (app) => {
               player: 'Salon',
               product: 'Plex for TV',
               quality_profile: '1080p',
+              video_full_resolution: '1080p',
               transcode_decision: 'direct play',
               video_codec: 'h264',
               audio_codec: 'eac3',
@@ -428,10 +430,26 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
   app.get('/api/v1/images/proxy', async (_request, reply) => reply.type('image/png').send(PIXEL));
 };
 
+/** Mots de passe des utilisateurs du faux Emby (connexion avec Emby, lot 29). */
+export const EMBY_PASSWORDS = { alice: 'alice-emby', bob: 'bob-emby' } as const;
+
 export const embyMock: FastifyPluginAsync = async (app) => {
-  app.post('/__reset', async () => ({ ok: true }));
+  const auth = registerMediaAuth(app, {
+    base: '/emby',
+    header: 'x-emby-authorization',
+    quickConnect: false,
+    users: [
+      { id: EMBY_ALICE, name: 'alice', password: EMBY_PASSWORDS.alice, admin: true },
+      { id: EMBY_BOB, name: 'bob', password: EMBY_PASSWORDS.bob },
+      { id: 'c'.repeat(32), name: 'ancien', password: 'ancien', disabled: true },
+    ],
+  });
+  app.post('/__reset', async () => {
+    auth.reset();
+    return { ok: true };
+  });
   app.addHook('onRequest', async (request, reply) => {
-    if (request.url.endsWith('/__reset')) return;
+    if (request.url.endsWith('/__reset') || isAuthRequest(request.url, '/emby')) return;
     if (request.headers['x-emby-token'] !== EMBY_API_KEY)
       await reply.code(401).send('Unauthorized');
   });
@@ -491,7 +509,13 @@ export const embyMock: FastifyPluginAsync = async (app) => {
   // Suivi de lecture (lot 8.2) : alice a un film commencé, un épisode à
   // suivre et une série à moitié vue ; bob n'a rien en cours.
   app.get('/emby/Users', async () => [
-    { Id: EMBY_ALICE, Name: 'alice' },
+    // Dernière activité du compte : affichée dans la liste du suivi (lot 26.1).
+    {
+      Id: EMBY_ALICE,
+      Name: 'alice',
+      LastActivityDate: new Date(Date.now() - 3_600_000).toISOString(),
+      Policy: { IsAdministrator: true, IsDisabled: false },
+    },
     { Id: EMBY_BOB, Name: 'bob' },
     { Id: 'c'.repeat(32), Name: 'ancien', Policy: { IsDisabled: true } },
   ]);
@@ -531,40 +555,93 @@ export const embyMock: FastifyPluginAsync = async (app) => {
         : [],
   }));
   // Séries d'alice : une vue il y a deux jours, une en pause depuis trois mois.
-  app.get<{ Params: { id: string } }>('/emby/Users/:id/Items', async (request) => {
-    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-    return {
-      Items:
-        request.params.id === EMBY_ALICE
-          ? [
-              {
-                Id: '3100',
-                Type: 'Series',
-                Name: 'Marées Hautes',
-                UserData: {
-                  PlayedPercentage: 25,
-                  UnplayedItemCount: 6,
-                  LastPlayedDate: daysAgo(2),
-                },
-              },
-              {
-                Id: '3200',
-                Type: 'Series',
-                Name: 'Brumes du Nord',
-                UserData: {
-                  PlayedPercentage: 60,
-                  UnplayedItemCount: 4,
-                  LastPlayedDate: daysAgo(90),
-                },
-              },
-            ]
-          : [],
-    };
-  });
+  // Titres vus (« Vu », lot 30) : alice a vu Orbite Basse (film n° 1 du faux
+  // Radarr) et les trois premiers épisodes des Veilleurs (série n° 1 du faux Sonarr).
+  app.get<{ Params: { id: string }; Querystring: Record<string, string | undefined> }>(
+    '/emby/Users/:id/Items',
+    async (request) => {
+      const viewed = embyViewed(request.params.id === EMBY_ALICE, request.query);
+      if (viewed !== null) return { Items: viewed, TotalRecordCount: viewed.length };
+      return embyUserSeries(request.params.id);
+    },
+  );
   app.get('/emby/Items/:id/Images/Primary', async (_request, reply) =>
     reply.type('image/png').send(PIXEL),
   );
 };
+
+/**
+ * Titres vus par alice (`IsPlayed=true`) et séries avec leurs identifiants
+ * (`Fields=ProviderIds`) ; `null` pour les autres lectures.
+ */
+function embyViewed(
+  alice: boolean,
+  query: Record<string, string | undefined>,
+): Record<string, unknown>[] | null {
+  const type = query.IncludeItemTypes;
+  if (query.IsPlayed === 'true' && type === 'Movie') {
+    return alice
+      ? [
+          {
+            Id: '3010',
+            Type: 'Movie',
+            ProviderIds: { Tmdb: '9001' },
+            UserData: { Played: true, LastPlayedDate: '2026-11-20T21:00:00.0000000Z' },
+          },
+        ]
+      : [];
+  }
+  if (query.IsPlayed === 'true' && type === 'Episode') {
+    return alice
+      ? [1, 2, 3].map((index) => ({
+          Id: `33${String(index).padStart(2, '0')}`,
+          Type: 'Episode',
+          SeriesId: '3300',
+          ParentIndexNumber: 1,
+          IndexNumber: index,
+          UserData: { Played: true, LastPlayedDate: `2026-11-1${index}T21:00:00.0000000Z` },
+        }))
+      : [];
+  }
+  if (type === 'Series' && query.IsPlayed === undefined) {
+    return alice
+      ? [{ Id: '3300', Type: 'Series', ProviderIds: { Tvdb: '70001', Imdb: 'tt9000100' } }]
+      : [];
+  }
+  return null;
+}
+
+/** Séries d'un utilisateur du faux Emby (séries en pause). */
+function embyUserSeries(id: string) {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  return {
+    Items:
+      id === EMBY_ALICE
+        ? [
+            {
+              Id: '3100',
+              Type: 'Series',
+              Name: 'Marées Hautes',
+              UserData: {
+                PlayedPercentage: 25,
+                UnplayedItemCount: 6,
+                LastPlayedDate: daysAgo(2),
+              },
+            },
+            {
+              Id: '3200',
+              Type: 'Series',
+              Name: 'Brumes du Nord',
+              UserData: {
+                PlayedPercentage: 60,
+                UnplayedItemCount: 4,
+                LastPlayedDate: daysAgo(90),
+              },
+            },
+          ]
+        : [],
+  };
+}
 
 /**
  * Bibliothèques du faux Plex : « Orbite Basse » (film n° 1 du faux Radarr,
@@ -610,6 +687,24 @@ const PLEX_ITEMS: Record<string, Record<string, unknown>[]> = {
   ],
   '3': [{ ratingKey: '5200', type: 'artist', title: 'Les Ondes' }],
 };
+
+/**
+ * Films et épisodes ajoutés (actualisation des métadonnées, lot 42), datés de
+ * la requête : toujours dans la fenêtre, quel que soit le dernier passage.
+ */
+function plexRecentAdditions(): {
+  ratingKey: string;
+  type: string;
+  title: string;
+  addedAt: number;
+}[] {
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    { ratingKey: '5002', type: 'movie', title: 'Le Phare des Brumes', addedAt: now },
+    { ratingKey: '5110', type: 'episode', title: 'TBA', addedAt: now },
+    { ratingKey: '5111', type: 'episode', title: 'Episode 11', addedAt: now },
+  ];
+}
 
 /** Épisodes des Veilleurs vus par utilisateur (suivi de lecture, lot 8.2). */
 const PLEX_VIEWED: Record<string, number> = { [PLEX_TOKEN]: 18, [plexShareToken(101)]: 5 };
@@ -747,6 +842,40 @@ export const plexMock: FastifyPluginAsync = async (app) => {
         const total = request.query.type === '4' ? section.episodes : items.length;
         return { MediaContainer: { size: 0, totalSize: total } };
       }
+      // Ajouts récents (actualisation des métadonnées, lot 42, filtre `addedAt>>=`) :
+      // un film et deux épisodes des Veilleurs, ajoutés à l'instant.
+      const addedSince = request.query['addedAt>>'];
+      if (addedSince !== undefined) {
+        const recent = plexRecentAdditions().filter(
+          (item) =>
+            item.addedAt >= Number(addedSince) &&
+            ((request.query.type === '1' && section.type === 'movie' && item.type === 'movie') ||
+              (request.query.type === '4' && section.type === 'show' && item.type === 'episode')),
+        );
+        return { MediaContainer: { size: recent.length, Metadata: recent } };
+      }
+      // Titres vus par l'utilisateur du jeton (« Vu », lot 30, filtre `viewCount>>=0`) :
+      // le propriétaire a vu Orbite Basse ; épisodes des Veilleurs selon `PLEX_VIEWED`.
+      if (request.query['viewCount>>'] === '0') {
+        const token = String(request.headers['x-plex-token']);
+        const seen =
+          request.query.type === '1' && section.type === 'movie'
+            ? items
+                .filter((item) => token === PLEX_TOKEN && item.ratingKey === '5001')
+                .map((item) => ({ ...item, viewCount: 1, lastViewedAt: 1_795_200_000 }))
+            : request.query.type === '4' && section.type === 'show'
+              ? Array.from({ length: PLEX_VIEWED[token] ?? 0 }, (_, i) => ({
+                  ratingKey: String(5300 + i),
+                  type: 'episode',
+                  grandparentRatingKey: '5100',
+                  parentIndex: Math.floor(i / 9) + 1,
+                  index: (i % 9) + 1,
+                  viewCount: 1,
+                  lastViewedAt: 1_795_000_000 + i * 60,
+                }))
+              : [];
+        return { MediaContainer: { size: seen.length, Metadata: seen } };
+      }
       // Épisodes (`type=4`) : fichiers des épisodes (fichiers orphelins, lot 16).
       if (request.query.type === '4' && section.type === 'show') {
         const episodes = plexMediaRows('show');
@@ -782,24 +911,65 @@ export const plexMock: FastifyPluginAsync = async (app) => {
       return { MediaContainer: { size: rows.length, Metadata: rows } };
     },
   );
+  // Actualisation des métadonnées d'un élément (lot 42).
+  app.put<{ Params: { id: string } }>('/library/metadata/:id/refresh', async (_request, reply) =>
+    reply.code(200).send(''),
+  );
   app.get('/library/onDeck', async (request) => {
     const metadata = plexOnDeck(String(request.headers['x-plex-token']));
     return { MediaContainer: { size: metadata.length, Metadata: metadata } };
   });
-  // Historique : lectures récentes du propriétaire (compte local n° 1) et de Carol.
-  app.get('/status/sessions/history/all', async () => {
-    const now = Math.floor(Date.now() / 1000);
-    return {
-      MediaContainer: {
-        size: 3,
-        Metadata: [
-          { accountID: 1, ratingKey: '5002', type: 'movie', viewedAt: now - 3_600 },
-          { accountID: 101, ratingKey: '5001', type: 'movie', viewedAt: now - 86_400 },
-          { accountID: 101, ratingKey: '5001', type: 'movie', viewedAt: now - 2 * 86_400 },
-        ],
-      },
-    };
-  });
+  // Historique : lectures récentes du propriétaire (compte local n° 1) et de Carol
+  // (trois sur 30 jours, un épisode au-delà) ; pages et filtre par compte (lot 26.2).
+  app.get<{ Querystring: Record<string, string | undefined> }>(
+    '/status/sessions/history/all',
+    async (request) => {
+      const now = Math.floor(Date.now() / 1000);
+      const movie = (accountID: number, ratingKey: string, title: string, ago: number) => ({
+        historyKey: `/status/sessions/history/${String(ago)}`,
+        accountID,
+        ratingKey,
+        key: `/library/metadata/${ratingKey}`,
+        type: 'movie',
+        title,
+        viewedAt: now - ago,
+      });
+      const all = [
+        movie(1, '5002', 'Le Phare des Brumes', 3_600),
+        movie(101, '5001', 'Orbite Basse', 86_400),
+        movie(101, '5001', 'Orbite Basse', 2 * 86_400),
+        {
+          historyKey: '/status/sessions/history/e1',
+          accountID: 101,
+          ratingKey: '5106',
+          type: 'episode',
+          title: 'Le Guet',
+          grandparentTitle: 'Les Veilleurs',
+          grandparentKey: '/library/metadata/5100',
+          parentIndex: 1,
+          index: 6,
+          viewedAt: now - 40 * 86_400,
+        },
+      ];
+      const account = request.query.accountID;
+      const rows =
+        account === undefined ? all : all.filter((row) => String(row.accountID) === account);
+      const start = Number(request.query['X-Plex-Container-Start'] ?? 0);
+      const size = Number(request.query['X-Plex-Container-Size'] ?? rows.length);
+      const page = rows.slice(start, start + size);
+      return { MediaContainer: { size: page.length, totalSize: rows.length, Metadata: page } };
+    },
+  );
+  // Comptes du serveur (noms de l'historique) : 0 est le compte système de Plex.
+  app.get('/accounts', async () => ({
+    MediaContainer: {
+      Account: [
+        { id: 0, name: '' },
+        { id: 1, name: 'e2e-owner' },
+        { id: 101, name: 'carol' },
+      ],
+    },
+  }));
   app.get('/library/recentlyAdded', async () => ({
     MediaContainer: {
       Metadata: [

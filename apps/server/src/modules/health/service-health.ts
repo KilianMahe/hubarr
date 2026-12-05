@@ -14,7 +14,7 @@
 // disjoncteur, comme le `ping()` des clients d'origine ; une sonde réussie le
 // referme.
 
-import type { ServiceId } from '@hubarr/shared';
+import { isInstanceType, type ServiceId } from '@hubarr/shared';
 import type { Db } from '../../db/client';
 import { getInstanceBySlug } from '../instances/instances';
 import { isServiceConfigured } from '../services/config';
@@ -145,7 +145,7 @@ export class ServiceHealthMonitor {
     const custom = this.#pingers[service];
     if (custom !== undefined) return custom();
     let row;
-    if (instance !== undefined && (service === 'radarr' || service === 'sonarr')) {
+    if (instance !== undefined && isInstanceType(service)) {
       row = getInstanceBySlug(this.#db, service, instance);
       if (row === null) return null;
     }

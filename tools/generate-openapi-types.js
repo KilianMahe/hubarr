@@ -30,6 +30,18 @@ const SPECS = {
     path: 'src/Sonarr.Api.V3/openapi.json',
     out: 'apps/server/src/integrations/sonarr/openapi.ts',
   },
+  lidarr: {
+    repo: 'Lidarr/Lidarr',
+    tag: 'v3.1.6.5079',
+    path: 'src/Lidarr.Api.V1/openapi.json',
+    out: 'apps/server/src/integrations/lidarr/openapi.ts',
+  },
+  chaptarr: {
+    repo: 'Chaptarr/chaptarr',
+    tag: 'v0.9.1000',
+    path: 'src/Chaptarr.Api.V1/openapi.json',
+    out: 'apps/server/src/integrations/chaptarr/openapi.ts',
+  },
   prowlarr: {
     repo: 'Prowlarr/Prowlarr',
     tag: 'v3.0.2.5780',

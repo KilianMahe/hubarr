@@ -306,8 +306,16 @@ describe('cartes', () => {
               id: 4,
               type: 'movie',
               media: { tmdbId: 603, mediaType: 'movie' },
-              requestedBy: { displayName: 'Alice' },
+              requestedBy: { id: 3, displayName: 'Alice', email: 'alice@example.com' },
               createdAt: '2026-11-20T10:00:00Z',
+            },
+            {
+              id: 8,
+              type: 'movie',
+              media: { tmdbId: 603, mediaType: 'movie' },
+              // Sans nom : jamais l'adresse (#244).
+              requestedBy: { id: 9, displayName: '', email: 'secret@example.com' },
+              createdAt: '2026-11-19T10:00:00Z',
             },
             { id: 5, media: {} },
           ],
@@ -329,6 +337,15 @@ describe('cartes', () => {
         poster: 'https://image.tmdb.org/t/p/w185/m.jpg',
         requestedBy: 'Alice',
         requestedAt: '2026-11-20T10:00:00Z',
+      },
+      {
+        id: 8,
+        type: 'movie',
+        tmdbId: 603,
+        title: 'The Matrix',
+        poster: 'https://image.tmdb.org/t/p/w185/m.jpg',
+        requestedBy: '#9',
+        requestedAt: '2026-11-19T10:00:00Z',
       },
     ]);
   });

@@ -4,13 +4,19 @@
 //   POST /api/auth/login   e-mail + mot de passe → session régénérée
 //   POST /api/auth/logout  supprime la session (route source `GET /logout`)
 
-import { csrfTokenResponseSchema, loginRequestSchema, loginResponseSchema } from '@hubarr/shared';
+import {
+  csrfTokenResponseSchema,
+  loginRequestSchema,
+  loginResponseSchema,
+  logoutRequestSchema,
+} from '@hubarr/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { users } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { auditActor } from '../../plugins/audit';
+import { deleteDeviceByEndpoint } from '../notifications/web-push';
 import { getDummyHash, verifyPassword } from '../../security/password';
 import { findUserByEmail, loadAuthUser, normalizeEmail } from '../users/users';
 import { LoginThrottle } from './login-throttle';
@@ -73,6 +79,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (instance
     '/api/auth/logout',
     { config: { access: 'public', audit: { action: 'auth.logout' } } },
     async (request, reply) => {
+      // Appareil partagé : ce navigateur ne reçoit plus les notifications du
+      // compte. Corps facultatif, lu sans validation bloquante : la
+      // déconnexion n'échoue jamais pour lui.
+      const parsed = logoutRequestSchema.safeParse(request.body ?? {});
+      const endpoint = parsed.success ? parsed.data.pushEndpoint : undefined;
+      if (request.user !== null && endpoint !== undefined)
+        deleteDeviceByEndpoint(app.db, request.user.id, endpoint);
       app.sessions.destroy(request, reply);
       return reply.code(204).send();
     },

@@ -3,7 +3,8 @@
 # Test de fumée de l'image sur arm64 (`make smoke-arm64`), par émulation QEMU sur
 # une machine amd64. Prérequis, une fois par machine (modifie binfmt_misc du
 # noyau ; `--uninstall arm64` pour revenir en arrière) :
-#   docker run --privileged --rm tonistiigi/binfmt --install arm64
+#   docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3-68 --install arm64
+# (la CI de publication le fait elle-même, `.forgejo/workflows/release.yml`).
 # Construit l'image runtime pour linux/arm64 (binaires natifs chargés pendant
 # le build), la lance sur une base neuve, attend le HEALTHCHECK, puis vérifie
 # l'API de santé, la SPA, la documentation et le manifeste de la PWA.

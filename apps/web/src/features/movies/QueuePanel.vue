@@ -57,6 +57,7 @@ const queue = useQuery({
     topic: () => `queue.radarr.${props.slug}`,
     queryKey: () => moviesKeys.queue(props.slug),
     fallbackMs: QUEUE_POLL_MS,
+    family: 'downloads',
   }),
   retry: false,
 });

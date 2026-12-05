@@ -2,17 +2,21 @@
 // Limitation des tentatives de connexion, portage de `login_throttling` de
 // Symfony (`DefaultLoginRateLimiter`) :
 // - une limite par couple IP + e-mail (5 / 15 min) et une limite par IP (25 / 15 min) ;
-// - une limite par e-mail toutes IP confondues (50 / 15 min), propre à Hubarr :
-//   l'IP d'un client derrière un proxy de confiance est déclarative
-//   (`X-Forwarded-For`) et ne suffit pas à borner une attaque par dictionnaire ;
+// - un délai progressif par e-mail toutes IP confondues, propre à Hubarr : l'IP
+//   d'un client derrière un proxy de confiance est déclarative
+//   (`X-Forwarded-For`) et ne suffit pas à borner une attaque par dictionnaire.
+//   Après 10 tentatives, chacune attend un délai qui double depuis la
+//   précédente (1 s, 2 s, 4 s… 60 s au plus) ; 15 minutes sans tentative
+//   l'effacent. Un délai plutôt qu'un blocage : un anonyme qui connaît
+//   l'adresse d'un compte ne peut plus l'interdire 15 minutes à son
+//   propriétaire (PT-NOIR-02, ticket #228) ;
 // - chaque tentative consomme les trois, **avant** la vérification du mot de passe :
 //   au-delà, la tentative est refusée sans être évaluée ;
 // - une connexion réussie remet à zéro les limites IP + e-mail et e-mail (pas
 //   celle de l'IP, qu'un compte valide ne doit pas pouvoir réinitialiser) ;
 // - une IP depuis laquelle le compte s'est connecté dans les 30 derniers jours
-//   n'est pas soumise à la limite par e-mail : sans cela, 50 essais toutes les
-//   15 minutes depuis n'importe où suffiraient à bloquer l'admin en continu.
-//   Elle reste soumise aux limites IP + e-mail et IP.
+//   n'est pas soumise au délai par e-mail ; elle reste soumise aux limites
+//   IP + e-mail et IP.
 // Fenêtre glissante exacte, en mémoire : un redémarrage remet les compteurs à zéro.
 
 import { LOGIN_THROTTLE } from '@hubarr/shared';
@@ -58,6 +62,61 @@ export class SlidingWindowLimiter {
   }
 }
 
+/**
+ * Délai qui double à chaque tentative au-delà des `free` premières, borné à
+ * `maxMs`, compté depuis la tentative précédente. Une clé sans tentative
+ * depuis `idleMs` repart de zéro.
+ */
+export class ProgressiveDelay {
+  private readonly state = new Map<string, { attempts: number; last: number }>();
+
+  constructor(
+    private readonly free: number,
+    private readonly baseMs: number,
+    private readonly maxMs: number,
+    private readonly idleMs: number,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  private current(key: string, at: number) {
+    const entry = this.state.get(key);
+    if (entry === undefined) return undefined;
+    if (at - entry.last >= this.idleMs) {
+      this.state.delete(key);
+      return undefined;
+    }
+    return entry;
+  }
+
+  /** Délai imposé à la prochaine tentative (ms), compté depuis la précédente. */
+  delayAfter(attempts: number): number {
+    if (attempts < this.free) return 0;
+    return Math.min(this.maxMs, this.baseMs * 2 ** (attempts - this.free));
+  }
+
+  /** Délai (ms) avant qu'une tentative soit de nouveau possible ; 0 si elle l'est. */
+  retryAfter(key: string): number {
+    const at = this.now();
+    const entry = this.current(key, at);
+    if (entry === undefined) return 0;
+    return Math.max(0, entry.last + this.delayAfter(entry.attempts) - at);
+  }
+
+  consume(key: string): void {
+    const at = this.now();
+    const entry = this.current(key, at);
+    this.state.set(key, { attempts: (entry?.attempts ?? 0) + 1, last: at });
+    // Borne la mémoire face à un balayage d'e-mails.
+    if (this.state.size > 10_000) {
+      for (const stale of [...this.state.keys()]) this.current(stale, at);
+    }
+  }
+
+  reset(key: string): void {
+    this.state.delete(key);
+  }
+}
+
 /** Durée pendant laquelle une IP reste connue d'un compte après une connexion réussie. */
 export const KNOWN_IP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Nombre maximal de couples IP + e-mail connus (les plus anciens sont oubliés). */
@@ -66,7 +125,7 @@ const KNOWN_IP_MAX = 10_000;
 export class LoginThrottle {
   private readonly perAccount: SlidingWindowLimiter;
   private readonly perIp: SlidingWindowLimiter;
-  private readonly perEmail: SlidingWindowLimiter;
+  private readonly perEmail: ProgressiveDelay;
   /** Couple `ip|email` → échéance, dans l'ordre d'insertion (le plus ancien en tête). */
   private readonly knownIps = new Map<string, number>();
 
@@ -81,8 +140,10 @@ export class LoginThrottle {
       LOGIN_THROTTLE.windowMs,
       now,
     );
-    this.perEmail = new SlidingWindowLimiter(
-      LOGIN_THROTTLE.maxAttemptsPerAccount,
+    this.perEmail = new ProgressiveDelay(
+      LOGIN_THROTTLE.accountFreeAttempts,
+      LOGIN_THROTTLE.accountDelayBaseMs,
+      LOGIN_THROTTLE.accountDelayMaxMs,
       LOGIN_THROTTLE.windowMs,
       now,
     );

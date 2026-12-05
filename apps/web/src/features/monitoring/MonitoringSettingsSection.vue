@@ -3,7 +3,8 @@
 // Section « Monitoring » des paramètres (groupe Automatisations, lot 13),
 // réglage global : intervalle des sondes, durée d'indisponibilité avant la
 // notification « service injoignable », et vérification des mises à jour sur
-// GitHub (désactivée : aucun appel sortant). La page Monitoring y mène.
+// GitHub (désactivée : aucun appel sortant), seuil de la notification
+// « stockage bientôt plein » (lot 38). La page Monitoring y mène.
 import type { MonitoringSettings } from '@hubarr/shared';
 import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -20,6 +21,7 @@ const form = reactive<MonitoringSettings>({
   intervalSeconds: 60,
   downAfterMinutes: 5,
   githubUpdates: false,
+  storageAlertDays: 30,
 });
 watch(
   () => query.data.value,
@@ -32,7 +34,10 @@ watch(
 const inRange = (value: unknown, min: number, max: number) =>
   Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
 const valid = computed(
-  () => inRange(form.intervalSeconds, 30, 3600) && inRange(form.downAfterMinutes, 1, 240),
+  () =>
+    inRange(form.intervalSeconds, 30, 3600) &&
+    inRange(form.downAfterMinutes, 1, 240) &&
+    inRange(form.storageAlertDays, 1, 365),
 );
 const dirty = computed(() => {
   const saved = query.data.value;
@@ -40,7 +45,8 @@ const dirty = computed(() => {
     saved !== undefined &&
     (form.intervalSeconds !== saved.intervalSeconds ||
       form.downAfterMinutes !== saved.downAfterMinutes ||
-      form.githubUpdates !== saved.githubUpdates)
+      form.githubUpdates !== saved.githubUpdates ||
+      form.storageAlertDays !== saved.storageAlertDays)
   );
 });
 
@@ -54,6 +60,7 @@ async function submit(): Promise<void> {
       intervalSeconds: form.intervalSeconds,
       downAfterMinutes: form.downAfterMinutes,
       githubUpdates: form.githubUpdates,
+      storageAlertDays: form.storageAlertDays,
     });
     notify.success('monitoring.settings.saved');
   } catch (error) {
@@ -97,6 +104,18 @@ async function submit(): Promise<void> {
             :suffix="t('monitoring.settings.minutes')"
             :rules="[between(1, 240)]"
             data-test="monitoring-down-after"
+          />
+          <v-text-field
+            v-model.number="form.storageAlertDays"
+            type="number"
+            :min="1"
+            :max="365"
+            :label="t('monitoring.settings.storage_alert')"
+            :hint="t('monitoring.settings.storage_alert_hint')"
+            persistent-hint
+            :suffix="t('monitoring.settings.days')"
+            :rules="[between(1, 365)]"
+            data-test="monitoring-storage-alert"
           />
           <div class="monitoring-settings-grid__full">
             <v-switch

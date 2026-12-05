@@ -1,13 +1,13 @@
 # Import automatique
 
-Radarr et Sonarr terminent parfois un téléchargement sans l'importer : « Unknown Movie », « Unknown Series », « Unable to parse », « Found matching movie via grab history, but release was matched by ID »… Le téléchargement attend alors dans la file que quelqu'un ouvre l'import manuel. Hubarr peut retrouver ces téléchargements et les importer seul, quand la correspondance est sûre.
+Radarr, Sonarr, Lidarr et Chaptarr terminent parfois un téléchargement sans l'importer : « Unknown Movie », « Unknown Series », « Unable to parse », « Found matching movie via grab history, but release was matched by ID »… Le téléchargement attend alors dans la file que quelqu'un ouvre l'import manuel. Hubarr peut retrouver ces téléchargements et les importer seul, quand la correspondance est sûre.
 
 ## Réglage
 
-Tout se règle dans **Paramètres › Automatisations › Tâches**, sur la tâche **Import automatique Radarr et Sonarr** (administrateurs) :
+Tout se règle dans **Paramètres › Automatisations › Tâches**, sur la tâche **Import automatique Radarr, Sonarr, Lidarr et Chaptarr** (administrateurs) :
 
 - **Activée** allume l'import automatique dans son ensemble, et **Fréquence** règle le rythme des passages (toutes les heures par défaut) ;
-- **Instances traitées** liste chaque instance Radarr et Sonarr active : cochez celles à traiter. Aucune n'est cochée par défaut.
+- **Instances traitées** liste chaque instance Radarr, Sonarr et Lidarr active, et Chaptarr s'il est configuré : cochez celles à traiter. Aucune n'est cochée par défaut.
 
 Tâche activée, Hubarr passe sur les instances cochées à la fréquence choisie, et aussi peu après qu'un téléchargement reste bloqué à l'import dans leur file (repéré par la surveillance des [téléchargements bloqués](./telechargements-bloques.md), toutes les 2 minutes ; une fois par téléchargement, les essais suivants suivent la tâche).
 
@@ -29,6 +29,26 @@ Un fichier est **laissé de côté** quand :
 - c'est un échantillon (`sample`) ;
 - un téléchargement de film contient plusieurs fichiers vidéo ;
 - Radarr ou Sonarr le refuserait encore une fois la correspondance donnée (« Not an upgrade for existing movie file(s) »…) : Hubarr fait vérifier chaque fichier par l'application avant l'import.
+
+## Musique (Lidarr)
+
+Pour [Lidarr](./lidarr.md), la règle est plus stricte, sans analyseur ni titre exact : un fichier n'est importé que si
+
+- Lidarr l'identifie lui-même dans l'aperçu de son import manuel : artiste, album, édition et pistes, **sans aucun refus** (Hubarr ne passe jamais outre un refus de Lidarr comme « Album match is not close enough ») ;
+- et que cet album est celui pour lequel la release a été **récupérée** (historique du grab).
+
+Sinon le fichier est laissé de côté : **Aucune correspondance sûre** (non identifié), **Album trouvé, pistes non identifiées**, **Refusé par l'application**, **Les indices se contredisent** (un autre album que celui du grab) ou **Aucun grab auquel comparer l'album**. Juste avant l'import, Hubarr relit l'aperçu de Lidarr : un fichier dont l'identification a changé entre-temps, ou que Lidarr refuse désormais, n'est pas importé. L'import reprend telle quelle l'identification de Lidarr (commande `ManualImport`).
+
+## Livres (Chaptarr)
+
+Pour [Chaptarr](./chaptarr.md), la règle est celle de Lidarr : un fichier n'est importé que si
+
+- Chaptarr l'identifie lui-même dans l'aperçu de son import manuel : auteur, livre et édition, **sans aucun refus** (Hubarr ne passe jamais outre un refus de Chaptarr) ;
+- et que ce livre est celui pour lequel la release a été **récupérée** (historique du grab).
+
+Sinon le fichier est laissé de côté : **Aucune correspondance sûre** (non identifié), **Livre trouvé, édition non identifiée**, **Refusé par l'application**, **Les indices se contredisent** (un autre livre que celui du grab) ou **Aucun grab auquel comparer l'album ou le livre**. Juste avant l'import, Hubarr relit l'aperçu de Chaptarr : un fichier dont le livre a changé entre-temps, ou que Chaptarr refuse désormais, n'est pas importé. L'import reprend telle quelle l'identification de Chaptarr (commande `ManualImport`).
+
+## Commande d'import
 
 L'import passe par le même chemin que l'import manuel de la file (commande `ManualImport`, Radarr ou Sonarr choisit copie, lien physique ou déplacement).
 

@@ -1,16 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Section « Tâches planifiées » (`section-tasks`) : une carte par tâche, avec
-// activation et fréquence (enregistrées dès le changement), dernier et
-// prochain passage, et lancement immédiat. Les tâches tournent sur le serveur,
+// activation et horaire (intervalle ou chaque jour à heure fixe, enregistrés
+// dès le changement), dernier et prochain passage, et lancement immédiat. Les tâches tournent sur le serveur,
 // navigateur fermé ; elles sont désactivées par défaut.
 import {
   SCHEDULED_TASK_INTERVALS,
+  SCHEDULED_TASK_MODES,
   scheduledTaskSchema,
+  scheduledTaskTimeSchema,
   scheduledTasksResponseSchema,
   type ScheduledTask,
   type ScheduledTaskId,
   type ScheduledTaskInterval,
+  type ScheduledTaskMode,
   type ScheduledTaskSaveRequest,
   type ScheduledTasksResponse,
 } from '@hubarr/shared';
@@ -82,6 +85,17 @@ const intervalItems = SCHEDULED_TASK_INTERVALS.map((value) => ({
   title: intervalLabel(value),
 }));
 
+const modeItems = SCHEDULED_TASK_MODES.map((value) => ({
+  value,
+  title: t(`admin.tasks.mode.${value}`),
+}));
+
+/** Heure saisie (`HH:MM`) : enregistrée si elle est complète et a changé. */
+function saveTime(task: ScheduledTask, value: string): void {
+  if (value === task.dailyTime || !scheduledTaskTimeSchema.safeParse(value).success) return;
+  save.mutate({ id: task.id, patch: { dailyTime: value } });
+}
+
 const isSaving = (id: ScheduledTaskId) => save.isPending.value && save.variables.value?.id === id;
 const isRunning = (task: ScheduledTask) =>
   task.running || (run.isPending.value && run.variables.value === task.id);
@@ -125,18 +139,40 @@ const isRunning = (task: ScheduledTask) =>
         </v-card-item>
         <v-card-text class="d-flex flex-column ga-4">
           <p class="text-body-medium text-muted">{{ t(`admin.tasks.${task.id}.description`) }}</p>
-          <v-select
-            :model-value="task.intervalMinutes"
-            :items="intervalItems"
-            :label="t('admin.tasks.interval_label')"
-            hide-details
-            style="max-width: 320px"
-            data-test="task-interval"
-            @update:model-value="
-              (value: ScheduledTaskInterval) =>
-                save.mutate({ id: task.id, patch: { intervalMinutes: value } })
-            "
-          />
+          <div class="task-schedule">
+            <v-select
+              :model-value="task.mode"
+              :items="modeItems"
+              :label="t('admin.tasks.mode_label')"
+              hide-details
+              data-test="task-mode"
+              @update:model-value="
+                (value: ScheduledTaskMode) => save.mutate({ id: task.id, patch: { mode: value } })
+              "
+            />
+            <v-select
+              v-if="task.mode === 'interval'"
+              :model-value="task.intervalMinutes"
+              :items="intervalItems"
+              :label="t('admin.tasks.interval_label')"
+              hide-details
+              data-test="task-interval"
+              @update:model-value="
+                (value: ScheduledTaskInterval) =>
+                  save.mutate({ id: task.id, patch: { intervalMinutes: value } })
+              "
+            />
+            <v-text-field
+              v-else
+              :key="`${task.id}-${task.dailyTime}`"
+              :model-value="task.dailyTime"
+              :label="t('admin.tasks.time_label')"
+              type="time"
+              hide-details
+              data-test="task-time"
+              @change="(event: Event) => saveTime(task, (event.target as HTMLInputElement).value)"
+            />
+          </div>
           <div class="text-body-medium d-flex flex-column ga-1" data-test="task-status">
             <span v-if="isRunning(task)">{{ t('admin.tasks.running') }}</span>
             <span v-else-if="task.lastRun">
@@ -169,3 +205,12 @@ const isRunning = (task: ScheduledTask) =>
     </template>
   </section>
 </template>
+
+<style scoped>
+/* Planification et fréquence (ou heure) côte à côte, l'une sous l'autre sur mobile. */
+.task-schedule {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 280px));
+  gap: 16px;
+}
+</style>

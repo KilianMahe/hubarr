@@ -3,7 +3,11 @@
 // Filtres de la recherche de la découverte : type (segmenté), genre, note
 // minimale, tri, « Masquer ce que j'ai ». En ligne sous la recherche sur
 // grand écran ; empilés dans une feuille du bas sur mobile (`stacked`).
+// Repris par la page « Recommandé pour vous » (lot 31) : sans « Animés »
+// (`anime: false`), avec des filtres de plus dans l'emplacement par défaut
+// (chacun de la largeur d'un champ).
 import type { SmartSearchParams } from './discover-api';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 
@@ -15,13 +19,32 @@ const genre = defineModel<number>('genre', { required: true });
 const vote = defineModel<number>('vote', { required: true });
 const sort = defineModel<SortValue>('sort', { required: true });
 const hideOwned = defineModel<boolean>('hideOwned', { required: true });
-defineProps<{
-  genreItems: { value: number; title: string }[];
-  voteItems: { value: number; title: string }[];
-  sortItems: { value: SortValue; title: string }[];
-  stacked?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    genreItems: { value: number; title: string }[];
+    voteItems: { value: number; title: string }[];
+    sortItems: { value: SortValue; title: string }[];
+    stacked?: boolean;
+    /** Type « Animés » proposé. */
+    anime?: boolean;
+  }>(),
+  { stacked: false, anime: true },
+);
 const { t } = useI18n();
+const typeOptions = computed(() => [
+  { value: 'all' as const, label: t('decouverte.filters.all') },
+  { value: 'movie' as const, label: t('decouverte.filters.movies') },
+  { value: 'tv' as const, label: t('decouverte.filters.series') },
+  ...(props.anime
+    ? [
+        {
+          value: 'anime' as const,
+          label: t('decouverte.filters.anime'),
+          dataTest: 'discover-type-anime',
+        },
+      ]
+    : []),
+]);
 </script>
 
 <template>
@@ -30,12 +53,7 @@ const { t } = useI18n();
       v-model="type"
       :block="stacked"
       :aria-label="t('decouverte.filters.type')"
-      :options="[
-        { value: 'all', label: t('decouverte.filters.all') },
-        { value: 'movie', label: t('decouverte.filters.movies') },
-        { value: 'tv', label: t('decouverte.filters.series') },
-        { value: 'anime', label: t('decouverte.filters.anime'), dataTest: 'discover-type-anime' },
-      ]"
+      :options="typeOptions"
     />
     <v-filter-select
       v-model="genre"
@@ -46,6 +64,7 @@ const { t } = useI18n();
       class="discover-filters__field"
       :label="t('decouverte.filters.genre')"
     />
+    <slot />
     <v-filter-select
       v-model="vote"
       :items="voteItems"
@@ -87,6 +106,10 @@ const { t } = useI18n();
   flex: 0 1 200px;
   min-width: 140px;
 }
+.discover-filters > :slotted(*) {
+  flex: 0 1 200px;
+  min-width: 140px;
+}
 .discover-filters__field--narrow {
   flex-basis: 160px;
 }
@@ -95,7 +118,8 @@ const { t } = useI18n();
   align-items: stretch;
   gap: 14px;
 }
-.discover-filters--stacked .discover-filters__field {
+.discover-filters--stacked .discover-filters__field,
+.discover-filters--stacked > :slotted(*) {
   flex: none;
 }
 </style>

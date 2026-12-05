@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `jellyfin_user_id` text;

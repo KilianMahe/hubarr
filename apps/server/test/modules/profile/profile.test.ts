@@ -204,6 +204,7 @@ describe('POST /api/profil/preferences', () => {
     torrentsView: 'compact',
     torrentsFilter: 'downloading',
     downloadsSort: 'added',
+    refreshRate: 'eco',
   } as const;
 
   it('enregistre les préférences du compte, relues par le bootstrap', async () => {
@@ -219,6 +220,8 @@ describe('POST /api/profil/preferences', () => {
   it('refuse une valeur inconnue et exige le jeton CSRF', async () => {
     const invalid = await browser.post('/api/profil/preferences', { ...PREFS, moviesView: 'x' });
     expect(invalid.statusCode).toBe(400);
+    const rate = await browser.post('/api/profil/preferences', { ...PREFS, refreshRate: 'turbo' });
+    expect(rate.statusCode).toBe(400);
     browser.csrf = undefined;
     expect((await browser.post('/api/profil/preferences', PREFS)).statusCode).toBe(403);
     const anonymous = new TestBrowser(() => app);

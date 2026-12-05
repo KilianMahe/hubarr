@@ -18,6 +18,8 @@ export const monitoringSettingsSchema = z.object({
   downAfterMinutes: z.number().int().min(1).max(240),
   /** Vérifier sur GitHub les mises à jour des services dont l'API ne les donne pas. */
   githubUpdates: z.boolean(),
+  /** Notification « stockage bientôt plein » sous ce nombre de jours avant la saturation estimée (lot 38). */
+  storageAlertDays: z.number().int().min(1).max(365),
 });
 export type MonitoringSettings = z.infer<typeof monitoringSettingsSchema>;
 
@@ -25,6 +27,7 @@ export const DEFAULT_MONITORING_SETTINGS: MonitoringSettings = {
   intervalSeconds: 60,
   downAfterMinutes: 5,
   githubUpdates: true,
+  storageAlertDays: 30,
 };
 
 export const monitoringSettingsSaveSchema = monitoringSettingsSchema.partial();

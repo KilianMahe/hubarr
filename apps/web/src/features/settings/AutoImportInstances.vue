@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Import automatique (lot 12), dans la carte de sa tâche planifiée : une case
-// par instance Radarr/Sonarr à traiter, avec son dernier passage, et l'aperçu
+// par instance Radarr/Sonarr/Lidarr (et Chaptarr, instance unique, lot 36d) à
+// traiter, avec son dernier passage, et l'aperçu
 // de chaque instance en fenêtre (sans quitter les paramètres).
 import {
   SERVICE_SETTINGS,
@@ -50,6 +51,8 @@ const save = useMutation({
 
 const list = computed(() => instances.data.value?.instances ?? []);
 const keyOf = (instance: AutoImportInstance) => `${instance.service}:${instance.slug}`;
+/** Service de l'instance, omis quand il porte le même nom (Chaptarr). */
+const serviceLabel = (instance: AutoImportInstance) => SERVICE_SETTINGS[instance.service].label;
 
 /** Instance dont l'aperçu est ouvert. */
 const previewed = ref<AutoImportInstance | null>(null);
@@ -89,7 +92,9 @@ function openPreview(instance: AutoImportInstance): void {
           </template>
           <v-list-item-title class="text-wrap">{{ instance.name }}</v-list-item-title>
           <v-list-item-subtitle class="text-wrap">
-            {{ SERVICE_SETTINGS[instance.service].label }} ·
+            <template v-if="serviceLabel(instance) !== instance.name"
+              >{{ serviceLabel(instance) }} ·
+            </template>
             {{
               instance.lastRun
                 ? t('admin.tasks.arr_auto_import.instance_last_run', {

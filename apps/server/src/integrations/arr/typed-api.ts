@@ -83,7 +83,15 @@ export function expandPath(template: string, params: PathParams | undefined): st
  * repli (`?? []`) ou d'exiger la ressource.
  */
 export class TypedApi<P> {
-  constructor(readonly http: HttpClient) {}
+  /**
+   * `rewrite` adapte le chemin du gabarit avant l'appel : les ressources
+   * communes, typées d'après la spec de Radarr (`/api/v3/…`), partent sur
+   * `/api/v1/…` pour Lidarr.
+   */
+  constructor(
+    readonly http: HttpClient,
+    readonly rewrite: (path: string) => string = (path) => path,
+  ) {}
 
   get<K extends PathsWith<P, 'get'>>(
     path: K,
@@ -128,7 +136,7 @@ export class TypedApi<P> {
   ): Promise<T> {
     const request: RequestOptions = {
       method,
-      path: expandPath(template, options?.params as PathParams | undefined),
+      path: this.rewrite(expandPath(template, options?.params as PathParams | undefined)),
     };
     // Les types de requête générés (nombres, booléens, tableaux, énumérations)
     // sont tous des `Query` valides.

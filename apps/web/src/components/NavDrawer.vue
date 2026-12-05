@@ -4,8 +4,11 @@
 // tiroir temporaire sur mobile. De haut en bas : logo, version et
 // notifications ; recherche globale ; Accueil, Découvrir, Calendrier,
 // Demandes ; BIBLIOTHÈQUE (Films, Séries : une ligne par instance) ; PIPELINE
-// (Téléchargements, Indexeurs, Sous-titres, Activité) ; carte Services ;
-// compte, réglages et déconnexion ; liens Aide et Code source, bascule de thème.
+// (Téléchargements, Indexeurs, Sous-titres, Activité) ; INFRASTRUCTURE
+// (TrueNAS, Services pour les admins) ;
+// compte, réglages et déconnexion ; page À propos (aide, code source, licence :
+// lot 22 ; pastille pour les admins quand une nouvelle version de Hubarr est
+// publiée, lot 27), bascule de thème et repli du menu.
 // Repliable en rail sur grand écran (icônes seules, libellés en infobulle) :
 // bouton du pied ou touche `[`, choix mémorisé par navigateur.
 import { APP_NAME } from '@hubarr/shared';
@@ -13,7 +16,6 @@ import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { buildDrawerSections } from '../app/drawer';
-import { DOCS_HREF, docsHref, SIDEBAR_LINKS } from '../app/navigation';
 import {
   isSidebarRailShortcut,
   sidebarRail,
@@ -21,18 +23,18 @@ import {
   toggleSidebarRail,
 } from '../app/sidebar-rail';
 import { useSessionStore } from '../app/stores/session';
+import { useAppUpdateAvailable } from '../features/about/about-api';
 import GlobalSearch from './GlobalSearch.vue';
-import HealthCard from './HealthCard.vue';
 import HubarrLogo from './HubarrLogo.vue';
 import NotificationCenter from './NotificationCenter.vue';
 import SidebarNavList from './SidebarNavList.vue';
-import { msLeftPanelClose, msLeftPanelOpen, msLogout, msSettings } from './symbols';
+import { msInfo, msLeftPanelClose, msLeftPanelOpen, msLogout, msSettings } from './symbols';
 import ThemeToggle from './ThemeToggle.vue';
 import UserAvatar from './UserAvatar.vue';
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{ permanent: boolean }>();
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const session = useSessionStore();
 const router = useRouter();
 async function logout(): Promise<void> {
@@ -40,14 +42,14 @@ async function logout(): Promise<void> {
   await router.replace({ name: 'login' });
 }
 
-const sections = computed(() => buildDrawerSections(session.services, { admin: session.isAdmin }));
-
-// Le lien d'aide suit la langue de l'interface.
-const links = computed(() =>
-  SIDEBAR_LINKS.map((item) =>
-    item.href === DOCS_HREF ? { ...item, href: docsHref(locale.value) } : item,
-  ),
+const updateAvailable = useAppUpdateAvailable();
+const aboutLabel = computed(() =>
+  updateAvailable.value
+    ? `${t('about.title')} · ${t('about.update.available_short')}`
+    : t('about.title'),
 );
+
+const sections = computed(() => buildDrawerSections(session.services, { admin: session.isAdmin }));
 
 // Rail : barre permanente (grand écran) seulement.
 const rail = computed(() => props.permanent && sidebarRail.value);
@@ -110,7 +112,6 @@ onBeforeUnmount(() => {
 
     <template #append>
       <div class="sidebar__footer">
-        <HealthCard v-if="session.user" :compact="rail" />
         <div v-if="session.user" class="sidebar__user">
           <router-link
             :to="{ name: 'profile' }"
@@ -145,45 +146,37 @@ onBeforeUnmount(() => {
             @click="logout"
           />
         </div>
-        <div class="sidebar__links">
-          <nav :aria-label="t('sidebar.footer.aria_label')" data-test="drawer-footer">
-            <template v-for="item in links" :key="item.labelKey">
-              <v-btn
-                v-if="rail"
-                :href="item.href"
-                target="_blank"
-                rel="noopener"
-                :icon="item.icon"
-                size="small"
-                variant="text"
-                :aria-label="t(item.labelKey)"
-                :title="t(item.labelKey)"
-                :data-test="`drawer-footer-${item.labelKey}`"
-              />
-              <a
-                v-else
-                :href="item.href"
-                target="_blank"
-                rel="noopener"
-                class="sidebar__link"
-                :data-test="`drawer-footer-${item.labelKey}`"
-                >{{ t(item.labelKey) }}</a
-              >
-            </template>
-          </nav>
-          <span v-if="props.permanent" class="sidebar__toggles">
-            <ThemeToggle size="small" />
-            <v-btn
-              :icon="rail ? msLeftPanelOpen : msLeftPanelClose"
-              size="small"
-              variant="text"
-              :aria-label="railToggleLabel"
-              :aria-expanded="!rail"
-              :title="`${railToggleLabel} (${SIDEBAR_RAIL_SHORTCUT})`"
-              data-test="drawer-rail-toggle"
-              @click="toggleSidebarRail()"
-            />
-          </span>
+        <div v-if="props.permanent" class="sidebar__toggles">
+          <!-- Page À propos (aide, code source, licence : lot 22). -->
+          <v-btn
+            :to="{ name: 'about' }"
+            icon
+            size="small"
+            variant="text"
+            :aria-label="aboutLabel"
+            :title="aboutLabel"
+            data-test="drawer-about"
+          >
+            <v-badge
+              :model-value="updateAvailable"
+              dot
+              color="primary"
+              data-test="drawer-about-update"
+            >
+              <v-icon :icon="msInfo" />
+            </v-badge>
+          </v-btn>
+          <ThemeToggle size="small" />
+          <v-btn
+            :icon="rail ? msLeftPanelOpen : msLeftPanelClose"
+            size="small"
+            variant="text"
+            :aria-label="railToggleLabel"
+            :aria-expanded="!rail"
+            :title="`${railToggleLabel} (${SIDEBAR_RAIL_SHORTCUT})`"
+            data-test="drawer-rail-toggle"
+            @click="toggleSidebarRail()"
+          />
         </div>
         <span class="d-sr-only">{{ t('footer.version', { version: session.version }) }}</span>
       </div>
@@ -251,22 +244,12 @@ onBeforeUnmount(() => {
   min-width: 0;
   line-height: 1.25;
 }
-.sidebar__links {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-inline-start: 4px;
-}
-.sidebar__links nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 .sidebar__toggles {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
 }
-/* Rail : une colonne centrée (logo, notifications, recherche, compte, liens). */
+/* Rail : une colonne centrée (logo, notifications, recherche, compte, bascules). */
 .sidebar--rail .sidebar__brand {
   flex-direction: column;
   padding: 12px 0 4px;
@@ -284,8 +267,6 @@ onBeforeUnmount(() => {
   padding-inline: 8px;
 }
 .sidebar--rail .sidebar__user,
-.sidebar--rail .sidebar__links,
-.sidebar--rail .sidebar__links nav,
 .sidebar--rail .sidebar__toggles {
   flex-direction: column;
   gap: 2px;
@@ -293,15 +274,5 @@ onBeforeUnmount(() => {
 }
 .sidebar--rail .sidebar__profile {
   flex: 0 0 auto;
-}
-.sidebar__link {
-  color: rgb(var(--v-theme-muted));
-  font-size: 0.75rem;
-  text-decoration: none;
-}
-.sidebar__link:hover,
-.sidebar__link:focus-visible {
-  color: rgb(var(--v-theme-on-surface));
-  text-decoration: underline;
 }
 </style>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { InvalidEnvError, loadEnv } from '../../src/config/env';
+import { InvalidEnvError, loadEnv, usesDefaultTrustProxy } from '../../src/config/env';
 
 describe('loadEnv', () => {
   it('applique les valeurs par défaut', () => {
@@ -47,5 +47,17 @@ describe('loadEnv', () => {
   ])('refuse %s=%s avec un message qui nomme la variable', (name, value) => {
     expect(() => loadEnv({ [name]: value })).toThrow(InvalidEnvError);
     expect(() => loadEnv({ [name]: value })).toThrow(name);
+  });
+});
+
+describe('usesDefaultTrustProxy', () => {
+  it.each([
+    [{}, true],
+    [{ HUBARR_TRUST_PROXY: '' }, true],
+    [{ HUBARR_TRUST_PROXY: 'loopback,linklocal,uniquelocal' }, false],
+    [{ HUBARR_TRUST_PROXY: '172.18.0.2' }, false],
+    [{ HUBARR_TRUST_PROXY: 'false' }, false],
+  ])('%o → %s', (source, expected) => {
+    expect(usesDefaultTrustProxy(source)).toBe(expected);
   });
 });

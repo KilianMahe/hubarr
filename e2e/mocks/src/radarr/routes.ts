@@ -55,6 +55,11 @@ interface State {
   /** Fichiers des téléchargements non importés, par `downloadId`. */
   unimported: Record<string, UnimportedFile[]>;
   history: Record<string, unknown>[];
+  /**
+   * Imports récents, lus seulement par `/history/since` (résumé de la semaine,
+   * lot 39) : l'historique paginé garde ses dates fixes.
+   */
+  recentImports: Record<string, unknown>[];
   blocklist: Record<string, unknown>[];
   commands: Map<number, Record<string, unknown>>;
   tags: { id: number; label: string }[];
@@ -87,6 +92,19 @@ function initialState(): State {
       },
     ],
     unimported: {},
+    // Deux films importés il y a un et trois jours.
+    recentImports: movies
+      .filter((movie) => movie.hasFile)
+      .slice(0, 2)
+      .map((movie, index) => ({
+        id: 900 + index,
+        movieId: movie.id,
+        eventType: 'downloadFolderImported',
+        date: new Date(Date.now() - (1 + index * 2) * 86_400_000).toISOString(),
+        sourceTitle: `${movie.title}.${movie.year}.1080p`,
+        quality: { quality: { name: 'Bluray-1080p' } },
+        data: { importedPath: movie.path },
+      })),
     history: movies
       .filter((movie) => movie.hasFile)
       .map((movie, index) => ({
@@ -524,6 +542,18 @@ export const radarrMock: FastifyPluginAsync = async (app) => {
             newPath: expected,
           },
         ];
+  });
+  // Événements depuis une date (`date`, `eventType` par son nom), sans pagination.
+  app.get('/api/v3/history/since', async (request) => {
+    const { date, eventType } = request.query as { date?: string; eventType?: string };
+    const since = Date.parse(date ?? '');
+    return [...state.recentImports, ...state.history]
+      .filter(
+        (event) =>
+          (Number.isNaN(since) || Date.parse(String(event.date)) >= since) &&
+          (eventType === undefined || event.eventType === eventType),
+      )
+      .map((event) => withMovie(state, event));
   });
   app.get('/api/v3/history/movie', async (request) => {
     const movieId = Number((request.query as { movieId?: string }).movieId);

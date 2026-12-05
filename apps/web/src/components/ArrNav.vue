@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// En-tête et navigation des pages d'une instance Radarr ou Sonarr
-// (`_radarr_nav`, `_sonarr_nav`) : en-tête de service (logo, nom, instance
+// En-tête et navigation des pages d'une instance Radarr, Sonarr ou Lidarr
+// (`_radarr_nav`, `_sonarr_nav` ; page Musique, lot 35) : en-tête de service (logo, nom, instance
 // avec sélecteur s'il y en a plusieurs, sous-titre et actions de la page,
 // P5b.1 F4), puis onglets défilants, sur toutes les tailles, et le menu
 // « Plus » des pages d'usage (activité, recherché, découverte, P3b). Les pages
@@ -12,17 +12,26 @@
 // instance, point d'état dans le sous-titre ; sur mobile, titre « Films » ou
 // « Séries », sélecteur segmenté sous le titre, pages en onglets (`PageHeader`)
 // et onglet « Serveur ».
-import { SERVICE_SETTINGS, formatBytes, libraryInfoSchema, type ArrKind } from '@hubarr/shared';
+import {
+  ARR_KINDS,
+  SERVICE_SETTINGS,
+  formatBytes,
+  libraryInfoSchema,
+  type ArrKind,
+  type InstanceType,
+} from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { api } from '../app/api/client';
-import { msKeyboardArrowDown, msPending } from './symbols';
+import { msKeyboardArrowDown, msPending, msSettings } from './symbols';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import type { ArrPage } from '../app/navigation';
 import { healthColor } from '../app/drawer';
+import { serviceSettingsEntry } from '../app/service-admin';
 import { useServicesHealth } from '../app/health';
+import { instancesOf } from '../app/services';
 import { useSessionStore } from '../app/stores/session';
 import { adminMenu } from '../features/arr-admin/admin-pages';
 import PageHeader from './ds/PageHeader.vue';
@@ -32,7 +41,7 @@ import ServiceSettingsNav from './ServiceSettingsNav.vue';
 
 const props = defineProps<{
   pages: readonly ArrPage[];
-  kind?: ArrKind;
+  kind?: InstanceType;
   /** Complément du sous-titre (total de la bibliothèque…), après l'instance. */
   subtitle?: string | null | undefined;
 }>();
@@ -42,14 +51,24 @@ const session = useSessionStore();
 const { smAndDown } = useDisplay();
 const slug = computed(() => String(route.params.slug ?? ''));
 const instances = computed(() =>
-  props.kind ? session.services.instances[props.kind].filter((row) => row.enabled) : [],
+  props.kind ? instancesOf(session.services, props.kind).filter((row) => row.enabled) : [],
 );
+/** Service doté de pages d'administration dans Hubarr (Radarr, Sonarr, Lidarr). */
+const adminKind = computed((): ArrKind | null =>
+  props.kind !== undefined && (ARR_KINDS as readonly string[]).includes(props.kind)
+    ? props.kind
+    : null,
+);
+/** Famille de la bibliothèque et segment de son API. */
+const FAMILY: Record<InstanceType, { labelKey: string; api: string }> = {
+  radarr: { labelKey: 'sidebar.nav.films', api: 'films' },
+  sonarr: { labelKey: 'sidebar.nav.series', api: 'sonarr' },
+  lidarr: { labelKey: 'sidebar.nav.music', api: 'musique' },
+};
 const instance = computed(() => instances.value.find((row) => row.slug === slug.value) ?? null);
 // Titre : l'instance sur grand écran, la famille (Films, Séries) sur mobile,
 // où le sélecteur segmenté nomme l'instance.
-const familyLabel = computed(() =>
-  t(props.kind === 'sonarr' ? 'sidebar.nav.series' : 'sidebar.nav.films'),
-);
+const familyLabel = computed(() => t(FAMILY[props.kind ?? 'radarr'].labelKey));
 const headerTitle = computed(() =>
   smAndDown.value
     ? familyLabel.value
@@ -67,7 +86,7 @@ const info = useQuery({
   queryKey: computed(() => ['library-info', props.kind, slug.value]),
   queryFn: ({ signal }) =>
     api.get(
-      `/api/medias/${encodeURIComponent(slug.value)}/${props.kind === 'sonarr' ? 'sonarr' : 'films'}/info`,
+      `/api/medias/${encodeURIComponent(slug.value)}/${FAMILY[props.kind ?? 'radarr'].api}/info`,
       libraryInfoSchema,
       signal,
     ),
@@ -89,9 +108,21 @@ const infoParts = computed(() => {
 });
 // Pages d'administration de l'instance (menu « Plus ») : admins seulement.
 const menu = computed(() =>
-  props.kind && session.isAdmin ? adminMenu(props.kind, 'service') : [],
+  adminKind.value && session.isAdmin ? adminMenu(adminKind.value, 'service') : [],
 );
 const settingsPage = computed(() => route.meta.serviceSettings === true);
+// Engrenage de l'en-tête (lot 23) : paramètres de l'instance affichée, admins
+// seulement ; leur bouton retour ramène ici (`admin-return.ts`).
+const settingsEntry = computed(() =>
+  adminKind.value && session.isAdmin && !settingsPage.value && slug.value
+    ? serviceSettingsEntry(adminKind.value, slug.value)
+    : null,
+);
+const settingsLabel = computed(() =>
+  t('admin.service_admin.open_instance', {
+    name: instance.value?.name ?? (props.kind ? SERVICE_SETTINGS[props.kind].label : ''),
+  }),
+);
 const adminActive = computed(() => typeof route.meta.adminPage === 'string');
 const activeTab = computed(() =>
   props.pages.some((page) => page.name === route.name) ? route.name : null,
@@ -127,7 +158,22 @@ const activeTab = computed(() =>
           data-test="arr-instance-health"
         />
       </template>
-      <template v-if="$slots.default" #default><slot /></template>
+      <template v-if="$slots.default || settingsEntry" #default>
+        <slot />
+        <v-tooltip v-if="settingsEntry" :text="settingsLabel" location="bottom">
+          <template #activator="{ props: tooltip }">
+            <v-btn
+              v-bind="tooltip"
+              :to="settingsEntry"
+              :icon="msSettings"
+              size="small"
+              variant="text"
+              :aria-label="settingsLabel"
+              data-test="arr-settings"
+            />
+          </template>
+        </v-tooltip>
+      </template>
       <template v-if="smAndDown && instances.length > 1" #below>
         <InstanceSwitcher :service="kind" />
       </template>

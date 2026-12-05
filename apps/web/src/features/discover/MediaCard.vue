@@ -7,31 +7,60 @@
 // L'étoile de la watchlist et l'ajout (titre absent, droit d'écriture) sont
 // en haut à droite, au survol sur ordinateur ; sur écran tactile, ils restent
 // dans la fiche (l'affiche n'en porte qu'une étoile pleine si le titre est suivi).
-// Un clic ouvre la fiche.
+// Sans droit d'ajout, « Demander » (Seerr, niveau `request`) prend sa place.
+// Recommandation personnelle (lot 31) : « Parce que tu as regardé… » en
+// info-bulle de l'affiche. Un clic ouvre la fiche.
 import type { TmdbCard } from '@hubarr/shared';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import StatusDot from '../../components/ds/StatusDot.vue';
-import { msAdd, msMovie, msStar, msStarFill, msTv } from '../../components/symbols';
+import { msAdd, msMovie, msSend, msStar, msStarFill, msTv } from '../../components/symbols';
 import { openQuickAdd } from '../../app/overlays';
+import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import { cardStatus, countdownDays } from './discover-api';
+import { BECAUSE_SHOWN } from './recommendations';
+import SeerrRequestDialog from './SeerrRequestDialog.vue';
 import { posterPathOf, useWatchlist } from './useWatchlist';
 
-const props = defineProps<{ card: TmdbCard; width?: number | string | undefined }>();
+const props = defineProps<{
+  card: TmdbCard;
+  width?: number | string | undefined;
+  /** Titres regardés qui recommandent celui-ci (recommandations personnelles). */
+  because?: readonly string[] | undefined;
+}>();
 const emit = defineEmits<{ open: [card: TmdbCard] }>();
-const { t, n } = useI18n();
+const { t, n, locale } = useI18n();
 const session = useSessionStore();
 const watchlist = useWatchlist();
 
 const inWatchlist = computed(() => watchlist.has(props.card.type, props.card.id));
 const countdown = computed(() => countdownDays(props.card.release));
 const status = computed(() => cardStatus(props.card));
+const reason = computed(() =>
+  props.because?.length
+    ? t('decouverte.card.because', {
+        titles: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(
+          props.because.slice(0, BECAUSE_SHOWN),
+        ),
+      })
+    : null,
+);
 const canAdd = computed(
   () =>
     !props.card.inLibrary &&
     session.can(props.card.type === 'tv' ? 'sonarr' : 'radarr', null, 'write'),
 );
+/** Demande Seerr (lot 7) : sans droit d'ajout, titre absent et pas encore demandé. */
+const canRequest = computed(
+  () =>
+    !canAdd.value &&
+    !props.card.inLibrary &&
+    props.card.requested !== true &&
+    isConfigured(session.services, 'seerr') &&
+    session.can('seerr', null, 'request'),
+);
+const requestOpen = ref(false);
 const meta = computed(() =>
   [
     props.card.year ? String(props.card.year) : null,
@@ -66,8 +95,11 @@ function star(): void {
         type="button"
         class="media-card__open"
         :aria-label="card.title"
+        :aria-description="reason ?? undefined"
+        data-test="media-card-open"
         @click="emit('open', card)"
       >
+        <v-tooltip v-if="reason" activator="parent" location="bottom" :text="reason" />
         <v-img :src="card.poster ?? ''" :aspect-ratio="2 / 3" cover class="bg-surface-alt">
           <template #placeholder>
             <div class="d-flex align-center justify-center fill-height">
@@ -88,7 +120,7 @@ function star(): void {
         <StatusDot :status="status.kind" :label="t(status.key)" />
       </span>
       <div
-        v-if="watchlist.editable.value || canAdd"
+        v-if="watchlist.editable.value || canAdd || canRequest"
         class="media-card__actions"
         :class="{ 'media-card__actions--pinned': inWatchlist }"
       >
@@ -115,10 +147,27 @@ function star(): void {
           data-test="quick-add"
           @click.stop="openQuickAdd({ tmdb: { type: card.type, id: card.id } })"
         />
+        <v-btn
+          v-if="canRequest"
+          :icon="msSend"
+          size="x-small"
+          variant="flat"
+          color="primary"
+          :aria-label="t('decouverte.request.action')"
+          data-test="quick-request"
+          @click.stop="requestOpen = true"
+        />
       </div>
     </div>
     <div class="media-card__title text-truncate" :title="card.title">{{ card.title }}</div>
     <div v-if="meta" class="media-card__meta mono">{{ meta }}</div>
+    <SeerrRequestDialog
+      v-if="canRequest && requestOpen"
+      :id="card.id"
+      v-model="requestOpen"
+      :type="card.type"
+      :title="card.title"
+    />
   </div>
 </template>
 

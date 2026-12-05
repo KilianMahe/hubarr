@@ -8,7 +8,7 @@ import {
   dashboardActivitySchema,
   dashboardDisksSchema,
   dashboardDownloadsSchema,
-  dashboardEmbySchema,
+  dashboardMediaServerSchema,
   dashboardHealthSchema,
   dashboardMyRequestsSchema,
   dashboardNotificationsSchema,
@@ -68,7 +68,9 @@ export const dashboardApi = {
   saveShortcuts: (value: HomeShortcuts) =>
     api.post('/api/tableau-de-bord/raccourcis', value, homeShortcutsSchema),
   activity: (signal?: AbortSignal) => api.get(widget('plex'), dashboardActivitySchema, signal),
-  emby: (signal?: AbortSignal) => api.get(widget('emby'), dashboardEmbySchema, signal),
+  /** Lecture en cours sur Emby ou Jellyfin. */
+  mediaServer: (service: 'emby' | 'jellyfin', signal?: AbortSignal) =>
+    api.get(widget(service), dashboardMediaServerSchema, signal),
   transmission: (signal?: AbortSignal) =>
     api.get(widget('transmission'), dashboardTransmissionSchema, signal),
   recent: (signal?: AbortSignal) => api.get(widget('recent'), dashboardRecentSchema, signal),

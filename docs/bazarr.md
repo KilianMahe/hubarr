@@ -19,7 +19,16 @@ The **subtitle search** lists provider results (language, hearing impaired, forc
 
 ## Badges in the libraries
 
-Posters in the Radarr and Sonarr libraries carry a badge: "Missing n" (a movie opens the subtitle search, a series leads to its episodes in Bazarr) or "Subtitles" when everything is there. A movie's details also show its present and missing languages.
+Posters in the Radarr and Sonarr libraries carry a badge: "Missing n" (a movie opens the subtitle search, a series leads to its episodes in Bazarr) or "Subtitles" when everything is there. An administrator can hide these badges with **Subtitle badges in libraries** (**Settings → Display**).
+
+## Subtitles on detail pages
+
+Detail pages always show the subtitle languages, without leaving the page:
+
+- **Movie**: present languages in green, missing ones outlined in orange ("HI" for hearing impaired, "F" for forced), and **Search** opens the subtitle search.
+- **Series**: each episode of the open season shows its present and missing languages under its title; an episode with a missing language gets a **subtitles** button that opens the search for that episode.
+
+Searching is open to every account that can read Bazarr; **Download** requires write access to Bazarr.
 
 Bazarr only knows one Radarr and one Sonarr instance: badges only show when a single instance of the service is enabled in Hubarr.
 

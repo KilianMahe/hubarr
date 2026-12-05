@@ -11,6 +11,7 @@ import {
   bazarrRefreshSchema,
   bazarrSearchResponseSchema,
   bazarrSeriesDetailSchema,
+  bazarrSeriesSubtitlesSchema,
   bazarrStatusMapSchema,
   type BazarrDownloadEpisodeRequest,
   type BazarrDownloadMovieRequest,
@@ -32,6 +33,7 @@ export const bazarrKeys = {
   series: (id: number) => ['bazarr', 'series', id] as const,
   status: (kind: 'movie' | 'series') => ['bazarr', 'status', kind] as const,
   movieSubtitles: (id: number) => ['bazarr', 'subtitles', 'movie', id] as const,
+  seriesSubtitles: (id: number) => ['bazarr', 'subtitles', 'series', id] as const,
 };
 
 export const bazarrApi = {
@@ -58,6 +60,8 @@ export const bazarrApi = {
     ),
   movieSubtitles: (id: number, signal?: AbortSignal) =>
     api.get(`${BAZARR_API}/subtitles/movie/${id}`, bazarrMovieSubtitlesSchema, signal),
+  seriesSubtitles: (id: number, signal?: AbortSignal) =>
+    api.get(`${BAZARR_API}/subtitles/series/${id}`, bazarrSeriesSubtitlesSchema, signal),
 };
 
 /** Bazarr utilisable par le compte (configuré et lisible : bootstrap filtré par ses droits). */
@@ -71,10 +75,15 @@ export type SubtitleBadgeStatus = BazarrStatus | 'pending' | null;
 
 /**
  * Badges d'une bibliothèque : carte des statuts de l'index (relue toutes les
- * minutes, comme la fenêtre souple de l'index), `null` hors Bazarr.
+ * minutes, comme la fenêtre souple de l'index), `null` hors Bazarr ou quand
+ * l'option d'affichage « Badges de sous-titres » est désactivée.
  */
 export function useSubtitleStatuses(kind: 'movie' | 'series') {
-  const available = useBazarrAvailable();
+  const session = useSessionStore();
+  const bazarr = useBazarrAvailable();
+  const available = computed(
+    () => bazarr.value && session.preferences.display_subtitle_badges !== '0',
+  );
   const query = useQuery({
     queryKey: bazarrKeys.status(kind),
     queryFn: ({ signal }) => bazarrApi.status(kind, signal),
@@ -91,4 +100,24 @@ export function useSubtitleStatuses(kind: 'movie' | 'series') {
     return status === undefined || status.state === 'hidden' ? null : status;
   }
   return { query, statusOf };
+}
+
+/**
+ * Langues de sous-titres des épisodes d'une série Sonarr (fiche série) : `null`
+ * hors Bazarr, si la série n'est pas suivie ou tant que la lecture n'a pas abouti.
+ */
+export function useSeriesSubtitles(seriesId: () => number) {
+  const available = useBazarrAvailable();
+  const query = useQuery({
+    queryKey: computed(() => bazarrKeys.seriesSubtitles(seriesId())),
+    queryFn: ({ signal }) => bazarrApi.seriesSubtitles(seriesId(), signal),
+    enabled: available,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const episodes = computed(() => {
+    const data = query.data.value;
+    return available.value && data?.tracked === true ? data.episodes : null;
+  });
+  return { query, episodes };
 }

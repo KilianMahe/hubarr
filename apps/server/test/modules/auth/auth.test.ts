@@ -153,6 +153,14 @@ describe('connexion', () => {
     expect(response.json()).toMatchObject({ code: 'VALIDATION', details: [{ path: 'email' }] });
   });
 
+  it('refuse un corps de plus de 1 Mio sans l’analyser (PT-NOIR-04)', async () => {
+    const response = await new Browser().login({
+      email: 'a@example.com',
+      password: 'x'.repeat(2 * 1024 * 1024),
+    });
+    expect(response.statusCode).toBe(413);
+  });
+
   it('bloque 15 min après 5 échecs, même avec le bon mot de passe', async () => {
     const browser = new Browser();
     for (let i = 0; i < 5; i++) {

@@ -186,13 +186,21 @@ export const TRUENAS_RANGE_SPECS: Record<TrueNasRange, { buckets: number; bucket
     '7d': { buckets: 84, bucketMinutes: 120 },
   };
 
-/** `GET /api/truenas/history?range=…` : moyennes par tranche (pourcentages, °C). */
+/**
+ * `GET /api/truenas/history?range=…` : moyennes par tranche (processeur en %,
+ * °C). Mémoire en octets, ventilée entre cache ZFS (ARC) et services, avec
+ * leur total ; pour les mesures antérieures à la ventilation, « services » et
+ * le total reprennent la mémoire utilisée et le cache ZFS reste vide.
+ */
 export const trueNasHistorySchema = z.object({
   range: z.enum(TRUENAS_RANGES),
   start: z.iso.datetime(),
   bucketMinutes: z.number().int(),
   cpu: z.array(nullableNumber),
-  memory: z.array(nullableNumber),
+  memoryZfsCache: z.array(nullableNumber),
+  memoryServices: z.array(nullableNumber),
+  /** Mémoire utilisée au total : cache ZFS et services. */
+  memoryUsed: z.array(nullableNumber),
   temperature: z.array(nullableNumber),
   /** Débits entrant et sortant cumulés des interfaces (octets/s). */
   netIn: z.array(nullableNumber),

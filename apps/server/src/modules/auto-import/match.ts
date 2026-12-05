@@ -13,6 +13,12 @@
 // éléments différents, le fichier est ignoré (`conflict`). Un film doit aussi
 // correspondre sur l'année de la release quand elle est connue.
 //
+// Lidarr (lot 35d) : règle plus stricte, sans analyseur ni titre — un fichier
+// n'est importé que si Lidarr l'a identifié lui-même (album, édition et
+// pistes, sans refus) et que cet album est celui du grab (`decideMusicDownload`).
+// Chaptarr (lot 36d) : même règle, livre et édition au lieu de l'album et des
+// pistes (`decideBookDownload`).
+//
 // Épisodes (Sonarr) : ceux de l'aperçu, sinon ceux reconnus par l'analyseur,
 // sinon saison et épisode, numérotation absolue ou date de diffusion,
 // rapprochés des épisodes de la série ; en dernier recours, ceux du grab pour
@@ -58,9 +64,12 @@ export interface FileFacts {
   path: string;
   name: string;
   size: number;
-  /** Film ou série proposé par l'aperçu de l'application. */
+  /** Film, série ou album (Lidarr) proposé par l'aperçu de l'application. */
   appId: number | null;
+  /** Épisodes (Sonarr) ou pistes (Lidarr) proposés par l'aperçu. */
   appEpisodeIds: number[];
+  /** Lidarr : édition de l'album identifiée (`albumReleaseId`) ; Chaptarr : édition du livre. */
+  appReleaseId?: number | null;
   rejections: string[];
   /** Analyse du nom du fichier. */
   parse: ParsedName | null;
@@ -262,4 +271,58 @@ export function decideDownload(
     if (episodeIds.length === 0) return skip(file, 'no_episodes', base);
     return { file, import: true, reason: null, rejections: [], episodeIds, ...base };
   });
+}
+
+/**
+ * Fichiers identifiés par l'application seule (Lidarr, Chaptarr) : importés
+ * s'ils sont identifiés entièrement (`complete`, sinon `incomplete`), sans
+ * refus, et visent l'un des éléments du grab.
+ */
+function decideIdentified(
+  download: DownloadFacts,
+  complete: (file: FileFacts) => boolean,
+  incomplete: AutoImportSkipReason,
+): FileDecision[] {
+  const grabbed = new Set(download.grabIds);
+  return download.files.map((file) => {
+    if (isSample(file)) return skip(file, 'sample');
+    if (file.appId === null) return skip(file, 'no_match', { rejections: file.rejections });
+    const base = { source: 'app' as const, targetId: file.appId };
+    if (file.rejections.length > 0) {
+      return skip(file, 'rejected', { ...base, rejections: file.rejections });
+    }
+    if (!complete(file)) return skip(file, incomplete, base);
+    if (grabbed.size === 0) return skip(file, 'no_grab', base);
+    if (!grabbed.has(file.appId)) return skip(file, 'conflict', base);
+    return {
+      file,
+      import: true,
+      reason: null,
+      rejections: [],
+      episodeIds: [...file.appEpisodeIds],
+      ...base,
+    };
+  });
+}
+
+/**
+ * Lidarr (lot 35d) : fichier importé seulement s'il est identifié par Lidarr
+ * (album, édition, pistes, sans refus) et si l'album est l'un de ceux du grab.
+ * Les refus de l'aperçu ne sont pas passés outre, contrairement aux films et
+ * séries, dont l'aperçu refuse justement ce que Hubarr vient corriger.
+ */
+export function decideMusicDownload(download: DownloadFacts): FileDecision[] {
+  return decideIdentified(
+    download,
+    (file) => file.appEpisodeIds.length > 0 && (file.appReleaseId ?? null) !== null,
+    'no_tracks',
+  );
+}
+
+/**
+ * Chaptarr (lot 36d) : fichier importé seulement s'il est identifié par
+ * Chaptarr (livre et édition, sans refus) et si le livre est l'un de ceux du grab.
+ */
+export function decideBookDownload(download: DownloadFacts): FileDecision[] {
+  return decideIdentified(download, (file) => (file.appReleaseId ?? null) !== null, 'no_edition');
 }

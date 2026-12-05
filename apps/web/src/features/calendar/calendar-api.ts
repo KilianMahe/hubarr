@@ -3,12 +3,13 @@
 // composants (refonte « Salle de contrôle », design/refonte/DESIGN.md §4
 // Calendrier) : filtres (type, statuts, instances, non suivis, sous-types de
 // sortie) mémorisés dans le navigateur, grille du mois, résumé d'un jour
-// (points films / épisodes, nouvelle saison) et ordre de la liste du jour.
+// (points films / épisodes / albums / livres, nouvelle saison) et ordre de la liste du jour.
 
 import {
   CALENDAR_DOWNLOAD_STATUSES,
   addDays,
   calendarResponseSchema,
+  calendarStatusRank,
   type CalendarDownloadStatus,
   type CalendarEvent,
 } from '@hubarr/shared';
@@ -20,7 +21,7 @@ export const calendarApi = {
 };
 
 /** Filtre de type de l'en-tête (segmenté). */
-export const KIND_FILTERS = ['all', 'film', 'episode'] as const;
+export const KIND_FILTERS = ['all', 'film', 'episode', 'album', 'book'] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
 
 /** Sous-types de sortie d'un film (panneau Filtres). */
@@ -92,6 +93,46 @@ export function activeFilterCount(f: CalendarFilters): number {
   );
 }
 
+/**
+ * Sortie vue depuis certaines instances seulement (filtre « Instances », page
+ * d'une instance) : elle ne garde que ces instances, et prend l'état et la
+ * fiche de la plus avancée d'entre elles ; `null` si aucune ne la suit. Liste
+ * vide : la sortie telle quelle.
+ */
+export function forInstances(ev: CalendarEvent, slugs: readonly string[]): CalendarEvent | null {
+  if (slugs.length === 0) return ev;
+  const kept = ev.instances.filter((i) => slugs.includes(i.slug));
+  const [first] = kept;
+  if (first === undefined) return null;
+  // L'instance retenue par le serveur est la plus avancée de toutes.
+  if (slugs.includes(ev.instanceSlug)) return { ...ev, instances: kept };
+  let best = first;
+  for (const i of kept) {
+    if (calendarStatusRank(i.downloadStatus) > calendarStatusRank(best.downloadStatus)) best = i;
+  }
+  return {
+    ...ev,
+    instanceSlug: best.slug,
+    instanceName: best.name,
+    id: best.id,
+    downloadStatus: best.downloadStatus,
+    hasFile: best.downloadStatus === 'downloaded',
+    monitored: best.downloadStatus !== 'unmonitored',
+    instances: kept,
+  };
+}
+
+/** Sorties retenues par les filtres, vues depuis les instances choisies. */
+export function filterEvents(
+  events: readonly CalendarEvent[],
+  f: CalendarFilters,
+): CalendarEvent[] {
+  return events.flatMap((ev) => {
+    const view = forInstances(ev, f.instances);
+    return view !== null && matchEvent(view, f) ? [view] : [];
+  });
+}
+
 export function matchEvent(ev: CalendarEvent, f: CalendarFilters): boolean {
   if (f.kind !== 'all' && ev.type !== f.kind) return false;
   // Le statut « Non suivi » coché explicitement l'emporte sur « Masquer les non suivis ».
@@ -102,7 +143,8 @@ export function matchEvent(ev: CalendarEvent, f: CalendarFilters): boolean {
   )
     return false;
   if (f.statuses.length > 0 && !f.statuses.includes(ev.downloadStatus)) return false;
-  if (f.instances.length > 0 && !f.instances.includes(ev.instanceSlug)) return false;
+  if (f.instances.length > 0 && !ev.instances.some((i) => f.instances.includes(i.slug)))
+    return false;
   if (f.releases.length > 0 && ev.type === 'film') {
     return (f.releases as string[]).includes(ev.releaseType);
   }
@@ -120,19 +162,33 @@ export const episodeCode = (ev: CalendarEvent) =>
 export interface DaySummary {
   films: number;
   episodes: number;
+  albums: number;
+  books: number;
   premiere: boolean;
+}
+
+/** Couleurs de repère des types de sortie (points, barres). */
+export interface CalendarColors {
+  film: string;
+  episode: string;
+  album: string;
+  book: string;
 }
 
 export function summarize(events: readonly CalendarEvent[]): DaySummary {
   let films = 0;
   let episodes = 0;
+  let albums = 0;
+  let books = 0;
   let premiere = false;
   for (const ev of events) {
     if (ev.type === 'film') films += 1;
+    else if (ev.type === 'album') albums += 1;
+    else if (ev.type === 'book') books += 1;
     else episodes += 1;
     premiere ||= isSeasonPremiere(ev);
   }
-  return { films, episodes, premiere };
+  return { films, episodes, albums, books, premiere };
 }
 
 const timeFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -159,8 +215,16 @@ export function minutesInZone(iso: string | null, timezone: string): number {
   return minutes;
 }
 
+/** Ordre des types dans la liste d'un jour : films, albums, livres, puis épisodes. */
+const TYPE_ORDER: Record<CalendarEvent['type'], number> = {
+  film: 0,
+  album: 1,
+  book: 2,
+  episode: 3,
+};
+
 /**
- * Liste d'un jour : films d'abord, puis épisodes par heure de diffusion
+ * Liste d'un jour : films d'abord, puis albums, livres, puis épisodes par heure de diffusion
  * **affichée** (fuseau d'affichage) : le jour d'un épisode est sa date de
  * diffusion locale de Sonarr, l'instant UTC ne suit donc pas l'ordre des heures.
  */
@@ -168,7 +232,7 @@ export function sortDay(events: readonly CalendarEvent[], timezone = 'UTC'): Cal
   return events
     .map((ev, i) => ({ ev, i, time: minutesInZone(ev.airDateUtc, timezone) }))
     .sort((a, b) => {
-      if (a.ev.type !== b.ev.type) return a.ev.type === 'film' ? -1 : 1;
+      if (a.ev.type !== b.ev.type) return TYPE_ORDER[a.ev.type] - TYPE_ORDER[b.ev.type];
       return a.time - b.time || a.i - b.i;
     })
     .map(({ ev }) => ev);
@@ -180,7 +244,9 @@ export type DayItem =
   | { kind: 'group'; key: string; events: CalendarEvent[] };
 
 /**
- * Regroupe les épisodes d'une même série (même instance) d'une liste déjà
+ * Regroupe les épisodes d'une même série (même id TheTVDB, à défaut même
+ * instance et même id : les épisodes d'une série suivie par deux instances
+ * peuvent avoir chacun leur instance retenue) d'une liste déjà
  * triée : le groupe prend la place de son premier épisode, ses épisodes sont
  * classés par saison et numéro. Un épisode seul reste une sortie simple.
  */
@@ -192,7 +258,8 @@ export function groupDay(sorted: readonly CalendarEvent[]): DayItem[] {
       order.push(ev);
       continue;
     }
-    const key = `series-${ev.instanceSlug}-${ev.id}`;
+    const key =
+      ev.tvdbId !== null ? `series-tvdb-${ev.tvdbId}` : `series-${ev.instanceSlug}-${ev.id}`;
     const list = groups.get(key);
     if (list) list.push(ev);
     else {

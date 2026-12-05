@@ -23,7 +23,12 @@ const { ctx, query, feedback, error, title, run } = useAdminPage(
   z.array(customFilterSchema),
 );
 const confirm = useConfirmAction();
-const types = computed(() => CUSTOM_FILTER_TYPES[ctx.kind.value]);
+// Filtres personnalisés absents de l'administration Lidarr et Chaptarr (lots 35b, 36b).
+const types = computed(() =>
+  ctx.kind.value === 'lidarr' || ctx.kind.value === 'chaptarr'
+    ? []
+    : CUSTOM_FILTER_TYPES[ctx.kind.value],
+);
 
 const open = ref(false);
 const saving = ref(false);

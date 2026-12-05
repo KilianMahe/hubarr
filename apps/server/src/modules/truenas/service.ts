@@ -10,7 +10,8 @@
 //   ici, pas par une sonde HTTP) ;
 // - version (`system.info`) et mise à jour (`update.check_available`) ;
 // - aperçu de la page (système, processeur, mémoire, pools, alertes) ;
-// - `tick` (à chaque passage du monitoring) : mesure gardée 7 jours, et
+// - `tick` (à chaque passage du monitoring) : mesure gardée 7 jours (mémoire
+//   ventilée entre cache ZFS et services), et
 //   notifications `truenas_alert` : pool dégradé, alerte critique, processeur
 //   ou mémoire au-dessus du seuil pendant N minutes.
 
@@ -23,6 +24,7 @@ import {
   type ServiceUpdate,
   type TrueNasHistory,
   type TrueNasOverview,
+  type TrueNasPool,
   type TrueNasRange,
   type TrueNasSettings,
 } from '@hubarr/shared';
@@ -309,6 +311,24 @@ export class TrueNasService {
     return this.#realtime;
   }
 
+  /**
+   * Pools avec leur capacité utile (`pool.query`, puis le dataset racine de
+   * chacun) ; lève si TrueNAS ne répond pas. Aussi lu par la prévision du
+   * stockage (lot 38).
+   */
+  async pools(): Promise<TrueNasPool[]> {
+    const pools = normalizePools(await this.#call('pool.query'));
+    const names = pools.map((pool) => pool.name);
+    const datasets =
+      names.length === 0
+        ? []
+        : await this.#call('pool.dataset.query', [
+            [['id', 'in', names]],
+            { extra: { retrieve_children: false } },
+          ]).catch(() => null);
+    return withUsableCapacity(pools, datasets);
+  }
+
   async overview(): Promise<TrueNasOverview> {
     const target = this.#target();
     const base = {
@@ -316,22 +336,13 @@ export class TrueNasService {
       settings: this.settings(),
     };
     try {
-      const [system, rawPools, alerts, inventory] = await Promise.all([
+      const [system, pools, alerts, inventory] = await Promise.all([
         this.#call('system.info'),
-        this.#call('pool.query'),
+        this.pools(),
         this.#call('alert.list'),
         this.#inventory(),
       ]);
       const realtime = await this.#currentRealtime();
-      const poolNames = normalizePools(rawPools).map((pool) => pool.name);
-      const datasets =
-        poolNames.length === 0
-          ? []
-          : await this.#call('pool.dataset.query', [
-              [['id', 'in', poolNames]],
-              { extra: { retrieve_children: false } },
-            ]).catch(() => null);
-      const pools = withUsableCapacity(normalizePools(rawPools), datasets);
       return {
         ...base,
         transport: this.#transport,
@@ -449,6 +460,8 @@ export class TrueNasService {
         cpu: cpu.usage,
         memoryUsed: memory.used,
         memoryTotal: memory.total,
+        memoryZfsCache: memory.zfsCache,
+        memoryServices: memory.services,
         temperature: cpu.temperature,
         // Interfaces masquées exclues du cumul.
         netIn: sum(shown.map((item) => item.inRate)),
@@ -515,39 +528,52 @@ export class TrueNasService {
     const rows = this.#app.db.all<{
       bucket: number;
       cpu: number | null;
-      memory: number | null;
+      memoryZfsCache: number | null;
+      memoryServices: number | null;
+      memoryUsed: number | null;
       temperature: number | null;
       netIn: number | null;
       netOut: number | null;
     }>(sql`
       SELECT CAST((at - ${start}) / ${size} AS INTEGER) AS bucket,
              avg(cpu) AS cpu,
-             avg(CASE WHEN memory_total > 0 THEN memory_used * 100.0 / memory_total END) AS memory,
+             avg(memory_zfs_cache) AS memoryZfsCache,
+             -- Mesures sans ventilation (avant #192) : la mémoire utilisée tient lieu de services.
+             avg(coalesce(memory_services, memory_used)) AS memoryServices,
+             avg(coalesce(memory_zfs_cache, 0) + coalesce(memory_services, memory_used))
+               AS memoryUsed,
              avg(temperature) AS temperature,
              avg(net_in) AS netIn,
              avg(net_out) AS netOut
       FROM truenas_metric WHERE at >= ${start} GROUP BY bucket`);
     const empty = () => Array.from({ length: buckets }, (): number | null => null);
     const cpu = empty();
-    const memory = empty();
+    const memoryZfsCache = empty();
+    const memoryServices = empty();
+    const memoryUsed = empty();
     const temperature = empty();
     const netIn = empty();
     const netOut = empty();
     const round = (value: number | null) => (value === null ? null : Math.round(value * 10) / 10);
+    const whole = (value: number | null) => (value === null ? null : Math.round(value));
     for (const row of rows) {
       if (row.bucket < 0 || row.bucket >= buckets) continue;
       cpu[row.bucket] = round(row.cpu);
-      memory[row.bucket] = round(row.memory);
+      memoryZfsCache[row.bucket] = whole(row.memoryZfsCache);
+      memoryServices[row.bucket] = whole(row.memoryServices);
+      memoryUsed[row.bucket] = whole(row.memoryUsed);
       temperature[row.bucket] = round(row.temperature);
-      netIn[row.bucket] = row.netIn === null ? null : Math.round(row.netIn);
-      netOut[row.bucket] = row.netOut === null ? null : Math.round(row.netOut);
+      netIn[row.bucket] = whole(row.netIn);
+      netOut[row.bucket] = whole(row.netOut);
     }
     return {
       range,
       start: new Date(start).toISOString(),
       bucketMinutes,
       cpu,
-      memory,
+      memoryZfsCache,
+      memoryServices,
+      memoryUsed,
       temperature,
       netIn,
       netOut,

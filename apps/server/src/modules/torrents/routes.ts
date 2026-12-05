@@ -44,6 +44,7 @@ import {
 } from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { UPLOAD_BODY_LIMIT } from '../../http/body-limit';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import {
@@ -341,6 +342,7 @@ function registerClient(instance: FastifyInstance, id: TorrentClientId): void {
     `${base}/add-file`,
     {
       config,
+      bodyLimit: UPLOAD_BODY_LIMIT,
       schema: {
         body: torrentAddFileRequestSchema,
         response: { 200: torrentAddFileResponseSchema },

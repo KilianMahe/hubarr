@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page TrueNAS (lot 5), droit de lecture sur TrueNAS :
-// - `GET /api/truenas` : système, processeur, mémoire, pools, alertes ;
+// - `GET /api/truenas` : système, processeur, mémoire, pools, alertes ; lecture
+//   partagée (une par seconde au plus, quel que soit le nombre d'onglets en
+//   cadence Rapide, lot 25), relue après l'enregistrement des seuils ;
 // - `GET /api/truenas/history?range=24h|7d` : courbes du processeur, de la
 //   mémoire et de la température (mesures du monitoring) ;
 // - `POST /api/truenas/settings` (admins) : seuils des notifications.
 
 import {
+  MIN_REFRESH_MS,
   trueNasHistoryQuerySchema,
   trueNasHistorySchema,
   trueNasOverviewSchema,
@@ -16,6 +19,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardServiceModule } from '../../plugins/access';
 
+export const TRUENAS_OVERVIEW_KEY = 'truenas.overview';
+
 export const trueNasRoutes: FastifyPluginAsync = async (instance) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   guardServiceModule(app);
@@ -25,7 +30,7 @@ export const trueNasRoutes: FastifyPluginAsync = async (instance) => {
     { config: { service: 'truenas' }, schema: { response: { 200: trueNasOverviewSchema } } },
     async (_request, reply) => {
       void reply.header('cache-control', 'no-store');
-      return app.truenas.overview();
+      return app.live.shared(TRUENAS_OVERVIEW_KEY, MIN_REFRESH_MS, () => app.truenas.overview());
     },
   );
 

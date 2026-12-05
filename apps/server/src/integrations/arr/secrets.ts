@@ -67,15 +67,57 @@ export function maskProviderSecrets<T extends ArrRecord>(
 }
 
 /**
+ * Champs qui désignent où part la ressource (adresse, hôte, port, chemin de
+ * base…) : un secret masqué n'est restitué que s'ils sont inchangés, sinon la
+ * vraie clé partirait vers une adresse choisie par le compte (PT-BLANC-02).
+ */
+const DESTINATION_FIELD = /url|host|server|address|domain|endpoint|port|ssl|tls|definition/i;
+/** Propriétés de la ressource qui changent sa nature (donc sa destination). */
+const DESTINATION_KEYS = ['implementation', 'configContract', 'definitionName', 'indexerUrls'];
+
+/** Message renvoyé quand un secret masqué doit être ressaisi. */
+export const SECRET_REENTRY_MESSAGE = 'media.api.secret_reentry';
+
+/** Erreur levée par `restoreProviderSecrets` : le secret doit être ressaisi. */
+export class SecretReentryError extends Error {
+  constructor(readonly field: string) {
+    super(`secret « ${field} » à ressaisir : destination modifiée`);
+  }
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
  * Restitue les secrets restés masqués d'une ressource à enregistrer ou à
  * tester, d'après la ressource actuelle de l'instance (même nom de champ).
+ * Refusé (`SecretReentryError`) si la destination de la ressource a changé :
+ * champ d'adresse modifié, autre implémentation ou autre définition.
  */
 export function restoreProviderSecrets<T extends ArrRecord>(
   payload: T,
   current: ArrRecord | null,
 ): T {
   if (current === null || !Array.isArray(payload.fields)) return payload;
-  const currentValues = new Map(fieldsOf(current).map((field) => [field.name, field.value]));
+  const currentFields = fieldsOf(current);
+  const currentValues = new Map(currentFields.map((field) => [field.name, field.value]));
+  const masked = fieldsOf(payload).filter(
+    (field) => field.value === ARR_SECRET_MASK && currentValues.has(field.name),
+  );
+  if (masked.length === 0) return payload;
+
+  for (const key of DESTINATION_KEYS) {
+    if (key in payload && !sameValue(payload[key], current[key]))
+      throw new SecretReentryError(String(masked[0]?.name));
+  }
+  const secretNames = new Set(masked.map((field) => field.name));
+  for (const field of fieldsOf(payload)) {
+    const name = typeof field.name === 'string' ? field.name : '';
+    if (secretNames.has(name) || !DESTINATION_FIELD.test(name)) continue;
+    if (!sameValue(field.value, currentValues.get(name)))
+      throw new SecretReentryError(String(masked[0]?.name));
+  }
   return {
     ...payload,
     fields: fieldsOf(payload).map((field) =>

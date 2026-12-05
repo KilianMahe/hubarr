@@ -37,7 +37,7 @@ The command asks for the new password twice, then closes all of the account's se
 
 ## "Too many attempts" at login
 
-After 5 failures in 15 minutes, login is blocked for that account and IP address until the window ends; after 50 failures on the same account, from any address, it is blocked for every address, except those from which the account has signed in within the last 30 days. An active session or `hubarr user:reset-password` remain available. Behind a reverse proxy, check that `HUBARR_TRUST_PROXY` covers the proxy: otherwise every visitor seems to come from the same address, the proxy's.
+After 5 failures in 15 minutes, login is blocked for that account and IP address until the window ends; after 10 attempts on the same account, from any address, each new attempt waits a delay that doubles (1 s, 2 s, 4 s… up to 1 minute), except from the addresses where the account has signed in within the last 30 days; the delay is cleared by a successful sign-in or after 15 minutes without attempts. An active session or `hubarr user:reset-password` remain available. Behind a reverse proxy, check that `HUBARR_TRUST_PROXY` covers the proxy: otherwise every visitor seems to come from the same address, the proxy's.
 
 ## A service shows as unreachable
 

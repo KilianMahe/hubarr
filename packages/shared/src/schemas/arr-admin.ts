@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Contrats de l'administration Radarr/Sonarr (P3b, `RadarrController` et
-// `SonarrController`) : un seul jeu de schémas pour les deux services, la
-// différence passant par `kind` et des drapeaux de capacité (`ARR_ADMIN_CAPABILITIES`).
+// `SonarrController`), étendue à Lidarr (lot 35b) et à Chaptarr (lot 36b) : un
+// seul jeu de schémas pour les quatre services, la différence passant par `kind` et des drapeaux de
+// capacité (`ARR_ADMIN_CAPABILITIES`).
 //
 // Les ressources d'administration sont, pour l'essentiel, celles de l'instance
 // renvoyées telles quelles : leurs champs varient d'une implémentation à
@@ -12,8 +13,9 @@
 // par le serveur (`ARR_SECRET_MASK`) et restitués à l'enregistrement.
 
 import { z } from 'zod';
+import { bookMediaTypeSchema } from './books';
 
-export const ARR_KINDS = ['radarr', 'sonarr'] as const;
+export const ARR_KINDS = ['radarr', 'sonarr', 'lidarr', 'chaptarr'] as const;
 export type ArrKind = (typeof ARR_KINDS)[number];
 export const arrKindSchema = z.enum(ARR_KINDS);
 
@@ -28,7 +30,16 @@ export const ARR_SECRET_MASK = '********';
  * - `metadataConfig` : réglages des métadonnées (Radarr) ;
  * - `bulkUpdate` : édition groupée par l'API d'administration (Radarr) ;
  * - `profileLanguage` : langue d'un profil de qualité (Radarr ; Sonarr v4 n'en a plus) ;
- * - `calendar` : page calendrier de l'instance (Sonarr).
+ * - `calendar` : page calendrier de l'instance (Sonarr) ;
+ * - `fullAdmin` : toutes les pages d'administration (Radarr, Sonarr) ; Lidarr
+ *   (API v1, lot 35b) n'a que la qualité, les profils de métadonnées et les
+ *   dossiers racine ;
+ * - `metadataProfiles` : profils de métadonnées (Lidarr) ;
+ * - `rootFolderDefaults` : un dossier racine porte un nom, des profils et un
+ *   suivi par défaut (Lidarr) ;
+ * - `bookFormats` : profils et dossiers racine propres à un format, livre ou
+ *   livre audio (Chaptarr, lot 36b : instance unique, sans `:slug`, qualité,
+ *   profils de métadonnées propres aux livres et dossiers racine typés).
  */
 export const ARR_ADMIN_CAPABILITIES = {
   radarr: {
@@ -38,6 +49,10 @@ export const ARR_ADMIN_CAPABILITIES = {
     bulkUpdate: true,
     profileLanguage: true,
     calendar: false,
+    fullAdmin: true,
+    metadataProfiles: false,
+    rootFolderDefaults: false,
+    bookFormats: false,
   },
   sonarr: {
     rename: false,
@@ -46,9 +61,43 @@ export const ARR_ADMIN_CAPABILITIES = {
     bulkUpdate: false,
     profileLanguage: false,
     calendar: true,
+    fullAdmin: true,
+    metadataProfiles: false,
+    rootFolderDefaults: false,
+    bookFormats: false,
+  },
+  lidarr: {
+    rename: false,
+    suggestions: false,
+    metadataConfig: false,
+    bulkUpdate: false,
+    profileLanguage: false,
+    calendar: false,
+    fullAdmin: false,
+    metadataProfiles: true,
+    rootFolderDefaults: true,
+    bookFormats: false,
+  },
+  chaptarr: {
+    rename: false,
+    suggestions: false,
+    metadataConfig: false,
+    bulkUpdate: false,
+    profileLanguage: false,
+    calendar: false,
+    fullAdmin: false,
+    metadataProfiles: false,
+    rootFolderDefaults: false,
+    bookFormats: true,
   },
 } as const satisfies Record<ArrKind, Record<string, boolean>>;
 export type ArrAdminCapability = keyof (typeof ARR_ADMIN_CAPABILITIES)['radarr'];
+
+/** Services à instances (`/api/medias/:slug/<kind>`) ; Chaptarr est unique (`/api/livres`). */
+export type ArrInstanceKind = Exclude<ArrKind, 'chaptarr'>;
+
+/** Services dotés de toutes les pages d'administration (Radarr, Sonarr). */
+export const FULL_ADMIN_KINDS = ARR_KINDS.filter((kind) => ARR_ADMIN_CAPABILITIES[kind].fullAdmin);
 
 const nullableString = z.string().nullable();
 const optionalNullableString = z.string().nullable().optional();
@@ -191,6 +240,8 @@ export const qualityProfileSchema = z.looseObject({
     .array(z.looseObject({ format: z.number(), name: optionalNullableString, score: z.number() }))
     .optional(),
   language: z.looseObject({ id: z.number(), name: optionalNullableString }).nullable().optional(),
+  /** Format du profil (Chaptarr : livre ou livre audio). */
+  profileType: bookMediaTypeSchema.optional(),
 });
 export type QualityProfile = z.infer<typeof qualityProfileSchema>;
 
@@ -227,8 +278,96 @@ export const qualityPageSchema = z.object({
   customFormats: z.array(namedRefSchema),
   languages: z.array(namedRefSchema),
   limits: qualityLimitsSchema.nullable(),
+  /**
+   * Modèle d'un nouveau profil par format (Chaptarr, `bookFormats` :
+   * `/qualityprofile/schema?mediaType=…`), `null` s'il est illisible.
+   */
+  templates: z
+    .object({ ebook: qualityProfileSchema.nullable(), audiobook: qualityProfileSchema.nullable() })
+    .optional(),
 });
 export type QualityPage = z.infer<typeof qualityPageSchema>;
+
+// ── Profils de métadonnées (Lidarr, lot 35b) ────────────────────────────────
+
+/** Type ou statut accepté par un profil (`albumType` ou `releaseStatus` : `{ id, name }`). */
+const metadataChoiceSchema = z.looseObject({
+  albumType: z.looseObject({ id: z.number(), name: z.string() }).optional(),
+  releaseStatus: z.looseObject({ id: z.number(), name: z.string() }).optional(),
+  allowed: z.boolean(),
+});
+export type MetadataProfileChoice = z.infer<typeof metadataChoiceSchema>;
+
+/**
+ * Profil de métadonnées : types d'album principaux (album, EP, single…),
+ * secondaires (live, compilation…) et statuts de sortie retenus par Lidarr.
+ */
+export const metadataProfileSchema = z.looseObject({
+  id: idOptional,
+  name: optionalNullableString,
+  primaryAlbumTypes: z.array(metadataChoiceSchema).optional(),
+  secondaryAlbumTypes: z.array(metadataChoiceSchema).optional(),
+  releaseStatuses: z.array(metadataChoiceSchema).optional(),
+});
+export type MetadataProfile = z.infer<typeof metadataProfileSchema>;
+export const metadataProfileSaveSchema = metadataProfileSchema.extend({
+  name: z
+    .string()
+    .trim()
+    .min(1, { message: 'media.arr_admin.metadata_profiles.error_name_required' }),
+});
+export type MetadataProfileSave = z.infer<typeof metadataProfileSaveSchema>;
+
+/** Page des profils de métadonnées : profils et modèle d'un nouveau profil (`/schema`). */
+export const metadataProfilesPageSchema = z.object({
+  profiles: z.array(metadataProfileSchema),
+  template: metadataProfileSchema.nullable(),
+});
+export type MetadataProfilesPage = z.infer<typeof metadataProfilesPageSchema>;
+
+// ── Profils de métadonnées des livres (Chaptarr, lot 36b) ──────────────────
+
+/** Type d'un profil de métadonnées Chaptarr (`MetadataProfileType` : 0, 1, 2). */
+export const BOOK_PROFILE_TYPES = ['general', 'audiobook', 'ebook'] as const;
+export type BookProfileType = (typeof BOOK_PROFILE_TYPES)[number];
+
+/**
+ * Profil de métadonnées Chaptarr : critères d'acceptation d'un livre
+ * (popularité, pages, langues, éditions sans date, ISBN ou ASIN, omnibus,
+ * parties et coffrets, séries secondaires, termes ignorés). `profileType` est
+ * le numéro de l'instance (0 général, 1 livre audio, 2 livre).
+ */
+export const bookMetadataProfileSchema = z.looseObject({
+  id: idOptional,
+  name: optionalNullableString,
+  profileType: z.number().int().optional(),
+  minPopularity: z.number().optional(),
+  minPages: z.number().int().optional(),
+  allowedLanguages: optionalNullableString,
+  ignored: z.array(z.string()).nullable().optional(),
+  skipMissingDate: z.boolean().optional(),
+  skipMissingIsbn: z.boolean().optional(),
+  skipMissingAsin: z.boolean().optional(),
+  skipMissingIdentifierOmnibus: z.boolean().optional(),
+  skipOmnibus: z.boolean().optional(),
+  skipPartsAndSets: z.boolean().optional(),
+  skipSeriesSecondary: z.boolean().optional(),
+});
+export type BookMetadataProfile = z.infer<typeof bookMetadataProfileSchema>;
+export const bookMetadataProfileSaveSchema = bookMetadataProfileSchema.extend({
+  name: z
+    .string()
+    .trim()
+    .min(1, { message: 'media.arr_admin.book_metadata_profiles.error_name_required' }),
+});
+export type BookMetadataProfileSave = z.infer<typeof bookMetadataProfileSaveSchema>;
+
+/** Page des profils de métadonnées des livres : profils et modèle d'un nouveau profil. */
+export const bookMetadataProfilesPageSchema = z.object({
+  profiles: z.array(bookMetadataProfileSchema),
+  template: bookMetadataProfileSchema.nullable(),
+});
+export type BookMetadataProfilesPage = z.infer<typeof bookMetadataProfilesPageSchema>;
 
 // ── Profils de délai ────────────────────────────────────────────────────────
 
@@ -382,11 +521,36 @@ export const rootFolderSchema = z.object({
   accessible: z.boolean(),
   freeSpace: z.number().nullable(),
   totalSpace: z.number().nullable(),
+  /** Nom et profils par défaut du dossier (Lidarr, `rootFolderDefaults`). */
+  name: z.string().nullable().optional(),
+  defaultQualityProfileId: z.number().nullable().optional(),
+  defaultMetadataProfileId: z.number().nullable().optional(),
+  /**
+   * Chaptarr (`bookFormats`) : livres, livres audio ou les deux (`mixed`),
+   * profils de chaque format, bibliothèque Calibre distante.
+   */
+  folderType: z.enum(['mixed', 'audiobook', 'ebook']).optional(),
+  ebookQualityProfileId: z.number().nullable().optional(),
+  ebookMetadataProfileId: z.number().nullable().optional(),
+  audiobookQualityProfileId: z.number().nullable().optional(),
+  audiobookMetadataProfileId: z.number().nullable().optional(),
+  calibre: z.boolean().optional(),
 });
 export type RootFolder = z.infer<typeof rootFolderSchema>;
 export const rootFolderAddRequestSchema = z.object({
   path: z.string().trim().min(1, { message: 'media.api.path_required' }).max(4096),
+  /** Lidarr : nom du dossier (dernier segment du chemin s'il est omis) et profils par défaut. */
+  name: z.string().trim().max(200).optional(),
+  defaultQualityProfileId: z.number().int().positive().optional(),
+  defaultMetadataProfileId: z.number().int().positive().optional(),
+  /** Chaptarr : type du dossier et profils de chacun de ses formats. */
+  folderType: z.enum(['mixed', 'audiobook', 'ebook']).optional(),
+  ebookQualityProfileId: z.number().int().positive().optional(),
+  ebookMetadataProfileId: z.number().int().positive().optional(),
+  audiobookQualityProfileId: z.number().int().positive().optional(),
+  audiobookMetadataProfileId: z.number().int().positive().optional(),
 });
+export type RootFolderAddRequest = z.infer<typeof rootFolderAddRequestSchema>;
 
 export const remotePathMappingSchema = z.object({
   id: z.number(),

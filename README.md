@@ -38,21 +38,21 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 
 | Family | Services |
 | --- | --- |
-| Libraries | **Radarr**, **Sonarr** (several instances each) |
+| Libraries | **Radarr**, **Sonarr**, **Lidarr** (several instances each), **Chaptarr** (books and audiobooks) |
 | Indexers and subtitles | **Prowlarr**, **Bazarr** |
 | Downloads | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Requests | **Seerr** (Jellyseerr, Overseerr) |
-| Activity | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex** |
+| Activity | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex** |
 | Discover | **TMDB** (trends, details, collections, watchlist) |
 | Infrastructure | **TrueNAS** (CPU, memory, network, ZFS pools) |
 
 ## Features
 
-- **Libraries**: several Radarr and Sonarr instances, grid, list or table with filters and bulk actions, detail pages with files, history and interactive release search, quick add from any screen; full Radarr, Sonarr and Prowlarr administration, Bazarr subtitles. → [Radarr/Sonarr administration](docs/arr-administration.md)
+- **Libraries**: several Radarr and Sonarr instances, grid, list or table with filters and bulk actions, detail pages with files, history and interactive release search, quick add from any screen; a **Music** page for Lidarr (artists, albums, tracks, releases, album releases in the calendar); a **Books** page for Chaptarr (books and audiobooks, authors, releases); full Radarr, Sonarr and Prowlarr administration, Bazarr subtitles. → [Radarr/Sonarr administration](docs/arr-administration.md), [Lidarr](docs/lidarr.md), [Chaptarr](docs/chaptarr.md)
 - **Discover and search**: TMDB trends, collections and people with each title's state in your libraries, shared watchlist, calendar of every instance with an iCal feed, global search (`Ctrl+K`). → [Discover](docs/discover.md), [Calendar](docs/calendar.md)
 - **Requests**: approve or decline Seerr requests and manage its users; a **Request** access level lets an account request movies and shows from discover. → [Seerr](docs/seerr.md)
-- **Downloads**: one list for every torrent and Usenet client, detail sheets, bulk actions, speed limits, VPN status; stalled downloads detected, and downloads Radarr or Sonarr could not import imported automatically. → [Stalled downloads](docs/stalled-downloads.md), [Automatic import](docs/auto-import.md)
-- **Activity and statistics**: live streams from Plex, Emby, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next. → [Plex](docs/plex.md), [Automatic languages](docs/plex-languages.md)
+- **Downloads**: one list for every torrent and Usenet client, detail sheets, bulk actions, speed limits, VPN status; stalled downloads detected, and downloads Radarr, Sonarr, Lidarr or Chaptarr could not import imported automatically. → [Stalled downloads](docs/stalled-downloads.md), [Automatic import](docs/auto-import.md)
+- **Activity and statistics**: live streams from Plex, Emby, Jellyfin, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next. → [Plex](docs/plex.md), [Automatic languages](docs/plex-languages.md)
 - **Library maintenance**: cleanup suggestions (titles nobody watches, or that everyone has watched, sorted by the space they would free) and orphan files on disk. → [Cleanup](docs/cleanup.md), [Orphan files](docs/orphan-files.md)
 - **Monitoring and notifications**: status, latency and uptime of every service, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](docs/monitoring.md), [Notifications](docs/notifications.md)
 - **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a grid, under a **To do** list of what needs attention. → [Dashboard](docs/dashboard.md)
@@ -85,7 +85,7 @@ How does it compare with similar projects? See the [comparison with Prismarr and
 
 ## Installation
 
-The image is published on Docker Hub: [`naroner/hubarr`](https://hub.docker.com/r/naroner/hubarr) (amd64). With Docker Compose (see [`docker-compose.example.yml`](docker-compose.example.yml)):
+The image is published on Docker Hub: [`naroner/hubarr`](https://hub.docker.com/r/naroner/hubarr), for amd64 and arm64 (Raspberry Pi 4/5 with a 64-bit system, Apple Silicon, arm64 NAS). With Docker Compose (see [`docker-compose.example.yml`](docker-compose.example.yml)):
 
 ```yaml
 name: hubarr
@@ -114,7 +114,7 @@ docker compose up -d
 
 Open `http://<your-server>:7070`: the wizard creates the administrator account, then you connect your services from **Settings**. For remote HTTPS access (subdomain or `/hubarr` path), see [Reverse proxy](docs/reverse-proxy.md).
 
-**Updating**: `docker compose pull && docker compose up -d`. Migrations run at startup, after a backup copy of the database; the app installed on mobile follows the image version. On another architecture, [build the image from source](docs/installation.md#building-the-image-from-source) (`make build`).
+**Updating**: `docker compose pull && docker compose up -d`. Migrations run at startup, after a backup copy of the database; the app installed on mobile follows the image version. To run a modified version, [build the image from source](docs/installation.md#building-the-image-from-source) (`make build`).
 
 ## Documentation
 

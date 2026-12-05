@@ -6,28 +6,38 @@
 // écran), affiche, puis `status` (pastilles d'état), le titre (h1, seul titre
 // de l'écran), `meta` (année, durée, genres, notes) et `actions` (rangée de
 // boutons, grand écran : sur mobile, la barre d'actions fixe les porte).
+// Avec `posterLarge`, l'affiche s'agrandit au clic (`PosterZoom`).
 // `tabs` (onglets de la fiche, plan des écarts C1) suit le bandeau, sur toute
 // la largeur ; le contenu vient ensuite.
-import { instanceColor } from '@hubarr/shared';
+import { instanceColor, isInstanceType, type InstanceType } from '@hubarr/shared';
+import type { RouteLocationRaw } from 'vue-router';
+import { instancesOf } from '../../app/services';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { useSessionStore } from '../../app/stores/session';
 import { useHubarrTheme } from '../../app/theme/controller';
 import { msArrowBack } from '../symbols';
+import PosterZoom from './PosterZoom.vue';
 import ServiceDot from './ServiceDot.vue';
 
 const props = defineProps<{
   title: string;
   fanart?: string | null;
   poster?: string | null;
+  /** Affiche en grande taille : la vignette s'agrandit au clic (ticket #204). */
+  posterLarge?: string | null;
   titleTest?: string;
   backTest?: string;
-  /** Teinte du bandeau : film ou série. */
-  tone?: 'movie' | 'series';
-  /** Instance de la fiche (fil d'Ariane). */
-  service?: 'radarr' | 'sonarr';
+  /** Teinte du bandeau : film, série, musique ou livre. */
+  tone?: 'movie' | 'series' | 'music' | 'book';
+  /** Instance de la fiche (fil d'Ariane) ; Chaptarr, à instance unique : sans instance. */
+  service?: InstanceType | 'chaptarr';
   slug?: string;
+  /** Affiche carrée (artiste, pochette d'album). */
+  square?: boolean;
+  /** Fil d'Ariane : étape intermédiaire (artiste d'un album). */
+  parent?: { label: string; to: RouteLocationRaw } | null;
 }>();
 const emit = defineEmits<{ back: [] }>();
 const { t } = useI18n();
@@ -35,12 +45,20 @@ const { smAndDown } = useDisplay();
 const session = useSessionStore();
 const theme = useHubarrTheme();
 
+const FAMILY_LABELS: Record<InstanceType, string> = {
+  radarr: 'sidebar.nav.films',
+  sonarr: 'sidebar.nav.series',
+  lidarr: 'sidebar.nav.music',
+};
 const crumb = computed(() => {
-  if (!props.service || !props.slug) return null;
-  const rows = session.services.instances[props.service].filter((row) => row.enabled);
+  // Service à instance unique (Livres, lot 36) : la famille seule, sans instance.
+  if (props.service === 'chaptarr')
+    return { family: t('sidebar.nav.books'), name: null, color: null, to: { name: 'chaptarr' } };
+  if (!props.service || !isInstanceType(props.service) || !props.slug) return null;
+  const rows = instancesOf(session.services, props.service).filter((row) => row.enabled);
   const index = rows.findIndex((row) => row.slug === props.slug);
   return {
-    family: t(props.service === 'radarr' ? 'sidebar.nav.films' : 'sidebar.nav.series'),
+    family: t(FAMILY_LABELS[props.service]),
     name: rows[index]?.name ?? props.slug,
     color: instanceColor(props.service, Math.max(index, 0), theme.dark.value, rows[index]?.color),
     to: { name: props.service, params: { slug: props.slug } },
@@ -51,7 +69,10 @@ const crumb = computed(() => {
 <template>
   <div
     class="detail-layout"
-    :class="[`detail-layout--${tone ?? 'movie'}`, { 'detail-layout--art': fanart }]"
+    :class="[
+      `detail-layout--${tone ?? 'movie'}`,
+      { 'detail-layout--art': fanart, 'detail-layout--square': square },
+    ]"
   >
     <section class="detail-layout__hero">
       <img v-if="fanart" :src="fanart" alt="" class="detail-layout__fanart" />
@@ -75,17 +96,31 @@ const crumb = computed(() => {
             <router-link :to="crumb.to" class="detail-layout__crumb-link">{{
               crumb.family
             }}</router-link>
-            <span aria-hidden="true">/</span>
-            <router-link :to="crumb.to" class="detail-layout__crumb-link text-link">
-              <ServiceDot :color="crumb.color" />{{ crumb.name }}
-            </router-link>
+            <template v-if="crumb.name !== null">
+              <span aria-hidden="true">/</span>
+              <router-link :to="crumb.to" class="detail-layout__crumb-link text-link">
+                <ServiceDot :color="crumb.color ?? ''" />{{ crumb.name }}
+              </router-link>
+            </template>
+            <template v-if="parent">
+              <span aria-hidden="true">/</span>
+              <router-link :to="parent.to" class="detail-layout__crumb-link">{{
+                parent.label
+              }}</router-link>
+            </template>
             <span aria-hidden="true">/</span>
             <span class="detail-layout__crumb-current" aria-current="page">{{ title }}</span>
           </nav>
         </div>
         <div class="detail-layout__head">
           <div class="detail-layout__poster">
-            <img v-if="poster" :src="poster" :alt="title" />
+            <PosterZoom
+              v-if="poster && posterLarge"
+              :src="poster"
+              :large="posterLarge"
+              :title="title"
+            />
+            <img v-else-if="poster" :src="poster" :alt="title" />
           </div>
           <div class="detail-layout__heading">
             <div v-if="$slots.status" class="detail-layout__status"><slot name="status" /></div>
@@ -116,6 +151,15 @@ const crumb = computed(() => {
 }
 .detail-layout--series {
   --hero-tint: rgb(var(--v-theme-primary));
+}
+.detail-layout--book {
+  --hero-tint: rgb(var(--v-theme-secondary));
+}
+.detail-layout--music {
+  --hero-tint: rgb(var(--v-theme-success));
+}
+.detail-layout--square .detail-layout__poster {
+  aspect-ratio: 1;
 }
 /* Bandeau : fond de page légèrement teinté, image de fond très estompée. */
 .detail-layout__hero {

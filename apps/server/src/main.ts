@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { APP_NAME } from '@hubarr/shared';
 import { buildApp } from './app';
-import { loadEnv } from './config/env';
+import { loadEnv, usesDefaultTrustProxy } from './config/env';
 import { prepareDatabase } from './db/migrate';
 import { MIGRATIONS_FOLDER } from './db/paths';
 import { LogBuffer, createLogStream, defaultBufferLevel, loggerLevel } from './logs';
@@ -65,17 +65,44 @@ const app = buildApp({
   dataDir: env.HUBARR_DATA_DIR,
   monitoring: true,
   stalledWatch: true,
+  playbackAlerts: true,
   plexLanguages: true,
+  weeklyDigest: true,
   ...(webRoot === undefined ? {} : { webRoot }),
   ...(docsRoot === undefined ? {} : { docsRoot }),
 });
+// Confiance par défaut : tout le LAN et les réseaux Docker passent pour des
+// proxys, donc fixent l'IP des visiteurs par `X-Forwarded-For` (limitation des
+// connexions, journal d'audit). Valeur gardée pour la facilité d'installation,
+// mais signalée à chaque démarrage (#227).
+if (usesDefaultTrustProxy()) {
+  app.log.warn(
+    { trustProxy: env.HUBARR_TRUST_PROXY },
+    "HUBARR_TRUST_PROXY n'est pas réglé : tout client des réseaux privés (LAN, Docker) est traité comme un proxy de confiance et peut choisir l'adresse IP que voit Hubarr (limitation des connexions, journal d'audit). Indiquez l'adresse de votre reverse proxy, ou false si Hubarr est exposé sans proxy.",
+  );
+}
 if (report.applied > 0) {
   app.log.warn({ applied: report.applied, backup: report.backupFile }, 'migrations appliquées');
 }
 
+// Délai maximal de l'arrêt : sous les 10 s de `docker stop`, pour sortir de
+// nous-mêmes plutôt que par SIGKILL si une fermeture reste bloquée.
+const SHUTDOWN_TIMEOUT_MS = 8_000;
+
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   app.log.info({ signal }, 'arrêt demandé');
-  await app.close();
+  const timer = setTimeout(() => {
+    app.log.error({ timeoutMs: SHUTDOWN_TIMEOUT_MS }, 'arrêt forcé : fermeture trop longue');
+    app.server.closeAllConnections();
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  timer.unref();
+  try {
+    await app.close();
+  } catch (error) {
+    app.log.error(error, "erreur pendant l'arrêt");
+    process.exit(1);
+  }
   process.exit(0);
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Cache des bibliothèques Radarr/Sonarr (liste complète, lourde) : port de
+// Cache des bibliothèques Radarr/Sonarr/Lidarr (liste complète, lourde) : port de
 // `MediaLibraryCache`.
 //
 // Une clé par instance (`media.movies.<slug>`, `media.series.<slug>`), pour que
@@ -10,13 +10,22 @@
 // vide n'est jamais mise en cache. Les mutations invalident la clé
 // (`invalidate`), pour que l'action de l'utilisateur soit visible aussitôt.
 
+import type { InstanceType } from '@hubarr/shared';
 import type { CacheLogger, StaleWhileRevalidateCache } from './swr-cache';
 
-export type LibraryKind = 'movies' | 'series';
+export type LibraryKind = 'movies' | 'series' | 'artists';
 
 export const LIBRARY_KEY_PREFIX: Record<LibraryKind, string> = {
   movies: 'media.movies.',
   series: 'media.series.',
+  artists: 'media.artists.',
+};
+
+/** Bibliothèque de chaque type d'instance. */
+export const LIBRARY_KIND_OF: Record<InstanceType, LibraryKind> = {
+  radarr: 'movies',
+  sonarr: 'series',
+  lidarr: 'artists',
 };
 
 export function libraryKey(kind: LibraryKind, slug: string): string {
@@ -49,9 +58,13 @@ export class MediaLibraryCache {
     return this.#fetchCached(libraryKey('series', slug), fetch);
   }
 
+  artists<T>(slug: string, fetch: () => Promise<T[]>): Promise<T[]> {
+    return this.#fetchCached(libraryKey('artists', slug), fetch);
+  }
+
   /** Après une mutation : invalidation dure, la lecture suivante refait le fetch. */
-  invalidate(type: 'radarr' | 'sonarr', slug: string): void {
-    this.#swr.delete(libraryKey(type === 'sonarr' ? 'series' : 'movies', slug));
+  invalidate(type: InstanceType, slug: string): void {
+    this.#swr.delete(libraryKey(LIBRARY_KIND_OF[type], slug));
   }
 
   async #fetchCached<T>(key: string, fetch: () => Promise<T[]>): Promise<T[]> {

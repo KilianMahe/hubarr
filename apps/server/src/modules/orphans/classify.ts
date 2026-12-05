@@ -14,8 +14,15 @@
 //   fichier (`other`) ; chaque sous-dossier vide (`empty_folder`). Le dossier
 //   d'un titre lui-même vide n'est pas signalé (film encore manquant).
 // - Fichiers cachés (`.xxx`), `Thumbs.db` et `desktop.ini` : ignorés.
+//
+// Lidarr (lot 35c) : mêmes règles, avec les fichiers audio pour médias (pistes
+// suivies par l'artiste), les paroles `.lrc` pour sous-titres, les images,
+// `.cue`, `.log` et listes de lecture pour annexes, sans bonus Plex.
+// Chaptarr (lot 36c) : livres numériques et fichiers audio (livres audio) pour
+// médias (fichiers suivis par l'auteur), `.opf`, images, `.cue` et listes de
+// lecture pour annexes, sans sous-titres ni bonus Plex.
 
-import type { MediaServer, OrphanEntry, OrphanKind } from '@hubarr/shared';
+import type { MediaServer, OrphanEntry, OrphanKind, OrphanService } from '@hubarr/shared';
 import { isUnder, normalizePath, relativeTo } from './paths';
 
 export interface ScannedFile {
@@ -62,6 +69,63 @@ const METADATA_EXTENSIONS = new Set([
   'xml',
 ]);
 
+export const AUDIO_EXTENSIONS = new Set([
+  'aac', 'aif', 'aiff', 'alac', 'ape', 'dff', 'dsf', 'flac', 'm4a', 'm4b', 'mka', 'mp2', 'mp3',
+  'mpc', 'oga', 'ogg', 'opus', 'wav', 'wma', 'wv',
+]); // prettier-ignore
+
+/** Annexes d'un album : pochettes, feuilles de pistes, journaux d'extraction, listes de lecture. */
+const MUSIC_METADATA_EXTENSIONS = new Set([
+  'cue', 'gif', 'jpeg', 'jpg', 'log', 'm3u', 'm3u8', 'nfo', 'png', 'webp', 'xml',
+]); // prettier-ignore
+
+/** Extensions propres à un service : médias, sous-titres (ou paroles), annexes. */
+interface FileProfile {
+  media: ReadonlySet<string>;
+  subtitles: ReadonlySet<string>;
+  metadata: ReadonlySet<string>;
+  /** Bonus au format Plex (films et séries). */
+  plexExtras: boolean;
+}
+
+const VIDEO_PROFILE: FileProfile = {
+  media: VIDEO_EXTENSIONS,
+  subtitles: SUBTITLE_EXTENSIONS,
+  metadata: METADATA_EXTENSIONS,
+  plexExtras: true,
+};
+const MUSIC_PROFILE: FileProfile = {
+  media: AUDIO_EXTENSIONS,
+  subtitles: new Set(['lrc']),
+  metadata: MUSIC_METADATA_EXTENSIONS,
+  plexExtras: false,
+};
+
+/** Livres numériques (Chaptarr, lot 36c). */
+export const EBOOK_EXTENSIONS = new Set([
+  'azw', 'azw3', 'cb7', 'cbr', 'cbz', 'djvu', 'epub', 'fb2', 'kfx', 'lit', 'mobi', 'pdf',
+]); // prettier-ignore
+
+/** Annexes d'un livre : métadonnées Calibre (`.opf`), couvertures, feuilles de chapitres. */
+const BOOK_METADATA_EXTENSIONS = new Set([
+  'cue', 'gif', 'jpeg', 'jpg', 'json', 'm3u', 'm3u8', 'nfo', 'opf', 'png', 'webp', 'xml',
+]); // prettier-ignore
+
+const BOOK_PROFILE: FileProfile = {
+  media: new Set([...EBOOK_EXTENSIONS, ...AUDIO_EXTENSIONS]),
+  subtitles: new Set(),
+  metadata: BOOK_METADATA_EXTENSIONS,
+  plexExtras: false,
+};
+
+const PROFILES: Record<OrphanService, FileProfile> = {
+  radarr: VIDEO_PROFILE,
+  sonarr: VIDEO_PROFILE,
+  lidarr: MUSIC_PROFILE,
+  chaptarr: BOOK_PROFILE,
+};
+const profileOf = (service: OrphanService): FileProfile => PROFILES[service];
+
 const IGNORED_NAMES = new Set(['thumbs.db', 'desktop.ini']);
 
 /** Dossiers de bonus reconnus par Plex. */
@@ -94,13 +158,15 @@ export function isIgnored(name: string): boolean {
   return name.startsWith('.') || IGNORED_NAMES.has(name.toLowerCase());
 }
 
-export function isVideo(name: string): boolean {
-  return VIDEO_EXTENSIONS.has(extensionOf(name));
+/** Fichier média du service : vidéo (Radarr, Sonarr), piste audio (Lidarr), livre (Chaptarr). */
+export function isMediaFile(name: string, service: OrphanService): boolean {
+  return profileOf(service).media.has(extensionOf(name));
 }
 
-function isAnnex(name: string): boolean {
+function isAnnex(name: string, service: OrphanService): boolean {
   const extension = extensionOf(name);
-  return SUBTITLE_EXTENSIONS.has(extension) || METADATA_EXTENSIONS.has(extension);
+  const profile = profileOf(service);
+  return profile.subtitles.has(extension) || profile.metadata.has(extension);
 }
 
 /** Bonus au format Plex : dans un dossier de bonus ou suffixe `-trailer`… */
@@ -120,7 +186,7 @@ function allFiles(folder: ScannedFolder): ScannedFile[] {
 }
 
 export interface ClassifyContext {
-  service: 'radarr' | 'sonarr';
+  service: OrphanService;
   slug: string;
   instance: string;
   /** Dossier racine (normalisé). */
@@ -182,7 +248,7 @@ export function classifyUnknownFolder(
   const size = files.reduce((sum, file) => sum + file.size, 0);
   const base = { folder: true, fileCount: files.length, sizeBytes: size, title: null };
   if (files.length === 0) return [entry(context, 'empty_folder', folder, base)];
-  const videos = files.filter((file) => isVideo(file.name));
+  const videos = files.filter((file) => isMediaFile(file.name, context.service));
   if (videos.length > 0) {
     const presence = videos.map((video) => mediaPresence(normalizePath(video.path), context.media));
     const covered = presence.filter((item) => item.inMediaServer !== null);
@@ -194,7 +260,7 @@ export function classifyUnknownFolder(
       }),
     ];
   }
-  const kind = files.every((file) => isAnnex(file.name)) ? 'extra' : 'other';
+  const kind = files.every((file) => isAnnex(file.name, context.service)) ? 'extra' : 'other';
   return [entry(context, kind, folder, base)];
 }
 
@@ -202,7 +268,7 @@ export function classifyUnknownFolder(
 export function classifyRootFile(context: ClassifyContext, file: ScannedFile): OrphanEntry[] {
   if (isIgnored(file.name)) return [];
   const base = { folder: false, fileCount: 1, sizeBytes: file.size, title: null };
-  if (isVideo(file.name)) {
+  if (isMediaFile(file.name, context.service)) {
     return [
       entry(context, 'untracked', file, {
         ...base,
@@ -211,12 +277,12 @@ export function classifyRootFile(context: ClassifyContext, file: ScannedFile): O
       }),
     ];
   }
-  return [entry(context, isAnnex(file.name) ? 'extra' : 'other', file, base)];
+  return [entry(context, isAnnex(file.name, context.service) ? 'extra' : 'other', file, base)];
 }
 
 /**
- * Dossier d'un film ou d'une série : `tracked` contient les vidéos suivies
- * (chemins normalisés).
+ * Dossier d'un film, d'une série ou d'un artiste : `tracked` contient les
+ * fichiers suivis (chemins normalisés).
  */
 export function classifyTitleFolder(
   context: ClassifyContext,
@@ -225,33 +291,35 @@ export function classifyTitleFolder(
   tracked: ReadonlySet<string>,
 ): OrphanEntry[] {
   const out: OrphanEntry[] = [];
-  const hasVideo = allFiles(folder).some((file) => isVideo(file.name));
+  const profile = profileOf(context.service);
+  const isMedia = (name: string): boolean => profile.media.has(extensionOf(name));
+  const hasVideo = allFiles(folder).some((file) => isMedia(file.name));
   const visit = (current: ScannedFolder, chain: string[]): void => {
     const files = current.files.filter((file) => !isIgnored(file.name));
-    const videoStems = files.filter((file) => isVideo(file.name)).map((file) => stemOf(file.name));
+    const videoStems = files.filter((file) => isMedia(file.name)).map((file) => stemOf(file.name));
     const inSubtitleFolder = chain.some((name) => SUBTITLE_FOLDERS.has(name.toLowerCase()));
     for (const file of files) {
       const path = normalizePath(file.path);
       const base = { folder: false, fileCount: 1, sizeBytes: file.size, title };
-      if (isVideo(file.name)) {
+      if (isMedia(file.name)) {
         const presence = mediaPresence(path, context.media);
         if (tracked.has(path)) {
           if (presence.missingFrom.length > 0) {
             out.push(entry(context, 'not_in_media_server', file, { ...base, ...presence }));
           }
-        } else if (!isPlexExtra(file.name, chain)) {
+        } else if (!profile.plexExtras || !isPlexExtra(file.name, chain)) {
           out.push(entry(context, 'untracked', file, { ...base, ...presence, missingFrom: [] }));
         }
         continue;
       }
       const extension = extensionOf(file.name);
-      if (SUBTITLE_EXTENSIONS.has(extension)) {
+      if (profile.subtitles.has(extension)) {
         // Sous-titre d'une vidéo (même début de nom), ou dans un dossier `Subs/`.
         const stem = stemOf(file.name);
         const attached =
           videoStems.some((video) => stem.startsWith(video)) || (inSubtitleFolder && hasVideo);
         if (!attached) out.push(entry(context, 'extra', file, base));
-      } else if (METADATA_EXTENSIONS.has(extension)) {
+      } else if (profile.metadata.has(extension)) {
         if (!hasVideo) out.push(entry(context, 'extra', file, base));
       } else {
         out.push(entry(context, 'other', file, base));

@@ -26,7 +26,9 @@ import {
   seerrPasswordSchema,
   seerrPendingCountSchema,
   seerrPermissionsSchema,
+  seerrRequesterSchema,
   seerrRequestSchema,
+  type SeerrRequester,
   seerrRequestsPageSchema,
   seerrRequestsQuerySchema,
   seerrRoleOf,
@@ -52,6 +54,7 @@ import {
   maskSecrets,
   parseReleaseNotes,
   restoreSecret,
+  seerrPersonOf,
   textOf,
 } from '../../integrations/seerr/client';
 import { guardServiceModule } from '../../plugins/access';
@@ -92,6 +95,12 @@ const pageInfoOf = (value: unknown, page = 1) => {
     page: typeof info.page === 'number' ? info.page : page,
   };
 };
+
+/** Nom affiché d'un utilisateur Seerr, sans repli sur son adresse. */
+function requesterOf(user: Row): SeerrRequester[] {
+  const person = seerrPersonOf(user);
+  return person === null ? [] : [person];
+}
 
 const userWithRole = (user: Row) => ({
   ...maskSecrets(user),
@@ -424,11 +433,18 @@ export const seerrRoutes: FastifyPluginAsync = async (instance) => {
       return { ok: true as const };
     },
   );
+  // Demandeurs de la fenêtre « Modifier une demande » : même niveau que la
+  // modification (écriture), et le nom seul (PT-GRIS-01, #235).
   app.get(
     `${BASE}/users`,
-    { config, schema: { response: { 200: z.array(seerrObjectSchema) } } },
+    {
+      config: { ...config, permission: 'write' as const },
+      schema: { response: { 200: z.array(seerrRequesterSchema) } },
+    },
     async () =>
-      asRows((await seerr().get<Row>('/user', { take: 100, skip: 0 })).results).map(userWithRole),
+      asRows((await seerr().get<Row>('/user', { take: 100, skip: 0 })).results).flatMap(
+        requesterOf,
+      ),
   );
   app.get(
     `${BASE}/service/jellyfin-users`,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Tâches planifiées (Paramètres › Tâches planifiées), réservées aux admins :
 // - `GET /api/admin/settings/tasks` : réglages, dernier et prochain passage ;
-// - `POST /api/admin/settings/tasks/:id/save` : activation et fréquence ;
+// - `POST /api/admin/settings/tasks/:id/save` : activation et horaire ;
 // - `POST /api/admin/settings/tasks/:id/run` : passage immédiat, rendu une fois terminé.
 
 import {
@@ -30,7 +30,12 @@ export const taskRoutes: FastifyPluginAsync = async (instance) => {
   app.post(
     '/api/admin/settings/tasks/:id/save',
     {
-      config: { audit: { action: 'settings.update', fields: ['enabled', 'intervalMinutes'] } },
+      config: {
+        audit: {
+          action: 'settings.update',
+          fields: ['enabled', 'mode', 'intervalMinutes', 'dailyTime'],
+        },
+      },
       schema: {
         params: scheduledTaskParamsSchema,
         body: scheduledTaskSaveRequestSchema,

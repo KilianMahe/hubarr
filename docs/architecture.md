@@ -18,8 +18,8 @@ This page describes **how Hubarr is built**: components, flows, data, security a
    └──────────┬─────────────────────────────────────────┘
               │ HTTP(S), server side only
               ▼
-   Radarr · Sonarr · Prowlarr · Bazarr · Seerr · qBittorrent · Transmission
-   Deluge · SABnzbd · NZBGet · Gluetun · Tautulli · Tracearr · Emby · Plex · TMDB
+   Radarr · Sonarr · Lidarr · Chaptarr · Prowlarr · Bazarr · Seerr · qBittorrent · Transmission
+   Deluge · SABnzbd · NZBGet · Gluetun · Tautulli · Tracearr · Emby · Jellyfin · Plex · TMDB
 ```
 
 A **single Node process** serves the front end, the documentation and the API. There is no external database, no Redis and no separate worker: the cache, the refresh queue and real time live in the process. The browser never contacts a service directly; only TMDB images load from `image.tmdb.org`, other images (Plex, Emby, Tracearr) go through a Hubarr proxy.
@@ -90,7 +90,7 @@ Each service has its client in `src/integrations/<service>`, built on a shared l
 - an **SSRF guard**: schemes other than `http(s)` and link-local addresses are refused, including after DNS resolution, checked again on every connection (DNS rebinding);
 - **typed errors** (`UpstreamError`) mapped to API codes (`SERVICE_UNREACHABLE`, `UPSTREAM_ERROR`…).
 
-Radarr, Sonarr and Prowlarr clients are typed from their OpenAPI specifications (`make openapi`); other responses are validated with zod. Radarr and Sonarr administration share a single module parameterized by instance kind, and the three torrent clients share one view thanks to adapters that declare their capabilities.
+Radarr, Sonarr, Lidarr and Prowlarr clients are typed from their OpenAPI specifications (`make openapi`); other responses are validated with zod. Radarr, Sonarr and Lidarr clients share `ArrClient` (`integrations/arr`), whose common resources (commands, tags, quality profiles, root folders, system, queue) are written once for API v3 and rewritten to `/api/v1/…` for Lidarr and Chaptarr (books and audiobooks, native API v1 only). Radarr, Sonarr, Lidarr and Chaptarr administration share a single module parameterized by instance kind (Lidarr and Chaptarr: quality, metadata profiles and root folders only; their HTTP client rewrites the common `/api/v3/…` paths to `/api/v1/…`; Chaptarr, a single server, under `/api/livres` without `:slug`, with profiles per format and its own metadata profiles), and the three torrent clients share one view thanks to adapters that declare their capabilities.
 
 TrueNAS is the exception to HTTP: `integrations/truenas` talks to its WebSocket API with two transports behind one interface — JSON-RPC 2.0 on `/api/current` (25.04+) and the legacy protocol on `/websocket` (24.10) — tried in that order. `modules/truenas` keeps one open connection (reopened with a growing delay), subscribes to `reporting.realtime`, and serves the health probe and the connection test itself.
 
@@ -104,7 +104,11 @@ TrueNAS is the exception to HTTP: `integrations/truenas` talks to its WebSocket 
 
 `GET /api/events?topics=…` opens a **Server-Sent Events** stream multiplexed per tab. Each topic (`downloads.qbittorrent`, `queue.radarr.films`…) has a **shared poller** that only runs while a subscriber exists and broadcasts each read to all of them. Five tabs open on the same page therefore trigger a single call to the service per interval. A failure doubles the interval (up to 2 minutes). Without SSE, the front end falls back to plain polling.
 
-The **service monitoring** (`modules/monitoring`) is the exception: its poller runs in the background whether or not anyone is subscribed. It reuses the shared service health (`ServiceHealthMonitor`, 10-second cache, also behind the **Services** card), stores each check in `service_sample`, sums up checks older than 48 hours by hour, reads versions and updates (service API, else GitHub releases, cached 6 hours) and emits the `service_down`, `service_up` and `update_available` notifications.
+The account's **refresh rate** (`eco`, `normal`, `fast`, a user preference) travels with the stream (`&rate=`): each topic belongs to a family (downloads, system, playback, monitoring), and `refreshInterval()` in `@hubarr/shared` turns its normal interval into the subscriber's one. A poller follows the shortest interval among its subscribers, never under one second, and a faster newcomer brings the next read forward. The browser applies the same rule to its own polling, reopens the stream when the rate changes, and closes it once the tab has been hidden for 15 seconds. Shared reads of the busiest data (torrents, Usenet queue, Radarr/Sonarr queues, TrueNAS overview) are fresh for one second, so several tabs or accounts in Fast still make at most one call per second to a service.
+
+The **service monitoring** (`modules/monitoring`) is the exception: its poller runs in the background whether or not anyone is subscribed. It reuses the shared service health (`ServiceHealthMonitor`, 10-second cache, also behind the **Services** menu entry), stores each check in `service_sample`, sums up checks older than 48 hours by hour, reads versions and updates (service API, else GitHub releases, cached 6 hours) and emits the `service_down`, `service_up` and `update_available` notifications. Once an hour it also records how full the volumes are (`modules/storage`: Radarr/Sonarr root folder disks, TrueNAS pools) in `storage_sample`, from which `GET /api/monitoring/storage` computes a 30-day linear trend and the estimated full date, and sends `storage_full` under the alert threshold. Its update check also runs Hubarr's own (`modules/app-update`: latest release of the public repository with its notes, `hubarr_update` notification, `GET /api/a-propos/update` for administrators).
+
+The **weekly digest** (`modules/weekly-digest`) has its own timer, set on the day and hour stored with the notification settings (server time zone): at that time, if a channel or a subscribed device ticked `weekly_digest`, it reads the import history of the last seven days (`/history/since` of each Radarr, Sonarr and Lidarr instance and of Chaptarr) and a single watch summary (Tracearr, else Tautulli, else Plex), then emits `weekly_digest` keyed by the day of the occurrence (the notification bus drops repeats, even across restarts). `GET /api/resume-semaine` builds the same digest within the account's access scope, shared five minutes between accounts with the same rights.
 
 ### Database
 
@@ -115,6 +119,7 @@ SQLite in WAL mode in `HUBARR_DATA_DIR` (`/data/hubarr.db`). Main tables:
 | `user`                  | Accounts: e-mail, argon2id hash, role, name, avatar, display preferences                                           |
 | `user_permission`       | Access of a non-administrator account: service, Radarr/Sonarr instance, level (`read`, `write`)                    |
 | `session`               | Sessions: SHA-256 hash of the token, data, sliding expiry                                                          |
+| `oidc_request`          | Single sign-on accounts awaiting an administrator's approval: issuer, subject, name, e-mail, last attempt          |
 | `setting`               | Key-value settings as validated JSON (preferences, dashboard, setup state)                                         |
 | `service_instance`      | One row per service or instance: type, slug, name, URL, credentials, options, default, enabled, order              |
 | `watchlist_item`        | TMDB watchlist and its notes                                                                                       |
@@ -124,6 +129,7 @@ SQLite in WAL mode in `HUBARR_DATA_DIR` (`/data/hubarr.db`). Main tables:
 | `service_sample`        | Monitoring checks of the last 48 hours (target, time, success, latency)                                            |
 | `truenas_metric`        | TrueNAS measures (CPU, memory, temperature), one per monitoring check, kept 7 days                                 |
 | `stalled_download`      | Downloads seen stalled: first seen, notified, ignored, automatic action done                                       |
+| `storage_sample`        | Volume usage (volume, name, source, used and total bytes), one reading per hour, kept 90 days                      |
 | `service_sample_hourly` | Monitoring checks older than 48 hours, summed up by hour, kept 90 days                                             |
 | `audit_log`             | Activity log: account, action, target, service, result, IP address, allowlisted details (90 days)                  |
 
@@ -141,11 +147,16 @@ SQL migrations (Drizzle) run **at startup**, after a `hubarr.db.bak` copy. The s
 
 ## Security
 
-- **Passwords** hashed with argon2id; **sessions** use a random 256-bit token of which only the hash is stored; `HttpOnly`, `SameSite=Lax` cookie, `Secure` over HTTPS.
+- **Passwords** hashed with argon2id; **sessions** use a random 256-bit token of which only the hash is stored; `HttpOnly`, `SameSite=Lax` cookie, `Secure` over HTTPS, whose path is limited to the path prefix. Rights are read again on every request, and live update streams close at sign-out or when the account's rights change.
 - **CSRF**: synchronizer token on every mutation, login included, plus `Sec-Fetch-Site` and `Origin` checks.
 - **Login throttling**: 5 attempts in 15 minutes per account and IP, 25 per IP, and 50 per account whatever the IP (a client trusted as a proxy can change its `X-Forwarded-For` at will). An IP address from which the account has signed in within the last 30 days is exempt from this last limit, so that attempts from elsewhere cannot lock the account out. Checking the current password from the profile has the same 5-attempt limit.
+- **Sign-in with a media server** (Plex, Emby, Jellyfin): only accounts linked to a user of the server can sign in; the token the server issues is never stored (Emby and Jellyfin sessions are closed right away), the password goes to the media server only, and every refusal of a username and password gets the same `INVALID_CREDENTIALS` answer after the same call to the server, with the same throttling as password sign-in.
 - **Headers**: strict CSP (`script-src 'self'`, no inline script in the application), configurable `frame-ancestors` (`HUBARR_FRAME_ANCESTORS`), `X-Content-Type-Options`, `Referrer-Policy`, HSTS, `Permissions-Policy`.
-- **Service secrets** stored server side and never sent back to the browser; an import that changes the origin (scheme, host, port) of a service clears its stored secrets.
+- **Service secrets** stored server side and never sent back to the browser; an import that changes the origin (scheme, host, port) of a service clears its stored secrets, and a masked secret of an indexer, application or client is only kept when its destination is unchanged.
+- **Account linking**: single sign-on, sign-in with a media server and Tracearr links never take over a protected account (administrator, or account with a password); such links are made from the profile of a signed-in account, or by an administrator.
+- **Sizes**: JSON request bodies are limited to 1 MiB (file uploads excepted), and responses from the services are read up to a fixed limit.
+- **Outgoing requests and errors**: web push subscriptions only reach public Internet addresses; error messages sent to the browser carry no internal URL or address (details go to the server log).
+- **Data files**: files in `/data` are not readable by other users of the host (the database and its backups are private to the account that runs Hubarr).
 - **Image proxy** restricted to the expected paths of each service.
 - **Reverse proxy**: `X-Forwarded-*` and `X-Forwarded-Prefix` are only trusted from the addresses in `HUBARR_TRUST_PROXY`.
 
@@ -157,7 +168,7 @@ The multi-stage `docker/Dockerfile` produces the final image:
 2. **prune**: `pnpm deploy --prod` keeps runtime dependencies only; native binaries (SQLite, argon2) are loaded during the build, which fails if they are missing;
 3. **runtime**: `node:24-alpine`, `tini`, `/data` volume, port 7070, `HEALTHCHECK` on `/api/health`. The entrypoint hands `/data` to `PUID:PGID` (1000 by default) then starts Hubarr under that identity with `su-exec`: the server never runs as root, and the application code belongs to root, read-only for the server.
 
-The image is published on Docker Hub (`naroner/hubarr`, amd64); `make build` builds it from source for the machine's architecture. All configuration goes through environment variables (see [Installation](./installation.md#environment-variables)). Logs go to standard output (level `HUBARR_LOG_LEVEL`), secrets masked; the last 1,000 entries are also kept in memory for the **Logs** page (`GET /api/admin/logs`, level `HUBARR_LOG_BUFFER_LEVEL`).
+The image is published on Docker Hub (`naroner/hubarr`) as a multi-architecture manifest, **amd64** and **arm64**; `make build` builds it from source for the machine's architecture. The JavaScript is built once on the build machine's platform; better-sqlite3 and argon2 ship precompiled musl binaries for both architectures, and the image keeps only the target's, so arm64 never compiles anything under emulation. All configuration goes through environment variables (see [Installation](./installation.md#environment-variables)). Logs go to standard output (level `HUBARR_LOG_LEVEL`), secrets masked; the last 1,000 entries are also kept in memory for the **Logs** page (`GET /api/admin/logs`, level `HUBARR_LOG_BUFFER_LEVEL`).
 
 **Backup**: Hubarr's whole state lives in the folder mounted on `/data` (database, automatic backup, avatars). The settings JSON export also carries the service configuration to another install.
 

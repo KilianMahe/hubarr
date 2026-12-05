@@ -274,6 +274,19 @@ describe('qBittorrent', () => {
     const upload = qbit.callsTo('POST /api/v2/torrents/add').at(-1);
     expect(upload?.headers['content-type']).toMatch(/^multipart\/form-data; boundary=/);
     expect(upload?.raw).toContain('filename="a.torrent"');
+    // Au-delà de la limite commune (1 Mio) : l'envoi de fichiers a la sienne.
+    const pieces = 'x'.repeat(3 * 1024 * 1024);
+    const large = await b.post('/api/qbittorrent/add-file', {
+      files: [
+        {
+          name: 'big.torrent',
+          content: Buffer.from(`d4:infod4:name1:a6:pieces${pieces.length}:${pieces}ee`).toString(
+            'base64',
+          ),
+        },
+      ],
+    });
+    expect(large.json()).toEqual({ ok: true, count: 1 });
   });
 
   it('fiche : propriétés, fichiers, trackers (DHT écarté), pairs ; inconnu → 404', async () => {

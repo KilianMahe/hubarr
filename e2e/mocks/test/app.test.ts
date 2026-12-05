@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Serveur de faux upstreams : santé, faux Radarr (clé d'API, état
 // réinitialisable, recherche qui remplit la file, pagination) et faux Sonarr.
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  EMBY_ALICE,
   EMBY_API_KEY,
   PLEX_TOKEN,
   TAUTULLI_API_KEY,
   plexShareToken,
   TRACEARR_API_KEY,
 } from '../src/activity/routes';
+import { JELLYFIN_API_KEY } from '../src/activity/jellyfin';
 import { buildMocks } from '../src/app';
 import { SEERR_API_KEY } from '../src/seerr/routes';
 import { RADARR_API_KEY } from '../src/radarr/routes';
 import { SONARR_API_KEY } from '../src/sonarr/routes';
+import { LIDARR_API_KEY } from '../src/lidarr/routes';
+import { CHAPTARR_API_KEY } from '../src/chaptarr/routes';
 import { TMDB_KEY } from '../src/tmdb/routes';
 import { BAZARR_API_KEY } from '../src/bazarr/routes';
 import { NTFY_TOKEN } from '../src/ntfy/routes';
 import { DISCORD_WEBHOOK_PATH, PUSHOVER_APP_TOKEN, PUSHOVER_USER_KEY } from '../src/notify/routes';
 import { TRUENAS_API_KEY } from '../src/truenas/routes';
+import { OIDC_CLIENT_ID, OIDC_CLIENT_SECRET } from '../src/oidc/routes';
 import { PROWLARR_API_KEY } from '../src/prowlarr/routes';
 import {
   NZBGET_CREDENTIALS,
@@ -51,6 +57,8 @@ describe('buildMocks', () => {
       services: [
         'radarr',
         'sonarr',
+        'lidarr',
+        'chaptarr',
         'prowlarr',
         'bazarr',
         'qbittorrent',
@@ -62,6 +70,7 @@ describe('buildMocks', () => {
         'tautulli',
         'tracearr',
         'emby',
+        'jellyfin',
         'plex',
         'seerr',
         'tmdb',
@@ -72,6 +81,7 @@ describe('buildMocks', () => {
         'webpush',
         'github',
         'plextv',
+        'oidc',
         'truenas',
       ],
     });
@@ -132,6 +142,107 @@ describe('faux Radarr', () => {
     }>();
     expect(missing.records).toHaveLength(2);
     expect(missing.totalRecords).toBeGreaterThan(2);
+  });
+});
+
+const lidarr = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+  app.inject({
+    method,
+    url: `/lidarr${url}`,
+    headers: { 'x-api-key': LIDARR_API_KEY },
+    ...(payload === undefined ? {} : { payload }),
+  });
+
+describe('faux Lidarr', () => {
+  it('exige la clé d’API', async () => {
+    const response = await app.inject({ method: 'GET', url: '/lidarr/api/v1/artist' });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('artistes avec statistiques, albums, pistes et fichiers', async () => {
+    const artists = (await lidarr('GET', '/api/v1/artist')).json<
+      { id: number; statistics: { albumCount: number; trackFileCount: number } }[]
+    >();
+    expect(artists).toHaveLength(3);
+    expect(artists[0]?.statistics).toMatchObject({ albumCount: 3, trackFileCount: 6 });
+    const tracks = (await lidarr('GET', '/api/v1/track?albumId=12')).json<{ hasFile: boolean }[]>();
+    expect(tracks.map((track) => track.hasFile)).toEqual([true, true, false, false]);
+    const files = (await lidarr('GET', '/api/v1/trackfile?albumId=12')).json<unknown[]>();
+    expect(files).toHaveLength(2);
+  });
+
+  it('recherche d’album : l’album incomplet entre dans la file', async () => {
+    await lidarr('POST', '/__reset');
+    await lidarr('PUT', '/api/v1/album/monitor', { albumIds: [22], monitored: true });
+    await lidarr('POST', '/api/v1/command', { name: 'AlbumSearch', albumIds: [22] });
+    const queue = (await lidarr('GET', '/api/v1/queue')).json<{ records: { albumId: number }[] }>();
+    expect(queue.records.map((item) => item.albumId)).toEqual([12, 22]);
+  });
+
+  it('ajout d’un artiste trouvé par la recherche', async () => {
+    await lidarr('POST', '/__reset');
+    const found = (await lidarr('GET', '/api/v1/artist/lookup?term=orage')).json<
+      { foreignArtistId: string }[]
+    >();
+    expect(found.map((artist) => artist.foreignArtistId)).toEqual(['mb-orage-lent']);
+    const added = await lidarr('POST', '/api/v1/artist', { foreignArtistId: 'mb-orage-lent' });
+    expect(added.statusCode).toBe(200);
+    const again = await lidarr('POST', '/api/v1/artist', { foreignArtistId: 'mb-orage-lent' });
+    expect(again.statusCode).toBe(400);
+  });
+});
+
+const chaptarr = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+  app.inject({
+    method,
+    url: `/chaptarr${url}`,
+    headers: { 'x-api-key': CHAPTARR_API_KEY },
+    ...(payload === undefined ? {} : { payload }),
+  });
+
+describe('faux Chaptarr', () => {
+  it('exige la clé d’API', async () => {
+    const response = await app.inject({ method: 'GET', url: '/chaptarr/api/v1/book' });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('livres et livres audio, un même titre dans les deux formats', async () => {
+    await chaptarr('POST', '/__reset');
+    const books = (await chaptarr('GET', '/api/v1/book')).json<
+      { id: number; foreignBookId: string; mediaType: string }[]
+    >();
+    expect(books).toHaveLength(6);
+    const tides = books.filter((book) => book.foreignBookId === 'hc:8011');
+    expect(tides.map((book) => book.mediaType)).toEqual(['ebook', 'audiobook']);
+    const files = (await chaptarr('GET', '/api/v1/bookfile?bookId=12')).json<unknown[]>();
+    expect(files).toHaveLength(1);
+  });
+
+  it('ajout : créé, en attente (202), ambigu (409), refusé (422)', async () => {
+    await chaptarr('POST', '/__reset');
+    const add = (foreignBookId: string) =>
+      chaptarr('POST', '/api/v1/book?mediaType=ebook', { foreignBookId });
+    expect((await add('hc:7001')).statusCode).toBe(200);
+    expect((await add('hc:7002')).statusCode).toBe(202);
+    const ambiguous = await add('hc:7003');
+    expect(ambiguous.statusCode).toBe(409);
+    expect(ambiguous.json<{ candidates: unknown[] }>().candidates).toHaveLength(2);
+    expect((await add('hc:7004')).statusCode).toBe(422);
+  });
+
+  it('recherche : 503 quand le serveur de métadonnées est en panne', async () => {
+    const response = await chaptarr('GET', '/api/v1/book/lookup?term=panne');
+    expect(response.statusCode).toBe(503);
+  });
+
+  it('recherche de livre : le livre suivi sans fichier entre dans la file', async () => {
+    await chaptarr('POST', '/__reset');
+    await chaptarr('PUT', '/api/v1/book/monitor', { bookIds: [22], monitored: true });
+    await chaptarr('POST', '/api/v1/command', { name: 'BookSearch', bookIds: [22] });
+    const queue = (await chaptarr('GET', '/api/v1/queue?pageSize=50')).json<{
+      records: { bookId: number }[];
+    }>();
+    expect(queue.records.map((item) => item.bookId)).toEqual([21, 13, 22]);
   });
 });
 
@@ -439,6 +550,44 @@ describe('faux serveurs d’activité', () => {
     expect(sessions.json<unknown[]>()).toHaveLength(2);
   });
 
+  it('Jellyfin : jeton MediaBrowser exigé, X-Emby-Token refusé', async () => {
+    const url = '/jellyfin/Sessions';
+    expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ method: 'GET', url, headers: { 'x-emby-token': JELLYFIN_API_KEY } }))
+        .statusCode,
+    ).toBe(401);
+    const sessions = await app.inject({
+      method: 'GET',
+      url,
+      headers: { authorization: `MediaBrowser Token="${JELLYFIN_API_KEY}"` },
+    });
+    expect(sessions.json<unknown[]>()).toHaveLength(2);
+  });
+
+  it('Emby : titres vus d’alice (« Vu », lot 30)', async () => {
+    const items = async (query: string, user = EMBY_ALICE) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/emby-mock/emby/Users/${user}/Items?Recursive=true&${query}`,
+          headers: { 'x-emby-token': EMBY_API_KEY },
+        })
+      ).json<{ Items: Record<string, unknown>[]; TotalRecordCount?: number }>();
+    expect((await items('IncludeItemTypes=Movie&IsPlayed=true')).Items).toEqual([
+      expect.objectContaining({ ProviderIds: { Tmdb: '9001' } }),
+    ]);
+    const episodes = await items('IncludeItemTypes=Episode&IsPlayed=true');
+    expect(episodes.TotalRecordCount).toBe(3);
+    expect(episodes.Items.map((item) => item.IndexNumber)).toEqual([1, 2, 3]);
+    const series = (await items('IncludeItemTypes=Series&Fields=ProviderIds')).Items;
+    expect(series.map((item) => item.Id)).toEqual(['3300']);
+    expect(series[0]?.ProviderIds).toMatchObject({ Tvdb: '70001' });
+    // Séries en pause : inchangées.
+    expect((await items('IncludeItemTypes=Series&IsPlayed=false')).Items).toHaveLength(2);
+    expect((await items('IncludeItemTypes=Movie&IsPlayed=true', 'b'.repeat(32))).Items).toEqual([]);
+  });
+
   it('Plex : jeton exigé, compte seul d’une bibliothèque', async () => {
     expect((await app.inject({ method: 'GET', url: '/plex/status/sessions' })).statusCode).toBe(
       401,
@@ -454,6 +603,29 @@ describe('faux serveurs d’activité', () => {
     expect(count.json<{ MediaContainer: { totalSize: number } }>().MediaContainer.totalSize).toBe(
       18,
     );
+  });
+
+  it('Plex : ajouts récents filtrés par `addedAt>>=` et actualisation d’un élément', async () => {
+    const headers = { 'x-plex-token': PLEX_TOKEN };
+    const since = Math.floor(Date.now() / 1000) - 3600;
+    const list = async (key: string, type: number) => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/plex/library/sections/${key}/all?type=${String(type)}&addedAt%3E%3E=${String(since)}`,
+        headers,
+      });
+      return response
+        .json<{ MediaContainer: { Metadata: { ratingKey: string }[] } }>()
+        .MediaContainer.Metadata.map((item) => item.ratingKey);
+    };
+    expect(await list('1', 1)).toEqual(['5002']);
+    expect(await list('2', 4)).toEqual(['5110', '5111']);
+    const refresh = await app.inject({
+      method: 'PUT',
+      url: '/plex/library/metadata/5110/refresh',
+      headers,
+    });
+    expect(refresh.statusCode).toBe(200);
   });
 
   it('suivi de lecture : partages sur plex.tv, jeton d’un utilisateur limité à ses lectures', async () => {
@@ -486,6 +658,23 @@ describe('faux serveurs d’activité', () => {
       [1, 5],
       [2, 0],
     ]);
+    // Titres vus (« Vu », lot 30) : épisodes vus de Carol, sans film vu.
+    const episodes = await app.inject({
+      method: 'GET',
+      url: '/plex/library/sections/2/all?type=4&viewCount%3E%3E=0&X-Plex-Container-Size=1000',
+      headers: carol,
+    });
+    expect(
+      episodes
+        .json<{ MediaContainer: { Metadata: { parentIndex: number; index: number }[] } }>()
+        .MediaContainer.Metadata.map((row) => `${row.parentIndex}:${row.index}`),
+    ).toEqual(['1:1', '1:2', '1:3', '1:4', '1:5']);
+    const movies = await app.inject({
+      method: 'GET',
+      url: '/plex/library/sections/1/all?type=1&includeGuids=1&viewCount%3E%3E=0',
+      headers: carol,
+    });
+    expect(movies.json<{ MediaContainer: { size: number } }>().MediaContainer.size).toBe(0);
     // Le jeton d'un utilisateur n'ouvre ni l'historique ni les sessions.
     const history = await app.inject({
       method: 'GET',
@@ -694,5 +883,89 @@ describe('faux TrueNAS (WebSocket)', () => {
       { msg: 'result', id: 'a', result: true },
     ]);
     await expect(exchange(`${base}/truenas-2410/api/current`, [], 1)).rejects.toThrow();
+  });
+});
+
+describe('faux fournisseur OpenID Connect', () => {
+  const basic = `Basic ${Buffer.from(`${OIDC_CLIENT_ID}:${OIDC_CLIENT_SECRET}`).toString('base64')}`;
+  const verifier = 'v'.repeat(43);
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+
+  async function authorize(extra = '') {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/oidc/authorize?response_type=code&client_id=${OIDC_CLIENT_ID}&redirect_uri=${encodeURIComponent('http://hubarr.test/api/auth/oidc/callback')}&state=s1&nonce=n1&code_challenge=${challenge}&code_challenge_method=S256${extra}`,
+    });
+    expect(response.statusCode).toBe(302);
+    return new URL(String(response.headers.location));
+  }
+
+  function token(code: string, codeVerifier = verifier) {
+    return app.inject({
+      method: 'POST',
+      url: '/oidc/token',
+      headers: { authorization: basic, 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: 'http://hubarr.test/api/auth/oidc/callback',
+        code_verifier: codeVerifier,
+      }).toString(),
+    });
+  }
+
+  it('découverte : émetteur de l’hôte, points et clés', async () => {
+    const discovery = await app.inject({
+      method: 'GET',
+      url: '/oidc/.well-known/openid-configuration',
+      headers: { host: 'e2e-mocks:7171' },
+    });
+    expect(discovery.json()).toMatchObject({
+      issuer: 'http://e2e-mocks:7171/oidc',
+      token_endpoint: 'http://e2e-mocks:7171/oidc/token',
+    });
+    const jwks = (await app.inject({ method: 'GET', url: '/oidc/jwks' })).json<{
+      keys: { kty: string; kid: string }[];
+    }>();
+    expect(jwks.keys[0]).toMatchObject({ kty: 'RSA', kid: 'e2e-1' });
+  });
+
+  it('code à usage unique, PKCE vérifié, ID token et userinfo du compte choisi', async () => {
+    await app.inject({
+      method: 'POST',
+      url: '/oidc/__login-as',
+      payload: { sub: 'x1', name: 'Xavier', email: 'x@oidc.test', email_verified: false },
+    });
+    const back = await authorize();
+    expect(back.searchParams.get('state')).toBe('s1');
+    const code = back.searchParams.get('code') ?? '';
+    expect((await token(code, 'w'.repeat(43))).statusCode).toBe(400);
+    const second = (await authorize()).searchParams.get('code') ?? '';
+    const ok = await token(second);
+    expect(ok.statusCode).toBe(200);
+    const body = ok.json<{ id_token: string; access_token: string }>();
+    const claims = JSON.parse(
+      Buffer.from(body.id_token.split('.')[1] ?? '', 'base64url').toString(),
+    ) as Record<string, unknown>;
+    expect(claims).toMatchObject({ sub: 'x1', nonce: 'n1', aud: OIDC_CLIENT_ID });
+    expect((await token(second)).statusCode).toBe(400);
+    const info = await app.inject({
+      method: 'GET',
+      url: '/oidc/userinfo',
+      headers: { authorization: `Bearer ${body.access_token}` },
+    });
+    expect(info.json()).toMatchObject({ sub: 'x1', email: 'x@oidc.test' });
+  });
+
+  it('refus du fournisseur, client inconnu', async () => {
+    await app.inject({ method: 'POST', url: '/oidc/__deny' });
+    expect((await authorize()).searchParams.get('error')).toBe('access_denied');
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/oidc/token',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: 'grant_type=authorization_code&code=x',
+    });
+    expect(wrong.statusCode).toBe(401);
   });
 });

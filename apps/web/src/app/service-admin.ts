@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Administration des services depuis les paramètres de Hubarr (P5c.4, V4,
 // MEMOIRE D140) : un registre des pages de configuration et de système de
-// Radarr, Sonarr (par instance), Prowlarr et Seerr. Ces pages gardent les URL
+// Radarr, Sonarr, Lidarr (par instance), Chaptarr, Prowlarr et Seerr. Ces pages gardent les URL
 // de l'original ; seules leurs entrées changent : bouton « Paramètres » des
 // cartes de `/admin/settings` (P5d.3, D149), puis onglets à deux niveaux
 // (groupes, pages du groupe) sur chacune de ces pages.
 
-import type { ArrKind } from '@hubarr/shared';
+import { ARR_ADMIN_CAPABILITIES, type ArrKind } from '@hubarr/shared';
 import {
   msArticle,
   msCast,
@@ -28,6 +28,8 @@ export type AdministeredService = ArrKind | 'prowlarr' | 'seerr';
 export const ADMINISTERED_SERVICES: readonly AdministeredService[] = [
   'radarr',
   'sonarr',
+  'lidarr',
+  'chaptarr',
   'prowlarr',
   'seerr',
 ];
@@ -72,9 +74,17 @@ function arrGroups(kind: ArrKind, slug: string): AdminLinkGroup[] {
     labelKey: group.labelKey,
     icon: ARR_GROUP_ICONS[group.labelKey] ?? msSettings,
     links: group.pages.map((page) =>
-      link(page.name, page.icon, page.labelKey, { name: page.name, params: { slug } }),
+      link(
+        page.name,
+        page.icon,
+        page.labelKey,
+        // Chaptarr (lot 36b) : instance unique, pages sans `:slug`.
+        kind === 'chaptarr' ? { name: page.name } : { name: page.name, params: { slug } },
+      ),
     ),
   }));
+  // Lidarr et Chaptarr (lots 35b, 36b) : pas de page « Système » de l'instance dans Hubarr.
+  if (!ARR_ADMIN_CAPABILITIES[kind].fullAdmin) return groups;
   // État du système (page « Système » de l'instance), en tête du groupe système.
   const status = link(`${kind}-system`, msDns, 'admin.service_admin.status', {
     name: `${kind}-system`,
@@ -122,9 +132,16 @@ const SEERR_GROUPS: AdminLinkGroup[] = [
   },
 ];
 
-/** Pages d'administration d'un service (d'une instance pour Radarr et Sonarr). */
+/** Pages d'administration d'un service (d'une instance pour Radarr, Sonarr et Lidarr). */
 export function serviceAdminGroups(service: AdministeredService, slug = ''): AdminLinkGroup[] {
-  if (service === 'radarr' || service === 'sonarr') return arrGroups(service, slug);
+  if (
+    service === 'radarr' ||
+    service === 'sonarr' ||
+    service === 'lidarr' ||
+    service === 'chaptarr'
+  ) {
+    return arrGroups(service, slug);
+  }
   if (service === 'prowlarr') return prowlarrGroups();
   return SEERR_GROUPS;
 }

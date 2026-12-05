@@ -24,14 +24,14 @@ interface FsEntry {
 }
 
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-const folder = (path: string): FsEntry => ({
+export const folder = (path: string): FsEntry => ({
   type: 'folder',
   name: baseName(path),
   path: `${path}/`,
   size: 0,
   lastModified: MODIFIED,
 });
-const file = (path: string, size: number): FsEntry => {
+export const file = (path: string, size: number): FsEntry => {
   const name = baseName(path);
   return {
     type: 'file',
@@ -44,7 +44,7 @@ const file = (path: string, size: number): FsEntry => {
 };
 
 /** Réponse de `/api/v3/filesystem` : dossiers, et fichiers si demandés. */
-function listing(path: string, entries: FsEntry[], includeFiles: boolean) {
+export function listing(path: string, entries: FsEntry[], includeFiles: boolean) {
   const parent = path === '/' ? null : path.slice(0, path.lastIndexOf('/')) || '/';
   return {
     parent,

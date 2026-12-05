@@ -10,6 +10,7 @@ import {
   LIBRARY_VIEW_MODES,
   TORRENT_VIEWS,
 } from '../constants/profile';
+import { REFRESH_RATES } from '../constants/refresh';
 import { authUserSchema } from './auth';
 import { TORRENT_FILTERS } from './torrents';
 
@@ -81,8 +82,9 @@ export type ProfileUpdateRequest = z.input<typeof profileUpdateRequestSchema>;
 /**
  * Préférences du compte : mode d'affichage par défaut des bibliothèques Radarr
  * et Sonarr (`auto` : grille sur grand écran, liste étendue sur mobile), mode et
- * filtre par défaut de la liste des torrents. Chaque page s'ouvre sur ces
- * valeurs ; un changement fait sur la page ne vaut que pour la visite.
+ * filtre par défaut de la liste des torrents, tri de la page Téléchargements et
+ * cadence de rafraîchissement (lot 25). Chaque page s'ouvre sur ces valeurs ;
+ * un changement fait sur la page ne vaut que pour la visite.
  */
 export const userPreferencesSchema = z.object({
   moviesView: z.enum(['auto', ...LIBRARY_VIEW_MODES]),
@@ -91,6 +93,8 @@ export const userPreferencesSchema = z.object({
   torrentsFilter: z.enum(TORRENT_FILTERS),
   /** Tri par défaut de la page Téléchargements. */
   downloadsSort: z.enum(DOWNLOAD_SORTS),
+  /** Cadence des relectures périodiques (lot 25), sur tous les appareils du compte. */
+  refreshRate: z.enum(REFRESH_RATES),
 });
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
@@ -100,6 +104,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   torrentsView: 'table',
   torrentsFilter: 'all',
   downloadsSort: 'activity',
+  refreshRate: 'normal',
 };
 
 /**

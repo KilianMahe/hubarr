@@ -1,6 +1,6 @@
 # Monitoring
 
-La page **Monitoring** suit la disponibilité de chaque service configuré (sauf TMDB, une API externe, et Gluetun) et de chaque instance Radarr/Sonarr active, garde leur historique et signale les mises à jour publiées. Elle est réservée aux administrateurs : ouvrez-la depuis la carte **Services** en bas du menu latéral (**Monitoring**), ou à l'adresse `/monitoring`.
+La page **Monitoring** suit la disponibilité de chaque service configuré (sauf TMDB, une API externe, et Gluetun) et de chaque instance Radarr/Sonarr active, garde leur historique et signale les mises à jour publiées. Elle est réservée aux administrateurs : ouvrez-la depuis l'entrée **Services** du menu latéral (groupe **Infrastructure**, page **Plus** sur mobile), qui indique aussi combien de services répondent, ou à l'adresse `/monitoring`.
 
 ## Fonctionnement
 
@@ -28,26 +28,47 @@ Dessous, une carte par service ou instance :
 
 Le sélecteur **24 h / 7 jours / 30 jours** change la période de toutes les frises.
 
+## Prévision du stockage
+
+Sous les services, la section **Stockage** suit le remplissage de vos volumes et estime leur date de saturation :
+
+- les disques qui portent un **dossier racine** de Radarr ou de Sonarr (toutes les instances actives, un disque vu par plusieurs instances compté une fois, comme dans le widget **Espace disque**) ;
+- les **pools** [TrueNAS](./truenas.md) (capacité utile, comme TrueNAS l'affiche).
+
+Hubarr relève leur occupation **une fois par heure**, avec les sondes des services, et garde 90 jours de mesures. La tendance est une droite ajustée sur les mesures des 30 derniers jours ; il lui faut au moins 24 heures de mesures.
+
+| Élément            | Contenu                                                                                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Occupation         | Espace utilisé et total, pourcentage et barre (orange au-delà de 90 %, rouge quand le volume sera bientôt plein).                                                                                        |
+| Croissance         | Espace ajouté par jour en moyenne sur la période.                                                                                                                                                        |
+| Saturation estimée | Date et jours restants, avec **Bientôt plein** sous le seuil d'alerte ; **Pas de saturation prévue** si la tendance est plate, en baisse ou à plus de 5 ans ; **Mesures insuffisantes** avant 24 heures. |
+| Courbe             | Occupation par jour des 30 derniers jours, avec la droite de tendance.                                                                                                                                   |
+
+Les volumes les plus proches de la saturation viennent en premier. Le widget d'accueil **Prévision du stockage** (administrateurs) reprend la même liste en bref.
+
 ## Versions et mises à jour
 
 La version installée est relue chaque heure, et au retour d'un service.
 
 - **Radarr, Sonarr, Prowlarr, [Plex](./plex.md) et [TrueNAS](./truenas.md)** signalent eux-mêmes leurs mises à jour : Hubarr affiche la dernière version qu'ils proposent.
-- Pour les autres services (Bazarr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Tautulli, Emby, Seerr, Tracearr), Hubarr compare la version installée à la **dernière version publiée sur GitHub** par le projet (préversions exclues), vérifiée toutes les 6 heures.
+- Pour les autres services (Bazarr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Tautulli, Emby, Jellyfin, Seerr, Tracearr), Hubarr compare la version installée à la **dernière version publiée sur GitHub** par le projet (préversions exclues), vérifiée toutes les 6 heures.
 
 Gluetun n'a pas de version à comparer.
 
-GitHub est interrogé sans compte, et seulement pour les services que vous utilisez. Décochez **Vérifier les mises à jour sur GitHub** dans les réglages et Hubarr ne contacte jamais GitHub.
+Les nouvelles versions de Hubarr lui-même sont vérifiées au même moment, depuis son dépôt public : voir [Avis de nouvelle version](./premier-demarrage.md#avis-de-nouvelle-version).
+
+GitHub est interrogé sans compte, et seulement pour les services que vous utilisez (et Hubarr lui-même). Décochez **Vérifier les mises à jour sur GitHub** dans les réglages et Hubarr ne contacte jamais GitHub.
 
 ## Réglages
 
 Le bouton de réglage de la page mène à **Paramètres → Automatisations → Monitoring** (`/admin/settings/automation/monitoring`), communs à tous les administrateurs :
 
-| Réglage                                  | Défaut | Usage                                                                                     |
-| ---------------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
-| **Intervalle des sondes**                | 60 s   | Délai entre deux sondes de chaque service (30 à 3 600 secondes).                          |
-| **Délai avant alerte**                   | 5 min  | Indisponibilité continue avant la notification **Service injoignable** (1 à 240 minutes). |
-| **Vérifier les mises à jour sur GitHub** | coché  | Voir ci-dessus.                                                                           |
+| Réglage                                  | Défaut   | Usage                                                                                                                 |
+| ---------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Intervalle des sondes**                | 60 s     | Délai entre deux sondes de chaque service (30 à 3 600 secondes).                                                      |
+| **Délai avant alerte**                   | 5 min    | Indisponibilité continue avant la notification **Service injoignable** (1 à 240 minutes).                             |
+| **Vérifier les mises à jour sur GitHub** | coché    | Voir ci-dessus.                                                                                                       |
+| **Alerte de stockage**                   | 30 jours | **Stockage bientôt plein** part quand la saturation estimée d'un volume approche à moins de ce délai (1 à 365 jours). |
 
 ## Notifications
 
@@ -55,6 +76,8 @@ Si les [notifications](./notifications.md) sont configurées, le monitoring envo
 
 - **Service injoignable**, une fois par incident, après le délai avant alerte : une courte coupure reste silencieuse ;
 - **Service rétabli** quand un service signalé injoignable répond de nouveau ;
-- **Mise à jour disponible**, une fois par nouvelle version.
+- **Mise à jour disponible**, une fois par nouvelle version ;
+- **Nouvelle version de Hubarr**, une fois par nouvelle version de Hubarr ;
+- **Stockage bientôt plein** quand la saturation estimée d'un volume approche à moins de l'alerte de stockage, au plus une fois par semaine et par volume.
 
 Un incident en cours au redémarrage de Hubarr est repris là où il en était : il n'est ni signalé deux fois, ni oublié.

@@ -6,6 +6,7 @@
 
 import { useQueries } from '@tanstack/vue-query';
 import { computed } from 'vue';
+import { currentRefreshInterval } from '../../app/live';
 import { useSessionStore } from '../../app/stores/session';
 import { moviesApi, moviesKeys } from '../movies/movies-api';
 import { seriesApi, seriesKeys } from '../series/series-api';
@@ -33,7 +34,7 @@ export function useDashboardQueue() {
           source.service === 'radarr'
             ? moviesApi.queue(source.slug, signal)
             : seriesApi.queue(source.slug, signal),
-        refetchInterval: LIVE_POLL_MS,
+        refetchInterval: currentRefreshInterval('downloads', LIVE_POLL_MS),
         retry: false,
       })),
     ),

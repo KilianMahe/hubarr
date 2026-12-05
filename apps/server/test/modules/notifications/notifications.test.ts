@@ -159,7 +159,12 @@ describe('canaux', () => {
   beforeEach(() => start());
 
   it('aucun canal par défaut, historique vide', async () => {
-    expect(await snapshot()).toEqual({ publicUrl: '', channels: [], log: [] });
+    expect(await snapshot()).toMatchObject({
+      publicUrl: '',
+      digest: { day: 1, hour: 9 },
+      channels: [],
+      log: [],
+    });
   });
 
   it('ntfy : garde le jeton sans jamais le renvoyer ; vide le conserve, `clear` l’efface', async () => {
@@ -575,6 +580,7 @@ describe('migration de l’ancienne configuration ntfy', () => {
     expect(getSetting(database.db, SETTING_KEYS.notifications)).toEqual({
       version: 2,
       publicUrl: 'https://hubarr.example.test',
+      digest: { day: 1, hour: 9 },
     });
     // Envoyé il y a une heure : toujours dans le délai de répétition.
     expect(await app.notifications.emit('service_down', { key: 'radarr:films', values: {} })).toBe(

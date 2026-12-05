@@ -2,9 +2,11 @@
 
 Hubarr exposes the settings of your [Radarr](https://radarr.video) and [Sonarr](https://sonarr.tv) instances: quality profiles, indexers, download clients, naming, backups… The same screens serve both services, with each one's specifics. They are reserved to administrators.
 
+[Lidarr](lidarr.md#administration) uses the same screens for its quality profiles, metadata profiles and root folders, and so does [Chaptarr](chaptarr.md#administration), with profiles per format (books, audiobooks) and typed root folders.
+
 ## Opening the settings
 
-An instance's configuration and system pages open from **Settings → Services**, with the instance's **Settings** icon (cog) in the Radarr or Sonarr card. Each page keeps its address (`/medias/<slug>/radarr/qualite`…) and shows a **Back to settings** button, then two rows of tabs: the groups below, then the group's pages. On mobile, the groups are in the bottom bar, and a tap on a group lists its pages. Day-to-day pages (commands, Sonarr calendar, library import, suggestions, exclusions) stay in the instance navigation: **More** menu on a computer, **Server** tab on mobile. Pages are grouped as in Radarr and Sonarr:
+An instance's configuration and system pages open from **Settings → Services**, with the instance's **Settings** icon (cog) in the Radarr or Sonarr card, or, for administrators, from the cog at the top of the instance's pages (Movies, Series, queue, history…), which opens the settings of the instance shown. Each page keeps its address (`/medias/<slug>/radarr/qualite`…) and shows a **Back to settings** button (**Back to** followed by the instance name when opened from an instance page: it leads back to that page, even after switching between settings pages), then two rows of tabs: the groups below, then the group's pages. On mobile, the groups are in the bottom bar, and a tap on a group lists its pages. Day-to-day pages (commands, Sonarr calendar, library import, suggestions, exclusions) stay in the instance navigation: **More** menu on a computer, **Server** tab on mobile. Pages are grouped as in Radarr and Sonarr:
 
 | Group        | Pages                                                                                        |
 | ------------ | -------------------------------------------------------------------------------------------- |
@@ -30,7 +32,7 @@ These items are described by the instance itself: the form shows the fields Rada
 **Metadata** consumers are not created: you enable, disable or edit them.
 
 ::: info Passwords and API keys
-Hubarr never displays a saved password or API key: the field shows `********`. Left untouched, it keeps the current value when saving; type a new value to replace it. The instance's own API key (**General** page) is neither shown nor editable from Hubarr.
+Hubarr never displays a saved password or API key: the field shows `********`. Left untouched, it keeps the current value when saving; type a new value to replace it. If you change where the resource points (URL, host, port, implementation), type the password or key again: Hubarr refuses to send the stored one to a new destination. The instance's own API key (**General** page) is neither shown nor editable from Hubarr.
 :::
 
 ## Profiles

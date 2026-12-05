@@ -467,7 +467,8 @@ describe('Tracearr', () => {
       watched: true,
       quickLook: { type: 'movie', id: 7 },
     });
-    expect(JSON.stringify(row)).not.toContain('u1');
+    // Valeur JSON entière : la clé HMAC (base64url, secret aléatoire) peut contenir « u1 » par hasard.
+    expect(JSON.stringify(row)).not.toContain('"u1"');
     // Sans détail technique : champs nuls, mode de lecture inconnu.
     expect(row).toMatchObject({ transcodeDecision: null, bitrateKbps: null, stoppedAt: null });
     const [detailed] = normalizeTracearrHistory(

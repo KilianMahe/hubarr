@@ -31,6 +31,7 @@ import { VBottomSheet } from 'vuetify/components';
 import DialogTitle from '../../components/DialogTitle.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
 import DiscoverFilters from './DiscoverFilters.vue';
+import { RECOMMENDATIONS_ROW } from './recommendations';
 import DiscoverHeader from './DiscoverHeader.vue';
 import DiscoverSpotlight from './DiscoverSpotlight.vue';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
@@ -61,7 +62,7 @@ const openCard = (card: TmdbCard) => {
 };
 const hideOwned = ref(false);
 /** Cartes affichées : sans celles déjà en bibliothèque si on les masque. */
-const shown = (cards: readonly TmdbCard[]): TmdbCard[] =>
+const shown = <T extends TmdbCard>(cards: readonly T[]): T[] =>
   hideOwned.value ? cards.filter((card) => !card.inLibrary) : [...cards];
 
 // ── Sous-onglets ────────────────────────────────────────────────────────────
@@ -111,9 +112,12 @@ const recs = useQuery({
 });
 const recsTab = ref<'results' | 'movies' | 'tv'>('results');
 const recsCards = computed(() => shown(recs.data.value?.[recsTab.value] ?? []));
-const watchedCards = computed(() => shown(watched.data.value?.results ?? []));
+const watchedCards = computed(() =>
+  shown(watched.data.value?.results ?? []).slice(0, RECOMMENDATIONS_ROW),
+);
 const recentCards = computed(() => shown(recent.value));
-// Lot 8 : lectures récentes (Tracearr), dossiers racine, populaires par année.
+// Lots 8 et 31 : recommandations personnelles (derniers titres regardés), dossiers
+// racine, populaires par année.
 const watched = useQuery({
   queryKey: ['discover', 'watched'],
   queryFn: ({ signal }) => discoverApi.watched(signal),
@@ -605,6 +609,27 @@ const initials = (name: string) =>
 
       <template v-if="tab === 'pour-vous'">
         <MediaRow
+          v-if="(watched.isFetching.value && !watched.data.value) || watchedCards.length > 0"
+          :title="t('decouverte.section.watched.title')"
+          :subtitle="
+            t('decouverte.section.watched.subtitle', { count: watched.data.value?.seeds ?? 0 })
+          "
+          :loading="watched.isFetching.value && !watched.data.value"
+          :to="{ name: 'tmdb-recommendations' }"
+          :link-label="t('decouverte.recommended.view_all')"
+          data-test="discover-watched"
+        >
+          <MediaCard
+            v-for="card in watchedCards"
+            :key="`${card.type}-${card.id}`"
+            :card="card"
+            :because="card.because"
+            :width="cardWidth"
+            @open="openCard"
+          />
+        </MediaRow>
+
+        <MediaRow
           v-if="recs.isFetching.value || recsCards.length"
           :title="t('decouverte.section.my_recs.title')"
           :subtitle="t('decouverte.section.my_recs.subtitle')"
@@ -628,22 +653,6 @@ const initials = (name: string) =>
           ]"
           class="mt-n4 mb-4"
         />
-
-        <MediaRow
-          v-if="(watched.isFetching.value && !watched.data.value) || watchedCards.length > 0"
-          :title="t('decouverte.section.watched.title')"
-          :subtitle="t('decouverte.section.watched.subtitle')"
-          :loading="watched.isFetching.value && !watched.data.value"
-          data-test="discover-watched"
-        >
-          <MediaCard
-            v-for="card in watchedCards"
-            :key="`${card.type}-${card.id}`"
-            :card="card"
-            :width="cardWidth"
-            @open="openCard"
-          />
-        </MediaRow>
 
         <MediaRow
           v-for="folder in (folders.data.value?.folders ?? []).filter(

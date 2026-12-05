@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Préférences d'affichage du compte (page Profil), en desktop et en mobile :
 // la bibliothèque Radarr et la liste qBittorrent s'ouvrent sur le mode et le
-// filtre choisis ; un changement fait sur la page ne survit pas à la visite.
+// filtre choisis ; un changement fait sur la page ne survit pas à la visite ;
+// la cadence de rafraîchissement part avec le flux temps réel.
 
 import { expect, test, type Page } from '@playwright/test';
 import { LIBRARY, MOCKS_URL } from './env';
@@ -64,6 +65,26 @@ test('les pages s’ouvrent sur les préférences d’affichage du compte', asyn
     await choose(page, 'pref-movies-view', /^Automatique/);
     await choose(page, 'pref-torrents-view', 'Tableau');
     await choose(page, 'pref-torrents-filter', 'Tous');
+    await savePreferences(page);
+  }
+});
+
+test('la cadence Rapide part avec le flux temps réel (lot 25)', async ({ page }) => {
+  await page.goto('/profil');
+  await expect(page.getByTestId('profile-preferences')).toBeVisible();
+  try {
+    await choose(page, 'pref-refresh-rate', 'Rapide');
+    await expect(page.getByText(/Vitesses chaque seconde/)).toBeVisible();
+    await savePreferences(page);
+
+    const stream = page.waitForRequest(
+      (request) => request.url().includes('/api/events?') && request.url().includes('rate=fast'),
+    );
+    await page.goto('/qbittorrent');
+    await stream;
+  } finally {
+    await page.goto('/profil');
+    await choose(page, 'pref-refresh-rate', 'Normal');
     await savePreferences(page);
   }
 });

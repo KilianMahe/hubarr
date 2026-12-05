@@ -5,6 +5,7 @@ import {
   parsePermissionKey,
   parseUserPreferences,
   type AuthUser,
+  type InstanceType,
   type ServiceId,
   type UserPermissions,
   type UserPreferences,
@@ -21,7 +22,7 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function findUserByEmail(db: Db, email: string): UserRow | undefined {
+export function findUserByEmail(db: DbExecutor, email: string): UserRow | undefined {
   return db
     .select()
     .from(users)
@@ -98,7 +99,7 @@ export function saveUserPermissions(
     if (parsed === null) continue;
     let instanceId: number | null = null;
     if (parsed.slug !== null) {
-      const instance = getInstanceBySlug(db, parsed.service as 'radarr' | 'sonarr', parsed.slug);
+      const instance = getInstanceBySlug(db, parsed.service as InstanceType, parsed.slug);
       if (instance === null) continue;
       instanceId = instance.id;
     }

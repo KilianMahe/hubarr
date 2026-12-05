@@ -20,6 +20,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { useFormat } from '../../app/format';
+import { useRefreshInterval } from '../../app/live';
 import { openQuickLook } from '../../app/overlays';
 import { usePageHeader } from '../../app/page-header';
 import { isConfigured } from '../../app/services';
@@ -93,7 +94,7 @@ const throughput = useQuery({
   queryKey: ['dashboard', 'throughput'],
   queryFn: ({ signal }) => dashboardApi.throughput(signal),
   enabled: downloads,
-  refetchInterval: LIVE_POLL_MS,
+  refetchInterval: useRefreshInterval('downloads', LIVE_POLL_MS),
   retry: false,
 });
 const queue = useDashboardQueue();

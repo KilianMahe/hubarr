@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Planificateur des tâches de Hubarr (Paramètres › Tâches planifiées).
 //
-// Chaque tâche a ses réglages (`task_<id>` : activation, fréquence ; désactivée
+// Chaque tâche a ses réglages (`task_<id>` : activation, horaire ; désactivée
 // par défaut) et son dernier passage (`task_<id>_last_run`) dans la table
-// `setting`. Une tâche active repasse `intervalMinutes` après la fin du passage
-// précédent, ou après l'enregistrement de ses réglages ; un redémarrage de
-// l'application repart d'un intervalle complet. Un passage en cours est
-// réutilisé (lancement manuel pendant un passage planifié).
+// `setting`. Deux horaires :
+// - `interval` : la tâche repasse `intervalMinutes` après la fin du passage
+//   précédent, ou après l'enregistrement de ses réglages ; un redémarrage de
+//   l'application repart d'un intervalle complet ;
+// - `daily` : chaque jour à `dailyTime`, heure locale du conteneur (`TZ`),
+//   changements d'heure compris ; un redémarrage replanifie au prochain
+//   `HH:MM`, sans rattrapage (la tâche couvre l'oubli par sa propre fenêtre).
+// Un passage en cours est réutilisé (lancement manuel pendant un passage planifié).
 
 import {
-  DEFAULT_SCHEDULED_TASK_CONFIG,
   SCHEDULED_TASK_IDS,
-  scheduledTaskConfigSchema,
+  defaultScheduledTaskConfig,
   scheduledTaskRunSchema,
+  storedScheduledTaskConfigSchema,
   type ScheduledTask,
   type ScheduledTaskConfig,
   type ScheduledTaskId,
@@ -20,6 +24,7 @@ import {
   type ScheduledTaskSaveRequest,
 } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
+import { refreshPlexMetadata } from '../plex-metadata/refresh';
 import { refreshTbaBlockedSeries } from '../series/tba-refresh';
 import { getSetting, setSetting } from '../settings/settings';
 
@@ -30,17 +35,39 @@ export interface TaskOutcome {
   failed: string[];
 }
 
-type TaskRunner = (app: FastifyInstance) => Promise<TaskOutcome>;
+/** Fonction d'une tâche ; `now` : heure du passage (horloge de l'application). */
+type TaskRunner = (app: FastifyInstance, now: number) => Promise<TaskOutcome>;
 
 const RUNNERS: Record<ScheduledTaskId, TaskRunner> = {
   sonarr_tba_refresh: refreshTbaBlockedSeries,
   arr_auto_import: (app) => app.autoImport.runAll(),
   cleanup_suggestions: (app) => app.cleanup.run(),
   orphan_files: (app) => app.orphans.run(),
+  plex_metadata_refresh: refreshPlexMetadata,
 };
 
 const configKey = (id: ScheduledTaskId) => `task_${id}` as const;
 const lastRunKey = (id: ScheduledTaskId) => `task_${id}_last_run` as const;
+
+/**
+ * Prochain passage quotidien à `time` (`HH:MM`, heure locale) strictement
+ * après `after`. Une heure sautée au passage à l'heure d'été est décalée
+ * d'autant (02:30 → 03:30) ; une heure doublée à l'heure d'hiver ne compte
+ * qu'une fois (la première).
+ */
+export function nextDailyRun(after: number, time: string): number {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  const at = new Date(after);
+  at.setHours(hours, minutes, 0, 0);
+  if (at.getTime() <= after) {
+    // Lendemain : jour suivant à midi d'abord, pour ne pas dépendre de la
+    // durée du jour (23 ou 25 h les jours de changement d'heure).
+    at.setHours(12, 0, 0, 0);
+    at.setDate(at.getDate() + 1);
+    at.setHours(hours, minutes, 0, 0);
+  }
+  return at.getTime();
+}
 
 export class TaskScheduler {
   readonly #timers = new Map<ScheduledTaskId, { timer: NodeJS.Timeout; at: number }>();
@@ -49,12 +76,22 @@ export class TaskScheduler {
 
   constructor(
     private readonly app: FastifyInstance,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = () => Date.now(),
   ) {}
 
   config(id: ScheduledTaskId): ScheduledTaskConfig {
-    const parsed = scheduledTaskConfigSchema.safeParse(getSetting(this.app.db, configKey(id)));
-    return parsed.success ? parsed.data : DEFAULT_SCHEDULED_TASK_CONFIG;
+    const parsed = storedScheduledTaskConfigSchema.safeParse(
+      getSetting(this.app.db, configKey(id)),
+    );
+    const stored = parsed.success ? parsed.data : {};
+    const config = defaultScheduledTaskConfig(id);
+    // Champ par champ : `exactOptionalPropertyTypes` interdit l'étalement d'un partiel.
+    return {
+      enabled: stored.enabled ?? config.enabled,
+      mode: stored.mode ?? config.mode,
+      intervalMinutes: stored.intervalMinutes ?? config.intervalMinutes,
+      dailyTime: stored.dailyTime ?? config.dailyTime,
+    };
   }
 
   lastRun(id: ScheduledTaskId): ScheduledTaskRun | null {
@@ -112,27 +149,35 @@ export class TaskScheduler {
     await Promise.allSettled([...this.#running.values()]);
   }
 
-  #schedule(id: ScheduledTaskId): void {
+  /** `notBefore` : échéance du passage qui vient d'avoir lieu (pas de second passage le même jour). */
+  #schedule(id: ScheduledTaskId, notBefore = 0): void {
     const previous = this.#timers.get(id);
     if (previous !== undefined) clearTimeout(previous.timer);
     this.#timers.delete(id);
     const config = this.config(id);
     if (!this.#started || !config.enabled) return;
-    const delay = config.intervalMinutes * 60_000;
-    const timer = setTimeout(() => {
-      this.#timers.delete(id);
-      void this.run(id).finally(() => {
-        this.#schedule(id);
-      });
-    }, delay);
+    const now = this.now();
+    const at =
+      config.mode === 'daily'
+        ? nextDailyRun(Math.max(now, notBefore), config.dailyTime)
+        : now + config.intervalMinutes * 60_000;
+    const timer = setTimeout(
+      () => {
+        this.#timers.delete(id);
+        void this.run(id).finally(() => {
+          this.#schedule(id, at);
+        });
+      },
+      Math.max(0, at - now),
+    );
     timer.unref();
-    this.#timers.set(id, { timer, at: this.now() + delay });
+    this.#timers.set(id, { timer, at });
   }
 
   async #run(id: ScheduledTaskId): Promise<ScheduledTaskRun> {
     let outcome: TaskOutcome;
     try {
-      outcome = await RUNNERS[id](this.app);
+      outcome = await RUNNERS[id](this.app, this.now());
     } catch (error) {
       this.app.log.warn({ err: error, task: id }, 'tâche planifiée en échec');
       outcome = { processed: 0, failed: [] };

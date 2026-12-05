@@ -47,7 +47,13 @@ export const dashboardPageSchema = z.object({
     transmission: z.boolean(),
     tracearr: z.boolean(),
     emby: z.boolean(),
+    jellyfin: z.boolean(),
     plex: z.boolean(),
+    /**
+     * Suivi de lecture du compte sur Plex, Emby ou Jellyfin (widget « Reprendre ») :
+     * il suffit du niveau `personal` (lot 26.3).
+     */
+    resume: z.boolean(),
     truenas: z.boolean(),
     /** Gluetun (VPN), lisible par le compte. */
     gluetun: z.boolean(),
@@ -245,11 +251,12 @@ export const dashboardActivitySchema = z.object({
 });
 export type DashboardActivity = z.infer<typeof dashboardActivitySchema>;
 
-export const dashboardEmbySchema = z.object({
+/** Lecture en cours sur Emby ou Jellyfin (widgets `emby` et `jellyfin`). */
+export const dashboardMediaServerSchema = z.object({
   available: z.boolean(),
   activity: activitySchema.nullable(),
 });
-export type DashboardEmby = z.infer<typeof dashboardEmbySchema>;
+export type DashboardMediaServer = z.infer<typeof dashboardMediaServerSchema>;
 
 export const dashboardTransmissionSchema = z.object({
   available: z.boolean(),

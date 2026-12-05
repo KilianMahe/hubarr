@@ -2,7 +2,7 @@
 <script setup lang="ts">
 // Carte mois du calendrier (design/refonte/DESIGN.md §4 Calendrier) : grille
 // à points, conçue pour 1 000+ sorties par mois. Une case ne montre aucun
-// titre : un point par type présent (films, épisodes) et l'étiquette
+// titre : un point par type présent (films, épisodes, albums, livres) et l'étiquette
 // « Nouv. saison » ; le détail est dans l'`aria-label` et la liste du jour.
 // Chaque case est un vrai bouton (`aria-pressed` : jour choisi).
 import type { CalendarEvent } from '@hubarr/shared';
@@ -10,7 +10,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { msCalendarToday, msChevronLeft, msChevronRight } from '../../components/symbols';
-import { dayHeading, monthGrid, summarize } from './calendar-api';
+import { dayHeading, monthGrid, summarize, type CalendarColors } from './calendar-api';
 
 const props = defineProps<{
   /** Premier jour du mois affiché (« AAAA-MM-01 »). */
@@ -18,7 +18,11 @@ const props = defineProps<{
   selected: string;
   today: string;
   days: ReadonlyMap<string, CalendarEvent[]>;
-  colors: { film: string; episode: string };
+  colors: CalendarColors;
+  /** Légende des albums (Lidarr lisible, lot 35c). */
+  showAlbums?: boolean;
+  /** Légende des livres (Chaptarr lisible, lot 36c). */
+  showBooks?: boolean;
 }>();
 const emit = defineEmits<{ select: [day: string]; shift: [delta: -1 | 1]; today: [] }>();
 const { t, locale } = useI18n();
@@ -36,8 +40,12 @@ const cells = computed(() =>
   monthGrid(year.value, monthIndex.value).map((cell) => {
     const summary = summarize(props.days.get(cell.day) ?? []);
     const parts = [dayHeading(cell.day, locale.value)];
-    if (summary.films + summary.episodes === 0) parts.push(t('calendar.day.empty'));
+    if (summary.films + summary.episodes + summary.albums + summary.books === 0) {
+      parts.push(t('calendar.day.empty'));
+    }
     if (summary.films > 0) parts.push(t('calendar.day.films', { count: summary.films }));
+    if (summary.albums > 0) parts.push(t('calendar.day.albums', { count: summary.albums }));
+    if (summary.books > 0) parts.push(t('calendar.day.books', { count: summary.books }));
     if (summary.episodes > 0) parts.push(t('calendar.day.episodes', { count: summary.episodes }));
     if (summary.premiere) parts.push(t('calendar.legend.premiere_hint'));
     return { ...cell, summary, label: parts.join(', ') };
@@ -127,6 +135,18 @@ const cells = computed(() =>
             data-kind="episode"
             :style="{ background: colors.episode }"
           />
+          <span
+            v-if="cell.summary.albums > 0"
+            class="cal-dot"
+            data-kind="album"
+            :style="{ background: colors.album }"
+          />
+          <span
+            v-if="cell.summary.books > 0"
+            class="cal-dot"
+            data-kind="book"
+            :style="{ background: colors.book }"
+          />
         </span>
       </button>
     </div>
@@ -140,6 +160,16 @@ const cells = computed(() =>
       <span class="cal-legend__item"
         ><span class="cal-dot" :style="{ background: colors.episode }" />{{
           t('calendar.legend.episode')
+        }}</span
+      >
+      <span v-if="showAlbums" class="cal-legend__item"
+        ><span class="cal-dot" :style="{ background: colors.album }" />{{
+          t('calendar.legend.album')
+        }}</span
+      >
+      <span v-if="showBooks" class="cal-legend__item"
+        ><span class="cal-dot" :style="{ background: colors.book }" />{{
+          t('calendar.legend.book')
         }}</span
       >
       <span v-if="!smAndDown" class="cal-legend__item"
@@ -184,6 +214,9 @@ const cells = computed(() =>
 .cal-cell {
   position: relative;
   display: block;
+  /* Largeur explicite : avec `aspect-ratio`, un élément de grille ne s'étire
+     pas sur sa colonne et prendrait 68 px × 6/5, plus large qu'elle (#270). */
+  width: 100%;
   /* Cases proportionnelles : 68 px de haut à la largeur de la maquette (1440 px),
      plus grandes sur un grand écran. */
   min-height: 68px;

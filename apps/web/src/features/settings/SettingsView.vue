@@ -12,7 +12,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import { msChevronRight } from '../../components/symbols';
-import AboutSection from './AboutSection.vue';
 import BackupSection from './BackupSection.vue';
 import DisplaySection from './DisplaySection.vue';
 import LanguagesSection from './LanguagesSection.vue';
@@ -24,6 +23,7 @@ import PlexLanguagesSection from '../plex-languages/PlexLanguagesSection.vue';
 import MonitoringSettingsSection from '../monitoring/MonitoringSettingsSection.vue';
 import NotificationsSection from './NotificationsSection.vue';
 import StalledSection from './StalledSection.vue';
+import PlaybackAlertsSection from './PlaybackAlertsSection.vue';
 import ServicesSection from './ServicesSection.vue';
 import TasksSection from './TasksSection.vue';
 import UsersSection from '../users/UsersSection.vue';
@@ -136,6 +136,7 @@ const subtitle = computed(() => {
           <LanguagesSection v-else-if="section === 'languages'" />
           <TasksSection v-else-if="section === 'tasks'" />
           <StalledSection v-else-if="section === 'stalled'" />
+          <PlaybackAlertsSection v-else-if="section === 'playback-alerts'" />
           <CleanupSettingsSection v-else-if="section === 'cleanup'" />
           <OrphanSettingsSection v-else-if="section === 'orphans'" />
           <PlexLanguagesSection v-else-if="section === 'plex-languages'" />
@@ -144,7 +145,6 @@ const subtitle = computed(() => {
           <BackupSection v-else-if="section === 'backup'" :settings="settings.data.value" />
           <AuditSection v-else-if="section === 'audit'" />
           <LogsSection v-else-if="section === 'logs'" />
-          <AboutSection v-else-if="section === 'about'" :about="settings.data.value.about" />
         </template>
       </div>
     </div>

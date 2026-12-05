@@ -1,18 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Calendrier (refonte « Salle de contrôle », design/refonte/DESIGN.md §4
-// Calendrier et §4 bis) : sorties Radarr et épisodes Sonarr de toutes les
-// instances, dédoublonnés par le serveur. Carte mois à points (aucun titre
+// Calendrier et §4 bis) : sorties Radarr, épisodes Sonarr et sorties d'albums
+// Lidarr (lot 35c) de toutes les instances, dédoublonnés par le serveur. Carte mois à points (aucun titre
 // dans la grille, conçue pour 1 000+ sorties) et liste du jour choisi, à
 // droite sur grand écran, dessous sur mobile. En-tête : type (segmenté),
 // Filtres (statuts, instances, non suivis, sous-types ; mémorisés dans le
 // navigateur), iCal. `?date=AAAA-MM-JJ` choisit le jour à l'ouverture.
-// Bannières « injoignable » par service ; une sortie ouvre l'aperçu rapide.
-import { dayInZone, type CalendarEvent } from '@hubarr/shared';
+// Bannières « injoignable » par service ; une sortie ouvre l'aperçu rapide
+// (film, série) ou la fiche de l'album.
+import { CHAPTARR_CALENDAR_SLUG, dayInZone, type CalendarEvent } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { VBottomSheet } from 'vuetify/components';
 import DialogTitle from '../../components/DialogTitle.vue';
@@ -34,7 +35,7 @@ import {
   byDay,
   calendarApi,
   defaultFilters,
-  matchEvent,
+  filterEvents,
   readStoredFilters,
   storeFilters,
   type CalendarFilters,
@@ -43,6 +44,7 @@ import {
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const session = useSessionStore();
 const notify = useNotifyStore();
 const theme = useHubarrTheme();
@@ -97,7 +99,13 @@ const filtersOpen = ref(false);
 const colors = computed(() => ({
   film: serviceColor('radarr', theme.dark.value),
   episode: serviceColor('sonarr', theme.dark.value),
+  album: serviceColor('lidarr', theme.dark.value),
+  book: serviceColor('chaptarr', theme.dark.value),
 }));
+/** Albums proposés quand une instance Lidarr est lisible (lot 35c). */
+const showAlbums = computed(() => query.data.value?.lidarrConfigured === true);
+/** Livres proposés quand Chaptarr est lisible (lot 36c). */
+const showBooks = computed(() => query.data.value?.chaptarrConfigured === true);
 const kindOptions = computed<SegmentedOption<KindFilter>[]>(() => [
   { value: 'all', label: t('calendar.filter.all'), dataTest: 'calendar-kind-all' },
   {
@@ -112,12 +120,35 @@ const kindOptions = computed<SegmentedOption<KindFilter>[]>(() => [
     dot: colors.value.episode,
     dataTest: 'calendar-kind-episode',
   },
+  ...(showAlbums.value
+    ? [
+        {
+          value: 'album' as const,
+          label: t('calendar.legend.album'),
+          dot: colors.value.album,
+          dataTest: 'calendar-kind-album',
+        },
+      ]
+    : []),
+  ...(showBooks.value
+    ? [
+        {
+          value: 'book' as const,
+          label: t('calendar.legend.book'),
+          dot: colors.value.book,
+          dataTest: 'calendar-kind-book',
+        },
+      ]
+    : []),
 ]);
 
-/** Instances lisibles, avec leur couleur de repère (filtre et liste du jour). */
-const instances = computed(() =>
-  (['radarr', 'sonarr'] as const).flatMap((service) =>
-    session.services.instances[service]
+/**
+ * Instances lisibles, avec leur couleur de repère (filtre et liste du jour) ;
+ * Chaptarr, instance unique, sous son repère fixe (`chaptarr`, lot 36c).
+ */
+const instances = computed(() => [
+  ...(['radarr', 'sonarr', 'lidarr'] as const).flatMap((service) =>
+    (session.services.instances[service] ?? [])
       .filter((row) => row.enabled)
       .map((row, index) => ({
         slug: row.slug,
@@ -125,17 +156,29 @@ const instances = computed(() =>
         color: instanceColor(service, index, theme.dark.value, row.color),
       })),
   ),
-);
+  ...(showBooks.value
+    ? [{ slug: CHAPTARR_CALENDAR_SLUG, name: 'Chaptarr', color: colors.value.book }]
+    : []),
+]);
 const instanceColors = computed(() => new Map(instances.value.map((row) => [row.slug, row.color])));
 
-const events = computed(() =>
-  (query.data.value?.events ?? []).filter((ev) => matchEvent(ev, filters.value)),
-);
+const events = computed(() => filterEvents(query.data.value?.events ?? [], filters.value));
 const days = computed(() => byDay(events.value));
 const dayEvents = computed(() => days.value.get(selected.value) ?? []);
 
 function open(ev: CalendarEvent): void {
   if (ev.id === null) return;
+  if (ev.type === 'album') {
+    void router.push({
+      name: 'lidarr-album',
+      params: { slug: ev.instanceSlug, id: String(ev.id) },
+    });
+    return;
+  }
+  if (ev.type === 'book') {
+    void router.push({ name: 'chaptarr-book', params: { id: String(ev.id) } });
+    return;
+  }
   openQuickLook({
     kind: 'library',
     type: ev.type === 'film' ? 'movie' : 'series',
@@ -144,15 +187,39 @@ function open(ev: CalendarEvent): void {
   });
 }
 
+/** Services injoignables (instances lisibles seulement). */
+const SERVICE_NAMES = {
+  radarr: 'Radarr',
+  sonarr: 'Sonarr',
+  lidarr: 'Lidarr',
+  chaptarr: 'Chaptarr',
+} as const;
+const failedServices = computed(() => {
+  const data = query.data.value;
+  if (data === undefined) return [];
+  return (['radarr', 'sonarr', 'lidarr', 'chaptarr'] as const).filter(
+    (service) => data[`${service}Failed`] === true,
+  );
+});
 const banner = computed(() => {
   const data = query.data.value;
   if (data === undefined) return null;
-  if (!data.radarrConfigured && !data.sonarrConfigured) return 'none';
-  if (data.radarrFailed && data.sonarrFailed) return 'both';
-  if (data.radarrFailed) return 'radarr';
-  if (data.sonarrFailed) return 'sonarr';
-  return null;
+  if (
+    !data.radarrConfigured &&
+    !data.sonarrConfigured &&
+    data.lidarrConfigured !== true &&
+    data.chaptarrConfigured !== true
+  ) {
+    return 'none';
+  }
+  const failed = failedServices.value;
+  if (failed.length === 2 && failed.includes('radarr') && failed.includes('sonarr')) return 'both';
+  if (failed.length >= 2) return 'several';
+  return failed[0] ?? null;
 });
+const bannerParams = computed(() => ({
+  services: failedServices.value.map((service) => SERVICE_NAMES[service]).join(', '),
+}));
 const icalUrl = computed(() => absoluteAppUrl('/calendrier.ics'));
 async function copyIcal(): Promise<void> {
   try {
@@ -262,9 +329,9 @@ async function copyIcal(): Promise<void> {
       type="warning"
       variant="tonal"
       class="mb-4"
-      :title="t(`calendar.error.${banner}_unreachable_title`)"
+      :title="t(`calendar.error.${banner}_unreachable_title`, bannerParams)"
       data-test="calendar-banner"
-      >{{ t(`calendar.error.${banner}_unreachable_body`) }}</v-alert
+      >{{ t(`calendar.error.${banner}_unreachable_body`, bannerParams) }}</v-alert
     >
 
     <v-progress-linear
@@ -282,6 +349,8 @@ async function copyIcal(): Promise<void> {
         :today="today"
         :days="days"
         :colors="colors"
+        :show-albums="showAlbums"
+        :show-books="showBooks"
         class="calendar-page__month"
         @select="(day: string) => (selected = day)"
         @shift="shift"

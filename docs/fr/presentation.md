@@ -21,11 +21,11 @@ Hubarr ne remplace aucun de ces services : il les **pilote** par leurs API. Il a
 
 <!-- Même liste que la section « Fonctionnalités » de README.fr.md : garder les deux à jour ensemble. -->
 
-- **Bibliothèques** : plusieurs instances Radarr et Sonarr, grille, liste ou tableau avec filtres et actions groupées, fiches avec fichiers, historique et recherche interactive de releases, ajout rapide depuis n'importe quel écran ; administration complète de Radarr, Sonarr et Prowlarr, sous-titres Bazarr. → [Administration Radarr/Sonarr](./administration-arr.md)
+- **Bibliothèques** : plusieurs instances Radarr et Sonarr, grille, liste ou tableau avec filtres et actions groupées, fiches avec fichiers, historique et recherche interactive de releases, ajout rapide depuis n'importe quel écran ; une page **Musique** pour Lidarr (artistes, albums, pistes, sorties) ; une page **Livres** pour Chaptarr (livres et livres audio, auteurs, sorties) ; administration complète de Radarr, Sonarr et Prowlarr, sous-titres Bazarr. → [Administration Radarr/Sonarr](./administration-arr.md), [Lidarr](./lidarr.md), [Chaptarr](./chaptarr.md)
 - **Découverte et recherche** : tendances TMDB, collections et personnes avec l'état de chaque titre dans vos bibliothèques, watchlist partagée, calendrier de toutes les instances avec flux iCal, recherche globale (`Ctrl+K`). → [Découverte](./decouverte.md), [Calendrier](./calendrier.md)
 - **Demandes** : approuver ou refuser les demandes Seerr et gérer ses utilisateurs ; un niveau d'accès **Demande** permet à un compte de demander films et séries depuis la découverte. → [Seerr](./seerr.md)
 - **Téléchargements** : une seule liste pour tous les clients torrent et Usenet, fiches détaillées, actions groupées, limites de vitesse, état du VPN ; téléchargements bloqués détectés, et ceux que Radarr ou Sonarr n'ont pas su importer importés automatiquement. → [Téléchargements bloqués](./telechargements-bloques.md), [Import automatique](./import-automatique.md)
-- **Activité et statistiques** : lectures en cours de Plex, Emby, Tautulli et Tracearr, synthèses de visionnage (spectateurs, titres et clients les plus actifs), reprise de lecture et épisodes suivants ; les choix d'audio et de sous-titres suivent chaque utilisateur Plex d'un épisode à l'autre. → [Plex](./plex.md), [Langues automatiques](./langues-automatiques.md)
+- **Activité et statistiques** : lectures en cours de Plex, Emby, Jellyfin, Tautulli et Tracearr, synthèses de visionnage (spectateurs, titres et clients les plus actifs), reprise de lecture et épisodes suivants ; les choix d'audio et de sous-titres suivent chaque utilisateur Plex d'un épisode à l'autre ; alertes quand les lectures transcodent trop ou consomment trop de bande passante. → [Plex](./plex.md), [Langues automatiques](./langues-automatiques.md), [Alertes de lecture](./alertes-de-lecture.md)
 - **Entretien des bibliothèques** : suggestions de nettoyage (titres que personne ne regarde, ou que tout le monde a vus, triés par la place libérée) et fichiers orphelins sur le disque. → [Nettoyage](./nettoyage.md), [Fichiers orphelins](./fichiers-orphelins.md)
 - **Monitoring et notifications** : état, latence et disponibilité de chaque service, widgets TrueNAS, alertes par ntfy, Discord, Pushover, webhook signé ou notifications du navigateur. → [Monitoring](./monitoring.md), [Notifications](./notifications.md)
 - **Accueil** : chaque compte dispose ses propres widgets (sorties, files d'attente, demandes, activité, débit, raccourcis…) sur une grille, sous une liste **À traiter** de ce qui demande votre attention. → [Tableau de bord](./tableau-de-bord.md)
@@ -39,22 +39,32 @@ Hubarr ne remplace aucun de ces services : il les **pilote** par leurs API. Il a
 | **Administrateur** | Créé par l'assistant d'installation | Tout : configuration des services, paramètres, administration de Radarr/Sonarr/Prowlarr/Bazarr/Seerr, clients de téléchargement, ajouts et suppressions |
 | **Utilisateur**    | Créé par un administrateur          | Les services que l'administrateur lui ouvre, en lecture seule, en demande (Seerr) ou en lecture et écriture, par service et par instance Radarr/Sonarr  |
 
-Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([Utilisateurs et accès](./utilisateurs.md)). Chaque compte gère son **profil** (nom affiché, e-mail, mot de passe, avatar) et ses **préférences d'affichage** : la vue d'ouverture des bibliothèques Radarr et Sonarr, la vue et le filtre de la liste des torrents. Ces préférences suivent le compte sur tous ses appareils.
+Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([Utilisateurs et accès](./utilisateurs.md)). Chaque compte gère son **profil** (nom affiché, e-mail, mot de passe, avatar) et ses **préférences d'affichage** : la vue d'ouverture des bibliothèques Radarr et Sonarr, la vue et le filtre de la liste des torrents, le tri de la page Téléchargements et le **rafraîchissement**. Ces préférences suivent le compte sur tous ses appareils.
+
+Le **rafraîchissement** règle la fréquence de relecture des données en direct de chaque page :
+
+| Cadence     | Vitesses et files | Système (TrueNAS) | Lectures en cours | Monitoring et santé |
+| ----------- | ----------------- | ----------------- | ----------------- | ------------------- |
+| **Économe** | toutes les 9 s    | toutes les 30 s   | toutes les 30 s   | toutes les 90 s     |
+| **Normal**  | toutes les 3 s    | toutes les 10 s   | toutes les 10 s   | toutes les 30 s     |
+| **Rapide**  | chaque seconde    | toutes les 2 s    | toutes les 5 s    | toutes les 15 s     |
+
+Ce sont les valeurs des pages principales (liste des torrents, page TrueNAS, pages Activité, page Monitoring) : chaque relecture d'une famille suit la même règle (Économe : trois fois moins souvent ; Rapide : jusqu'au plancher de la famille). Plusieurs onglets ou comptes en **Rapide** ne font jamais appeler un service par Hubarr plus d'une fois par seconde pour la même donnée. Un onglet caché plus de 15 secondes ne relit plus rien jusqu'à son retour.
 
 ## Notions clés
 
-| Notion                       | Définition                                                                                                                                                                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Service**                  | Une application tierce que Hubarr pilote (17 au total, voir ci-dessous). Un service est _configuré_ (URL et identifiants enregistrés), _activé_ ou non, et _visible dans le menu_ ou non.                                                               |
-| **Instance**                 | Une installation d'un service. Radarr et Sonarr acceptent **plusieurs instances** (par exemple « Films » et « Films 4K ») ; l'une est l'instance _par défaut_. Chaque instance a un **slug** qui apparaît dans les adresses (`/medias/films-4k/films`). |
-| **Bibliothèque**             | L'ensemble des films (Radarr) ou des séries (Sonarr) d'une instance, avec leur état : suivi, téléchargé, manquant, sous le seuil de qualité.                                                                                                            |
-| **File d'attente**           | Les téléchargements en cours vus par Radarr ou Sonarr, avec leurs problèmes éventuels (import bloqué, échec).                                                                                                                                           |
-| **Release**                  | Une version téléchargeable d'un film ou d'un épisode, trouvée par les indexeurs, que l'on peut récupérer (_grab_) manuellement.                                                                                                                         |
-| **Indexeur**                 | Une source de releases, gérée par Prowlarr et synchronisée vers Radarr et Sonarr.                                                                                                                                                                       |
-| **Client de téléchargement** | qBittorrent, Transmission, Deluge (torrent) ou SABnzbd, NZBGet (Usenet).                                                                                                                                                                                |
-| **Demande**                  | Une demande de film ou de série faite dans Seerr par un utilisateur du serveur multimédia, à approuver ou refuser.                                                                                                                                      |
-| **Watchlist**                | Une liste de titres TMDB à garder en tête, commune à l'installation, avec des notes.                                                                                                                                                                    |
-| **Santé**                    | L'état de joignabilité de chaque service et instance, vérifié en continu.                                                                                                                                                                               |
+| Notion                       | Définition                                                                                                                                                                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Service**                  | Une application tierce que Hubarr pilote (17 au total, voir ci-dessous). Un service est _configuré_ (URL et identifiants enregistrés), _activé_ ou non, et _visible dans le menu_ ou non.                                                                       |
+| **Instance**                 | Une installation d'un service. Radarr, Sonarr et Lidarr acceptent **plusieurs instances** (par exemple « Films » et « Films 4K ») ; l'une est l'instance _par défaut_. Chaque instance a un **slug** qui apparaît dans les adresses (`/medias/films-4k/films`). |
+| **Bibliothèque**             | L'ensemble des films (Radarr) ou des séries (Sonarr) d'une instance, avec leur état : suivi, téléchargé, manquant, sous le seuil de qualité.                                                                                                                    |
+| **File d'attente**           | Les téléchargements en cours vus par Radarr ou Sonarr, avec leurs problèmes éventuels (import bloqué, échec).                                                                                                                                                   |
+| **Release**                  | Une version téléchargeable d'un film ou d'un épisode, trouvée par les indexeurs, que l'on peut récupérer (_grab_) manuellement.                                                                                                                                 |
+| **Indexeur**                 | Une source de releases, gérée par Prowlarr et synchronisée vers Radarr et Sonarr.                                                                                                                                                                               |
+| **Client de téléchargement** | qBittorrent, Transmission, Deluge (torrent) ou SABnzbd, NZBGet (Usenet).                                                                                                                                                                                        |
+| **Demande**                  | Une demande de film ou de série faite dans Seerr par un utilisateur du serveur multimédia, à approuver ou refuser.                                                                                                                                              |
+| **Watchlist**                | Une liste de titres TMDB à garder en tête, commune à l'installation, avec des notes.                                                                                                                                                                            |
+| **Santé**                    | L'état de joignabilité de chaque service et instance, vérifié en continu.                                                                                                                                                                                       |
 
 ## Services pris en charge
 
@@ -66,7 +76,7 @@ Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([U
 | Téléchargement torrent | **qBittorrent**, **Transmission**, **Deluge**, plus **Gluetun** (VPN) | Liste, détail, actions groupées, ajout, limites, état du VPN                              |
 | Téléchargement Usenet  | **SABnzbd**, **NZBGet**                                               | File, historique, pause et reprise, limite de vitesse, ajout de NZB                       |
 | Demandes               | **Seerr** (Jellyseerr / Overseerr)                                    | Demandes, utilisateurs, réglages                                                          |
-| Activité               | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex**                 | Lectures en cours, historique, statistiques, graphiques                                   |
+| Activité               | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex**   | Lectures en cours, historique, statistiques, graphiques                                   |
 | Métadonnées            | **TMDB**                                                              | Découverte, fiches, tendances, recommandations, watchlist                                 |
 | Infrastructure         | **TrueNAS**                                                           | Processeur, mémoire, réseau et pools ZFS, monitoring                                      |
 
@@ -94,13 +104,13 @@ Seerr : liste des demandes avec approbation, refus, relance et suppression ; ges
 
 ### Activité
 
-Tautulli, Tracearr, Emby et Plex : lectures en cours (qualité, transcodage, débit), historique, statistiques par utilisateur et par bibliothèque, graphiques.
+Tautulli, Tracearr, Emby, Jellyfin et Plex : lectures en cours (qualité, transcodage, débit), historique, statistiques par utilisateur et par bibliothèque, graphiques.
 
 ### Découverte, calendrier et recherche
 
 - **Découverte** (TMDB) : sections thématiques, filtres, fiches, collections, personnes, et pour chaque titre son état dans vos bibliothèques. **Watchlist** commune avec notes.
 - **Calendrier** : sorties de films et diffusions d'épisodes de toutes les instances, vues mois, semaine et liste, et flux iCal à importer dans un agenda.
-- **Recherche globale** (`Ctrl+K`) : vos bibliothèques d'abord, puis TMDB, avec historique des recherches.
+- **Recherche globale** (`Ctrl+K`) : vos bibliothèques de films, séries, musique et livres d'abord, tolérante aux fautes, avec filtres de type, d'état et d'année, puis TMDB, avec historique des recherches.
 
 ### Paramètres
 

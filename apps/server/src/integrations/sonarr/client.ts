@@ -270,6 +270,21 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
 
   // ── Historique ─────────────────────────────────────────────────────────────
 
+  /** Épisodes importés depuis `date` (résumé de la semaine, lot 39). */
+  async importsSince(date: Date): Promise<SonarrHistoryResource[]> {
+    return (
+      (await this.api.get('/api/v3/history/since', {
+        query: {
+          date: `${date.toISOString().slice(0, 19)}Z`,
+          eventType: 'downloadFolderImported',
+          includeSeries: false,
+          includeEpisode: false,
+        },
+        timeoutMs: LIBRARY_TIMEOUT_MS,
+      })) ?? []
+    );
+  }
+
   async history(
     page = 1,
     pageSize = 50,

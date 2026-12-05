@@ -20,6 +20,10 @@ x-node: &node
       HOST_GID: ${HOST_GID:-1000}
   working_dir: /app
   init: true
+  # Pas de vidage mémoire : un Node qui manque de mémoire écrirait un core.<pid>
+  # de plusieurs Go dans le dépôt monté.
+  ulimits: &no-core
+    core: 0
   environment:
     CHOKIDAR_USEPOLLING: ${CHOKIDAR_USEPOLLING:-false}
     FORCE_COLOR: '1'
@@ -102,6 +106,10 @@ services:
     profiles: [e2e]
     environment:
       HUBARR_LOG_LEVEL: warn
+      # Version publiée simulée (l'image locale, 0.0.0-local, n'est jamais
+      # comparée) : le faux GitHub propose Hubarr 1.5.1 (avis de nouvelle
+      # version). `make screenshots` y met la version des captures.
+      HUBARR_VERSION: ${E2E_HUBARR_VERSION:-1.5.0}
       # Faux TMDB, GitHub, plex.tv et Pushover (le conteneur n'a pas accès à Internet).
       HUBARR_TMDB_API_URL: http://e2e-mocks:7171/tmdb
       HUBARR_GITHUB_API_URL: http://e2e-mocks:7171/github
@@ -144,6 +152,7 @@ services:
     working_dir: /app/e2e/playwright
     init: true
     ipc: host
+    ulimits: *no-core
     environment:
       HOME: /tmp
       E2E_BASE_URL: http://e2e-app:7070

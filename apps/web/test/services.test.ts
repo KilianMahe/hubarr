@@ -139,6 +139,7 @@ describe('tiroir', () => {
       'sidebar.nav.home',
       'tmdb',
       'calendar',
+      'weekly-digest',
     ]);
     const films = sections[1]?.items[0];
     expect(films?.labelKey).toBe('sidebar.nav.films');
@@ -210,7 +211,8 @@ describe('tiroir', () => {
     const keys = buildDrawerSections(services).flatMap((section) =>
       section.items.map((item) => item.key),
     );
-    expect(keys).toEqual(['sidebar.nav.home', 'tautulli']);
+    // Résumé de la semaine : Tautulli en est une source.
+    expect(keys).toEqual(['sidebar.nav.home', 'weekly-digest', 'tautulli']);
   });
 
   it('pastille de santé par service et par instance', () => {
@@ -224,29 +226,31 @@ describe('tiroir', () => {
 });
 
 describe('shell : santé et gardes', () => {
-  it('carte Services : compte, premier incident, une ligne par instance, services configurés seuls (V2)', async () => {
+  it('entrée Services (admins) : compteur des services qui répondent, lien vers Monitoring (V2)', async () => {
     fakeFetch({ 'GET /api/health/services': () => ({ body: HEALTH }) });
     const { wrapper } = await mountApp(
       '/profil',
       bootstrapOf({ user: ADMIN, services: servicesOf() }),
     );
     await settle();
-    expect(wrapper.get('[data-test="health-card-count"]').text()).toBe('2/4');
-    expect(wrapper.get('[data-test="health-card-message"]').text()).toBe(
-      t('sidebar.health.incident', { name: 'Radarr 4K' }),
-    );
-    expect(wrapper.findAll('.health-card__segment')).toHaveLength(4);
-    await wrapper.get('[data-test="health-card"]').trigger('click');
-    await settle();
-    expect(document.body.querySelector('[data-test="health-card-manage"]')).not.toBeNull();
-    expect(
-      document.body.querySelector('[data-test="health-card-monitoring"]')?.getAttribute('href'),
-    ).toBe('/monitoring');
-    expect(
-      document.body.querySelector('[data-health-row="radarr:radarr-4k"]')?.textContent,
-    ).toContain(t('topbar.health.status.down'));
-    expect(document.body.querySelector('[data-health-row="tautulli"]')).toBeNull();
-    expect(document.body.textContent).not.toContain(t('topbar.health.status.not_configured'));
+    const entry = wrapper.get('[data-drawer-item="monitoring"]');
+    expect(entry.attributes('href')).toBe('/monitoring');
+    expect(entry.text()).toContain(t('sidebar.nav.services'));
+    // Une ligne par instance, services configurés seuls ; couleur d'alerte au premier incident.
+    const count = entry.get('[data-test="drawer-health-count"]');
+    expect(count.text()).toBe('2/4');
+    expect(count.classes()).toContain('sidebar__health--down');
+    expect(count.attributes('aria-label')).toBe(t('sidebar.health.count', { ok: 2, total: 4 }));
+    expect(wrapper.find('.health-card').exists()).toBe(false);
+  });
+
+  it("entrée Services absente pour un compte qui n'est pas admin", () => {
+    const keys = (admin: boolean) =>
+      buildDrawerSections(servicesOf(), { admin }).flatMap((section) =>
+        section.items.map((item) => item.key),
+      );
+    expect(keys(true)).toContain('monitoring');
+    expect(keys(false)).not.toContain('monitoring');
   });
 
   it('le tiroir liste les services configurés', async () => {

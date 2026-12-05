@@ -92,6 +92,50 @@ test('paramètres : tâches planifiées', async ({ page, request, isMobile }) =>
   await expect(card.getByTestId('task-interval')).toContainText('Toutes les heures');
 });
 
+test('paramètres : tâche quotidienne à heure fixe (métadonnées Plex)', async ({ page }) => {
+  await page.goto('/admin/settings');
+  await openSection(page, 'tasks');
+  const card = page.locator('[data-task="plex_metadata_refresh"]');
+  const toggle = card.getByTestId('task-enabled').locator('input');
+  const time = card.getByTestId('task-time').locator('input');
+  const status = card.getByTestId('task-status');
+
+  // Chaque jour à minuit par défaut, sans choix de fréquence.
+  await expect(card.getByTestId('task-mode')).toContainText('Chaque jour à heure fixe');
+  await expect(card.getByTestId('task-interval')).toHaveCount(0);
+  await expect(time).toHaveValue('00:00');
+
+  await toggle.check();
+  await expect(status).toContainText('Prochain passage');
+  const saved = page.waitForResponse((response) =>
+    response.url().endsWith('/tasks/plex_metadata_refresh/save'),
+  );
+  await time.fill('03:30');
+  await time.blur();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(time).toHaveValue('03:30');
+
+  // Le faux Plex vient d'ajouter un film et deux épisodes.
+  await card.getByTestId('task-run').click();
+  await expect(status).toContainText('3 éléments actualisés');
+
+  // Retour à l'intervalle, puis remise par défaut.
+  await card.getByTestId('task-mode').click();
+  await page.getByRole('option', { name: 'À intervalle régulier', exact: true }).click();
+  await expect(card.getByTestId('task-interval')).toContainText('Toutes les heures');
+  await card.getByTestId('task-mode').click();
+  await page.getByRole('option', { name: 'Chaque jour à heure fixe', exact: true }).click();
+  const reset = page.waitForResponse((response) =>
+    response.url().endsWith('/tasks/plex_metadata_refresh/save'),
+  );
+  await time.fill('00:00');
+  await time.blur();
+  expect((await reset).ok()).toBe(true);
+  await toggle.uncheck();
+  await expect(status).toContainText('aucun passage planifié');
+});
+
 test('paramètres : canaux de notification, test par canal, webhook signé', async ({
   page,
   request,
@@ -208,21 +252,58 @@ test('paramètres : canaux de notification, test par canal, webhook signé', asy
   await expect(log).toHaveCount(before + 5);
 });
 
-test('barre latérale : liens Aide et Code source, réglages par l’icône', async ({
+test('page À propos par l’icône du menu : Aide et Code source, réglages par l’icône', async ({
   page,
   isMobile,
 }) => {
   await page.goto(LIBRARY);
   // Mobile : la page Plus tient lieu de barre latérale.
   if (isMobile) await page.getByTestId('mobile-nav-more').click();
-  const footer = page.getByTestId('drawer-footer');
-  await expect(footer.getByRole('link', { name: 'Aide' })).toBeVisible();
-  await expect(footer.getByRole('link', { name: 'Code source' })).toHaveAttribute(
-    'target',
-    '_blank',
-  );
+  // Aide et Code source ne sont plus dans la barre latérale (lot 22).
+  await expect(page.getByRole('link', { name: 'Code source' })).toHaveCount(0);
+  // Entrée de la page Plus : jamais de « false » en sous-titre (#265).
+  if (isMobile) await expect(page.getByTestId('drawer-about')).not.toContainText('false');
+  await page.getByTestId('drawer-about').click();
+  await expect(page).toHaveURL(/\/a-propos$/);
+  await expect(page.getByTestId('page-title')).toHaveText('À propos');
+  await expect(page.getByTestId('about-link-help')).toHaveAttribute('href', 'docs/fr/');
+  await expect(page.getByTestId('about-link-source')).toHaveAttribute('target', '_blank');
+  await page.goto(LIBRARY);
+  if (isMobile) await page.getByTestId('mobile-nav-more').click();
   await page.getByTestId('drawer-settings').click();
   await expect(page).toHaveURL(/\/admin\/settings/);
+});
+
+test('avis de nouvelle version : pastille de l’icône ⓘ, carte et notes de la page À propos', async ({
+  page,
+  isMobile,
+}) => {
+  // Vérification forcée (« Actualiser » du monitoring) : le faux GitHub
+  // propose Hubarr 1.5.1, les E2E tournent en 1.5.0.
+  await page.goto('/monitoring');
+  const refreshed = page.waitForResponse(
+    (response) => response.url().endsWith('/api/monitoring/refresh') && response.ok(),
+  );
+  await page.getByTestId('monitoring-refresh').click();
+  await refreshed;
+  await page.goto(LIBRARY);
+  if (isMobile) await page.getByTestId('mobile-nav-more').click();
+  const entry = page.getByTestId('drawer-about');
+  await expect(entry.getByTestId('drawer-about-update').locator('.v-badge__badge')).toBeVisible();
+  await entry.click();
+  await expect(page).toHaveURL(/\/a-propos$/);
+  const card = page.getByTestId('about-update');
+  await expect(card.getByTestId('about-update-version')).toHaveText('Hubarr 1.5.1 est disponible');
+  const notes = card.getByTestId('about-update-notes');
+  await expect(notes.getByRole('heading', { name: 'Added' })).toBeVisible();
+  await expect(notes.getByRole('link', { name: 'release notes' })).toHaveAttribute(
+    'href',
+    'https://github.com/KilianMahe/hubarr/releases',
+  );
+  await expect(card.getByTestId('about-update-open')).toHaveAttribute(
+    'href',
+    'https://github.com/KilianMahe/hubarr/releases/tag/v1.5.1',
+  );
 });
 
 test('mobile : barre du bas, onglets du service sous le titre (Radarr, Sonarr)', async ({

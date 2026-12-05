@@ -1,12 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Import automatique (lot 12) : un adaptateur par service, pour que le
-// planificateur (`planner.ts`) ne connaisse ni Radarr ni Sonarr. Chaque
+// planificateur (`planner.ts`) ne connaisse ni Radarr, ni Sonarr, ni Lidarr
+// (lot 35d : aperçu et grab seulement, revalidation par un aperçu relu), ni
+// Chaptarr (lot 36d, même principe que Lidarr). Chaque
 // adaptateur lit la file, la bibliothèque, l'aperçu de l'import manuel,
 // l'historique du grab et l'analyseur de noms, et les ramène aux faits de
 // `match.ts` ; il revalide puis importe les fichiers retenus par le même
 // chemin que l'import manuel de la file (`media/manual-import.ts`).
 
-import type { ArrKind } from '@hubarr/shared';
+import type { ChaptarrClient } from '../../integrations/chaptarr/client';
+import type {
+  ChaptarrManualImportResource,
+  ChaptarrQueueResource,
+} from '../../integrations/chaptarr/types';
+import type { LidarrClient } from '../../integrations/lidarr/client';
+import type {
+  LidarrManualImportResource,
+  LidarrQueueResource,
+} from '../../integrations/lidarr/types';
 import type { RadarrClient } from '../../integrations/radarr/client';
 import type {
   RadarrManualImportResource,
@@ -23,12 +34,24 @@ import type {
   SonarrSeriesResource,
 } from '../../integrations/sonarr/types';
 import {
+  bookImportFile,
+  editionIdOf,
+  isBookIdentified,
+  normalizeBookPreview,
+} from '../books/manual-import';
+import {
   episodeImportFiles,
   movieImportFiles,
   normalizeEpisodePreview,
   normalizeMoviePreview,
   type PreviewResource,
 } from '../media/manual-import';
+import {
+  isIdentified,
+  musicImportFile,
+  normalizeMusicPreview,
+  trackIdsOf,
+} from '../music/manual-import';
 import { normalizeTitle, type LibraryTitle, type ParsedName, type SeriesEpisode } from './match';
 
 /** Téléchargement terminé que l'application n'a pas importé. */
@@ -49,6 +72,10 @@ export interface PreviewFile {
   appId: number | null;
   appEpisodeIds: number[];
   rejections: string[];
+  /** Lidarr : édition de l'album identifiée ; Chaptarr : édition du livre. */
+  appReleaseId?: number | null;
+  /** Lidarr, Chaptarr : libellé de l'album ou du livre identifié (« Artiste — Album »), pour l'affichage. */
+  appLabel?: { title: string; year: number | null } | null;
 }
 
 /** Fichier retenu, prêt à être revalidé puis importé. */
@@ -58,8 +85,11 @@ export interface ImportChoice {
   episodeIds: number[];
 }
 
+/** Services de l'import automatique (Lidarr : lot 35d ; Chaptarr : lot 36d). */
+export type AutoImportKind = 'radarr' | 'sonarr' | 'lidarr' | 'chaptarr';
+
 export interface AutoImportAdapter {
-  kind: ArrKind;
+  kind: AutoImportKind;
   blockedDownloads(): Promise<BlockedDownload[]>;
   library(): Promise<LibraryTitle[]>;
   /** Épisodes d'une série (Sonarr ; vide pour Radarr). */
@@ -81,9 +111,9 @@ const WAITING_STATES = new Set(['importPending', 'importBlocked']);
  * avertissement sur un import en attente (« Unknown Movie »…).
  */
 export function isImportStuck(record: {
-  trackedDownloadState?: string | null;
-  trackedDownloadStatus?: string | null;
-  downloadId?: string | null;
+  trackedDownloadState?: string | null | undefined;
+  trackedDownloadStatus?: string | null | undefined;
+  downloadId?: string | null | undefined;
 }): boolean {
   if ((record.downloadId ?? '') === '') return false;
   const state = record.trackedDownloadState ?? '';
@@ -98,14 +128,17 @@ const positive = (value: number | null | undefined): number | null =>
 const present = (values: readonly (number | null | undefined)[]): number[] =>
   values.map(positive).filter((value): value is number => value !== null);
 
-const messageOf = (record: RadarrQueueResource | SonarrQueueResource): string | null =>
+type QueueRecord =
+  RadarrQueueResource | SonarrQueueResource | LidarrQueueResource | ChaptarrQueueResource;
+
+const messageOf = (record: QueueRecord): string | null =>
   (record.statusMessages ?? []).flatMap((status) => status.messages ?? [])[0] ?? null;
 
 /** Éléments de la file bloqués à l'import, un par téléchargement. */
-function blocked(
-  records: readonly (RadarrQueueResource | SonarrQueueResource)[],
-  targetOf: (record: RadarrQueueResource | SonarrQueueResource) => number | null,
-  episodeOf: (record: RadarrQueueResource | SonarrQueueResource) => number | null,
+function blocked<T extends QueueRecord>(
+  records: readonly T[],
+  targetOf: (record: T) => number | null,
+  episodeOf: (record: T) => number | null,
 ): BlockedDownload[] {
   const byId = new Map<string, BlockedDownload>();
   for (const record of records) {
@@ -155,7 +188,10 @@ const rejectionsOf = (resource: { rejections?: { reason?: string | null }[] | nu
   (resource.rejections ?? []).flatMap((rejection) => (rejection.reason ? [rejection.reason] : []));
 
 /** Aperçu indexé par chemin (les fichiers retenus en viennent tous). */
-function previewOf<T extends PreviewResource>(previews: readonly T[], path: string): T | undefined {
+function previewOf<T extends { path?: string | null }>(
+  previews: readonly T[],
+  path: string,
+): T | undefined {
   return previews.find((preview) => preview.path === path);
 }
 
@@ -184,7 +220,7 @@ export function radarrAdapter(client: RadarrClient): AutoImportAdapter {
     async blockedDownloads() {
       return blocked(
         await client.rawQueueAll(),
-        (record) => positive((record as RadarrQueueResource).movieId),
+        (record) => positive(record.movieId),
         () => null,
       );
     },
@@ -327,8 +363,8 @@ export function sonarrAdapter(client: SonarrClient): AutoImportAdapter {
     async blockedDownloads() {
       return blocked(
         await client.rawQueueAll(),
-        (record) => positive((record as SonarrQueueResource).seriesId),
-        (record) => positive((record as SonarrQueueResource).episodeId),
+        (record) => positive(record.seriesId),
+        (record) => positive(record.episodeId),
       );
     },
     async library() {
@@ -407,6 +443,200 @@ export function sonarrAdapter(client: SonarrClient): AutoImportAdapter {
         downloadId,
       );
       await client.manualImport(files);
+    },
+  };
+}
+
+/**
+ * Lidarr (lot 35d) : la correspondance vient de Lidarr seul (aperçu par
+ * `downloadId`) et de l'historique du grab (albums). Ni analyseur ni
+ * bibliothèque : `decideMusicDownload` n'en a pas besoin. La vérification
+ * relit l'aperçu : un fichier n'est importé que s'il est toujours identifié
+ * de la même façon (album, pistes), sans refus.
+ */
+export function lidarrAdapter(client: LidarrClient): AutoImportAdapter {
+  const previews = new Map<string, LidarrManualImportResource[]>();
+  const fetchPreview = async (downloadId: string) => {
+    const fresh = await client.manualImportPreview({ downloadId }, false);
+    previews.set(downloadId, fresh);
+    return fresh;
+  };
+  const previewResources = async (downloadId: string) =>
+    previews.get(downloadId) ?? (await fetchPreview(downloadId));
+  return {
+    kind: 'lidarr',
+    async blockedDownloads() {
+      return blocked(
+        await client.rawQueueAll(),
+        (record) => positive(record.albumId),
+        () => null,
+      );
+    },
+    async library() {
+      return [];
+    },
+    async episodes() {
+      return [];
+    },
+    async preview(downloadId) {
+      return (await previewResources(downloadId)).map((resource) => {
+        const file = normalizeMusicPreview(resource);
+        return {
+          path: file.path,
+          name: file.name,
+          size: file.size,
+          appId: file.album?.id ?? null,
+          appEpisodeIds: trackIdsOf(resource),
+          rejections: file.rejections,
+          appReleaseId: positive(resource.albumReleaseId),
+          appLabel:
+            file.album === null
+              ? null
+              : {
+                  title:
+                    file.artist === null
+                      ? file.album.title
+                      : `${file.artist.name} — ${file.album.title}`,
+                  year: file.album.year,
+                },
+        };
+      });
+    },
+    async grabs(downloadId) {
+      const records = await client.grabHistory(downloadId);
+      return { ids: ids(records.map((record) => record.albumId)), episodeIds: [] };
+    },
+    async parse() {
+      return null;
+    },
+    async check(downloadId, choices) {
+      const fresh = await fetchPreview(downloadId);
+      const result = new Map<string, string[]>();
+      for (const choice of choices) {
+        const resource = previewOf(fresh, choice.path);
+        if (resource === undefined) continue;
+        const rejections = (resource.rejections ?? []).flatMap((rejection) =>
+          rejection.reason ? [rejection.reason] : [],
+        );
+        if (rejections.length > 0) {
+          result.set(choice.path, rejections);
+          continue;
+        }
+        // Identification changée depuis le plan : ni importé ni refusé (`check_failed`).
+        const tracks = trackIdsOf(resource);
+        const same =
+          isIdentified(resource) &&
+          resource.album?.id === choice.targetId &&
+          tracks.length === choice.episodeIds.length &&
+          tracks.every((id) => choice.episodeIds.includes(id));
+        if (same) result.set(choice.path, []);
+      }
+      return result;
+    },
+    async import(downloadId, choices) {
+      const resources = await previewResources(downloadId);
+      const files = choices.flatMap((choice) => {
+        const resource = previewOf(resources, choice.path);
+        return resource === undefined || !isIdentified(resource)
+          ? []
+          : [musicImportFile(resource, downloadId)];
+      });
+      if (files.length > 0) await client.manualImport(files, 'auto');
+    },
+  };
+}
+
+/** Libellé d'un livre identifié : « Auteur — Livre », année de sortie. */
+function bookLabel(
+  resource: ChaptarrManualImportResource,
+): { title: string; year: number | null } | null {
+  const file = normalizeBookPreview(resource);
+  if (file.book === null) return null;
+  return {
+    title: file.author === null ? file.book.title : `${file.author.name} — ${file.book.title}`,
+    year: file.book.year,
+  };
+}
+
+/**
+ * Chaptarr (lot 36d) : comme Lidarr, la correspondance vient de Chaptarr seul
+ * (aperçu par `downloadId`) et de l'historique du grab (livres). La
+ * vérification relit l'aperçu : un fichier n'est importé que s'il est
+ * toujours identifié de la même façon (livre, édition), sans refus.
+ */
+export function chaptarrAdapter(client: ChaptarrClient): AutoImportAdapter {
+  const previews = new Map<string, ChaptarrManualImportResource[]>();
+  const fetchPreview = async (downloadId: string) => {
+    const fresh = await client.manualImportPreview({ downloadId }, false);
+    previews.set(downloadId, fresh);
+    return fresh;
+  };
+  const previewResources = async (downloadId: string) =>
+    previews.get(downloadId) ?? (await fetchPreview(downloadId));
+  return {
+    kind: 'chaptarr',
+    async blockedDownloads() {
+      return blocked(
+        await client.rawQueueAll(),
+        (record) => positive(record.bookId),
+        () => null,
+      );
+    },
+    async library() {
+      return [];
+    },
+    async episodes() {
+      return [];
+    },
+    async preview(downloadId) {
+      return (await previewResources(downloadId)).map((resource) => {
+        const file = normalizeBookPreview(resource);
+        return {
+          path: file.path,
+          name: file.name,
+          size: file.size,
+          appId: file.book?.id ?? null,
+          appEpisodeIds: [],
+          rejections: file.rejections,
+          appReleaseId: editionIdOf(resource),
+          appLabel: bookLabel(resource),
+        };
+      });
+    },
+    async grabs(downloadId) {
+      const records = await client.grabHistory(downloadId);
+      return { ids: ids(records.map((record) => record.bookId)), episodeIds: [] };
+    },
+    async parse() {
+      return null;
+    },
+    async check(downloadId, choices) {
+      const fresh = await fetchPreview(downloadId);
+      const result = new Map<string, string[]>();
+      for (const choice of choices) {
+        const resource = previewOf(fresh, choice.path);
+        if (resource === undefined) continue;
+        const rejections = rejectionsOf(resource);
+        if (rejections.length > 0) {
+          result.set(choice.path, rejections);
+          continue;
+        }
+        // Identification changée depuis le plan : ni importé ni refusé (`check_failed`).
+        if (isBookIdentified(resource) && resource.book?.id === choice.targetId) {
+          result.set(choice.path, []);
+        }
+      }
+      return result;
+    },
+    async import(downloadId, choices) {
+      const resources = await previewResources(downloadId);
+      const files = choices.flatMap((choice) => {
+        const resource = previewOf(resources, choice.path);
+        return resource === undefined || !isBookIdentified(resource)
+          ? []
+          : [bookImportFile(resource, downloadId)];
+      });
+      if (files.length > 0) await client.manualImport(files, 'auto');
     },
   };
 }

@@ -7,12 +7,17 @@
 // bibliothèque est injecté par type (`loaders`) ; un type sans chargeur est
 // revendiqué mais ignoré.
 
+import type { InstanceType } from '@hubarr/shared';
 import type { ServiceHealthCache } from '../../integrations/http';
 import { LIBRARY_KEY_PREFIX, MediaLibraryCache, type LibraryKind } from '../library-cache';
 import type { CacheRefresher } from '../refresh-queue';
 import type { CacheLogger, StaleWhileRevalidateCache } from '../swr-cache';
 
-const SERVICE: Record<LibraryKind, 'radarr' | 'sonarr'> = { movies: 'radarr', series: 'sonarr' };
+const SERVICE: Record<LibraryKind, InstanceType> = {
+  movies: 'radarr',
+  series: 'sonarr',
+  artists: 'lidarr',
+};
 
 export interface LibraryInstance {
   slug: string;
@@ -23,7 +28,7 @@ export interface MediaLibraryRefresherDeps<I extends LibraryInstance> {
   swr: StaleWhileRevalidateCache;
   health: ServiceHealthCache;
   /** Instance du service par slug (`null` : inconnue). */
-  findInstance: (service: 'radarr' | 'sonarr', slug: string) => I | null;
+  findInstance: (service: InstanceType, slug: string) => I | null;
   /** Bibliothèque complète d'une instance (délai `LIBRARY_TIMEOUT_MS`). */
   loaders: Partial<Record<LibraryKind, (instance: I) => Promise<unknown[]>>>;
   logger?: CacheLogger;
@@ -79,7 +84,7 @@ export class MediaLibraryRefresher<I extends LibraryInstance> implements CacheRe
   }
 
   #parse(key: string): { kind: LibraryKind; slug: string } | null {
-    for (const kind of ['movies', 'series'] as const) {
+    for (const kind of ['movies', 'series', 'artists'] as const) {
       const prefix = LIBRARY_KEY_PREFIX[kind];
       if (key.startsWith(prefix)) return { kind, slug: key.slice(prefix.length) };
     }

@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page Monitoring : état des services (relu toutes les 30 s), historique de
-// la période choisie, réglages ; libellés et teintes des statuts.
+// la période choisie, prévision du stockage (lot 38), réglages ; libellés et
+// teintes des statuts.
 
 import {
+  DISK_ALERT_PERCENT,
   monitoringHistoryResponseSchema,
   monitoringResponseSchema,
+  storageForecastResponseSchema,
   type MonitoredStatus,
   type MonitoringBucket,
   type MonitoringRange,
   type MonitoringResponse,
   type MonitoringSettingsSave,
+  type StorageForecast,
+  type StorageVolume,
 } from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import type { Ref } from 'vue';
 import { api } from '../../app/api/client';
+import { useRefreshInterval } from '../../app/live';
 
 export const MONITORING_KEY = ['monitoring'] as const;
 export const MONITORING_REFRESH_MS = 30_000;
@@ -22,7 +28,7 @@ export function useMonitoring() {
   return useQuery({
     queryKey: MONITORING_KEY,
     queryFn: ({ signal }) => api.get('/api/monitoring', monitoringResponseSchema, signal),
-    refetchInterval: MONITORING_REFRESH_MS,
+    refetchInterval: useRefreshInterval('monitoring', MONITORING_REFRESH_MS),
   });
 }
 
@@ -48,7 +54,48 @@ export function useMonitoringHistory(range: Ref<MonitoringRange>) {
   });
 }
 
-/** Mutation qui renvoie l'état complet (actualisation, réglages) et rafraîchit l'historique. */
+/** Relevé horaire côté serveur : relu toutes les 10 min au plus, sans relecture périodique. */
+export const STORAGE_STALE_MS = 600_000;
+
+export function useStorageForecast() {
+  return useQuery({
+    queryKey: [...MONITORING_KEY, 'storage'] as const,
+    queryFn: ({ signal }) =>
+      api.get('/api/monitoring/storage', storageForecastResponseSchema, signal),
+    staleTime: STORAGE_STALE_MS,
+  });
+}
+
+/**
+ * Teinte d'un volume : erreur quand la saturation estimée est sous le seuil
+ * de la notification, avertissement au-delà de 90 % d'occupation.
+ */
+export function volumeTone(
+  volume: StorageVolume,
+  alertDays: number,
+): 'error' | 'warning' | 'primary' {
+  const { status, daysLeft } = volume.forecast;
+  if (status === 'filling' && daysLeft !== null && daysLeft <= alertDays) return 'error';
+  return volume.usedPercent > DISK_ALERT_PERCENT ? 'warning' : 'primary';
+}
+
+type Translate = (key: string, values?: Record<string, unknown>) => string;
+
+/** Estimation d'un volume en clair : date et jours restants, stable, ou mesures insuffisantes. */
+export function forecastText(
+  forecast: StorageForecast,
+  t: Translate,
+  date: (value: string) => string | null,
+): string {
+  if (forecast.status === 'filling' && forecast.fullAt !== null)
+    return t('monitoring.storage.filling', {
+      date: date(forecast.fullAt) ?? '—',
+      days: forecast.daysLeft ?? 0,
+    });
+  return t(`monitoring.storage.${forecast.status === 'filling' ? 'stable' : forecast.status}`);
+}
+
+/** Mutation qui renvoie l'état complet (actualisation, réglages) et rafraîchit l'historique et le stockage. */
 function useMonitoringMutation<V = undefined>(run: (variables: V) => Promise<MonitoringResponse>) {
   const client = useQueryClient();
   return useMutation({
@@ -56,6 +103,7 @@ function useMonitoringMutation<V = undefined>(run: (variables: V) => Promise<Mon
     onSuccess: (data) => {
       client.setQueryData(MONITORING_KEY, data);
       void client.invalidateQueries({ queryKey: [...MONITORING_KEY, 'history'] });
+      void client.invalidateQueries({ queryKey: [...MONITORING_KEY, 'storage'] });
     },
   });
 }

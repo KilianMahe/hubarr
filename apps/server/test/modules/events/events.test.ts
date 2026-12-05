@@ -3,12 +3,16 @@
 // serveur réellement en écoute, plusieurs connexions SSE simultanées (« cinq
 // onglets »), un seul appel au client torrent par fenêtre ; sujets refusés
 // selon le rôle ; lecture partagée invalidée par une mutation ; poller arrêté
-// quand les onglets se ferment.
+// quand les onglets se ferment ; cadence de rafraîchissement par onglet (lot 25).
 
 import { get, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { SESSION_COOKIE_NAME } from '@hubarr/shared';
+import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
+import { users } from '../../../src/db/schema';
+import { grantPermissions } from '../../helpers';
+import { EMAIL } from '../movies/radarr-env';
 import { torrentEnv, type FakeUpstream, type TorrentEnv } from '../torrents/torrent-env';
 
 const H = 'a'.repeat(40);
@@ -172,7 +176,147 @@ describe('flux temps réel', () => {
     const health = stream.events.find((e) => e.topic === 'health')?.data as {
       services: Record<string, unknown>;
     };
-    expect(Object.keys(health.services).sort()).toEqual(['qbittorrent', 'radarr', 'sonarr']);
+    expect(Object.keys(health.services).sort()).toEqual([
+      'lidarr',
+      'qbittorrent',
+      'radarr',
+      'sonarr',
+    ]);
     stream.close();
+  });
+
+  it('cadence Rapide : le poller suit l’onglet le plus pressé, puis revient au Normal', async () => {
+    env = await torrentEnv();
+    qbit(env.upstream.qbittorrent);
+    const base = await listen(env);
+    const cookie = `${SESSION_COOKIE_NAME}=${env.browser.cookie ?? ''}`;
+    const interval = (name: string) =>
+      env?.app.live.stats().topics.find((topic) => topic.name === name)?.intervalMs;
+    const normal = await openStream(
+      base,
+      '/api/events?topics=downloads.qbittorrent,health',
+      cookie,
+    );
+    await normal.waitFor(() => normal.events.some((e) => e.topic === 'downloads.qbittorrent'));
+    expect(interval('downloads.qbittorrent')).toBe(3_000);
+    expect(interval('health')).toBe(60_000);
+
+    const fast = await openStream(
+      base,
+      '/api/events?topics=downloads.qbittorrent,health&rate=fast',
+      cookie,
+    );
+    await fast.waitFor(() => fast.events.length > 0);
+    expect(interval('downloads.qbittorrent')).toBe(1_000);
+    expect(interval('health')).toBe(30_000);
+    // Relectures au plus une par seconde : le poller rapide sert les deux onglets.
+    const before = env.upstream.qbittorrent.callsTo('GET /api/v2/torrents/info').length;
+    await new Promise((r) => setTimeout(r, 2_200));
+    const calls = env.upstream.qbittorrent.callsTo('GET /api/v2/torrents/info').length - before;
+    expect(calls).toBeGreaterThanOrEqual(1);
+    expect(calls).toBeLessThanOrEqual(3);
+
+    fast.close();
+    for (let i = 0; i < 100 && env.app.live.subscribers('downloads.qbittorrent') > 1; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(interval('downloads.qbittorrent')).toBe(3_000);
+    // Cadence inconnue : Normal.
+    const odd = await openStream(base, '/api/events?topics=health&rate=turbo', cookie);
+    await odd.waitFor(() => odd.events.length > 0);
+    expect(odd.events[0]).toEqual({ accepted: ['health'], rejected: [] });
+    expect(interval('health')).toBe(60_000);
+    normal.close();
+    odd.close();
+  });
+
+  it('battement : flux gardé tant que la session et les droits ne changent pas (#249)', async () => {
+    env = await torrentEnv({
+      role: 'user',
+      permissions: { qbittorrent: 'read' },
+      eventsHeartbeatMs: 30,
+    });
+    qbit(env.upstream.qbittorrent);
+    const base = await listen(env);
+    const cookie = `${SESSION_COOKIE_NAME}=${env.browser.cookie ?? ''}`;
+    const stream = await openStream(base, '/api/events?topics=downloads.qbittorrent', cookie);
+    let ended = false;
+    stream.response.once('end', () => {
+      ended = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(ended).toBe(false);
+    stream.close();
+  });
+
+  it.each<[string, (current: TorrentEnv, id: number) => Promise<void>]>([
+    [
+      'droit retiré',
+      (current, id) => {
+        grantPermissions(current.database, id, {});
+        return Promise.resolve();
+      },
+    ],
+    [
+      'compte supprimé',
+      (current, id) => {
+        current.database.db.delete(users).where(eq(users.id, id)).run();
+        return Promise.resolve();
+      },
+    ],
+    [
+      'session fermée',
+      async (current) => {
+        await current.browser.post('/api/auth/logout');
+      },
+    ],
+  ])('battement : %s → flux fermé (#249)', async (_label, change) => {
+    env = await torrentEnv({
+      role: 'user',
+      permissions: { qbittorrent: 'read' },
+      eventsHeartbeatMs: 30,
+    });
+    qbit(env.upstream.qbittorrent);
+    const base = await listen(env);
+    const cookie = `${SESSION_COOKIE_NAME}=${env.browser.cookie ?? ''}`;
+    const stream = await openStream(base, '/api/events?topics=downloads.qbittorrent', cookie);
+    await stream.waitFor(() => stream.events.length > 0);
+    const ended = new Promise<void>((resolve) => stream.response.once('end', resolve));
+    const id = env.database.db.select().from(users).where(eq(users.email, EMAIL)).get()?.id ?? 0;
+    await change(env, id);
+    await Promise.race([
+      ended,
+      new Promise((_, reject) =>
+        setTimeout(() => {
+          reject(new Error('flux resté ouvert'));
+        }, 2_000),
+      ),
+    ]);
+  });
+
+  it('arrêt du serveur : les flux ouverts sont fermés, sans attendre le client', async () => {
+    env = await torrentEnv();
+    qbit(env.upstream.qbittorrent);
+    const base = await listen(env);
+    const cookie = `${SESSION_COOKIE_NAME}=${env.browser.cookie ?? ''}`;
+    const stream = await openStream(base, '/api/events?topics=downloads.qbittorrent', cookie);
+    await stream.waitFor(() => stream.events.length > 0);
+    const ended = new Promise<void>((resolve) => stream.response.once('end', resolve));
+
+    // Le client garde sa connexion : l'arrêt ne doit pas l'attendre.
+    const started = Date.now();
+    const current = env;
+    env = undefined;
+    await Promise.race([
+      current.close(),
+      new Promise((_, reject) =>
+        setTimeout(() => {
+          reject(new Error('arrêt bloqué par le flux'));
+        }, 3_000),
+      ),
+    ]);
+    expect(Date.now() - started).toBeLessThan(3_000);
+    await ended;
+    expect(current.app.live.subscribers('downloads.qbittorrent')).toBe(0);
   });
 });

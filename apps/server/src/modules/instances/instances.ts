@@ -163,7 +163,7 @@ export function findInstanceById(db: DbExecutor, id: number): InstanceRow | null
 }
 
 function isInstanceRow(row: InstanceRow): boolean {
-  return row.type === 'radarr' || row.type === 'sonarr';
+  return isInstanceType(row.type);
 }
 
 export interface InstanceInput {

@@ -3,12 +3,15 @@
 // rapprochement par identifiant ; sondeur (seuil, notification unique,
 // reprise après redémarrage, source injoignable, ligne oubliée au retour),
 // actions (relancer, supprimer + liste noire + rechercher, ignorer) et droits,
-// action automatique (horloge simulée), réglages.
+// action automatique (horloge simulée), réglages ; files Lidarr (lot 35c) et
+// Chaptarr (lot 36c).
 
 import {
   dashboardAttentionSchema,
+  type BookQueueItem,
   stalledSettingsResponseSchema,
   type MovieQueueItem,
+  type MusicQueueItem,
   type StalledDownload,
   type Torrent,
 } from '@hubarr/shared';
@@ -94,6 +97,32 @@ function queueItem(overrides: Partial<MovieQueueItem> = {}): MovieQueueItem {
   };
 }
 
+function musicItem(overrides: Partial<MusicQueueItem> = {}): MusicQueueItem {
+  return {
+    id: 9,
+    artistId: 1,
+    albumId: 2,
+    artistName: 'Artiste',
+    albumTitle: 'Album',
+    title: 'Artiste-Album-FLAC',
+    status: 'downloading',
+    trackedDownloadState: 'downloading',
+    trackedDownloadStatus: 'warning',
+    size: 1000,
+    sizeleft: 750,
+    progress: 25,
+    timeleft: null,
+    estimatedCompletionTime: null,
+    protocol: 'usenet',
+    downloadClient: 'SABnzbd',
+    quality: 'FLAC',
+    errorMessage: null,
+    statusMessages: ['Artiste-Album-FLAC', 'Téléchargement sans progression'],
+    downloadId: 'SABnzbd_nzo_1',
+    ...overrides,
+  };
+}
+
 describe('détection', () => {
   it('par client', () => {
     expect(isTorrentStalled(torrent({ state: 'stalled' }), 'qbittorrent')).toBe(true);
@@ -143,6 +172,75 @@ describe('détection', () => {
         name: 'Autre',
         progress: 40,
         client: null,
+      }),
+    ]);
+  });
+});
+
+function bookItem(overrides: Partial<BookQueueItem> = {}): BookQueueItem {
+  return {
+    id: 11,
+    authorId: 1,
+    bookId: 3,
+    authorName: 'Ursula Le Guin',
+    bookTitle: 'Terremer',
+    mediaType: 'audiobook',
+    title: 'Le.Guin-Terremer-M4B',
+    status: 'downloading',
+    trackedDownloadState: 'downloading',
+    trackedDownloadStatus: 'warning',
+    awaitingImportConfirmation: false,
+    size: 1000,
+    sizeleft: 500,
+    progress: 50,
+    timeleft: null,
+    estimatedCompletionTime: null,
+    protocol: 'usenet',
+    downloadClient: 'SABnzbd',
+    quality: 'M4B',
+    errorMessage: null,
+    statusMessages: ['Le.Guin-Terremer-M4B', 'Aucune progression'],
+    downloadId: 'SABnzbd_nzo_2',
+    ...overrides,
+  };
+}
+
+describe('détection Chaptarr (lot 36c)', () => {
+  it('avertissement de la file : auteur · livre, lien vers la file Chaptarr', () => {
+    expect(isQueueItemStalled(bookItem())).toBe(true);
+    expect(isQueueItemStalled(bookItem({ trackedDownloadState: 'importPending' }))).toBe(false);
+    const result = detectStalled(
+      [],
+      [{ service: 'chaptarr', slug: 'chaptarr', instance: 'Chaptarr', items: [bookItem()] }],
+    );
+    expect(result).toEqual([
+      expect.objectContaining({
+        key: 'arr:chaptarr:chaptarr:sabnzbd_nzo_2',
+        name: 'Ursula Le Guin · Terremer',
+        progress: 50,
+        message: 'Le.Guin-Terremer-M4B',
+        arr: { service: 'chaptarr', slug: 'chaptarr', instance: 'Chaptarr', queueId: 11 },
+      }),
+    ]);
+  });
+});
+
+describe('détection Lidarr (lot 35c)', () => {
+  it('avertissement de la file : artiste · album, lien vers la file Lidarr', () => {
+    expect(isQueueItemStalled(musicItem())).toBe(true);
+    expect(isQueueItemStalled(musicItem({ trackedDownloadState: 'importPending' }))).toBe(false);
+    expect(isQueueItemStalled(musicItem({ trackedDownloadStatus: null }))).toBe(false);
+    const result = detectStalled(
+      [],
+      [{ service: 'lidarr', slug: 'musique', instance: 'Musique', items: [musicItem()] }],
+    );
+    expect(result).toEqual([
+      expect.objectContaining({
+        key: 'arr:lidarr:musique:sabnzbd_nzo_1',
+        name: 'Artiste · Album',
+        progress: 25,
+        message: 'Artiste-Album-FLAC',
+        arr: { service: 'lidarr', slug: 'musique', instance: 'Musique', queueId: 9 },
       }),
     ]);
   });
@@ -317,6 +415,58 @@ describe('actions', () => {
       service: 'radarr',
       result: 'success',
     });
+  });
+
+  it('supprimer par la file Lidarr (lot 35c)', async () => {
+    const LIDARR = 'http://lidarr.test';
+    await createInstance(
+      database.db,
+      'lidarr',
+      { name: 'Musique', url: LIDARR, apiKey: 'k' },
+      noDns,
+    );
+    const lidarr = fakeRadarr(agent, LIDARR);
+    lidarr.on('DELETE', '/api/v1/queue/9', {});
+    shared.set('queue.lidarr.musique', [musicItem()]);
+    await ticks(4);
+    const lidarrKey = 'arr:lidarr:musique:sabnzbd_nzo_1';
+    expect((await stalled()).map((row) => row.key)).toContain(lidarrKey);
+    expect(
+      (await browser.post('/api/tableau-de-bord/stalled/remove', { key: lidarrKey })).statusCode,
+    ).toBe(200);
+    expect(lidarr.callsTo('DELETE', '/api/v1/queue/9')).toHaveLength(1);
+    expect((await stalled()).map((row) => row.key)).not.toContain(lidarrKey);
+  });
+
+  it('supprimer par la file Chaptarr (lot 36c) ; droit d’écriture sur Chaptarr exigé', async () => {
+    const CHAPTARR = 'http://chaptarr.test';
+    applyServicePatch(database.db, 'chaptarr', { url: CHAPTARR, apiKey: 'k' });
+    const chaptarr = fakeRadarr(agent, CHAPTARR);
+    chaptarr.on('DELETE', '/api/v1/queue/11', {});
+    shared.set('queue.chaptarr.chaptarr', [bookItem()]);
+    await ticks(4);
+    const bookKey = 'arr:chaptarr:chaptarr:sabnzbd_nzo_2';
+    const row = (await stalled()).find((item) => item.key === bookKey);
+    expect(row).toMatchObject({
+      name: 'Ursula Le Guin · Terremer',
+      arr: { service: 'chaptarr', instance: 'Chaptarr', queueId: 11 },
+      actions: { retry: false, remove: true, ignore: true },
+    });
+    demoteUser(database, EMAIL, { chaptarr: 'read' });
+    expect((await stalled()).find((item) => item.key === bookKey)?.actions.remove).toBe(false);
+    expect(
+      (await browser.post('/api/tableau-de-bord/stalled/remove', { key: bookKey })).statusCode,
+    ).toBe(403);
+    demoteUser(database, EMAIL, { chaptarr: 'write' });
+    expect(
+      (await browser.post('/api/tableau-de-bord/stalled/remove', { key: bookKey })).statusCode,
+    ).toBe(200);
+    const call = chaptarr.callsTo('DELETE', '/api/v1/queue/11')[0];
+    expect(Object.fromEntries(call?.query ?? [])).toMatchObject({
+      removeFromClient: 'true',
+      blocklist: 'true',
+    });
+    expect((await stalled()).map((item) => item.key)).not.toContain(bookKey);
   });
 
   it('ignorer : masqué jusqu’à ce qu’il ne soit plus bloqué', async () => {

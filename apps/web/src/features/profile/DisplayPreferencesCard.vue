@@ -2,12 +2,14 @@
 <script setup lang="ts">
 // Carte « Préférences d'affichage » du profil : mode d'ouverture des
 // bibliothèques Radarr et Sonarr, mode et filtre de la liste des torrents, tri
-// de la page Téléchargements.
+// de la page Téléchargements, cadence de rafraîchissement (lot 25).
 // Préférences du compte, appliquées à chaque ouverture de la page ; seules les
-// lignes des services configurés sont proposées.
+// lignes des services configurés sont proposées (le rafraîchissement l'est
+// toujours).
 import {
   DOWNLOAD_SORTS,
   LIBRARY_VIEW_MODES,
+  REFRESH_RATES,
   TORRENT_CLIENTS,
   TORRENT_FILTERS,
   TORRENT_VIEWS,
@@ -42,7 +44,6 @@ const torrents = computed(() =>
 const downloads = computed(
   () => torrents.value || USENET_CLIENTS.some((client) => isConfigured(session.services, client)),
 );
-const visible = computed(() => radarr.value || sonarr.value || downloads.value);
 
 const libraryItems = (section: 'films' | 'series') => [
   { value: 'auto', title: t('profile.preferences.view_auto') },
@@ -62,6 +63,13 @@ const downloadSortItems = computed(() =>
   DOWNLOAD_SORTS.map((value) => ({ value, title: t(`downloads.unified.sorts.${value}`) })),
 );
 
+const refreshRateItems = computed(() =>
+  REFRESH_RATES.map((value) => ({
+    value,
+    title: t(`profile.preferences.refresh_rates.${value}`),
+  })),
+);
+
 const save = useMutation({
   mutationFn: () => api.post('/api/profil/preferences', { ...form }, userPreferencesSchema),
   onSuccess: (next) => {
@@ -75,7 +83,7 @@ const save = useMutation({
 </script>
 
 <template>
-  <v-card v-if="visible" rounded="xl" class="pa-2" data-test="profile-preferences">
+  <v-card rounded="xl" class="pa-2" data-test="profile-preferences">
     <v-form @submit.prevent="save.mutate()">
       <v-card-title class="text-title-medium">{{ t('profile.preferences.section') }}</v-card-title>
       <v-card-text>
@@ -125,6 +133,16 @@ const save = useMutation({
               :items="downloadSortItems"
               :label="t('profile.preferences.downloads_sort')"
               data-test="pref-downloads-sort"
+            />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-select
+              v-model="form.refreshRate"
+              :items="refreshRateItems"
+              :label="t('profile.preferences.refresh_rate')"
+              :hint="t(`profile.preferences.refresh_rate_hints.${form.refreshRate}`)"
+              persistent-hint
+              data-test="pref-refresh-rate"
             />
           </v-col>
         </v-row>

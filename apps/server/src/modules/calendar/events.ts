@@ -1,22 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Événements du calendrier (`CalendrierController`) : fusion des calendriers
-// Radarr et Sonarr de toutes les instances actives, **dédoublonnés** (le même
-// film suivi en 1080p et en 4K, ou la même série sur deux Sonarr, n'apparaît
-// qu'une fois ; la première instance l'emporte). Clés stables entre
+// Radarr, Sonarr, Lidarr (sorties d'albums, lot 35c) et Chaptarr (sorties de
+// livres et de livres audio, lot 36c, instance unique) de toutes les instances
+// actives, **dédoublonnés** (lot 32 :
+// le même film suivi en 1080p et en 4K, ou la même série sur deux Sonarr,
+// n'apparaît qu'une fois, avec la liste de ses instances ; l'instance à l'état
+// le plus avancé donne l'état affiché, la première en cas d'égalité). Clés stables entre
 // instances : id TMDB (repli titre + année) pour les films, id TheTVDB + saison
-// + épisode (repli titre de la série) pour les épisodes. Chaque sortie porte
+// + épisode (repli titre de la série) pour les épisodes, id MusicBrainz (repli
+// artiste + titre) pour les albums, id du fournisseur et format pour les
+// livres. Chaque sortie porte
 // son statut de téléchargement (`downloadStatus`), qui donne sa couleur.
 // Fonctions pures.
 
-import type { CalendarDownloadStatus, CalendarEpisode, CalendarEvent, Movie } from '@hubarr/shared';
+import {
+  bookImagePath,
+  calendarStatusRank,
+  type Book,
+  type CalendarDownloadStatus,
+  type CalendarEpisode,
+  type CalendarEvent,
+  type Movie,
+  type MusicAlbum,
+} from '@hubarr/shared';
+import { musicImagePath } from '@hubarr/shared';
 
 export interface FromInstance<T> {
   items: T[];
   slug: string;
   name: string;
   /**
-   * Ids présents dans la file de l'instance : films (Radarr) ou épisodes
-   * (Sonarr). Absent si la file n'a pas pu être lue : aucune sortie n'est
+   * Ids présents dans la file de l'instance : films (Radarr), épisodes
+   * (Sonarr) ou albums (Lidarr). Absent si la file n'a pas pu être lue : aucune sortie n'est
    * alors « en cours de téléchargement ».
    */
   queued?: ReadonlySet<number>;
@@ -75,6 +90,42 @@ export function dayOf(iso: string | null): string | null {
 export const movieKey = (m: Movie) => `r:${m.tmdbId ?? `${m.title}|${m.year ?? '?'}`}`;
 export const episodeKey = (e: CalendarEpisode) =>
   `s:${e.tvdbId ?? e.seriesTitle}|S${e.season}E${e.episode}`;
+export const albumKey = (a: MusicAlbum) =>
+  `l:${a.foreignAlbumId ?? `${a.artistName ?? a.artistId}|${a.title}`}`;
+export const bookKey = (b: Book) => `c:${b.foreignBookId ?? String(b.id)}|${b.mediaType ?? '?'}`;
+
+/** Événement d'une seule instance, avant fusion. */
+type Single = Omit<CalendarEvent, 'instances'>;
+
+/**
+ * Fusionne les événements de même clé (ordre de première apparition) :
+ * l'événement retenu est celui de l'instance à l'état le plus avancé (la
+ * première en cas d'égalité), et porte la liste de toutes ses instances.
+ */
+export function mergeEvents(keyed: readonly { key: string; event: Single }[]): CalendarEvent[] {
+  const groups = new Map<string, Single[]>();
+  for (const { key, event } of keyed) {
+    const list = groups.get(key);
+    if (list === undefined) groups.set(key, [event]);
+    // Une même instance ne compte qu'une fois (doublon dans sa propre réponse).
+    else if (!list.some((e) => e.instanceSlug === event.instanceSlug)) list.push(event);
+  }
+  return [...groups.values()].map((list) => {
+    // Liste jamais vide ; à égalité, la première instance l'emporte.
+    const best = list.reduce((kept, e) =>
+      calendarStatusRank(e.downloadStatus) > calendarStatusRank(kept.downloadStatus) ? e : kept,
+    );
+    return {
+      ...best,
+      instances: list.map((e) => ({
+        slug: e.instanceSlug,
+        name: e.instanceName,
+        id: e.id,
+        downloadStatus: e.downloadStatus,
+      })),
+    };
+  });
+}
 
 const RELEASES = [
   ['inCinemasAt', 'cinema'],
@@ -83,8 +134,7 @@ const RELEASES = [
 ] as const;
 
 export function movieEvents(sources: FromInstance<Movie>[], now = new Date()): CalendarEvent[] {
-  const seen = new Set<string>();
-  const out: CalendarEvent[] = [];
+  const keyed: { key: string; event: Single }[] = [];
   for (const { items, slug, name, queued } of sources) {
     for (const m of items) {
       const base = {
@@ -108,6 +158,8 @@ export function movieEvents(sources: FromInstance<Movie>[], now = new Date()): C
           available: movieAvailable(m, now),
         }),
         id: m.id,
+        tmdbId: m.tmdbId,
+        tvdbId: null,
         runtime: m.runtime,
         studio: m.studio,
         network: null,
@@ -124,64 +176,166 @@ export function movieEvents(sources: FromInstance<Movie>[], now = new Date()): C
       if (candidates.length === 0) candidates.push({ date: null, releaseType: 'unknown' });
       for (const c of candidates) {
         const key = `${movieKey(m)}|${c.releaseType}|${c.date ?? 'none'}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push({ ...base, ...c });
+        keyed.push({ key, event: { ...base, ...c } });
       }
     }
   }
-  return out;
+  return mergeEvents(keyed);
 }
 
 export function episodeEvents(
   sources: FromInstance<CalendarEpisode>[],
   now = new Date(),
 ): CalendarEvent[] {
-  const seen = new Set<string>();
-  const out: CalendarEvent[] = [];
+  const keyed: { key: string; event: Single }[] = [];
   for (const { items, slug, name, queued } of sources) {
     for (const e of items) {
-      const key = episodeKey(e);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        type: 'episode',
-        releaseType: 'episode',
-        date: e.airDate,
-        airDateUtc: e.airDateUtc,
-        title: e.title,
-        seriesTitle: e.seriesTitle,
-        season: e.season,
-        episode: e.episode,
-        year: null,
-        poster: e.poster,
-        fanart: e.fanart,
-        overview: e.overview,
-        status: null,
-        hasFile: e.hasFile,
-        monitored: e.monitored,
-        downloadStatus: downloadStatus({
+      keyed.push({
+        key: episodeKey(e),
+        event: {
+          type: 'episode',
+          releaseType: 'episode',
+          date: e.airDate,
+          airDateUtc: e.airDateUtc,
+          title: e.title,
+          seriesTitle: e.seriesTitle,
+          season: e.season,
+          episode: e.episode,
+          year: null,
+          poster: e.poster,
+          fanart: e.fanart,
+          overview: e.overview,
+          status: null,
           hasFile: e.hasFile,
           monitored: e.monitored,
-          queued: e.id !== null && queued?.has(e.id) === true,
-          // Diffusé : instant de diffusion atteint, à défaut le jour (date locale).
-          available:
-            e.airDateUtc !== null
-              ? reached(e.airDateUtc, now)
-              : e.airDate !== null && e.airDate <= now.toISOString().slice(0, 10),
-        }),
-        id: e.seriesId,
-        runtime: e.runtime,
-        studio: null,
-        network: e.network,
-        genres: e.genres,
-        certification: null,
-        instanceSlug: slug,
-        instanceName: name,
+          downloadStatus: downloadStatus({
+            hasFile: e.hasFile,
+            monitored: e.monitored,
+            queued: e.id !== null && queued?.has(e.id) === true,
+            // Diffusé : instant de diffusion atteint, à défaut le jour (date locale).
+            available:
+              e.airDateUtc !== null
+                ? reached(e.airDateUtc, now)
+                : e.airDate !== null && e.airDate <= now.toISOString().slice(0, 10),
+          }),
+          id: e.seriesId,
+          tmdbId: e.tmdbId,
+          tvdbId: e.tvdbId,
+          runtime: e.runtime,
+          studio: null,
+          network: e.network,
+          genres: e.genres,
+          certification: null,
+          instanceSlug: slug,
+          instanceName: name,
+        },
       });
     }
   }
-  return out;
+  return mergeEvents(keyed);
+}
+
+/** Album complet : toutes ses pistes attendues sont présentes. */
+export const albumComplete = (a: MusicAlbum) =>
+  a.trackCount > 0 && a.trackFileCount >= a.trackCount;
+
+export function albumEvents(
+  sources: FromInstance<MusicAlbum>[],
+  now = new Date(),
+): CalendarEvent[] {
+  const keyed: { key: string; event: Single }[] = [];
+  for (const { items, slug, name, queued } of sources) {
+    for (const a of items) {
+      const hasFile = albumComplete(a);
+      keyed.push({
+        key: albumKey(a),
+        event: {
+          type: 'album',
+          releaseType: 'album',
+          date: dayOf(a.releaseDate),
+          airDateUtc: null,
+          title: a.title,
+          seriesTitle: null,
+          artistName: a.artistName,
+          season: null,
+          episode: null,
+          year: a.releaseDate === null ? null : Number(a.releaseDate.slice(0, 4)) || null,
+          poster: musicImagePath(slug, 'album', a.id, a.cover, 250),
+          fanart: null,
+          overview: a.overview,
+          status: null,
+          hasFile,
+          monitored: a.monitored,
+          downloadStatus: downloadStatus({
+            hasFile,
+            monitored: a.monitored,
+            queued: queued?.has(a.id) === true,
+            available: reached(a.releaseDate, now),
+          }),
+          id: a.id,
+          tmdbId: null,
+          tvdbId: null,
+          runtime: a.duration > 0 ? Math.round(a.duration / 60_000) : null,
+          studio: null,
+          network: null,
+          genres: a.genres,
+          certification: null,
+          instanceSlug: slug,
+          instanceName: name,
+        },
+      });
+    }
+  }
+  return mergeEvents(keyed);
+}
+
+/** Sorties de livres et de livres audio (Chaptarr, lot 36c). */
+export function bookEvents(sources: FromInstance<Book>[], now = new Date()): CalendarEvent[] {
+  const keyed: { key: string; event: Single }[] = [];
+  for (const { items, slug, name, queued } of sources) {
+    for (const b of items) {
+      const hasFile = b.bookFileCount > 0;
+      keyed.push({
+        key: bookKey(b),
+        event: {
+          type: 'book',
+          releaseType: 'book',
+          date: dayOf(b.releaseDate),
+          airDateUtc: null,
+          title: b.title,
+          seriesTitle: b.seriesTitle,
+          authorName: b.authorName,
+          mediaType: b.mediaType,
+          season: null,
+          episode: null,
+          year: b.releaseDate === null ? null : Number(b.releaseDate.slice(0, 4)) || null,
+          poster: bookImagePath('book', b.id, b.cover, 250),
+          fanart: null,
+          overview: b.overview,
+          status: null,
+          hasFile,
+          monitored: b.monitored,
+          downloadStatus: downloadStatus({
+            hasFile,
+            monitored: b.monitored,
+            queued: queued?.has(b.id) === true || b.grabbed,
+            available: reached(b.releaseDate, now),
+          }),
+          id: b.id,
+          tmdbId: null,
+          tvdbId: null,
+          runtime: b.durationMinutes > 0 ? b.durationMinutes : null,
+          studio: null,
+          network: null,
+          genres: b.genres,
+          certification: null,
+          instanceSlug: slug,
+          instanceName: name,
+        },
+      });
+    }
+  }
+  return mergeEvents(keyed);
 }
 
 /** Tri par jour (sans date en dernier), stable. */

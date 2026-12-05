@@ -12,6 +12,7 @@ import {
   seerrJellyfinUsersSchema,
   seerrLogsSchema,
   seerrObjectSchema,
+  seerrRequesterSchema,
   seerrOkDataSchema,
   seerrOkSchema,
   seerrPendingCountSchema,
@@ -50,7 +51,8 @@ export const seerrApi = {
     api.get(`${BASE}/service/${type}/servers`, seerrDestinationsSchema, signal),
   serviceInfo: (type: 'radarr' | 'sonarr', signal?: AbortSignal) =>
     api.get(`${BASE}/service/${type}`, seerrServiceInfoSchema, signal),
-  usersList: (signal?: AbortSignal) => api.get(`${BASE}/users`, z.array(seerrObjectSchema), signal),
+  usersList: (signal?: AbortSignal) =>
+    api.get(`${BASE}/users`, z.array(seerrRequesterSchema), signal),
   users: (signal?: AbortSignal) => api.get(`${BASE}/utilisateurs`, seerrUsersPageSchema, signal),
   user: (id: number, signal?: AbortSignal) =>
     api.get(`${BASE}/utilisateurs/${id}`, seerrUserDetailSchema, signal),

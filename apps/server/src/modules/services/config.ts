@@ -8,6 +8,7 @@
 // interrupteur dans `enabled`. Une ligne absente vaut « jamais configuré, activé ».
 
 import {
+  isInstanceType,
   SERVICE_SETTINGS,
   type FlatServiceId,
   type ServiceId,
@@ -99,10 +100,10 @@ export function hasRequiredFields(id: FlatServiceId, config: FlatServiceConfig):
 
 /**
  * Service utilisable (`HealthService::isConfigured`) : champs requis présents
- * et service non désactivé ; Radarr/Sonarr : au moins une instance active.
+ * et service non désactivé ; Radarr/Sonarr/Lidarr : au moins une instance active.
  */
 export function isServiceConfigured(db: DbExecutor, id: ServiceId): boolean {
-  if (id === 'radarr' || id === 'sonarr') return hasAnyEnabledInstance(db, id);
+  if (isInstanceType(id)) return hasAnyEnabledInstance(db, id);
   const config = readServiceConfig(db, id);
   if (SERVICE_SETTINGS[id].toggleable && !config.enabled) return false;
   return hasRequiredFields(id, config);
@@ -110,7 +111,7 @@ export function isServiceConfigured(db: DbExecutor, id: ServiceId): boolean {
 
 /** Service explicitement désactivé par son interrupteur. */
 export function isServiceDisabled(db: DbExecutor, id: ServiceId): boolean {
-  if (id === 'radarr' || id === 'sonarr' || !SERVICE_SETTINGS[id].toggleable) return false;
+  if (isInstanceType(id) || !SERVICE_SETTINGS[id].toggleable) return false;
   return !readServiceConfig(db, id).enabled;
 }
 
@@ -199,7 +200,7 @@ function writeServiceConfig(db: DbExecutor, id: FlatServiceId, config: FlatServi
 export function readAllServiceConfigs(db: Db): Record<FlatServiceId, FlatServiceConfig> {
   const out = {} as Record<FlatServiceId, FlatServiceConfig>;
   for (const id of Object.keys(SERVICE_SETTINGS) as ServiceId[]) {
-    if (id === 'radarr' || id === 'sonarr') continue;
+    if (isInstanceType(id)) continue;
     out[id] = readServiceConfig(db, id);
   }
   return out;

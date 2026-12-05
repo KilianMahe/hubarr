@@ -4,7 +4,7 @@
 // - Torrent : qBittorrent le dit (`stalledDL` → état `stalled`) ; Transmission
 //   et Deluge n'ont pas cet état : un torrent en téléchargement, incomplet,
 //   sans source ni débit, est considéré bloqué.
-// - File Radarr/Sonarr : avertissement (`trackedDownloadStatus: warning`)
+// - File Radarr/Sonarr/Lidarr/Chaptarr : avertissement (`trackedDownloadStatus: warning`)
 //   pendant le téléchargement. Les imports bloqués (avertissement après le
 //   téléchargement) restent dans la ligne « import » d'« À traiter ».
 //
@@ -13,15 +13,24 @@
 // clé, l'élément de file apporte l'action « supprimer + liste noire + rechercher ».
 
 import type {
+  BookQueueItem,
   MovieQueueItem,
+  MusicQueueItem,
   SeriesQueueItem,
   StalledReason,
   Torrent,
   TorrentClientId,
 } from '@hubarr/shared';
 
+export type QueueService = 'radarr' | 'sonarr' | 'lidarr' | 'chaptarr';
+/**
+ * Élément d'une file *arr : film, épisode, album (Lidarr, lot 35c) ou livre
+ * (Chaptarr, lot 36c, instance unique).
+ */
+export type QueueItem = MovieQueueItem | SeriesQueueItem | MusicQueueItem | BookQueueItem;
+
 export interface ArrLink {
-  service: 'radarr' | 'sonarr';
+  service: QueueService;
   slug: string;
   instance: string;
   queueId: number;
@@ -43,10 +52,10 @@ export interface Candidate {
 }
 
 export interface QueueSource {
-  service: 'radarr' | 'sonarr';
+  service: QueueService;
   slug: string;
   instance: string;
-  items: readonly (MovieQueueItem | SeriesQueueItem)[];
+  items: readonly QueueItem[];
 }
 
 export interface TorrentSource {
@@ -66,21 +75,44 @@ export function isTorrentStalled(torrent: Torrent, client: TorrentClientId): boo
   );
 }
 
-export function isQueueItemStalled(item: MovieQueueItem | SeriesQueueItem): boolean {
-  return (
-    item.trackedStatus.toLowerCase() === 'warning' &&
-    item.trackedState.toLowerCase() === 'downloading'
-  );
+const isMusic = (item: QueueItem): item is MusicQueueItem => 'albumTitle' in item;
+const isBook = (item: QueueItem): item is BookQueueItem => 'bookTitle' in item;
+/** Files v1 (Lidarr, Chaptarr) : champs `trackedDownload*`, messages aplatis. */
+const isV1 = (item: QueueItem): item is MusicQueueItem | BookQueueItem =>
+  isMusic(item) || isBook(item);
+
+/** État suivi de l'élément (noms des champs propres à Lidarr et Chaptarr). */
+function trackedOf(item: QueueItem): { status: string; state: string } {
+  return isV1(item)
+    ? { status: item.trackedDownloadStatus ?? '', state: item.trackedDownloadState ?? '' }
+    : { status: item.trackedStatus, state: item.trackedState };
 }
 
-const titleOf = (item: MovieQueueItem | SeriesQueueItem): string =>
-  'seriesTitle' in item ? `${item.seriesTitle} · ${item.episode}` : item.title;
+export function isQueueItemStalled(item: QueueItem): boolean {
+  const { status, state } = trackedOf(item);
+  return status.toLowerCase() === 'warning' && state.toLowerCase() === 'downloading';
+}
 
-const progressOf = (item: MovieQueueItem | SeriesQueueItem): number | null =>
+function titleOf(item: QueueItem): string {
+  if (isMusic(item)) {
+    const parts = [item.artistName, item.albumTitle].filter((part) => part !== null);
+    return parts.length > 0 ? parts.join(' · ') : item.title;
+  }
+  if (isBook(item)) {
+    const parts = [item.authorName, item.bookTitle].filter((part) => part !== null);
+    return parts.length > 0 ? parts.join(' · ') : item.title;
+  }
+  return 'seriesTitle' in item ? `${item.seriesTitle} · ${item.episode}` : item.title;
+}
+
+const progressOf = (item: QueueItem): number | null =>
   item.size > 0 ? Math.round(((item.size - item.sizeleft) / item.size) * 1000) / 10 : null;
 
-const messageOf = (item: MovieQueueItem | SeriesQueueItem): string | null =>
-  item.statusMessages.flatMap((entry) => entry.messages)[0] ?? null;
+// Lidarr, Chaptarr : messages déjà aplatis (titre, puis messages) ; l'erreur prime.
+const messageOf = (item: QueueItem): string | null =>
+  isV1(item)
+    ? (item.errorMessage ?? item.statusMessages[0] ?? null)
+    : (item.statusMessages.flatMap((entry) => entry.messages)[0] ?? null);
 
 /** Téléchargements bloqués des clients et des files, rapprochés par identifiant. */
 export function detectStalled(
@@ -88,10 +120,7 @@ export function detectStalled(
   queueSources: readonly QueueSource[],
 ): Candidate[] {
   // Premier élément de file de chaque téléchargement (un pack de saison en couvre plusieurs).
-  const queued = new Map<
-    string,
-    { item: MovieQueueItem | SeriesQueueItem; source: QueueSource; queueId: number }
-  >();
+  const queued = new Map<string, { item: QueueItem; source: QueueSource; queueId: number }>();
   for (const source of queueSources) {
     for (const item of source.items) {
       const id = item.downloadId?.toLowerCase();

@@ -132,7 +132,12 @@ const HISTORY = {
   start: '2026-11-29T12:15:00.000Z',
   bucketMinutes: 15,
   cpu: Array.from({ length: 96 }, (_, i) => (i > 90 ? 20 + i - 90 : null)),
-  memory: Array.from({ length: 96 }, () => null),
+  // Mesure ancienne (sans ventilation) : services seuls, cache ZFS vide.
+  memoryZfsCache: Array.from({ length: 96 }, (_, i) => (i > 92 ? 8 * 1024 ** 3 : null)),
+  memoryServices: Array.from({ length: 96 }, (_, i) => (i > 91 ? 12 * 1024 ** 3 : null)),
+  memoryUsed: Array.from({ length: 96 }, (_, i) =>
+    i > 92 ? 20 * 1024 ** 3 : i > 91 ? 12 * 1024 ** 3 : null,
+  ),
   temperature: Array.from({ length: 96 }, () => null),
   netIn: Array.from({ length: 96 }, (_, i) => (i > 93 ? 1000 * i : null)),
   netOut: Array.from({ length: 96 }, (_, i) => (i > 93 ? 500 * i : null)),
@@ -238,6 +243,29 @@ describe('écran', () => {
     await settle();
     expect(wrapper.findAll('[data-test="truenas-chart"] .area-chart__line')).toHaveLength(2);
     expect(wrapper.get('[data-test="truenas-chart"]').text()).toContain('Out');
+    // Historique mémoire : cache ZFS en aire, services en trait, total en pointillé.
+    await wrapper.get('[data-test="truenas-metric-memory"]').trigger('click');
+    await settle();
+    expect(wrapper.findAll('[data-test="truenas-chart"] .area-chart__line')).toHaveLength(3);
+    expect(
+      wrapper
+        .findAll('[data-test="truenas-chart"] .area-chart__legend > span')
+        .map((key) => key.text()),
+    ).toEqual(['ZFS cache', 'Services', 'Total used']);
+    // Échelle en taille mémoire, graduée en Go ronds.
+    expect(
+      wrapper.findAll('[data-test="truenas-chart"] .area-chart__tick').map((tick) => tick.text()),
+    ).toEqual(['0 B', '5.0 GB', '10.0 GB', '15.0 GB', '20.0 GB']);
+    // Infobulle de la dernière tranche : nom et valeur séparés par une espace.
+    await wrapper
+      .get('[data-test="truenas-chart"] [data-test="area-chart-svg"]')
+      .trigger('keydown', { key: 'ArrowLeft' });
+    await settle();
+    expect(
+      ['value', 'secondary', 'tertiary'].map((key) =>
+        document.querySelector(`[data-test="area-chart-tip-${key}"]`)?.textContent.trim(),
+      ),
+    ).toEqual(['ZFS cache 8.0 GB', 'Services 12.0 GB', 'Total used 20.0 GB']);
   });
 
   it('connexion impossible : message selon le motif, sans jauges', async () => {

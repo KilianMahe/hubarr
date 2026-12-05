@@ -3,18 +3,26 @@
 //
 //   health                         santé des services (60 s), tout utilisateur
 //                                  (filtrée par compte à l'envoi : `scopeHealth`)
-//   activity.<tautulli|tracearr|emby|plex>  lectures en cours (10 s)
+//   activity.<tautulli|tracearr|emby|jellyfin|plex>  lectures en cours (10 s)
 //   downloads.<qbittorrent|deluge|transmission>  résumé des torrents (3 s)
 //   downloads.usenet.<sabnzbd|nzbget>  file Usenet (3 s)
 //   queue.<radarr|sonarr>.<slug>   file d'attente d'une instance (5 s)
 //   seerr.pending                  demandes en attente (60 s)
+//
+// Intervalles « Normal » : la famille de rafraîchissement de chaque sujet
+// (`TOPIC_FAMILIES`) les adapte à la cadence choisie par le compte (lot 25).
 //
 // Un sujet n'existe que si son service est configuré (instance active pour
 // Radarr/Sonarr) et que le compte peut le lire ; sinon il est ignoré. Les
 // lectures upstream passent par `app.live.shared` : la route HTTP du même
 // jeu de données relit la réponse du poller au lieu de rappeler le service.
 
-import { ownSeerrRequestsOnly, type AuthUser, type TorrentClientId } from '@hubarr/shared';
+import {
+  ownSeerrRequestsOnly,
+  type AuthUser,
+  type RefreshFamily,
+  type TorrentClientId,
+} from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { SeerrClient } from '../../integrations/seerr/client';
 import type { TopicSpec } from '../../live/hub';
@@ -29,6 +37,7 @@ import { accessScope } from '../users/access-scope';
 import { EMPTY_GLUETUN } from '../../integrations/torrents/gluetun';
 import { gluetunClient } from '../torrents/clients';
 import { torrentSummary } from '../torrents/live';
+import { TRUENAS_OVERVIEW_KEY } from '../truenas/routes';
 import { sharedUsenetQueue } from '../usenet/routes';
 
 /** Intervalles des pollers (ceux des pages d'origine). */
@@ -43,11 +52,36 @@ export const TOPIC_INTERVALS = {
   vpn: 60_000,
 } as const;
 
+/** Famille de rafraîchissement des sujets (les autres gardent leur intervalle). */
+export const TOPIC_FAMILIES: Partial<Record<keyof typeof TOPIC_INTERVALS, RefreshFamily>> = {
+  health: 'monitoring',
+  activity: 'playback',
+  downloads: 'downloads',
+  usenet: 'downloads',
+  queue: 'downloads',
+  vpn: 'monitoring',
+};
+
+/** Spécification d'un sujet de la catégorie `kind`, avec sa famille. */
+function topic(
+  name: string,
+  kind: keyof typeof TOPIC_INTERVALS,
+  load: () => Promise<unknown>,
+): TopicSpec {
+  const family = TOPIC_FAMILIES[kind];
+  return {
+    name,
+    intervalMs: TOPIC_INTERVALS[kind],
+    ...(family === undefined ? {} : { family }),
+    load,
+  };
+}
+
 export const TOPIC_PATTERN = /^[a-z]+(?:\.[a-z0-9_-]+){0,2}$/;
 
 const TORRENTS: readonly TorrentClientId[] = ['qbittorrent', 'deluge', 'transmission'];
 const USENET = ['sabnzbd', 'nzbget'] as const;
-const ACTIVITY = ['tautulli', 'tracearr', 'emby', 'plex'] as const;
+const ACTIVITY = ['tautulli', 'tracearr', 'emby', 'jellyfin', 'plex'] as const;
 
 /** Clés partagées invalidées par une mutation (`POST`) sur un chemin d'API. */
 export function sharedKeysFor(url: string): string[] | 'all' {
@@ -62,6 +96,7 @@ export function sharedKeysFor(url: string): string[] | 'all' {
   if (path === '/api/decouverte/demande') return ['seerr.requested'];
   // Indexeur modifié, désactivé ou testé : le bloc « À traiter » de l'accueil se relit.
   if (path.startsWith('/api/prowlarr/')) return ['dashboard.attention'];
+  if (path.startsWith('/api/truenas/')) return [TRUENAS_OVERVIEW_KEY];
   const queue = /^\/api\/medias\/([^/]+)\/(films|series)\//.exec(path);
   if (queue?.[1] && queue[2])
     return [`queue.${queue[2] === 'films' ? 'radarr' : 'sonarr'}.${queue[1]}`];
@@ -78,69 +113,55 @@ export function resolveTopic(app: FastifyInstance, name: string, user: AuthUser)
     isServiceConfigured(app.db, service) && scope.can(service, null);
   const [kind, a, b] = name.split('.');
   if (name === 'health') {
-    return { name, intervalMs: TOPIC_INTERVALS.health, load: () => servicesHealth(app) };
+    return topic(name, 'health', () => servicesHealth(app));
   }
   if (kind === 'activity' && b === undefined) {
     const service = ACTIVITY.find((s) => s === a);
     if (service === undefined || !readable(service)) return null;
-    return { name, intervalMs: TOPIC_INTERVALS.activity, load: () => sharedActivity(app, service) };
+    return topic(name, 'activity', () => sharedActivity(app, service));
   }
   if (kind === 'downloads' && a === 'usenet') {
     const id = USENET.find((s) => s === b);
     if (id === undefined || !readable(id)) return null;
-    return {
-      name,
-      intervalMs: TOPIC_INTERVALS.usenet,
-      load: async () => {
-        const queue = await sharedUsenetQueue(app, id);
-        return { active: queue.active, dlSpeed: queue.paused ? 0 : queue.speed };
-      },
-    };
+    return topic(name, 'usenet', async () => {
+      const queue = await sharedUsenetQueue(app, id);
+      return { active: queue.active, dlSpeed: queue.paused ? 0 : queue.speed };
+    });
   }
   if (kind === 'downloads' && b === undefined) {
     const id = TORRENTS.find((s) => s === a);
     if (id === undefined || !readable(id)) return null;
-    return { name, intervalMs: TOPIC_INTERVALS.downloads, load: () => torrentSummary(app, id) };
+    return topic(name, 'downloads', () => torrentSummary(app, id));
   }
   if (kind === 'queue' && (a === 'radarr' || a === 'sonarr') && b !== undefined) {
     const row = getInstanceBySlug(app.db, a, b);
     if (!row?.enabled || !scope.can(a, row.slug)) return null;
-    return {
-      name,
-      intervalMs: TOPIC_INTERVALS.queue,
-      load: () => (a === 'radarr' ? sharedMovieQueue(app, row) : sharedSeriesQueue(app, row)),
-    };
+    return topic(name, 'queue', () =>
+      a === 'radarr' ? sharedMovieQueue(app, row) : sharedSeriesQueue(app, row),
+    );
   }
   // État du VPN (Gluetun) pour l'indicateur de débit de l'accueil (plan des écarts B3).
   if (name === 'vpn.gluetun') {
     if (!readable('gluetun')) return null;
-    return {
-      name,
-      intervalMs: TOPIC_INTERVALS.vpn,
-      load: async () => {
-        const summary = (await gluetunClient(app)?.summary()) ?? EMPTY_GLUETUN;
-        return { ok: summary.ok, country: summary.country, city: summary.city };
-      },
-    };
+    return topic(name, 'vpn', async () => {
+      const summary = (await gluetunClient(app)?.summary()) ?? EMPTY_GLUETUN;
+      return { ok: summary.ok, country: summary.country, city: summary.city };
+    });
   }
   if (name === 'library.counts') {
     // Au moins une bibliothèque lisible par le compte.
     if (scope.instances('radarr').length + scope.instances('sonarr').length === 0) return null;
-    return { name, intervalMs: TOPIC_INTERVALS.library, load: () => libraryCounts(app) };
+    return topic(name, 'library', () => libraryCounts(app));
   }
   if (name === 'seerr.pending') {
     // Niveau « Demande » seul : compteur global refusé (`/pending-count` donne le sien).
     if (!readable('seerr') || ownSeerrRequestsOnly(user)) return null;
-    return {
-      name,
-      intervalMs: TOPIC_INTERVALS.seerr,
-      load: async () => {
-        const counts = await new SeerrClient(apiKeyServiceClient(app, 'seerr')).get<
-          Record<string, unknown>
-        >('/request/count');
-        return { pending: typeof counts.pending === 'number' ? counts.pending : 0 };
-      },
-    };
+    return topic(name, 'seerr', async () => {
+      const counts = await new SeerrClient(apiKeyServiceClient(app, 'seerr')).get<
+        Record<string, unknown>
+      >('/request/count');
+      return { pending: typeof counts.pending === 'number' ? counts.pending : 0 };
+    });
   }
   return null;
 }

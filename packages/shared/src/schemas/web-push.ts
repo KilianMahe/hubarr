@@ -29,11 +29,19 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   service_down: 'admin',
   service_up: 'admin',
   update_available: 'admin',
+  hubarr_update: 'admin',
   auto_action: 'admin',
   download_stalled: { services: DOWNLOAD_CLIENTS, level: 'read' },
   download_completed: { services: DOWNLOAD_CLIENTS, level: 'read' },
   truenas_alert: { services: ['truenas'], level: 'read' },
   seerr_request: { services: ['seerr'], level: 'write' },
+  // Lectures de tous les utilisateurs du serveur : supervision.
+  playback_alert: 'admin',
+  storage_full: 'admin',
+  // Ajouts et lectures de toutes les instances : supervision.
+  weekly_digest: 'admin',
+  // Validation des comptes : administration.
+  oidc_pending: 'admin',
 };
 
 /** Types d'événements qu'un compte peut recevoir sur ses appareils. */

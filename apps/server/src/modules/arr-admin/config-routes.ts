@@ -31,9 +31,11 @@ import {
   type NamingExamples,
   type RemotePathMapping,
   type RootFolder,
+  type RootFolderAddRequest,
 } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { SIMPLE_RESOURCES, type ArrRecord } from '../../integrations/arr/admin';
 import { configPatchWithoutSecrets, maskConfigSecrets } from '../../integrations/arr/secrets';
@@ -61,8 +63,108 @@ function rootFolderOf(record: ArrRecord): RootFolder[] {
       accessible: record.accessible !== false,
       freeSpace: size(record.freeSpace),
       totalSpace: size(record.totalSpace),
+      ...(typeof record.name === 'string' ? { name: record.name } : {}),
+      ...(typeof record.defaultQualityProfileId === 'number'
+        ? { defaultQualityProfileId: record.defaultQualityProfileId }
+        : {}),
+      ...(typeof record.defaultMetadataProfileId === 'number'
+        ? { defaultMetadataProfileId: record.defaultMetadataProfileId }
+        : {}),
+      ...bookFolderFields(record),
     },
   ];
+}
+
+/** Types d'un dossier racine Chaptarr, dans l'ordre de `FolderType` (0, 1, 2). */
+export const BOOK_FOLDER_TYPES = ['mixed', 'audiobook', 'ebook'] as const;
+type BookFolderType = (typeof BOOK_FOLDER_TYPES)[number];
+const BOOK_PROFILE_FIELDS = [
+  'ebookQualityProfileId',
+  'ebookMetadataProfileId',
+  'audiobookQualityProfileId',
+  'audiobookMetadataProfileId',
+] as const;
+
+/** Champs propres à Chaptarr : type du dossier, profils par format, bibliothèque Calibre. */
+function bookFolderFields(record: ArrRecord): Partial<RootFolder> {
+  const type =
+    typeof record.folderType === 'number' ? BOOK_FOLDER_TYPES[record.folderType] : undefined;
+  const fields: Partial<RootFolder> = {};
+  if (type !== undefined) fields.folderType = type;
+  for (const field of BOOK_PROFILE_FIELDS) {
+    const value = record[field];
+    if (typeof value === 'number') fields[field] = value;
+  }
+  if (typeof record.isCalibreLibrary === 'boolean') fields.calibre = record.isCalibreLibrary;
+  return fields;
+}
+
+/** Formats d'un type de dossier (un dossier mixte reçoit les deux). */
+function formatsOf(type: BookFolderType): ('ebook' | 'audiobook')[] {
+  return type === 'mixed' ? ['ebook', 'audiobook'] : [type];
+}
+
+/**
+ * Corps d'ajout d'un dossier racine Chaptarr : nom (dernier segment du chemin
+ * par défaut), type, et profils de qualité et de métadonnées de chacun de ses
+ * formats, seuls (Chaptarr refuse les réglages de l'autre format sur un
+ * dossier à format unique).
+ */
+export function bookRootFolderBody(request: RootFolderAddRequest): Record<string, unknown> {
+  const type = request.folderType ?? 'ebook';
+  const body: Record<string, unknown> = {
+    name: folderName(request),
+    path: request.path,
+    folderType: BOOK_FOLDER_TYPES.indexOf(type),
+  };
+  for (const format of formatsOf(type)) {
+    const quality = request[`${format}QualityProfileId`];
+    const metadata = request[`${format}MetadataProfileId`];
+    if (quality === undefined || metadata === undefined) {
+      throw new ApiError(400, 'VALIDATION', {
+        message: 'media.arr_admin.root_folders.error_profiles_required',
+      });
+    }
+    body[`${format}QualityProfileId`] = quality;
+    body[`${format}MetadataProfileId`] = metadata;
+  }
+  return body;
+}
+
+/** Nom d'un dossier : celui saisi, sinon le dernier segment du chemin. */
+function folderName(request: RootFolderAddRequest): string {
+  return request.name !== undefined && request.name !== ''
+    ? request.name
+    : (request.path.split(/[\\/]/).filter(Boolean).pop() ?? request.path);
+}
+
+/**
+ * Corps d'ajout d'un dossier racine : le chemin seul (Radarr, Sonarr) ; avec
+ * nom, profils et suivi par défaut pour Lidarr (`rootFolderDefaults`), le nom
+ * valant par défaut le dernier segment du chemin.
+ */
+export function rootFolderBody(
+  request: RootFolderAddRequest,
+  withDefaults: boolean,
+): Record<string, unknown> {
+  if (!withDefaults) return { path: request.path };
+  if (
+    request.defaultQualityProfileId === undefined ||
+    request.defaultMetadataProfileId === undefined
+  ) {
+    throw new ApiError(400, 'VALIDATION', {
+      message: 'media.arr_admin.root_folders.error_profiles_required',
+    });
+  }
+  return {
+    name: folderName(request),
+    path: request.path,
+    defaultQualityProfileId: request.defaultQualityProfileId,
+    defaultMetadataProfileId: request.defaultMetadataProfileId,
+    defaultMonitorOption: 'all',
+    defaultNewItemMonitorOption: 'all',
+    defaultTags: [],
+  };
 }
 
 function mappingOf(record: ArrRecord): RemotePathMapping[] {
@@ -88,6 +190,60 @@ function namingQuery(query: Record<string, unknown>): Query {
     }
   }
   return result;
+}
+
+/** Dossiers racine : liste, ajout, suppression (les trois services). */
+export function registerRootFolderRoutes(instance: FastifyInstance, ctx: AdminContext): void {
+  const app = instance.withTypeProvider<ZodTypeProvider>();
+  const { base, config } = ctx;
+
+  // ── Dossiers racine ────────────────────────────────────────────────────────
+
+  // n° 409 / 508.
+  app.get(
+    `${base}/dossiers-racine`,
+    { config, schema: { params: ctx.params, response: { 200: z.array(rootFolderSchema) } } },
+    async (request) =>
+      (await ctx.clientOf(request).list(SIMPLE_RESOURCES.rootFolders)).flatMap(rootFolderOf),
+  );
+
+  // n° 410 / 509.
+  app.post(
+    `${base}/dossiers-racine/ajouter`,
+    {
+      config,
+      schema: {
+        params: ctx.params,
+        body: rootFolderAddRequestSchema,
+        response: { 200: rootFolderSchema },
+      },
+    },
+    async (request) => {
+      const body = ctx.has('bookFormats')
+        ? bookRootFolderBody(request.body)
+        : rootFolderBody(request.body, ctx.has('rootFolderDefaults'));
+      const saved = await ctx.clientOf(request).create(SIMPLE_RESOURCES.rootFolders, body);
+      return (
+        rootFolderOf(saved ?? {})[0] ?? {
+          id: 0,
+          path: request.body.path,
+          accessible: true,
+          freeSpace: null,
+          totalSpace: null,
+        }
+      );
+    },
+  );
+
+  // n° 411 / 510.
+  app.post(
+    `${base}/dossiers-racine/:id/supprimer`,
+    { config, schema: { params: ctx.itemParams, response: { 200: arrOkSchema } } },
+    async (request) => {
+      await ctx.clientOf(request).remove(SIMPLE_RESOURCES.rootFolders, request.params.id);
+      return { ok: true as const };
+    },
+  );
 }
 
 export function registerConfigRoutes(instance: FastifyInstance, ctx: AdminContext): void {
@@ -231,52 +387,7 @@ export function registerConfigRoutes(instance: FastifyInstance, ctx: AdminContex
     },
   );
 
-  // ── Dossiers racine ────────────────────────────────────────────────────────
-
-  // n° 409 / 508.
-  app.get(
-    `${base}/dossiers-racine`,
-    { config, schema: { params: slugParams, response: { 200: z.array(rootFolderSchema) } } },
-    async (request) =>
-      (await ctx.clientOf(request).list(SIMPLE_RESOURCES.rootFolders)).flatMap(rootFolderOf),
-  );
-
-  // n° 410 / 509.
-  app.post(
-    `${base}/dossiers-racine/ajouter`,
-    {
-      config,
-      schema: {
-        params: slugParams,
-        body: rootFolderAddRequestSchema,
-        response: { 200: rootFolderSchema },
-      },
-    },
-    async (request) => {
-      const saved = await ctx
-        .clientOf(request)
-        .create(SIMPLE_RESOURCES.rootFolders, { path: request.body.path });
-      return (
-        rootFolderOf(saved ?? {})[0] ?? {
-          id: 0,
-          path: request.body.path,
-          accessible: true,
-          freeSpace: null,
-          totalSpace: null,
-        }
-      );
-    },
-  );
-
-  // n° 411 / 510.
-  app.post(
-    `${base}/dossiers-racine/:id/supprimer`,
-    { config, schema: { params: itemParams, response: { 200: arrOkSchema } } },
-    async (request) => {
-      await ctx.clientOf(request).remove(SIMPLE_RESOURCES.rootFolders, request.params.id);
-      return { ok: true as const };
-    },
-  );
+  registerRootFolderRoutes(instance, ctx);
 
   // ── Chemins distants ───────────────────────────────────────────────────────
 

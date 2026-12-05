@@ -21,7 +21,10 @@ export interface RankedRecommendation {
   type: MediaKind;
   /** Nombre de titres de départ qui recommandent ce titre. */
   hits: number;
-  score: number;
+  /** Popularité TMDB (départage à fréquence égale). */
+  popularity: number;
+  /** Index (dans `seeds`) des titres de départ qui le recommandent, dans l'ordre des départs. */
+  because: number[];
 }
 
 /** Recommandations lues par titre de départ (les premières de chaque liste). */
@@ -30,7 +33,7 @@ export const RECOMMENDATIONS_PER_SEED = 15;
 /**
  * Agrège les listes de recommandations (`lists[i]` pour `seeds[i]`) : un titre
  * recommandé par plusieurs titres de départ passe devant (fréquence), puis la
- * note et la popularité départagent. Les titres de départ eux-mêmes et ceux
+ * popularité TMDB départage (lot 31). Les titres de départ eux-mêmes et ceux
  * que `exclude` écarte ne sont jamais proposés.
  */
 export function rankRecommendations(
@@ -49,13 +52,19 @@ export function rankRecommendations(
       seen.add(id);
       const key = `${seed.type}_${id}`;
       if (seedKeys.has(key) || exclude(seed.type, id)) continue;
-      const entry = aggregated.get(key) ?? { item, type: seed.type, hits: 0, score: 0 };
+      const entry = aggregated.get(key) ?? {
+        item,
+        type: seed.type,
+        hits: 0,
+        popularity: num(item.popularity) ?? 0,
+        because: [],
+      };
       entry.hits += 1;
-      entry.score += (num(item.vote_average) ?? 0) + (num(item.popularity) ?? 0) / 50;
+      entry.because.push(i);
       aggregated.set(key, entry);
     }
   });
-  return [...aggregated.values()].sort((a, b) => b.hits - a.hits || b.score - a.score);
+  return [...aggregated.values()].sort((a, b) => b.hits - a.hits || b.popularity - a.popularity);
 }
 
 /** Met à jour l'état en bibliothèque d'une carte d'après l'index courant. */

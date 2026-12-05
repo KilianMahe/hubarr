@@ -37,7 +37,10 @@ describe('GET /api/bootstrap', () => {
       // Ni version ni préférences de l'installation sans session.
       version: '',
       plexLogin: false,
-      services: { states: {}, instances: { radarr: [], sonarr: [] }, sidebar: {} },
+      embyLogin: false,
+      jellyfinLogin: false,
+      oidcLogin: null,
+      services: { states: {}, instances: { radarr: [], sonarr: [], lidarr: [] }, sidebar: {} },
       preferences: defaultDisplayValues(),
       userPreferences: DEFAULT_USER_PREFERENCES,
     });
@@ -127,19 +130,30 @@ describe('GET /api/bootstrap', () => {
     });
     applyServicePatch(database.db, 'prowlarr', { url: 'http://p', apiKey: 'k' });
     applyServicePatch(database.db, 'bazarr', { url: 'http://b', apiKey: 'k' });
+    applyServicePatch(database.db, 'plex', { url: 'http://x', apiKey: 'k' });
     const opts = { resolve: () => Promise.resolve<string[]>([]) };
     await createInstance(database.db, 'radarr', { name: 'Films', url: 'http://r1' }, opts);
     await createInstance(database.db, 'radarr', { name: 'Films 4K', url: 'http://r2' }, opts);
     await createInstance(database.db, 'sonarr', { name: 'Séries', url: 'http://s1' }, opts);
-    grantPermissions(database, id, { prowlarr: 'read', 'radarr:films-4k': 'write' });
+    grantPermissions(database, id, {
+      prowlarr: 'read',
+      'radarr:films-4k': 'write',
+      plex: 'personal',
+    });
 
     const browser = new TestBrowser(() => app);
     await browser.login({ email: 'u@example.com', password: 'password-1' });
     const body = (await browser.get('/api/bootstrap')).json<BootstrapResponse>();
-    expect(body.user?.permissions).toEqual({ prowlarr: 'read', 'radarr:films-4k': 'write' });
+    expect(body.user?.permissions).toEqual({
+      prowlarr: 'read',
+      'radarr:films-4k': 'write',
+      plex: 'personal',
+    });
     const { states, instances } = body.services;
     expect(states.prowlarr?.configured).toBe(true);
     expect(states.bazarr?.configured).toBe(false);
+    // Niveau personnel : la page Plex s'ouvre (onglet « Mon Plex » seul).
+    expect(states.plex?.configured).toBe(true);
     expect(states.radarr?.configured).toBe(true);
     expect(states.sonarr?.configured).toBe(false);
     expect(instances.radarr.map((row) => row.slug)).toEqual(['films-4k']);

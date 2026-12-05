@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Page d'un utilisateur de Plex ou d'Emby (lot 8.2, admin :
-// `/plex/suivi/:user`, `/emby/suivi/:user`), construite comme la page
+// `/plex/utilisateurs/:user`, `/emby/utilisateurs/:user`), construite comme la page
 // d'activité : chiffres en tuiles (lectures et temps de visionnage sur
 // 30 jours pour Plex), puis « Reprendre », « À suivre » et séries en pause.
 import { useQuery } from '@tanstack/vue-query';
@@ -16,7 +16,11 @@ import ActivityHeader from './ActivityHeader.vue';
 import SectionTabs from './SectionTabs.vue';
 import WatchProgressSections from './WatchProgressSections.vue';
 import { durationLabel, mediaServerApi, type MediaServerId } from './activity-api';
-import { MEDIA_SERVER_SECTIONS, mediaServerRoutes } from './media-server-nav';
+import {
+  mediaServerRoutes,
+  mediaServerSectionLabelKey,
+  mediaServerSections,
+} from './media-server-nav';
 import { openMediaServerItem } from './quick-look';
 
 const props = defineProps<{ service: MediaServerId; user: string }>();
@@ -34,7 +38,8 @@ const notFound = computed(
 );
 const tiles = computed(() => {
   const user = data.value?.user;
-  if (user === undefined) return [];
+  const progress = data.value?.progress;
+  if (user === undefined || progress === undefined) return [];
   const list: { key: string; value: string | number }[] = [];
   if (user.plays !== null) {
     list.push(
@@ -43,9 +48,9 @@ const tiles = computed(() => {
     );
   }
   list.push(
-    { key: 'resume', value: user.resumeCount },
-    { key: 'next_up', value: user.nextUpCount },
-    { key: 'paused', value: user.pausedCount },
+    { key: 'resume', value: progress.resume.length },
+    { key: 'next_up', value: progress.nextUp.length },
+    { key: 'paused', value: progress.paused.length },
   );
   return list;
 });
@@ -64,9 +69,10 @@ const empty = computed(() => {
     <ActivityHeader :current="service" />
     <SectionTabs
       section="users"
-      :sections="MEDIA_SERVER_SECTIONS"
+      :sections="mediaServerSections(service, { isAdmin: true, canRead: true })"
       :routes="mediaServerRoutes(service)"
-      label-prefix="watch_progress.nav"
+      label-prefix="media_server.nav"
+      :label-key="(section) => mediaServerSectionLabelKey(service, section)"
     />
     <v-btn
       :to="{ name: mediaServerRoutes(service).users.name }"

@@ -56,7 +56,7 @@ function settings(): SettingsResponse {
       prowlarr: { ...base.services.prowlarr, saved: true, configured: true },
       seerr: { ...base.services.seerr, saved: true, configured: true },
     },
-    instances: { radarr: [RADARR], sonarr: [] },
+    instances: { radarr: [RADARR], sonarr: [], lidarr: [] },
   };
 }
 
@@ -74,6 +74,8 @@ function managed(overrides: Partial<ManagedUser> = {}): ManagedUser {
     hasPassword: true,
     seerrUserId: null,
     embyUserId: null,
+    jellyfinUserId: null,
+    oidcLinked: false,
     ...overrides,
   };
 }
@@ -89,13 +91,17 @@ afterEach(() => {
 });
 
 /** Paramètres avec Emby configuré (lien Emby d'un compte). */
-function withEmby(): SettingsResponse {
+function withServer(service: 'emby' | 'jellyfin' | 'tracearr'): SettingsResponse {
   const base = settings();
   return {
     ...base,
-    services: { ...base.services, emby: { ...base.services.emby, saved: true, configured: true } },
+    services: {
+      ...base.services,
+      [service]: { ...base.services[service], saved: true, configured: true },
+    },
   };
 }
+const withEmby = () => withServer('emby');
 
 async function openSection(extra: Parameters<typeof fakeFetch>[0] = {}) {
   const fake = fakeFetch({
@@ -116,7 +122,7 @@ describe('section Utilisateurs', () => {
     expect(must($('[data-test="user-row-1"]')).textContent).toContain(t('users.summary.all'));
     expect(must($('[data-test="user-row-1"]')).textContent).toContain(t('users.you'));
     expect(must($('[data-test="user-row-2"]')).textContent).toContain(
-      t('users.summary.counts', { write: 1, request: 0, read: 1 }),
+      t('users.summary.counts', { write: 1, request: 0, read: 1, personal: 0 }),
     );
     expect($('[data-test="user-delete-1"]')).toBeNull();
     expect($('[data-test="user-delete-2"]')).not.toBeNull();
@@ -181,7 +187,7 @@ describe('section Utilisateurs', () => {
       }),
     });
     expect(must($('[data-test="user-row-2"]')).textContent).toContain(
-      t('users.summary.counts', { write: 1, request: 0, read: 1 }),
+      t('users.summary.counts', { write: 1, request: 0, read: 1, personal: 0 }),
     );
     must($('[data-test="user-edit-2"]')).click();
     await settle();
@@ -197,6 +203,27 @@ describe('section Utilisateurs', () => {
     expect(fake.calls.find((call) => call.url === '/api/admin/users/2/save')?.body).toMatchObject({
       permissions: { 'radarr:films': 'write', prowlarr: 'read', seerr: 'request' },
       seerrUserId: null,
+    });
+  });
+
+  it('Plex : niveau « Personnel » sur les serveurs média seulement, compté dans le résumé', async () => {
+    const { fake } = await openSection({
+      'GET /api/admin/users': () => ({
+        body: { users: [managed({ permissions: { plex: 'personal', prowlarr: 'read' } })] },
+      }),
+      'POST /api/admin/users/2/save': () => ({ body: managed() }),
+    });
+    expect(must($('[data-test="user-row-2"]')).textContent).toContain(
+      t('users.summary.counts', { write: 0, request: 0, read: 1, personal: 1 }),
+    );
+    must($('[data-test="user-edit-2"]')).click();
+    await settle();
+    expect($('[data-test="permission-plex-personal"]')).not.toBeNull();
+    expect($('[data-test="permission-prowlarr-personal"]')).toBeNull();
+    must($('[data-test="user-submit"]')).click();
+    await settle();
+    expect(fake.calls.find((call) => call.url === '/api/admin/users/2/save')?.body).toMatchObject({
+      permissions: { plex: 'personal', prowlarr: 'read' },
     });
   });
 
@@ -218,6 +245,25 @@ describe('section Utilisateurs', () => {
     });
   });
 
+  it('Jellyfin : sa propre liste, lien envoyé à part de celui d’Emby', async () => {
+    const carol = 'c'.repeat(32);
+    const { fake } = await openSection({
+      'POST /api/admin/users/2/save': () => ({ body: managed() }),
+      'GET /api/admin/users/jellyfin': () => ({ body: { users: [{ id: carol, name: 'carol' }] } }),
+      'GET /api/admin/settings': () => ({ body: withServer('jellyfin') }),
+    });
+    must($('[data-test="user-edit-2"]')).click();
+    await settle();
+    // Emby n'est pas configuré : seul le choix de Jellyfin apparaît.
+    expect($('[data-test="user-emby"]')).toBeNull();
+    expect(must($('[data-test="user-jellyfin"]')).textContent).toContain(t('users.jellyfin.none'));
+    must($('[data-test="user-submit"]')).click();
+    await settle();
+    const body = fake.calls.find((call) => call.url === '/api/admin/users/2/save')?.body;
+    expect(body).toMatchObject({ jellyfinUserId: null });
+    expect(body).not.toHaveProperty('embyUserId');
+  });
+
   it('Emby injoignable : avertissement, lien inchangé', async () => {
     const { fake } = await openSection({
       'POST /api/admin/users/2/save': () => ({ body: managed() }),
@@ -231,6 +277,37 @@ describe('section Utilisateurs', () => {
     await settle();
     const body = fake.calls.find((call) => call.url === '/api/admin/users/2/save')?.body;
     expect(body).not.toHaveProperty('embyUserId');
+  });
+
+  it('Tracearr : identité choisie par l’admin, envoyée à part (PT-BLANC-01)', async () => {
+    const bob = 'B'.repeat(22);
+    const { fake } = await openSection({
+      'POST /api/admin/users/2/save': () => ({ body: managed() }),
+      'GET /api/admin/users/2/tracearr': () => ({
+        body: {
+          unavailable: null,
+          accounts: [{ key: bob, name: 'Bob' }],
+          linked: { key: bob, name: 'Bob' },
+          sync: null,
+        },
+      }),
+      'POST /api/admin/users/2/tracearr': () => ({
+        status: 409,
+        body: { code: 'TRACEARR_USER_TAKEN' },
+      }),
+      'GET /api/admin/settings': () => ({ body: withServer('tracearr') }),
+    });
+    must($('[data-test="user-edit-2"]')).click();
+    await settle();
+    expect(must($('[data-test="user-tracearr"]')).textContent).toContain('Bob');
+    // Choix inchangé : rien n'est envoyé pour Tracearr.
+    must($('[data-test="user-submit"]')).click();
+    await settle();
+    expect(
+      fake.calls.some(
+        (call) => call.url === '/api/admin/users/2/tracearr' && call.method === 'POST',
+      ),
+    ).toBe(false);
   });
 
   it('erreur de validation affichée dans le dialogue', async () => {

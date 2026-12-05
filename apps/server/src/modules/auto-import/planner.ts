@@ -10,7 +10,9 @@ import type { AutoImportFile, AutoImportItem } from '@hubarr/shared';
 import type { AutoImportAdapter, ImportChoice } from './adapters';
 import {
   candidatesOf,
+  decideBookDownload,
   decideDownload,
+  decideMusicDownload,
   type DownloadFacts,
   type FileDecision,
   type LibraryTitle,
@@ -111,6 +113,19 @@ export async function planInstance(adapter: AutoImportAdapter, log: Logger): Pro
         adapter.parse(download.title),
       ]);
       const parses = await Promise.all(files.map((file) => adapter.parse(baseName(file.name))));
+      // Lidarr, Chaptarr : albums ou livres identifiés, libellés pour l'affichage
+      // (pas de bibliothèque lue).
+      for (const file of files) {
+        if (file.appId !== null && file.appLabel != null && !library.has(file.appId)) {
+          library.set(file.appId, {
+            id: file.appId,
+            title: file.appLabel.title,
+            year: file.appLabel.year,
+            years: [],
+            titles: [],
+          });
+        }
+      }
       const facts: DownloadFacts = {
         downloadId: download.downloadId,
         title: download.title,
@@ -128,12 +143,12 @@ export async function planInstance(adapter: AutoImportAdapter, log: Logger): Pro
         ).filter((id) => library.has(id) && !episodes.has(id));
         for (const id of seriesIds) episodes.set(id, await adapter.episodes(id));
       }
-      const decided = decideDownload(
-        adapter.kind,
-        facts,
-        libraryList,
-        (id) => episodes.get(id) ?? [],
-      );
+      const decided =
+        adapter.kind === 'lidarr'
+          ? decideMusicDownload(facts)
+          : adapter.kind === 'chaptarr'
+            ? decideBookDownload(facts)
+            : decideDownload(adapter.kind, facts, libraryList, (id) => episodes.get(id) ?? []);
       const decisions = await check(adapter, download.downloadId, decided);
       downloads.push({
         item: {

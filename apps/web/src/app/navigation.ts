@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Navigation du shell : liens annexes de la barre latérale (ses entrées de
-// service sont dans `drawer.ts`) et onglets des barres basses mobiles.
+// Navigation du shell : adresse de la documentation (les entrées de
+// service de la barre latérale sont dans `drawer.ts`) et onglets des barres basses mobiles.
 
-import { SOURCE_CODE_URL, type BootstrapServices } from '@hubarr/shared';
-import { msCode, msMenuBook } from '../components/symbols';
+import type { AccessLevel, BootstrapServices, ServiceId } from '@hubarr/shared';
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router';
 
-/** Lien hors de la SPA (documentation, code source). */
-export interface NavItem {
-  labelKey: string;
-  icon: string;
-  href: string;
-}
-
-/** Contexte d'affichage d'un onglet (services configurés, rôle). */
+/** Contexte d'affichage d'un onglet (services configurés, rôle, droits). */
 export interface BottomNavContext {
   services: BootstrapServices;
   isAdmin: boolean;
+  /** Droit du compte sur un service (`useSessionStore().can`). */
+  can: (service: ServiceId, slug: string | null, level: AccessLevel) => boolean;
 }
 
 /** Onglet de la barre basse d'un service (déclaré par la route, `meta.bottomNav`). */
@@ -108,9 +102,3 @@ export const DOCS_HREF = 'docs/';
 export function docsHref(locale: string): string {
   return locale.startsWith('fr') ? `${DOCS_HREF}fr/` : DOCS_HREF;
 }
-
-/** Liens annexes du bas de la barre latérale (lien « Code source » toujours visible : AGPL-3.0). */
-export const SIDEBAR_LINKS: NavItem[] = [
-  { labelKey: 'footer.help', icon: msMenuBook, href: DOCS_HREF },
-  { labelKey: 'footer.source_code', icon: msCode, href: SOURCE_CODE_URL },
-];

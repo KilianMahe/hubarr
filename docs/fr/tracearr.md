@@ -25,17 +25,18 @@ Hubarr utilise l'API v2 de Tracearr quand elle existe et revient à la v1 sinon.
 
 ## « Vu »
 
-Hubarr peut marquer les films et les épisodes que vous avez regardés, d'après Tracearr.
+Hubarr peut marquer les films et les épisodes que vous avez regardés, d'après Tracearr. Plex, Emby et Jellyfin peuvent alimenter les mêmes marques quand votre compte y est relié (voir [Plex](./plex.md#vu)) ; avec plusieurs sources, un titre vu sur l'une d'elles compte comme vu.
 
-1. Ouvrez votre **Profil** (menu sous votre avatar). La carte **Tracearr** liste les comptes Tracearr : choisissez le vôtre. La carte n'apparaît que si Tracearr est configuré.
+1. Un administrateur associe votre compte Hubarr à votre compte Tracearr : **Paramètres → Utilisateurs**, **Modifier**, **Compte Tracearr** (voir [Utilisateurs](./utilisateurs.md#compte-tracearr)). Votre **Profil** (menu sous votre avatar) affiche le compte associé dans sa carte **Tracearr**, qui n'apparaît que si Tracearr est configuré.
 2. Hubarr importe vos lectures en arrière-plan (la carte affiche « Import des lectures en cours… », puis la date de la dernière synchronisation et le nombre de lectures), puis les met à jour toutes les 15 minutes.
 3. Ensuite :
    - un badge **Vu** marque les films que vous avez regardés, sur leur fiche et dans la bibliothèque Radarr (cartes et liste) ;
    - les séries affichent le nombre d'épisodes vus, par exemple **3/10 vus**, sur leur fiche et dans la bibliothèque Sonarr ; chaque saison affiche son compte et chaque épisode vu est marqué **Vu** ;
+   - dans le [calendrier](./calendrier.md#mois-et-liste-du-jour), les sorties déjà vues sont atténuées, avec une coche ;
    - sur le tableau de bord, **Tendances de la semaine** et **Ajouts récents à votre bibliothèque** portent les mêmes badges (pour une série en tendance, le nombre d'épisodes vus) ;
-   - la découverte affiche une rangée **D'après ce que tu as regardé**, tirée de vos dernières lectures (voir [Découverte](./decouverte.md#accueil-et-recherche)).
+   - la découverte affiche une rangée **Recommandé pour vous**, tirée de vos dernières lectures (voir [Découverte](./decouverte.md#accueil-et-recherche)).
 
-Seules les lectures que Tracearr considère comme terminées comptent. Les épisodes spéciaux sont exclus du compte d'une série. Chaque compte Hubarr choisit son propre compte Tracearr ; choisir **Aucun** (la croix du champ) le dissocie et oublie les lectures importées.
+Seules les lectures que Tracearr considère comme terminées comptent. Les épisodes spéciaux sont exclus du compte d'une série. Un compte Tracearr ne s'associe qu'à un seul compte Hubarr : personne ne voit ce qu'un autre regarde ; choisir **Aucun** le dissocie et oublie les lectures importées.
 
 Les administrateurs trouvent sur la carte un bouton **Resynchroniser**, qui réimporte tout l'historique des comptes associés (utile après un changement de bibliothèque dans Tracearr).
 

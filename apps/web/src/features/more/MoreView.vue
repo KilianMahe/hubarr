@@ -2,35 +2,37 @@
 <script setup lang="ts">
 // Page « Plus » du mobile (design/refonte/DESIGN.md §3 et §4 bis,
 // `captures/MobileMore.png`) : carte du compte (profil, notifications,
-// déconnexion), recherche globale, carte Services, puis les groupes Explorer
+// déconnexion), recherche globale, puis les groupes Explorer
 // (Découvrir, Demandes ; le Calendrier est dans la barre du bas), Pipeline (Téléchargements, Indexeurs,
-// Sous-titres, Activité) et Application (Réglages, Aide, Code source, thème).
+// Sous-titres, Activité), Infrastructure (TrueNAS, Services pour les
+// admins) et Application (Réglages, À propos, thème). À propos
+// porte une pastille pour les admins quand une nouvelle version est publiée.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { buildDrawerSections, type DrawerServiceSection } from '../../app/drawer';
-import { DOCS_HREF, docsHref, SIDEBAR_LINKS } from '../../app/navigation';
 import { useSessionStore } from '../../app/stores/session';
 import { useHubarrTheme } from '../../app/theme/controller';
+import { useAppUpdateAvailable } from '../about/about-api';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import GlobalSearch from '../../components/GlobalSearch.vue';
-import HealthCard from '../../components/HealthCard.vue';
 import NotificationCenter from '../../components/NotificationCenter.vue';
 import SidebarNavList from '../../components/SidebarNavList.vue';
 import {
   msChevronRight,
   msDarkMode,
+  msInfo,
   msLightMode,
   msLogout,
-  msOpenInNew,
   msSettings,
 } from '../../components/symbols';
 import UserAvatar from '../../components/UserAvatar.vue';
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const session = useSessionStore();
 const router = useRouter();
 const theme = useHubarrTheme();
+const updateAvailable = useAppUpdateAvailable();
 
 // Bibliothèques : dans la barre du bas (la section ne garde que
 // Maintenance) ; Accueil et Calendrier aussi.
@@ -53,11 +55,6 @@ const sections = computed<DrawerServiceSection[]>(() =>
         : section;
     })
     .filter((section) => section.items.length > 0),
-);
-const links = computed(() =>
-  SIDEBAR_LINKS.map((item) =>
-    item.href === DOCS_HREF ? { ...item, href: docsHref(locale.value) } : item,
-  ),
 );
 async function logout(): Promise<void> {
   await session.logout().catch(() => undefined);
@@ -97,7 +94,6 @@ async function logout(): Promise<void> {
     <div v-if="session.user" class="more__search">
       <GlobalSearch sidebar />
     </div>
-    <HealthCard v-if="session.user" class="mb-2" />
 
     <SidebarNavList :sections="sections" class="more__nav" />
 
@@ -112,16 +108,26 @@ async function logout(): Promise<void> {
         data-test="drawer-settings"
       />
       <v-list-item
-        v-for="item in links"
-        :key="item.labelKey"
-        :href="item.href"
-        target="_blank"
-        rel="noopener"
-        :prepend-icon="item.icon"
-        :title="t(item.labelKey)"
-        :append-icon="msOpenInNew"
-        :data-test="`drawer-footer-${item.labelKey}`"
-      />
+        :to="{ name: 'about' }"
+        :title="t('about.title')"
+        :append-icon="msChevronRight"
+        data-test="drawer-about"
+      >
+        <!-- Slot plutôt que la prop : `subtitle` n'accepte pas `undefined`, et `false` s'affiche (#265). -->
+        <template v-if="updateAvailable" #subtitle>{{
+          t('about.update.available_short')
+        }}</template>
+        <template #prepend>
+          <v-badge
+            :model-value="updateAvailable"
+            dot
+            color="primary"
+            data-test="drawer-about-update"
+          >
+            <v-icon :icon="msInfo" />
+          </v-badge>
+        </template>
+      </v-list-item>
       <v-list-item
         :prepend-icon="theme.dark.value ? msLightMode : msDarkMode"
         :title="theme.dark.value ? t('topbar.theme.label_light') : t('topbar.theme.label_dark')"

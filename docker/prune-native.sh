@@ -2,14 +2,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Allège les dépendances de production déployées (cible `build` du Dockerfile) :
 # ne garde que les binaires précompilés de la plateforme de l'image (Alpine,
-# donc musl, architecture courante) et retire les sources C/C++ qui ne servent
+# donc musl, architecture cible) et retire les sources C/C++ qui ne servent
 # qu'à une recompilation. Le chargement réel est vérifié ensuite dans la cible
 # `runtime` (garde-fou des binaires natifs).
-#   usage : prune-native.sh <dossier node_modules>
+#   usage : prune-native.sh <dossier node_modules> [architecture Docker]
+# L'architecture vient de `TARGETARCH` (amd64, arm64) ; par défaut, celle de
+# la machine.
 set -eu
 
 root="$1"
-arch="$(node -p process.arch)"
+case "${2:-}" in
+  '') arch="$(node -p process.arch)" ;;
+  amd64) arch=x64 ;;
+  arm64) arch=arm64 ;;
+  *) echo "Architecture non prise en charge : $2 (amd64 ou arm64)" >&2; exit 1 ;;
+esac
 
 # Dossiers `prebuilds/` (node-gyp-build) : better-sqlite3 (fichiers
 # `linuxmusl-<arch>.node`), argon2 (dossier `linux-<arch>/` avec variantes musl).

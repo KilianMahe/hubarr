@@ -2,20 +2,20 @@
 
 La page **Paramètres** (`/admin/settings`, menu du compte ou bas du menu latéral) est réservée aux administrateurs. Ses sections sont rangées en six groupes, et chaque section a sa propre adresse, pratique pour un marque-page :
 
-| Groupe              | Sections                                                                                                                                                                                                                        | Adresse                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Services**        | [Services externes](#services-externes)                                                                                                                                                                                         | `/admin/settings/services`                                                                                    |
-| **Utilisateurs**    | [Utilisateurs](#utilisateurs)                                                                                                                                                                                                   | `/admin/settings/users`                                                                                       |
-| **Interface**       | [Affichage](#affichage), [Langues](#langues)                                                                                                                                                                                    | `/admin/settings/interface/display`, `…/interface/languages`                                                  |
-| **Automatisations** | [Tâches](#taches-planifiees), [Téléchargements bloqués](#telechargements-bloques), [Nettoyage](#nettoyage), [Fichiers orphelins](#fichiers-orphelins), [Langues automatiques](#langues-automatiques), [Monitoring](#monitoring) | `/admin/settings/automation/tasks`, `…/stalled`, `…/cleanup`, `…/orphans`, `…/plex-languages`, `…/monitoring` |
-| **Notifications**   | [Notifications](#notifications)                                                                                                                                                                                                 | `/admin/settings/notifications`                                                                               |
-| **Système**         | [Sauvegarde](#sauvegarde), [Journal d'activité](#journal-d-activite), [Journaux](#journaux), [À propos](#a-propos)                                                                                                              | `/admin/settings/system/backup`, `…/audit`, `…/logs`, `…/about`                                               |
+| Groupe              | Sections                                                                                                                                                                                                                                                                   | Adresse                                                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Services**        | [Services externes](#services-externes)                                                                                                                                                                                                                                    | `/admin/settings/services`                                                                                                         |
+| **Utilisateurs**    | [Utilisateurs](#utilisateurs)                                                                                                                                                                                                                                              | `/admin/settings/users`                                                                                                            |
+| **Interface**       | [Affichage](#affichage), [Langues](#langues)                                                                                                                                                                                                                               | `/admin/settings/interface/display`, `…/interface/languages`                                                                       |
+| **Automatisations** | [Tâches](#taches-planifiees), [Téléchargements bloqués](#telechargements-bloques), [Alertes de lecture](#alertes-de-lecture), [Nettoyage](#nettoyage), [Fichiers orphelins](#fichiers-orphelins), [Langues automatiques](#langues-automatiques), [Monitoring](#monitoring) | `/admin/settings/automation/tasks`, `…/stalled`, `…/playback-alerts`, `…/cleanup`, `…/orphans`, `…/plex-languages`, `…/monitoring` |
+| **Notifications**   | [Notifications](#notifications)                                                                                                                                                                                                                                            | `/admin/settings/notifications`                                                                                                    |
+| **Système**         | [Sauvegarde](#sauvegarde), [Journal d'activité](#journal-d-activite), [Journaux](#journaux)                                                                                                                                                                                | `/admin/settings/system/backup`, `…/audit`, `…/logs`                                                                               |
 
 Sur ordinateur, les groupes et leurs sections sont listés à gauche et `/admin/settings` ouvre **Services externes**. Sur mobile, `/admin/settings` liste les sections ; chacune s'ouvre en page, titrée par son nom, avec un bouton retour vers la liste. Les anciennes adresses (`/admin/settings#section-users`…) mènent toujours à leur section.
 
 ## Services externes
 
-Les services sont regroupés par catégorie : médias (TMDb, Radarr, Sonarr), indexeurs et demandes (Prowlarr, Seerr), téléchargements (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) et supervision (Tautulli, Tracearr, Emby, Plex, Bazarr). Les services déjà connectés apparaissent en premier, ouverts.
+Les services sont regroupés par catégorie : médias (TMDb, Radarr, Sonarr), indexeurs et demandes (Prowlarr, Seerr), téléchargements (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) et supervision (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr). Les services déjà connectés apparaissent en premier, ouverts.
 
 La section **Services externes** indique combien de services sont connectés à côté de son titre, avec un champ de recherche à droite. Les services sont regroupés par famille ; chacun montre son état par un point (**En ligne**, **Injoignable**, **Non configuré**…). Pour Radarr et Sonarr, chaque instance est une ligne : son repère de couleur, son nom et le badge **Défaut**, son URL, son état (ou le résultat du dernier test), l'interrupteur d'activation, **Tester**, **Modifier** et un menu (définir par défaut, supprimer) ; **+ Ajouter une instance Radarr** est dessous.
 
@@ -48,7 +48,7 @@ Radarr et Sonarr acceptent plusieurs instances (par exemple « Radarr » et « R
 
 ## Santé des services
 
-La carte **Services** du bas du menu latéral (la page **Plus** sur mobile) résume l'état des services configurés et liste chaque service et chaque instance. Un service ou une instance injoignable porte aussi une pastille rouge dans le menu latéral. L'état est vérifié toutes les minutes ; un service vu injoignable n'est pas réinterrogé pendant 10 secondes. Le détail des appels en échec (statut, code réseau, durée) est dans la page [**Journaux**](./depannage.md#page-journaux).
+Pour les administrateurs, l'entrée **Services** du menu latéral (la page **Plus** sur mobile) compte les services configurés qui répondent et ouvre la page [**Monitoring**](./monitoring.md). Un service ou une instance injoignable porte aussi une pastille rouge dans le menu latéral. L'état est vérifié toutes les minutes ; un service vu injoignable n'est pas réinterrogé pendant 10 secondes. Le détail des appels en échec (statut, code réseau, durée) est dans la page [**Journaux**](./depannage.md#page-journaux).
 
 Quand un service ne répond pas, sa page affiche un bandeau qui en donne la raison ; **Réessayer** relance la vérification aussitôt. La page d'un service non configuré renvoie vers ces paramètres, celle d'un service désactivé vers l'accueil.
 
@@ -62,6 +62,7 @@ Comptes qui peuvent se connecter à Hubarr, leur rôle et leur accès à chaque 
 - **Toasts** : désactivés, seules les erreurs affichent encore un toast ; les confirmations de vos actions vont alors dans le [centre de notifications](./tableau-de-bord.md#centre-de-notifications).
 - **Fuseau horaire**, **formats de date et d'heure** ; par défaut, le fuseau du système (`TZ`).
 - **Rafraîchissement** de qBittorrent, Deluge et Transmission, **source de l'activité en direct** et **éléments par page**.
+- **Badges de sous-titres dans les bibliothèques** : badge Bazarr (« Manquant n », « Sous-titres ») sur les affiches Radarr et Sonarr ; les fiches montrent toujours les langues ([Bazarr](./bazarr.md#sous-titres-dans-les-fiches)).
 - **Visibilité dans le menu latéral** de chaque service et du calendrier ; la découverte (avec l'explorateur et la watchlist) et le calendrier sont des onglets de l'**Accueil**, masqués avec leur entrée.
 - **Disposition par défaut de l'accueil** : ordre (glisser une section par sa poignée, ou boutons Monter/Descendre) et sections affichées, pour les comptes qui n'ont pas arrangé leur propre accueil ([disposition](./tableau-de-bord.md#disposition-widgets)).
 
@@ -77,16 +78,17 @@ Langue de l'interface de Hubarr et langue des métadonnées TMDb, puis langue de
 
 ## Tâches planifiées
 
-Des tâches que Hubarr lance tout seul sur le serveur, même quand personne n'a l'application ouverte. Elles sont **désactivées par défaut**. Pour chaque tâche, un administrateur l'active ou la désactive et choisit sa fréquence (toutes les 15 ou 30 minutes, toutes les heures, ou toutes les 2, 3, 6, 12 ou 24 heures) ; les changements sont enregistrés aussitôt. La carte affiche le dernier passage et son bilan (avec les instances injoignables, s'il y en a), puis le prochain passage prévu. **Lancer maintenant** lance un passage tout de suite, même quand la tâche est désactivée.
+Des tâches que Hubarr lance tout seul sur le serveur, même quand personne n'a l'application ouverte. Elles sont **désactivées par défaut**. Pour chaque tâche, un administrateur l'active ou la désactive et choisit sa **planification** : **À intervalle régulier** (toutes les 15 ou 30 minutes, toutes les heures, ou toutes les 2, 3, 6, 12 ou 24 heures) ou **Chaque jour à heure fixe** (heure et minute) ; les changements sont enregistrés aussitôt. La carte affiche le dernier passage et son bilan (avec les instances injoignables, s'il y en a), puis le prochain passage prévu. **Lancer maintenant** lance un passage tout de suite, même quand la tâche est désactivée.
 
-Une tâche repasse un intervalle après son passage précédent, ou après l'enregistrement de ses réglages. Au redémarrage de Hubarr, le premier passage a lieu un intervalle complet après le démarrage.
+Une tâche à intervalle régulier repasse un intervalle après son passage précédent, ou après l'enregistrement de ses réglages ; au redémarrage de Hubarr, son premier passage a lieu un intervalle complet après le démarrage. Une tâche quotidienne passe chaque jour à l'heure choisie, en heure locale du serveur (`TZ` du conteneur), changements d'heure compris (une heure sautée au passage à l'heure d'été est décalée d'une heure) ; au redémarrage de Hubarr, elle attend la prochaine occurrence de cette heure, sans rattraper un passage manqué. Toutes les tâches sont à intervalle régulier par défaut, sauf **Métadonnées des derniers ajouts Plex**, chaque jour à minuit.
 
-| Tâche                                   | Rôle                                                                                                                                                                                                               |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Imports Sonarr bloqués par un titre TBA | Lance **Actualiser & scanner** sur la série de chaque téléchargement que Sonarr refuse d'importer parce que le titre de l'épisode est encore « TBA » (voir [Sonarr](./sonarr.md#imports-bloques-par-un-titre-tba)) |
-| Import automatique Radarr et Sonarr     | Importe les téléchargements terminés que Radarr ou Sonarr n'ont pas pu importer, quand la correspondance est sûre, sur les instances cochées dans la tâche (voir [Import automatique](./import-automatique.md))    |
-| Suggestions de nettoyage                | Liste sur la page Nettoyage les titres pas regardés depuis longtemps, ou vus par tous les comptes choisis ; ne supprime rien (voir [Suggestions de nettoyage](./nettoyage.md))                                     |
-| Fichiers orphelins                      | Liste sur la page Fichiers orphelins les fichiers des dossiers racines de Radarr et Sonarr qu'aucune application n'utilise ; ne supprime rien (voir [Fichiers orphelins](./fichiers-orphelins.md))                 |
+| Tâche                                   | Rôle                                                                                                                                                                                                                                           |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Imports Sonarr bloqués par un titre TBA | Lance **Actualiser & scanner** sur la série de chaque téléchargement que Sonarr refuse d'importer parce que le titre de l'épisode est encore « TBA » (voir [Sonarr](./sonarr.md#imports-bloques-par-un-titre-tba))                             |
+| Import automatique Radarr et Sonarr     | Importe les téléchargements terminés que Radarr ou Sonarr n'ont pas pu importer, quand la correspondance est sûre, sur les instances cochées dans la tâche (voir [Import automatique](./import-automatique.md))                                |
+| Suggestions de nettoyage                | Liste sur la page Nettoyage les titres pas regardés depuis longtemps, ou vus par tous les comptes choisis ; ne supprime rien (voir [Suggestions de nettoyage](./nettoyage.md))                                                                 |
+| Fichiers orphelins                      | Liste sur la page Fichiers orphelins les fichiers des dossiers racines de Radarr et Sonarr qu'aucune application n'utilise ; ne supprime rien (voir [Fichiers orphelins](./fichiers-orphelins.md))                                             |
+| Métadonnées des derniers ajouts Plex    | Actualise les métadonnées de chaque film et de chaque épisode ajoutés à Plex depuis le dernier passage réussi, pour corriger les fiches ajoutées avec un titre « TBA » ou sans résumé (voir [Plex](./plex.md#metadonnees-des-derniers-ajouts)) |
 
 ## Notifications
 
@@ -96,13 +98,17 @@ Envoi des événements de Hubarr à des canaux (ntfy, Discord, Pushover, webhook
 
 Délai avant qu'un téléchargement qui ne progresse plus soit signalé dans **À traiter**, et remplacement automatique facultatif (suppression, liste noire et nouvelle recherche). Voir [Téléchargements bloqués](./telechargements-bloques.md).
 
+## Alertes de lecture
+
+Règles sur les lectures en cours (trop de transcodages simultanés, bande passante totale dépassée, fichier 4K transcodé), leurs seuils et le dernier relevé, avec **Vérifier maintenant**. Voir [Alertes de lecture](./alertes-de-lecture.md).
+
 ## Nettoyage
 
 Règles des suggestions de nettoyage (pas de lecture depuis N mois, vu par tous les comptes choisis), étiquettes protégées, demandes Seerr épargnées et titres exclus, utilisés par la page Nettoyage. Voir [Suggestions de nettoyage](./nettoyage.md).
 
 ## Fichiers orphelins
 
-Correspondances de chemins entre les serveurs média (Plex, Emby) et Radarr/Sonarr, détectées quand aucune n'est réglée, et chemins ignorés, utilisés par la page Fichiers orphelins. Voir [Fichiers orphelins](./fichiers-orphelins.md).
+Correspondances de chemins entre les serveurs média (Plex, Emby, Jellyfin) et Radarr/Sonarr, détectées quand aucune n'est réglée, et chemins ignorés, utilisés par la page Fichiers orphelins. Voir [Fichiers orphelins](./fichiers-orphelins.md).
 
 ## Langues automatiques
 
@@ -131,7 +137,3 @@ Chaque compte voit ses propres actions récentes dans son **profil** (**Mes dern
 ## Journaux
 
 Les dernières entrées du journal gardées par Hubarr, pour diagnostiquer un service qui ne répond pas : voir [Page « Journaux »](./depannage.md#page-journaux). L'ancienne adresse `/admin/logs` mène à cette section.
-
-## À propos
-
-Version de Hubarr, version de Node.js, emplacement et taille de la base, heure du serveur, et liens vers le code source et cette documentation.

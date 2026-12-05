@@ -2,15 +2,22 @@
 // Import automatique (lot 12) : libellés de la fenêtre d'aperçu d'une instance, en
 // fonctions pures (testées seules).
 
-import type { ArrKind, AutoImportFile, AutoImportItem } from '@hubarr/shared';
+import type { AutoImportFile, AutoImportInstance, AutoImportItem } from '@hubarr/shared';
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
-/** Film (« Titre (année) ») ou série et épisodes (« Titre · S01E02, S01E03 ») d'un fichier. */
-export function autoImportFileLabel(file: AutoImportFile, kind: ArrKind): string | null {
+/**
+ * Film, album ou livre (« Titre (année) », Lidarr : « Artiste — Album (année) »,
+ * Chaptarr : « Auteur — Livre (année) ») ou
+ * série et épisodes (« Titre · S01E02, S01E03 ») d'un fichier.
+ */
+export function autoImportFileLabel(
+  file: AutoImportFile,
+  kind: AutoImportInstance['service'],
+): string | null {
   if (file.target === null) return null;
   const { title, year } = file.target;
-  if (kind === 'radarr') return year === null ? title : `${title} (${String(year)})`;
+  if (kind !== 'sonarr') return year === null ? title : `${title} (${String(year)})`;
   const episodes = file.episodes
     .map((episode) => `S${pad(episode.seasonNumber)}E${pad(episode.episodeNumber)}`)
     .join(', ');

@@ -251,6 +251,9 @@ const fanart = computed(() => posterUrl(movie.value?.fanart ?? null, 'w1280'));
 const poster = computed(() =>
   posterUrl(movie.value?.poster ?? preview.value?.poster ?? null, 'w342'),
 );
+const posterLarge = computed(() =>
+  posterUrl(movie.value?.poster ?? preview.value?.poster ?? null, 'w780'),
+);
 const imdbUrl = computed(() =>
   movie.value?.imdbId
     ? `https://www.imdb.com/title/${encodeURIComponent(movie.value.imdbId)}/`
@@ -866,6 +869,7 @@ function onFilesChanged(): void {
       :title="title"
       :fanart="fanart"
       :poster="poster"
+      :poster-large="posterLarge"
       title-test="movie-title"
       back-test="movie-detail-close"
       tone="movie"

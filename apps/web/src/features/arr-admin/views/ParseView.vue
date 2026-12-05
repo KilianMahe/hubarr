@@ -30,7 +30,8 @@ function submit(): void {
 const result = computed(() => query.data.value?.result ?? null);
 const matchLink = computed(() => {
   const match = result.value?.match;
-  if (!match) return null;
+  // Analyseur absent de l'administration Lidarr et Chaptarr (lots 35b, 36b).
+  if (!match || ctx.kind.value === 'lidarr' || ctx.kind.value === 'chaptarr') return null;
   return mediaDetailLocation(ctx.kind.value, ctx.slug.value, match.id);
 });
 </script>

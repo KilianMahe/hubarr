@@ -140,6 +140,10 @@ describe('probeFor', () => {
     expect(probeFor('prowlarr', { ...none, url: 'http://p', apiKey: 'k' })?.request.path).toBe(
       '/api/v1/system/status',
     );
+    // Lidarr : API v1, comme Prowlarr.
+    expect(probeFor('lidarr', { ...none, url: 'http://l', apiKey: 'k' })?.request.path).toBe(
+      '/api/v1/system/status',
+    );
     expect(probeFor('seerr', { ...none, url: 'http://s', apiKey: 'k' })?.request.path).toBe(
       '/api/v1/settings/about',
     );
@@ -166,6 +170,15 @@ describe('probeFor', () => {
       probeFor('emby', { ...none, url: 'http://emby:8096/emby/', apiKey: 'k3y' })?.baseUrl,
     ).toBe('http://emby:8096/emby');
     expect(probeFor('emby', { ...none, url: 'http://emby:8096' })).toBeNull();
+  });
+
+  it('Jellyfin : /System/Info sans préfixe, jeton MediaBrowser en en-tête', () => {
+    const probe = probeFor('jellyfin', { ...none, url: 'http://jellyfin:8096/', apiKey: 'k3y' });
+    expect(probe?.baseUrl).toBe('http://jellyfin:8096');
+    expect(probe?.request.path).toBe('/System/Info');
+    expect(probe?.request.headers?.authorization).toBe('MediaBrowser Token="k3y"');
+    expect(probe?.request.headers?.['x-emby-token']).toBeUndefined();
+    expect(probeFor('jellyfin', { ...none, url: 'http://jellyfin:8096' })).toBeNull();
   });
 
   it('Plex : racine authentifiée, jeton en en-tête et pas dans l’URL', () => {

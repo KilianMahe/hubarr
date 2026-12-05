@@ -360,6 +360,35 @@ describe('vues', () => {
     }
   });
 
+  it('engrenage : paramètres de l’instance, retour à la page d’origine entre ses onglets (lot 23)', async () => {
+    const { router } = await mountAdmin('/medias/radarr/radarr/exclusions', {
+      'GET /api/medias/radarr/radarr/exclusions': () => ({
+        body: { records: [], totalRecords: 0, page: 1, pageSize: 50 },
+      }),
+      'GET /api/medias/radarr/radarr/tags': () => ({ body: [] }),
+    });
+    click('[data-test="arr-settings"]');
+    await settle();
+    expect(router.currentRoute.value.meta.serviceSettings).toBe(true);
+    expect(document.querySelector('[data-test="arr-settings"]')).toBeNull();
+    const back = () => document.querySelector<HTMLElement>('[data-test="settings-back"]');
+    expect(back()?.getAttribute('href')).toBe('/medias/radarr/radarr/exclusions');
+    expect(back()?.textContent.trim()).toBe('Back to Radarr');
+    // L'origine reste d'une page de paramètres à l'autre.
+    await router.push('/medias/radarr/radarr/tags');
+    await settle();
+    expect(back()?.getAttribute('href')).toBe('/medias/radarr/radarr/exclusions');
+    back()?.click();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/medias/radarr/radarr/exclusions');
+    // Rouvertes d'ailleurs (paramètres de Hubarr…), le retour mène aux paramètres.
+    await router.push('/admin/settings/services');
+    await settle();
+    await router.push('/medias/radarr/radarr/tags');
+    await settle();
+    expect(back()?.getAttribute('href')).toBe('/admin/settings/services');
+  });
+
   it('page d’usage : menu « Plus » sans les pages de configuration, page active', async () => {
     await mountAdmin('/medias/radarr/radarr/exclusions', {
       'GET /api/medias/radarr/radarr/exclusions': () => ({

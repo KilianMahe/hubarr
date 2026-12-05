@@ -18,7 +18,12 @@ import {
   popularYears,
 } from '../src/features/discover/discover-api';
 import { posterPathOf } from '../src/features/discover/useWatchlist';
-import { addRecentSearch, resolvedFromHit } from '../src/features/search/search';
+import {
+  addRecentSearch,
+  isBestHit,
+  resolvedFromHit,
+  withoutYear,
+} from '../src/features/search/search';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle, type FakeHandler } from './helpers';
 
 beforeAll(async () => {
@@ -119,6 +124,17 @@ describe('logique', () => {
     expect(explorerYearBounds(1990, null)).toEqual({ year_min: 1990, year_max: 1999 });
     expect(explorerYearBounds(null, 2024)).toEqual({ year_min: 2024, year_max: 2024 });
     expect(explorerYearBounds(1990, 2024)).toEqual({ year_min: 2024, year_max: 2024 });
+  });
+
+  it('recherche globale : année retirée, meilleur résultat seulement sur une correspondance sûre', () => {
+    expect(withoutYear('dune 2021', 2021)).toBe('dune');
+    expect(withoutYear('dune (2021) ', 2021)).toBe('dune');
+    expect(withoutYear('blade runner 2049', 2021)).toBe('blade runner 2049');
+    expect(isBestHit(undefined)).toBe(false);
+    const hit = { match: 'prefix' } as Parameters<typeof isBestHit>[0];
+    expect(isBestHit(hit)).toBe(true);
+    expect(isBestHit({ ...hit, match: 'fuzzy' } as typeof hit)).toBe(false);
+    expect(isBestHit({ ...hit, match: 'contains' } as typeof hit)).toBe(false);
   });
 
   it('recherches récentes et ajout rapide sans TMDB', () => {
@@ -242,7 +258,19 @@ describe('découverte', () => {
     const { calls } = fakeFetch(
       discoverRoutes({
         'GET /api/decouverte/regardes': () => ({
-          body: { linked: true, seeds: 2, results: [card(41, { title: 'Because Watched' })] },
+          body: {
+            linked: true,
+            seeds: 2,
+            sources: ['Matrix', 'Dune'],
+            results: [
+              {
+                ...card(41, { title: 'Because Watched' }),
+                because: ['Matrix', 'Dune'],
+                hits: 2,
+                genreIds: [],
+              },
+            ],
+          },
         }),
         'GET /api/decouverte/dossiers': () => ({
           body: {
@@ -280,7 +308,16 @@ describe('découverte', () => {
     expect(calls.some((c) => c.url === '/api/decouverte')).toBe(false);
     expect(calls.some((c) => c.url.includes('/api/decouverte/annee/'))).toBe(false);
     expect(wrapper.find('[data-test="discover-by-year"]').exists()).toBe(false);
-    expect(wrapper.get('[data-test="discover-watched"]').text()).toContain('Because Watched');
+    // Recommandations personnelles (lot 31) : première rangée, titres d'origine en info-bulle.
+    const watched = wrapper.get('[data-test="discover-watched"]');
+    expect(watched.text()).toContain('Recommended for you');
+    expect(watched.text()).toContain('based on the last 2 titles you watched');
+    expect(watched.text()).toContain('Because Watched');
+    expect(watched.get('[data-test="media-card-open"]').attributes('aria-description')).toBe(
+      'Because you watched Matrix and Dune',
+    );
+    const rows = wrapper.findAll('[data-test="discover-watched"], [data-test="discover-folder"]');
+    expect(rows[0]?.attributes('data-test')).toBe('discover-watched');
     const folder = wrapper.get('[data-test="discover-folder"]');
     expect(folder.text()).toContain('For “kids”');
     expect(folder.text()).toContain('Films folder');
@@ -557,25 +594,49 @@ describe('découverte', () => {
 });
 
 describe('recherche globale', () => {
-  it('bibliothèques puis en ligne, filtre, aperçu au clic', async () => {
-    fakeFetch({
+  const matrix = {
+    type: 'film',
+    id: 7,
+    title: 'The Matrix',
+    originalTitle: null,
+    detail: null,
+    year: 1999,
+    hasFile: true,
+    poster: null,
+    inLibrary: true,
+    instance: { slug: 'films', name: 'Films' },
+    match: 'exact',
+  };
+  const typeIn = async (value: string) => {
+    const input = document.querySelector<HTMLInputElement>('[data-test="global-search"] input');
+    if (!input) throw new Error('champ de recherche absent');
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await settle();
+  };
+  const $ = (selector: string) => document.querySelector<HTMLElement>(selector);
+  async function openSearch(routes: Record<string, FakeHandler>) {
+    const fake = fakeFetch({
       'GET /api/health/services': () => ({
         body: { services: {}, instances: { radarr: [], sonarr: [] } },
       }),
+      'GET /api/decouverte/watchlist/status': () => ({ body: { keys: [] } }),
+      ...routes,
+    });
+    const { wrapper } = await mountApp('/profil', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    // Bouton « Rechercher… » de la barre latérale, puis champ de la fenêtre.
+    await wrapper.get('[data-test="global-search-open"]').trigger('click');
+    await settle();
+    return fake;
+  }
+
+  it('meilleur résultat en tête, puis en ligne ; aperçu au clic', async () => {
+    await openSearch({
       'GET /api/medias/films/search': () => ({
-        body: [
-          {
-            type: 'film',
-            id: 7,
-            title: 'The Matrix',
-            originalTitle: null,
-            year: 1999,
-            hasFile: true,
-            poster: null,
-            inLibrary: true,
-            instance: { slug: 'films', name: 'Films' },
-          },
-        ],
+        body: { items: [matrix], suggestion: null, year: null },
       }),
       'GET /api/medias/films/search/online': () => ({
         body: [
@@ -596,27 +657,57 @@ describe('recherche globale', () => {
         status: 404,
         body: { code: 'NOT_FOUND' },
       }),
-      'GET /api/decouverte/watchlist/status': () => ({ body: { keys: [] } }),
     });
-    const { wrapper } = await mountApp('/profil', bootstrapOf({ user: ADMIN, services }));
-    mounted.push(wrapper);
+    await typeIn('matrix');
+    expect($('[data-test="search-best"]')?.textContent).toContain('The Matrix');
+    expect($('[data-test="search-best"]')?.textContent).toContain('Available');
+    expect($('[data-test="search-hit-online"]')?.textContent).toContain('Matrix Show');
+    expect(localStorage.getItem('hubarr.search-recent')).toBe('["matrix"]');
+    $('[data-test="search-best"]')?.click();
     await settle();
-    // Bouton « Rechercher… » de la barre latérale, puis champ de la fenêtre.
-    await wrapper.get('[data-test="global-search-open"]').trigger('click');
-    await settle();
-    const input = document.querySelector<HTMLInputElement>('[data-test="global-search"] input');
-    if (!input) throw new Error('champ de recherche absent');
-    input.value = 'matrix';
-    input.dispatchEvent(new Event('input'));
+    expect($('[data-test="quicklook"]')).not.toBeNull();
+  });
+
+  it('filtres de type et d’état envoyés au serveur, puce d’année, « Vouliez-vous dire… »', async () => {
+    const fake = await openSearch({
+      'GET /api/medias/films/search': (call) => {
+        const params = new URL(call.url, 'http://x').searchParams;
+        const q = params.get('q');
+        if (q === 'matrx 1999') return { body: { items: [matrix], suggestion: null, year: 1999 } };
+        if (q === 'The Matrix') return { body: { items: [matrix], suggestion: null, year: null } };
+        return { body: { items: [], suggestion: 'The Matrix', year: null } };
+      },
+      'GET /api/medias/films/search/online': () => ({ body: [] }),
+    });
+    const searches = () =>
+      fake.calls
+        .filter((c) => c.url.startsWith('/api/medias/films/search?'))
+        .map((c) => Object.fromEntries(new URL(c.url, 'http://x').searchParams));
+
+    await typeIn('matrx 1999');
+    expect($('[data-test="search-year"]')?.textContent).toContain('1999');
+    // Retirer la puce d'année retire l'année de la requête.
+    $('[data-test="search-year"] .v-chip__close')?.click();
     await new Promise((resolve) => setTimeout(resolve, 350));
     await settle();
-    const results = document.querySelector('[data-test="global-search-results"]');
-    expect(results?.textContent).toContain('The Matrix');
-    expect(results?.textContent).toContain('Matrix Show');
-    expect(localStorage.getItem('hubarr.search-recent')).toBe('["matrix"]');
-    document.querySelector<HTMLElement>('[data-test="search-hit-local"]')?.click();
+    expect(
+      document.querySelector<HTMLInputElement>('[data-test="global-search"] input')?.value,
+    ).toBe('matrx');
+    expect($('[data-test="search-empty"]')).not.toBeNull();
+    $('[data-test="search-suggestion"]')?.click();
+    await new Promise((resolve) => setTimeout(resolve, 350));
     await settle();
-    expect(document.querySelector('[data-test="quicklook"]')).not.toBeNull();
+    expect($('[data-test="search-best"]')?.textContent).toContain('The Matrix');
+
+    $('[data-test="search-state-missing"]')?.click();
+    await settle();
+    expect(searches().at(-1)).toEqual({ q: 'The Matrix', type: 'all', state: 'missing' });
+    // Aucun appel en ligne avec un filtre d'état : rien n'y est téléchargé.
+    const online = fake.calls.filter((c) => c.url.includes('/search/online')).length;
+    $('[data-test="search-type-film"]')?.click();
+    await settle();
+    expect(searches().at(-1)).toEqual({ q: 'The Matrix', type: 'film', state: 'missing' });
+    expect(fake.calls.filter((c) => c.url.includes('/search/online'))).toHaveLength(online);
   });
 });
 
@@ -669,6 +760,34 @@ describe('demande Seerr (lot 7)', () => {
     await openDetail('read', {});
     expect($('[data-test="tmdb-detail"]')).not.toBeNull();
     expect($('[data-test="detail-request"]')).toBeNull();
+  });
+
+  it('carte d’un titre absent : « Demander » sans droit d’ajout, rien en lecture seule', async () => {
+    for (const level of ['request', 'read'] as const) {
+      fakeFetch(
+        discoverRoutes({
+          'GET /api/decouverte/regardes': () => ({
+            body: {
+              linked: true,
+              seeds: 1,
+              sources: ['Matrix'],
+              results: [{ ...card(41), because: [], hits: 1, genreIds: [] }],
+            },
+          }),
+        }),
+      );
+      const { wrapper } = await mountApp(
+        '/decouverte',
+        bootstrapOf({ user: requester(level), services: withSeerr }),
+      );
+      mounted.push(wrapper);
+      await settle();
+      const row = wrapper.get('[data-test="discover-watched"]');
+      expect(row.find('[data-test="quick-add"]').exists()).toBe(false);
+      expect(row.find('[data-test="quick-request"]').exists()).toBe(level === 'request');
+      wrapper.unmount();
+      mounted.pop();
+    }
   });
 
   it('saisons à demander, demandeur et quota, envoi puis notification', async () => {

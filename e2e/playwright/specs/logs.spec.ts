@@ -10,6 +10,11 @@ test('journaux : liste, détail, recherche et téléchargement', async ({ page }
   await page.goto('/admin/logs');
   await expect(page).toHaveURL(/\/admin\/settings\/system\/logs$/);
   const list = page.getByTestId('logs-list');
+  await expect(list.locator('.log-row').first()).toBeVisible();
+  // Entrée du démarrage, retrouvée par la recherche : après un passage complet,
+  // plus de 100 entrées la repoussent au-delà de la première page.
+  const search = page.getByTestId('logs-search').locator('input');
+  await search.fill('migrations appliquées');
   const entry = list.locator('.log-row', { hasText: 'migrations appliquées' }).first();
   await expect(entry).toBeVisible();
   await expect(entry).toContainText('Alerte');
@@ -21,7 +26,7 @@ test('journaux : liste, détail, recherche et téléchargement', async ({ page }
   await page.getByTestId('dialog-close').click();
   await expect(detail).toBeHidden();
 
-  await page.getByTestId('logs-search').locator('input').fill('aucune-entree-ne-contient-ceci');
+  await search.fill('aucune-entree-ne-contient-ceci');
   await expect(page.getByTestId('logs-empty')).toContainText(
     'Aucune entrée ne correspond aux filtres',
   );
@@ -30,5 +35,6 @@ test('journaux : liste, détail, recherche et téléchargement', async ({ page }
     'api/admin/logs/export?q=aucune-entree-ne-contient-ceci',
   );
   await page.getByTestId('logs-reset').click();
-  await expect(entry).toBeVisible();
+  await expect(search).toHaveValue('');
+  await expect(list.locator('.log-row').first()).toBeVisible();
 });

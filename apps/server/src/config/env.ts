@@ -75,6 +75,15 @@ export class InvalidEnvError extends Error {
   override readonly name = 'InvalidEnvError';
 }
 
+/**
+ * `HUBARR_TRUST_PROXY` absent ou vide : la valeur par défaut s'applique, et
+ * tout client des réseaux privés peut choisir l'adresse IP que voit Hubarr
+ * (avertissement au démarrage, ticket #227).
+ */
+export function usesDefaultTrustProxy(source: NodeJS.ProcessEnv = process.env): boolean {
+  return (source.HUBARR_TRUST_PROXY ?? '') === '';
+}
+
 /** Valide l'environnement ; une variable vide équivaut à une variable absente. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const defined = Object.fromEntries(

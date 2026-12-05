@@ -3,6 +3,7 @@
 // (méthode, chemin, requête, corps JSON) et reçoit la réponse déclarée par
 // `on()`, sinon un 404.
 
+import type { ServiceId } from '@hubarr/shared';
 import { MockAgent } from 'undici';
 import { HttpClient, ServiceHealthCache, apiKeyHeader } from '../../../src/integrations/http';
 
@@ -30,7 +31,7 @@ export interface FakeArr {
   last(): RecordedCall;
 }
 
-export function fakeArr(service: 'radarr' | 'sonarr' = 'radarr', instance = 'radarr'): FakeArr {
+export function fakeArr(service: ServiceId = 'radarr', instance = 'radarr'): FakeArr {
   const agent = new MockAgent();
   agent.disableNetConnect();
   const health = new ServiceHealthCache();

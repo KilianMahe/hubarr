@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Shell, routeur et écrans hors session (P0.12) : gardes, assistant, connexion,
 // déconnexion, accent par service.
-import { SOURCE_CODE_URL, type ProfileResponse } from '@hubarr/shared';
+import type { ProfileResponse } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RouteLocationNormalized } from 'vue-router';
 import { VSelect } from 'vuetify/components';
 import { ApiError } from '../src/app/api/client';
 import { handleSessionError } from '../src/app/api/errors';
+import { live } from '../src/app/live';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { resolveNavigation } from '../src/app/router/guards';
 import {
@@ -229,12 +230,11 @@ describe('connexion', () => {
 });
 
 describe('shell connecté', () => {
-  it('affiche le tiroir, le lien vers le code source et la version', async () => {
+  it('affiche le tiroir et la version', async () => {
     fakeFetch({});
     const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
     const drawer = wrapper.get('[data-test="nav-drawer"]');
-    expect(drawer.text()).toContain(t('footer.source_code'));
     expect(drawer.text()).toContain(t('footer.version', { version: '1.2.3' }));
     expect(drawer.get('[data-test="drawer-version"]').text()).toBe('1.2.3');
     expect(drawer.get('[data-test="drawer-settings"]').attributes('aria-label')).toBe(
@@ -242,15 +242,13 @@ describe('shell connecté', () => {
     );
   });
 
-  it('bas de la barre latérale : Aide et Code source, compte et rôle', async () => {
+  it('bas de la barre latérale : compte et rôle, sans Aide ni Code source (page À propos)', async () => {
     fakeFetch({});
     const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
-    const footer = wrapper.get('[data-test="drawer-footer"]');
-    const links = footer.findAll('a');
-    expect(links.map((link) => link.text())).toEqual([t('footer.help'), t('footer.source_code')]);
-    expect(links[1]?.attributes('href')).toBe(SOURCE_CODE_URL);
-    expect(links[1]?.attributes('target')).toBe('_blank');
+    const drawer = wrapper.get('[data-test="nav-drawer"]');
+    expect(drawer.find('[data-test="drawer-footer"]').exists()).toBe(false);
+    expect(drawer.text()).not.toContain(t('footer.source_code'));
     expect(wrapper.get('[data-test="drawer-profile"]').text()).toContain(t('users.role.admin'));
   });
 
@@ -267,11 +265,8 @@ describe('shell connecté', () => {
     expect(drawer().classes()).toContain('sidebar--rail');
     expect(localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('rail');
     expect(toggle().attributes('aria-label')).toBe(t('sidebar.footer.expand'));
-    // Libellés masqués, mais le lien Code source reste visible (icône nommée).
+    // Libellés masqués.
     expect(drawer().find('[data-test="drawer-version"]').exists()).toBe(false);
-    const source = drawer().get('[data-test="drawer-footer-footer.source_code"]');
-    expect(source.attributes('href')).toBe(SOURCE_CODE_URL);
-    expect(source.attributes('aria-label')).toBe(t('footer.source_code'));
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }));
     await settle();
@@ -390,6 +385,7 @@ describe('profil', () => {
       torrentsView: 'compact',
       torrentsFilter: 'downloading',
       downloadsSort: 'added',
+      refreshRate: 'fast',
     };
     const { calls } = fakeFetch({
       'GET /api/profil': () => ({ body: profile }),
@@ -414,11 +410,18 @@ describe('profil', () => {
     select('profile.preferences.torrents_view')?.vm.$emit('update:modelValue', 'compact');
     select('profile.preferences.torrents_filter')?.vm.$emit('update:modelValue', 'downloading');
     select('profile.preferences.downloads_sort')?.vm.$emit('update:modelValue', 'added');
+    // Rafraîchissement (lot 25) : toujours proposé, appliqué au flux temps réel.
+    expect(card.find('[data-test="pref-refresh-rate"]').exists()).toBe(true);
+    select('profile.preferences.refresh_rate')?.vm.$emit('update:modelValue', 'fast');
     await settle();
     await card.get('form').trigger('submit');
     await settle();
     expect(calls.find((c) => c.url === '/api/profil/preferences')?.body).toEqual(saved);
     expect(session.userPreferences).toEqual(saved);
+    expect(live.state.rate).toBe('fast');
+    session.setUserPreferences({ ...session.userPreferences, refreshRate: 'normal' });
+    await settle();
+    expect(live.state.rate).toBe('normal');
   });
 
   it('calcule l’ancienneté et contrôle l’avatar avant l’envoi', () => {

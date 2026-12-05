@@ -5,8 +5,10 @@
 // utilisateur, droits par service (aucun, lecture, écriture ; demande pour
 // Seerr) et par instance Radarr/Sonarr. Un admin a tous les droits : l'éditeur
 // est alors masqué. Seerr configuré : utilisateur Seerr au nom duquel partent
-// les demandes du compte (automatique ou choisi). Emby configuré : utilisateur
-// Emby relié (« Reprendre » et « À suivre » de la page Emby, lot 8.2).
+// les demandes du compte (automatique ou choisi). Emby ou Jellyfin configuré :
+// utilisateur du serveur relié (« Reprendre » et « À suivre » de sa page,
+// lots 8.2 et 28). Tracearr configuré : identité Tracearr du compte, source
+// de son « Vu » (choisie par l'admin seulement, PT-BLANC-01).
 import {
   PASSWORD_MIN_LENGTH,
   type ManagedUser,
@@ -23,8 +25,9 @@ import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import DialogTitle from '../../components/DialogTitle.vue';
 import PasswordField from '../../components/PasswordField.vue';
+import { TRACEARR_LINK_KEY, WATCHED_KEY } from '../activity/watched';
 import PermissionEditor from './PermissionEditor.vue';
-import { EMBY_USERS_KEY, SEERR_LINKS_KEY, usersApi } from './users-api';
+import { SEERR_LINKS_KEY, mediaServerUsersKey, tracearrLinkKey, usersApi } from './users-api';
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{ user: ManagedUser | null }>();
@@ -43,11 +46,18 @@ interface UserForm {
   permissions: UserPermissions;
   /** Utilisateur Seerr choisi ; `AUTO` : lien automatique. */
   seerrUserId: number;
-  /** Utilisateur Emby relié ; `NO_EMBY` : aucun. */
+  /** Utilisateur Emby relié ; `NO_LINK` : aucun. */
   embyUserId: string;
+  /** Utilisateur Jellyfin relié ; `NO_LINK` : aucun. */
+  jellyfinUserId: string;
+  /** Identité Tracearr (jeton) ; `NO_LINK` : aucune. */
+  tracearrKey: string;
 }
-/** Aucun utilisateur Emby relié. */
-const NO_EMBY = '';
+/** Aucun utilisateur du serveur relié. */
+const NO_LINK = '';
+/** Champ du formulaire de chaque serveur relié par l'admin. */
+const LINK_FIELDS = { emby: 'embyUserId', jellyfin: 'jellyfinUserId' } as const;
+type LinkedServer = keyof typeof LINK_FIELDS;
 /** Lien Seerr automatique (une liste ne sait pas sélectionner `null`). */
 const AUTO = 0;
 const form = reactive<UserForm>({
@@ -57,7 +67,9 @@ const form = reactive<UserForm>({
   role: 'user',
   permissions: {},
   seerrUserId: AUTO,
-  embyUserId: NO_EMBY,
+  embyUserId: NO_LINK,
+  jellyfinUserId: NO_LINK,
+  tracearrKey: NO_LINK,
 });
 const errors = ref<string[]>([]);
 
@@ -94,18 +106,53 @@ const seerrItems = computed(() => {
   ];
 });
 
-const embyConfigured = computed(() => isConfigured(session.services, 'emby'));
-const embyUsers = useQuery({
-  queryKey: EMBY_USERS_KEY,
-  queryFn: ({ signal }) => usersApi.embyUsers(signal),
-  enabled: computed(() => open.value && props.user !== null && embyConfigured.value),
+/** Utilisateurs d'un serveur (Emby, Jellyfin) proposés au lien du compte. */
+function serverLink(service: LinkedServer) {
+  const configured = computed(() => isConfigured(session.services, service));
+  const users = useQuery({
+    queryKey: mediaServerUsersKey(service),
+    queryFn: ({ signal }) => usersApi.mediaServerUsers(service, signal),
+    enabled: computed(() => open.value && props.user !== null && configured.value),
+    staleTime: 0,
+    retry: false,
+  });
+  const items = computed(() => [
+    { value: NO_LINK, title: t(`users.${service}.none`) },
+    ...(users.data.value?.users ?? []).map((user) => ({ value: user.id, title: user.name })),
+  ]);
+  return { service, field: LINK_FIELDS[service], configured, users, items };
+}
+const serverLinks = [serverLink('emby'), serverLink('jellyfin')];
+
+const tracearrConfigured = computed(() => isConfigured(session.services, 'tracearr'));
+const tracearr = useQuery({
+  queryKey: computed(() => tracearrLinkKey(props.user?.id ?? 0)),
+  queryFn: ({ signal }) => usersApi.tracearrLink(props.user?.id ?? 0, signal),
+  enabled: computed(() => open.value && props.user !== null && tracearrConfigured.value),
   staleTime: 0,
   retry: false,
 });
-const embyItems = computed(() => [
-  { value: NO_EMBY, title: t('users.emby.none') },
-  ...(embyUsers.data.value?.users ?? []).map((user) => ({ value: user.id, title: user.name })),
-]);
+const tracearrItems = computed(() => {
+  const data = tracearr.data.value;
+  if (data === undefined) return [];
+  const items = [
+    { value: NO_LINK, title: t('users.tracearr.none') },
+    ...data.accounts.map((account) => ({ value: account.key, title: account.name })),
+  ];
+  // Identité associée que Tracearr ne connaît plus : reste affichée pour être retirée.
+  if (data.linked !== null && !data.accounts.some((a) => a.key === data.linked?.key))
+    items.push({
+      value: data.linked.key,
+      title: data.linked.name ?? t('profile.tracearr.unknown_account'),
+    });
+  return items;
+});
+watch(
+  () => tracearr.data.value,
+  (data) => {
+    if (data !== undefined) form.tracearrKey = data.linked?.key ?? NO_LINK;
+  },
+);
 
 watch(open, (visible) => {
   if (!visible) return;
@@ -119,7 +166,9 @@ watch(open, (visible) => {
     role: current?.role ?? 'user',
     permissions: { ...(current?.permissions ?? {}) },
     seerrUserId: current?.seerrUserId ?? AUTO,
-    embyUserId: current?.embyUserId ?? NO_EMBY,
+    embyUserId: current?.embyUserId ?? NO_LINK,
+    jellyfinUserId: current?.jellyfinUserId ?? NO_LINK,
+    tracearrKey: tracearr.data.value?.linked?.key ?? NO_LINK,
   });
 });
 
@@ -127,11 +176,16 @@ function problemsOf(error: unknown): string[] {
   const keys = validationMessages(error).filter((message) => message.includes('.'));
   if (keys.length > 0) return keys;
   if (error instanceof ApiError && error.code === 'LAST_ADMIN') return ['users.error.last_admin'];
+  // Utilisateur Emby ou Jellyfin déjà relié à un autre compte (lot 29).
+  if (error instanceof ApiError && error.code === 'TRACEARR_USER_TAKEN')
+    return ['users.error.tracearr_taken'];
+  if (error instanceof ApiError && error.code === 'MEDIA_USER_TAKEN')
+    return [error.service === 'jellyfin' ? 'users.error.jellyfin_taken' : 'users.error.emby_taken'];
   return ['error.generic.message'];
 }
 
 const submit = useMutation({
-  mutationFn: () => {
+  mutationFn: async () => {
     const permissions = form.role === 'admin' ? {} : form.permissions;
     if (props.user === null) {
       return usersApi.create({
@@ -142,7 +196,7 @@ const submit = useMutation({
         permissions,
       });
     }
-    return usersApi.save(props.user.id, {
+    const saved = await usersApi.save(props.user.id, {
       email: form.email,
       displayName: form.displayName,
       ...(form.password === '' ? {} : { password: form.password }),
@@ -151,16 +205,32 @@ const submit = useMutation({
       ...(seerrLinks.data.value === undefined
         ? {}
         : { seerrUserId: form.seerrUserId === AUTO ? null : form.seerrUserId }),
-      ...(embyUsers.data.value === undefined
-        ? {}
-        : { embyUserId: form.embyUserId === NO_EMBY ? null : form.embyUserId }),
+      // Un lien n'est envoyé que si la liste du serveur a été lue.
+      ...Object.fromEntries(
+        serverLinks
+          .filter((link) => link.users.data.value !== undefined)
+          .map((link) => [link.field, form[link.field] === NO_LINK ? null : form[link.field]]),
+      ),
     });
+    // Identité Tracearr : envoyée seulement si la liste a été lue et le choix changé.
+    const tracearrLink = tracearr.data.value;
+    if (tracearrLink !== undefined && form.tracearrKey !== (tracearrLink.linked?.key ?? NO_LINK)) {
+      await usersApi.setTracearrLink(
+        props.user.id,
+        form.tracearrKey === NO_LINK ? null : form.tracearrKey,
+      );
+    }
+    return saved;
   },
   onMutate: () => (errors.value = []),
   onSuccess: (user) => {
     open.value = false;
-    // Lien Emby peut-être changé : suivi de lecture de la page Emby à relire.
-    void queryClient.invalidateQueries({ queryKey: ['emby', 'progress'] });
+    // Lien peut-être changé : suivi de lecture des pages Emby et Jellyfin, et
+    // « Vu » (lot 30), à relire.
+    for (const link of serverLinks)
+      void queryClient.invalidateQueries({ queryKey: [link.service, 'progress'] });
+    void queryClient.invalidateQueries({ queryKey: WATCHED_KEY });
+    void queryClient.invalidateQueries({ queryKey: TRACEARR_LINK_KEY });
     emit('saved', user);
   },
   onError: (error) => {
@@ -271,26 +341,51 @@ const submit = useMutation({
             />
           </template>
 
-          <template v-if="user !== null && embyConfigured">
+          <template v-for="link in serverLinks" :key="link.service">
+            <template v-if="user !== null && link.configured.value">
+              <v-alert
+                v-if="link.users.isError.value"
+                type="warning"
+                variant="tonal"
+                density="compact"
+                class="mt-4"
+                :data-test="`user-${link.service}-error`"
+                >{{ t(`users.${link.service}.error.load`) }}</v-alert
+              >
+              <v-select
+                v-else
+                v-model="form[link.field]"
+                :items="link.items.value"
+                :loading="link.users.isFetching.value"
+                :label="t(`users.${link.service}.label`)"
+                :hint="t(`users.${link.service}.hint`)"
+                persistent-hint
+                class="mt-4"
+                :data-test="`user-${link.service}`"
+              />
+            </template>
+          </template>
+
+          <template v-if="user !== null && tracearrConfigured">
             <v-alert
-              v-if="embyUsers.isError.value"
+              v-if="tracearr.isError.value || tracearr.data.value?.unavailable"
               type="warning"
               variant="tonal"
               density="compact"
               class="mt-4"
-              data-test="user-emby-error"
-              >{{ t('users.emby.error.load') }}</v-alert
+              data-test="user-tracearr-error"
+              >{{ t('users.tracearr.error.load') }}</v-alert
             >
             <v-select
               v-else
-              v-model="form.embyUserId"
-              :items="embyItems"
-              :loading="embyUsers.isFetching.value"
-              :label="t('users.emby.label')"
-              :hint="t('users.emby.hint')"
+              v-model="form.tracearrKey"
+              :items="tracearrItems"
+              :loading="tracearr.isFetching.value"
+              :label="t('users.tracearr.label')"
+              :hint="t('users.tracearr.hint')"
               persistent-hint
               class="mt-4"
-              data-test="user-emby"
+              data-test="user-tracearr"
             />
           </template>
         </form>

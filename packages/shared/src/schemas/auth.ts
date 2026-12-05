@@ -22,6 +22,15 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 export const csrfTokenResponseSchema = z.object({ token: z.string() });
 export type CsrfTokenResponse = z.infer<typeof csrfTokenResponseSchema>;
 
+/**
+ * Déconnexion : adresse de l'abonnement web push de ce navigateur, retiré du
+ * compte pour qu'un appareil partagé ne reçoive plus ses notifications (#248).
+ */
+export const logoutRequestSchema = z.object({
+  pushEndpoint: z.string().max(2048).optional(),
+});
+export type LogoutRequest = z.infer<typeof logoutRequestSchema>;
+
 export const loginRequestSchema = z.object({
   email: z.string().trim().min(1).max(320),
   // Pas de longueur minimale ici : un mauvais mot de passe est un échec d'identification, pas une erreur de validation.

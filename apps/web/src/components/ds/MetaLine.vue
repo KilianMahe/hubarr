@@ -28,11 +28,16 @@ withDefaults(defineProps<{ tag?: string; muted?: boolean }>(), { tag: 'div', mut
   /* séparateur (16 px) + écart interne de l'élément (4 px) */
   margin-left: -20px;
 }
+/* Un élément court ne se coupe pas : la ligne passe d'abord à la suivante. Un
+   élément plus long que la ligne entière (état détaillé d'un téléchargement)
+   se replie sur plusieurs lignes au lieu d'être coupé net. */
 .meta-line__items > :deep(*) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
 }
 .meta-line__items > :deep(*)::before {
   content: '·';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sondeur des téléchargements bloqués (lot 4), toutes les 2 minutes, abonnés
-// ou non : lit les torrents des clients et les files Radarr/Sonarr (lectures
+// ou non : lit les torrents des clients et les files Radarr/Sonarr/Lidarr/Chaptarr (lectures
 // partagées avec les pages), détecte les blocages (`detect.ts`) et tient la
 // table `stalled_download` :
 // - premier constat gardé en base (le seuil survit aux redémarrages) ;
@@ -16,6 +16,7 @@
 // que le téléchargement ne soit plus bloqué).
 
 import {
+  CHAPTARR_CALENDAR_SLUG,
   SERVICE_SETTINGS,
   TORRENT_CLIENTS,
   type StalledDownload,
@@ -28,8 +29,13 @@ import { ApiError, toApiError } from '../../http/errors';
 import type { AuditTarget } from '../../plugins/audit';
 import { translator } from '../../i18n/translator';
 import { getInstanceBySlug, listEnabledInstances } from '../instances/instances';
-import { sharedMovieQueue, sharedSeriesQueue } from '../media/queue';
-import { radarrClient, sonarrClient } from '../services/clients';
+import {
+  sharedBookQueue,
+  sharedMovieQueue,
+  sharedMusicQueue,
+  sharedSeriesQueue,
+} from '../media/queue';
+import { chaptarrClient, lidarrClient, radarrClient, sonarrClient } from '../services/clients';
 import { isServiceConfigured } from '../services/config';
 import { readResolvedPreferences } from '../settings/preferences';
 import { torrentClient } from '../torrents/clients';
@@ -39,6 +45,7 @@ import { detectStalled, type ArrLink, type Candidate, type QueueSource } from '.
 import { readStalledSettings } from './settings';
 
 const MINUTE = 60_000;
+
 export const STALLED_INTERVAL_MS = 2 * MINUTE;
 export const STALLED_START_DELAY_MS = 15_000;
 
@@ -197,10 +204,24 @@ export class StalledWatcher {
   }
 
   async #replace(arr: ArrLink): Promise<void> {
+    if (arr.service === 'chaptarr') {
+      // Instance unique, sans ligne d'instance.
+      await chaptarrClient(this.#app).deleteQueueItem(arr.queueId, {
+        removeFromClient: true,
+        blocklist: true,
+        skipRedownload: false,
+      });
+      this.#app.live.invalidate(`queue.chaptarr.${arr.slug}`);
+      return;
+    }
     const row = getInstanceBySlug(this.#app.db, arr.service, arr.slug);
     if (row === null) throw new ApiError(404, 'NOT_FOUND');
     const client =
-      arr.service === 'radarr' ? radarrClient(this.#app, row) : sonarrClient(this.#app, row);
+      arr.service === 'radarr'
+        ? radarrClient(this.#app, row)
+        : arr.service === 'sonarr'
+          ? sonarrClient(this.#app, row)
+          : lidarrClient(this.#app, row);
     await client.deleteQueueItem(arr.queueId, {
       removeFromClient: true,
       blocklist: true,
@@ -250,13 +271,15 @@ export class StalledWatcher {
     ).flat();
     const queueSources: QueueSource[] = (
       await Promise.all(
-        (['radarr', 'sonarr'] as const).flatMap((service) =>
+        (['radarr', 'sonarr', 'lidarr'] as const).flatMap((service) =>
           listEnabledInstances(app.db, service).map(async (row) => {
             try {
               const items =
                 service === 'radarr'
                   ? await sharedMovieQueue(app, row)
-                  : await sharedSeriesQueue(app, row);
+                  : service === 'sonarr'
+                    ? await sharedSeriesQueue(app, row)
+                    : await sharedMusicQueue(app, row);
               return [{ service, slug: row.slug, instance: row.name, items }];
             } catch {
               failed.add(`arr:${service}:${row.slug}`);
@@ -266,7 +289,21 @@ export class StalledWatcher {
         ),
       )
     ).flat();
-    // Imports bloqués : signal à l'import automatique (lot 12) des instances activées.
+    // Chaptarr (lot 36c) : instance unique, sous son repère fixe.
+    if (isServiceConfigured(app.db, 'chaptarr')) {
+      try {
+        queueSources.push({
+          service: 'chaptarr',
+          slug: CHAPTARR_CALENDAR_SLUG,
+          instance: SERVICE_SETTINGS.chaptarr.label,
+          items: await sharedBookQueue(app),
+        });
+      } catch {
+        failed.add(`arr:chaptarr:${CHAPTARR_CALENDAR_SLUG}`);
+      }
+    }
+    // Imports bloqués : signal à l'import automatique (lot 12, Lidarr lot 35d,
+    // Chaptarr lot 36d) des instances activées.
     app.autoImport.nudge(queueSources);
     return { candidates: detectStalled(torrentSources, queueSources), failed };
   }

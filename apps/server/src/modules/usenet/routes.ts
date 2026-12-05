@@ -14,6 +14,7 @@
 import {
   USENET_HISTORY_PAGE_SIZE,
   arrOkSchema,
+  MIN_REFRESH_MS,
   usenetAddFileRequestSchema,
   usenetAddUrlRequestSchema,
   usenetBulkRequestSchema,
@@ -29,6 +30,7 @@ import {
 } from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { UPLOAD_BODY_LIMIT } from '../../http/body-limit';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import {
@@ -78,8 +80,8 @@ export function usenetClient(app: FastifyInstance, id: UsenetClientId): UsenetCl
   return id === 'sabnzbd' ? new SabnzbdClient(http) : new NzbgetClient(http);
 }
 
-/** Fraîcheur de la file partagée (relue toutes les 3 s par la page). */
-export const USENET_SHARED_TTL_MS = 2_000;
+/** Fraîcheur de la file partagée : un appel par seconde au plus (cadence Rapide, lot 25). */
+export const USENET_SHARED_TTL_MS = MIN_REFRESH_MS;
 
 /** File Usenet partagée entre la page, le résumé et le flux temps réel (P5.1). */
 export function sharedUsenetQueue(app: FastifyInstance, id: UsenetClientId) {
@@ -262,7 +264,10 @@ export const usenetRoutes: FastifyPluginAsync = async (instance) => {
 
   app.post(
     `${base}/add-file`,
-    { schema: { params: clientParams, body: usenetAddFileRequestSchema, response: ok } },
+    {
+      bodyLimit: UPLOAD_BODY_LIMIT,
+      schema: { params: clientParams, body: usenetAddFileRequestSchema, response: ok },
+    },
     (request) => {
       const files = request.body.files
         .map((file) => ({

@@ -12,11 +12,14 @@
 // - Versions relues chaque heure (et au retour d'un service) ; mises à jour
 //   vérifiées toutes les 6 h (API du service, sinon GitHub, cache 6 h par
 //   dépôt ; aucun appel à GitHub si l'option est désactivée). Une nouvelle
-//   version disponible est notifiée.
+//   version disponible est notifiée. La nouvelle version de Hubarr lui-même
+//   est vérifiée au même moment (`app.appUpdate`, lot 27).
 // - Cumul horaire et purge des échantillons chaque heure.
+// - Relevé horaire de l'occupation des volumes (`app.storage`, lot 38).
 
 import {
   HEALTH_FLAT_SERVICES,
+  INSTANCE_TYPES,
   SERVICE_RELEASE_SOURCES,
   SERVICE_SETTINGS,
   type MonitoredService,
@@ -54,7 +57,7 @@ export function monitoredTargets(app: FastifyInstance): MonitoredTarget[] {
     if (isServiceConfigured(app.db, id))
       targets.push({ key: id, service: id, instance: null, name: SERVICE_SETTINGS[id].label });
   };
-  for (const type of ['radarr', 'sonarr'] as const) {
+  for (const type of INSTANCE_TYPES) {
     for (const row of listEnabledInstances(app.db, type)) {
       targets.push({
         key: `${type}:${row.slug}`,
@@ -141,6 +144,7 @@ export class ServiceMonitor {
       for (const state of this.#states.values()) {
         if (state.update?.source === 'github') state.update = null;
       }
+      this.#app.appUpdate.reset();
     }
     if (!this.#stopped) this.#schedule(readMonitoringSettings(this.#app.db).intervalSeconds * 1000);
   }
@@ -275,6 +279,8 @@ export class ServiceMonitor {
     }
     // Mesures et alertes de TrueNAS (lot 5), au même rythme que les sondes.
     await app.truenas.tick();
+    // Relevé horaire des volumes et prévision du stockage (lot 38).
+    await app.storage.tick();
   }
 
   /** Relit la version des cibles joignables : absente, de plus d'une heure, ou service rétabli. */
@@ -307,8 +313,9 @@ export class ServiceMonitor {
   }
 
   async #checkUpdates(targets: MonitoredTarget[], github: boolean, now: number): Promise<void> {
-    await Promise.all(
-      targets.map(async (target) => {
+    await Promise.all([
+      this.#app.appUpdate.check(),
+      ...targets.map(async (target) => {
         const state = this.#state(target.key);
         let update = await serviceReportedUpdate(this.#app, target);
         if (update === undefined) {
@@ -332,7 +339,7 @@ export class ServiceMonitor {
           });
         }
       }),
-    );
+    ]);
     this.#updatesCheckedAt = now;
   }
 

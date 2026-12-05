@@ -6,6 +6,7 @@
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRefreshInterval } from '../../../app/live';
 import StatusDot from '../../../components/ds/StatusDot.vue';
 import { useSessionStore } from '../../../app/stores/session';
 import {
@@ -22,7 +23,7 @@ const session = useSessionStore();
 const query = useQuery({
   queryKey: ['dashboard', 'status'],
   queryFn: ({ signal }) => dashboardApi.status(signal),
-  refetchInterval: MONITORING_REFRESH_MS,
+  refetchInterval: useRefreshInterval('monitoring', MONITORING_REFRESH_MS),
   retry: false,
 });
 const services = computed(() => query.data.value?.services ?? []);

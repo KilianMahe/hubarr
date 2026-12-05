@@ -24,7 +24,11 @@ import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { DbExecutor } from '../../db/client';
 import { pushSubscription, users } from '../../db/schema';
-import { generateVapidKeys, type VapidKeys } from '../../integrations/notify/webpush';
+import {
+  generateVapidKeys,
+  isP256PublicKey,
+  type VapidKeys,
+} from '../../integrations/notify/webpush';
 import { getSetting, setSetting, SETTING_KEYS } from '../settings/settings';
 import { readUserPermissions } from '../users/users';
 
@@ -177,6 +181,30 @@ export function updateDeviceEvents(
 
 export function deleteDevice(db: DbExecutor, id: number): void {
   db.delete(pushSubscription).where(eq(pushSubscription.id, id)).run();
+}
+
+/**
+ * Supprime les abonnements dont la clé n'est pas un point P-256 : enregistrés
+ * avant le contrôle des abonnements (#236), ils échouaient à chaque envoi
+ * (#247). Renvoie le nombre d'appareils supprimés.
+ */
+export function purgeInvalidDevices(db: DbExecutor): number {
+  const invalid = db
+    .select({ id: pushSubscription.id, p256dh: pushSubscription.p256dh })
+    .from(pushSubscription)
+    .all()
+    .filter((row) => !isP256PublicKey(row.p256dh))
+    .map((row) => row.id);
+  if (invalid.length > 0)
+    db.delete(pushSubscription).where(inArray(pushSubscription.id, invalid)).run();
+  return invalid.length;
+}
+
+/** Retire l'appareil d'un compte d'après l'adresse de son abonnement (déconnexion, #248). */
+export function deleteDeviceByEndpoint(db: DbExecutor, userId: number, endpoint: string): void {
+  db.delete(pushSubscription)
+    .where(and(eq(pushSubscription.userId, userId), eq(pushSubscription.endpoint, endpoint)))
+    .run();
 }
 
 export function markDelivered(db: DbExecutor, id: number, at: Date): void {

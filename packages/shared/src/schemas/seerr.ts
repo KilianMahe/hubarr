@@ -15,6 +15,13 @@ const nullableNumber = z.number().nullable();
 export const seerrObjectSchema = z.looseObject({});
 export type SeerrObject = z.infer<typeof seerrObjectSchema>;
 
+/**
+ * Demandeur proposé à la modification d'une demande (`GET /api/jellyseerr/users`,
+ * écriture sur Seerr) : nom seulement, jamais l'adresse ni les droits (PT-GRIS-01).
+ */
+export const seerrRequesterSchema = z.object({ id: z.number(), displayName: z.string() });
+export type SeerrRequester = z.infer<typeof seerrRequesterSchema>;
+
 export const SEERR_REQUEST_FILTERS = [
   'all',
   'pending',
@@ -55,6 +62,9 @@ export const seerrRequestSchema = z.looseObject({
     })
     .nullable(),
   displayStatus: seerrRequestStatusSchema,
+  /** Demandeur et dernier modificateur : nom seulement, jamais l'adresse (#244). */
+  requestedBy: seerrRequesterSchema.nullable().optional(),
+  modifiedBy: seerrRequesterSchema.nullable().optional(),
 });
 export type SeerrRequest = z.infer<typeof seerrRequestSchema>;
 

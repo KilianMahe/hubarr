@@ -2,7 +2,10 @@
 // Page Monitoring (lot 3), desktop et mobile : une sonde lancée par
 // « Actualiser », une carte par service ou instance (statut, version, mise à
 // jour signalée par le service ou par le faux GitHub), frise de la période,
-// latence en fenêtre, réglages ; lien depuis la carte Services (desktop).
+// latence en fenêtre, réglages ; entrée Services du menu (desktop, rail et
+// page Plus du mobile), avec le nombre de services qui répondent.
+// Prévision du stockage (lot 38) : volumes relevés par ce passage (disque du
+// dossier racine Radarr, pools TrueNAS), encore sans tendance.
 
 import { expect, test } from '@playwright/test';
 
@@ -41,6 +44,16 @@ test('monitoring : cartes, mises à jour, période, latence, réglages', async (
     0,
   );
 
+  // Stockage : premier relevé, pas encore assez de recul pour une tendance.
+  const storage = page.getByTestId('monitoring-storage');
+  const movies = storage.locator('[data-volume="arr:/movies"]');
+  await expect(movies).toContainText('Radarr · Sonarr');
+  await expect(movies.getByTestId('storage-percent')).toHaveText('75 %');
+  await expect(movies.getByTestId('storage-forecast')).toHaveText(
+    'Mesures insuffisantes (24 h minimum)',
+  );
+  await expect(storage.locator('[data-volume="truenas:tank"]')).toContainText('Pool TrueNAS');
+
   // Frise de la période (48 tranches sur 24 h, 56 sur 7 jours).
   await expect(films.locator('.strip__cell')).toHaveCount(48);
   await page.getByTestId('monitoring-range-7d').click();
@@ -68,11 +81,28 @@ test('monitoring : cartes, mises à jour, période, latence, réglages', async (
   await interval.fill('60');
   await page.getByTestId('monitoring-settings-save').click();
   await expect(page.getByTestId('monitoring-settings-save')).toBeDisabled();
-  await page.goto('/monitoring');
 
-  if (!isMobile) {
-    await page.getByTestId('health-card').click();
-    await page.getByTestId('health-card-monitoring').click();
+  // Entrée Services du menu (admins) : compteur `ok/total`, lien vers Monitoring.
+  const entry = page.locator('[data-drawer-item="monitoring"]');
+  if (isMobile) {
+    await page.goto('/plus');
+    await expect(entry.getByTestId('drawer-health-count')).toHaveText(/^\d+\/\d+$/);
+    await entry.click();
     await expect(page).toHaveURL(/\/monitoring$/);
+  } else {
+    await page.goto('/tableau-de-bord');
+    await expect(entry.getByTestId('drawer-health-count')).toHaveText(/^\d+\/\d+$/);
+    await entry.click();
+    await expect(page).toHaveURL(/\/monitoring$/);
+    // Rail : icône seule, compteur dans le libellé ; la barre est rouverte ensuite.
+    await page.goto('/tableau-de-bord');
+    await page.getByTestId('drawer-rail-toggle').click();
+    await expect(entry).toHaveAttribute(
+      'aria-label',
+      /^Services · \d+ services sur \d+ répondent$/,
+    );
+    await entry.click();
+    await expect(page).toHaveURL(/\/monitoring$/);
+    await page.getByTestId('drawer-rail-toggle').click();
   }
 });

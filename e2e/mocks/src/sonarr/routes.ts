@@ -532,6 +532,28 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
       });
     return paged(records, request);
   });
+  // Événements depuis une date (résumé de la semaine, lot 39) : chaque fichier
+  // d'épisode est un import à sa date d'ajout ; de l'historique, les autres
+  // événements seulement (ses imports sont déjà des fichiers).
+  app.get('/api/v3/history/since', async (request) => {
+    const { date, eventType } = request.query as { date?: string; eventType?: string };
+    const since = Date.parse(date ?? '');
+    const imports = state.files.map((file) => ({
+      id: 10_000 + file.id,
+      seriesId: file.seriesId,
+      episodeId: state.episodes.find((episode) => episode.episodeFileId === file.id)?.id ?? 0,
+      eventType: 'downloadFolderImported',
+      date: file.dateAdded,
+      sourceTitle: file.relativePath,
+      quality: file.quality,
+    }));
+    const others = state.history.filter((event) => event.eventType !== 'downloadFolderImported');
+    return [...imports, ...others].filter(
+      (event) =>
+        (Number.isNaN(since) || Date.parse(String(event.date)) >= since) &&
+        (eventType === undefined || event.eventType === eventType),
+    );
+  });
   app.get('/api/v3/blocklist', async (request) => paged(state.blocklist, request));
   app.delete('/api/v3/blocklist/:id', async (request) => {
     const id = Number((request.params as { id: string }).id);

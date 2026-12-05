@@ -118,17 +118,33 @@ export const folderSuggestionsSchema = z.object({
 });
 export type FolderSuggestions = z.infer<typeof folderSuggestionsSchema>;
 
+/** Carte recommandée, avec les titres regardés qui la proposent. */
+export const recommendedCardSchema = tmdbCardSchema.extend({
+  /** Titres regardés qui le recommandent (« Parce que vous avez regardé… »), du plus récent au plus ancien. */
+  because: z.array(z.string()),
+  /** Nombre de titres regardés qui le recommandent (tri par pertinence). */
+  hits: z.number().int().nonnegative(),
+  /** Genres TMDB (filtre par genre). */
+  genreIds: z.array(z.number().int()),
+});
+export type RecommendedCard = z.infer<typeof recommendedCardSchema>;
+
 /**
- * « D'après ce que vous avez regardé » (`GET /api/decouverte/regardes`,
- * lot 8) : recommandations TMDB à partir des lectures récentes Tracearr de
- * l'utilisateur connecté, sans les titres déjà vus.
+ * Recommandations personnelles (`GET /api/decouverte/regardes`, lots 8 et
+ * 31) : recommandations TMDB des 20 derniers titres regardés par
+ * l'utilisateur connecté (Tracearr, Plex, Emby, Jellyfin), mises en commun,
+ * sans les titres déjà vus. Page « Recommandé pour vous », rangée de Découvrir
+ * et widget de l'accueil.
  */
 export const watchedSuggestionsSchema = z.object({
-  /** Un compte Tracearr est associé à l'utilisateur connecté. */
+  /** Une source de lectures (Tracearr ou serveur média) est reliée au compte. */
   linked: z.boolean(),
   /** Titres regardés qui ont servi de point de départ. */
   seeds: z.number().int().nonnegative(),
-  results: z.array(tmdbCardSchema),
+  /** Leurs titres, du plus récemment regardé au plus ancien (filtre « D'après »). */
+  sources: z.array(z.string()),
+  /** 100 au plus, du plus pertinent au moins pertinent. */
+  results: z.array(recommendedCardSchema),
 });
 export type WatchedSuggestions = z.infer<typeof watchedSuggestionsSchema>;
 

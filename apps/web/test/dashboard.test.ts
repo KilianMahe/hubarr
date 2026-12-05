@@ -127,7 +127,9 @@ function page(overrides: Partial<DashboardPage> & { layout?: Sections } = {}): D
       transmission: false,
       tracearr: false,
       emby: false,
+      jellyfin: false,
       plex: false,
+      resume: false,
       truenas: false,
       gluetun: false,
       downloads: false,
@@ -895,7 +897,7 @@ describe('surveillance des téléchargements', () => {
             ],
           },
         }),
-        'GET /api/tracearr/watched': () => ({
+        'GET /api/watched': () => ({
           body: {
             linked: true,
             movies: [603],

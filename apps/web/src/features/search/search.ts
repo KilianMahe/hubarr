@@ -1,21 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Recherche globale de la barre du haut (P4.5) : appels (`/api/medias/:slug/
-// search` et `/search/online`), recherches récentes (navigateur) et
-// construction d'un ajout rapide sans TMDB pour un résultat en ligne.
+// search`, avec les filtres de type et d'état du lot 37, et `/search/online`),
+// recherches récentes (navigateur), construction d'un ajout rapide sans TMDB
+// pour un résultat en ligne, et petites aides de la fenêtre de recherche.
 
 import {
   localSearchResponseSchema,
   onlineSearchResponseSchema,
   type BootstrapServices,
+  type LocalSearchHit,
+  type LocalSearchState,
+  type LocalSearchTypeFilter,
   type OnlineSearchHit,
   type ResolvedMedia,
+  type ServiceId,
 } from '@hubarr/shared';
 import { api } from '../../app/api/client';
 
 export const searchApi = {
-  local: (slug: string, q: string, signal?: AbortSignal) =>
+  local: (
+    slug: string,
+    q: string,
+    filters: { type: LocalSearchTypeFilter; state: LocalSearchState },
+    signal?: AbortSignal,
+  ) =>
     api.get(
-      `/api/medias/${encodeURIComponent(slug)}/search?q=${encodeURIComponent(q)}`,
+      `/api/medias/${encodeURIComponent(slug)}/search?${new URLSearchParams({ q, ...filters }).toString()}`,
       localSearchResponseSchema,
       signal,
     ),
@@ -83,4 +93,24 @@ export function resolvedFromHit(hit: OnlineSearchHit, services: BootstrapService
         tmdbId: hit.tmdbId ?? 0,
         seriesType: 'standard',
       };
+}
+
+/** Service d'origine d'un résultat local (repère de couleur, libellé). */
+export const HIT_SERVICE: Record<LocalSearchHit['type'], ServiceId> = {
+  film: 'radarr',
+  serie: 'sonarr',
+  artiste: 'lidarr',
+  livre: 'chaptarr',
+};
+
+/** Correspondances assez sûres pour la carte du meilleur résultat. */
+export function isBestHit(hit: LocalSearchHit | undefined): boolean {
+  return (
+    hit !== undefined && (hit.match === 'exact' || hit.match === 'prefix' || hit.match === 'words')
+  );
+}
+
+/** Requête sans l'année finale reconnue par le serveur (« dune 2021 » → « dune »). */
+export function withoutYear(q: string, year: number): string {
+  return q.replace(new RegExp(`\\s+\\(?${String(year)}\\)?\\s*$`), '').trim();
 }

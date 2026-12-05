@@ -262,6 +262,8 @@ export interface RecentWatchedTitle {
   mediaType: 'movie' | 'tv';
   tmdbId: number | null;
   tvdbId: number | null;
+  /** Dernière lecture terminée (ISO 8601). */
+  at: string;
 }
 
 /** Lignes relues au plus pour trouver les derniers titres regardés. */
@@ -282,6 +284,7 @@ export function recentWatchedTitles(
       mediaType: tracearrWatch.mediaType,
       tmdbId: tracearrWatch.tmdbId,
       tvdbId: tracearrWatch.tvdbId,
+      watchedAt: tracearrWatch.watchedAt,
     })
     .from(tracearrWatch)
     .where(and(eq(tracearrWatch.tracearrUserId, tracearrUserId), eq(tracearrWatch.watched, true)))
@@ -297,7 +300,12 @@ export function recentWatchedTitles(
     const key = `${mediaType}:${row.tmdbId ?? ''}:${row.tvdbId ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ mediaType, tmdbId: row.tmdbId, tvdbId: row.tvdbId });
+    out.push({
+      mediaType,
+      tmdbId: row.tmdbId,
+      tvdbId: row.tvdbId,
+      at: row.watchedAt.toISOString(),
+    });
   }
   return out;
 }

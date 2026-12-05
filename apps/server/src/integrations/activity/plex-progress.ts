@@ -9,16 +9,33 @@
 // - Séries commencées non finies : séries des bibliothèques de séries
 //   (`type=2`) dont une partie seulement des épisodes est vue
 //   (`viewedLeafCount` / `leafCount`).
-// - Historique (jeton du propriétaire, tous les comptes) :
+// - Historique (jeton du propriétaire, tous les comptes ; lot 26.2 : aussi
+//   par page, pour l'onglet Historique, et noms des comptes par `/accounts`) :
 //   `/status/sessions/history/all` trié du plus récent au plus ancien, lu par
 //   pages jusqu'à la date de début ; l'historique ne porte pas la durée, lue
 //   par lots sur `/library/metadata/<id,id,…>`. Le temps de visionnage est donc
 //   une estimation : la durée de chaque titre vu.
+// - Titres vus (« Vu », lot 30) : films et épisodes vus (`viewCount` > 0,
+//   filtre `viewCount>>=0` côté Plex, vérifié ici), séries avec leurs
+//   identifiants externes (`includeGuids`).
 // Aucune méthode ne lève : une panne donne `null`.
 
 import type { ProgressItem, PausedShow } from '@hubarr/shared';
-import type { HttpClient } from '../http';
-import { clampPercent, episodeCode, int, isoFromUnix, rows, safeGet, text } from './common';
+import type { HttpClient, Query } from '../http';
+import {
+  VIEWED_MAX_ROWS,
+  VIEWED_PAGE,
+  clampPercent,
+  episodeCode,
+  int,
+  addRecentlyViewed,
+  isoFromUnix,
+  type RecentlyViewed,
+  rows,
+  safeGet,
+  text,
+  type ViewedTitles,
+} from './common';
 import { container, externalIds, isPlexRatingKey, plexPoster } from './plex';
 
 /** Éléments de « Reprendre » et « À suivre » gardés. */
@@ -96,11 +113,27 @@ export function byLastViewed<T extends { lastViewedAt: string | null; title: str
   return (a.title ?? '').localeCompare(b.title ?? '');
 }
 
-/** Lecture de l'historique : compte, élément, date (secondes). */
+/** Lecture de l'historique : compte, élément, date (secondes) et ce qui a été vu. */
 export interface PlexHistoryRow {
+  /** `accountID` du serveur : 1 pour le propriétaire, sinon l'identifiant plex.tv. */
   accountId: string;
   ratingKey: string | null;
   viewedAt: number;
+  /** Entrée de l'historique (`historyKey`), `null` si absente. */
+  historyKey: string | null;
+  /** `movie`, `episode`, ou autre type (musique…). */
+  mediaType: string | null;
+  title: string | null;
+  seriesName: string | null;
+  /** Série d'un épisode (`grandparentKey`). */
+  seriesKey: string | null;
+  episodeCode: string | null;
+}
+
+/** `/library/metadata/123` → `123`. */
+function metadataKey(value: unknown): string | null {
+  const match = /^\/library\/metadata\/(\d{1,12})$/.exec(text(value) ?? '');
+  return match?.[1] ?? null;
 }
 
 export function plexHistoryRows(data: unknown): PlexHistoryRow[] {
@@ -109,8 +142,33 @@ export function plexHistoryRows(data: unknown): PlexHistoryRow[] {
     const viewedAt = int(row.viewedAt);
     if (accountId === null || viewedAt <= 0) return [];
     const key = text(row.ratingKey);
-    return [{ accountId, ratingKey: key !== null && isPlexRatingKey(key) ? key : null, viewedAt }];
+    const mediaType = text(row.type);
+    const episode = mediaType === 'episode';
+    return [
+      {
+        accountId,
+        ratingKey: key !== null && isPlexRatingKey(key) ? key : null,
+        viewedAt,
+        historyKey: text(row.historyKey),
+        mediaType,
+        title: text(row.title),
+        seriesName: episode ? text(row.grandparentTitle) : null,
+        seriesKey: episode ? metadataKey(row.grandparentKey) : null,
+        episodeCode: episodeCode(mediaType, row.parentIndex, row.index),
+      },
+    ];
   });
+}
+
+/** Noms des comptes du serveur (`/accounts`) : identifiant → nom. */
+export function plexAccountNames(data: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const row of rows(container(data).Account)) {
+    const id = text(row.id);
+    const name = text(row.name);
+    if (id !== null && name !== null && id !== '0') out.set(id, name);
+  }
+  return out;
 }
 
 export class PlexProgressClient {
@@ -167,6 +225,30 @@ export class PlexProgressClient {
     return { rows: out, truncated: true };
   }
 
+  /**
+   * Une page de l'historique, la plus récente d'abord (`accountId` : un seul
+   * compte) ; `null` en cas de panne.
+   */
+  async historyPage(
+    start: number,
+    size: number,
+    accountId?: string,
+  ): Promise<PlexHistoryRow[] | null> {
+    const response = await safeGet(this.http, '/status/sessions/history/all', {
+      sort: 'viewedAt:desc',
+      'X-Plex-Container-Start': start,
+      'X-Plex-Container-Size': size,
+      ...(accountId === undefined ? {} : { accountID: accountId }),
+    });
+    return response?.ok ? plexHistoryRows(response.data) : null;
+  }
+
+  /** Noms des comptes du serveur ; `null` en cas de panne. */
+  async accountNames(): Promise<Map<string, string> | null> {
+    const response = await safeGet(this.http, '/accounts');
+    return response?.ok ? plexAccountNames(response.data) : null;
+  }
+
   /** Durée (ms) des éléments encore présents sur le serveur. */
   async durations(keys: readonly string[]): Promise<Map<string, number>> {
     const out = new Map<string, number>();
@@ -209,6 +291,71 @@ export class PlexProgressClient {
       if (!seasons?.ok) return null;
       out.seasons.push(...plexWatchSeasons(seasons.data));
     }
+    return out;
+  }
+
+  /** Éléments d'une bibliothèque, lus par pages ; `null` si une page échoue. */
+  async #sectionRows(key: string, query: Query): Promise<Record<string, unknown>[] | null> {
+    const out: Record<string, unknown>[] = [];
+    for (let start = 0; start < VIEWED_MAX_ROWS; start += VIEWED_PAGE) {
+      const response = await safeGet(this.http, `/library/sections/${key}/all`, {
+        ...query,
+        'X-Plex-Container-Start': start,
+        'X-Plex-Container-Size': VIEWED_PAGE,
+      });
+      if (!response?.ok) return null;
+      const page = rows(container(response.data).Metadata);
+      out.push(...page);
+      if (page.length < VIEWED_PAGE) break;
+    }
+    return out;
+  }
+
+  /**
+   * Films et épisodes vus par l'utilisateur du jeton, toutes bibliothèques
+   * confondues ; `null` si une lecture échoue.
+   */
+  async viewed(): Promise<ViewedTitles | null> {
+    const sections = await safeGet(this.http, '/library/sections');
+    if (!sections?.ok) return null;
+    const out: ViewedTitles = { movies: [], episodes: [], recent: [] };
+    const recent = new Map<string, RecentlyViewed>();
+    const seen = { 'viewCount>>': 0 };
+    for (const dir of rows(container(sections.data).Directory)) {
+      const key = text(dir.key);
+      const type = text(dir.type);
+      if (key === null || !/^\d+$/.test(key)) continue;
+      if (type === 'movie') {
+        const movies = await this.#sectionRows(key, { type: 1, includeGuids: 1, ...seen });
+        if (movies === null) return null;
+        for (const movie of movies) {
+          const ids = externalIds(movie);
+          if (int(movie.viewCount) <= 0 || ids.length === 0) continue;
+          out.movies.push(ids);
+          addRecentlyViewed(recent, 'movie', ids, isoFromUnix(movie.lastViewedAt));
+        }
+      } else if (type === 'show') {
+        const [shows, episodes] = await Promise.all([
+          this.#sectionRows(key, { type: 2, includeGuids: 1 }),
+          this.#sectionRows(key, { type: 4, ...seen }),
+        ]);
+        if (shows === null || episodes === null) return null;
+        const showIds = new Map<string, string[]>();
+        for (const show of shows) {
+          const id = text(show.ratingKey);
+          if (id !== null) showIds.set(id, externalIds(show));
+        }
+        for (const episode of episodes) {
+          const ids = showIds.get(text(episode.grandparentRatingKey) ?? '');
+          if (int(episode.viewCount) <= 0 || ids === undefined || ids.length === 0) continue;
+          if (typeof episode.parentIndex !== 'number' || typeof episode.index !== 'number')
+            continue;
+          out.episodes.push({ showIds: ids, season: episode.parentIndex, episode: episode.index });
+          addRecentlyViewed(recent, 'show', ids, isoFromUnix(episode.lastViewedAt));
+        }
+      }
+    }
+    out.recent = [...recent.values()];
     return out;
   }
 

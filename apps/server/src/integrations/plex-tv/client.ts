@@ -21,6 +21,7 @@
 import type { PlexOwnedServer, PlexServerConnection } from '@hubarr/shared';
 import { request, type Dispatcher } from 'undici';
 import { defaultDispatcher } from '../http/base-client';
+import { BODY_LIMITS, readCapped, readCappedText } from '../http/body-limit';
 import { record, rows, text } from '../activity/common';
 
 export const DEFAULT_PLEX_TV_ORIGIN = 'https://plex.tv';
@@ -107,7 +108,17 @@ async function call(
   } catch (error) {
     throw new PlexTvError(`plex.tv ${path} : ${error instanceof Error ? error.message : 'échec'}`);
   }
-  const body = await response.body.text();
+  let body: string;
+  try {
+    // Plafonnée (#250) : plex.tv ou un serveur se faisant passer pour lui.
+    body = await readCappedText(
+      response.body,
+      BODY_LIMITS.small * 8,
+      response.headers['content-length'],
+    );
+  } catch {
+    throw new PlexTvError(`plex.tv ${path} : réponse trop longue`);
+  }
   if (response.statusCode < 200 || response.statusCode >= 300) {
     throw new PlexTvError(
       `plex.tv ${path} : HTTP ${String(response.statusCode)}`,
@@ -380,8 +391,8 @@ export async function fetchAvatar(deps: PlexTvDeps, url: string): Promise<Buffer
         await response.body.dump();
         return null;
       }
-      const data = Buffer.from(await response.body.arrayBuffer());
-      return data.length > AVATAR_MAX_BYTES ? null : data;
+      // Lecture arrêtée au plafond, même sans `content-length` (#250).
+      return await readCapped(response.body, AVATAR_MAX_BYTES);
     }
     return null;
   } catch {

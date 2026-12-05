@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Import automatique des téléchargements que Radarr ou Sonarr n'ont pas pu
-// importer (« Unknown Movie », « Unable to parse »…), lot 12. Réservé aux
-// admins, tout dans Paramètres › Tâches planifiées (tâche `arr_auto_import` :
+// Import automatique des téléchargements que Radarr, Sonarr, Lidarr (lot 35d)
+// ou Chaptarr (lot 36d, instance unique de slug `chaptarr`) n'ont pas pu
+// importer (« Unknown Movie », « Unable to parse »…), lot 12.
+// Réservé aux admins, tout dans Paramètres › Tâches planifiées (tâche `arr_auto_import` :
 // activation, fréquence, instances traitées, aperçu en fenêtre) :
-//   GET  /api/admin/settings/tasks/arr_auto_import/instances                   instances Radarr/Sonarr
+//   GET  /api/admin/settings/tasks/arr_auto_import/instances                   instances Radarr/Sonarr/Lidarr/Chaptarr
 //   POST /api/admin/settings/tasks/arr_auto_import/instances/save              inclure une instance
 //   GET  /api/admin/settings/tasks/arr_auto_import/instances/:service/:slug    aperçu, sans effet
 //   POST /api/admin/settings/tasks/arr_auto_import/instances/:service/:slug/run passage immédiat
@@ -32,6 +33,12 @@ export const AUTO_IMPORT_SKIP_REASONS = [
   'year_mismatch',
   /** Série trouvée, épisodes introuvables. */
   'no_episodes',
+  /** Album identifié par Lidarr sans ses pistes ou son édition (lot 35d). */
+  'no_tracks',
+  /** Lidarr, Chaptarr : aucun grab connu pour ce téléchargement, l'album ou le livre ne peut être comparé. */
+  'no_grab',
+  /** Livre identifié par Chaptarr sans son édition (lot 36d). */
+  'no_edition',
   /** L'application refuserait encore l'import (« Not an upgrade »…). */
   'rejected',
   /** Vérification par l'application impossible (instance en erreur). */
@@ -57,7 +64,7 @@ export const autoImportFileSchema = z.object({
   reason: z.enum(AUTO_IMPORT_SKIP_REASONS).nullable(),
   /** Motifs de refus de l'application (raison `rejected`). */
   rejections: z.array(z.string()),
-  /** Film ou série retenu (ou désigné par la première source, si le fichier est ignoré). */
+  /** Film, série, album ou livre retenu (ou désigné par la première source, si le fichier est ignoré). */
   target: z
     .object({ id: z.number().int(), title: z.string(), year: z.number().int().nullable() })
     .nullable(),
@@ -96,7 +103,7 @@ export const autoImportRunSchema = z.object({
 });
 export type AutoImportRun = z.infer<typeof autoImportRunSchema>;
 
-const arrServiceSchema = z.enum(['radarr', 'sonarr']);
+const arrServiceSchema = z.enum(['radarr', 'sonarr', 'lidarr', 'chaptarr']);
 const slugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*$/);
 
 /** Instance visée par l'aperçu ou un passage immédiat. */
@@ -106,7 +113,7 @@ export const autoImportInstanceParamsSchema = z.object({
 });
 export type AutoImportInstanceParams = z.infer<typeof autoImportInstanceParamsSchema>;
 
-/** Instance Radarr/Sonarr dans le réglage de la tâche. */
+/** Instance Radarr/Sonarr/Lidarr (ou Chaptarr) dans le réglage de la tâche. */
 export const autoImportInstanceSchema = z.object({
   service: arrServiceSchema,
   slug: z.string(),

@@ -5,7 +5,7 @@
 // `compact` (tableau de bord, maquette P0, P5b.1 D3), une ligne de résumé et
 // une ligne dense par lecture (vignette, titre, utilisateur · appareil,
 // décision, débit, progression).
-import type { Activity, ActivitySession } from '@hubarr/shared';
+import type { Activity, ActivityServiceId, ActivitySession } from '@hubarr/shared';
 import { useI18n } from 'vue-i18n';
 import EmptyState from '../../components/EmptyState.vue';
 import MediaListItem from '../../components/ds/MediaListItem.vue';
@@ -16,7 +16,7 @@ import { activitySummary } from './activity-api';
 
 const props = defineProps<{
   activity: Activity | undefined;
-  service: 'tautulli' | 'tracearr' | 'emby' | 'plex';
+  service: ActivityServiceId;
   emptyKey: string;
   compact?: boolean;
   /** Titre de la section (« En cours de lecture »), suivi du résumé en mono. */
@@ -27,8 +27,8 @@ const { t } = useI18n();
 const errorKey = (error: string) =>
   props.service === 'tautulli'
     ? `dashboard.plex.error.${error}`
-    : props.service === 'emby'
-      ? `dashboard.emby.error.${error}`
+    : props.service === 'emby' || props.service === 'jellyfin'
+      ? `dashboard.${props.service}.error.${error}`
       : props.service === 'plex'
         ? `activity.plex.error.${error}`
         : `dashboard.plex.error_tracearr.${error}`;

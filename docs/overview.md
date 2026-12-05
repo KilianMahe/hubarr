@@ -21,11 +21,11 @@ Hubarr replaces none of these services: it **drives** them through their APIs. I
 
 <!-- Même liste que la section « Features » de README.md : garder les deux à jour ensemble. -->
 
-- **Libraries**: several Radarr and Sonarr instances, grid, list or table with filters and bulk actions, detail pages with files, history and interactive release search, quick add from any screen; full Radarr, Sonarr and Prowlarr administration, Bazarr subtitles. → [Radarr/Sonarr administration](./arr-administration.md)
+- **Libraries**: several Radarr and Sonarr instances, grid, list or table with filters and bulk actions, detail pages with files, history and interactive release search, quick add from any screen; a **Music** page for Lidarr (artists, albums, tracks, releases); a **Books** page for Chaptarr (books and audiobooks, authors, releases); full Radarr, Sonarr and Prowlarr administration, Bazarr subtitles. → [Radarr/Sonarr administration](./arr-administration.md), [Lidarr](./lidarr.md), [Chaptarr](./chaptarr.md)
 - **Discover and search**: TMDB trends, collections and people with each title's state in your libraries, shared watchlist, calendar of every instance with an iCal feed, global search (`Ctrl+K`). → [Discover](./discover.md), [Calendar](./calendar.md)
 - **Requests**: approve or decline Seerr requests and manage its users; a **Request** access level lets an account request movies and shows from discover. → [Seerr](./seerr.md)
 - **Downloads**: one list for every torrent and Usenet client, detail sheets, bulk actions, speed limits, VPN status; stalled downloads detected, and downloads Radarr or Sonarr could not import imported automatically. → [Stalled downloads](./stalled-downloads.md), [Automatic import](./auto-import.md)
-- **Activity and statistics**: live streams from Plex, Emby, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next. → [Plex](./plex.md), [Automatic languages](./plex-languages.md)
+- **Activity and statistics**: live streams from Plex, Emby, Jellyfin, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next; alerts when streams transcode too much or use too much bandwidth. → [Plex](./plex.md), [Automatic languages](./plex-languages.md), [Playback alerts](./playback-alerts.md)
 - **Library maintenance**: cleanup suggestions (titles nobody watches, or that everyone has watched, sorted by the space they would free) and orphan files on disk. → [Cleanup](./cleanup.md), [Orphan files](./orphan-files.md)
 - **Monitoring and notifications**: status, latency and uptime of every service, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](./monitoring.md), [Notifications](./notifications.md)
 - **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a grid, under a **To do** list of what needs attention. → [Dashboard](./dashboard.md)
@@ -39,22 +39,32 @@ Hubarr replaces none of these services: it **drives** them through their APIs. I
 | **Administrator** | Created by the setup wizard | Everything: service configuration, settings, Radarr/Sonarr/Prowlarr/Bazarr/Seerr administration, download clients, additions and deletions |
 | **User**          | Created by an administrator | The services the administrator opens to them, read-only, request (Seerr) or read and write, per service and per Radarr/Sonarr instance     |
 
-Accounts and their access are managed in **Settings → Users** ([Users and access](./users.md)). Each account manages its **profile** (display name, e-mail, password, avatar) and its **display preferences**: the view the Radarr and Sonarr libraries open on, and the view and filter of the torrent list. These preferences follow the account on every device.
+Accounts and their access are managed in **Settings → Users** ([Users and access](./users.md)). Each account manages its **profile** (display name, e-mail, password, avatar) and its **display preferences**: the view the Radarr and Sonarr libraries open on, the view and filter of the torrent list, the sort of the Downloads page, and the **refresh rate**. These preferences follow the account on every device.
+
+The **refresh rate** sets how often the live data of every page is read again:
+
+| Rate       | Speeds and queues | System (TrueNAS) | Now playing | Monitoring and health |
+| ---------- | ----------------- | ---------------- | ----------- | --------------------- |
+| **Eco**    | every 9 s         | every 30 s       | every 30 s  | every 90 s            |
+| **Normal** | every 3 s         | every 10 s       | every 10 s  | every 30 s            |
+| **Fast**   | every second      | every 2 s        | every 5 s   | every 15 s            |
+
+These are the values of the main pages (the torrent list, the TrueNAS page, the Activity pages, the Monitoring page): every refresh of a family follows the same rule (Eco: three times less often; Fast: down to the family's floor). Several tabs or accounts in **Fast** never make Hubarr call a service more than once per second for the same data. A tab hidden for more than 15 seconds stops reading anything until it is shown again.
 
 ## Key concepts
 
-| Concept             | Definition                                                                                                                                                                                                                       |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Service**         | A third-party application driven by Hubarr (17 in total, see below). A service is _configured_ (URL and credentials saved), _enabled_ or not, and _shown in the menu_ or not.                                                    |
-| **Instance**        | One installation of a service. Radarr and Sonarr accept **several instances** (for example "Movies" and "Movies 4K"); one is the _default_ instance. Each instance has a **slug** used in addresses (`/medias/movies-4k/films`). |
-| **Library**         | All movies (Radarr) or shows (Sonarr) of an instance, with their state: monitored, downloaded, missing, below the quality cutoff.                                                                                                |
-| **Queue**           | Downloads in progress as seen by Radarr or Sonarr, with their issues (import blocked, failure).                                                                                                                                  |
-| **Release**         | A downloadable version of a movie or episode, found by the indexers, that can be grabbed manually.                                                                                                                               |
-| **Indexer**         | A source of releases, managed by Prowlarr and synced to Radarr and Sonarr.                                                                                                                                                       |
-| **Download client** | qBittorrent, Transmission, Deluge (torrent) or SABnzbd, NZBGet (Usenet).                                                                                                                                                         |
-| **Request**         | A movie or show request made in Seerr by a media server user, to approve or decline.                                                                                                                                             |
-| **Watchlist**       | A list of TMDB titles to keep in mind, shared by the install, with notes.                                                                                                                                                        |
-| **Health**          | Whether each service and instance is reachable, checked continuously.                                                                                                                                                            |
+| Concept             | Definition                                                                                                                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Service**         | A third-party application driven by Hubarr (17 in total, see below). A service is _configured_ (URL and credentials saved), _enabled_ or not, and _shown in the menu_ or not.                                                            |
+| **Instance**        | One installation of a service. Radarr, Sonarr and Lidarr accept **several instances** (for example "Movies" and "Movies 4K"); one is the _default_ instance. Each instance has a **slug** used in addresses (`/medias/movies-4k/films`). |
+| **Library**         | All movies (Radarr) or shows (Sonarr) of an instance, with their state: monitored, downloaded, missing, below the quality cutoff.                                                                                                        |
+| **Queue**           | Downloads in progress as seen by Radarr or Sonarr, with their issues (import blocked, failure).                                                                                                                                          |
+| **Release**         | A downloadable version of a movie or episode, found by the indexers, that can be grabbed manually.                                                                                                                                       |
+| **Indexer**         | A source of releases, managed by Prowlarr and synced to Radarr and Sonarr.                                                                                                                                                               |
+| **Download client** | qBittorrent, Transmission, Deluge (torrent) or SABnzbd, NZBGet (Usenet).                                                                                                                                                                 |
+| **Request**         | A movie or show request made in Seerr by a media server user, to approve or decline.                                                                                                                                                     |
+| **Watchlist**       | A list of TMDB titles to keep in mind, shared by the install, with notes.                                                                                                                                                                |
+| **Health**          | Whether each service and instance is reachable, checked continuously.                                                                                                                                                                    |
 
 ## Supported services
 
@@ -66,7 +76,7 @@ Accounts and their access are managed in **Settings → Users** ([Users and acce
 | Torrent downloads | **qBittorrent**, **Transmission**, **Deluge**, plus **Gluetun** (VPN) | List, details, bulk actions, add, limits, VPN status                     |
 | Usenet downloads  | **SABnzbd**, **NZBGet**                                               | Queue, history, pause and resume, speed limit, add NZB                   |
 | Requests          | **Seerr** (Jellyseerr / Overseerr)                                    | Requests, users, settings                                                |
-| Activity          | **Tautulli** (Plex), **Tracearr**, **Emby**, **Plex**                 | Active streams, history, statistics, charts                              |
+| Activity          | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex**   | Active streams, history, statistics, charts                              |
 | Metadata          | **TMDB**                                                              | Discover, details, trends, recommendations, watchlist                    |
 | Infrastructure    | **TrueNAS**                                                           | CPU, memory, network and ZFS pools, monitoring                           |
 
@@ -94,13 +104,13 @@ Seerr: request list with approve, decline, retry and delete; user management (pe
 
 ### Activity
 
-Tautulli, Tracearr, Emby and Plex: active streams (quality, transcoding, bandwidth), history, statistics per user and per library, charts.
+Tautulli, Tracearr, Emby, Jellyfin and Plex: active streams (quality, transcoding, bandwidth), history, statistics per user and per library, charts.
 
 ### Discover, calendar and search
 
 - **Discover** (TMDB): themed sections, filters, details, collections, people, and for each title its state in your libraries. Shared **watchlist** with notes.
 - **Calendar**: movie releases and episode air dates from every instance, month, week and list views, and an iCal feed to import into a calendar.
-- **Global search** (`Ctrl+K`): your libraries first, then TMDB, with search history.
+- **Global search** (`Ctrl+K`): your movie, TV show, music and book libraries first, typo-tolerant, with type, state and year filters, then TMDB, with search history.
 
 ### Settings
 

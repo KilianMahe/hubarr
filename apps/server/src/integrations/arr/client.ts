@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Base commune des clients Radarr et Sonarr (API v3) : commandes,
-// étiquettes, profils de qualité, dossiers racine, système, file d'attente,
-// liste de blocage, historique, langues et lecture groupée (`multiGet`).
-// Les clients `RadarrClient` et `SonarrClient` l'étendent avec leur bibliothèque.
+// Base commune des clients Radarr, Sonarr (API v3) et Lidarr (API v1) :
+// commandes, étiquettes, profils de qualité, dossiers racine, système, file
+// d'attente, liste de blocage, historique, langues et lecture groupée
+// (`multiGet`). Les clients `RadarrClient`, `SonarrClient` et `LidarrClient`
+// l'étendent avec leur bibliothèque.
+//
+// Version d'API par service (`ArrApiVersion`) : les chemins communs sont écrits
+// en `/api/v3/…` (types de la spec de Radarr) et réécrits en `/api/v1/…` pour
+// Lidarr, dont ces ressources ont la même forme (vérifié contre la spec de
+// Lidarr v3.1.6 au lot 35).
 //
 // Les ressources communes sont typées d'après la spécification de Radarr :
 // vérifié en P3a contre la spec de Sonarr v4.0.20, les opérations de
@@ -82,14 +88,30 @@ export type MultiGetResult<P, R extends Record<string, MultiGetSpec<P>>> = {
   [N in keyof R]: ResponseOf<Operation<P, R[N]['path'], 'get'>> | null;
 };
 
+/** Version de l'API d'un service *arr : v3 (Radarr, Sonarr), v1 (Lidarr). */
+export type ArrApiVersion = 'v3' | 'v1';
+
+/** Chemin commun (`/api/v3/…`) dans la version d'API du service. */
+export function arrApiPath(path: string, version: ArrApiVersion): string {
+  return version === 'v3' ? path : path.replace(/^\/api\/v3\//, `/api/${version}/`);
+}
+
 export class ArrClient<P> {
   /** Appels typés d'après la spec du service. */
   readonly api: TypedApi<P>;
   protected readonly common: TypedApi<ArrCommonPaths>;
 
-  constructor(readonly http: HttpClient) {
+  constructor(
+    readonly http: HttpClient,
+    readonly apiVersion: ArrApiVersion = 'v3',
+  ) {
     this.api = new TypedApi<P>(http);
-    this.common = new TypedApi<ArrCommonPaths>(http);
+    this.common = new TypedApi<ArrCommonPaths>(http, (path) => arrApiPath(path, apiVersion));
+  }
+
+  /** Chemin commun dans la version d'API de l'instance. */
+  protected path(path: string): string {
+    return arrApiPath(path, this.apiVersion);
   }
 
   get instance(): string | undefined {
@@ -116,8 +138,9 @@ export class ArrClient<P> {
    * commande (`movieIds`, `seriesId`…) vont à côté du nom, comme dans l'API.
    */
   async sendCommand(name: string, extra: Record<string, unknown> = {}): Promise<ArrCommand> {
-    const command = await this.http.post<ArrCommand | null>('/api/v3/command', { ...extra, name });
-    return this.required(command, '/api/v3/command');
+    const path = this.path('/api/v3/command');
+    const command = await this.http.post<ArrCommand | null>(path, { ...extra, name });
+    return this.required(command, path);
   }
 
   /** Lance une commande et renvoie son identifiant (`null` si l'instance n'en donne pas). */
@@ -183,7 +206,7 @@ export class ArrClient<P> {
    */
   async folderContents(path: string, timeoutMs?: number): Promise<FolderContents> {
     const data = await this.http.get(
-      '/api/v3/filesystem',
+      this.path('/api/v3/filesystem'),
       { path, includeFiles: true, allowFoldersWithoutTrailingSlashes: true },
       timeoutMs === undefined ? {} : { timeoutMs },
     );
@@ -191,7 +214,7 @@ export class ArrClient<P> {
       throw new UpstreamError('invalid_response', {
         service: this.http.service,
         instance: this.http.instance,
-        path: '/api/v3/filesystem',
+        path: this.path('/api/v3/filesystem'),
         message: 'empty body',
       });
     }

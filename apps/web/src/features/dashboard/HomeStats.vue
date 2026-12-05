@@ -16,7 +16,7 @@ import { useQueries, useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../app/format';
-import { useLiveQuery } from '../../app/live';
+import { currentRefreshInterval, useLiveQuery } from '../../app/live';
 import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import { useStreamCount } from '../../app/streams';
@@ -51,7 +51,7 @@ const speeds = useQueries({
           },
           signal,
         ),
-      refetchInterval: LIVE_POLL_MS,
+      refetchInterval: currentRefreshInterval('downloads', LIVE_POLL_MS),
       retry: false,
     })),
   ),

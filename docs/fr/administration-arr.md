@@ -2,9 +2,11 @@
 
 Hubarr reprend les réglages de vos instances [Radarr](https://radarr.video) et [Sonarr](https://sonarr.tv) : profils de qualité, indexeurs, clients de téléchargement, nommage, sauvegardes… Les mêmes écrans servent les deux services, avec les différences propres à chacun. Ils sont réservés aux administrateurs.
 
+[Lidarr](lidarr.md#administration) reprend ces écrans pour ses profils de qualité, ses profils de métadonnées et ses dossiers racine, de même que [Chaptarr](chaptarr.md#administration), avec des profils par format (livres, livres audio) et des dossiers racine typés.
+
 ## Accéder aux réglages
 
-Les pages de configuration et de système d'une instance s'ouvrent depuis **Paramètres → Services**, par l'icône **Paramètres** (roue dentée) de l'instance dans la carte Radarr ou Sonarr. Chaque page garde son adresse (`/medias/<slug>/radarr/qualite`…) et affiche un bouton **Retour aux paramètres**, puis deux rangées d'onglets : les groupes ci-dessous, puis les pages du groupe. Sur mobile, les groupes sont dans la barre du bas, et un appui sur un groupe liste ses pages. Les pages d'usage (commandes, calendrier Sonarr, import de bibliothèque, suggestions, exclusions) restent dans la navigation de l'instance : menu **Plus** sur ordinateur, onglet **Serveur** sur mobile. Les pages sont groupées comme dans Radarr et Sonarr :
+Les pages de configuration et de système d'une instance s'ouvrent depuis **Paramètres → Services**, par l'icône **Paramètres** (roue dentée) de l'instance dans la carte Radarr ou Sonarr, ou, pour les administrateurs, par la roue dentée en haut des pages de l'instance (Films, Séries, file d'attente, historique…), qui ouvre les paramètres de l'instance affichée. Chaque page garde son adresse (`/medias/<slug>/radarr/qualite`…) et affiche un bouton **Retour aux paramètres** (**Retour à** suivi du nom de l'instance quand on vient d'une page de l'instance : il ramène à cette page, même après être passé d'une page de paramètres à l'autre), puis deux rangées d'onglets : les groupes ci-dessous, puis les pages du groupe. Sur mobile, les groupes sont dans la barre du bas, et un appui sur un groupe liste ses pages. Les pages d'usage (commandes, calendrier Sonarr, import de bibliothèque, suggestions, exclusions) restent dans la navigation de l'instance : menu **Plus** sur ordinateur, onglet **Serveur** sur mobile. Les pages sont groupées comme dans Radarr et Sonarr :
 
 | Groupe       | Pages                                                                                                          |
 | ------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -30,7 +32,7 @@ Ces éléments sont décrits par l'instance elle-même : le formulaire affiche l
 Les consommateurs de **métadonnées** ne se créent pas : on les active, les désactive ou les modifie.
 
 ::: info Mots de passe et clés d'API
-Hubarr n'affiche jamais un mot de passe ni une clé d'API enregistrés : le champ montre `********`. Laissé tel quel, il garde la valeur actuelle à l'enregistrement ; saisissez une nouvelle valeur pour la remplacer. La clé d'API de l'instance (page **Général**) n'est ni affichée ni modifiable depuis Hubarr.
+Hubarr n'affiche jamais un mot de passe ni une clé d'API enregistrés : le champ montre `********`. Laissé tel quel, il garde la valeur actuelle à l'enregistrement ; saisissez une nouvelle valeur pour la remplacer. Si vous changez la destination de la ressource (URL, hôte, port, implémentation), ressaisissez le mot de passe ou la clé : Hubarr refuse d'envoyer celle enregistrée vers une nouvelle destination. La clé d'API de l'instance (page **Général**) n'est ni affichée ni modifiable depuis Hubarr.
 :::
 
 ## Profils

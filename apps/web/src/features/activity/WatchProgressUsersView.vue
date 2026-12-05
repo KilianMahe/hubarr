@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Suivi des utilisateurs de Plex ou d'Emby (lot 8.2), page des admins
-// (`/plex/suivi`, `/emby/suivi`), second onglet des pages de ces serveurs :
+// (`/plex/utilisateurs`, `/emby/utilisateurs`), onglet « Utilisateurs » des pages de ces serveurs :
 // pour Plex, totaux sur 30 jours tirés de l'historique ; puis une carte par
-// utilisateur, qui ouvre sa page.
+// utilisateur, qui ouvre sa page. Liste légère (lot 26.1) : le suivi d'un
+// utilisateur n'est lu qu'à l'ouverture de sa page.
 import type { WatchProgressUser } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { relativeTime } from '../../app/format';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import StatTile from '../../components/ds/StatTile.vue';
@@ -16,14 +18,18 @@ import { msGroup } from '../../components/symbols';
 import ActivityHeader from './ActivityHeader.vue';
 import SectionTabs from './SectionTabs.vue';
 import { durationLabel, mediaServerApi, type MediaServerId } from './activity-api';
-import { MEDIA_SERVER_SECTIONS, mediaServerRoutes } from './media-server-nav';
+import {
+  mediaServerRoutes,
+  mediaServerSectionLabelKey,
+  mediaServerSections,
+} from './media-server-nav';
 
 const props = defineProps<{ service: MediaServerId }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const query = useQuery({
-  queryKey: computed(() => [props.service, 'progress', 'all']),
-  queryFn: ({ signal }) => mediaServerApi(props.service).progress(signal),
+  queryKey: computed(() => [props.service, 'progress', 'users']),
+  queryFn: ({ signal }) => mediaServerApi(props.service).progressUsers(signal),
   staleTime: 5 * 60_000,
   retry: false,
 });
@@ -47,18 +53,18 @@ const subtitle = (user: WatchProgressUser) =>
     ? null
     : t('watch_progress.users.account', { name: user.account.displayName });
 function stats(user: WatchProgressUser) {
+  if (user.plays === null) return [];
   const days = { days: data.value?.history?.days ?? 30 };
-  const list = [
-    { label: t('watch_progress.tiles.resume'), value: String(user.resumeCount) },
-    { label: t('watch_progress.tiles.paused'), value: String(user.pausedCount) },
+  return [
+    { label: t('watch_progress.tiles.plays', days), value: String(user.plays) },
+    { label: t('watch_progress.tiles.watch_time', days), value: hours(user.watchTimeMs ?? 0) },
   ];
-  if (user.plays !== null) {
-    list.unshift(
-      { label: t('watch_progress.tiles.plays', days), value: String(user.plays) },
-      { label: t('watch_progress.tiles.watch_time', days), value: hours(user.watchTimeMs ?? 0) },
-    );
-  }
-  return list;
+}
+function activity(user: WatchProgressUser) {
+  const at = user.lastActivityAt === null ? Number.NaN : Date.parse(user.lastActivityAt);
+  return Number.isNaN(at)
+    ? t('watch_progress.users.no_activity')
+    : t('watch_progress.users.last_activity', { when: relativeTime(at, Date.now(), locale.value) });
 }
 </script>
 
@@ -68,9 +74,10 @@ function stats(user: WatchProgressUser) {
     <ActivityHeader :current="service" />
     <SectionTabs
       section="users"
-      :sections="MEDIA_SERVER_SECTIONS"
+      :sections="mediaServerSections(service, { isAdmin: true, canRead: true })"
       :routes="mediaServerRoutes(service)"
-      label-prefix="watch_progress.nav"
+      label-prefix="media_server.nav"
+      :label-key="(section) => mediaServerSectionLabelKey(service, section)"
     />
     <p class="text-body-small text-muted mb-3">
       {{ t(`watch_progress.users.subtitle.${service}`, { days: data?.history?.days ?? 30 }) }}
@@ -119,7 +126,14 @@ function stats(user: WatchProgressUser) {
           :label="t('watch_progress.users.open', { name: user.name })"
           :stats="stats(user)"
           data-test="progress-user-card"
-        />
+        >
+          <p
+            class="text-body-small text-muted mt-2 mb-0 text-truncate"
+            data-test="progress-user-activity"
+          >
+            {{ activity(user) }}
+          </p>
+        </UserCard>
       </div>
     </template>
   </v-container>

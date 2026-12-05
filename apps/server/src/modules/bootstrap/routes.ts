@@ -4,18 +4,22 @@
 // anonyme pour fournir un jeton CSRF.
 
 import {
+  accessLevelsFor,
+  bootstrapResponseSchema,
   DEFAULT_LOCALE,
   DEFAULT_USER_PREFERENCES,
-  SERVICE_IDS,
-  bootstrapResponseSchema,
   defaultDisplayValues,
   isLocale,
+  SERVICE_IDS,
   type BootstrapServices,
+  type InstanceType,
   type Locale,
 } from '@hubarr/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { Db } from '../../db/client';
+import { isMediaLoginEnabled } from '../media-auth/media-auth';
+import { oidcLoginName } from '../oidc/oidc';
 import { isPlexLoginEnabled } from '../plex-auth/plex-auth';
 import { colorOf, instanceInMenu, listInstances } from '../instances/instances';
 import { isServiceConfigured, isServiceDisabled } from '../services/config';
@@ -31,19 +35,21 @@ export interface BootstrapRoutesOptions {
 
 const NO_SERVICES: BootstrapServices = {
   states: {},
-  instances: { radarr: [], sonarr: [] },
+  instances: { radarr: [], sonarr: [], lidarr: [] },
   sidebar: {},
 };
 
 /**
  * État des services pour le shell. Avec `scope` (compte non admin) : un
- * service illisible est présenté comme non configuré et seules les instances
- * lisibles sont listées ; le tiroir et les gardes du routeur suivent.
+ * service auquel le compte n'a aucun accès est présenté comme non configuré
+ * et seules les instances lisibles sont listées ; le tiroir et les gardes du
+ * routeur suivent. Le plus faible niveau du service suffit : `personal` ouvre
+ * la page Plex/Emby, réduite à l'onglet « Mon Plex » (lot 26.3).
  */
 export function readBootstrapServices(db: Db, scope?: AccessScope): BootstrapServices {
-  const visible = (type: 'radarr' | 'sonarr', slug: string) =>
+  const visible = (type: InstanceType, slug: string) =>
     scope === undefined || scope.admin || scope.can(type, slug);
-  const instances = (type: 'radarr' | 'sonarr') =>
+  const instances = (type: InstanceType) =>
     listInstances(db, type)
       .filter((row) => visible(type, row.slug))
       .map((row) => ({
@@ -59,12 +65,19 @@ export function readBootstrapServices(db: Db, scope?: AccessScope): BootstrapSer
       SERVICE_IDS.map((id) => [
         id,
         {
-          configured: scope === undefined ? isServiceConfigured(db, id) : scope.configured(id),
+          configured:
+            scope === undefined
+              ? isServiceConfigured(db, id)
+              : scope.configured(id, accessLevelsFor(id)[0]),
           disabled: isServiceDisabled(db, id),
         },
       ]),
     ),
-    instances: { radarr: instances('radarr'), sonarr: instances('sonarr') },
+    instances: {
+      radarr: instances('radarr'),
+      sonarr: instances('sonarr'),
+      lidarr: instances('lidarr'),
+    },
     sidebar: readSidebarVisibility(db),
   };
 }
@@ -93,6 +106,9 @@ export const bootstrapRoutes: FastifyPluginAsync<BootstrapRoutesOptions> = async
         // serveur compris (le client les relit après la connexion).
         version: request.user === null ? '' : options.version,
         plexLogin: app.setup.isCompleted() && isPlexLoginEnabled(app.db),
+        embyLogin: app.setup.isCompleted() && isMediaLoginEnabled(app.db, 'emby'),
+        jellyfinLogin: app.setup.isCompleted() && isMediaLoginEnabled(app.db, 'jellyfin'),
+        oidcLogin: app.setup.isCompleted() ? oidcLoginName(app.db) : null,
         services:
           request.user === null || !app.setup.isCompleted()
             ? NO_SERVICES

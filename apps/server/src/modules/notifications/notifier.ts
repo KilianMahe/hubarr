@@ -50,7 +50,14 @@ import { readResolvedPreferences } from '../settings/preferences';
 import { isChannelReady, listChannels, type ChannelRow } from './channels';
 import { migrateLegacyNtfy, readGeneral } from './config';
 import { sendWebPush } from '../../integrations/notify/webpush';
-import { deleteDevice, markDelivered, recipients, vapidKeys, type DeviceRow } from './web-push';
+import {
+  deleteDevice,
+  markDelivered,
+  purgeInvalidDevices,
+  recipients,
+  vapidKeys,
+  type DeviceRow,
+} from './web-push';
 
 export const NOTIFICATION_RETENTION_MS = 30 * 24 * 60 * 60_000;
 const PURGE_INTERVAL_MS = 24 * 60 * 60_000;
@@ -146,11 +153,24 @@ export class Notifier {
     return task;
   }
 
-  async #emit(event: NotificationEvent, payload: NotificationPayload): Promise<EmitOutcome> {
-    const channels = listChannels(this.#db).filter(
+  /**
+   * Vrai si un canal actif et prêt, ou un appareil abonné, reçoit ce type
+   * d'événement : évite de préparer un contenu coûteux (résumé de la semaine)
+   * que personne ne recevra.
+   */
+  hasRecipients(event: NotificationEvent): boolean {
+    return this.#channelsFor(event).length > 0 || recipients(this.#db, event).length > 0;
+  }
+
+  #channelsFor(event: NotificationEvent): ChannelRow[] {
+    return listChannels(this.#db).filter(
       (channel) =>
         channel.enabled && channel.events[event].enabled && isChannelReady(channel.target),
     );
+  }
+
+  async #emit(event: NotificationEvent, payload: NotificationPayload): Promise<EmitOutcome> {
+    const channels = this.#channelsFor(event);
     const devices = recipients(this.#db, event);
     if (channels.length === 0 && devices.length === 0) return 'skipped';
     const t = await this.#translate();
@@ -231,7 +251,7 @@ export class Notifier {
         devices.map((device) => this.#retry(() => this.#push(device, payload, priority))),
       );
       const result = results.find((item) => item.ok) ??
-        results.find((item) => !item.ok && item.error !== 'expired') ??
+        results.find((item) => !item.ok && item.error !== 'expired' && item.error !== 'invalid') ??
         results[0] ?? { ok: true as const };
       this.#record(WEB_PUSH_LOG, event, key, content.title, result);
       return result.ok ? 'sent' : 'failed';
@@ -240,7 +260,7 @@ export class Notifier {
     }
   }
 
-  /** Envoi à un appareil ; un abonnement expiré est supprimé. */
+  /** Envoi à un appareil ; un abonnement expiré ou illisible est supprimé. */
   async #push(
     device: DeviceRow,
     payload: WebPushPayload,
@@ -260,7 +280,8 @@ export class Notifier {
       { dispatcher: this.#dispatcher },
     );
     if (result.ok) markDelivered(this.#db, device.id, new Date(this.#now()));
-    else if (result.error === 'expired') deleteDevice(this.#db, device.id);
+    else if (result.error === 'expired' || result.error === 'invalid')
+      deleteDevice(this.#db, device.id);
     return result;
   }
 
@@ -347,6 +368,9 @@ export class Notifier {
     this.#db.transaction((tx) => {
       migrateLegacyNtfy(tx);
     });
+    const invalid = purgeInvalidDevices(this.#db);
+    if (invalid > 0)
+      this.#logger?.warn({ count: invalid }, 'web push : abonnements invalides supprimés');
     this.purge();
     const timer = setInterval(() => this.purge(), PURGE_INTERVAL_MS);
     timer.unref();

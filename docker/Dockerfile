@@ -8,6 +8,12 @@
 #   e2e      Playwright et ses navigateurs
 #
 # Le contexte de build est la racine du dépôt.
+#
+# Multi-architecture (linux/amd64, linux/arm64 : `make publish`) : `build`
+# tourne sur la plateforme de la machine (`$BUILDPLATFORM`, sans émulation) et
+# ne garde que les binaires natifs précompilés de l'architecture cible
+# (`$TARGETARCH`) ; seule `runtime` s'exécute sous la plateforme cible (QEMU
+# pour une autre architecture : quelques commandes courtes).
 
 ARG NODE_VERSION=24.22.3
 ARG PNPM_VERSION=12.21.0
@@ -16,7 +22,7 @@ ARG PLAYWRIGHT_VERSION=1.65.1
 # ---------------------------------------------------------------------------
 # base : Node + pnpm (corepack), commun à toutes les cibles Node
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION}-alpine AS base
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS base
 ARG PNPM_VERSION
 ENV COREPACK_HOME=/opt/corepack \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -56,7 +62,11 @@ CMD ["sh"]
 # ---------------------------------------------------------------------------
 # build : installation figée (lockfile) puis build de tous les paquets
 # ---------------------------------------------------------------------------
+# Sur la plateforme de la machine (héritée de `base`) : le JS ne dépend pas de
+# l'architecture, et better-sqlite3 et argon2 embarquent leurs binaires musl
+# précompilés pour amd64 et arm64 ; `prune-native.sh` garde ceux de la cible.
 FROM base AS build
+ARG TARGETARCH
 RUN apk add --no-cache python3 make g++
 WORKDIR /src
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -67,7 +77,7 @@ RUN --mount=type=cache,id=hubarr-pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --offline \
  && pnpm -r build \
  && pnpm --filter @hubarr/server --prod deploy /out \
- && sh docker/prune-native.sh /out/node_modules
+ && sh docker/prune-native.sh /out/node_modules "${TARGETARCH}"
 
 # ---------------------------------------------------------------------------
 # runtime : image finale (non-root, tini, tzdata)

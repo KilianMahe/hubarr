@@ -18,12 +18,16 @@ import {
   createCipheriv,
   createECDH,
   createPrivateKey,
+  createPublicKey,
   generateKeyPairSync,
   hkdfSync,
   randomBytes,
   sign,
   type ECDH,
 } from 'node:crypto';
+import { isIP } from 'node:net';
+import { publicDispatcher } from '../http/base-client';
+import { isPublicAddress, publicUrlBlockedReason, type HostResolver } from '../http/url-guard';
 import { postJson, type NotifyDeps, type NotifyResult } from './http';
 
 /** Clés VAPID en base64url : point public non compressé (65 octets), scalaire privé (32 octets). */
@@ -48,9 +52,50 @@ const JWT_LIFETIME_SECONDS = 12 * 60 * 60;
 
 let allowHttp = false;
 
-/** Accepte les adresses de push en HTTP (tests de bout en bout seulement). */
+/**
+ * Accepte les adresses de push en HTTP et sur le réseau local (tests de bout
+ * en bout seulement : faux service de push).
+ */
 export function setWebPushAllowHttp(value: boolean | undefined): void {
   allowHttp = value === true;
+}
+
+export function webPushAllowsHttp(): boolean {
+  return allowHttp;
+}
+
+/**
+ * Adresse de push acceptable : HTTPS vers l'Internet public. Un simple compte
+ * la choisit ; le serveur ne doit pas s'en servir pour joindre le réseau local
+ * (PT-GRIS-02, #236).
+ */
+export async function webPushEndpointBlocked(
+  endpoint: string,
+  resolve?: HostResolver,
+): Promise<boolean> {
+  if (allowHttp) return false;
+  if (!endpoint.startsWith('https://')) return true;
+  return (await publicUrlBlockedReason(endpoint, resolve)) !== null;
+}
+
+/** Clé `p256dh` du navigateur : point non compressé de la courbe P-256. */
+export function isP256PublicKey(p256dh: string): boolean {
+  const point = Buffer.from(p256dh, 'base64url');
+  if (point.length !== 65 || point[0] !== 4) return false;
+  try {
+    createPublicKey({
+      key: {
+        kty: 'EC',
+        crv: 'P-256',
+        x: point.subarray(1, 33).toString('base64url'),
+        y: point.subarray(33, 65).toString('base64url'),
+      },
+      format: 'jwk',
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function generateVapidKeys(): VapidKeys {
@@ -172,12 +217,33 @@ export function sendWebPush(
   options: WebPushOptions,
   deps: NotifyDeps = {},
 ): Promise<NotifyResult> {
-  if (!allowHttp && !target.endpoint.startsWith('https://')) {
-    return Promise.resolve({ ok: false, error: 'blocked', httpStatus: null });
+  if (!allowHttp) {
+    if (!target.endpoint.startsWith('https://')) {
+      return Promise.resolve({ ok: false, error: 'blocked', httpStatus: null });
+    }
+    // Adresse littérale : `lookup` n'est pas appelé pour une IP.
+    let host: string;
+    try {
+      host = new URL(target.endpoint).hostname.replace(/^\[|\]$/g, '');
+    } catch {
+      return Promise.resolve({ ok: false, error: 'invalid', httpStatus: null });
+    }
+    if (isIP(host) !== 0 && !isPublicAddress(host)) {
+      return Promise.resolve({ ok: false, error: 'blocked', httpStatus: null });
+    }
   }
   const nowSeconds = Math.floor((options.now ?? Date.now)() / 1000);
-  const body = encryptWebPush(Buffer.from(JSON.stringify(payload)), target);
-  const jwt = vapidJwt(target.endpoint, options.subject, options.vapid, nowSeconds);
+  let body: Buffer;
+  let jwt: string;
+  try {
+    // Clé de l'abonnement hors courbe ou clés VAPID abîmées : exceptions
+    // synchrones, transformées en échec pour ne pas interrompre les autres
+    // envois ni leur consignation (#247).
+    body = encryptWebPush(Buffer.from(JSON.stringify(payload)), target);
+    jwt = vapidJwt(target.endpoint, options.subject, options.vapid, nowSeconds);
+  } catch {
+    return Promise.resolve({ ok: false, error: 'invalid', httpStatus: null });
+  }
   return postJson(
     target.endpoint,
     body,
@@ -191,6 +257,7 @@ export function sendWebPush(
       },
       classify: (status) => (status === 404 || status === 410 ? 'expired' : null),
     },
-    deps,
+    // Résolution limitée à l'Internet public, hors tests de bout en bout.
+    { ...deps, dispatcher: deps.dispatcher ?? (allowHttp ? undefined : publicDispatcher()) },
   );
 }

@@ -5,7 +5,8 @@
 // (services en ligne, disponibilité moyenne sur 24 h, latence moyenne, mises
 // à jour disponibles), choix de la période (24 h, 7 j, 30 j) puis une carte
 // par service avec sa frise de disponibilité ; la latence de la période
-// s'ouvre dans une fenêtre.
+// s'ouvre dans une fenêtre. Puis la section Stockage (lot 38) : une carte par
+// volume mesuré, avec sa saturation estimée.
 import { MONITORING_RANGES, type MonitoredService, type MonitoringRange } from '@hubarr/shared';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -21,11 +22,13 @@ import StatTile from '../../components/ds/StatTile.vue';
 import { msMonitorHeart, msRefresh, msTune } from '../../components/symbols';
 import LatencyDialog from './LatencyDialog.vue';
 import MonitoringCard from './MonitoringCard.vue';
+import StorageCard from './StorageCard.vue';
 import {
   formatUptime,
   useMonitoring,
   useMonitoringHistory,
   useMonitoringRefresh,
+  useStorageForecast,
 } from './monitoring-api';
 
 const { t, locale } = useI18n();
@@ -47,6 +50,7 @@ const range = ref<MonitoringRange>('24h');
 const monitoring = useMonitoring();
 const historyQuery = useMonitoringHistory(range);
 const refresh = useMonitoringRefresh();
+const storage = useStorageForecast();
 const latencyOf = ref<MonitoredService | null>(null);
 const latencyOpen = computed({
   get: () => latencyOf.value !== null,
@@ -193,6 +197,38 @@ async function runRefresh(): Promise<void> {
           @latency="latencyOf = service"
         />
       </div>
+
+      <section
+        v-if="storage.data.value"
+        class="monitoring__storage"
+        aria-labelledby="monitoring-storage-title"
+        data-test="monitoring-storage"
+      >
+        <div class="monitoring__toolbar">
+          <div>
+            <h2 id="monitoring-storage-title" class="text-title-medium">
+              {{ t('monitoring.storage.title') }}
+            </h2>
+            <p class="text-body-small text-muted mb-0">{{ t('monitoring.storage.subtitle') }}</p>
+          </div>
+        </div>
+        <p
+          v-if="storage.data.value.volumes.length === 0"
+          class="text-body-medium text-muted"
+          data-test="storage-empty"
+        >
+          {{ t('monitoring.storage.empty') }}
+        </p>
+        <div v-else class="monitoring__grid">
+          <StorageCard
+            v-for="volume in storage.data.value.volumes"
+            :key="volume.key"
+            :volume="volume"
+            :start="storage.data.value.start"
+            :alert-days="storage.data.value.alertDays"
+          />
+        </div>
+      </section>
     </template>
 
     <LatencyDialog
@@ -224,6 +260,9 @@ async function runRefresh(): Promise<void> {
 }
 .monitoring__toolbar h2 {
   margin: 0;
+}
+.monitoring__storage {
+  margin-top: 32px;
 }
 .monitoring__grid {
   display: grid;

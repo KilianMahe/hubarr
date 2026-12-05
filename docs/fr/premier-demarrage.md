@@ -25,7 +25,7 @@ Sur ordinateur, le menu latéral est toujours affiché ; il n'y a plus de barre 
 - **Bibliothèque** : **Films** et **Séries**, une ligne par instance Radarr ou Sonarr, chacune avec son carré de couleur (un lien direct s'il n'y a qu'une instance) ;
 - **Pipeline** : **Téléchargements** (la page qui rassemble tous les clients, avec le nombre de téléchargements actifs), **Indexeurs** (Prowlarr), **Sous-titres** (Bazarr) et **Activité** (Tautulli, Tracearr, avec le nombre de lectures en cours) ;
 - la carte **Services** : combien de services répondent, un segment par service et le premier incident ; un clic liste chaque service, avec un lien vers **Paramètres → Services** pour les administrateurs ;
-- votre compte, les boutons Paramètres et Déconnexion, les liens **Aide** et **Code source**, le bouton clair/sombre et le bouton qui replie le menu.
+- votre compte, les boutons Paramètres et Déconnexion, puis le bouton **ⓘ**, qui ouvre la [page À propos](#page-a-propos), le bouton clair/sombre et le bouton qui replie le menu.
 
 Un service ou une instance injoignable porte une pastille rouge à côté de son nom.
 
@@ -42,7 +42,7 @@ Les fenêtres à onglets (fiche d'un torrent, fiche d'un indexeur) gardent la m�
 L'interface s'adapte aux écrans étroits :
 
 - **Barre du bas**, sur tous les écrans : **Accueil**, **Films** et **Séries** (la dernière instance consultée), **Calendrier** et **Plus**. Une entrée dont le service n'est pas configuré est masquée.
-- Page **Plus** : votre compte (profil, notifications, déconnexion), la recherche globale, la carte **Services**, puis **Explorer** (Découvrir, Demandes), **Pipeline** (Téléchargements, Indexeurs, Sous-titres, Activité) et **Application** (Réglages, Aide, Code source, clair/sombre). Une page ouverte depuis Plus a un bouton retour à côté de son titre.
+- Page **Plus** : votre compte (profil, notifications, déconnexion), la recherche globale, la carte **Services**, puis **Explorer** (Découvrir, Demandes), **Pipeline** (Téléchargements, Indexeurs, Sous-titres, Activité) et **Application** (Réglages, À propos, clair/sombre). Une page ouverte depuis Plus a un bouton retour à côté de son titre.
 - **Titre et onglets de la page** : il n'y a plus de barre du haut ; chaque page affiche son titre, et un service à plusieurs pages (Radarr, Sonarr, Prowlarr, Bazarr, Seerr, Tracearr, SABnzbd, NZBGet) les présente en onglets sous le titre, qui défilent latéralement. L'action principale (ajouter un film, une série, un indexeur, un NZB) est un bouton flottant au-dessus de la barre du bas.
 - **Paramètres** : sur la page **Paramètres**, les onglets portent ses groupes et la section affichée est nommée sous le titre. Sur les pages de paramètres d'un service, les onglets portent les groupes (profils, intégrations, général, système…) : un appui sur un groupe liste ses pages.
 - **Onglet Serveur** (Radarr, Sonarr) : version du service, compteurs de la bibliothèque, autres pages de l'instance et commandes. La configuration des services s'ouvre depuis **Paramètres → Services**.
@@ -51,6 +51,16 @@ L'interface s'adapte aux écrans étroits :
 - **Tirer vers le bas** en haut d'une bibliothèque ou d'une liste de téléchargements l'actualise.
 - **Fiche d'un film ou d'une série** : les recherches et l'actualisation restent dans la page, sous le bouton de suivi ; le bouton flottant modifie le film, et sur une série le bouton éclair regroupe le renommage, les fichiers et la modification.
 - Les messages de confirmation s'affichent en haut de l'écran.
+
+## Page À propos
+
+La page **À propos** (`/a-propos`), ouverte à tous les comptes par le bouton **ⓘ** en bas du menu latéral (**À propos** dans la page **Plus** sur mobile), rassemble la version, le lien **Aide** (cette documentation, dans la langue de l'interface), le **Code source**, la **Licence** (AGPL-3.0-or-later), les mentions et crédits (Hubarr s'inspire de Prismarr) et les principales bibliothèques libres sur lesquelles Hubarr est construit. L'écran de connexion garde son propre lien **Code source**.
+
+### Avis de nouvelle version
+
+Les administrateurs voient en plus une carte **Mises à jour** sur la page À propos. Quand une nouvelle version de Hubarr est publiée, une pastille apparaît sur le bouton **ⓘ** (sur l'entrée **À propos** de la page **Plus** sur mobile), et la carte montre la nouvelle version, sa date de publication, ses notes de version et un lien vers la release sur GitHub ; la [notification](./notifications.md) **Nouvelle version de Hubarr** part une fois par version. Sinon, la carte indique si Hubarr est à jour ou pourquoi il n'est pas vérifié.
+
+Hubarr lit la dernière release de son dépôt GitHub public avec les [mises à jour des services](./monitoring.md#versions-et-mises-a-jour), toutes les 6 heures, et seulement si **Vérifier les mises à jour sur GitHub** est coché (**Paramètres → Automatisations → Monitoring**) : décoché, Hubarr ne contacte jamais GitHub. Les préversions ne sont jamais proposées, et une version de développement ou une image construite en local n'est jamais vérifiée. La mise à jour reste entre vos mains : récupérez la nouvelle image (voir [Installation](./installation.md)).
 
 ## Se connecter
 

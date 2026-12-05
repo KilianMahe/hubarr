@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page Fichiers orphelins (lot 16) : filtres, totaux, actions proposées ;
 // écran monté (indicateurs, liste, ignorer une entrée, serveur sans
-// correspondance), section des réglages, entrée du menu.
+// correspondance), section des réglages, entrée du menu ; import des fichiers
+// identifiés par Lidarr (lot 35d) ou Chaptarr (lot 36d).
 
 import type { OrphanEntry, OrphanResponse, OrphanResult } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
@@ -10,8 +11,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { setLocale } from '../src/app/plugins/i18n';
 import {
   HIDDEN_KINDS_KEY,
+  bookFileLabel,
   entryActions,
   filterEntries,
+  musicFileLabel,
   isWithin,
   totalBytes,
   withoutEntries,
@@ -95,7 +98,7 @@ const EMPTY = entry({
 
 const RESULT: OrphanResult = {
   computedAt: '2026-11-30T10:00:00.000Z',
-  servers: { plex: 'ok', emby: 'unmatched' },
+  servers: { plex: 'ok', emby: 'unmatched', jellyfin: 'unconfigured' },
   mappings: [{ server: 'plex', from: '/data/movies', to: '/movies', detected: true }],
   failed: [],
   scannedFolders: 12,
@@ -124,6 +127,14 @@ describe('logique', () => {
       import: true,
       refreshMedia: false,
     });
+    // Lidarr : import (lot 35d), jamais le serveur média.
+    expect(
+      entryActions(entry({ service: 'lidarr', slug: 'musique', inMediaServer: null })),
+    ).toEqual({ import: true, refreshMedia: false });
+    // Chaptarr : import (lot 36d), jamais le serveur média.
+    expect(
+      entryActions(entry({ service: 'chaptarr', slug: 'chaptarr', inMediaServer: null })),
+    ).toEqual({ import: true, refreshMedia: false });
   });
 
   it('une entrée ignorée emporte son contenu, même instance seulement', () => {
@@ -342,5 +353,119 @@ describe('écran', () => {
     mounted.push(wrapper);
     await settle();
     expect(router.currentRoute.value.name).not.toBe('orphans');
+  });
+});
+
+describe('import Lidarr (lot 35d)', () => {
+  it('libellé : artiste, album, année et pistes ; rien sans album', () => {
+    const base = {
+      path: '/music/A/02.flac',
+      name: '02.flac',
+      size: 1,
+      quality: 'FLAC',
+      rejections: [],
+      tracks: [{ id: 2, trackNumber: '2', title: 'Deux' }],
+      importable: true,
+    };
+    expect(
+      musicFileLabel({
+        ...base,
+        artist: { id: 1, name: 'Artiste' },
+        album: { id: 5, title: 'Album', year: 2026 },
+      }),
+    ).toBe('Artiste — Album (2026) · 2. Deux');
+    expect(musicFileLabel({ ...base, artist: null, album: null })).toBeNull();
+  });
+});
+
+describe('import Chaptarr (lot 36d)', () => {
+  const BOOK = entry({
+    key: 'chaptarr:chaptarr:/books/A/Livre.mobi',
+    service: 'chaptarr',
+    slug: 'chaptarr',
+    instance: 'Chaptarr',
+    path: '/books/A/Livre.mobi',
+    name: 'A/Livre.mobi',
+  });
+  const file = {
+    path: '/books/A/Livre.mobi',
+    name: 'Livre.mobi',
+    size: 2_000_000,
+    quality: 'MOBI',
+    rejections: [],
+    author: { id: 1, name: 'Autrice' },
+    book: { id: 7, title: 'Livre', year: 1968, mediaType: 'ebook' as const },
+    importable: true,
+  };
+
+  it('libellé : auteur, livre et année ; rien sans livre', () => {
+    expect(bookFileLabel(file)).toBe('Autrice — Livre (1968)');
+    expect(bookFileLabel({ ...file, book: { ...file.book, year: null }, author: null })).toBe(
+      'Livre',
+    );
+    expect(bookFileLabel({ ...file, author: null, book: null })).toBeNull();
+  });
+
+  it('fenêtre : livre identifié coché, import par Chaptarr', async () => {
+    localStorage.setItem(HIDDEN_KINDS_KEY, '[]');
+    const calls: FakeCall[] = [];
+    fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] }, ok: 0, total: 0 },
+      }),
+      'GET /api/admin/settings': () => ({ body: settingsOf() }),
+      'GET /api/fichiers-orphelins': () => ({
+        body: { ...RESPONSE, result: { ...RESULT, items: [BOOK] } },
+      }),
+      'GET /api/fichiers-orphelins/import/chaptarr': () => ({
+        body: {
+          files: [
+            file,
+            {
+              ...file,
+              path: '/books/A/x.pdf',
+              name: 'x.pdf',
+              author: null,
+              book: null,
+              importable: false,
+            },
+          ],
+        },
+      }),
+      'POST /api/fichiers-orphelins/import/chaptarr': (call) => {
+        calls.push(call);
+        return { body: { ok: true, cmdId: 3 } };
+      },
+    });
+    const { wrapper } = await mountApp('/fichiers-orphelins', bootstrapOf({ user: ADMIN }));
+    mounted.push(wrapper);
+    await settle();
+    await wrapper.get('[data-test="orphans-item-menu"]').trigger('click');
+    await settle();
+    document.querySelector<HTMLElement>('[data-test="orphans-item-import"]')?.click();
+    await settle();
+
+    const dialog = document.querySelector('[data-test="orphan-identified-import"]');
+    expect(dialog?.textContent).toContain('Only the books Chaptarr identifies itself');
+    const files = [...document.querySelectorAll('[data-test="orphan-identified-file"]')];
+    expect(files.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Autrice — Livre (1968)'),
+      expect.stringContaining('Not identified by Chaptarr'),
+    ]);
+    const boxes = [
+      ...document.querySelectorAll<HTMLInputElement>(
+        '[data-test="orphan-identified-file-select"] input',
+      ),
+    ];
+    expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    document.querySelector<HTMLElement>('[data-test="orphan-import-confirm"]')?.click();
+    await settle();
+    expect(calls.map((call) => [call.url, call.body])).toEqual([
+      ['/api/fichiers-orphelins/import/chaptarr', { key: BOOK.key, paths: [file.path] }],
+    ]);
+    expect(wrapper.findAll('[data-test="orphans-item"]')).toHaveLength(0);
   });
 });

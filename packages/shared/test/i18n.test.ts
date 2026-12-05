@@ -82,7 +82,7 @@ describe('catalogues de traductions', () => {
   it('ne nomment plus Prismarr, hors du lien de crédit de la page À propos', () => {
     for (const locale of SUPPORTED_LOCALES) {
       const named = [...catalog(locale)].filter(
-        ([key, message]) => message.includes('Prismarr') && key !== 'admin.about.links.upstream',
+        ([key, message]) => message.includes('Prismarr') && key !== 'about.credits.intro',
       );
       expect(named).toEqual([]);
       expect(catalog(locale).get('app.name')).toBe('Hubarr');

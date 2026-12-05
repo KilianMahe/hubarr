@@ -32,6 +32,7 @@ export function useStreamCount() {
       mode: 'set',
       map: (data) => activitySchema.parse(data),
       fallbackMs: 30_000,
+      family: 'playback',
     }),
     retry: false,
   });

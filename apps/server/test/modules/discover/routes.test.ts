@@ -367,9 +367,10 @@ describe('suggestions personnelles (lot 8)', () => {
   it('d’après les lectures récentes : sans les titres vus, les possédés marqués', async () => {
     env = await mediaEnv({ role: 'user' });
     const unlinked = (await env.browser.get('/api/decouverte/regardes')).json<WatchedSuggestions>();
-    expect(unlinked).toEqual({ linked: false, seeds: 0, results: [] });
+    expect(unlinked).toEqual({ linked: false, seeds: 0, sources: [], results: [] });
 
     const db = env.database.db;
+    applyServicePatch(db, 'tracearr', { url: 'http://tracearr.test', apiKey: 'trr_pub_x' });
     db.update(users).set({ tracearrUserId: 'u1' }).run();
     const play = (
       recordId: string,
@@ -402,26 +403,52 @@ describe('suggestions personnelles (lot 8)', () => {
       'GET /3/movie/603/recommendations',
       tmdbPage([
         { id: 603, title: 'Lui-même' },
-        { id: 604, title: 'Commencé, pas vu' },
-        { id: 605, title: 'Possédé' },
+        { id: 604, title: 'Commencé, pas vu', popularity: 5 },
+        { id: 605, title: 'Possédé', popularity: 50 },
       ]),
     );
     env.up.tmdb.on(
       'GET /3/tv/1399/recommendations',
       tmdbPage([
         { id: 1399, name: 'Vue' },
-        { id: 1396, name: 'Breaking Bad' },
+        { id: 1396, name: 'Breaking Bad', popularity: 20 },
       ]),
     );
+    env.up.tmdb.on('GET /3/movie/603', { body: { id: 603, title: 'Matrix' } });
+    env.up.tmdb.on('GET /3/tv/1399', { body: { id: 1399, name: 'Game of Thrones' } });
     const s = (await env.browser.get('/api/decouverte/regardes')).json<WatchedSuggestions>();
     expect(s.linked).toBe(true);
     expect(s.seeds).toBe(2);
+    // Une apparition chacun : la popularité départage.
     expect(s.results.map((c) => `${c.type}_${c.id}`)).toEqual([
-      'movie_604',
       'movie_605',
       'tv_1396',
+      'movie_604',
     ]);
-    expect(s.results[1]).toMatchObject({ inLibrary: true, libStatus: 'downloaded' });
+    expect(s.results[0]).toMatchObject({
+      inLibrary: true,
+      libStatus: 'downloaded',
+      because: ['Matrix'],
+    });
+    expect(s.results[1]?.because).toEqual(['Game of Thrones']);
+    // Page « Recommandé pour vous » : titres de départ, pertinence et genres.
+    expect(s.sources).toEqual(['Matrix', 'Game of Thrones']);
+    expect(s.results[0]).toMatchObject({ hits: 1, genreIds: [] });
+
+    // Calcul gardé : l'état en bibliothèque suit pourtant l'index courant.
+    env.up.tmdb.on('GET /3/movie/603/recommendations', () => {
+      throw new Error('recalcul inattendu');
+    });
+    env.up.radarr.on('GET /api/v3/movie', {
+      body: [movie(1, { tmdbId: 605, hasFile: true }), movie(2, { tmdbId: 604, hasFile: true })],
+    });
+    env.app.cache.library.invalidate('radarr', env.radarr.slug);
+    const again = (await env.browser.get('/api/decouverte/regardes')).json<WatchedSuggestions>();
+    expect(again.results.map((c) => [c.id, c.inLibrary])).toEqual([
+      [605, true],
+      [1396, false],
+      [604, true],
+    ]);
   });
 
   it('populaires d’une année : films et séries triés par popularité, bornes de l’année', async () => {

@@ -321,6 +321,16 @@ describe('routes', () => {
       params: unknown[];
     };
     expect(second.params.slice(0, 2)).toEqual(['x.nzb', Buffer.from('<nzb/>').toString('base64')]);
+    // NZB de plusieurs Mio : au-delà de la limite commune (1 Mio).
+    const large = await b.post('/api/usenet/nzbget/add-file', {
+      files: [
+        {
+          name: 'big.nzb',
+          content: Buffer.from(`<nzb>${'x'.repeat(3_000_000)}</nzb>`).toString('base64'),
+        },
+      ],
+    });
+    expect(large.statusCode).toBe(200);
   });
 
   it('actions groupées : chaque id, `ok` faux si l’un échoue, ids requis', async () => {

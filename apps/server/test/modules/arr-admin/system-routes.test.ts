@@ -4,7 +4,7 @@
 // suggestions et renommage (Radarr), calendrier (Sonarr).
 
 import {
-  ARR_KINDS,
+  FULL_ADMIN_KINDS,
   type LibraryImportScan,
   type LibraryStats,
   type LogsPage,
@@ -17,7 +17,7 @@ import { rawMovie } from '../movies/radarr-env';
 import { rawSeries } from '../series/sonarr-env';
 import { adminEnv, type AdminEnv } from './admin-env';
 
-describe.each(ARR_KINDS)('système (%s)', (kind) => {
+describe.each(FULL_ADMIN_KINDS)('système (%s)', (kind) => {
   let env: AdminEnv;
   beforeEach(async () => {
     env = await adminEnv(kind);

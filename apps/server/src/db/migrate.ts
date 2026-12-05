@@ -4,7 +4,7 @@
 //   2. sauvegarde `hubarr.db.bak` avant d'appliquer de nouvelles migrations ;
 //   3. migrations Drizzle appliquées dans une seule transaction.
 
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
@@ -117,9 +117,27 @@ export async function prepareDatabase(
       backupFile: join(options.dataDir, BACKUP_FILE),
       label: file,
     });
+    restrictDatabaseFiles(options.dataDir);
     return { database, report };
   } catch (error) {
     database.close();
     throw error;
+  }
+}
+
+/**
+ * Base, journal et sauvegarde de migration en `0600` (#251) : ils contiennent
+ * les clés d'API des services, la clé privée VAPID et le secret OIDC, et
+ * `/data` est souvent un dossier de l'hôte. Fichier absent ou système de
+ * fichiers sans droits Unix : ignoré.
+ */
+export function restrictDatabaseFiles(dataDir: string): void {
+  const base = join(dataDir, DATABASE_FILE);
+  for (const file of [base, `${base}-wal`, `${base}-shm`, join(dataDir, BACKUP_FILE)]) {
+    try {
+      chmodSync(file, 0o600);
+    } catch {
+      // Absent, ou droits non modifiables (montage SMB…).
+    }
   }
 }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Calendrier (refonte « Salle de contrôle », étape 8) : logique pure
 // (filtres mémorisés, résumé d'un jour, ordre de la liste, grille du mois)
-// et écran monté (grille à points, liste du jour, filtres, bannière).
+// et écran monté (grille à points, liste du jour, filtres, bannière, sorties
+// déjà vues, lot 30).
 
 import type { BootstrapServices, CalendarEvent } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
@@ -14,6 +15,8 @@ import {
   defaultFilters,
   episodeCode,
   episodeRange,
+  filterEvents,
+  forInstances,
   groupDay,
   matchEvent,
   monthGrid,
@@ -36,7 +39,7 @@ afterEach(() => {
 });
 
 function event(overrides: Partial<CalendarEvent>): CalendarEvent {
-  return {
+  const base: Omit<CalendarEvent, 'instances'> = {
     type: 'film',
     releaseType: 'digital',
     date: '2026-11-25',
@@ -54,6 +57,8 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     monitored: true,
     downloadStatus: 'missing',
     id: 7,
+    tmdbId: 603,
+    tvdbId: null,
     runtime: null,
     studio: null,
     network: null,
@@ -63,6 +68,16 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     instanceName: 'Films',
     ...overrides,
   };
+  // Par défaut, une seule instance : celle de l'événement.
+  const instances = overrides.instances ?? [
+    {
+      slug: base.instanceSlug,
+      name: base.instanceName,
+      id: base.id,
+      downloadStatus: base.downloadStatus,
+    },
+  ];
+  return { ...base, instances };
 }
 const episode = (overrides: Partial<CalendarEvent>) =>
   event({
@@ -74,6 +89,8 @@ const episode = (overrides: Partial<CalendarEvent>) =>
     episode: 2,
     year: null,
     id: 3,
+    tmdbId: null,
+    tvdbId: 70001,
     instanceSlug: 'tv',
     instanceName: 'TV',
     ...overrides,
@@ -97,8 +114,52 @@ describe('logique', () => {
     // Les sous-types ne filtrent que les films.
     expect(matchEvent(cinema, { ...f, releases: ['digital'] })).toBe(false);
     expect(matchEvent(ep, { ...f, releases: ['digital'] })).toBe(true);
+    // Type « Albums » (lot 35c) ; les sous-types de film ne filtrent pas les albums.
+    const album = event({ type: 'album', releaseType: 'album' });
+    expect(matchEvent(album, { ...f, kind: 'album' })).toBe(true);
+    expect(matchEvent(film, { ...f, kind: 'album' })).toBe(false);
+    expect(matchEvent(album, { ...f, releases: ['cinema'] })).toBe(true);
+    // Type « Livres » (lot 36c).
+    const book = event({ type: 'book', releaseType: 'book' });
+    expect(matchEvent(book, { ...f, kind: 'book' })).toBe(true);
+    expect(matchEvent(album, { ...f, kind: 'book' })).toBe(false);
     expect(activeFilterCount(f)).toBe(1);
     expect(activeFilterCount({ ...f, statuses: ['missing'], releases: ['cinema'] })).toBe(3);
+  });
+
+  it('sortie suivie par plusieurs instances : filtre et état de l’instance choisie', () => {
+    const film = event({
+      instanceSlug: 'films-4k',
+      instanceName: 'Films 4K',
+      id: 9,
+      hasFile: true,
+      downloadStatus: 'downloaded',
+      instances: [
+        { slug: 'films', name: 'Films', id: 7, downloadStatus: 'missing' },
+        { slug: 'films-hd', name: 'Films HD', id: 8, downloadStatus: 'downloading' },
+        { slug: 'films-4k', name: 'Films 4K', id: 9, downloadStatus: 'downloaded' },
+      ],
+    });
+    expect(forInstances(film, [])).toBe(film);
+    expect(forInstances(film, ['tv'])).toBeNull();
+    // L'instance retenue fait partie du filtre : seule la liste se réduit.
+    expect(forInstances(film, ['films', 'films-4k'])).toMatchObject({
+      instanceSlug: 'films-4k',
+      instances: [{ slug: 'films' }, { slug: 'films-4k' }],
+    });
+    // Sinon, la plus avancée des instances choisies.
+    expect(forInstances(film, ['films', 'films-hd'])).toMatchObject({
+      instanceSlug: 'films-hd',
+      instanceName: 'Films HD',
+      id: 8,
+      hasFile: false,
+      monitored: true,
+      downloadStatus: 'downloading',
+    });
+    const f = { ...defaultFilters(), instances: ['films'] };
+    expect(filterEvents([film], f).map((ev) => ev.downloadStatus)).toEqual(['missing']);
+    expect(filterEvents([film], { ...f, statuses: ['downloaded'] })).toEqual([]);
+    expect(filterEvents([film], { ...f, instances: [] })).toEqual([film]);
   });
 
   it('filtres mémorisés : valeurs inconnues ignorées, défauts sinon', () => {
@@ -124,15 +185,30 @@ describe('logique', () => {
     });
   });
 
-  it('jour : résumé, nouvelle saison, films puis épisodes par heure', () => {
+  it('jour : résumé, nouvelle saison, films, albums, livres puis épisodes par heure', () => {
     const late = episode({ airDateUtc: '2026-11-25T21:00:00Z', title: 'Late' });
     const early = episode({ airDateUtc: '2026-11-25T09:00:00Z', title: 'Early' });
     const premiere = episode({ season: 2, episode: 1 });
     const special = episode({ season: 0, episode: 1 });
     const film = event({});
-    expect(summarize([late, film, special])).toEqual({ films: 1, episodes: 2, premiere: false });
+    const album = event({ type: 'album', releaseType: 'album', title: 'Brise-Lames', id: 12 });
+    const book = event({ type: 'book', releaseType: 'book', title: 'Terremer', id: 13 });
+    expect(summarize([late, film, special, album, book])).toEqual({
+      films: 1,
+      episodes: 2,
+      albums: 1,
+      books: 1,
+      premiere: false,
+    });
     expect(summarize([premiere]).premiere).toBe(true);
-    expect(sortDay([late, film, early]).map((ev) => ev.title)).toEqual(['Matrix', 'Early', 'Late']);
+    // Films, puis albums (lot 35c), livres (lot 36c), puis épisodes par heure.
+    expect(sortDay([late, book, album, film, early]).map((ev) => ev.title)).toEqual([
+      'Matrix',
+      'Brise-Lames',
+      'Terremer',
+      'Early',
+      'Late',
+    ]);
     // Ordre des heures affichées, pas des instants UTC (jour = date locale de Sonarr).
     const afternoon = episode({ airDateUtc: '2026-11-25T23:00:00Z', title: 'Afternoon' });
     const night = episode({ airDateUtc: '2026-11-26T09:00:00Z', title: 'Night' });
@@ -149,8 +225,14 @@ describe('logique', () => {
     const film = event({});
     const e3 = episode({ season: 3, episode: 3, airDateUtc: '2026-11-25T09:00:00Z' });
     const e1 = episode({ season: 3, episode: 1, airDateUtc: '2026-11-25T09:00:00Z' });
-    const other = episode({ id: 9, seriesTitle: 'Other', airDateUtc: '2026-11-25T10:00:00Z' });
-    const elsewhere = episode({ instanceSlug: 'tv-4k', season: 3, episode: 2 });
+    const other = episode({
+      id: 9,
+      tvdbId: 70009,
+      seriesTitle: 'Other',
+      airDateUtc: '2026-11-25T10:00:00Z',
+    });
+    // Autre instance, série sans id TheTVDB : pas de rapprochement possible.
+    const elsewhere = episode({ instanceSlug: 'tv-4k', tvdbId: null, season: 3, episode: 2 });
     const e2 = episode({ season: 3, episode: 2, airDateUtc: '2026-11-25T11:00:00Z' });
     const items = groupDay([film, e3, e1, other, elsewhere, e2]);
     expect(items.map((item) => item.kind)).toEqual(['single', 'group', 'single', 'single']);
@@ -159,6 +241,10 @@ describe('logique', () => {
     expect(group.events).toEqual([e1, e2, e3]);
     expect(episodeRange(group.events)).toBe('3x01 – 3x03');
     expect(episodeRange([e1])).toBe('3x01');
+    // Même série (id TheTVDB) retenue sur deux instances : un seul groupe.
+    const fourK = episode({ instanceSlug: 'tv-4k', id: 12, season: 3, episode: 4 });
+    const merged = groupDay([e1, fourK]);
+    expect(merged.map((item) => item.kind)).toEqual(['group']);
     // Sans id de série : jamais regroupé.
     const orphans = [episode({ id: null }), episode({ id: null, episode: 3 })];
     expect(groupDay(orphans).map((item) => item.kind)).toEqual(['single', 'single']);
@@ -205,7 +291,7 @@ describe('écran', () => {
           events: [
             episode({ season: 3, episode: 1, title: 'Start', airDateUtc: '2026-11-25T20:00:00Z' }),
             event({}),
-            episode({ seriesTitle: 'Hidden', id: 4, downloadStatus: 'unmonitored' }),
+            episode({ seriesTitle: 'Hidden', id: 4, tvdbId: 70004, downloadStatus: 'unmonitored' }),
             ...busy,
           ],
           totalFilms: 1,
@@ -293,5 +379,128 @@ describe('écran', () => {
     expect(JSON.parse(localStorage.getItem(FILTERS_STORAGE_KEY) ?? '{}')).toMatchObject({
       hideUnmonitored: false,
     });
+  });
+
+  it('livres Chaptarr (lot 36c) : point, type, auteur et format, fiche du livre, bannière', async () => {
+    fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] } },
+      }),
+      'GET /api/calendrier': () => ({
+        body: {
+          events: [
+            event({}),
+            event({
+              type: 'book',
+              releaseType: 'book',
+              title: 'Terremer',
+              authorName: 'Ursula Le Guin',
+              mediaType: 'audiobook',
+              id: 13,
+              instanceSlug: 'chaptarr',
+              instanceName: 'Chaptarr',
+              instances: [
+                { slug: 'chaptarr', name: 'Chaptarr', id: 13, downloadStatus: 'missing' },
+              ],
+            }),
+          ],
+          totalFilms: 1,
+          totalEpisodes: 0,
+          totalBooks: 1,
+          radarrFailed: false,
+          sonarrFailed: false,
+          chaptarrFailed: true,
+          radarrConfigured: true,
+          sonarrConfigured: false,
+          chaptarrConfigured: true,
+        },
+      }),
+      'GET /api/livres/13': () => ({ status: 404, body: { code: 'NOT_FOUND' } }),
+    });
+    const withChaptarr: BootstrapServices = {
+      ...services,
+      states: { ...services.states, chaptarr: { configured: true, disabled: false } },
+    };
+    const { wrapper, router } = await mountApp(
+      '/calendrier?date=2026-11-25',
+      bootstrapOf({ user: ADMIN, services: withChaptarr }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.get('[data-test="calendar-banner"]').text()).toContain('Chaptarr');
+    const cell = wrapper.get('[data-day="2026-11-25"]');
+    expect(cell.findAll('.cal-dot').map((d) => d.attributes('data-kind'))).toEqual([
+      'film',
+      'book',
+    ]);
+    expect(cell.attributes('aria-label')).toBe('Wednesday, November 25, 1 movie, 1 book');
+    const items = wrapper.findAll('[data-test="calendar-event"]');
+    expect(items[1]?.text()).toContain('Terremer');
+    expect(items[1]?.text()).toContain('Ursula Le Guin · Audiobook');
+
+    await wrapper.get('[data-test="calendar-kind-book"]').trigger('click');
+    await settle();
+    expect(wrapper.findAll('[data-test="calendar-event"]')).toHaveLength(1);
+
+    await wrapper.get('[data-test="calendar-event"]').trigger('click');
+    await settle();
+    expect(router.currentRoute.value.name).toBe('chaptarr-book');
+    expect(router.currentRoute.value.params.id).toBe('13');
+  });
+
+  it('sorties déjà vues par le compte : atténuées, avec une coche', async () => {
+    fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] } },
+      }),
+      'GET /api/watched': () => ({
+        body: {
+          linked: true,
+          movies: [603],
+          shows: [{ tmdbId: null, tvdbId: 70001, episodes: [[1, 2]] }],
+        },
+      }),
+      'GET /api/calendrier': () => ({
+        body: {
+          events: [
+            event({}),
+            episode({ airDateUtc: '2026-11-25T20:00:00Z' }),
+            episode({
+              seriesTitle: 'Other',
+              id: 5,
+              tvdbId: 80001,
+              airDateUtc: '2026-11-25T21:00:00Z',
+            }),
+          ],
+          totalFilms: 1,
+          totalEpisodes: 2,
+          radarrFailed: false,
+          sonarrFailed: false,
+          radarrConfigured: true,
+          sonarrConfigured: true,
+        },
+      }),
+    });
+    const withEmby: BootstrapServices = {
+      ...services,
+      states: { ...services.states, emby: { configured: true, disabled: false } },
+    };
+    const { wrapper } = await mountApp(
+      '/calendrier?date=2026-11-25',
+      bootstrapOf({ user: ADMIN, services: withEmby }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    const items = wrapper.findAll('[data-test="calendar-event"]');
+    expect(items.map((i) => i.find('[data-test="calendar-event-watched"]').exists())).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(items[0]?.classes()).toContain('agenda-item--watched');
+    expect(items[2]?.classes()).not.toContain('agenda-item--watched');
+    expect(items[0]?.get('[data-test="calendar-event-watched"]').attributes('aria-label')).toBe(
+      'Watched on your account',
+    );
   });
 });

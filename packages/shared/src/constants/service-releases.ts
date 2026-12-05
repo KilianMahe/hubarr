@@ -22,6 +22,7 @@ export interface ReleaseSource {
 export const SERVICE_RELEASE_SOURCES: Partial<Record<ServiceId, ReleaseSource>> = {
   radarr: { repo: 'Radarr/Radarr' },
   sonarr: { repo: 'Sonarr/Sonarr' },
+  chaptarr: { repo: 'Chaptarr/chaptarr' },
   prowlarr: { repo: 'Prowlarr/Prowlarr' },
   bazarr: { repo: 'morpheus65535/bazarr' },
   qbittorrent: { repo: 'qbittorrent/qBittorrent', tagPattern: /^release-\d+(\.\d+)+$/ },
@@ -31,6 +32,7 @@ export const SERVICE_RELEASE_SOURCES: Partial<Record<ServiceId, ReleaseSource>> 
   nzbget: { repo: 'nzbgetcom/nzbget' },
   tautulli: { repo: 'Tautulli/Tautulli' },
   emby: { repo: 'MediaBrowser/Emby.Releases' },
+  jellyfin: { repo: 'jellyfin/jellyfin' },
   seerr: { repo: 'seerr-team/seerr' },
   tracearr: { repo: 'connorgallopo/Tracearr' },
 };

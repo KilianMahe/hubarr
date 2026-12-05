@@ -13,7 +13,9 @@
 // des informations de l'épisode (résumé, chemin du fichier, infos média). Le suivi d'une saison ou
 // d'un épisode est désactivé quand la série n'est pas suivie (comme l'original).
 // Avec Tracearr (lot 7) : « x/y vus » par saison et marque « Vu » par épisode.
-import type { Episode, EpisodeFile } from '@hubarr/shared';
+// Avec Bazarr (lot 33) : langues de sous-titres présentes et manquantes sous le
+// titre, et recherche d'un sous-titre quand une langue manque.
+import type { BazarrLangs, Episode, EpisodeFile } from '@hubarr/shared';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -29,7 +31,9 @@ import {
   msManageSearch,
   msMoreVert,
   msSearch,
+  msSubtitles,
 } from '../../components/symbols';
+import SubtitleLangs from '../bazarr/SubtitleLangs.vue';
 import { episodeKey, watchedCount, type WatchedEpisodes } from '../activity/watched';
 import EpisodeInfoDialog from './EpisodeInfoDialog.vue';
 import {
@@ -53,6 +57,8 @@ const props = defineProps<{
   watched?: WatchedEpisodes | null;
   /** Épisodes dans la file de Sonarr et leur progression (`null` : inconnue). */
   queued?: ReadonlyMap<number, number | null>;
+  /** Langues de sous-titres par épisode (Bazarr, clé : id Sonarr), `null` : aucune. */
+  subtitles?: Readonly<Record<string, BazarrLangs>> | null;
 }>();
 const emit = defineEmits<{
   seasonMonitor: [season: number, monitored: boolean];
@@ -65,6 +71,7 @@ const emit = defineEmits<{
   seasonRename: [season: number];
   seasonHistory: [season: number];
   deleteFile: [fileId: number];
+  subtitleSearch: [episode: Episode];
 }>();
 const { t } = useI18n();
 
@@ -124,6 +131,12 @@ function statusOf(episode: Episode) {
   };
 }
 const pad = (value: number) => String(value).padStart(2, '0');
+const NO_LANGS: BazarrLangs = { present: [], missing: [] };
+const langsOf = (episode: Episode) => props.subtitles?.[String(episode.id)];
+const langsShown = (episode: Episode) => {
+  const langs = langsOf(episode);
+  return langs !== undefined && langs.present.length + langs.missing.length > 0;
+};
 const seasonWatched = (season: number) => watchedCount(props.watched ?? null, season);
 const isWatched = (episode: Episode) =>
   props.watched?.has(episodeKey(episode.seasonNumber, episode.episodeNumber)) === true;
@@ -329,6 +342,11 @@ const isWatched = (episode: Episode) =>
                   }}{{ fileOf(episode)?.customFormatScore }}</span
                 >
               </template>
+              <SubtitleLangs
+                v-if="langsShown(episode)"
+                :langs="langsOf(episode) ?? NO_LANGS"
+                class="episode__langs"
+              />
             </span>
           </button>
           <div class="episode__actions">
@@ -354,6 +372,19 @@ const isWatched = (episode: Episode) =>
               :title="t('media.series.detail.interactive_search')"
               data-test="episode-interactive"
               @click="emit('interactiveEpisode', episode)"
+            />
+            <v-btn
+              v-if="(langsOf(episode)?.missing.length ?? 0) > 0"
+              :icon="msSubtitles"
+              variant="text"
+              class="episode__action"
+              size="small"
+              :aria-label="
+                t('bazarr.detail.search_episode', { code: `E${pad(episode.episodeNumber)}` })
+              "
+              :title="t('bazarr.detail.search_episode', { code: `E${pad(episode.episodeNumber)}` })"
+              data-test="episode-subtitle-search"
+              @click="emit('subtitleSearch', episode)"
             />
             <v-btn
               v-if="episode.hasFile"
@@ -561,6 +592,9 @@ const isWatched = (episode: Episode) =>
   .episode__status,
   .episode__score {
     display: none;
+  }
+  .episode__langs {
+    flex-wrap: nowrap;
   }
 }
 </style>

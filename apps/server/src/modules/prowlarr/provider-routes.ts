@@ -23,7 +23,8 @@ import type { FastifyInstance } from 'fastify';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { ArrRecord } from '../../integrations/arr/admin';
-import { maskProviderSecrets, restoreProviderSecrets } from '../../integrations/arr/secrets';
+import { maskProviderSecrets } from '../../integrations/arr/secrets';
+import { restoreSecretsOrReject } from '../arr-admin/restore-secrets';
 import type { ProwlarrClient } from '../../integrations/prowlarr/client';
 import {
   PROWLARR_BASE,
@@ -134,7 +135,7 @@ export function registerProviderFamily(
       const client = clientOf();
       const { id } = request.params;
       const current = await currentResource(client, upstream, id);
-      const body = restoreProviderSecrets({ ...(request.body as ArrRecord), id }, current);
+      const body = restoreSecretsOrReject({ ...(request.body as ArrRecord), id }, current);
       return maskProviderSecrets((await client.update(upstream, id, body)) ?? body, current);
     },
   );
@@ -158,7 +159,7 @@ export function registerProviderFamily(
       const client = clientOf();
       const body = request.body as ArrRecord;
       const current = await currentResource(client, upstream, body.id);
-      return client.test(upstream, restoreProviderSecrets(body, current));
+      return client.test(upstream, restoreSecretsOrReject(body, current));
     },
   );
 }

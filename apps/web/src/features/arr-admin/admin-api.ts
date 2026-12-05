@@ -5,6 +5,7 @@
 
 import {
   ARR_ADMIN_CAPABILITIES,
+  ARR_KINDS,
   arrCommandStatusSchema,
   arrTagUsageSchema,
   qualityProfileSummarySchema,
@@ -22,6 +23,8 @@ import { apiErrorText } from '../../app/api/error-text';
 import { useArrCommand } from '../movies/useArrCommand';
 
 export function adminBase(kind: ArrKind, slug: string): string {
+  // Chaptarr (lot 36b) : instance unique, pages sous `/api/livres`.
+  if (kind === 'chaptarr') return '/api/livres';
   return `/api/medias/${encodeURIComponent(slug)}/${kind}`;
 }
 
@@ -42,7 +45,7 @@ export interface AdminContext {
   slug: ComputedRef<string>;
   /** Préfixe i18n de la page (`media.arr_admin.<prefix>`). */
   key(suffix: string): string;
-  /** Clé propre au service (`…_radarr` ou `…_sonarr`). */
+  /** Clé propre au service (`…_radarr`, `…_sonarr` ou `…_lidarr`). */
   kindKey(suffix: string): string;
   get<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T>;
   post<T = void>(path: string, body?: unknown, schema?: z.ZodType<T>): Promise<T>;
@@ -56,7 +59,10 @@ export interface AdminContext {
 export function useAdminContext(prefix: string): AdminContext {
   const route = useRoute();
   const { t } = useI18n();
-  const kind = computed<ArrKind>(() => (route.meta.service === 'sonarr' ? 'sonarr' : 'radarr'));
+  const kind = computed<ArrKind>(() => {
+    const service = route.meta.service;
+    return ARR_KINDS.find((item) => item === service) ?? 'radarr';
+  });
   const slug = computed(() => String(route.params.slug ?? ''));
   return {
     kind,
@@ -157,14 +163,22 @@ export function useInstanceTags(ctx: AdminContext) {
   return { query, items, labelOf };
 }
 
+/** Segment de l'API de la bibliothèque de chaque service. */
+const LIBRARY_SEGMENT: Record<ArrKind, string> = {
+  radarr: 'films',
+  sonarr: 'sonarr',
+  lidarr: 'musique',
+  // Sans page qui en dépende (qualité, profils et dossiers seulement).
+  chaptarr: 'livres',
+};
+
 /**
  * Profils de qualité et dossiers racine de l'instance (routes de P2/P3a :
  * `/films/…` pour Radarr, `/sonarr/…` pour Sonarr), chargés à la demande.
  */
 export function useProfilesAndFolders(ctx: AdminContext, enabled: () => boolean) {
   const base = computed(
-    () =>
-      `/api/medias/${encodeURIComponent(ctx.slug.value)}/${ctx.kind.value === 'radarr' ? 'films' : 'sonarr'}`,
+    () => `/api/medias/${encodeURIComponent(ctx.slug.value)}/${LIBRARY_SEGMENT[ctx.kind.value]}`,
   );
   const profiles = useQuery({
     queryKey: computed(() => ctx.queryKey('quality-profiles')),

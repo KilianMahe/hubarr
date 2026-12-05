@@ -92,6 +92,12 @@ export const SERIES = [
   seriesItem(3, { title: 'Shōgun', monitored: false, episodeFileCount: 0, percent: 0 }),
 ];
 
+/** Sonarr et Bazarr configurés (sous-titres des épisodes, lot 33). */
+export const SONARR_BAZARR_SERVICES = {
+  ...SONARR_SERVICES,
+  states: { ...SONARR_SERVICES.states, bazarr: { configured: true, disabled: false } },
+};
+
 export const SONARR_HEALTH = () => ({
   body: {
     services: { sonarr: true },
@@ -107,6 +113,7 @@ export async function mountSeries(
   routes: Parameters<typeof fakeFetch>[0] = {},
   prefs: Partial<UserPreferences> = {},
   user: AuthUser = ADMIN,
+  extra: Partial<Parameters<typeof bootstrapOf>[0]> = {},
 ) {
   const fetch = fakeFetch({
     'GET /api/health/services': SONARR_HEALTH,
@@ -124,6 +131,7 @@ export async function mountSeries(
       user,
       services: SONARR_SERVICES,
       userPreferences: { ...DEFAULT_USER_PREFERENCES, ...prefs },
+      ...extra,
     }),
   );
   mounted.push(app.wrapper);

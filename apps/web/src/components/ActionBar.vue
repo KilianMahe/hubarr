@@ -22,7 +22,7 @@ const { t } = useI18n();
       :loading="bar.primary.loading"
       :data-test="bar.primary.testId"
       @click="bar.primary.onClick()"
-      >{{ bar.primary.label }}</v-btn
+      ><span class="action-bar__label">{{ bar.primary.label }}</span></v-btn
     >
     <v-btn
       v-for="item in bar.items"
@@ -78,7 +78,18 @@ const { t } = useI18n();
   --v-btn-height: 50px;
   flex: 1 1 auto;
   border-radius: 14px;
+  min-width: 0;
   font-weight: 600;
+}
+/* Libellé long (« Rechercher les livres suivis ») : points de suspension plutôt
+   qu'un texte qui déborde sous l'icône. */
+.action-bar__primary :deep(.v-btn__content) {
+  min-width: 0;
+}
+.action-bar__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .action-bar__square {
   --v-btn-height: 50px;

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// « Vu » via Tracearr (lot 7) : association du compte, synchronisation
-// (complète puis incrémentale, sans doublon), titres vus, resynchronisation
-// réservée à l'admin, et réponses neutres sans Tracearr.
+// « Vu » via Tracearr (lot 7) : association du compte par l'admin seulement,
+// une identité par compte (PT-BLANC-01), synchronisation (complète puis
+// incrémentale, sans doublon), titres vus, resynchronisation réservée à
+// l'admin, et réponses neutres sans Tracearr.
 
-import type { TracearrLink, TracearrWatched } from '@hubarr/shared';
+import type { TracearrAdminLink, TracearrLink, Watched } from '@hubarr/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import { tracearrSync, tracearrWatch } from '../../../src/db/schema';
+import { tracearrSync, tracearrWatch, users } from '../../../src/db/schema';
+import { TestBrowser, createUser } from '../../helpers';
 import { applyServicePatch } from '../../../src/modules/services/config';
 import { fakeUpstream, torrentEnv, type TorrentEnv } from '../torrents/torrent-env';
 
@@ -89,25 +91,85 @@ async function open(role: 'admin' | 'user' = 'admin') {
   return { current: env, upstream };
 }
 
-async function link(current: TorrentEnv, name: string) {
-  const state = (await current.browser.get('/api/profil/tracearr')).json<TracearrLink>();
+/** Navigateur d'un admin : le compte de l'environnement s'il est admin, sinon un second compte. */
+async function adminOf(current: TorrentEnv): Promise<TestBrowser> {
+  const self = current.database.db.select().from(users).get();
+  if (self?.role === 'admin') return current.browser;
+  await createUser(current.database, {
+    email: 'admin2@example.com',
+    password: 'password-2',
+    completeSetup: false,
+  });
+  const browser = new TestBrowser(() => current.app);
+  await browser.login({ email: 'admin2@example.com', password: 'password-2' });
+  return browser;
+}
+
+/** Identifiant du compte de l'environnement (le premier créé). */
+function selfId(current: TorrentEnv): number {
+  const row = current.database.db.select().from(users).get();
+  if (row === undefined) throw new Error('compte absent');
+  return row.id;
+}
+
+/** L'admin associe le compte de l'environnement à l'identité `name`. */
+async function link(current: TorrentEnv, name: string, userId = selfId(current)) {
+  const admin = await adminOf(current);
+  const state = (
+    await admin.get(`/api/admin/users/${String(userId)}/tracearr`)
+  ).json<TracearrAdminLink>();
   const account = state.accounts.find((a) => a.name === name);
   if (account === undefined) throw new Error(`compte ${name} absent`);
-  const response = await current.browser.post('/api/profil/tracearr', { key: account.key });
+  const response = await admin.post(`/api/admin/users/${String(userId)}/tracearr`, {
+    key: account.key,
+  });
   await current.app.watchSync.idle();
   return response;
 }
 
 describe('association du compte', () => {
-  it('liste les identités par jeton, sans leurs identifiants', async () => {
+  it('admin : liste les identités par jeton, sans leurs identifiants', async () => {
     const { current } = await open();
-    const response = await current.browser.get('/api/profil/tracearr');
+    const response = await current.browser.get(
+      `/api/admin/users/${String(selfId(current))}/tracearr`,
+    );
     expect(response.statusCode).toBe(200);
-    const state = response.json<TracearrLink>();
+    const state = response.json<TracearrAdminLink>();
     expect(state.unavailable).toBeNull();
     expect(state.accounts.map((a) => a.name)).toEqual(['alice', 'Bob']);
     expect(state.linked).toBeNull();
     expect(response.body).not.toContain('id-bob');
+  });
+
+  it('profil : ni la liste des identités, ni l’association par le compte (PT-BLANC-01)', async () => {
+    const { current } = await open('user');
+    const profile = await current.browser.get('/api/profil/tracearr');
+    expect(profile.statusCode).toBe(200);
+    expect(profile.json()).toEqual({ unavailable: null, linked: null, sync: null });
+    expect(profile.body).not.toContain('alice');
+    expect((await current.browser.post('/api/profil/tracearr', { key: null })).statusCode).toBe(
+      404,
+    );
+    const id = String(selfId(current));
+    expect((await current.browser.get(`/api/admin/users/${id}/tracearr`)).statusCode).toBe(403);
+    expect(
+      (await current.browser.post(`/api/admin/users/${id}/tracearr`, { key: null })).statusCode,
+    ).toBe(403);
+  });
+
+  it('une identité ne s’associe qu’à un seul compte', async () => {
+    const { current } = await open();
+    expect((await link(current, 'Bob')).statusCode).toBe(200);
+    const other = await createUser(current.database, {
+      email: 'carol@example.com',
+      password: 'password-3',
+      role: 'user',
+      completeSetup: false,
+    });
+    const taken = await link(current, 'Bob', other);
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json<{ code: string }>().code).toBe('TRACEARR_USER_TAKEN');
+    expect((await link(current, 'alice', other)).statusCode).toBe(200);
   });
 
   it('associe, importe en arrière-plan puis dissocie en oubliant les lectures', async () => {
@@ -120,26 +182,31 @@ describe('association du compte', () => {
     expect(state.sync).toMatchObject({ error: null, plays: 4 });
     expect(state.sync?.lastRunAt).not.toBeNull();
 
-    const unlink = await current.browser.post('/api/profil/tracearr', { key: null });
-    expect(unlink.json<TracearrLink>().linked).toBeNull();
+    const unlink = await current.browser.post(
+      `/api/admin/users/${String(selfId(current))}/tracearr`,
+      { key: null },
+    );
+    expect(unlink.json<TracearrAdminLink>().linked).toBeNull();
     expect(current.database.db.select().from(tracearrWatch).all()).toHaveLength(0);
     expect(current.database.db.select().from(tracearrSync).all()).toHaveLength(0);
   });
 
-  it('refuse un jeton inconnu ou mal formé', async () => {
+  it('refuse un jeton inconnu ou mal formé, un compte inconnu', async () => {
     const { current } = await open();
+    const url = `/api/admin/users/${String(selfId(current))}/tracearr`;
+    expect((await current.browser.post(url, { key: 'A'.repeat(22) })).statusCode).toBe(404);
+    expect((await current.browser.post(url, { key: 'id-bob' })).statusCode).toBe(400);
     expect(
-      (await current.browser.post('/api/profil/tracearr', { key: 'A'.repeat(22) })).statusCode,
+      (await current.browser.post('/api/admin/users/999/tracearr', { key: null })).statusCode,
     ).toBe(404);
-    expect((await current.browser.post('/api/profil/tracearr', { key: 'id-bob' })).statusCode).toBe(
-      400,
-    );
   });
 
   it('Tracearr sans API v2 : association indisponible', async () => {
     const { current, upstream } = await open();
     upstream.on('GET /api/v2/public/users', { status: 404, text: 'Not Found' });
-    const state = (await current.browser.get('/api/profil/tracearr')).json<TracearrLink>();
+    const state = (
+      await current.browser.get(`/api/admin/users/${String(selfId(current))}/tracearr`)
+    ).json<TracearrAdminLink>();
     expect(state.unavailable).toBe('unsupported');
     expect(state.accounts).toEqual([]);
   });
@@ -149,7 +216,7 @@ describe('association du compte', () => {
     applyServicePatch(current.database.db, 'tracearr', { remove: true });
     const state = (await current.browser.get('/api/profil/tracearr')).json<TracearrLink>();
     expect(state.unavailable).toBe('unconfigured');
-    const watched = (await current.browser.get('/api/tracearr/watched')).json<TracearrWatched>();
+    const watched = (await current.browser.get('/api/watched')).json<Watched>();
     expect(watched).toEqual({ linked: false, movies: [], shows: [] });
   });
 });
@@ -158,7 +225,7 @@ describe('titres vus', () => {
   it('films vus et épisodes vus sans doublon, séries par TMDB et TVDB', async () => {
     const { current } = await open('user');
     await link(current, 'Bob');
-    const watched = (await current.browser.get('/api/tracearr/watched')).json<TracearrWatched>();
+    const watched = (await current.browser.get('/api/watched')).json<Watched>();
     expect(watched).toEqual({
       linked: true,
       movies: [603],

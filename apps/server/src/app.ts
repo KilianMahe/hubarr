@@ -20,6 +20,7 @@ import { ServiceHealthCache, type HostResolver } from './integrations/http';
 import { LiveHub } from './live/hub';
 import { LogBuffer } from './logs';
 import { startMetricsLog } from './live/metrics';
+import { BODY_LIMIT } from './http/body-limit';
 import { registerErrorHandling } from './http/errors';
 import { createPrefixResolver, stripBasePath } from './http/base-path';
 import { registerZod } from './http/zod';
@@ -33,6 +34,8 @@ import { dashboardRoutes } from './modules/dashboard/routes';
 import { discoverRoutes } from './modules/discover/routes';
 import { eventsRoutes, registerSharedInvalidation } from './modules/events/routes';
 import { plexAuthRoutes } from './modules/plex-auth/routes';
+import { mediaAuthRoutes } from './modules/media-auth/routes';
+import { oidcRoutes } from './modules/oidc/routes';
 import { seerrRequestRoutes } from './modules/seerr-request/routes';
 import { healthRoutes } from './modules/health/routes';
 import { ServiceHealthMonitor } from './modules/health/service-health';
@@ -48,6 +51,8 @@ import { seriesDetailRoutes } from './modules/series/detail-routes';
 import { seriesEpisodeRoutes } from './modules/series/episode-routes';
 import { seriesPagesRoutes } from './modules/series/pages-routes';
 import { seriesRoutes } from './modules/series/routes';
+import { musicRoutes } from './modules/music/routes';
+import { booksRoutes } from './modules/books/routes';
 import { settingsRoutes } from './modules/settings/routes';
 import type { DiagnoseDeps } from './modules/services/diagnose';
 import { profileRoutes } from './modules/profile/routes';
@@ -59,14 +64,19 @@ import { themeRoutes } from './modules/theme/routes';
 import { torrentRoutes } from './modules/torrents/routes';
 import { tracearrWatchRoutes } from './modules/tracearr-watch/routes';
 import { watchProgressRoutes } from './modules/watch-progress/routes';
+import { watchedRoutes } from './modules/watched/routes';
 import { userRoutes } from './modules/users/routes';
 import { TracearrWatchSync, WATCH_SYNC_INTERVAL_MS } from './modules/tracearr-watch/sync';
+import { AppUpdateChecker } from './modules/app-update/checker';
+import { appUpdateRoutes } from './modules/app-update/routes';
 import { monitoringRoutes } from './modules/monitoring/routes';
 import { ServiceMonitor } from './modules/monitoring/monitor';
 import { notificationRoutes } from './modules/notifications/routes';
 import { pushRoutes } from './modules/notifications/push-routes';
 import { stalledActionRoutes, stalledSettingsRoutes } from './modules/stalled/routes';
 import { StalledWatcher } from './modules/stalled/watcher';
+import { playbackAlertRoutes } from './modules/playback-alerts/routes';
+import { PlaybackAlertWatcher } from './modules/playback-alerts/watcher';
 import { autoImportRoutes } from './modules/auto-import/routes';
 import { AutoImporter } from './modules/auto-import/service';
 import { cleanupRoutes } from './modules/cleanup/routes';
@@ -80,6 +90,9 @@ import { PlexLanguageService } from './modules/plex-languages/service';
 import { OrphanService } from './modules/orphans/service';
 import { trueNasRoutes } from './modules/truenas/routes';
 import { TrueNasService } from './modules/truenas/service';
+import { StorageForecaster } from './modules/storage/service';
+import { weeklyDigestRoutes } from './modules/weekly-digest/routes';
+import { WeeklyDigestService } from './modules/weekly-digest/service';
 import { Notifier, type Sleep } from './modules/notifications/notifier';
 import { taskRoutes } from './modules/tasks/routes';
 import { TaskScheduler } from './modules/tasks/scheduler';
@@ -115,8 +128,12 @@ declare module 'fastify' {
     notifications: Notifier;
     /** Monitoring des services : sondeur de fond, versions, mises à jour. */
     monitoring: ServiceMonitor;
+    /** Avis de nouvelle version de Hubarr (vérifiée avec les mises à jour du monitoring). */
+    appUpdate: AppUpdateChecker;
     /** Téléchargements bloqués : sondeur, liste d'« À traiter », actions. */
     stalled: StalledWatcher;
+    /** Alertes de lecture : sondeur des sessions, dernier relevé. */
+    playbackAlerts: PlaybackAlertWatcher;
     /** Import automatique des téléchargements non importés (Radarr/Sonarr). */
     autoImport: AutoImporter;
     /** Suggestions de nettoyage : calcul (tâche planifiée) et actions. */
@@ -127,11 +144,12 @@ declare module 'fastify' {
     plexLanguages: PlexLanguageService;
     /** TrueNAS : connexion WebSocket, aperçu, mesures et alertes. */
     truenas: TrueNasService;
+    /** Prévision du stockage : relevé horaire des volumes, tendance, notification (lot 38). */
+    storage: StorageForecaster;
+    /** Résumé de la semaine : envoi hebdomadaire de la notification (lot 39). */
+    weeklyDigest: WeeklyDigestService;
   }
 }
-
-/** Corps de requête maximal (`request_body max_size` du Caddyfile d'origine). */
-export const BODY_LIMIT = 20 * 1024 * 1024;
 
 export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'> & {
   database: AppDatabase;
@@ -169,16 +187,23 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
   monitoring?: boolean;
   /** Démarre le sondeur des téléchargements bloqués (serveur réel) ; les tests appellent `tick()`. */
   stalledWatch?: boolean;
+  /** Démarre le sondeur des alertes de lecture (serveur réel) ; les tests appellent `tick()`. */
+  playbackAlerts?: boolean;
   /** Démarre l'écoute de Plex des langues automatiques (serveur réel) ; les tests appellent `tick()`. */
   plexLanguages?: boolean;
+  /** Planifie l'envoi du résumé de la semaine (serveur réel) ; les tests appellent `send()`. */
+  weeklyDigest?: boolean;
   /** Attente avant un nouvel essai de notification (tests : immédiate). */
   notificationSleep?: Sleep;
+  /** Battement des flux temps réel, avec relecture de la session (15 s ; tests : court). */
+  eventsHeartbeatMs?: number;
   /** Routes supplémentaires, enregistrées après les plugins (tests). */
   routes?: FastifyPluginAsync[];
 };
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const basePath = options.basePath ?? '';
+  const prefixOf = createPrefixResolver(basePath, options.trustProxy ?? false);
   const app = Fastify({
     logger: options.logger ?? false,
     trustProxy: options.trustProxy ?? false,
@@ -230,6 +255,13 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
   const stopNotifications = app.notifications.start();
+  app.decorate(
+    'appUpdate',
+    new AppUpdateChecker(app, {
+      version: options.version ?? '0.0.0-dev',
+      ...(options.now ? { now: options.now } : {}),
+    }),
+  );
   app.decorate('monitoring', new ServiceMonitor(app, options.now ? { now: options.now } : {}));
   const stopMonitoring = options.monitoring === true ? app.monitoring.start() : () => undefined;
   app.decorate(
@@ -239,8 +271,15 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       resolve: options.resolve,
     }),
   );
+  app.decorate('storage', new StorageForecaster(app, options.now ? { now: options.now } : {}));
   app.decorate('stalled', new StalledWatcher(app, options.now ? { now: options.now } : {}));
   const stopStalled = options.stalledWatch === true ? app.stalled.start() : () => undefined;
+  app.decorate(
+    'playbackAlerts',
+    new PlaybackAlertWatcher(app, options.now ? { now: options.now } : {}),
+  );
+  const stopPlayback =
+    options.playbackAlerts === true ? app.playbackAlerts.start() : () => undefined;
   app.decorate('autoImport', new AutoImporter(app, options.now ? { now: options.now } : {}));
   app.decorate('cleanup', new CleanupService(app, options.now));
   app.decorate('orphans', new OrphanService(app));
@@ -250,6 +289,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   );
   const stopPlexLanguages =
     options.plexLanguages === true ? app.plexLanguages.start() : () => undefined;
+  app.decorate('weeklyDigest', new WeeklyDigestService(app, options.now));
+  const stopWeeklyDigest =
+    options.weeklyDigest === true ? app.weeklyDigest.start() : () => undefined;
   app.addHook('onClose', async () => {
     stopMetrics();
     stopWatchSync();
@@ -257,11 +299,15 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     stopNotifications();
     stopMonitoring();
     stopStalled();
+    stopPlayback();
     stopPlexLanguages();
+    stopWeeklyDigest();
     await app.monitoring.idle();
     await app.stalled.idle();
+    await app.playbackAlerts.idle();
     await app.autoImport.idle();
     await app.plexLanguages.idle();
+    await app.weeklyDigest.idle();
     app.truenas.close();
     await app.watchSync.idle();
     await app.tasks.idle();
@@ -279,7 +325,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     securityHeaders,
     options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors },
   );
-  void app.register(sessions, now);
+  void app.register(sessions, { ...now, prefixOf });
   void app.register(audit, now);
   void app.register(csrf);
   void app.register(setupGuard);
@@ -292,20 +338,21 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(setupRoutes, now);
   void app.register(authRoutes, now);
   void app.register(profileRoutes, { avatarsDir: join(options.dataDir, 'avatars'), ...now });
-  void app.register(settingsRoutes, {
-    version: options.version ?? '0.0.0-dev',
-    dataDir: options.dataDir,
-  });
+  void app.register(settingsRoutes);
   void app.register(instanceRoutes);
   void app.register(userRoutes);
   void app.register(plexAuthRoutes, { avatarsDir: join(options.dataDir, 'avatars'), ...now });
+  void app.register(mediaAuthRoutes, { version: options.version ?? '0.0.0-dev', ...now });
+  void app.register(oidcRoutes, { prefixOf, ...now });
   void app.register(seerrRequestRoutes);
   void app.register(taskRoutes);
   void app.register(notificationRoutes);
   void app.register(pushRoutes);
   void app.register(monitoringRoutes, now);
+  void app.register(appUpdateRoutes);
   void app.register(stalledSettingsRoutes);
   void app.register(stalledActionRoutes);
+  void app.register(playbackAlertRoutes);
   void app.register(trueNasRoutes);
   void app.register(logsRoutes);
   void app.register(auditAdminRoutes);
@@ -317,6 +364,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(moviePagesRoutes);
   void app.register(seriesRoutes);
   void app.register(seriesDetailRoutes, now);
+  void app.register(musicRoutes, now);
+  void app.register(booksRoutes, now);
   void app.register(seriesEpisodeRoutes);
   void app.register(seriesPagesRoutes);
   void app.register(arrAdminRoutes);
@@ -332,19 +381,23 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(activityRoutes);
   void app.register(tracearrWatchRoutes);
   void app.register(watchProgressRoutes);
+  void app.register(watchedRoutes);
   void app.register(seerrRoutes);
   void app.register(discoverRoutes);
   void app.register(calendarRoutes, now);
   void app.register(searchRoutes);
   void app.register(dashboardRoutes, now);
-  void app.register(eventsRoutes);
+  void app.register(weeklyDigestRoutes, now);
+  void app.register(eventsRoutes, {
+    ...(options.eventsHeartbeatMs === undefined ? {} : { heartbeatMs: options.eventsHeartbeatMs }),
+  });
   for (const routes of options.routes ?? []) void app.register(routes);
   // En dernier : `GET /*` ne prend que ce qu'aucune autre route ne sert.
   void app.register(webRoutes, {
     webRoot: options.webRoot,
     docsRoot: options.docsRoot,
     frameAncestors: options.frameAncestors,
-    prefixOf: createPrefixResolver(basePath, options.trustProxy ?? false),
+    prefixOf,
   });
   return app;
 }

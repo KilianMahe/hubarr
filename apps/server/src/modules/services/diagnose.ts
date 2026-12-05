@@ -12,7 +12,12 @@
 // La même sonde sert à l'état de santé (P1.4) : un diagnostic `ok` vaut
 // « joignable ».
 
-import type { DiagnosisCategory, ServiceId, ServiceTestRequest } from '@hubarr/shared';
+import {
+  isInstanceType,
+  type DiagnosisCategory,
+  type ServiceId,
+  type ServiceTestRequest,
+} from '@hubarr/shared';
 import type { Dispatcher } from 'undici';
 import type { DbExecutor } from '../../db/client';
 import type { ServiceHealthCache } from '../../integrations/http';
@@ -30,6 +35,7 @@ import {
   getInstanceBySlug,
   type InstanceRow,
 } from '../instances/instances';
+import { jellyfinAuthorization, jellyfinBaseUrl } from '../../integrations/activity/jellyfin';
 import { tmdbApiOrigin } from '../../integrations/tmdb/origin';
 import { readServiceConfig } from './config';
 
@@ -90,6 +96,8 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
         },
       };
     case 'prowlarr':
+    case 'lidarr':
+    case 'chaptarr':
       if (url === '' || apiKey === '') return null;
       return {
         baseUrl: url,
@@ -197,6 +205,15 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
         request: { path: '/System/Info', headers: { 'x-emby-token': apiKey, ...JSON_ACCEPT } },
       };
     }
+    case 'jellyfin':
+      if (url === '' || apiKey === '') return null;
+      return {
+        baseUrl: jellyfinBaseUrl(url),
+        request: {
+          path: '/System/Info',
+          headers: { authorization: jellyfinAuthorization(apiKey), ...JSON_ACCEPT },
+        },
+      };
     case 'plex':
       if (url === '' || apiKey === '') return null;
       // La racine exige le jeton (`/identity`, elle, répond sans).
@@ -340,7 +357,7 @@ export function savedValues(
   service: ServiceId,
   instance?: InstanceRow | null,
 ): ProbeValues {
-  if (service === 'radarr' || service === 'sonarr') {
+  if (isInstanceType(service)) {
     const row = instance === undefined ? getDefaultInstance(db, service) : instance;
     return {
       url: row?.url ?? '',
@@ -392,7 +409,7 @@ export async function diagnose(
       : deps.truenas(overrides);
   }
   let instance: InstanceRow | null | undefined;
-  if (instanceSlug !== undefined && (service === 'radarr' || service === 'sonarr')) {
+  if (instanceSlug !== undefined && isInstanceType(service)) {
     instance = getInstanceBySlug(db, service, instanceSlug);
   }
   const saved = savedValues(db, service, instance);

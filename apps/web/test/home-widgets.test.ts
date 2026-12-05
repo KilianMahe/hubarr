@@ -27,7 +27,9 @@ const none: DashboardPage['configured'] = {
   transmission: false,
   tracearr: false,
   emby: false,
+  jellyfin: false,
   plex: false,
+  resume: false,
   truenas: false,
   gluetun: false,
   downloads: false,
@@ -69,12 +71,21 @@ describe('widgets du lot 9.2', () => {
     expect(available('status')).toBe(true);
     expect(available('updates')).toBe(false);
     expect(available('updates', none, admin)).toBe(true);
+    // Prévision du stockage (lot 38) : admins seulement.
+    expect(available('storage_forecast')).toBe(false);
+    expect(available('storage_forecast', none, admin)).toBe(true);
     expect(available('resume')).toBe(false);
-    expect(available('resume', { ...none, emby: true })).toBe(true);
+    expect(available('resume', { ...none, emby: true })).toBe(false);
+    expect(available('resume', { ...none, resume: true })).toBe(true);
     expect(available('truenas', { ...none, truenas: true })).toBe(true);
     expect(available('truenas_network')).toBe(false);
     expect(available('truenas_network', { ...none, truenas: true })).toBe(true);
     expect(available('watch_stats', { ...none, tautulli: true })).toBe(true);
+    // Recommandations (lot 31) : TMDB et une source de lectures.
+    expect(available('recommended', { ...none, tmdb: true })).toBe(false);
+    expect(available('recommended', { ...none, tmdb: true, resume: true })).toBe(true);
+    expect(available('recommended', { ...none, tmdb: true, tracearr: true })).toBe(true);
+    expect(available('recommended', { ...none, resume: true })).toBe(false);
     expect(available('my_requests', { ...none, seerr: true })).toBe(true);
     expect(available('search')).toBe(false);
     expect(available('today')).toBe(false);

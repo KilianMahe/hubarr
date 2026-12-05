@@ -29,6 +29,7 @@ import { avatarProblem, membershipOf } from './membership';
 import DisplayPreferencesCard from './DisplayPreferencesCard.vue';
 import ProfileActivityCard from './ProfileActivityCard.vue';
 import PushNotificationsCard from './PushNotificationsCard.vue';
+import OidcLinkCard from './OidcLinkCard.vue';
 import TracearrLinkCard from './TracearrLinkCard.vue';
 import PlexLanguagesProfileCard from '../plex-languages/PlexLanguagesProfileCard.vue';
 
@@ -314,6 +315,8 @@ const dateOf = (iso: string | null) =>
         </v-card>
 
         <DisplayPreferencesCard class="mt-4" />
+
+        <OidcLinkCard class="mt-4" />
 
         <TracearrLinkCard v-if="isConfigured(session.services, 'tracearr')" class="mt-4" />
 

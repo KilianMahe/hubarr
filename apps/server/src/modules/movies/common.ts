@@ -2,6 +2,7 @@
 // Outils partagés des routes Radarr (`/api/medias/:slug/films…`) : paramètres,
 // instance liée par la garde de service, client, cache de la bibliothèque.
 
+import type { InstanceType, ServiceId } from '@hubarr/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
@@ -31,7 +32,7 @@ export function positiveInt(value: unknown, fallback: number): number {
 
 export function boundInstance(
   request: FastifyRequest,
-  service: 'radarr' | 'sonarr' = 'radarr',
+  service: InstanceType = 'radarr',
 ): InstanceRow {
   // Posée par la garde de service (`config.service`) avant le handler.
   if (request.instance === null) throw new ApiError(404, 'NOT_FOUND', { service });
@@ -47,10 +48,10 @@ export function invalidateLibrary(app: FastifyInstance, request: FastifyRequest)
   app.cache.library.invalidate('radarr', boundInstance(request).slug);
 }
 
-/** Ressource absente de l'instance (404 de Radarr/Sonarr) → 404 `NOT_FOUND` de l'API. */
+/** Ressource absente du service (404 de Radarr/Sonarr/Lidarr/Chaptarr) → 404 `NOT_FOUND` de l'API. */
 export async function orNotFound<T>(
   run: () => Promise<T>,
-  service: 'radarr' | 'sonarr' = 'radarr',
+  service: ServiceId = 'radarr',
 ): Promise<T> {
   try {
     return await run();

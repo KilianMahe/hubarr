@@ -36,6 +36,7 @@ const query = useQuery({
     },
     queryKey: ['dashboard', 'activity'],
     fallbackMs: LIVE_POLL_MS,
+    family: 'playback',
   }),
   retry: false,
 });

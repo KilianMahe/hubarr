@@ -13,8 +13,8 @@ La découverte (`/decouverte`, onglet **Découverte** de l'[**Accueil**](./premi
 Sous le champ de recherche, quatre chips partagent l'accueil de la découverte ; seules les rangées de la chip affichée sont chargées. La chip est gardée dans l'adresse (`/decouverte?onglet=tendances`) : elle se met en favori et survit au rechargement. Sans elle, **Pour vous** s'ouvre, ou **Tendances** quand Pour vous n'a encore rien à montrer.
 
 - **Pour vous** :
+  - **Recommandé pour vous**, en premier : recommandations TMDB des 20 derniers titres que vous avez regardés, sur toutes les sources reliées à votre compte : Tracearr (voir [Tracearr](./tracearr.md#vu)), et Plex, Emby ou Jellyfin quand vous pouvez ouvrir votre onglet **Mon Plex / Mon Emby / Mon Jellyfin**. Une série compte une fois, quel que soit le nombre d'épisodes vus. Les titres recommandés par plusieurs d'entre eux passent devant, puis les plus populaires ; les titres déjà vus sont écartés, ceux d'une bibliothèque restent, marqués, car posséder un titre ne veut pas dire l'avoir vu. Le survol d'une affiche dit pourquoi elle est proposée (**Parce que vous avez regardé…**). La rangée montre les 20 premières ; **Tout voir** ouvre la page [Recommandé pour vous](#recommande-pour-vous). La liste est calculée à l'ouverture et gardée 3 heures pour votre compte ; l'état en bibliothèque de chaque titre est toujours à jour. La même liste fait le widget **Recommandé pour vous** du [tableau de bord](./tableau-de-bord.md#widgets-supplementaires) ;
   - **D'après votre bibliothèque** : recommandations tirées de vos derniers ajouts ;
-  - **D'après ce que tu as regardé** : recommandations tirées des derniers titres regardés, quand votre compte est associé à Tracearr (voir [Tracearr](./tracearr.md#vu)). Les titres déjà vus sont écartés ; ceux d'une bibliothèque restent, marqués, car posséder un titre ne veut pas dire l'avoir vu ;
   - **Pour « dossier »** : une rangée par dossier racine de chaque instance Radarr et Sonarr par exemple **Pour « Enfants »**, avec l'instance en sous-titre (« dossier de Films »). Elle réunit les recommandations TMDB des derniers titres ajoutés au dossier (20 au plus), place d'abord ceux que plusieurs d'entre eux recommandent, et écarte les titres déjà en bibliothèque. Les rangées sont calculées en arrière-plan et rafraîchies toutes les 6 heures ; un titre que vous ajoutez en disparaît aussitôt ;
   - **Consultés récemment** (gardés dans le navigateur).
 - **Tendances** : le **n° 1 des tendances de la semaine** dans un bloc compact (affiche, titre, type, année, note, synopsis), avec **Ajouter à [instance]** : la flèche voisine liste vos instances Radarr (ou Sonarr), celle par défaut marquée, et la fenêtre d'ajout s'ouvre sur l'instance choisie ; **Ajouter à la watchlist** est à côté. Puis les tendances de la semaine, films et séries populaires, prochaines sorties ciné, séries en cours de diffusion.
@@ -35,7 +35,19 @@ Les rangées n'ont pas de barre de défilement : des flèches à leurs bords les
 
 Une affiche ouvre la fiche : synopsis, distribution, équipe, saisons, plateformes de streaming, classification, critiques, galerie et titres similaires. Son adresse (`/decouverte?detail=movie/603`) se partage. La bande-annonce s'ouvre sur YouTube.
 
-## Ajout rapide
+## Recommandé pour vous
+
+`/decouverte/recommandations` (**Tout voir** sur la rangée de Découvrir ou sur le widget de l'accueil) montre toutes vos recommandations personnelles, 100 au plus, en grille, avec le nombre de titres retenus. Filtres, sur une ligne au-dessus de la grille (sur mobile, dans la feuille **Filtres**, avec le nombre de filtres actifs sur son bouton) :
+
+- **Type** : tout, films ou séries ;
+- **Genre** : seulement les genres des titres recommandés ;
+- **Année** : une décennie (« Années 2020 ») ou une année précise, parmi celles des recommandations ;
+- **D'après** : l'un des titres que vous avez regardés, pour ne garder que ce qu'il recommande ;
+- **Note** : note TMDB minimale ;
+- **Tri** : **Plus pertinents** (titres recommandés par le plus de titres regardés d'abord, puis les plus populaires : l'ordre de la rangée), **Plus populaires**, **Mieux notés** ou **Plus récents** ;
+- **Masquer ce que j'ai** : écarte les titres déjà en bibliothèque.
+
+**Réinitialiser** efface les filtres. Sans source reliée à votre compte, la page indique comment obtenir des recommandations.
 
 Les administrateurs ajoutent un titre à Radarr ou Sonarr depuis une affiche, une fiche, un aperçu rapide ou la recherche globale : instance cible (celles qui l'ont déjà sont signalées), profil de qualité (celui de l'instance est présélectionné), dossier racine, puis disponibilité minimale et recherche automatique (film), ou type de série, épisodes suivis, dossiers de saison et recherche des manquants (série).
 
@@ -45,6 +57,8 @@ Quand [Seerr](./seerr.md) est configuré, un compte avec la **Demande** (ou l'**
 
 - pour un film, envoie la demande ;
 - pour une série, liste les saisons (hors épisodes spéciaux) : celles déjà disponibles ou demandées sont affichées sans pouvoir être cochées, les autres sont cochées par défaut.
+
+Sur ordinateur, l'affiche d'un tel titre propose aussi **Demander** au survol quand le compte ne peut pas l'ajouter lui-même à Radarr ou Sonarr.
 
 Les **Options** proposent ensuite le serveur Radarr ou Sonarr de Seerr (hors serveurs 4K ; celui par défaut est présélectionné, et le choix n'apparaît que si Seerr en a plusieurs), puis son profil de qualité, son dossier racine et ses étiquettes, préremplis avec les valeurs par défaut du serveur : choisir un autre serveur charge les siennes. Seerr ne retient ces choix que si l'utilisateur Seerr a la permission **Demandes avancées** (ou **Gérer les demandes**) : sinon, la fenêtre indique que Seerr applique ses réglages par défaut. Une demande envoyée avec la clé d'API de Seerr (sans utilisateur lié) peut toujours choisir.
 
@@ -67,3 +81,5 @@ L'étoile d'une affiche (au survol de l'affiche sur ordinateur ; sur mobile, dan
 ## Recherche globale
 
 Pour les administrateurs, **Rechercher…** dans le menu latéral (raccourci `Ctrl+K` ; sur mobile, la loupe du tableau de bord ou la page **Plus**, en plein écran) cherche dans toutes vos bibliothèques puis en ligne via Radarr et Sonarr, avec le statut des sous-titres quand Bazarr est relié. Un résultat ouvre son aperçu rapide ; un titre absent s'ajoute en deux clics. Les dernières recherches sont gardées dans le navigateur.
+
+La recherche dans les bibliothèques couvre les films (Radarr), les séries (Sonarr), les artistes (Lidarr) et les livres (Chaptarr, trouvés aussi par auteur ou par cycle). Elle ignore accents et casse, et tolère les fautes de frappe (« interstelar », « daft punck »), les mots dans le désordre et un mot en cours de frappe. Un titre qui correspond bien (titre identique, ou qui commence par la requête) s'affiche en tête dans une carte **Meilleur résultat**. Des puces sous le champ filtrent par **type** (Tout, Films, Séries, Musique, Livres : seulement les services que vous pouvez lire) et par **état** (**Disponibles** : fichiers présents ; **Manquants**). Une année en fin de requête (« dune 2021 ») filtre sur cette année et affiche une puce **Année** qui la retire ; si aucun titre de cette année ne correspond, l'année compte dans le titre (« blade runner 2049 »). Sans résultat, **Vouliez-vous dire…** propose le titre le plus proche de vos bibliothèques. Un artiste ou un livre ouvre sa fiche.

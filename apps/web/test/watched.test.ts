@@ -2,9 +2,9 @@
 // « Vu » via Tracearr (lot 7) : index des titres vus, badges de la
 // bibliothèque des séries et carte Tracearr du profil.
 
-import type { BootstrapServices, TracearrLink, TracearrWatched } from '@hubarr/shared';
+import type { BootstrapServices, TracearrLink, Watched } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { setLocale } from '../src/app/plugins/i18n';
+import { i18n, setLocale } from '../src/app/plugins/i18n';
 import {
   EMPTY_WATCHED,
   indexWatched,
@@ -22,7 +22,7 @@ import {
   seriesLibraryOf,
 } from './series-fixtures';
 
-const WATCHED: TracearrWatched = {
+const WATCHED: Watched = {
   linked: true,
   movies: [603],
   shows: [
@@ -87,7 +87,7 @@ describe('bibliothèque des séries', () => {
       'GET /api/medias/sonarr/series/warnings': () => ({ body: { warnings: [] } }),
       'GET /api/medias/sonarr/series/commands/active': () => ({ body: [] }),
       'GET /api/medias/sonarr/series/queue': () => ({ body: [] }),
-      'GET /api/tracearr/watched': () => ({ body: WATCHED }),
+      'GET /api/watched': () => ({ body: WATCHED }),
     });
     const app = await mountApp(
       '/medias/sonarr/series',
@@ -105,20 +105,16 @@ describe('bibliothèque des séries', () => {
     expect(badges[0]?.text()).toBe('3/20 watched');
   });
 
-  it('Tracearr non configuré : aucune requête, aucun badge', async () => {
+  it('aucune source configurée (Tracearr, Plex, Emby, Jellyfin) : aucune requête, aucun badge', async () => {
     const { wrapper, fetch } = await mountLibrary(false);
     expect(wrapper.find('[data-test="watched-badge"]').exists()).toBe(false);
-    expect(fetch.calls.some((call) => call.url.includes('/api/tracearr/watched'))).toBe(false);
+    expect(fetch.calls.some((call) => call.url.includes('/api/watched'))).toBe(false);
   });
 });
 
 describe('profil : compte Tracearr', () => {
   const LINK: TracearrLink = {
     unavailable: null,
-    accounts: [
-      { key: 'A'.repeat(22), name: 'alice' },
-      { key: 'B'.repeat(22), name: 'Bob' },
-    ],
     linked: { key: 'B'.repeat(22), name: 'Bob' },
     sync: { lastRunAt: '2026-11-20T20:00:00.000Z', error: null, plays: 42 },
   };
@@ -137,7 +133,7 @@ describe('profil : compte Tracearr', () => {
       'GET /api/profil': () => ({ body: PROFILE }),
       'GET /api/profil/tracearr': () => ({ body: link }),
       'POST /api/admin/tracearr/resync': () => ({ body: link }),
-      'GET /api/tracearr/watched': () => ({ body: WATCHED }),
+      'GET /api/watched': () => ({ body: WATCHED }),
     });
     const app = await mountApp('/profil', bootstrapOf({ user: ADMIN, services }));
     mounted.push(app.wrapper);
@@ -159,7 +155,6 @@ describe('profil : compte Tracearr', () => {
   it('API v2 absente : avertissement', async () => {
     const { wrapper } = await mountProfile({
       unavailable: 'unsupported',
-      accounts: [],
       linked: null,
       sync: null,
     });
@@ -167,6 +162,15 @@ describe('profil : compte Tracearr', () => {
       'no v2 API',
     );
     expect(wrapper.find('[data-test="profile-tracearr-resync"]').exists()).toBe(false);
+  });
+
+  it('sans compte associé : l’admin l’associe, aucun choix dans le profil (PT-BLANC-01)', async () => {
+    const { wrapper } = await mountProfile({ unavailable: null, linked: null, sync: null });
+    const card = wrapper.find('[data-test="profile-tracearr"]');
+    expect(card.find('[data-test="profile-tracearr-account"]').text()).toBe(
+      i18n.global.t('profile.tracearr.not_linked'),
+    );
+    expect(card.find('input').exists()).toBe(false);
   });
 
   it('Tracearr non configuré : pas de carte', async () => {

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Flux iCalendar (`CalendrierController::ical`) pour les applications de
-// calendrier abonnées : chaque sortie Radarr (cinéma, numérique, physique) et
-// chaque épisode Sonarr devient un VEVENT à l'UID **stable entre instances**
-// (id TMDB ou TheTVDB), pour que le client mette à jour l'événement au lieu de
+// calendrier abonnées : chaque sortie Radarr (cinéma, numérique, physique),
+// chaque épisode Sonarr, chaque sortie d'album Lidarr (lot 35c) et de livre
+// Chaptarr (lot 36c) devient un VEVENT à l'UID **stable entre instances** (id
+// TMDB, TheTVDB, MusicBrainz ou du fournisseur du livre),
+// pour que le client mette à jour l'événement au lieu de
 // le dupliquer. Dédoublonné comme le calendrier.
 //
 // Ajouts : lignes repliées à 75 octets (RFC 5545 §3.1, que
@@ -10,9 +12,9 @@
 // `X-WR-TIMEZONE` pris dans la préférence d'affichage (fixé à Europe/Paris
 // dans l'original).
 
-import type { CalendarEpisode, Movie } from '@hubarr/shared';
+import type { Book, CalendarEpisode, Movie, MusicAlbum } from '@hubarr/shared';
 import type { Translate } from '../../i18n/translator';
-import { dayOf, episodeKey, movieKey, type FromInstance } from './events';
+import { albumKey, bookKey, dayOf, episodeKey, movieKey, type FromInstance } from './events';
 
 export const ICAL_DAYS_BEFORE = 30;
 export const ICAL_DAYS_AHEAD = 180;
@@ -67,6 +69,8 @@ export interface IcalOptions {
 export function buildIcal(
   movies: FromInstance<Movie>[],
   episodes: FromInstance<CalendarEpisode>[],
+  albums: FromInstance<MusicAlbum>[],
+  books: FromInstance<Book>[],
   { now, timezone, t }: IcalOptions,
 ): string {
   const stamp = stampOf(now);
@@ -138,6 +142,61 @@ export function buildIcal(
         `SUMMARY:${escapeIcal(`📺 ${e.seriesTitle} · ${sxe}`)}`,
         `DESCRIPTION:${escapeIcal(`${e.title}\n\n${e.overview ?? ''}`.trim())}`,
         `CATEGORIES:Hubarr,${escapeIcal(seriesLabel)},${escapeIcal(t('calendar.event.type_episode'))}`,
+        'END:VEVENT',
+      );
+    }
+  }
+
+  const albumSeen = new Set<string>();
+  const albumLabel = t('calendar.event.type_album');
+  for (const { items } of albums) {
+    for (const a of items) {
+      const day = dayOf(a.releaseDate);
+      if (day === null) continue;
+      const key = albumKey(a);
+      if (albumSeen.has(key)) continue;
+      albumSeen.add(key);
+      const uid = a.foreignAlbumId
+        ? `lidarr-mb-${a.foreignAlbumId}@hubarr.local`
+        : `lidarr-${a.id}@hubarr.local`;
+      const title = a.artistName ? `${a.artistName} — ${a.title}` : a.title;
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${ymd(day)}`,
+        `DTEND;VALUE=DATE:${nextDay(day)}`,
+        `SUMMARY:${escapeIcal(`💿 ${title}`)}`,
+        `DESCRIPTION:${escapeIcal(a.overview ?? '')}`,
+        `CATEGORIES:Hubarr,${escapeIcal(albumLabel)}`,
+        'END:VEVENT',
+      );
+    }
+  }
+
+  const bookSeen = new Set<string>();
+  for (const { items } of books) {
+    for (const b of items) {
+      const day = dayOf(b.releaseDate);
+      if (day === null) continue;
+      const key = bookKey(b);
+      if (bookSeen.has(key)) continue;
+      bookSeen.add(key);
+      const format = b.mediaType ?? 'book';
+      const uid = b.foreignBookId
+        ? `chaptarr-${b.foreignBookId}-${format}@hubarr.local`
+        : `chaptarr-${b.id}-${format}@hubarr.local`;
+      const label = t(`books.media.${b.mediaType ?? 'ebook'}`);
+      const title = b.authorName ? `${b.authorName} — ${b.title}` : b.title;
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${ymd(day)}`,
+        `DTEND;VALUE=DATE:${nextDay(day)}`,
+        `SUMMARY:${escapeIcal(`${b.mediaType === 'audiobook' ? '🎧' : '📖'} ${title}`)}`,
+        `DESCRIPTION:${escapeIcal(b.overview ?? '')}`,
+        `CATEGORIES:Hubarr,${escapeIcal(label)}`,
         'END:VEVENT',
       );
     }

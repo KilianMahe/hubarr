@@ -4,7 +4,7 @@
 // Version : endpoint système du service (`system/status` des *arr et de
 // Bazarr, `settings/about` de Seerr, `app/version` de qBittorrent,
 // `session-get` de Transmission, `daemon.get_version` de Deluge, `version` de
-// SABnzbd et NZBGet, `get_tautulli_info`, `System/Info` d'Emby, racine de
+// SABnzbd et NZBGet, `get_tautulli_info`, `System/Info` d'Emby et de Jellyfin, racine de
 // Plex). TMDB et Gluetun n'en ont pas.
 //
 // Mise à jour : Radarr, Sonarr et Prowlarr la donnent (`/update` : entrée
@@ -13,7 +13,7 @@
 // release GitHub du projet (`SERVICE_RELEASE_SOURCES`) comparée à la version
 // installée, si l'option GitHub est active.
 
-import { isNewerVersion, type ServiceId, type ServiceUpdate } from '@hubarr/shared';
+import { isInstanceType, isNewerVersion, type ServiceId, type ServiceUpdate } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { httpFor } from '../activity/routes';
 import { getInstanceBySlug } from '../instances/instances';
@@ -36,7 +36,7 @@ const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 
 function instanceRow(app: FastifyInstance, target: MonitoredTarget) {
-  if (target.service !== 'radarr' && target.service !== 'sonarr') return null;
+  if (!isInstanceType(target.service)) return null;
   if (target.instance === null) return null;
   return getInstanceBySlug(app.db, target.service, target.instance);
 }
@@ -54,8 +54,15 @@ export async function readVersion(
       const status = await arrClient(app, row).get('/api/v3/system/status');
       return isRecord(status) ? text(status.version) : null;
     }
-    case 'prowlarr': {
-      const status = await apiKeyServiceClient(app, 'prowlarr').get('/api/v1/system/status');
+    case 'lidarr': {
+      const row = instanceRow(app, target);
+      if (row === null) return null;
+      const status = await arrClient(app, row).get('/api/v1/system/status');
+      return isRecord(status) ? text(status.version) : null;
+    }
+    case 'prowlarr':
+    case 'chaptarr': {
+      const status = await apiKeyServiceClient(app, target.service).get('/api/v1/system/status');
       return isRecord(status) ? text(status.version) : null;
     }
     case 'bazarr': {
@@ -78,8 +85,9 @@ export async function readVersion(
       const data = isRecord(info) && isRecord(info.response) ? info.response.data : undefined;
       return isRecord(data) ? text(data.tautulli_version) : null;
     }
-    case 'emby': {
-      const info = await httpFor(app, 'emby')?.get('/System/Info');
+    case 'emby':
+    case 'jellyfin': {
+      const info = await httpFor(app, target.service)?.get('/System/Info');
       return isRecord(info) ? text(info.Version) : null;
     }
     case 'plex': {
@@ -121,7 +129,8 @@ async function plexUpdate(app: FastifyInstance): Promise<ServiceUpdate | null | 
 /** Chemin de la liste des mises à jour des services qui l'exposent. */
 function updatePath(service: ServiceId): string | null {
   if (service === 'radarr' || service === 'sonarr') return '/api/v3/update';
-  if (service === 'prowlarr') return '/api/v1/update';
+  if (service === 'prowlarr' || service === 'lidarr' || service === 'chaptarr')
+    return '/api/v1/update';
   return null;
 }
 
@@ -139,8 +148,8 @@ export async function serviceReportedUpdate(
   if (path === null) return undefined;
   try {
     let list: unknown;
-    if (target.service === 'prowlarr') {
-      list = await apiKeyServiceClient(app, 'prowlarr').get(path);
+    if (target.service === 'prowlarr' || target.service === 'chaptarr') {
+      list = await apiKeyServiceClient(app, target.service).get(path);
     } else {
       const row = instanceRow(app, target);
       if (row === null) return undefined;

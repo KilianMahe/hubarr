@@ -3,7 +3,7 @@
 // gestion des médias et nommage, dossiers racine, chemins distants, filtres
 // personnalisés, édition groupée (Radarr) — pour Radarr et Sonarr.
 
-import { ARR_KINDS, ARR_SECRET_MASK, type HostSettingsPage } from '@hubarr/shared';
+import { FULL_ADMIN_KINDS, ARR_SECRET_MASK, type HostSettingsPage } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { adminEnv, type AdminEnv } from './admin-env';
 
@@ -19,7 +19,7 @@ const host = {
   logLevel: 'info',
 };
 
-describe.each(ARR_KINDS)('configuration (%s)', (kind) => {
+describe.each(FULL_ADMIN_KINDS)('configuration (%s)', (kind) => {
   let env: AdminEnv;
   beforeEach(async () => {
     env = await adminEnv(kind);

@@ -23,7 +23,7 @@ import {
   dashboardActivitySchema,
   dashboardDisksSchema,
   dashboardDownloadsSchema,
-  dashboardEmbySchema,
+  dashboardMediaServerSchema,
   dashboardHealthSchema,
   dashboardHeroSchema,
   dashboardPageSchema,
@@ -53,6 +53,7 @@ import {
   type Movie,
   type QuickLookDetail,
   type Series,
+  WATCH_PROGRESS_SERVICES,
 } from '@hubarr/shared';
 import { desc } from 'drizzle-orm';
 import type { FastifyInstance, FastifyPluginAsync, FastifyRequest } from 'fastify';
@@ -60,10 +61,9 @@ import { z } from 'zod';
 import { watchlistItems } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
-import { EmbyClient } from '../../integrations/activity/emby';
 import { TautulliClient } from '../../integrations/activity/tautulli';
 import { TracearrClient } from '../../integrations/activity/tracearr';
-import { SeerrClient } from '../../integrations/seerr/client';
+import { SeerrClient, seerrPersonOf } from '../../integrations/seerr/client';
 import {
   linkedSeerrUser,
   ownSeerrUserId,
@@ -73,7 +73,7 @@ import {
 import { findUserById } from '../users/users';
 import { dashboardAttention } from './attention';
 import { resultsOf, tmdbImage, tmdbSized, type TmdbClient } from '../../integrations/tmdb/client';
-import { httpFor } from '../activity/routes';
+import { EMBY_FAMILY, embyFamilyClient, httpFor } from '../activity/routes';
 import { type FromInstance } from '../calendar/events';
 import { int, num, obj, str, text } from '../discover/enrich';
 import { tmdbClient } from '../discover/tmdb';
@@ -234,7 +234,11 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
           transmission: configured('transmission'),
           tracearr: configured('tracearr'),
           emby: configured('emby'),
+          jellyfin: configured('jellyfin'),
           plex: configured('plex'),
+          resume: WATCH_PROGRESS_SERVICES.some((service) =>
+            request.access.configured(service, 'personal'),
+          ),
           truenas: configured('truenas'),
           gluetun: configured('gluetun'),
           downloads: [...TORRENT_CLIENTS, ...USENET_CLIENTS].some((id) => configured(id)),
@@ -392,11 +396,11 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
           const req = obj(raw);
           const media = await requestMedia(req, seerr, client);
           if (media === null) continue;
-          const by = obj(req.requestedBy);
           items.push({
             id: int(req.id),
             ...media,
-            requestedBy: str(by.displayName) ?? str(by.email) ?? '—',
+            // Nom seulement, jamais l'adresse du demandeur (#244).
+            requestedBy: seerrPersonOf(req.requestedBy)?.displayName ?? '—',
             requestedAt: str(req.createdAt),
           });
         }
@@ -662,18 +666,20 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
     },
   );
 
-  // n° 39 : lecture en cours sur Emby.
-  app.get(
-    '/api/tableau-de-bord/widget/emby',
-    { config: { access: 'user' }, schema: { response: { 200: dashboardEmbySchema } } },
-    async (request) => {
-      if (!request.access.configured('emby')) return { available: false, activity: null };
-      return {
-        available: true,
-        activity: await new EmbyClient(httpFor(instance, 'emby')).activity(true, true),
-      };
-    },
-  );
+  // n° 39 : lecture en cours sur Emby ; même widget pour Jellyfin (lot 28).
+  for (const service of EMBY_FAMILY) {
+    app.get(
+      `/api/tableau-de-bord/widget/${service}`,
+      { config: { access: 'user' }, schema: { response: { 200: dashboardMediaServerSchema } } },
+      async (request) => {
+        if (!request.access.configured(service)) return { available: false, activity: null };
+        return {
+          available: true,
+          activity: await embyFamilyClient(instance, service).activity(true, true),
+        };
+      },
+    );
+  }
 
   // n° 40 : bandeau (mise en avant, statistiques des bibliothèques, sorties à 7 jours).
   app.get(

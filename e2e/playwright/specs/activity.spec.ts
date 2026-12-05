@@ -4,10 +4,11 @@
 // statistiques, graphiques, historique (« Charger plus »), métadonnées ;
 // page et proxy d'images d'Emby ; « Vu » via Tracearr (lot 7) ; page Plex et
 // « Ouvrir dans Plex » (lot 6 des évolutions 1.5) ; suivi de lecture de Plex
-// et d'Emby (lot 8.2).
+// et d'Emby (lot 8.2) ; « Vu » depuis le serveur média relié (lot 30).
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContextOptions } from '@playwright/test';
 import { ADMIN, LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
+import { setTracearrLink } from './tracearr';
 
 test('Tautulli : résumé, statistiques, graphiques, historique et métadonnées', async ({
   page,
@@ -165,11 +166,11 @@ test('Tracearr : onglets (résumé, en cours, statistiques, historique, utilisat
   await expect(page.getByTestId('tracearr-user-name')).toContainText('bob');
 });
 
-test('Tracearr : « Vu » après association du compte dans le profil', async ({ page }) => {
+test('Tracearr : « Vu » après association du compte par l’admin', async ({ page }) => {
+  await setTracearrLink(page, 'alice');
   await page.goto('/profil');
   const card = page.getByTestId('profile-tracearr');
-  await card.getByTestId('profile-tracearr-account').click();
-  await page.getByRole('option', { name: 'alice' }).click();
+  await expect(card.getByTestId('profile-tracearr-account')).toHaveText('Compte Tracearr : alice');
   // Premier import en arrière-plan : la carte se relit jusqu'à sa fin.
   await expect(card.getByTestId('profile-tracearr-sync')).toContainText('3 lectures');
 
@@ -212,8 +213,8 @@ test('Tracearr : « Vu » après association du compte dans le profil', async ({
     await expect(tile('card-recent', 'Les Veilleurs')).toHaveText(/^2\/\d+ vus$/);
   } finally {
     // Dissociation : les autres parcours voient la bibliothèque sans badge.
+    await setTracearrLink(page, null);
     await page.goto('/profil');
-    await page.getByTestId('profile-tracearr-account').locator('.v-field__clearable').click();
     await expect(page.getByTestId('profile-tracearr-sync')).toHaveCount(0);
   }
 });
@@ -241,11 +242,67 @@ test('Emby : page de la source (lectures en cours, derniers ajouts)', async ({
   await expect(page.getByTestId('emby-latest')).toContainText('Marées Hautes');
 });
 
+test('Jellyfin : jeton MediaBrowser, page de la source (lectures, derniers ajouts)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/jellyfin');
+  if (!isMobile) await expect(page.locator('[data-drawer-item="jellyfin"]')).toBeVisible();
+  await expect(page.getByTestId('activity-source-jellyfin')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const card = page.getByTestId('session-card');
+  await expect(card).toContainText('Les Lanternes');
+  await expect(card.getByTestId('session-progress')).toHaveText('60 / 120 min');
+  await expect(page.getByTestId('jellyfin-latest-item')).toHaveCount(2);
+  await expect(page.getByTestId('jellyfin-latest')).toContainText('Cimes');
+  // Affiches proxifiées par Hubarr, jamais l'adresse du serveur.
+  expect(await page.content()).not.toContain(MOCKS_URL);
+  const image = await page.request.get('api/jellyfin/image?item=4a0000000000000000000000000000a1');
+  expect(image.headers()['content-type']).toBe('image/png');
+});
+
+test('Jellyfin : « Reprendre », « À suivre » et séries en pause après le lien choisi', async ({
+  page,
+}) => {
+  const link = async (name: RegExp) => {
+    await page.goto('/admin/settings/users');
+    const row = page.locator('[data-test^="user-row-"]', { hasText: ADMIN.email });
+    await row.locator('[data-test^="user-edit-"]').click();
+    const dialog = page.getByTestId('user-dialog');
+    await dialog.getByTestId('user-jellyfin').locator('.v-field').click();
+    await page.getByRole('option', { name }).click();
+    await dialog.getByTestId('user-submit').click();
+    await expect(dialog).toBeHidden();
+  };
+  await link(/^carol$/);
+  try {
+    await page.goto('/jellyfin/moi');
+    await expect(page.getByTestId('jellyfin-progress-resume')).toContainText('Les Lanternes');
+    const next = page.getByTestId('jellyfin-progress-next_up');
+    await expect(next).toContainText('Cimes');
+    await expect(next).toContainText('S02E04 · Le Col');
+    const paused = page.getByTestId('jellyfin-progress-paused').getByTestId('progress-grid-item');
+    await expect(paused).toHaveCount(1);
+    await expect(paused).toContainText('Vents Contraires');
+    await page.goto('/jellyfin/utilisateurs');
+    const users = page.getByTestId('progress-user-card');
+    await expect(users).toHaveCount(2);
+    await expect(users.first()).toContainText('carol');
+    await expect(users.first()).toContainText('Compte Hubarr');
+  } finally {
+    await link(/^Aucun$/);
+  }
+  await page.goto('/jellyfin/moi');
+  await expect(page.getByTestId('jellyfin-mine-unlinked')).toBeVisible();
+});
+
 test('Plex : page de la source (lectures, derniers ajouts, bibliothèques)', async ({
   page,
   isMobile,
 }) => {
-  await page.goto('/plex');
+  await page.goto('/plex/en-cours');
   if (!isMobile) await expect(page.locator('[data-drawer-item="plex"]')).toBeVisible();
   await expect(page.getByTestId('activity-source-plex')).toHaveAttribute('aria-pressed', 'true');
   const card = page.getByTestId('session-card');
@@ -270,22 +327,23 @@ test('Plex : suivi de lecture de tous les utilisateurs (onglet de l’admin)', a
   await page.goto('/plex');
   // Onglets en haut sur desktop, barre basse sur mobile.
   if (isMobile)
-    await page
-      .getByTestId('route-tabs')
-      .getByRole('link', { name: 'Suivi des utilisateurs' })
-      .click();
-  else await page.getByRole('tab', { name: 'Suivi des utilisateurs' }).click();
-  await expect(page).toHaveURL(/\/plex\/suivi$/);
+    await page.getByTestId('route-tabs').getByRole('link', { name: 'Utilisateurs' }).click();
+  else await page.getByRole('tab', { name: 'Utilisateurs' }).click();
+  await expect(page).toHaveURL(/\/plex\/utilisateurs$/);
   // Historique de 30 jours : deux lectures de Carol, une du propriétaire.
   await expect(page.locator('[data-tile="plays"]')).toContainText('3');
   await expect(page.locator('[data-tile="viewers"]')).toContainText('2');
   const cards = page.getByTestId('progress-user-card');
   await expect(cards).toHaveCount(3);
   await expect(cards.first()).toContainText('carol');
+  // Liste légère (lot 26.1) : dernière activité tirée de l'historique.
+  await expect(cards.first().getByTestId('progress-user-activity')).toContainText(
+    'Dernière activité',
+  );
   await cards.first().click();
   // Page de Carol, lue avec son jeton (lu sur plex.tv) : « Les Veilleurs » à suivre,
   // donc pas en pause.
-  await expect(page).toHaveURL(/\/plex\/suivi\/101$/);
+  await expect(page).toHaveURL(/\/plex\/utilisateurs\/101$/);
   await expect(page.getByTestId('progress-user-name')).toHaveText('carol');
   await expect(
     page.getByTestId('progress-user-stats').locator('[data-tile="plays"]'),
@@ -293,9 +351,53 @@ test('Plex : suivi de lecture de tous les utilisateurs (onglet de l’admin)', a
   await expect(page.getByTestId('plex-progress-next_up')).toContainText('Les Veilleurs');
   await expect(page.getByTestId('plex-progress-paused')).toHaveCount(0);
   await page.getByTestId('progress-user-back').click();
-  await expect(page).toHaveURL(/\/plex\/suivi$/);
+  await expect(page).toHaveURL(/\/plex\/utilisateurs$/);
   // Aucun jeton dans la page.
   expect(await page.content()).not.toContain('e2e-plex-share');
+});
+
+test('Plex : résumé, statistiques et historique tirés de l’historique de Plex (lot 26.2)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/plex');
+  await expect(page.getByTestId('plex-page')).toHaveAttribute('data-section', 'summary');
+  // Résumé sur 30 jours : deux lectures de Carol, une du propriétaire ; durée estimée.
+  const summary = page.getByTestId('watch-summary');
+  await expect(summary.locator('[data-tile="plays"]')).toContainText('3');
+  await expect(summary.locator('[data-tile="viewers"]')).toContainText('2');
+  await expect(summary.locator('[data-tile="transcoded"]')).toHaveCount(0);
+  await expect(page.getByTestId('watch-summary-movies')).toContainText('Orbite Basse');
+  await expect(page.getByTestId('watch-summary-users')).toContainText('carol');
+  await expect(page.getByTestId('plex-summary-note')).toBeVisible();
+  // Dernières lectures, puis l'onglet Historique.
+  await expect(page.getByTestId('plex-history-row')).toHaveCount(4);
+  await page.getByTestId('plex-see-history').click();
+  await expect(page).toHaveURL(/\/plex\/historique$/);
+  await expect(page.getByTestId('plex-history-row').first()).toContainText('Le Phare des Brumes');
+  await expect(page.getByTestId('plex-history-row').last()).toContainText(
+    'Les Veilleurs — S01E06 Le Guet',
+  );
+  // Filtre par utilisateur : les lectures de Carol seulement.
+  await page.getByTestId('plex-history-user').locator('.v-field').click();
+  await page.getByRole('option', { name: 'carol' }).click();
+  await expect(page.getByTestId('plex-history-row')).toHaveCount(3);
+
+  // Statistiques : tuiles et graphiques (onglets en haut, ou barre de la route sur mobile).
+  if (isMobile)
+    await page.getByTestId('route-tabs').getByRole('link', { name: 'Statistiques' }).click();
+  else await page.getByRole('tab', { name: 'Statistiques' }).click();
+  await expect(page).toHaveURL(/\/plex\/statistiques$/);
+  const tiles = page.getByTestId('plex-stats-tiles');
+  await expect(tiles.locator('[data-tile="movie"]')).toContainText('Orbite Basse');
+  await expect(tiles.locator('[data-tile="user"]')).toContainText('carol');
+  await expect(page.getByTestId('plex-stats-weekdays')).toBeVisible();
+  await expect(page.getByTestId('plex-stats-byUser')).toBeVisible();
+  // Sur 90 jours, l'épisode de Carol compte : série la plus vue.
+  await page.getByTestId('plex-stats-range').getByRole('button', { name: '90 j' }).click();
+  await expect(tiles.locator('[data-tile="show"]')).toContainText('Les Veilleurs');
+  // Aucune adresse du serveur Plex dans la page.
+  expect(await page.content()).not.toContain(MOCKS_URL);
 });
 
 test('Emby : « Reprendre » et « À suivre » après le lien choisi dans Utilisateurs', async ({
@@ -313,7 +415,8 @@ test('Emby : « Reprendre » et « À suivre » après le lien choisi dans Utili
   };
   await link(/^alice$/);
   try {
-    await page.goto('/emby');
+    // Le suivi du compte a son onglet, « Mon Emby » (lot 26.3).
+    await page.goto('/emby/moi');
     const resume = page.getByTestId('emby-progress-resume');
     await expect(resume).toContainText('Le Phare des Brumes');
     await expect(resume.getByTestId('poster-progress')).toBeVisible();
@@ -326,17 +429,142 @@ test('Emby : « Reprendre » et « À suivre » après le lien choisi dans Utili
     await expect(paused).toContainText('Brumes du Nord');
     // Suivi de tous : sa propre page ; alice reliée au compte admin, l'utilisateur
     // désactivé écarté.
-    await page.goto('/emby/suivi');
+    await page.goto('/emby/utilisateurs');
     const users = page.getByTestId('progress-user-card');
     await expect(users).toHaveCount(2);
     await expect(users.first()).toContainText('alice');
     await expect(users.first()).toContainText('Compte Hubarr');
+    await expect(users.first().getByTestId('progress-user-activity')).toContainText(
+      'Dernière activité il y a 1 heure',
+    );
+    await expect(users.last().getByTestId('progress-user-activity')).toHaveText(
+      'Aucune activité connue',
+    );
   } finally {
     await link(/^Aucun$/);
   }
-  await page.goto('/emby');
-  await expect(page.getByTestId('emby-latest-item')).toHaveCount(2);
+  await page.goto('/emby/moi');
+  await expect(page.getByTestId('emby-mine-unlinked')).toBeVisible();
   await expect(page.getByTestId('emby-progress-resume')).toHaveCount(0);
+});
+
+test('« Vu » depuis Emby : bibliothèque, fiche série et calendrier', async ({ page }) => {
+  const link = async (name: RegExp) => {
+    await page.goto('/admin/settings/users');
+    const row = page.locator('[data-test^="user-row-"]', { hasText: ADMIN.email });
+    await row.locator('[data-test^="user-edit-"]').click();
+    const dialog = page.getByTestId('user-dialog');
+    await dialog.getByTestId('user-emby').locator('.v-field').click();
+    await page.getByRole('option', { name }).click();
+    await dialog.getByTestId('user-submit').click();
+    await expect(dialog).toBeHidden();
+  };
+  // alice a vu Orbite Basse et les trois premiers épisodes des Veilleurs.
+  await link(/^alice$/);
+  try {
+    await page.goto(LIBRARY);
+    const movie = page
+      .locator('[data-test="poster-card"], .movie-row')
+      .filter({ has: page.getByText('Orbite Basse', { exact: true }) });
+    await expect(movie.getByTestId('watched-badge')).toHaveText('Vu');
+
+    await page.goto(`${SERIES_LIBRARY}/1`);
+    await expect(page.getByTestId('series-badges').getByTestId('watched-badge')).toHaveText(
+      /^3\/\d+ vus$/,
+    );
+    const season = page.locator('[data-season="1"]');
+    await expect(season.getByTestId('season-watched')).toHaveText(/^3\/\d+ vus$/);
+    if ((await season.getByTestId('episode-row').count()) === 0)
+      await season.locator('.season__toggle').click();
+    await expect(season.getByTestId('episode-watched')).toHaveCount(3);
+
+    // Calendrier : sortie numérique d'Orbite Basse (il y a trois jours) cochée,
+    // Cartographes (hier, pas vu) sans coche.
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    await page.goto(`/calendrier?date=${day(-3)}`);
+    const agenda = page.getByTestId('calendar-day');
+    const orbit = agenda.getByTestId('calendar-event').filter({ hasText: 'Orbite Basse' });
+    await expect(orbit.getByTestId('calendar-event-watched')).toBeVisible();
+    await page.goto(`/calendrier?date=${day(-1)}`);
+    const maps = agenda.getByTestId('calendar-event').filter({ hasText: 'Cartographes' });
+    await expect(maps).toBeVisible();
+    await expect(maps.getByTestId('calendar-event-watched')).toHaveCount(0);
+  } finally {
+    await link(/^Aucun$/);
+  }
+});
+
+test('niveau personnel : « Mon Emby » seul, sans rien d’autre du serveur', async ({
+  page,
+  browser,
+}, info) => {
+  const email = `personnel-${info.project.name}@hubarr.test`;
+  const password = 'personnel-e2e-123';
+  await page.goto('/admin/settings/users');
+  await page.getByTestId('user-add').click();
+  let dialog = page.getByTestId('user-dialog');
+  await dialog.getByTestId('user-email').locator('input').fill(email);
+  await dialog.getByTestId('user-display-name').locator('input').fill('Personnel');
+  await dialog.getByTestId('user-password').locator('input').fill(password);
+  await dialog.getByTestId('permission-emby-personal').click();
+  await dialog.getByTestId('permission-plex-personal').click();
+  // « Personnel » n'existe que sur les serveurs média.
+  await expect(dialog.getByTestId('permission-tautulli-personal')).toHaveCount(0);
+  await dialog.getByTestId('user-submit').click();
+  await expect(dialog).toBeHidden();
+  const row = page.locator('[data-test^="user-row-"]', { hasText: email });
+  await expect(row).toContainText('Personnel : 2');
+  const linkEmby = async (name: RegExp) => {
+    await page.goto('/admin/settings/users');
+    await page
+      .locator('[data-test^="user-row-"]', { hasText: email })
+      .locator('[data-test^="user-edit-"]')
+      .click();
+    dialog = page.getByTestId('user-dialog');
+    await dialog.getByTestId('user-emby').locator('.v-field').click();
+    await page.getByRole('option', { name }).click();
+    await dialog.getByTestId('user-submit').click();
+    await expect(dialog).toBeHidden();
+  };
+  await linkEmby(/^alice$/);
+
+  try {
+    const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
+    const settings = { baseURL, locale, viewport, isMobile, hasTouch };
+    const context = await browser.newContext({
+      ...(Object.fromEntries(
+        Object.entries(settings).filter(([, value]) => value !== undefined),
+      ) as BrowserContextOptions),
+      storageState: { cookies: [], origins: [] },
+    });
+    const user = await context.newPage();
+    await user.goto('/login');
+    await user.getByTestId('login-email').locator('input').fill(email);
+    await user.getByTestId('login-password').locator('input').fill(password);
+    await user.getByTestId('login-submit').click();
+    await expect(user).not.toHaveURL(/\/login$/);
+
+    // La page Emby s'ouvre sur « Mon Emby », seul onglet : ni onglets, ni
+    // lectures en cours, ni derniers ajouts.
+    await user.goto('/emby');
+    await expect(user).toHaveURL(/\/emby\/moi$/);
+    await expect(user.getByTestId('emby-progress-resume')).toContainText('Le Phare des Brumes');
+    await expect(user.getByTestId('emby-progress-next_up')).toContainText('Marées Hautes');
+    await expect(user.getByTestId('emby-nav')).toHaveCount(0);
+    await expect(user.getByTestId('route-tabs')).toHaveCount(0);
+    await expect(user.getByTestId('session-card')).toHaveCount(0);
+    await expect(user.getByTestId('emby-latest')).toHaveCount(0);
+    // Un autre onglet ramène à « Mon Emby » ; l'API refuse le reste.
+    await user.goto('/plex/historique');
+    await expect(user).toHaveURL(/\/plex\/moi$/);
+    await expect(user.getByTestId('plex-mine-unlinked')).toBeVisible();
+    expect((await user.request.get('/api/emby/activity')).status()).toBe(403);
+    expect((await user.request.get('/api/plex/history')).status()).toBe(403);
+    await context.close();
+  } finally {
+    await linkEmby(/^Aucun$/);
+  }
 });
 
 test('Plex : « Ouvrir dans Plex » sur les fiches film et série', async ({ page }) => {

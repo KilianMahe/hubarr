@@ -5,7 +5,8 @@
 // publique de Hubarr (lien des notifications, commune aux canaux), liste des
 // canaux (état, événements cochés, test, suppression ; clic = modification) et
 // historique des 30 derniers jours. L'ajout et la modification passent par
-// `NotificationChannelDialog`.
+// `NotificationChannelDialog`. Jour et heure du résumé de la semaine (lot 39),
+// dans le fuseau du serveur, avec la date du prochain envoi.
 import {
   NOTIFICATION_CHANNEL_LIMIT,
   NOTIFICATION_CHANNEL_TYPES,
@@ -50,6 +51,7 @@ const channels = computed(() => query.data.value?.channels ?? []);
 function store(data: NotificationsResponse): void {
   queryClient.setQueryData(NOTIFICATIONS_KEY, {
     publicUrl: data.publicUrl,
+    digest: data.digest,
     channels: data.channels,
     log: data.log,
   });
@@ -74,6 +76,54 @@ const saveGeneral = useMutation({
   onSuccess: (data) => {
     store(data);
     notify.success('admin.notifications.general_saved');
+  },
+  onError: errorToast,
+});
+
+// Résumé de la semaine : jour (ISO, 1 = lundi) et heure de l'envoi.
+const digestDay = ref(1);
+const digestHour = ref(9);
+watch(
+  () => query.data.value?.digest,
+  (value) => {
+    if (value === undefined) return;
+    digestDay.value = value.day;
+    digestHour.value = value.hour;
+  },
+  { immediate: true },
+);
+// Noms des jours du calendrier (index 0 = lundi).
+const dayItems = computed(() =>
+  [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+    value: day,
+    title: t(`calendar.weekdays.full.${day - 1}`),
+  })),
+);
+const hourItems = computed(() =>
+  Array.from({ length: 24 }, (_, hour) => ({
+    value: hour,
+    title: t('admin.notifications.digest.hour_option', { hour }),
+  })),
+);
+const digestChanged = computed(
+  () =>
+    digestDay.value !== query.data.value?.digest.day ||
+    digestHour.value !== query.data.value.digest.hour,
+);
+const saveDigest = useMutation({
+  mutationFn: () =>
+    api.post(
+      NOTIFICATIONS_URL,
+      {
+        // Adresse enregistrée : une saisie en cours n'est pas envoyée avec le résumé.
+        publicUrl: query.data.value?.publicUrl ?? '',
+        digest: { day: digestDay.value, hour: digestHour.value },
+      },
+      notificationsResponseSchema,
+    ),
+  onSuccess: (data) => {
+    store(data);
+    notify.success('admin.notifications.digest.saved');
   },
   onError: errorToast,
 });
@@ -272,6 +322,51 @@ const eventLabel = (event: NotificationLogEntry['event']) =>
         </v-card-text>
       </v-card>
 
+      <v-card variant="outlined" class="mb-6" data-test="notifications-digest">
+        <v-card-item>
+          <v-card-title class="text-title-medium">{{
+            t('admin.notifications.digest.title')
+          }}</v-card-title>
+          <v-card-subtitle class="text-wrap">{{
+            t('admin.notifications.digest.description')
+          }}</v-card-subtitle>
+        </v-card-item>
+        <v-card-text>
+          <v-form class="d-flex flex-wrap align-start ga-2" @submit.prevent="saveDigest.mutate()">
+            <v-select
+              v-model="digestDay"
+              class="digest-field"
+              :items="dayItems"
+              :label="t('admin.notifications.digest.day')"
+              data-test="notifications-digest-day"
+            />
+            <v-select
+              v-model="digestHour"
+              class="digest-field"
+              :items="hourItems"
+              :label="t('admin.notifications.digest.hour')"
+              data-test="notifications-digest-hour"
+            />
+            <v-btn
+              type="submit"
+              color="primary"
+              class="mt-2"
+              :disabled="!digestChanged"
+              :loading="saveDigest.isPending.value"
+              data-test="notifications-digest-save"
+              >{{ t('common.action.save') }}</v-btn
+            >
+          </v-form>
+          <p class="text-body-small text-muted" data-test="notifications-digest-next">
+            {{
+              t('admin.notifications.digest.next', {
+                date: format.dateTime(query.data.value.digest.nextAt),
+              })
+            }}
+          </p>
+        </v-card-text>
+      </v-card>
+
       <h3 class="text-title-medium mb-2">{{ t('admin.notifications.log_title') }}</h3>
       <p
         v-if="query.data.value.log.length === 0"
@@ -326,5 +421,9 @@ const eventLabel = (event: NotificationLogEntry['event']) =>
 <style scoped>
 .general-url {
   min-width: min(100%, 320px);
+}
+.digest-field {
+  flex: 1 1 160px;
+  max-width: 240px;
 }
 </style>

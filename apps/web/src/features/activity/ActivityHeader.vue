@@ -4,7 +4,7 @@
 // Activité) : « Activité », « Lectures en cours et statistiques », sélecteur
 // de source à droite (sous le titre sur mobile). Avec une seule source, son
 // nom passe dans le sous-titre. Sources : Tautulli, Tracearr, Emby (plan
-// des écarts D2) et Plex (lot 6).
+// des écarts D2), Jellyfin (lot 28) et Plex (lot 6).
 import {
   ACTIVITY_SERVICES,
   SERVICE_SETTINGS,

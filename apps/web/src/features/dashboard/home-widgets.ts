@@ -13,16 +13,17 @@ import {
   type DashboardSection,
   type HomeWidgetId,
 } from '@hubarr/shared';
-import type { Component } from 'vue';
+import { defineComponent, h, type Component } from 'vue';
 import AttentionCard from './AttentionCard.vue';
 import HomeStats from './HomeStats.vue';
 import ActivityCard from './cards/ActivityCard.vue';
 import DisksCard from './cards/DisksCard.vue';
 import DownloadsCard from './cards/DownloadsCard.vue';
-import EmbyCard from './cards/EmbyCard.vue';
+import MediaServerCard from './cards/MediaServerCard.vue';
 import HealthCard from './cards/HealthCard.vue';
 import QueueCard from './cards/QueueCard.vue';
 import RecentRow from './cards/RecentRow.vue';
+import RecommendedRow from './cards/RecommendedRow.vue';
 import RequestsCard from './cards/RequestsCard.vue';
 import TransmissionCard from './cards/TransmissionCard.vue';
 import TrendingRow from './cards/TrendingRow.vue';
@@ -39,6 +40,7 @@ import UpdatesCard from './cards/UpdatesCard.vue';
 import WatchStatsCard from './cards/WatchStatsCard.vue';
 import NotificationsCard from './cards/NotificationsCard.vue';
 import ShortcutsCard from './cards/ShortcutsCard.vue';
+import StorageForecastCard from './cards/StorageForecastCard.vue';
 import ThroughputCard from './cards/ThroughputCard.vue';
 
 type Configured = DashboardPage['configured'];
@@ -55,6 +57,10 @@ interface HomeWidgetDef {
   /** Service requis, lisible par le compte (et rôle, pour les widgets d'admin). */
   available: (configured: Configured, viewer: HomeWidgetViewer) => boolean;
 }
+
+/** Widget de lecture en cours d'Emby ou de Jellyfin (même carte). */
+const mediaServerCard = (service: 'emby' | 'jellyfin') =>
+  defineComponent({ name: `${service}-card`, setup: () => () => h(MediaServerCard, { service }) });
 
 const always = () => true;
 const libraries = (c: Configured) => c.radarr || c.sonarr;
@@ -79,7 +85,12 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
     labelKey: section('plex'),
     available: (c) => c.tautulli || c.tracearr,
   },
-  emby: { component: EmbyCard, labelKey: section('emby'), available: (c) => c.emby },
+  emby: { component: mediaServerCard('emby'), labelKey: section('emby'), available: (c) => c.emby },
+  jellyfin: {
+    component: mediaServerCard('jellyfin'),
+    labelKey: 'dashboard.jellyfin.title',
+    available: (c) => c.jellyfin,
+  },
   transmission: {
     component: TransmissionCard,
     labelKey: section('transmission'),
@@ -87,11 +98,17 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
   },
   trending: { component: TrendingRow, labelKey: section('trending'), available: (c) => c.tmdb },
   watchlist: { component: WatchlistRow, labelKey: section('watchlist'), available: (c) => c.tmdb },
+  // Lot 31 : il faut une source de lectures (Tracearr, ou Plex, Emby, Jellyfin lisibles).
+  recommended: {
+    component: RecommendedRow,
+    labelKey: 'dashboard.recommended.title',
+    available: (c) => c.tmdb && (c.tracearr || c.resume),
+  },
   today: { component: TodayCard, labelKey: 'dashboard.today.title', available: libraries },
   resume: {
     component: ResumeCard,
     labelKey: 'dashboard.resume.title',
-    available: (c) => c.plex || c.emby,
+    available: (c) => c.resume,
   },
   status: { component: StatusCard, labelKey: 'dashboard.status.title', available: always },
   updates: {
@@ -131,6 +148,12 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
     available: (_c, viewer) => viewer.admin,
   },
   shortcuts: { component: ShortcutsCard, labelKey: 'dashboard.shortcuts.title', available: always },
+  // Lot 38 : mesures du monitoring, réservé aux admins comme la page Monitoring.
+  storage_forecast: {
+    component: StorageForecastCard,
+    labelKey: 'dashboard.storage_forecast.title',
+    available: (_c, viewer) => viewer.admin,
+  },
 };
 
 /**
@@ -164,11 +187,13 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   throughput: 'downloads',
   plex: 'playback',
   emby: 'playback',
+  jellyfin: 'playback',
   resume: 'playback',
   watch_stats: 'playback',
   requests: 'requests',
   my_requests: 'requests',
   trending: 'discover',
+  recommended: 'discover',
   watchlist: 'discover',
   health: 'monitoring',
   status: 'monitoring',
@@ -176,6 +201,7 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   truenas: 'monitoring',
   truenas_network: 'monitoring',
   notifications: 'monitoring',
+  storage_forecast: 'monitoring',
 };
 
 /** Widgets proposés, rangés par groupe (ordre du catalogue) ; groupes vides omis. */

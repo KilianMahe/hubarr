@@ -5,10 +5,26 @@
 // page n'est proposée que si elle est utilisable : Découvrir avec TMDB, le
 // calendrier avec Radarr ou Sonarr, chacun visible dans le menu (`sidebar_hide_*`).
 
-import type { BootstrapServices } from '@hubarr/shared';
+import type { BootstrapServices, ServiceId } from '@hubarr/shared';
 import { msExplore, msManageSearch, msMovie, msStarFill } from '../components/symbols';
 import type { BottomNavItem, BottomNavContext } from './navigation';
 import { isConfigured, isVisibleInSidebar } from './services';
+
+/** Services du résumé de la semaine (lot 39) : ajouts et titres les plus regardés. */
+export const WEEKLY_DIGEST_SERVICES: ServiceId[] = [
+  'radarr',
+  'sonarr',
+  'lidarr',
+  'chaptarr',
+  'tracearr',
+  'tautulli',
+  'plex',
+];
+
+/** Résumé de la semaine : proposé dès qu'un de ses services est utilisable. */
+export function weeklyDigestVisible(services: BootstrapServices): boolean {
+  return WEEKLY_DIGEST_SERVICES.some((id) => isConfigured(services, id));
+}
 
 export function discoverTabVisible(services: BootstrapServices): boolean {
   return isConfigured(services, 'tmdb') && isVisibleInSidebar(services, 'tmdb');

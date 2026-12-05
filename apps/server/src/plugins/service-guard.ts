@@ -21,7 +21,7 @@
 // vers l'index du service (bannière) ; c'est le routeur Vue qui le fait, et les
 // appels à l'API échouent d'eux-mêmes en 503 `SERVICE_UNREACHABLE`.
 
-import { SERVICE_SETTINGS, type ServiceId } from '@hubarr/shared';
+import { isInstanceType, SERVICE_SETTINGS, type ServiceId } from '@hubarr/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
 import { ApiError } from '../http/errors';
@@ -64,7 +64,7 @@ const serviceGuardPlugin: FastifyPluginAsync = async (app) => {
   app.addHook('onRequest', async (request) => {
     const service = request.routeOptions.config.service;
     if (service === undefined || request.is404) return;
-    const multi = service === 'radarr' || service === 'sonarr';
+    const multi = isInstanceType(service);
     const rawSlug = multi ? (request.params as { slug?: unknown } | undefined)?.slug : undefined;
     const slug = typeof rawSlug === 'string' && rawSlug !== '' ? rawSlug : null;
 

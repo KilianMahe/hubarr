@@ -9,6 +9,7 @@ export { default as ViewModeMenu } from './ViewModeMenu.vue';
 export { default as MediaListItem } from './MediaListItem.vue';
 export { default as MetaLine } from './MetaLine.vue';
 export { default as PosterCard } from './PosterCard.vue';
+export { default as PosterZoom } from './PosterZoom.vue';
 export { default as ProgressRow } from './ProgressRow.vue';
 export { default as PullToRefresh } from './PullToRefresh.vue';
 export { default as QualityChip } from './QualityChip.vue';

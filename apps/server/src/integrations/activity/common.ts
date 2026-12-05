@@ -18,6 +18,51 @@ export interface MediaServerFiles {
   files: string[];
 }
 
+/**
+ * Titres vus par un utilisateur d'un serveur média (« Vu », lot 30) :
+ * identifiants externes au format `tmdb://603`, `tvdb://…`, `imdb://tt…`.
+ */
+export interface ViewedTitles {
+  /** Identifiants de chaque film vu en entier. */
+  movies: string[][];
+  /** Épisodes vus en entier, avec les identifiants de leur série. */
+  episodes: { showIds: string[]; season: number; episode: number }[];
+  /**
+   * Dernière lecture de chaque film et de chaque série vus (recommandations
+   * personnelles, lot 31), sans ordre particulier ; une série n'y figure
+   * qu'une fois, à la date de son dernier épisode vu.
+   */
+  recent: RecentlyViewed[];
+}
+
+/** Film ou série vu, à la date de sa dernière lecture (ISO 8601). */
+export interface RecentlyViewed {
+  kind: 'movie' | 'show';
+  ids: string[];
+  at: string;
+}
+
+/**
+ * Ajoute une lecture datée : une série garde la date de son dernier épisode vu.
+ * `byKey` regroupe par identifiants externes (`movie|tmdb://603,…`).
+ */
+export function addRecentlyViewed(
+  byKey: Map<string, RecentlyViewed>,
+  kind: RecentlyViewed['kind'],
+  ids: readonly string[],
+  at: string | null,
+): void {
+  if (at === null || ids.length === 0) return;
+  const key = `${kind}|${ids.join(',')}`;
+  const current = byKey.get(key);
+  if (current === undefined || current.at < at) byKey.set(key, { kind, ids: [...ids], at });
+}
+
+/** Éléments lus au plus par type et par bibliothèque (« Vu ») ; au-delà, la liste est tronquée. */
+export const VIEWED_MAX_ROWS = 50_000;
+/** Taille d'une page de la lecture des titres vus. */
+export const VIEWED_PAGE = 1_000;
+
 /** Texte sans espaces autour ; vide, tableau, booléen ou absent → `null` (`str` de l'original). */
 export function text(value: unknown): string | null {
   if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint')
@@ -71,6 +116,19 @@ export function episodeCode(
   if (mediaType !== 'episode' || !isNumeric(episode)) return null;
   const ep = `E${String(int(episode)).padStart(2, '0')}`;
   return isNumeric(season) ? `S${String(int(season)).padStart(2, '0')}${ep}` : ep;
+}
+
+/**
+ * Définition d'un fichier (`4k`, `2160`, `1080`, `sd`…) ramenée à une
+ * étiquette commune : `4K`, `1080p`, `SD`… ; `null` si inconnue.
+ */
+export function resolutionLabel(value: unknown): string | null {
+  const raw = text(value);
+  if (raw === null) return null;
+  const lower = raw.toLowerCase();
+  if (lower === '4k' || lower === 'uhd' || lower === '2160' || lower === '2160p') return '4K';
+  if (lower === 'sd') return 'SD';
+  return /^\d+$/.test(lower) ? `${lower}p` : raw;
 }
 
 export function clampPercent(value: number): number {
@@ -165,6 +223,14 @@ export async function fetchImage(
 }
 
 /** Date d'ajout ISO 8601 d'un horodatage Unix en secondes, `null` s'il manque. */
+/** Date textuelle (Emby, Jellyfin : `2026-11-20T21:00:00.0000000Z`) en ISO 8601, `null` si illisible. */
+export function isoFromText(value: unknown): string | null {
+  const raw = text(value);
+  if (raw === null) return null;
+  const ms = Date.parse(raw);
+  return Number.isNaN(ms) || ms <= 0 ? null : new Date(ms).toISOString();
+}
+
 export function isoFromUnix(value: unknown): string | null {
   const seconds = int(value);
   return seconds > 0 ? new Date(seconds * 1000).toISOString() : null;

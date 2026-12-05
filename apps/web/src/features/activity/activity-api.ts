@@ -9,9 +9,11 @@ import {
   mediaLatestSchema,
   mediaLibrariesSchema,
   myWatchProgressSchema,
-  watchProgressOverviewSchema,
   watchProgressUserDetailSchema,
+  watchProgressUsersSchema,
+  plexHistorySchema,
   plexLocateSchema,
+  plexStatsSchema,
   tautulliHistorySchema,
   tautulliMetadataSchema,
   tautulliStatsSchema,
@@ -68,7 +70,7 @@ export const tautulliApi = {
 };
 
 /** Services qui ont un résumé du visionnage (lot 8.1). */
-export type WatchSummaryService = 'tracearr' | 'tautulli';
+export type WatchSummaryService = 'tracearr' | 'tautulli' | 'plex';
 
 export const watchSummaryApi = (
   service: WatchSummaryService,
@@ -77,13 +79,37 @@ export const watchSummaryApi = (
 ) => api.get(`/api/${service}/summary?range=${range}`, watchSummarySchema, signal);
 
 /** Serveurs média qui ont leur page (lectures en cours, derniers ajouts). */
-export type MediaServerId = 'emby' | 'plex';
+export type MediaServerId = 'emby' | 'jellyfin' | 'plex';
 
-/** Ce que chaque serveur média sait montrer en plus des lectures et des derniers ajouts. */
-export const MEDIA_SERVER_CAPABILITIES: Record<MediaServerId, { libraries: boolean }> = {
-  emby: { libraries: false },
-  plex: { libraries: true },
+/**
+ * Ce que chaque serveur média sait montrer en plus des lectures et des
+ * derniers ajouts : bibliothèques, historique des lectures (résumé,
+ * statistiques et historique, lot 26.2 ; Emby et Jellyfin n'en ont pas sans greffon).
+ */
+export const MEDIA_SERVER_CAPABILITIES: Record<
+  MediaServerId,
+  { libraries: boolean; history: boolean }
+> = {
+  emby: { libraries: false, history: false },
+  jellyfin: { libraries: false, history: false },
+  plex: { libraries: true, history: true },
 };
+
+/** Statistiques de Plex (lot 26.2), d'un compte (`user`) ou de tous. */
+export const plexStatsApi = (range: WatchSummaryRange, user: string, signal?: AbortSignal) =>
+  api.get(
+    `/api/plex/stats?range=${range}${user === '' ? '' : `&user=${encodeURIComponent(user)}`}`,
+    plexStatsSchema,
+    signal,
+  );
+
+/** Une page de l'historique de Plex (lot 26.2). */
+export const plexHistoryApi = (start: number, user: string, signal?: AbortSignal) =>
+  api.get(
+    `/api/plex/history?start=${start}${user === '' ? '' : `&user=${encodeURIComponent(user)}`}`,
+    plexHistorySchema,
+    signal,
+  );
 
 export const mediaServerApi = (service: MediaServerId) => ({
   activity: (signal?: AbortSignal) => api.get(`/api/${service}/activity`, activitySchema, signal),
@@ -93,9 +119,9 @@ export const mediaServerApi = (service: MediaServerId) => ({
   /** « Reprendre » et « À suivre » du compte connecté (lot 8.2). */
   myProgress: (signal?: AbortSignal) =>
     api.get(`/api/${service}/progress/me`, myWatchProgressSchema, signal),
-  /** Liste des utilisateurs et de leur suivi (admin, lot 8.2). */
-  progress: (signal?: AbortSignal) =>
-    api.get(`/api/${service}/progress`, watchProgressOverviewSchema, signal),
+  /** Liste légère des utilisateurs, sans leur suivi (admin, lots 8.2 et 26.1). */
+  progressUsers: (signal?: AbortSignal) =>
+    api.get(`/api/${service}/progress/users`, watchProgressUsersSchema, signal),
   /** Suivi d'un utilisateur du serveur (admin, lot 8.2). */
   userProgress: (id: string, signal?: AbortSignal) =>
     api.get(
