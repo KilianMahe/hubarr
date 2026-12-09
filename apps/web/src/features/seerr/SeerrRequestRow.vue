@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Ligne d'une demande Seerr (refonte « Salle de contrôle », DESIGN.md §4
-// Demandes) : affiche, titre, méta (type, année, « demandé en 4K »),
+// Ligne d'une demande Seerr (design/cinema/DESIGN.md §4 Demandes,
+// `PC-Demandes`, `B2-Demandes`, `B2-Demandes-Attente`) : affiche (52 × 78 sur
+// PC, 56 × 84 sur mobile), titre, méta (type, année, « demandé en 4K »),
 // demandeur (avatar + délai). Demande en attente : sélecteur « Destination »
-// (serveur · profil, prérempli) puis Refuser (texte rouge) / Approuver.
-// Sinon : point d'état. Modifier, relancer et supprimer sont dans le menu
-// « ⋯ ». Sur mobile (§4 bis, `MobileRequests`) : carte, destination « Vers »
-// et boutons pleine largeur.
+// (serveur · profil, prérempli) puis Refuser (danger, contour) / Approuver
+// (primaire). Sinon : badge d'état de 24 px sur PC, point + libellé sur
+// mobile. Modifier, relancer et supprimer sont dans le menu « ⋯ » (44 px).
+// Sur mobile : carte, destination et boutons de 48 px pleine largeur.
 import type { SeerrDestinationServer, SeerrRequest } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -14,8 +15,10 @@ import { useDisplay } from 'vuetify';
 import { vWrite } from '../../app/access';
 import { relativeTime } from '../../app/format';
 import { fillLegacy } from '../../app/legacy-template';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import StatusDot from '../../components/ds/StatusDot.vue';
-import { msDelete, msEdit, msMoreVert, msRefresh } from '../../components/symbols';
+import { STATUS_COLORS } from '../../components/ds/status';
+import { msCheck, msDelete, msEdit, msMoreVert, msRefresh } from '../../components/symbols';
 import SeerrDestinationPicker from './SeerrDestinationPicker.vue';
 import {
   REQUEST_STATUS_KINDS,
@@ -67,6 +70,12 @@ const ago = computed(() => {
   return Number.isNaN(createdAt) ? null : relativeTime(createdAt, props.now, locale.value);
 });
 const poster = computed(() => tmdbImage(props.request.tmdb?.posterPath));
+const statusKind = computed(
+  () => REQUEST_STATUS_KINDS[props.request.displayStatus] ?? 'unmonitored',
+);
+const statusLabel = computed(() =>
+  t(STATUS_KEYS[props.request.displayStatus] ?? 'common.labels.unknown'),
+);
 const canRetry = computed(() => ['processing', 'approved'].includes(props.request.displayStatus));
 </script>
 
@@ -90,8 +99,7 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
             v-write
             v-bind="menu"
             :icon="msMoreVert"
-            variant="text"
-            size="small"
+            :variant="smAndDown ? 'outlined' : 'text'"
             class="seerr-row__more"
             :aria-label="t('jellyseerr.index.more_actions')"
             data-test="seerr-more"
@@ -134,8 +142,8 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
         <v-btn
           v-write
           variant="outlined"
+          color="error"
           class="seerr-row__decline"
-          :size="smAndDown ? 'large' : 'default'"
           :loading="busy === `${request.id}-decline`"
           data-test="seerr-decline"
           @click="emit('decline')"
@@ -145,7 +153,7 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
           v-write
           color="primary"
           variant="flat"
-          :size="smAndDown ? 'large' : 'default'"
+          :prepend-icon="smAndDown ? msCheck : undefined"
           :loading="busy === `${request.id}-approve`"
           data-test="seerr-approve"
           @click="emit('approve')"
@@ -154,9 +162,17 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
       </div>
     </template>
     <StatusDot
+      v-else-if="smAndDown"
+      :status="statusKind"
+      :label="statusLabel"
+      :size="7"
+      class="seerr-row__status"
+      data-test="seerr-request-status"
+    />
+    <StatusChip
       v-else
-      :status="REQUEST_STATUS_KINDS[request.displayStatus] ?? 'unmonitored'"
-      :label="t(STATUS_KEYS[request.displayStatus] ?? 'common.labels.unknown')"
+      :color="STATUS_COLORS[statusKind]"
+      :label="statusLabel"
       class="seerr-row__status"
       data-test="seerr-request-status"
     />
@@ -164,12 +180,13 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
 </template>
 
 <style scoped>
-/* Grand écran : affiche + texte | destination | actions | ⋯ sur une ligne. */
+/* Grand écran : affiche + texte | destination ou état | actions | ⋯ sur une
+   ligne, padding 12 20, lignes séparées par `border`. */
 .seerr-row {
   display: grid;
   align-items: center;
   gap: 8px 20px;
-  padding: 16px 20px;
+  padding: 12px 20px;
 }
 .seerr-row + .seerr-row {
   border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
@@ -198,12 +215,12 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 .seerr-row__title {
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 700;
 }
 .seerr-row__meta,
 .seerr-row__who {
@@ -213,21 +230,22 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
 .seerr-row__who {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  margin-top: 3px;
+  margin-top: 4px;
 }
+/* Avatar du demandeur : 22 px (24 sur mobile), `surfaceActive` / `info`. */
 .seerr-row__avatar {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: rgb(var(--v-theme-accent-soft));
-  color: rgb(var(--v-theme-on-accent-soft));
+  background: rgb(var(--v-theme-surface-active));
+  color: rgb(var(--v-theme-info));
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 /* Le menu « ⋯ » est rangé dans l'en-tête ; sur grand écran, il passe en fin de ligne. */
 .seerr-row:not(.seerr-row--mobile) .seerr-row__head {
@@ -245,6 +263,9 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
   grid-column: 3;
   grid-row: 1;
 }
+.seerr-row:not(.seerr-row--mobile) .seerr-row__status {
+  justify-self: end;
+}
 .seerr-row:not(.seerr-row--mobile) .seerr-row__actions {
   grid-column: 4;
   grid-row: 1;
@@ -253,23 +274,16 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
   display: flex;
   gap: 8px;
 }
-.seerr-row__decline {
-  border-color: rgba(var(--v-border-color), var(--v-border-opacity));
-  color: rgb(var(--v-theme-error));
-}
-.seerr-row__status {
-  font-size: 0.875rem;
-}
 
-/* Mobile : carte, destination puis Refuser / Approuver pleine largeur. */
+/* Mobile : carte, destination puis Refuser / Approuver de 48 px pleine largeur. */
 .seerr-row--mobile {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
-  padding: 14px;
+  gap: 14px;
+  padding: var(--hb-card-padding);
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 16px;
+  border-radius: var(--hb-radius-card);
   background: rgb(var(--v-theme-surface));
 }
 .seerr-row--mobile + .seerr-row--mobile {
@@ -281,9 +295,22 @@ const canRetry = computed(() => ['processing', 'approved'].includes(props.reques
   gap: 14px;
 }
 .seerr-row--mobile .seerr-row__poster {
-  width: 52px;
+  width: 56px;
+  border-radius: 10px;
+}
+.seerr-row--mobile .seerr-row__title {
+  font-family: var(--hb-font-heading);
+}
+.seerr-row--mobile .seerr-row__avatar {
+  width: 24px;
+  height: 24px;
+}
+.seerr-row--mobile .seerr-row__status {
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 .seerr-row--mobile .seerr-row__actions > * {
   flex: 1 1 0;
+  --v-btn-height: var(--hb-filter-height);
 }
 </style>

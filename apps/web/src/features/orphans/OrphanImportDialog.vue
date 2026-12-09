@@ -109,7 +109,7 @@ function updateRow(index: number, value: ImportRow): void {
 <template>
   <ResponsiveDialog v-model="open" :title="t('orphans.import.title')" :max-width="860">
     <div data-test="orphan-import">
-      <p class="text-body-medium text-muted mono orphan-import__path mb-3">{{ item.path }}</p>
+      <p class="text-body-medium text-muted code orphan-import__path mb-3">{{ item.path }}</p>
       <p class="text-body-small text-muted mb-2">{{ t('orphans.import.help') }}</p>
       <v-progress-linear v-if="preview.isPending.value" indeterminate color="primary" />
       <v-alert

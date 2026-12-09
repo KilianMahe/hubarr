@@ -4,21 +4,27 @@
 // lecteur et appareil, réseau, qualité, décision de flux par piste (vidéo,
 // audio, sous-titres) et codecs source → flux, plage dynamique, débit,
 // progression. Dialogue sur desktop, bottom sheet sur mobile ; « Voir la
-// fiche » ouvre l'aperçu TMDB quand il est connu ; « Arrêter la lecture »
-// (admins, `terminable`) demande confirmation puis interrompt le flux.
-import type { ActivitySession } from '@hubarr/shared';
+// fiche » ouvre l'aperçu TMDB quand il est connu, sinon la fiche résolue par
+// la source de l'élément (`ratingSource`) ; « Arrêter la lecture » (droit
+// d'écriture sur Tracearr, `terminable`) demande confirmation puis
+// interrompt le flux (`terminateId` : session Tracearr d'une lecture fusionnée).
+import type { ActivityServiceId, ActivitySession } from '@hubarr/shared';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { openQuickLook } from '../../app/overlays';
 import { useSessionStore } from '../../app/stores/session';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import TerminateSessionDialog from './TerminateSessionDialog.vue';
 import { progressLabel } from './activity-api';
+import { hasMedia, openPlayMedia } from './quick-look';
 
 const props = defineProps<{
   session: ActivitySession | null;
   /** La source sait arrêter une lecture (Tracearr). */
   terminable?: boolean;
+  /** Session Tracearr à arrêter, à défaut `session.sessionKey`. */
+  terminateId?: string | null;
+  /** Source de `session.ratingKey` (fiche à ouvrir sans TMDB connu). */
+  ratingSource?: ActivityServiceId | null;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
@@ -87,20 +93,28 @@ const rows = computed(() => {
 
 const account = useSessionStore();
 const terminating = ref(false);
+const terminateKey = computed(() => props.terminateId ?? props.session?.sessionKey ?? null);
 const canTerminate = computed(
   () =>
     props.terminable &&
     account.can('tracearr', null, 'write') &&
-    Boolean(props.session?.sessionKey) &&
+    Boolean(terminateKey.value) &&
     props.session?.state !== 'stopped',
 );
 
+const media = computed(() =>
+  props.session === null
+    ? null
+    : {
+        quickLook: props.session.quickLook,
+        ratingKey: props.session.ratingKey,
+        ratingSource: props.ratingSource ?? null,
+      },
+);
 function openMedia(): void {
-  const look = props.session?.quickLook;
-  if (look?.type && look.id) {
-    openQuickLook({ kind: 'tmdb', type: look.type, id: look.id });
-    open.value = false;
-  }
+  if (media.value === null) return;
+  void openPlayMedia(media.value);
+  open.value = false;
 }
 </script>
 
@@ -164,7 +178,7 @@ function openMedia(): void {
         >{{ t('activity.terminate.action') }}</v-btn
       >
       <v-btn
-        v-if="session?.quickLook?.type && session.quickLook.id"
+        v-if="media !== null && hasMedia(media)"
         variant="tonal"
         data-test="session-detail-open"
         @click="openMedia"
@@ -174,9 +188,9 @@ function openMedia(): void {
     </template>
   </ResponsiveDialog>
   <TerminateSessionDialog
-    v-if="session?.sessionKey"
+    v-if="terminateKey"
     v-model="terminating"
-    :session-id="session.sessionKey"
+    :session-id="terminateKey"
     :title="title"
     @terminated="open = false"
   />

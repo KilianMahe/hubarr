@@ -3,6 +3,7 @@
 // Sauvegardes de Prowlarr (`prowlarr/backups.html.twig`, n° 281) : création
 // suivie jusqu'à la fin (n° 284) puis liste relue, suppression confirmée
 // (n° 285). Pas de lien de téléchargement (adresse de Prowlarr, D103).
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { arrCommandStartedSchema, backupSchema, type Backup } from '@hubarr/shared';
 import { msAdd, msDelete } from '../../../components/symbols';
 import { ref } from 'vue';
@@ -80,7 +81,6 @@ const typeLabel = (type: string | null) =>
     <template #actions>
       <v-btn
         color="service"
-        size="small"
         :prepend-icon="msAdd"
         :loading="creating"
         data-test="backup-create"
@@ -88,13 +88,13 @@ const typeLabel = (type: string | null) =>
         >{{ t('prowlarr.backups.create_btn') }}</v-btn
       >
     </template>
-    <v-card variant="flat" border>
-      <v-card-title class="d-flex align-center ga-2 text-title-medium">
-        {{ t('prowlarr.backups.card_title') }}
-        <v-chip size="x-small" variant="tonal">{{
-          t('prowlarr.backups.count_tpl', { count: query.data.value?.length ?? 0 })
-        }}</v-chip>
-      </v-card-title>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div class="hb-table-card__head">
+        <h3 class="hb-table-card__title">{{ t('prowlarr.backups.card_title') }}</h3>
+        <StatusChip
+          :label="t('prowlarr.backups.count_tpl', { count: query.data.value?.length ?? 0 })"
+        />
+      </div>
       <EmptyState
         v-if="(query.data.value ?? []).length === 0"
         inline
@@ -114,13 +114,15 @@ const typeLabel = (type: string | null) =>
           <tr v-for="backup in query.data.value" :key="backup.id" data-test="backup-row">
             <td class="font-weight-medium">{{ backup.name }}</td>
             <td>
-              <v-chip size="x-small" variant="tonal">{{ typeLabel(backup.type) }}</v-chip>
+              <StatusChip :label="typeLabel(backup.type)" />
             </td>
-            <td class="text-muted">{{ backup.size === null ? '—' : format.bytes(backup.size) }}</td>
+            <td class="text-muted">
+              {{ backup.size === null ? '—' : format.bytes(backup.size) }}
+            </td>
             <td class="text-muted text-no-wrap">
               {{ backup.time ? format.dateTime(backup.time) : '—' }}
             </td>
-            <td class="text-end">
+            <td class="text-end hb-cell-actions">
               <v-btn
                 :icon="msDelete"
                 size="small"

@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Pagination des listes paginées par Radarr/Sonarr (manquants, cutoff,
 // historique, liste de blocage) : « Page p — n sur total », précédent, suivant.
-// Affichée seulement au-delà d'une page, comme l'original.
+// Affichée seulement au-delà d'une page, comme l'original. Boutons
+// secondaires en pilule, résumé en chiffres tabulaires (design/cinema/DESIGN.md §5).
 import { msChevronLeft, msChevronRight } from './symbols';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -35,17 +36,12 @@ const summary = computed(() =>
 </script>
 
 <template>
-  <div
-    v-if="total > pageSize"
-    class="d-flex flex-wrap align-center ga-2 pa-3"
-    data-test="arr-pager"
-  >
-    <span class="text-body-small text-muted">{{ summary }}</span>
-    <v-spacer />
+  <div v-if="total > pageSize" class="arr-pager" data-test="arr-pager">
+    <span class="arr-pager__summary num">{{ summary }}</span>
     <v-btn
       :prepend-icon="msChevronLeft"
       size="small"
-      variant="text"
+      variant="outlined"
       :disabled="page <= 1"
       @click="emit('update:page', page - 1)"
       >{{ t(`${i18nPrefix}.prev`) }}</v-btn
@@ -53,7 +49,7 @@ const summary = computed(() =>
     <v-btn
       :append-icon="msChevronRight"
       size="small"
-      variant="text"
+      variant="outlined"
       :disabled="!hasNext"
       data-test="arr-pager-next"
       @click="emit('update:page', page + 1)"
@@ -61,3 +57,18 @@ const summary = computed(() =>
     >
   </div>
 </template>
+
+<style scoped>
+.arr-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+.arr-pager__summary {
+  flex: 1 1 auto;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+</style>

@@ -24,6 +24,7 @@ import { BODY_LIMIT } from './http/body-limit';
 import { registerErrorHandling } from './http/errors';
 import { createPrefixResolver, stripBasePath } from './http/base-path';
 import { registerZod } from './http/zod';
+import { activityHubRoutes } from './modules/activity/hub-routes';
 import { activityRoutes } from './modules/activity/routes';
 import { arrAdminRoutes } from './modules/arr-admin/routes';
 import { authRoutes } from './modules/auth/routes';
@@ -67,6 +68,7 @@ import { watchProgressRoutes } from './modules/watch-progress/routes';
 import { watchedRoutes } from './modules/watched/routes';
 import { userRoutes } from './modules/users/routes';
 import { TracearrWatchSync, WATCH_SYNC_INTERVAL_MS } from './modules/tracearr-watch/sync';
+import { ActivityHistoryStore } from './modules/activity/history-store';
 import { AppUpdateChecker } from './modules/app-update/checker';
 import { appUpdateRoutes } from './modules/app-update/routes';
 import { monitoringRoutes } from './modules/monitoring/routes';
@@ -75,6 +77,8 @@ import { notificationRoutes } from './modules/notifications/routes';
 import { pushRoutes } from './modules/notifications/push-routes';
 import { stalledActionRoutes, stalledSettingsRoutes } from './modules/stalled/routes';
 import { StalledWatcher } from './modules/stalled/watcher';
+import { DownloadCompletionTracker } from './modules/downloads-done/tracker';
+import { SeerrRequestWatcher } from './modules/seerr-watch/watcher';
 import { playbackAlertRoutes } from './modules/playback-alerts/routes';
 import { PlaybackAlertWatcher } from './modules/playback-alerts/watcher';
 import { autoImportRoutes } from './modules/auto-import/routes';
@@ -122,6 +126,8 @@ declare module 'fastify' {
     logs: LogBuffer;
     /** Synchronisation des lectures Tracearr (« Vu », lot 7). */
     watchSync: TracearrWatchSync;
+    /** Historiques de Plex, Tautulli et Tracearr gardés en base (#336). */
+    activityHistory: ActivityHistoryStore;
     /** Tâches planifiées (Paramètres › Tâches planifiées). */
     tasks: TaskScheduler;
     /** Notifications ntfy : bus d'événements, historique (Paramètres › Notifications). */
@@ -132,6 +138,10 @@ declare module 'fastify' {
     appUpdate: AppUpdateChecker;
     /** Téléchargements bloqués : sondeur, liste d'« À traiter », actions. */
     stalled: StalledWatcher;
+    /** Fins de téléchargement (torrent et Usenet) : notification `download_completed` (#356). */
+    downloadsDone: DownloadCompletionTracker;
+    /** Nouvelles demandes Seerr : notification `seerr_request` (#356). */
+    seerrWatch: SeerrRequestWatcher;
     /** Alertes de lecture : sondeur des sessions, dernier relevé. */
     playbackAlerts: PlaybackAlertWatcher;
     /** Import automatique des téléchargements non importés (Radarr/Sonarr). */
@@ -187,12 +197,16 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
   monitoring?: boolean;
   /** Démarre le sondeur des téléchargements bloqués (serveur réel) ; les tests appellent `tick()`. */
   stalledWatch?: boolean;
+  /** Démarre le sondeur des demandes Seerr (serveur réel) ; les tests appellent `tick()`. */
+  seerrWatch?: boolean;
   /** Démarre le sondeur des alertes de lecture (serveur réel) ; les tests appellent `tick()`. */
   playbackAlerts?: boolean;
   /** Démarre l'écoute de Plex des langues automatiques (serveur réel) ; les tests appellent `tick()`. */
   plexLanguages?: boolean;
   /** Planifie l'envoi du résumé de la semaine (serveur réel) ; les tests appellent `send()`. */
   weeklyDigest?: boolean;
+  /** Relecture complète quotidienne des historiques (serveur réel) ; les tests appellent `checkAll()`. */
+  activityHistoryCheck?: boolean;
   /** Attente avant un nouvel essai de notification (tests : immédiate). */
   notificationSleep?: Sleep;
   /** Battement des flux temps réel, avec relecture de la session (15 s ; tests : court). */
@@ -241,6 +255,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const watchSyncInterval = options.watchSyncIntervalMs ?? WATCH_SYNC_INTERVAL_MS;
   const stopWatchSync =
     watchSyncInterval > 0 ? app.watchSync.start(watchSyncInterval) : () => undefined;
+  app.decorate('activityHistory', new ActivityHistoryStore(app, options.now));
+  const stopActivityHistory =
+    options.activityHistoryCheck === true ? app.activityHistory.start() : () => undefined;
   // Tâches désactivées par défaut : rien n'est planifié tant qu'un admin ne les active pas.
   app.decorate('tasks', new TaskScheduler(app, options.now));
   const stopTasks = app.tasks.start();
@@ -272,8 +289,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
   app.decorate('storage', new StorageForecaster(app, options.now ? { now: options.now } : {}));
+  app.decorate('downloadsDone', new DownloadCompletionTracker(app));
   app.decorate('stalled', new StalledWatcher(app, options.now ? { now: options.now } : {}));
   const stopStalled = options.stalledWatch === true ? app.stalled.start() : () => undefined;
+  app.decorate('seerrWatch', new SeerrRequestWatcher(app));
+  const stopSeerrWatch = options.seerrWatch === true ? app.seerrWatch.start() : () => undefined;
   app.decorate(
     'playbackAlerts',
     new PlaybackAlertWatcher(app, options.now ? { now: options.now } : {}),
@@ -295,21 +315,25 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.addHook('onClose', async () => {
     stopMetrics();
     stopWatchSync();
+    stopActivityHistory();
     stopTasks();
     stopNotifications();
     stopMonitoring();
     stopStalled();
+    stopSeerrWatch();
     stopPlayback();
     stopPlexLanguages();
     stopWeeklyDigest();
     await app.monitoring.idle();
     await app.stalled.idle();
+    await app.seerrWatch.idle();
     await app.playbackAlerts.idle();
     await app.autoImport.idle();
     await app.plexLanguages.idle();
     await app.weeklyDigest.idle();
     app.truenas.close();
     await app.watchSync.idle();
+    await app.activityHistory.idle();
     await app.tasks.idle();
     await app.notifications.idle();
     // Les rafraîchissements en cours se terminent avant la fermeture de la base.
@@ -379,6 +403,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(torrentRoutes);
   void app.register(usenetRoutes);
   void app.register(activityRoutes);
+  void app.register(activityHubRoutes);
   void app.register(tracearrWatchRoutes);
   void app.register(watchProgressRoutes);
   void app.register(watchedRoutes);

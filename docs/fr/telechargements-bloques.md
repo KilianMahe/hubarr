@@ -1,6 +1,6 @@
 # Téléchargements bloqués
 
-Hubarr repère les téléchargements qui ne progressent plus et les place dans le bloc **À traiter** du [tableau de bord](./tableau-de-bord.md#a-traiter), avec de quoi les régler.
+Hubarr repère les téléchargements qui ne progressent plus et les place dans le bloc **À faire** du [tableau de bord](./tableau-de-bord.md#a-faire), avec de quoi les régler.
 
 ## Ce qui est considéré comme bloqué
 
@@ -8,13 +8,13 @@ Hubarr interroge les clients de téléchargement et les files de Radarr, Sonarr,
 
 - **qBittorrent** : un torrent que qBittorrent signale lui-même comme bloqué (`stalledDL`) ;
 - **Transmission et Deluge** : un torrent en téléchargement, incomplet, sans source ni débit ;
-- **Radarr, Sonarr, Lidarr et Chaptarr** : un élément de file en avertissement pendant son téléchargement (pour Lidarr, la ligne indique l'artiste et l'album ; pour Chaptarr, l'auteur et le livre). Les imports bloqués après le téléchargement gardent leur propre ligne d'**À traiter** (**Voir la file**).
+- **Radarr, Sonarr, Lidarr et Chaptarr** : un élément de file en avertissement pendant son téléchargement (pour Lidarr, la ligne indique l'artiste et l'album ; pour Chaptarr, l'auteur et le livre). Les imports bloqués après le téléchargement gardent leur propre ligne d'**À faire** (**Voir la file**).
 
 Un torrent et l'élément de file qui le suit (même téléchargement) ne forment qu'une ligne. Les échecs Usenet sont gérés par Radarr, Sonarr, Lidarr et Chaptarr eux-mêmes (gestion des téléchargements échoués).
 
 Un téléchargement devient **bloqué** après **30 minutes** sans progression (réglable). Le premier constat est gardé en base : le délai survit à un redémarrage. Une ligne disparaît d'elle-même dès que le téléchargement repart. Tant qu'un client ou une instance ne répond pas, ses lignes sont gardées telles quelles.
 
-## Dans À traiter
+## Dans À faire
 
 Chaque ligne indique le téléchargement, sa progression, le client ou l'instance, depuis quand il est bloqué et, s'il y en a un, l'avertissement de Radarr, Sonarr, Lidarr ou Chaptarr. Son menu propose, selon vos droits :
 

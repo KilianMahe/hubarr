@@ -59,12 +59,15 @@ const status = computed(() => {
   };
 });
 const subtitleText = computed(() =>
-  [
-    t('media.series.status.season_tpl', { count: props.series.seasonCount }),
-    props.series.seriesType === 'anime' ? t('media.series.status.anime') : null,
-  ]
-    .filter((part) => part !== null)
-    .join(' · '),
+  // Filtre « Langue manquante » (#324) : épisodes concernés à la place des saisons.
+  props.series.missingEpisodes !== undefined
+    ? t('media.library.missing_language.episodes', { count: props.series.missingEpisodes })
+    : [
+        t('media.series.status.season_tpl', { count: props.series.seasonCount }),
+        props.series.seriesType === 'anime' ? t('media.series.status.anime') : null,
+      ]
+        .filter((part) => part !== null)
+        .join(' · '),
 );
 const watched = computed(() =>
   watchedProgress(props.watchedEpisodes ?? 0, props.series.episodeCount),
@@ -109,7 +112,7 @@ const monitorLabel = computed(() =>
         data-test="series-card-monitor"
         @click="!selectMode && !pageReadOnly && emit('monitor')"
       >
-        <v-icon :icon="series.monitored ? msBookmarkFill : msBookmark" size="20" />
+        <v-icon :icon="series.monitored ? msBookmarkFill : msBookmark" size="16" />
       </component>
     </template>
   </PosterCard>

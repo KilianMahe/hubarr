@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Accueil en widgets (lot 9 des évolutions 1.5) : disposition enregistrée par
-// compte. La grille a 12 colonnes sur grand écran ; chaque widget y occupe une
-// largeur (colonnes) et une hauteur (rangées) dans les bornes de son gabarit,
-// et les widgets se rangent dans l'ordre de la liste (flux dense : un trou se
-// comble par le widget suivant qui y tient). Sur mobile, une seule colonne :
-// seuls l'ordre et la présence comptent.
+// Accueil en widgets (lot 9 des évolutions 1.5 ; grille « Cinéma » du lot 6,
+// design/cinema/DESIGN.md §4) : disposition enregistrée par compte.
+// - Grand écran : 12 colonnes, rangées de 150 px (écart 16) ; chaque widget y
+//   occupe une largeur (colonnes) et une hauteur (rangées) dans les bornes de
+//   son gabarit.
+// - Mobile : 2 colonnes, rangées de 140 px (écart 12) ; chaque widget a sa
+//   taille mobile, S (1 × 1), M (2 × 1) ou L (2 × 2), parmi celles que son
+//   gabarit permet.
+// Les widgets se rangent dans l'ordre de la liste (flux dense : un trou se
+// comble par le widget suivant qui y tient).
 //
-// La disposition est versionnée (`version`) : une version inconnue ou une
-// disposition illisible revient à la disposition par défaut.
+// La disposition est versionnée (`version`). La version 1 (rangées de 32 px,
+// une colonne sur mobile) est convertie à la lecture : hauteur ramenée aux
+// rangées de 150 px, taille mobile par défaut ; elle est réécrite en version 2
+// au prochain enregistrement. Une autre version ou une disposition illisible
+// revient à la disposition par défaut.
 
 import { z } from 'zod';
 import { DASHBOARD_SECTIONS, type DashboardSection } from '../constants/display';
@@ -15,9 +22,21 @@ import { DASHBOARD_SECTIONS, type DashboardSection } from '../constants/display'
 /** Colonnes de la grille sur grand écran. */
 export const HOME_GRID_COLUMNS = 12;
 /** Hauteur maximale d'un widget, en rangées. */
-export const HOME_GRID_MAX_ROWS = 16;
+export const HOME_GRID_MAX_ROWS = 6;
 /** Version du format de disposition enregistré. */
-export const HOME_LAYOUT_VERSION = 1;
+export const HOME_LAYOUT_VERSION = 2;
+/** Colonnes de la grille sur mobile. */
+export const HOME_MOBILE_COLUMNS = 2;
+
+/** Tailles mobiles d'un widget. */
+export const HOME_MOBILE_SIZES = ['s', 'm', 'l'] as const;
+export type HomeMobileSize = (typeof HOME_MOBILE_SIZES)[number];
+/** Cases occupées sur la grille mobile par chaque taille. */
+export const HOME_MOBILE_SPANS: Record<HomeMobileSize, { w: number; h: number }> = {
+  s: { w: 1, h: 1 },
+  m: { w: 2, h: 1 },
+  l: { w: 2, h: 2 },
+};
 
 /**
  * Widgets propres à l'accueil en widgets (lots 9.2 et 9.3), absents de la
@@ -71,48 +90,60 @@ export interface HomeWidgetSize {
   w: Span;
   /** Hauteur en rangées. */
   h: Span;
+  /** Tailles mobiles permises et taille mobile par défaut. */
+  m: { allowed: readonly HomeMobileSize[]; default: HomeMobileSize };
 }
 
-const size = (w: [number, number, number], h: [number, number, number]): HomeWidgetSize => ({
+// Tailles mobiles : S réservé aux widgets compacts ; L par défaut pour les
+// listes et graphiques, M pour les rangées d'affiches (décision du 06/12/2026).
+const COMPACT = { allowed: ['s', 'm', 'l'], default: 's' } as const;
+const LIST = { allowed: ['m', 'l'], default: 'l' } as const;
+const ROW = { allowed: ['m', 'l'], default: 'm' } as const;
+
+const size = (
+  w: [number, number, number],
+  h: [number, number, number],
+  m: HomeWidgetSize['m'] = LIST,
+): HomeWidgetSize => ({
   w: { min: w[0], max: w[1], default: w[2] },
   h: { min: h[0], max: h[1], default: h[2] },
+  m,
 });
 
 /**
- * Gabarit de chaque widget : bornes et taille par défaut ([min, max, défaut]).
- * Hauteurs par défaut calées sur le contenu habituel de chaque carte (rangées
- * de 32 px, écart de 20 px : hauteur = 52 × h − 20 px).
+ * Gabarit de chaque widget : bornes et taille par défaut ([min, max, défaut]),
+ * en colonnes sur 12 et en rangées de 150 px, puis tailles mobiles.
  */
 export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
-  stats: size([6, 12, 12], [2, 5, 3]),
-  attention: size([4, 12, 6], [4, 16, 8]),
-  queue: size([4, 12, 6], [4, 16, 6]),
-  upcoming: size([6, 12, 12], [3, 10, 4]),
-  trending: size([4, 12, 6], [5, 10, 6]),
-  downloads: size([4, 12, 6], [5, 12, 7]),
-  requests: size([4, 12, 6], [3, 16, 4]),
-  plex: size([4, 12, 6], [3, 16, 5]),
-  health: size([3, 12, 6], [3, 16, 5]),
-  disks: size([3, 12, 6], [3, 16, 5]),
-  emby: size([4, 12, 6], [3, 16, 5]),
-  transmission: size([4, 12, 6], [3, 16, 4]),
-  watchlist: size([6, 12, 12], [5, 10, 6]),
-  recent: size([6, 12, 12], [5, 10, 6]),
-  today: size([4, 12, 6], [3, 16, 5]),
-  resume: size([4, 12, 6], [4, 12, 6]),
-  status: size([3, 12, 6], [3, 16, 7]),
-  updates: size([3, 12, 4], [3, 16, 6]),
-  truenas: size([4, 12, 12], [5, 14, 8]),
-  truenas_network: size([3, 12, 6], [5, 14, 7]),
-  watch_stats: size([4, 12, 6], [4, 12, 7]),
-  my_requests: size([4, 12, 6], [3, 16, 5]),
-  search: size([3, 12, 6], [3, 3, 3]),
-  throughput: size([3, 12, 6], [4, 14, 10]),
-  notifications: size([4, 12, 6], [3, 16, 6]),
-  shortcuts: size([3, 12, 6], [2, 12, 4]),
-  jellyfin: size([4, 12, 6], [3, 16, 5]),
-  recommended: size([4, 12, 12], [5, 10, 6]),
-  storage_forecast: size([3, 12, 6], [3, 16, 5]),
+  stats: size([6, 12, 12], [1, 2, 1], { allowed: ['s', 'm', 'l'], default: 'm' }),
+  attention: size([4, 12, 6], [1, 5, 2]),
+  queue: size([3, 12, 6], [1, 5, 2], COMPACT),
+  upcoming: size([6, 12, 12], [1, 3, 2], ROW),
+  trending: size([4, 12, 6], [2, 3, 2], ROW),
+  downloads: size([4, 12, 6], [2, 4, 2]),
+  requests: size([3, 12, 6], [1, 5, 1], COMPACT),
+  plex: size([4, 12, 6], [1, 5, 2]),
+  health: size([3, 12, 6], [1, 5, 2]),
+  disks: size([3, 12, 6], [1, 5, 2]),
+  emby: size([4, 12, 6], [1, 5, 2]),
+  transmission: size([4, 12, 6], [1, 5, 1], COMPACT),
+  watchlist: size([6, 12, 12], [2, 3, 2], ROW),
+  recent: size([6, 12, 12], [2, 3, 2], ROW),
+  today: size([4, 12, 6], [1, 5, 2]),
+  resume: size([4, 12, 6], [1, 4, 2], ROW),
+  status: size([3, 12, 6], [1, 5, 2]),
+  updates: size([3, 12, 4], [1, 5, 2]),
+  truenas: size([3, 12, 12], [1, 4, 2], COMPACT),
+  truenas_network: size([3, 12, 6], [2, 4, 2]),
+  watch_stats: size([4, 12, 6], [1, 4, 2]),
+  my_requests: size([4, 12, 6], [1, 5, 2]),
+  search: size([3, 12, 6], [1, 1, 1], { allowed: ['s', 'm'], default: 'm' }),
+  throughput: size([3, 12, 6], [1, 4, 1], COMPACT),
+  notifications: size([4, 12, 6], [1, 5, 2]),
+  shortcuts: size([3, 12, 6], [1, 4, 1]),
+  jellyfin: size([4, 12, 6], [1, 5, 2]),
+  recommended: size([4, 12, 12], [2, 3, 2], ROW),
+  storage_forecast: size([3, 12, 6], [1, 5, 2]),
 };
 
 const homeWidgetSchema = z.enum(HOME_WIDGETS);
@@ -121,6 +152,8 @@ export const homeLayoutItemSchema = z.object({
   id: homeWidgetSchema,
   w: z.number().int().min(1).max(HOME_GRID_COLUMNS),
   h: z.number().int().min(1).max(HOME_GRID_MAX_ROWS),
+  /** Taille sur mobile. */
+  m: z.enum(HOME_MOBILE_SIZES),
 });
 export type HomeLayoutItem = z.infer<typeof homeLayoutItemSchema>;
 
@@ -149,36 +182,53 @@ export function clampWidgetSize(id: HomeWidgetId, w: number, h: number): { w: nu
   return { w: clamp(Math.round(w), spec.w), h: clamp(Math.round(h), spec.h) };
 }
 
+/** Taille mobile permise pour le widget (sinon sa taille mobile par défaut). */
+export function clampMobileSize(id: HomeWidgetId, m: unknown): HomeMobileSize {
+  const spec = HOME_WIDGET_SIZES[id].m;
+  return spec.allowed.includes(m as HomeMobileSize) ? (m as HomeMobileSize) : spec.default;
+}
+
 /** Widget à sa taille par défaut. */
 export function defaultWidget(id: HomeWidgetId): HomeLayoutItem {
   const spec = HOME_WIDGET_SIZES[id];
-  return { id, w: spec.w.default, h: spec.h.default };
+  return { id, w: spec.w.default, h: spec.h.default, m: spec.m.default };
+}
+
+/**
+ * Hauteur de la version 1 (rangées de 32 px, écart de 20 : 52 × h − 20 px)
+ * en rangées de 150 px (écart de 16 : 166 × h − 16 px), au plus près.
+ */
+export function convertV1Height(h: number): number {
+  return Math.max(1, Math.round((52 * h - 4) / 166));
 }
 
 /**
  * Disposition lue telle quelle (base, requête) : widgets inconnus ou en
- * double ignorés, tailles ramenées dans les bornes. `null` si elle est
- * illisible ou d'une autre version.
+ * double ignorés, tailles ramenées dans les bornes, version 1 convertie.
+ * `null` si elle est illisible ou d'une autre version.
  */
 export function normalizeHomeLayout(raw: unknown): HomeLayout | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { version, widgets } = raw as { version?: unknown; widgets?: unknown };
-  if (version !== HOME_LAYOUT_VERSION || !Array.isArray(widgets)) return null;
+  if ((version !== 1 && version !== HOME_LAYOUT_VERSION) || !Array.isArray(widgets)) return null;
+  const v1 = version === 1;
   const seen = new Set<HomeWidgetId>();
   const out: HomeLayoutItem[] = [];
   for (const entry of widgets as unknown[]) {
     if (typeof entry !== 'object' || entry === null) continue;
-    const { id, w, h } = entry as { id?: unknown; w?: unknown; h?: unknown };
+    const { id, w, h, m } = entry as { id?: unknown; w?: unknown; h?: unknown; m?: unknown };
     if (!isHomeWidget(id) || seen.has(id)) continue;
     seen.add(id);
     const fallback = defaultWidget(id);
+    const height = typeof h === 'number' && Number.isFinite(h) ? h : null;
     out.push({
       id,
       ...clampWidgetSize(
         id,
         typeof w === 'number' && Number.isFinite(w) ? w : fallback.w,
-        typeof h === 'number' && Number.isFinite(h) ? h : fallback.h,
+        height === null ? fallback.h : v1 ? convertV1Height(height) : height,
       ),
+      m: v1 ? fallback.m : clampMobileSize(id, m),
     });
   }
   return { version: HOME_LAYOUT_VERSION, widgets: out };

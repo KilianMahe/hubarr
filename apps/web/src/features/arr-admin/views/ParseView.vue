@@ -4,6 +4,7 @@
 // résultat analysé par l'instance (titre, année, qualité, édition, groupe,
 // langues, épisode pour Sonarr) et film ou série correspondant (lien vers sa
 // fiche).
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { parsePageSchema } from '@hubarr/shared';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -45,37 +46,35 @@ const matchLink = computed(() => {
     :loading="false"
     :error="error ? t(ctx.key('error')) : null"
   >
-    <v-card variant="flat" border class="mb-4">
-      <v-card-text>
-        <form class="d-flex ga-2" @submit.prevent="submit">
-          <v-text-field
-            v-model="input"
-            :placeholder="t(ctx.key('example_placeholder'))"
-            variant="outlined"
-            density="compact"
-            hide-details
-            data-test="parse-title"
-          />
-          <v-btn
-            type="submit"
-            color="service"
-            :loading="query.isFetching.value"
-            data-test="parse-submit"
-            >{{ t(ctx.key('button_parse')) }}</v-btn
-          >
-        </form>
-      </v-card-text>
-    </v-card>
+    <section class="hb-settings-card mb-4">
+      <form class="d-flex flex-wrap ga-2 pb-3" @submit.prevent="submit">
+        <v-text-field
+          v-model="input"
+          :placeholder="t(ctx.key('example_placeholder'))"
+          variant="outlined"
+          density="compact"
+          hide-details
+          :aria-label="t(ctx.key('example_placeholder'))"
+          class="parse-field"
+          data-test="parse-title"
+        />
+        <v-btn
+          type="submit"
+          color="service"
+          :loading="query.isFetching.value"
+          data-test="parse-submit"
+          >{{ t(ctx.key('button_parse')) }}</v-btn
+        >
+      </form>
+    </section>
     <v-card
       v-if="titleParam !== '' && query.isSuccess.value"
-      variant="flat"
-      border
+      variant="outlined"
+      class="hb-table-card"
       data-test="parse-result"
     >
-      <v-card-title class="text-title-medium">{{ t(ctx.key('result_title')) }}</v-card-title>
-      <v-card-text v-if="result === null" class="text-muted">{{
-        t(ctx.key('no_result'))
-      }}</v-card-text>
+      <h3 class="hb-table-card__head hb-table-card__title">{{ t(ctx.key('result_title')) }}</h3>
+      <p v-if="result === null" class="hb-list-card__empty">{{ t(ctx.key('no_result')) }}</p>
       <v-table v-else density="compact">
         <tbody>
           <tr>
@@ -105,12 +104,12 @@ const matchLink = computed(() => {
           <tr>
             <td class="text-muted">{{ t(ctx.key('languages')) }}</td>
             <td>
-              <v-chip
+              <StatusChip
                 v-for="language in result.languages"
                 :key="language"
-                size="x-small"
                 class="me-1"
-                >{{ language }}</v-chip><span v-if="result.languages.length === 0">—</span>
+                :label="language"
+              /><span v-if="result.languages.length === 0">—</span>
             </td>
           </tr>
           <tr v-if="result.match && matchLink">
@@ -128,3 +127,9 @@ const matchLink = computed(() => {
     </v-card>
   </AdminPage>
 </template>
+
+<style scoped>
+.parse-field {
+  flex: 1 1 280px;
+}
+</style>

@@ -8,6 +8,8 @@
 //   authentifie).
 // - qBittorrent 5.x : `torrents/stop` et `torrents/start` ; repli sur
 //   `pause`/`resume` (4.x) quand le 5.x répond 404 (risques P3).
+// - `torrents/add` : texte « Ok. »/« Fails. » (4.x) ou JSON des comptes
+//   (5.x récents), lus par `isQbitAddFailure`.
 // - `sync/maindata` (totaux, espace libre) gardé 10 s ; catégories et
 //   étiquettes 15 s (la liste est relue toutes les 3 s).
 
@@ -36,6 +38,9 @@ import type { AddOptions, TorrentClient } from './types';
 
 const SERVER_STATE_TTL_MS = 10_000;
 const META_TTL_MS = 15_000;
+const ADD_PATH = '/api/v2/torrents/add';
+/** Clé i18n de l'échec d'un ajout, jamais le corps brut de qBittorrent. */
+const ADD_FAILED = 'qbittorrent.api.add_failed';
 
 /** États bruts de qBittorrent → état normalisé (`normalizeState`). */
 export function normalizeQbitState(state: string): TorrentState {
@@ -54,6 +59,29 @@ export function normalizeQbitState(state: string): TorrentState {
   if (state === 'moving') return 'moving';
   if (state === '') return 'completed';
   return 'unknown';
+}
+
+/**
+ * Réponse de `torrents/add` en échec : texte « Fails. » (4.x, « Ok. » sinon)
+ * ou JSON des versions récentes (`success_count`, `failure_count`,
+ * `pending_count`, `added_torrent_ids`), en échec dès qu'un ajout échoue ou
+ * qu'aucun n'est accepté.
+ */
+export function isQbitAddFailure(body: unknown): boolean {
+  if (typeof body !== 'string') return false;
+  const text = body.trim();
+  if (text.toLowerCase().startsWith('fails')) return true;
+  if (!text.startsWith('{')) return false;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  if (!isRecord(parsed)) return false;
+  if (num(parsed.failure_count) > 0) return true;
+  const counted = ['success_count', 'pending_count'].some((key) => key in parsed);
+  return counted && num(parsed.success_count) + num(parsed.pending_count) === 0;
 }
 
 /** Cookie de session d'une réponse de connexion (`SID` ou `QBT_SID_<port>`). */
@@ -436,7 +464,16 @@ export class QBittorrentClient implements TorrentClient {
       form.paused = 'true';
       form.stopped = 'true';
     }
-    await this.#post('/api/v2/torrents/add', form);
+    const response = await this.http.post<string>(ADD_PATH, undefined, {
+      form,
+      responseType: 'text',
+    });
+    this.#checkAdd(response);
+  }
+
+  /** Refus d'un ajout (texte 4.x ou JSON 5.x) → erreur traduite. */
+  #checkAdd(body: unknown): void {
+    if (isQbitAddFailure(body)) throw rpcError('qbittorrent', 'add', ADD_PATH, ADD_FAILED);
   }
 
   async addFiles(files: TorrentFile[], options: AddOptions): Promise<void> {
@@ -458,15 +495,13 @@ export class QBittorrentClient implements TorrentClient {
     );
     const response = await this.http.request<string>({
       method: 'POST',
-      path: '/api/v2/torrents/add',
+      path: ADD_PATH,
       body,
       headers: { 'content-type': contentType },
       responseType: 'text',
       timeoutMs: 15_000,
     });
-    if (response.data.toLowerCase().includes('fail')) {
-      throw rpcError('qbittorrent', 'add', '/api/v2/torrents/add', response.data.trim());
-    }
+    this.#checkAdd(response.data);
   }
 
   async listenPort(): Promise<number | null> {

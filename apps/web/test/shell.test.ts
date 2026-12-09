@@ -16,17 +16,27 @@ import {
   setSidebarRail,
   SIDEBAR_RAIL_STORAGE_KEY,
 } from '../src/app/sidebar-rail';
-import { useNotifyStore } from '../src/app/stores/notify';
 import { loginErrorKey } from '../src/features/auth/login-error';
 import { avatarProblem, membershipOf } from '../src/features/profile/membership';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
+import {
+  accountMenuItem,
+  ADMIN,
+  bootstrapOf,
+  fakeFetch,
+  mountApp,
+  setViewportWidth,
+  settle,
+  WIDE_DESKTOP_WIDTH,
+} from './helpers';
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
+const defaultWidth = window.innerWidth;
 
 beforeEach(async () => {
   await setLocale('en');
 });
 afterEach(() => {
+  setViewportWidth(defaultWidth);
   vi.unstubAllGlobals();
   localStorage.clear();
   document.body.innerHTML = '';
@@ -117,7 +127,7 @@ describe('assistant d’installation', () => {
     expect(errors).toContain(t('setup.error.password_mismatch'));
   });
 
-  it('crée l’admin, le connecte et ouvre les services avec le message de bienvenue', async () => {
+  it('crée l’admin, le connecte et passe à l’étape des services', async () => {
     const { calls } = fakeFetch({
       'GET /api/setup': () => ({ body: { next: 'welcome' } }),
       'POST /api/setup/admin': () => ({
@@ -141,8 +151,7 @@ describe('assistant d’installation', () => {
     });
     expect(session.user).toEqual(ADMIN);
     expect(session.setupRequired).toBe(false);
-    expect(router.currentRoute.value.name).toBe('settings-services');
-    expect(useNotifyStore().queue.at(-1)?.key).toBe('setup.flash.connect_services');
+    expect(router.currentRoute.value.name).toBe('setup-services');
   });
 
   it('change la langue de l’assistant en session', async () => {
@@ -200,7 +209,7 @@ describe('connexion', () => {
 
     // Compte dans le menu latéral seulement (P5d.4, V34).
     expect(wrapper.find('[data-test="user-menu"]').exists()).toBe(false);
-    document.querySelector<HTMLElement>('[data-test="drawer-logout"]')?.click();
+    await (await accountMenuItem(wrapper, 'drawer-logout')).trigger('click');
     await settle();
     const logout = calls.find((c) => c.url === '/api/auth/logout');
     expect(logout?.headers['x-csrf-token']).toBe('csrf-2');
@@ -230,6 +239,10 @@ describe('connexion', () => {
 });
 
 describe('shell connecté', () => {
+  beforeEach(() => {
+    setViewportWidth(WIDE_DESKTOP_WIDTH);
+  });
+
   it('affiche le tiroir et la version', async () => {
     fakeFetch({});
     const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
@@ -240,31 +253,44 @@ describe('shell connecté', () => {
     expect(drawer.get('[data-test="drawer-settings"]').attributes('aria-label')).toBe(
       t('sidebar.footer.settings'),
     );
+    expect(drawer.find('[data-test="theme-toggle"]').exists()).toBe(true);
   });
 
-  it('bas de la barre latérale : compte et rôle, sans Aide ni Code source (page À propos)', async () => {
+  it('bas de la barre latérale : compte et rôle ; profil, À propos, repli et déconnexion dans son menu', async () => {
     fakeFetch({});
-    const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
+    const { wrapper, router } = await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
     const drawer = wrapper.get('[data-test="nav-drawer"]');
     expect(drawer.find('[data-test="drawer-footer"]').exists()).toBe(false);
     expect(drawer.text()).not.toContain(t('footer.source_code'));
-    expect(wrapper.get('[data-test="drawer-profile"]').text()).toContain(t('users.role.admin'));
+    const profile = drawer.get('[data-test="drawer-profile"]');
+    expect(profile.text()).toContain(t('users.role.admin'));
+    expect(profile.attributes('aria-label')).toBe(
+      t('sidebar.footer.account', { name: ADMIN.displayName }),
+    );
+    // Menu fermé : ses entrées ne sont pas rendues.
+    expect(document.querySelector('[data-test="drawer-logout"]')).toBeNull();
+    for (const id of ['drawer-profile-link', 'drawer-about', 'drawer-rail-toggle', 'drawer-logout'])
+      expect((await accountMenuItem(wrapper, id)).exists()).toBe(true);
+    await (await accountMenuItem(wrapper, 'drawer-profile-link')).trigger('click');
+    await settle();
+    expect(router.currentRoute.value.name).toBe('profile');
   });
 
-  it('barre latérale repliable en rail : bouton, touche `[`, choix mémorisé', async () => {
+  it('barre latérale repliable en rail : menu du compte, touche `[`, choix mémorisé', async () => {
     setSidebarRail(false);
     fakeFetch({});
     const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
     const drawer = () => wrapper.get('[data-test="nav-drawer"]');
-    const toggle = () => wrapper.get('[data-test="drawer-rail-toggle"]');
-    expect(toggle().attributes('aria-label')).toBe(t('sidebar.footer.collapse'));
+    const toggle = () => accountMenuItem(wrapper, 'drawer-rail-toggle');
+    expect((await toggle()).text()).toContain(t('sidebar.footer.collapse'));
 
-    await toggle().trigger('click');
+    await (await toggle()).trigger('click');
+    await settle();
     expect(drawer().classes()).toContain('sidebar--rail');
     expect(localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('rail');
-    expect(toggle().attributes('aria-label')).toBe(t('sidebar.footer.expand'));
+    expect((await toggle()).text()).toContain(t('sidebar.footer.expand'));
     // Libellés masqués.
     expect(drawer().find('[data-test="drawer-version"]').exists()).toBe(false);
 
@@ -272,6 +298,26 @@ describe('shell connecté', () => {
     await settle();
     expect(drawer().classes()).not.toContain('sidebar--rail');
     expect(readSidebarRail()).toBe(false);
+  });
+
+  it('entre 960 et 1279 px : rail d’office, sans toucher au choix enregistré', async () => {
+    setSidebarRail(false);
+    setViewportWidth(1100);
+    fakeFetch({});
+    const { wrapper } = await mountApp('/', bootstrapOf({ user: ADMIN }));
+    await settle();
+    const drawer = () => wrapper.get('[data-test="nav-drawer"]');
+    expect(drawer().classes()).toContain('sidebar--rail');
+    // Déplié pour la session seulement.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }));
+    await settle();
+    expect(drawer().classes()).not.toContain('sidebar--rail');
+    expect(readSidebarRail()).toBe(false);
+    expect(localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).not.toBe('rail');
+    // De retour en grand écran : le choix enregistré (déplié) s'applique.
+    setViewportWidth(WIDE_DESKTOP_WIDTH);
+    await settle();
+    expect(drawer().classes()).not.toContain('sidebar--rail');
   });
 
   it('cache les paramètres à un utilisateur non admin', async () => {
@@ -386,6 +432,7 @@ describe('profil', () => {
       torrentsFilter: 'downloading',
       downloadsSort: 'added',
       refreshRate: 'fast',
+      dock: ['home', 'films', 'series', 'calendar'],
     };
     const { calls } = fakeFetch({
       'GET /api/profil': () => ({ body: profile }),
@@ -404,15 +451,18 @@ describe('profil', () => {
     const card = wrapper.get('[data-test="profile-preferences"]');
     expect(card.find('[data-test="pref-movies-view"]').exists()).toBe(true);
     expect(card.find('[data-test="pref-series-view"]').exists()).toBe(false);
-    const select = (label: string) =>
-      wrapper.findAllComponents(VSelect).find((component) => component.props('label') === t(label));
-    select('profile.preferences.movies_view')?.vm.$emit('update:modelValue', 'table');
-    select('profile.preferences.torrents_view')?.vm.$emit('update:modelValue', 'compact');
-    select('profile.preferences.torrents_filter')?.vm.$emit('update:modelValue', 'downloading');
-    select('profile.preferences.downloads_sort')?.vm.$emit('update:modelValue', 'added');
+    // Lignes de réglage : la liste porte le `data-test` de sa ligne (libellé dans la ligne).
+    const select = (test: string) =>
+      wrapper
+        .findAllComponents(VSelect)
+        .find((component) => component.attributes('data-test') === test);
+    select('pref-movies-view')?.vm.$emit('update:modelValue', 'table');
+    select('pref-torrents-view')?.vm.$emit('update:modelValue', 'compact');
+    select('pref-torrents-filter')?.vm.$emit('update:modelValue', 'downloading');
+    select('pref-downloads-sort')?.vm.$emit('update:modelValue', 'added');
     // Rafraîchissement (lot 25) : toujours proposé, appliqué au flux temps réel.
     expect(card.find('[data-test="pref-refresh-rate"]').exists()).toBe(true);
-    select('profile.preferences.refresh_rate')?.vm.$emit('update:modelValue', 'fast');
+    select('pref-refresh-rate')?.vm.$emit('update:modelValue', 'fast');
     await settle();
     await card.get('form').trigger('submit');
     await settle();
@@ -459,9 +509,9 @@ describe('accent unique', () => {
     await mountApp('/', bootstrapOf({ user: ADMIN }));
     await settle();
     const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('');
-    // Lavande #8b8cf8.
-    expect(css).toMatch(/--v-theme-primary:\s*139,\s*140,\s*248/);
-    expect(css).toMatch(/--v-theme-service:\s*139,\s*140,\s*248/);
+    // Indigo #7c97ff (variante sombre).
+    expect(css).toMatch(/--v-theme-primary:\s*124,\s*151,\s*255/);
+    expect(css).toMatch(/--v-theme-service:\s*124,\s*151,\s*255/);
   });
 });
 

@@ -1,11 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Pastilles des langues de sous-titres d'un film ou d'un épisode (Bazarr) :
-// présentes en vert, manquantes en orange et contour ; « HI » (malentendants)
+// présentes en badge vert coché, manquantes en badge orange barré (jamais
+// la couleur seule, design/cinema/DESIGN.md §7) ; « HI » (malentendants)
 // et « F » (forcés) suivent le code de langue. Partagé par la fiche film et
 // les lignes d'épisode de la fiche série.
 import type { BazarrLang, BazarrLangs } from '@hubarr/shared';
 import { useI18n } from 'vue-i18n';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import { msCheck, msClose } from '../../components/symbols';
 
 defineProps<{ langs: BazarrLangs }>();
 const { t } = useI18n();
@@ -26,26 +29,24 @@ const titleOf = (lang: BazarrLang) =>
     "
     data-test="subtitle-langs"
   >
-    <v-chip
+    <StatusChip
       v-for="lang in langs.present"
       :key="`p-${label(lang)}`"
-      size="x-small"
+      :label="label(lang)"
       color="success"
-      variant="tonal"
+      :icon="msCheck"
       :title="titleOf(lang)"
       data-test="subtitle-lang-present"
-      >{{ label(lang) }}</v-chip
-    >
-    <v-chip
+    />
+    <StatusChip
       v-for="lang in langs.missing"
       :key="`m-${label(lang)}`"
-      size="x-small"
+      :label="label(lang)"
       color="warning"
-      variant="outlined"
+      :icon="msClose"
       :title="titleOf(lang)"
       data-test="subtitle-lang-missing"
-      >{{ label(lang) }}</v-chip
-    >
+    />
   </span>
 </template>
 

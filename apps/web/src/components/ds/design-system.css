@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Classes globales du design system (P5b.3), importées par `app/main.ts` :
-   mise en page des fiches en page (film, série ; actions de la colonne,
-   grille de cartes, synopsis repliable) et rangée de tuiles. */
+   mesures Cinéma des composants Vuetify (design/cinema/DESIGN.md §5), mise en
+   page des fiches en page (film, série ; actions de la colonne, grille de
+   cartes, synopsis repliable) et rangée de tuiles. */
 
-/* Mesures des composants Vuetify (design/refonte/DESIGN.md §2 et §6) :
-   rayons et hauteurs de contrôle que les props ne savent pas donner en
-   pixels. Dans la couche `vuetify-overrides` : elle l'emporte sur les styles
-   des composants, mais pas sur les utilitaires (`rounded-pill`, `rounded-0`…)
-   ni sur les props explicites. Exclus : boutons icône (ronds), onglets,
-   boutons d'un groupe ou de la barre basse, dialogues plein écran. */
+/* Mesures des composants Vuetify (design/cinema/DESIGN.md §5 et §6) :
+   rayons et hauteurs que les props ne savent pas donner en pixels. Dans la
+   couche `vuetify-overrides` : elle l'emporte sur les styles des composants,
+   mais pas sur les utilitaires (`rounded-0`, `bg-*`…) ni sur les props
+   explicites. Les mesures viennent des variables `--hb-*` de `theme.css`. */
 @layer vuetify-overrides {
   /* Fenêtre défilante : seul le corps (`v-card-text`) défile et prend la place
      libre ; le titre, les onglets et les actions gardent leur hauteur naturelle
@@ -17,39 +17,530 @@
   .v-dialog--scrollable > .v-overlay__content > .v-card > :not(.v-card-text) {
     flex: 0 0 auto;
   }
-  .v-btn--size-default:not(.v-btn--icon, .v-btn--stacked, .v-tab) {
-    --v-btn-height: var(--hb-control-height);
-  }
-  .v-btn:not(.v-btn--icon, .v-tab, .v-btn-group > .v-btn, .v-bottom-navigation .v-btn) {
-    border-radius: var(--hb-radius-control);
-  }
+
+  /* Boutons : pilule, 14 px 700 sans capitales ; 44 px sur PC, 48 px sur
+     mobile, 36 px en `small`. Exclus : boutons icône, onglets, boutons d'un
+     groupe. */
   .v-btn {
     letter-spacing: normal;
+    text-transform: none;
+  }
+  .v-btn:not(.v-btn--icon, .v-tab) {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .v-btn--size-default:not(.v-btn--icon, .v-btn--stacked, .v-tab) {
+    --v-btn-height: var(--hb-control-height);
+    padding-inline: 18px;
+  }
+  .v-btn--size-small:not(.v-btn--icon, .v-btn--stacked, .v-tab) {
+    --v-btn-height: var(--hb-control-height-small);
+    padding-inline: 14px;
+  }
+  .v-btn:not(.v-btn--icon, .v-tab, .v-btn-group > .v-btn) {
+    border-radius: var(--hb-radius-control);
+  }
+  .v-btn > .v-btn__prepend {
+    margin-inline-end: 8px;
+  }
+  .v-btn > .v-btn__append {
+    margin-inline-start: 8px;
   }
   .v-btn-group {
     border-radius: var(--hb-radius-control);
   }
+  /* Secondaire (`outlined` sans couleur) : fond `control`, bordure `line`,
+     texte `ink`. Avec une couleur (danger…), le contour prend la couleur. */
+  .v-btn--variant-outlined:not([class*='text-']) {
+    border-color: rgba(var(--v-border-color), var(--v-border-opacity));
+    background: rgb(var(--v-theme-control));
+  }
+  /* Tonal à l'accent (« Tester ») : `soft` / `softtx`. */
+  .v-btn--variant-tonal:is(.text-primary, .text-service, .text-service-text) {
+    background: rgb(var(--v-theme-accent-soft));
+    color: rgb(var(--v-theme-on-accent-soft)) !important;
+  }
+  .v-btn--variant-tonal:is(.text-primary, .text-service, .text-service-text) > .v-btn__underlay {
+    opacity: 0;
+  }
+  /* Boutons icône : ronds de 44 px (34 px en `small`). */
+  .v-btn--icon.v-btn--density-default.v-btn--size-default {
+    width: var(--hb-icon-button-size);
+    height: var(--hb-icon-button-size);
+  }
+  .v-btn--icon.v-btn--density-default.v-btn--size-small {
+    width: var(--hb-icon-button-size-small);
+    height: var(--hb-icon-button-size-small);
+  }
+
+  /* Cartes : rayon 24, bordure `line`, sans ombre. */
   .v-card:not(.v-dialog--fullscreen .v-card) {
     border-radius: var(--hb-radius-card);
   }
+  .v-card--variant-outlined:not([class*='text-']) {
+    border-color: rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+  /* Séparateurs : filet `line`. Vuetify les trace en `currentColor` à
+     l'opacité des bordures, opaque depuis le lot 1 (couleur du texte sinon). */
+  .v-divider:not([class*='text-']) {
+    border-color: rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+
+  /* Encart (`v-alert`) : rayon 18. */
+  .v-alert {
+    border-radius: var(--hb-radius-alert);
+  }
+
+  /* Puces libres (`v-chip`) : pilule de 24 px, 12 px 700. */
   .v-chip {
     border-radius: var(--hb-radius-chip);
   }
-  .v-field--variant-outlined {
-    border-radius: var(--hb-radius-control);
+  .v-chip.v-chip--size-x-small,
+  .v-chip.v-chip--size-small {
+    --v-chip-height: var(--hb-badge-height);
+    padding-inline: 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
   }
+
+  /* Champs de formulaire : rayon 14, 48 px sur PC et 52 px sur mobile ;
+     libellé posé sur la bordure (11 px 700 `muted`), aide 12 px. */
+  .v-field--variant-outlined {
+    border-radius: var(--hb-radius-field);
+  }
+  .v-input--density-compact {
+    --v-input-control-height: var(--hb-field-height);
+  }
+  .v-field--variant-outlined .v-field-label--floating {
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .v-field--variant-outlined:not(.v-field--error, .v-field--focused) .v-field-label--floating {
+    color: rgb(var(--v-theme-muted));
+    opacity: 1;
+  }
+  .v-input__details .v-messages {
+    font-size: 0.75rem;
+  }
+  /* Recherche et filtres : pilule de 48 px. */
+  .v-input--density-compact:has(> .v-input__control > .v-field.rounded-pill) {
+    --v-input-control-height: var(--hb-filter-height);
+  }
+
+  /* Interrupteur : 46 × 28, pastille 22 px ; activé rail `primary` et
+     pastille `on-primary` ; éteint rail `line` bordé de `muted` (3:1). */
+  .v-switch--inset.v-switch--size-default {
+    --v-switch-track-height: 28px;
+    --v-switch-thumb-height: 22px;
+    --v-switch-thumb-width: 22px;
+    --v-switch-inset-thumb-off-scale: 1;
+  }
+  .v-switch--inset .v-switch__track {
+    min-width: 46px;
+    padding: 0 3px;
+    opacity: 1;
+  }
+  .v-switch--inset .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+    background-color: rgba(var(--v-border-color), var(--v-border-opacity));
+    box-shadow: inset 0 0 0 1px rgb(var(--v-theme-muted));
+  }
+  .v-switch--inset .v-switch__thumb {
+    background-color: rgb(var(--v-theme-muted));
+    color: rgb(var(--v-theme-surface));
+  }
+  .v-switch--inset .v-selection-control--dirty .v-switch__thumb {
+    background-color: rgb(var(--v-theme-on-primary));
+  }
+  .v-switch--inset .v-selection-control--disabled {
+    opacity: 0.5;
+  }
+
+  /* Case à cocher : 22 px (tracé de `checkbox-icons.ts`), vide `muted`,
+     cochée à la couleur du composant ; 20 px dans un tableau. */
+  .v-checkbox-btn .v-selection-control__input > .v-icon,
+  .v-checkbox .v-selection-control__input > .v-icon {
+    opacity: 1;
+  }
+  .v-selection-control:not(
+      .v-selection-control--dirty,
+      .v-selection-control--indeterminate,
+      .v-selection-control--error
+    )
+    .v-selection-control__input
+    > .v-icon {
+    color: rgb(var(--v-theme-muted));
+  }
+  .v-table .v-checkbox-btn .v-selection-control__input > .v-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Barres de progression : rail `track` arrondi (hauteur et arrondi dans
+     les défauts de `VProgressLinear`) ; le rail l'emporte sur la couleur de
+     fond qu'en tire Vuetify. Les chargeurs indéterminés actifs restent fins
+     (plafond, sans toucher aux chargeurs inactifs, de hauteur nulle). */
+  .v-progress-linear > .v-progress-linear__background {
+    background: rgb(var(--v-theme-track)) !important;
+    opacity: 1;
+  }
+  .v-progress-linear--active:has(> .v-progress-linear__indeterminate) {
+    max-height: 4px;
+  }
+
+  /* Onglets soulignés : 48 px, 14 px 600 (700 actif), sans capitales,
+     soulignement 3 px `primary`, texte actif `ink`. */
+  .v-tabs:not(.v-tabs--vertical) {
+    --v-tabs-height: var(--hb-tab-height);
+  }
+  .v-tab.v-btn {
+    min-width: 0;
+    padding-inline: 16px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .v-tab:not(.v-tab--selected) {
+    color: rgb(var(--v-theme-muted));
+  }
+  .v-tab.v-tab--selected {
+    font-weight: 700;
+  }
+  .v-tab__slider {
+    height: var(--hb-tab-underline);
+    border-start-start-radius: var(--hb-tab-underline);
+    border-start-end-radius: var(--hb-tab-underline);
+  }
+
+  /* Tableaux : en-têtes de 44 px en 12 px 700 `muted` ; lignes de 56 px
+     (48 px en `compact`) séparées par `line` ; chiffres à droite. */
+  .v-table {
+    --v-table-header-height: 44px;
+  }
+  .v-table.v-table--density-default {
+    --v-table-row-height: 56px;
+  }
+  .v-table.v-table--density-compact {
+    --v-table-row-height: 48px;
+  }
+  .v-table > .v-table__wrapper > table > thead > tr > th {
+    color: rgb(var(--v-theme-muted));
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .v-table > .v-table__wrapper > table > tbody > tr > td.num,
+  .v-table > .v-table__wrapper > table > thead > tr > th.num {
+    text-align: end;
+    font-weight: 600;
+  }
+  .v-table .v-table__row--disabled,
+  .v-table tr[aria-disabled='true'] {
+    opacity: 0.7;
+  }
+
+  /* Menus : rayon 16. */
   .v-menu > .v-overlay__content {
     border-radius: var(--hb-radius-menu);
   }
-  /* Mobile : zones tactiles de 44 px. */
+
+  /* Fenêtres : dialogue au rayon 28 avec l'ombre des fenêtres, feuille du bas
+     arrondie en haut ; voile à 60 %. */
+  .v-dialog,
+  .v-bottom-sheet {
+    --v-overlay-opacity: var(--hb-scrim-opacity);
+  }
+  .v-dialog:not(.v-dialog--fullscreen, .v-bottom-sheet) > .v-overlay__content > .v-card,
+  .v-dialog:not(.v-dialog--fullscreen, .v-bottom-sheet) > .v-overlay__content > .v-sheet {
+    border-radius: var(--hb-radius-dialog);
+    box-shadow: var(--hb-shadow-dialog);
+  }
+  .v-bottom-sheet > .v-overlay__content > .v-card,
+  .v-bottom-sheet > .v-overlay__content > .v-sheet {
+    border-radius: var(--hb-radius-dialog) var(--hb-radius-dialog) 0 0;
+  }
+
+  /* Mobile : contrôles tactiles. */
   @media (max-width: 959px) {
     .v-btn--size-default:not(.v-btn--icon, .v-btn--stacked, .v-tab) {
-      --v-btn-height: var(--hb-control-height-touch);
+      padding-inline: 22px;
     }
-    .v-input--density-compact {
-      --v-input-control-height: var(--hb-control-height-touch);
+
+    /* Onglets en segmenté, comme les onglets des pages d'un service
+       (`RouteTabs`, `B2-Films`) : rangée de 52 px sur `surface` bordée de
+       `line`, segments de 44 px en pilule, actif en `pill` / `on-pill`, sans
+       soulignement. La rangée défile au doigt quand les onglets débordent. */
+    .v-tabs:not(.v-tabs--vertical) {
+      --v-tabs-height: var(--hb-touch-target);
+      height: auto;
+      padding: 3px;
+      border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+      border-radius: var(--hb-radius-pill);
+      background: rgb(var(--v-theme-surface));
+    }
+    .v-tabs:not(.v-tabs--vertical) .v-slide-group__content {
+      gap: 2px;
+    }
+    .v-tabs:not(.v-tabs--vertical) .v-tab.v-btn {
+      flex: 1 0 auto;
+      padding-inline: 14px;
+      border-radius: var(--hb-radius-pill);
+      font-weight: 700;
+    }
+    /* `!important` : l'emporte sur la couleur d'onglet (`color` → `text-*`,
+       `!important` d'une couche ultérieure, donc plus faible). */
+    .v-tabs:not(.v-tabs--vertical) .v-tab.v-tab--selected {
+      background: rgb(var(--v-theme-pill));
+      color: rgb(var(--v-theme-on-pill)) !important;
+    }
+    .v-tabs:not(.v-tabs--vertical) .v-tab__slider {
+      display: none;
     }
   }
+}
+
+/* Compteur d'une entrée de navigation (barre latérale, page Plus,
+   design/cinema/DESIGN.md §3) : pilule de 22 px `accentSoft`/`onAccentSoft`,
+   12 px 700, chiffres tabulaires, jamais coupée. `--error` : incident (service
+   injoignable, services qui ne répondent pas tous) ; `--live` : point vert
+   « en direct » (lectures en cours). */
+.hb-nav-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: var(--hb-nav-badge-height);
+  padding: 0 7px;
+  border-radius: calc(var(--hb-nav-badge-height) / 2);
+  background: rgb(var(--v-theme-accent-soft));
+  color: rgb(var(--v-theme-on-accent-soft));
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.hb-nav-badge--error {
+  background: rgb(var(--v-theme-error-soft));
+  color: rgb(var(--v-theme-error));
+}
+.hb-nav-badge--live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-success));
+}
+
+/* Dock mobile (design/cinema/DESIGN.md §3, `MobileNav`) : pilule `surface`
+   bordée et flottante ; entrées de 48 px en icône seule (24 px, `muted`),
+   l'active en pilule `primary` avec son libellé (icône 22 px, 14 px 700). */
+.hb-dock {
+  position: fixed;
+  right: var(--hb-dock-inset);
+  bottom: var(--hb-dock-bottom);
+  left: var(--hb-dock-inset);
+  z-index: 1004;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--hb-dock-height);
+  padding: 0 8px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: calc(var(--hb-dock-height) / 2);
+  background: rgb(var(--v-theme-surface));
+  box-shadow: var(--hb-shadow-floating);
+}
+.hb-dock__item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: var(--hb-dock-item-size);
+  height: var(--hb-dock-item-size);
+  border-radius: calc(var(--hb-dock-item-size) / 2);
+  color: rgb(var(--v-theme-muted));
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+.hb-dock__item:hover:not(.hb-dock__item--active) {
+  background: rgb(var(--v-theme-surface-alt));
+}
+.hb-dock__item--active {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 16px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+.hb-dock__icon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+/* Non-lus : point `primary` (sur l'icône inactive) ou `onPrimary` (dans la pilule). */
+.hb-dock__dot {
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid rgb(var(--v-theme-surface));
+  border-radius: 50%;
+  background: rgb(var(--v-theme-primary));
+}
+.hb-dock__item--active .hb-dock__dot {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-on-primary));
+}
+.hb-dock__label {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-dock__item {
+    transition: none;
+  }
+}
+
+/* Cartes de navigation de la page Plus (design/cinema/DESIGN.md §3,
+   `NavCardList`, `MoreView`) : titres de section, cartes de lignes de 52 px. */
+.hb-nav-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* Titre de section : 12 px 700 en capitales, `muted`, 30 px de haut. */
+.hb-nav-card__title {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  margin: 0;
+  padding-inline-start: 6px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+/* Carte : rayon 22, lignes séparées par `line`. */
+.hb-nav-card__card {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 22px;
+  background: rgb(var(--v-theme-surface));
+  list-style: none;
+}
+.hb-nav-card__card > li + li {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.hb-nav-card__row {
+  display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 14px;
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 15px;
+  text-decoration: none;
+}
+a.hb-nav-card__row:hover,
+button.hb-nav-card__row:hover {
+  background: rgb(var(--v-theme-surface-alt));
+}
+a.hb-nav-card__row:focus-visible,
+button.hb-nav-card__row:focus-visible {
+  outline-offset: -2px;
+}
+/* Ligne d'une entrée de groupe : alignée sur le libellé de l'en-tête. */
+.hb-nav-card__row--child {
+  padding-inline-start: 26px;
+}
+.hb-nav-card__row--child > .service-dot {
+  margin-inline: 13px;
+}
+.hb-nav-card__row--group {
+  font-weight: 700;
+  cursor: default;
+}
+/* Cercle d'icône de 34 px `accentSoft` / `onAccentSoft`. */
+.hb-nav-card__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-accent-soft));
+  color: rgb(var(--v-theme-on-accent-soft));
+}
+.hb-nav-card__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Compteur : pilule de 24 px `accentSoft`, chiffres tabulaires. */
+.hb-nav-card__badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-accent-soft));
+  color: rgb(var(--v-theme-on-accent-soft));
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hb-nav-card__badge--error {
+  background: rgb(var(--v-theme-error-soft));
+  color: rgb(var(--v-theme-error));
+}
+/* Lectures en cours : point de 7 px `success` et nombre 13 px 700, sans fond. */
+.hb-nav-card__badge--live {
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  color: rgb(var(--v-theme-success));
+  font-size: 13px;
+}
+.hb-nav-card__badge--live::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+.hb-nav-card__chevron {
+  flex: none;
+  color: rgb(var(--v-theme-muted));
+}
+
+/* Focus visible commun : contour 2 px `primary`, décalé de 2 px. */
+:where(button, a, [role='button'], [tabindex]):focus-visible {
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
 }
 
 /* Flou derrière les dialogues modaux (dialogue et feuille du bas, avec voile) :
@@ -68,23 +559,47 @@
   }
 }
 
-.detail-page {
-  padding-bottom: 32px;
-}
 /* Sections repliées en fin de fiche (suppression…). */
 .detail-more .v-expansion-panel {
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
+/* Cartes d'une fiche (design/cinema/DESIGN.md §4, `PC-Fiche-Film`) : grille
+   de 12 colonnes, écart 16 ; une carte occupe 6 colonnes par défaut, 12 avec
+   `__wide`, 7 ou 5 avec `__span-7` / `__span-5` (Fichier, Historique). Une
+   carte par ligne sous 960 px. */
 .detail-page__cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 16px;
 }
+.detail-page__cards > * {
+  grid-column: span 6;
+}
+.detail-page__cards > .detail-page__wide,
 .detail-page__wide {
   grid-column: 1 / -1;
 }
+.detail-page__cards > .detail-page__span-7 {
+  grid-column: span 7;
+}
+.detail-page__cards > .detail-page__span-5 {
+  grid-column: span 5;
+}
 .detail-soft {
   opacity: 0.85;
+}
+/* Ligne de méta d'une fiche sans maquette (artiste, album, auteur, livre ;
+   `MetaLine`, comme `PC-Fiche-Film`) : texte courant, liens en gras. */
+.detail-meta {
+  margin-block: 8px;
+  font-size: var(--hb-text-body);
+}
+.detail-meta a {
+  font-weight: 700;
+  text-decoration: none;
+}
+.detail-meta a:hover {
+  text-decoration: underline;
 }
 .detail-rating {
   display: inline-flex;
@@ -95,9 +610,11 @@
   color: inherit;
   font-weight: 500;
 }
+/* Synopsis : 15 px, interligne 1.55. */
 .detail-overview {
-  line-height: 1.7;
   margin-bottom: 4px;
+  font-size: var(--hb-text-body);
+  line-height: 1.55;
 }
 .detail-overview--clamped {
   display: -webkit-box;
@@ -106,10 +623,26 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-/* Colonne de contenu étroite (colonne d'actions + menu latéral) : une carte par ligne. */
-@media (max-width: 1279px) {
-  .detail-page__cards {
-    grid-template-columns: minmax(0, 1fr);
+/* Lien d'action d'une carte (« Gérer les fichiers → », « Tout voir → ») :
+   bouton texte en `link`, 14 px 700, sans retrait. */
+.v-btn.detail-link-action {
+  padding-inline: 0;
+  color: rgb(var(--v-theme-link));
+}
+/* État vide d'une carte : cadre pointillé 1,5 px `line`, rayon 18 (16 sur mobile). */
+.detail-empty {
+  padding: 16px;
+  border: 1.5px dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 18px;
+}
+@media (max-width: 959px) {
+  .detail-page__cards > *,
+  .detail-page__cards > .detail-page__span-7,
+  .detail-page__cards > .detail-page__span-5 {
+    grid-column: 1 / -1;
+  }
+  .detail-empty {
+    border-radius: 16px;
   }
 }
 
@@ -118,6 +651,54 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 8px;
+}
+
+/* Tuiles de la page Activité (design/cinema/DESIGN.md §4 Activité,
+   `B2-Activite`) : grille de 3 colonnes, écart 8 ; rangée de 6 sur grand
+   écran (décision du 06/12/2026), de 4 pour le visionnage. */
+.activity-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 960px) {
+  .activity-tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .activity-tiles.activity-tiles--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Carte d'une liste de la page Activité (dernières lectures, historique) :
+   rayon 24, bordure, fond `surface`. */
+.activity-card {
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-card);
+  background: rgb(var(--v-theme-surface));
+}
+
+/* Titre d'une section de la page Activité (« En cours de lecture »,
+   « Visionnage ») : Sora 17, méta en dessous, action à droite (« Tout
+   voir » en `link`, segmenté compact). */
+.activity-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.activity-section-head__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.activity-section-head .hb-section-title {
+  font-size: 17px;
+}
+.activity-section-head__meta {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.8125rem;
 }
 
 /* En-tête des statistiques (Tautulli, Plex) : titre, puis filtres à droite
@@ -185,4 +766,925 @@
 .v-card .v-field.rounded-pill.v-field--variant-outlined .v-field-label--floating,
 .v-sheet .v-field.rounded-pill.v-field--variant-outlined .v-field-label--floating {
   background: rgb(var(--v-theme-surface));
+}
+
+/* Zone de salutation de l'accueil (design/cinema/DESIGN.md §2 et §4) :
+   couleurs fixes, identiques dans les deux thèmes et hors palette (le texte y
+   est toujours blanc). Dégradé indigo → bleu nuit avec une lueur orangée en
+   haut à droite ; voiles blancs translucides des boutons (.16) et de la carte
+   de mise en avant (.12) ; voile sombre sur l'image du titre, pour que le
+   texte blanc garde 4,5:1 quelle que soit l'image. */
+:root {
+  --hb-hero-gradient:
+    radial-gradient(circle at 88% 10%, rgba(255, 170, 110, 0.5), rgba(255, 170, 110, 0) 42%),
+    linear-gradient(150deg, #2b2f7a, #0f1230 78%);
+  --hb-hero-gradient-mobile:
+    radial-gradient(circle at 84% 14%, rgba(255, 170, 110, 0.5), rgba(255, 170, 110, 0) 48%),
+    linear-gradient(150deg, #2b2f7a, #0f1230 78%);
+  --hb-hero-text: #fff;
+  --hb-hero-text-soft: rgba(255, 255, 255, 0.85);
+  --hb-hero-veil: rgba(255, 255, 255, 0.16);
+  --hb-hero-veil-hover: rgba(255, 255, 255, 0.24);
+  --hb-hero-card: rgba(255, 255, 255, 0.12);
+  --hb-hero-image-veil: linear-gradient(
+    to bottom,
+    rgba(15, 18, 48, 0.55),
+    rgba(15, 18, 48, 0.78) 100%
+  );
+  /* Mobile : l'image couvre toute la zone, salutation comprise ; voile plus
+     dense (texte blanc adouci de la date à 4,5:1 même sur une image blanche) et lueur
+     orangée de la zone par-dessus. */
+  --hb-hero-image-veil-mobile:
+    radial-gradient(circle at 84% 14%, rgba(255, 170, 110, 0.3), rgba(255, 170, 110, 0) 48%),
+    linear-gradient(170deg, rgba(43, 47, 122, 0.76), rgba(15, 18, 48, 0.85));
+  --hb-hero-badge: #fff;
+  --hb-hero-on-badge: #1f3bc4;
+  --hb-hero-on-cta: #101319;
+  /* Badge « Zone fixe » du mode édition. */
+  --hb-hero-fixed: rgba(255, 255, 255, 0.18);
+  --hb-hero-dot: #ff8a7a;
+  --hb-hero-dot-ring: #20245f;
+  /* Point « à traiter » : jaune-orangé (avertissement du thème sombre). */
+  --hb-hero-warn: #ffc46b;
+}
+
+/* Boutons sur la zone de salutation (variante « sur image » des boutons) :
+   ronds de 44 px ou pilule, fond blanc à .16, texte blanc, contour de focus
+   blanc (le contour `primary` disparaîtrait sur le dégradé). */
+.hb-on-image .v-btn,
+.v-btn.hb-on-image {
+  background: var(--hb-hero-veil);
+  color: var(--hb-hero-text);
+  box-shadow: none;
+}
+.hb-on-image .v-btn:hover,
+.v-btn.hb-on-image:hover {
+  background: var(--hb-hero-veil-hover);
+}
+.hb-on-image .v-btn .v-btn__overlay,
+.v-btn.hb-on-image .v-btn__overlay {
+  opacity: 0;
+}
+.hb-on-image :focus-visible,
+.v-btn.hb-on-image:focus-visible {
+  outline-color: var(--hb-hero-text);
+}
+
+/* Bouton actif sur la zone de salutation (« Édition en cours ») : pilule
+   blanche, texte sombre. */
+.hb-on-image .v-btn.hb-on-image__active,
+.v-btn.hb-on-image.hb-on-image__active {
+  background: var(--hb-hero-badge);
+  color: var(--hb-hero-on-cta);
+}
+.hb-on-image .v-btn.hb-on-image__active:hover {
+  background: var(--hb-hero-badge);
+}
+
+/* Écrans hors session (`AuthScreen` : connexion, premier démarrage ;
+   design/cinema/DESIGN.md §4 bis) : dégradé de la zone de salutation en
+   plein écran, carte centrée au rayon 28, logo et pied en blanc. Le
+   bouton principal y fait 48 px (`size="large"`). */
+.hb-auth {
+  min-height: 100dvh;
+  background: var(--hb-hero-gradient-mobile);
+  background-attachment: fixed;
+  color: var(--hb-hero-text);
+}
+@media (min-width: 960px) {
+  .hb-auth {
+    background: var(--hb-hero-gradient);
+    background-attachment: fixed;
+  }
+}
+.hb-auth__top {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px;
+}
+.hb-auth__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 456px;
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}
+.hb-auth__body--wide {
+  max-width: 672px;
+}
+.hb-auth__body--xl {
+  max-width: 960px;
+}
+.hb-auth__logo {
+  margin-bottom: 24px;
+}
+.hb-auth__card.v-card {
+  width: 100%;
+  padding: 8px;
+  border-radius: var(--hb-radius-dialog);
+  box-shadow: var(--hb-shadow-floating);
+}
+@media (min-width: 600px) {
+  .hb-auth__card.v-card {
+    padding: 16px;
+  }
+}
+.hb-auth .v-btn--size-large:not(.v-btn--icon) {
+  --v-btn-height: 48px;
+}
+.hb-auth__footer {
+  color: var(--hb-hero-text-soft);
+}
+.hb-auth__footer a {
+  color: var(--hb-hero-text);
+}
+.hb-auth__footer a:focus-visible {
+  outline-color: var(--hb-hero-text);
+}
+
+/* Marges de page communes (design/cinema/DESIGN.md §2), sur le conteneur
+   de chaque page : `--hb-page-margin` sur les côtés et en haut,
+   `--hb-page-margin-bottom` en bas. */
+.hb-page,
+.v-container.hb-page {
+  padding: var(--hb-page-margin) var(--hb-page-margin) var(--hb-page-margin-bottom);
+}
+
+/* Chiffre mis en avant des cartes compactes de l'accueil (design/cinema/
+   DESIGN.md §4) : Sora 22 (Débit, Files), 40 en variante `--xl` (Demandes). */
+.hb-figure {
+  font-family: var(--hb-font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.hb-figure--xl {
+  font-size: 40px;
+}
+
+/* Affiches TMDB (design/cinema/DESIGN.md §4 Découvrir, `PC-Decouvrir`) :
+   grille de 8 colonnes à 1920 px, 6 à 1440 px (décision du 06/12/2026),
+   3 sur mobile. `--hb-poster-cols` sert aussi aux rangées de Découvrir
+   (`MediaRow`), alignées sur cette grille ; `poster-columns.ts` reprend les
+   mêmes paliers. Écart 16 px sur PC, 12 px sur mobile. */
+.hb-poster-cols {
+  --hb-poster-cols: 3;
+  --hb-poster-gap: 12px;
+}
+@media (min-width: 600px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 4;
+  }
+}
+@media (min-width: 960px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 5;
+    --hb-poster-gap: 16px;
+  }
+}
+@media (min-width: 1280px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 6;
+  }
+}
+@media (min-width: 1600px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 8;
+  }
+}
+.hb-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--hb-poster-cols), minmax(0, 1fr));
+  gap: 20px var(--hb-poster-gap);
+}
+/* Colonnes d'affiches d'une fenêtre (collection, filmographie, similaires
+   de la fiche TMDB), avec `.hb-poster-grid` ou une rangée `MediaRow` :
+   3 colonnes sur mobile, 5 au-delà. */
+.hb-poster-cols--sheet {
+  --hb-poster-cols: 3;
+  --hb-poster-gap: 12px;
+}
+@media (min-width: 600px) {
+  .hb-poster-cols--sheet {
+    --hb-poster-cols: 5;
+    --hb-poster-gap: 16px;
+  }
+}
+
+/* Titre de section des pages Découvrir (rangées, résultats) : Sora 15 / 17. */
+.hb-section-title {
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: var(--hb-text-section-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Page à bouton flottant étendu (`ExtendedFab`, mobile) : le bas du contenu
+   reste visible au-dessus du bouton. */
+.hb-page.hb-page--fab {
+  padding-bottom: calc(var(--hb-page-margin-bottom) + 64px);
+}
+
+/* Bandeau des fiches (`DetailLayout`, design/cinema/DESIGN.md §4,
+   `PC-Fiche-Film`) : couleurs fixes, identiques dans les deux thèmes (texte
+   blanc), par teinte. Film et série : bordeaux de la maquette ; musique :
+   sarcelle ; livre : ambre. Lueur chaude en haut à droite. Voile posé sur
+   l'image de fond (`--hb-detail-hero-veil` + teinte, à .88). */
+:root {
+  --hb-detail-hero-glow: radial-gradient(
+    circle at 85% 10%,
+    rgba(255, 150, 120, 0.35),
+    rgba(255, 150, 120, 0) 50%
+  );
+  --hb-detail-hero-movie: var(--hb-detail-hero-glow), linear-gradient(170deg, #4a1b26, #150d12);
+  --hb-detail-hero-series: var(--hb-detail-hero-movie);
+  --hb-detail-hero-music: var(--hb-detail-hero-glow), linear-gradient(170deg, #12403b, #0b1513);
+  --hb-detail-hero-book: var(--hb-detail-hero-glow), linear-gradient(170deg, #45301a, #15100b);
+  --hb-detail-hero-veil: linear-gradient(to bottom, rgba(13, 15, 19, 0.2), rgba(13, 15, 19, 0.45));
+}
+
+/* Paramètres (design/cinema/DESIGN.md §4 Paramètres, `PC-Parametres-*`,
+   `B2-Parametres-*`) : carte de groupe de réglages (`SettingsCard`) et ligne
+   de réglage (`SettingRow`), réutilisées par les sections sans maquette. */
+.hb-settings-card {
+  padding: 16px 16px 4px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-card);
+  background: rgb(var(--v-theme-surface));
+}
+.hb-settings-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 34px;
+}
+.hb-settings-card__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-surface-active));
+  color: rgb(var(--v-theme-info));
+}
+/* Le titre reste à côté de la pastille (il passe à la ligne en lui-même) ;
+   les actions passent dessous quand la place manque. */
+.hb-settings-card__title {
+  flex: 1 1 0;
+  min-width: min(8em, 100%);
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: var(--hb-text-section-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.hb-settings-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.hb-settings-card--danger .hb-settings-card__icon {
+  background: rgb(var(--v-theme-error-soft));
+  color: rgb(var(--v-theme-error));
+}
+.hb-settings-card__description {
+  margin: 6px 0 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.hb-settings-card__body {
+  margin-top: 8px;
+}
+.hb-settings-card__body:empty {
+  display: none;
+}
+/* Actions en pied d'une carte de réglages (profil : Tester, Associer…),
+   alignées à droite. */
+.hb-settings-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 0 12px;
+}
+
+.hb-setting-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+}
+.hb-setting-row + .hb-setting-row {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.hb-setting-row--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+.hb-setting-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hb-setting-row__title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.hb-setting-row__help {
+  margin-top: 2px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.hb-setting-row__control {
+  min-width: 0;
+}
+.hb-setting-row--inline .hb-setting-row__control {
+  flex: none;
+}
+@media (min-width: 960px) {
+  .hb-settings-card {
+    padding: 18px 22px 6px;
+  }
+  .hb-setting-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+    padding: 16px 4px;
+  }
+  .hb-setting-row__control {
+    display: flex;
+    flex: 0 0 300px;
+    justify-content: flex-end;
+  }
+  .hb-setting-row--inline .hb-setting-row__control {
+    flex: 0 0 auto;
+  }
+  .hb-setting-row__control > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .hb-setting-row__control > .v-switch {
+    flex: 0 1 auto;
+  }
+}
+
+/* En-tête d'une section des Paramètres (`SettingsSectionHead`) : titre en
+   Sora 24 (PC), description 13 px `muted`, actions à droite. */
+.hb-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+.hb-section-head__text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.hb-section-head__title {
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: 24px;
+  font-weight: 700;
+}
+.hb-section-head__description {
+  margin: 4px 0 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.hb-section-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Pile de cartes d'une section : écart 16. */
+.hb-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* Formulaire de réglages d'un service (Seerr ; modèle Paramètres) : pile de
+   cartes de 1000 px au plus, boutons d'enregistrement alignés à droite
+   (`.hb-form__actions`) ; deux champs côte à côte dans une ligne de réglage
+   (`.hb-field-pair` : « [n] film(s) tous les [n] jours » d'un quota, texte
+   `muted` entre les champs). */
+.hb-form {
+  max-width: 1000px;
+}
+.hb-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* Liste de faits d'une carte de réglages (système d'un service, Seerr) :
+   libellé `muted` à gauche, valeur à droite. */
+.hb-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  padding: 8px 0 14px;
+  font-size: var(--hb-text-body);
+}
+.hb-facts dt {
+  color: rgb(var(--v-theme-muted));
+}
+.hb-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.hb-field-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+  white-space: nowrap;
+}
+.hb-field-pair > .v-input {
+  flex: 1 1 0;
+  min-width: 64px;
+}
+
+/* Pages d'administration sans maquette (Maintenance, Monitoring ;
+   design/cinema/DESIGN.md §4 bis, tuiles et cartes de l'Accueil) :
+   - `.hb-stat-row` : rangée de 4 tuiles (`StatTile`), 2 colonnes sur mobile ;
+   - `.hb-toolbar` : titre de section (`.hb-section-title`) et contrôles à
+     droite, empilés sur mobile ;
+   - `.hb-card-grid` : grille de cartes de 300 px au moins, une colonne sur
+     mobile. */
+.hb-stat-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.hb-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.hb-toolbar__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px 16px;
+}
+.hb-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 960px) {
+  .hb-stat-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .hb-toolbar,
+  .hb-toolbar__controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hb-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Liste en carte (utilisateurs, canaux, tâches, journaux ;
+   design/cinema/DESIGN.md §4 bis, `B2-Indexeurs`) : carte sans padding au
+   rayon 24, une ligne par élément séparée par `line` (pas de défilement
+   horizontal) : texte à gauche (titre 15 px 700 et badges, puis méta 13 px
+   `muted`), actions à droite. */
+.hb-list-card {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-card);
+  background: rgb(var(--v-theme-surface));
+  list-style: none;
+}
+.hb-list-card__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 8px 12px 16px;
+}
+.hb-list-card__row + .hb-list-card__row {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+/* Ligne qui s'ouvre d'un clic (le nom reste le bouton du clavier). */
+.hb-list-card__row--clickable {
+  cursor: pointer;
+}
+.hb-list-card__row--clickable:hover {
+  background: rgb(var(--v-theme-surface-alt));
+}
+.hb-list-card__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hb-list-card__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.hb-list-card__meta {
+  margin-top: 2px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.hb-list-card__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+/* Liste posée dans une carte de réglages (`SettingsCard`) : sans cadre, les
+   lignes suivent le retrait des lignes de réglage. */
+.hb-list-card--flush {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.hb-list-card--flush > .hb-list-card__row {
+  padding-inline: 0;
+}
+/* Nom ouvrant l'élément (canal…) : bouton texte qui garde l'apparence du titre. */
+.hb-list-card__open {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hb-list-card__open:hover {
+  text-decoration: underline;
+}
+.hb-list-card__open:focus-visible {
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
+}
+.hb-list-card__empty {
+  padding: 24px 16px;
+  color: rgb(var(--v-theme-muted));
+  text-align: center;
+}
+@media (min-width: 960px) {
+  .hb-list-card__row {
+    padding: 12px 12px 12px 20px;
+  }
+  .hb-list-card--flush > .hb-list-card__row {
+    padding-inline: 4px;
+  }
+}
+
+/* Tableau en carte sans padding (`PC-Indexeurs`) : `v-card` outlined autour
+   d'un `v-table`, cellules de bord à 20 px. */
+.hb-table-card {
+  overflow: hidden;
+  background: rgb(var(--v-theme-surface));
+}
+.hb-table-card > .v-table > .v-table__wrapper > table > * > tr > :first-child {
+  padding-inline-start: 20px;
+}
+.hb-table-card > .v-table > .v-table__wrapper > table > * > tr > :last-child {
+  padding-inline-end: 20px;
+}
+
+/* Tableau en carte qui s'empile sur mobile (`.hb-table-card--stack` ;
+   pages d'administration des services, design/cinema/DESIGN.md §4 bis) :
+   sous 960 px, une ligne par élément comme `.hb-list-card__row--stacked`,
+   sans défilement horizontal ni second gabarit. Première cellule (titre,
+   15 px 700) et cellule d'actions (`.hb-cell-actions`) sur la première
+   ligne, les autres dessous en méta `muted` 13 px, précédées de leur
+   `data-label` s'il y en a un. En-tête masqué visuellement (lu par les
+   lecteurs d'écran) ; ligne d'état vide (`colspan`) centrée. Un titre
+   ailleurs qu'en première cellule (journaux : le message) se désigne par
+   `.hb-cell-title`, la première cellule passant alors en méta
+   (`.hb-cell-meta`) ; une case de sélection (`.hb-cell-select`) reste
+   devant le titre ; `.hb-cell-wide` prend toute la ligne (champ).
+   En-tête d'un tableau en carte (`.hb-table-card__head`) : titre en Sora
+   (`.hb-table-card__title`) et contrôles à droite, toute la largeur sur
+   mobile. */
+.hb-table-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 16px 20px 8px;
+}
+.hb-table-card__title {
+  flex: 0 1 auto;
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: var(--hb-text-section-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.hb-table-card__hint {
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.hb-table-card__head > .v-input {
+  flex: 0 1 220px;
+}
+/* Rangée réservée au mobile (case « Tout sélectionner » d'un tableau
+   empilé, dont l'en-tête est masqué). */
+@media (min-width: 960px) {
+  .hb-table-card__head--stack-only {
+    display: none;
+  }
+}
+@media (max-width: 959px) {
+  .hb-table-card__head {
+    padding-inline: 16px;
+  }
+  .hb-table-card__head > .v-input {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 959px) {
+  .hb-table-card--stack > .v-table > .v-table__wrapper {
+    overflow: visible;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table,
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody {
+    display: block;
+    width: 100%;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    min-height: 64px;
+    padding: 12px 8px 12px 16px;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr + tr {
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+  /* Saut de ligne entre la première ligne (titre, actions) et la méta ;
+     sa marge annule l'écart d'une méta absente. */
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr::after {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+    margin-bottom: -6px;
+  }
+  .hb-table-card.hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr > td {
+    display: block;
+    order: 2;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: rgb(var(--v-theme-muted));
+    font-size: var(--hb-text-secondary);
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .hb-table-card--stack
+    > .v-table
+    > .v-table__wrapper
+    > table
+    > tbody
+    > tr
+    > td:first-child:not(.hb-cell-meta, .hb-cell-select),
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr > td.hb-cell-title {
+    flex: 1 1 0;
+    order: 0;
+    color: rgb(var(--v-theme-on-surface));
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr > td.hb-cell-select {
+    flex: none;
+    order: 0;
+    margin-inline-start: -8px;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr > td.hb-cell-wide {
+    flex: 1 1 100%;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr > td.hb-cell-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    order: 0;
+    margin-inline-start: auto;
+  }
+  .hb-table-card--stack
+    > .v-table
+    > .v-table__wrapper
+    > table
+    > tbody
+    > tr
+    > td[data-label]::before {
+    content: attr(data-label) ' ';
+    font-weight: 700;
+  }
+  .hb-table-card--stack > .v-table > .v-table__wrapper > table > tbody > tr > td[colspan] {
+    flex: 1 1 100%;
+    color: rgb(var(--v-theme-muted));
+    font-size: var(--hb-text-body);
+    font-weight: 400;
+    text-align: center;
+  }
+}
+
+/* Bloc de code (journaux, détails du journal d'activité ; mono réservée au
+   vrai code, design/cinema/DESIGN.md §1.6) : fond `background` bordé de
+   `line`, rayon 14, défilant au-delà de sa hauteur maximale. */
+.hb-code-block {
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-field);
+  background: rgb(var(--v-theme-background));
+  font-family: var(--hb-font-mono);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Compteur à côté d'un titre (sous-pages de service) : pilule de 24 px sur
+   `surface` bordée de `line` (visible sur le fond de page dans les deux
+   variantes), chiffres tabulaires. */
+.hb-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--hb-badge-height);
+  padding: 0 10px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-badge);
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+  font-weight: 700;
+}
+
+/* Ligne d'une liste en carte qui remplace un tableau sur mobile (historiques,
+   listes de blocage, résultats) : une ligne par élément, sans défilement
+   horizontal ; titre et état, puis méta, puis détails tronqués. */
+.hb-list-card__row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.hb-list-card__line {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.hb-list-card__line--wrap {
+  flex-wrap: wrap;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.hb-list-card__line > .hb-list-card__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hb-list-card__detail {
+  overflow: hidden;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Vignette d'une ligne de média (pochette d'album, couverture de livre) :
+   carré de 48 px au rayon 12 sur `surfaceAlt` ; `--cover` en 2:3 (40 × 60). */
+.hb-list-card__thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface-alt));
+  color: rgb(var(--v-theme-muted));
+}
+.hb-list-card__thumb--cover {
+  width: 40px;
+  height: 60px;
+  border-radius: 8px;
+}
+.hb-list-card__thumb > .v-img {
+  width: 100%;
+  height: 100%;
+}
+/* Titre lien d'une ligne qui s'ouvre d'un clic (`--clickable`) : garde
+   l'apparence du titre, tronqué, avec un focus visible. */
+.hb-list-card__link {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hb-list-card__link:hover {
+  text-decoration: underline;
+}
+.hb-list-card__link:focus-visible {
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
+}
+
+/* Champ de recherche d'un en-tête de sous-page (`SubPageHead`) : 320 px sur
+   PC, toute la largeur sur mobile. */
+.hb-search-field {
+  width: 320px;
+  max-width: 100%;
+  flex: none;
+}
+@media (max-width: 959px) {
+  .hb-search-field {
+    width: 100%;
+  }
+}
+
+/* Micro-libellé d'un groupe (familles de services, groupes du menu) : 11 px
+   700 en capitales, `muted`. */
+.hb-micro-label {
+  margin: 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-micro);
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+/* Élément flexible qui peut rétrécir sous la largeur de son contenu (texte
+   tronqué) : Vuetify n'a pas d'utilitaire `min-width: 0`. */
+.min-w-0 {
+  min-width: 0;
+}
+
+/* Réglage atteint par « Rechercher un réglage » (lot 13C, `revealSetting`) :
+   anneau à l'accent et fond teinté, qui s'estompent en 2 s. */
+[data-setting-highlight] {
+  outline: var(--hb-focus-ring);
+  outline-offset: 4px;
+  animation: hb-setting-highlight 2s ease-out forwards;
+}
+@keyframes hb-setting-highlight {
+  0%,
+  60% {
+    background-color: rgba(var(--v-theme-primary), 0.12);
+    outline-color: rgb(var(--v-theme-primary));
+  }
+  100% {
+    background-color: transparent;
+    outline-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-setting-highlight] {
+    animation: none;
+    background-color: rgba(var(--v-theme-primary), 0.12);
+  }
 }

@@ -5,7 +5,8 @@
 // (rechercher les albums suivis, suivi, actualiser, supprimer), biographie,
 // puis albums groupés par type (Album, EP, Single…) du plus récent au plus
 // ancien : pochette, année, pistes présentes, suivi et recherche par album.
-// Un album ouvre sa fiche.
+// Un album ouvre sa fiche. Gabarit des fiches Films (design/cinema/DESIGN.md
+// §4 bis) : méta en ligne, albums en liste en carte.
 import type { MusicAlbum } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref } from 'vue';
@@ -24,7 +25,8 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
-import StatusDot from '../../components/ds/StatusDot.vue';
+import MetaLine from '../../components/ds/MetaLine.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import {
   msAlbum,
   msBookmark,
@@ -241,26 +243,27 @@ useActionBar(() =>
         />
       </template>
       <template v-if="artist" #meta>
-        <div class="d-flex flex-wrap align-center ga-3 text-body-medium detail-soft my-2">
-          <span v-for="part in meta" :key="part">{{ part }}</span>
-          <span v-if="artist.disambiguation" class="text-muted">{{ artist.disambiguation }}</span>
-        </div>
-        <div v-if="artist.genres.length > 0" class="d-flex flex-wrap ga-1 mb-2">
-          <v-chip v-for="genre in artist.genres" :key="genre" size="x-small" variant="tonal">{{
-            genre
-          }}</v-chip>
-        </div>
-        <div v-if="artist.links.length > 0" class="d-flex flex-wrap ga-2" data-test="artist-links">
+        <MetaLine :muted="false" class="detail-meta detail-soft">
+          <span v-for="part in meta" :key="part" class="num">{{ part }}</span>
+          <span v-if="artist.disambiguation">{{ artist.disambiguation }}</span>
+          <span v-for="genre in artist.genres" :key="genre">{{ genre }}</span>
+        </MetaLine>
+        <MetaLine
+          v-if="artist.links.length > 0"
+          :muted="false"
+          class="detail-meta"
+          data-test="artist-links"
+        >
           <a
             v-for="link in artist.links"
             :key="link.url"
             :href="link.url"
             target="_blank"
             rel="noopener noreferrer"
-            class="detail-link text-body-small d-inline-flex align-center ga-1"
+            class="detail-link"
             >{{ link.name }}<v-icon :icon="msOpenInNew" size="12"
           /></a>
-        </div>
+        </MetaLine>
       </template>
       <template v-if="artist" #actions>
         <v-btn
@@ -314,7 +317,7 @@ useActionBar(() =>
         <v-btn variant="tonal" @click="detail.refetch()">{{ t('common.action.retry') }}</v-btn>
       </EmptyState>
       <div v-else-if="!artist" class="d-flex justify-center pa-8">
-        <v-progress-circular indeterminate color="service" />
+        <v-progress-circular indeterminate color="primary" />
       </div>
       <div v-else class="detail-page__cards">
         <DetailCard
@@ -340,71 +343,73 @@ useActionBar(() =>
           class="detail-page__wide"
           data-test="album-group"
         >
-          <v-list class="py-0 bg-transparent" lines="two">
-            <v-list-item
+          <!-- Une ligne par album (liste en carte, design/cinema/DESIGN.md §4 bis) :
+               pochette, titre, année, pistes, actions ; la ligne ouvre l'album. -->
+          <ul class="hb-list-card hb-list-card--flush">
+            <li
               v-for="album in group.albums"
               :key="album.id"
-              :to="albumTo(album)"
-              class="px-1"
+              class="hb-list-card__row hb-list-card__row--clickable"
               data-test="album-row"
+              @click="router.push(albumTo(album))"
             >
-              <template #prepend>
-                <v-avatar rounded="sm" size="48" color="surface-alt" class="me-3">
-                  <v-img v-if="album.cover" :src="albumCover(album) ?? ''" cover />
-                  <v-icon v-else :icon="msAlbum" />
-                </v-avatar>
-              </template>
-              <v-list-item-title class="font-weight-medium">{{ album.title }}</v-list-item-title>
-              <v-list-item-subtitle class="d-flex flex-wrap align-center ga-2">
-                <span v-if="yearOf(album.releaseDate)" class="mono">{{
-                  yearOf(album.releaseDate)
-                }}</span>
-                <StatusDot
-                  :label="
-                    album.trackCount > 0
-                      ? `${album.trackFileCount}/${album.trackCount}`
-                      : t(`music.state.${albumState(album, now)}`)
-                  "
-                  :color="MUSIC_STATE_COLORS[albumState(album, now)]"
-                  :title="t(`music.state.${albumState(album, now)}`)"
-                />
-                <span v-if="album.secondaryTypes.length > 0">{{
-                  album.secondaryTypes.join(', ')
-                }}</span>
-              </v-list-item-subtitle>
-              <template #append>
-                <div class="d-flex align-center" @click.prevent.stop>
-                  <v-btn
-                    v-write
-                    :icon="msSearch"
-                    size="small"
-                    variant="text"
-                    :disabled="albumBusy.has(album.id)"
-                    :aria-label="t('music.actions.search_album')"
-                    :title="t('music.actions.search_album')"
-                    data-test="album-search"
-                    @click="albumAction(album, 'search')"
-                  />
-                  <v-btn
-                    v-write
-                    :icon="album.monitored ? msBookmarkFill : msBookmark"
-                    size="small"
-                    variant="text"
-                    :aria-pressed="album.monitored"
-                    :disabled="albumBusy.has(album.id)"
-                    :aria-label="
-                      t(album.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor')
-                    "
-                    :title="
-                      t(album.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor')
-                    "
-                    data-test="album-monitor"
-                    @click="albumAction(album, 'monitor')"
-                  />
+              <span class="hb-list-card__thumb" aria-hidden="true">
+                <v-img v-if="album.cover" :src="albumCover(album) ?? ''" cover />
+                <v-icon v-else :icon="msAlbum" size="22" />
+              </span>
+              <div class="hb-list-card__main">
+                <div class="hb-list-card__title">
+                  <RouterLink :to="albumTo(album)" class="hb-list-card__link" @click.stop>{{
+                    album.title
+                  }}</RouterLink>
                 </div>
-              </template>
-            </v-list-item>
-          </v-list>
+                <div class="hb-list-card__line hb-list-card__line--wrap mt-1">
+                  <span v-if="yearOf(album.releaseDate)" class="num">{{
+                    yearOf(album.releaseDate)
+                  }}</span>
+                  <StatusChip
+                    :label="
+                      album.trackCount > 0
+                        ? `${album.trackFileCount}/${album.trackCount}`
+                        : t(`music.state.${albumState(album, now)}`)
+                    "
+                    :color="MUSIC_STATE_COLORS[albumState(album, now)]"
+                    :title="t(`music.state.${albumState(album, now)}`)"
+                  />
+                  <span v-if="album.secondaryTypes.length > 0">{{
+                    album.secondaryTypes.join(', ')
+                  }}</span>
+                </div>
+              </div>
+              <div class="hb-list-card__actions" @click.stop>
+                <v-btn
+                  v-write
+                  :icon="msSearch"
+                  size="small"
+                  variant="text"
+                  :disabled="albumBusy.has(album.id)"
+                  :aria-label="t('music.actions.search_album')"
+                  :title="t('music.actions.search_album')"
+                  data-test="album-search"
+                  @click="albumAction(album, 'search')"
+                />
+                <v-btn
+                  v-write
+                  :icon="album.monitored ? msBookmarkFill : msBookmark"
+                  size="small"
+                  variant="text"
+                  :aria-pressed="album.monitored"
+                  :disabled="albumBusy.has(album.id)"
+                  :aria-label="
+                    t(album.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor')
+                  "
+                  :title="t(album.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor')"
+                  data-test="album-monitor"
+                  @click="albumAction(album, 'monitor')"
+                />
+              </div>
+            </li>
+          </ul>
         </DetailCard>
       </div>
     </DetailLayout>

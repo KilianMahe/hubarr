@@ -77,7 +77,7 @@ const eventLabel = (type: string | null) =>
     :max-width="760"
   >
     <template #tabs>
-      <v-tabs v-model="tab" color="service-text" grow density="compact">
+      <v-tabs v-model="tab" color="primary" slider-color="primary" grow>
         <v-tab value="details" data-test="indexer-info-tab-details">{{
           t('prowlarr.index.info_tab_details')
         }}</v-tab>
@@ -93,11 +93,11 @@ const eventLabel = (type: string | null) =>
       <v-alert v-if="indexer.isError.value" type="error" variant="tonal" density="compact">{{
         t('prowlarr.common.error_unreachable')
       }}</v-alert>
-      <v-progress-linear v-else-if="indexer.isPending.value" indeterminate color="service" />
+      <v-progress-linear v-else-if="indexer.isPending.value" indeterminate color="primary" />
       <template v-else-if="data">
         <v-window v-model="tab">
           <v-window-item value="details">
-            <h3 class="text-title-small text-service-text mb-2">
+            <h3 class="hb-section-title mb-2">
               {{ t('prowlarr.index.info_details_heading') }}
             </h3>
             <dl class="indexer-info__details mb-4">
@@ -105,7 +105,6 @@ const eventLabel = (type: string | null) =>
               <dd>
                 <v-chip
                   size="x-small"
-                  label
                   variant="tonal"
                   :color="data.protocol === 'usenet' ? 'info' : 'primary'"
                   >{{ data.protocol === 'usenet' ? 'Usenet' : 'Torrent' }}</v-chip
@@ -119,7 +118,7 @@ const eventLabel = (type: string | null) =>
               <dd>{{ text(data.protocol) }}</dd>
               <dt>{{ t('prowlarr.index.info_label_privacy') }}</dt>
               <dd>
-                <v-chip size="x-small" label variant="tonal" :color="privacyColor">{{
+                <v-chip size="x-small" variant="tonal" :color="privacyColor">{{
                   t(privacyKey)
                 }}</v-chip>
               </dd>
@@ -140,7 +139,7 @@ const eventLabel = (type: string | null) =>
                 </dd>
               </template>
             </dl>
-            <h3 class="text-title-small text-service-text mb-2">
+            <h3 class="hb-section-title mb-2">
               {{ t('prowlarr.index.info_search_capabilities') }}
             </h3>
             <div
@@ -154,7 +153,6 @@ const eventLabel = (type: string | null) =>
                 <v-chip
                   v-if="row.supported !== undefined"
                   size="x-small"
-                  label
                   variant="tonal"
                   :color="row.supported ? 'success' : undefined"
                   >{{
@@ -170,13 +168,12 @@ const eventLabel = (type: string | null) =>
                     v-for="param in row.params"
                     :key="param"
                     size="x-small"
-                    label
                     variant="tonal"
                     color="info"
                     >{{ paramLabel(param) }}</v-chip
                   >
                 </template>
-                <v-chip v-else size="x-small" label variant="tonal">{{
+                <v-chip v-else size="x-small" variant="tonal">{{
                   t('prowlarr.index.info_cap_unsupported')
                 }}</v-chip>
               </div>
@@ -215,7 +212,7 @@ const eventLabel = (type: string | null) =>
           </v-window-item>
 
           <v-window-item value="history">
-            <v-progress-linear v-if="history.isPending.value" indeterminate color="service" />
+            <v-progress-linear v-if="history.isPending.value" indeterminate color="primary" />
             <v-alert
               v-else-if="history.isError.value"
               type="error"
@@ -250,7 +247,6 @@ const eventLabel = (type: string | null) =>
                   <td>
                     <v-chip
                       size="x-small"
-                      label
                       variant="tonal"
                       :color="
                         record.eventType === 'indexerRss'
@@ -287,7 +283,7 @@ const eventLabel = (type: string | null) =>
         v-if="indexerId !== null"
         v-write
         variant="tonal"
-        color="service-text"
+        color="primary"
         data-test="indexer-info-edit"
         @click="emit('edit', indexerId)"
         >{{ t('prowlarr.common.edit') }}</v-btn

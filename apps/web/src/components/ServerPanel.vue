@@ -3,11 +3,14 @@
 // Onglet « Serveur » d'un service (P5b.4, D131) : pastille, nom et version du
 // service, compteurs de la bibliothèque, puis ses pages d'administration et ses
 // commandes en cartes de listes d'actions. Une commande peut demander confirmation.
+// Habillage Cinéma : tuiles de chiffres (`StatTile`) et cartes de navigation
+// de la page Plus (`.hb-nav-card*`).
 import type { ServiceId } from '@hubarr/shared';
 import { msChevronRight } from './symbols';
 import { reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ConfirmDialog from './ConfirmDialog.vue';
+import StatTile from './ds/StatTile.vue';
 import ServiceLogo from '../features/settings/ServiceLogo.vue';
 import type { ServerGroup, ServerItem, ServerStat } from './server-panel';
 
@@ -50,65 +53,72 @@ function onConfirm(): void {
   <section class="server-panel" data-test="server-panel">
     <div class="server-panel__head">
       <ServiceLogo :service="service" :size="56" />
-      <h2 class="text-headline-small mt-3">{{ title }}</h2>
-      <p v-if="version" class="text-body-medium text-muted" data-test="server-version">
+      <h2 class="server-panel__title mt-3">{{ title }}</h2>
+      <p v-if="version" class="text-body-medium text-muted num" data-test="server-version">
         {{ t('server.version', { version }) }}
       </p>
     </div>
-    <v-card
-      v-if="stats && stats.length > 0"
-      variant="flat"
-      border
-      class="server-panel__stats mb-3"
-      data-test="server-stats"
-    >
-      <div v-for="stat in stats" :key="stat.label" class="server-panel__stat">
-        <strong class="text-title-medium"
-          >{{ stat.value
-          }}<small v-if="stat.unit" class="server-panel__unit">{{ stat.unit }}</small></strong
+    <div v-if="stats && stats.length > 0" class="hb-stat-row" data-test="server-stats">
+      <StatTile
+        v-for="stat in stats"
+        :key="stat.label"
+        :value="stat.value"
+        :unit="stat.unit"
+        :label="stat.label"
+        wrap
+        dense
+      />
+    </div>
+    <div class="hb-nav-cards">
+      <section v-for="(group, index) in groups" :key="index" class="hb-nav-card__section">
+        <h3 v-if="group.title" :id="`server-group-${index}`" class="hb-nav-card__title">
+          {{ group.title }}
+        </h3>
+        <ul
+          class="hb-nav-card__card"
+          :aria-labelledby="group.title ? `server-group-${index}` : undefined"
         >
-        <span class="text-body-small text-muted text-truncate">{{ stat.label }}</span>
-      </div>
-    </v-card>
-    <v-card
-      v-for="(group, index) in groups"
-      :key="index"
-      variant="flat"
-      border
-      class="server-panel__group"
-    >
-      <v-list density="comfortable" bg-color="transparent">
-        <v-list-subheader v-if="group.title">{{ group.title }}</v-list-subheader>
-        <v-list-item
-          v-for="item in group.items"
-          :key="item.id"
-          :to="item.to"
-          :title="item.label"
-          :disabled="busy[item.id] === true"
-          :data-test="`server-item-${item.id}`"
-          @click="onClick(item)"
-        >
-          <template #prepend>
-            <v-icon :icon="item.icon" color="service-text" />
-          </template>
-          <template #append>
-            <v-progress-circular
-              v-if="busy[item.id]"
-              indeterminate
-              size="18"
-              width="2"
-              color="service"
-            />
-            <v-icon v-else :icon="msChevronRight" size="20" class="text-muted" />
-          </template>
-        </v-list-item>
-      </v-list>
-    </v-card>
+          <li v-for="item in group.items" :key="item.id">
+            <router-link
+              v-if="item.to"
+              :to="item.to"
+              class="hb-nav-card__row"
+              :data-test="`server-item-${item.id}`"
+            >
+              <span class="hb-nav-card__icon"><v-icon :icon="item.icon" size="18" /></span>
+              <span class="hb-nav-card__label">{{ item.label }}</span>
+              <v-icon :icon="msChevronRight" size="18" class="hb-nav-card__chevron" />
+            </router-link>
+            <button
+              v-else
+              type="button"
+              class="hb-nav-card__row"
+              :disabled="busy[item.id] === true"
+              :aria-busy="busy[item.id] === true"
+              :data-test="`server-item-${item.id}`"
+              @click="onClick(item)"
+            >
+              <span class="hb-nav-card__icon"><v-icon :icon="item.icon" size="18" /></span>
+              <span class="hb-nav-card__label">{{ item.label }}</span>
+              <v-progress-circular
+                v-if="busy[item.id]"
+                indeterminate
+                size="18"
+                width="2"
+                color="primary"
+              />
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
     <ConfirmDialog v-model="confirmOpen" :message="pending?.confirm ?? ''" @confirm="onConfirm" />
   </section>
 </template>
 
 <style scoped>
+/* Colonne de 720 px au plus (design/cinema/DESIGN.md §4 bis : cartes de
+   navigation de la page Plus, tuiles de l'Accueil). */
 .server-panel {
   max-width: 720px;
   margin: 0 auto;
@@ -120,30 +130,17 @@ function onConfirm(): void {
   margin: 8px 0 20px;
   text-align: center;
 }
-.server-panel__head h2 {
+.server-panel__title {
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: 22px;
+  font-weight: 700;
+}
+.server-panel__head p {
   margin: 0;
 }
-.server-panel__stats {
-  display: flex;
-  padding: 10px 0;
-}
-.server-panel__stat {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  line-height: 1.2;
-}
-.server-panel__stat + .server-panel__stat {
-  border-left: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-.server-panel__unit {
-  margin-left: 2px;
-  color: rgb(var(--v-theme-service-text));
-  font-size: 0.7em;
-}
-.server-panel__group + .server-panel__group {
-  margin-top: 12px;
+.hb-nav-card__row:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 </style>

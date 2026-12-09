@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Page d'un utilisateur de Plex ou d'Emby (lot 8.2, admin :
-// `/plex/utilisateurs/:user`, `/emby/utilisateurs/:user`), construite comme la page
-// d'activité : chiffres en tuiles (lectures et temps de visionnage sur
+// Page d'un utilisateur de Plex, d'Emby ou de Jellyfin (lot 8.2, admin :
+// `/activite/utilisateurs/<service>/:user`), sous l'onglet Utilisateurs de la
+// page Activité : chiffres en tuiles (lectures et temps de visionnage sur
 // 30 jours pour Plex), puis « Reprendre », « À suivre » et séries en pause.
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
@@ -13,14 +13,9 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import StatTile from '../../components/ds/StatTile.vue';
 import { msArrowBack, msPersonOff } from '../../components/symbols';
 import ActivityHeader from './ActivityHeader.vue';
-import SectionTabs from './SectionTabs.vue';
 import WatchProgressSections from './WatchProgressSections.vue';
 import { durationLabel, mediaServerApi, type MediaServerId } from './activity-api';
-import {
-  mediaServerRoutes,
-  mediaServerSectionLabelKey,
-  mediaServerSections,
-} from './media-server-nav';
+import { ACTIVITY_ROUTES } from './activity-nav';
 import { openMediaServerItem } from './quick-look';
 
 const props = defineProps<{ service: MediaServerId; user: string }>();
@@ -64,18 +59,11 @@ const empty = computed(() => {
 </script>
 
 <template>
-  <v-container fluid :data-test="`${service}-progress-user`">
+  <v-container fluid class="hb-page" :data-test="`${service}-progress-user`">
+    <ActivityHeader section="users" />
     <ServiceDownBanner :service="service" />
-    <ActivityHeader :current="service" />
-    <SectionTabs
-      section="users"
-      :sections="mediaServerSections(service, { isAdmin: true, canRead: true })"
-      :routes="mediaServerRoutes(service)"
-      label-prefix="media_server.nav"
-      :label-key="(section) => mediaServerSectionLabelKey(service, section)"
-    />
     <v-btn
-      :to="{ name: mediaServerRoutes(service).users.name }"
+      :to="{ name: ACTIVITY_ROUTES.users.name }"
       :prepend-icon="msArrowBack"
       variant="text"
       size="small"
@@ -99,7 +87,7 @@ const empty = computed(() => {
           {{ t('watch_progress.users.account', { name: data.user.account.displayName }) }}
         </p>
       </div>
-      <div class="stat-grid mb-6" data-test="progress-user-stats">
+      <div class="activity-tiles mb-6" data-test="progress-user-stats">
         <StatTile
           v-for="tile in tiles"
           :key="tile.key"

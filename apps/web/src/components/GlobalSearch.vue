@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Recherche globale (`#global-search-wrap` de `base.html.twig`, routes n° 232
-// et 233) : bouton « Rechercher… » de la barre latérale (`sidebar`, DESIGN.md
-// §3) ou loupe de la barre du haut mobile ; fenêtre en haut de l'écran sur
+// et 233) : loupe de l'en-tête de la barre latérale, à côté de la cloche
+// (`sidebar`, design/cinema/DESIGN.md §3, ticket #330), champ « Rechercher… »
+// du widget Recherche rapide (`field`), ou loupe de la zone de salutation
+// mobile et de la page Plus ; fenêtre en haut de l'écran sur
 // grand écran, plein écran sur mobile (capture `MobileSearch`) ; Ctrl+K
 // l'ouvre (barre latérale). Saisie différée de 300 ms (2 caractères),
 // bibliothèques locales puis recherche en ligne Radarr/Sonarr ; recherches
@@ -43,10 +45,11 @@ import ServiceDot from './ds/ServiceDot.vue';
 
 type Hit = (LocalSearchHit & { kind: 'local' }) | (OnlineSearchHit & { kind: 'online' });
 
-// `rail` : barre latérale repliée, loupe seule (le raccourci reste actif).
-// `noShortcut` : champ en double de celui de la barre latérale (widget de
-// l'accueil), sans second raccourci Ctrl+K.
-const props = defineProps<{ sidebar?: boolean; rail?: boolean; noShortcut?: boolean }>();
+// `sidebar` : loupe de la barre latérale (dépliée ou en rail), porteuse du
+// raccourci Ctrl+K. `field` : champ en pilule (widget de l'accueil).
+// `noShortcut` : bouton en double de celui de la barre latérale, sans second
+// raccourci Ctrl+K.
+const props = defineProps<{ sidebar?: boolean; field?: boolean; noShortcut?: boolean }>();
 const { t } = useI18n();
 const router = useRouter();
 const { mdAndUp } = useDisplay();
@@ -235,6 +238,9 @@ function onGlobalKey(event: KeyboardEvent): void {
     open.value = true;
   }
 }
+const sidebarLabel = computed(
+  () => `${t('topbar.search.label')} (${t('topbar.search.shortcut_hint')})`,
+);
 function openSearch(): void {
   open.value = true;
 }
@@ -268,9 +274,9 @@ const localMeta = (hit: LocalSearchHit) =>
 
 <template>
   <div v-if="available" class="d-flex align-center">
-    <!-- Barre latérale : bouton « Rechercher… Ctrl+K » (DESIGN.md §3) -->
+    <!-- Champ en pilule « Rechercher… Ctrl+K » (widget Recherche rapide) -->
     <button
-      v-if="sidebar && !rail"
+      v-if="field"
       type="button"
       class="sidebar-search"
       :aria-label="t('topbar.search.label')"
@@ -279,15 +285,16 @@ const localMeta = (hit: LocalSearchHit) =>
     >
       <v-icon :icon="msSearch" size="18" />
       <span class="sidebar-search__label">{{ t('sidebar.search') }}</span>
-      <kbd class="sidebar-search__kbd mono">{{ t('topbar.search.shortcut_hint') }}</kbd>
+      <kbd class="sidebar-search__kbd num">{{ t('topbar.search.shortcut_hint') }}</kbd>
     </button>
+    <!-- Barre latérale (dépliée ou en rail) : loupe à côté de la cloche,
+         raccourci Ctrl+K dans l'infobulle et le nom accessible. -->
     <v-btn
-      v-else-if="rail"
+      v-else-if="sidebar"
       :icon="msSearch"
-      size="small"
-      variant="text"
-      :aria-label="t('topbar.search.label')"
-      :title="`${t('sidebar.search')} ${t('topbar.search.shortcut_hint')}`"
+      :aria-label="sidebarLabel"
+      :title="sidebarLabel"
+      aria-keyshortcuts="Control+K Meta+K"
       data-test="global-search-open"
       @click="openSearch"
     />
@@ -537,41 +544,42 @@ const localMeta = (hit: LocalSearchHit) =>
 .sidebar-search {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid rgb(var(--v-theme-control));
-  border-radius: 9px;
-  background: rgb(var(--v-theme-surface));
+  height: var(--hb-touch-target);
+  padding: 0 12px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-pill);
+  background: rgb(var(--v-theme-surface-alt));
   color: rgb(var(--v-theme-muted));
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 .sidebar-search:hover {
   color: rgb(var(--v-theme-on-surface));
 }
 .sidebar-search:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
 }
 .sidebar-search__label {
   flex: 1 1 auto;
   text-align: left;
 }
 .sidebar-search__kbd {
-  padding: 1px 6px;
-  border: 1px solid rgb(var(--v-theme-control));
-  border-radius: 5px;
-  font-size: 0.6875rem;
+  padding: 2px 6px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 6px;
+  font: inherit;
+  font-size: var(--hb-text-micro);
 }
 /* Puces de type et d'état : deux rangées défilantes, serrées. */
 .search-filters :deep(.v-chip-group) {
   padding-block: 2px;
 }
 .search-best {
-  border-color: rgb(var(--v-theme-control));
+  border-color: rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .search-best--active,
 .search-best:focus-visible {

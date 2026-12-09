@@ -18,9 +18,13 @@
 // - « Masquer ce que j'ai » : ne change pas de vue ; retire des rangées de
 //   l'accueil comme des résultats de recherche les titres déjà en bibliothèque.
 // - Fiche par `?detail=movie/603`, filmographie d'une personne.
-// Refonte « Salle de contrôle » (DESIGN.md §4 Découvrir) : bloc « À la une »
-// compact (n° 1 des tendances, ajout scindé par instance), sous-onglets en
-// puces, affiches avec leur état en bibliothèque.
+// Refonte « Cinéma » (design/cinema/DESIGN.md §4 Découvrir, `PC-Decouvrir`,
+// `B2-Decouvrir`) : recherche de 48 px (62 % de la largeur) sur PC, de 52 px
+// avec le bouton Filtres rond sur mobile ; filtres en ligne sur PC ;
+// sous-onglets en puces de 40 px ; rangées alignées sur la grille d'affiches
+// (8 colonnes à 1920 px, 6 à 1440 px), celles qui ont « Tout voir »
+// s'arrêtent à une ligne sur PC ; bloc « À la une » conservé (n° 1 des
+// tendances, ajout scindé par instance).
 import type { SearchPerson, SmartSearch, TmdbCard } from '@hubarr/shared';
 import { msExplore, msFilterList, msSearch } from '../../components/symbols';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
@@ -54,6 +58,7 @@ import MediaRow from './MediaRow.vue';
 import PersonSheet from './PersonSheet.vue';
 import TmdbDetailDialog from './TmdbDetailDialog.vue';
 import { useRouteDetail } from './useRouteDetail';
+import { limitRow, useRowLimit } from './poster-columns';
 
 const { t } = useI18n();
 const detail = useRouteDetail();
@@ -112,8 +117,10 @@ const recs = useQuery({
 });
 const recsTab = ref<'results' | 'movies' | 'tv'>('results');
 const recsCards = computed(() => shown(recs.data.value?.[recsTab.value] ?? []));
+/** Titres d'une rangée à « Tout voir » : une ligne sur PC. */
+const limit = useRowLimit();
 const watchedCards = computed(() =>
-  shown(watched.data.value?.results ?? []).slice(0, RECOMMENDATIONS_ROW),
+  limitRow(shown(watched.data.value?.results ?? []).slice(0, RECOMMENDATIONS_ROW), limit.value),
 );
 const recentCards = computed(() => shown(recent.value));
 // Lots 8 et 31 : recommandations personnelles (derniers titres regardés), dossiers
@@ -164,8 +171,6 @@ const spotlight = computed(
     ) ?? null,
 );
 const { smAndDown } = useDisplay();
-/** Largeur des affiches des rangées : trois par écran sur mobile. */
-const cardWidth = computed(() => (smAndDown.value ? 112 : 150));
 const tabOptions = computed(() =>
   DISCOVER_TABS.map((value) => ({ value, label: t(TAB_LABELS[value]) })),
 );
@@ -377,7 +382,7 @@ const initials = (name: string) =>
 </script>
 
 <template>
-  <v-container fluid class="py-4" data-test="discover-view">
+  <v-container fluid class="hb-page" data-test="discover-view">
     <DiscoverHeader :title="t('sidebar.nav.discover')" :subtitle="t('decouverte.via_tmdb')" />
     <ServiceDownBanner service="tmdb" />
 
@@ -388,10 +393,8 @@ const initials = (name: string) =>
         :placeholder="t('decouverte.srch.placeholder')"
         :aria-label="t('decouverte.srch.placeholder')"
         :prepend-inner-icon="msSearch"
-        density="compact"
         variant="outlined"
         clearable
-        hide-details
         class="discover-toolbar__search"
         data-test="discover-search"
         @update:model-value="schedule"
@@ -407,6 +410,7 @@ const initials = (name: string) =>
         <v-btn
           :icon="msFilterList"
           variant="outlined"
+          class="discover-toolbar__filters"
           :aria-label="t('decouverte.filters.drawer_title')"
           :title="t('decouverte.filters.drawer_title')"
           data-test="discover-filters-open"
@@ -417,7 +421,7 @@ const initials = (name: string) =>
         t('decouverte.filters.reset')
       }}</v-btn>
     </div>
-    <div v-if="!smAndDown" class="d-flex flex-wrap align-center ga-2 mb-4">
+    <div v-if="!smAndDown" class="discover-filters-row">
       <DiscoverFilters
         v-model:type="search.type"
         v-model:genre="search.genre"
@@ -480,8 +484,7 @@ const initials = (name: string) =>
 
         <v-card
           v-if="result.bestPerson"
-          variant="tonal"
-          class="mb-4 pa-3 d-flex ga-3 align-center"
+          class="discover-best mb-4 d-flex ga-4 align-center"
           data-test="best-person"
           @click="person = result.bestPerson"
         >
@@ -491,7 +494,7 @@ const initials = (name: string) =>
           </v-avatar>
           <div>
             <div class="text-label-medium text-muted">{{ t('decouverte.srch.person_kicker') }}</div>
-            <div class="text-title-large">{{ result.bestPerson.name }}</div>
+            <div class="discover-best__title">{{ result.bestPerson.name }}</div>
             <div class="text-body-small">{{ result.bestPerson.titles.join(' · ') }}</div>
             <v-btn variant="text" size="small" class="px-0">{{
               t('decouverte.srch.see_filmography')
@@ -501,8 +504,7 @@ const initials = (name: string) =>
 
         <v-card
           v-if="result.best"
-          variant="tonal"
-          class="mb-4 d-flex"
+          class="discover-best discover-best--match mb-4 d-flex ga-4"
           data-test="best-match"
           @click="openCard(result.best)"
         >
@@ -511,11 +513,11 @@ const initials = (name: string) =>
             width="120"
             :aspect-ratio="2 / 3"
             cover
-            class="flex-grow-0"
+            class="discover-best__poster flex-grow-0"
           />
-          <div class="pa-3">
+          <div class="discover-best__body">
             <div class="text-label-medium text-muted">{{ t('decouverte.srch.best') }}</div>
-            <div class="text-title-large">
+            <div class="discover-best__title">
               {{ result.best.title
               }}<span v-if="result.best.year" class="text-body-medium">
                 ({{ result.best.year }})</span
@@ -535,7 +537,7 @@ const initials = (name: string) =>
         </v-card>
 
         <template v-if="result.people.length">
-          <h3 class="text-title-medium mb-2">{{ t('decouverte.srch.people') }}</h3>
+          <h3 class="hb-section-title mb-3">{{ t('decouverte.srch.people') }}</h3>
           <div class="d-flex flex-wrap ga-2 mb-4">
             <v-chip v-for="p in result.people" :key="p.id" size="large" @click="person = p">
               <template #prepend>
@@ -551,11 +553,11 @@ const initials = (name: string) =>
 
         <h3
           v-if="result.results.length && (result.best || result.bestPerson)"
-          class="text-title-medium mb-2"
+          class="hb-section-title mb-3"
         >
           {{ t('decouverte.srch.others') }}
         </h3>
-        <div class="media-grid" data-test="search-results">
+        <div class="hb-poster-grid hb-poster-cols" data-test="search-results">
           <MediaCard
             v-for="card in result.results"
             :key="`${card.type}-${card.id}`"
@@ -589,7 +591,7 @@ const initials = (name: string) =>
         :options="tabOptions"
         test-prefix="discover-tab"
         :label="t('sidebar.nav.discover')"
-        class="mb-4"
+        class="discover-tabs"
         data-test="discover-tabs"
         @update:model-value="selectTab"
       />
@@ -617,6 +619,7 @@ const initials = (name: string) =>
           :loading="watched.isFetching.value && !watched.data.value"
           :to="{ name: 'tmdb-recommendations' }"
           :link-label="t('decouverte.recommended.view_all')"
+          posters
           data-test="discover-watched"
         >
           <MediaCard
@@ -624,7 +627,6 @@ const initials = (name: string) =>
             :key="`${card.type}-${card.id}`"
             :card="card"
             :because="card.because"
-            :width="cardWidth"
             @open="openCard"
           />
         </MediaRow>
@@ -634,12 +636,12 @@ const initials = (name: string) =>
           :title="t('decouverte.section.my_recs.title')"
           :subtitle="t('decouverte.section.my_recs.subtitle')"
           :loading="recs.isFetching.value && !recs.data.value"
+          posters
         >
           <MediaCard
             v-for="card in recsCards"
             :key="`${card.type}-${card.id}`"
             :card="card"
-            :width="cardWidth"
             @open="openCard"
           />
         </MediaRow>
@@ -661,24 +663,23 @@ const initials = (name: string) =>
           :key="folder.key"
           :title="t('decouverte.section.folder.title', { folder: folder.label })"
           :subtitle="t('decouverte.section.folder.subtitle', { instance: folder.instance })"
+          posters
           data-test="discover-folder"
         >
           <MediaCard
             v-for="card in shown(folder.results)"
             :key="`${card.type}-${card.id}`"
             :card="card"
-            :width="cardWidth"
             @open="openCard"
           />
         </MediaRow>
 
         <section v-if="recentCards.length" class="mb-2">
-          <MediaRow :title="t('decouverte.recent.title')">
+          <MediaRow :title="t('decouverte.recent.title')" posters>
             <MediaCard
               v-for="card in recentCards"
               :key="`${card.type}-${card.id}`"
               :card="card"
-              :width="cardWidth"
               @open="openCard"
             />
           </MediaRow>
@@ -703,6 +704,7 @@ const initials = (name: string) =>
         v-if="tab === 'par-annee'"
         :title="t('decouverte.section.by_year.title', { year })"
         :loading="byYear.isFetching.value && !byYear.data.value"
+        posters
         data-test="discover-by-year"
       >
         <template #actions>
@@ -732,7 +734,6 @@ const initials = (name: string) =>
           v-for="card in byYearCards"
           :key="`${card.type}-${card.id}`"
           :card="card"
-          :width="cardWidth"
           @open="openCard"
         />
       </MediaRow>
@@ -744,14 +745,14 @@ const initials = (name: string) =>
         :title="t(title)"
         :to="{ name: 'tmdb-section', params: { section } }"
         :link-label="t('decouverte.section.see_all')"
+        posters
         :data-test="`discover-row-${section}`"
         :loading="home.isFetching.value && !home.data.value"
       >
         <MediaCard
-          v-for="card in shown(home.data.value?.[key] ?? [])"
+          v-for="card in limitRow(shown(home.data.value?.[key] ?? []), limit)"
           :key="`${card.type}-${card.id}`"
           :card="card"
-          :width="cardWidth"
           @open="openCard"
         />
       </MediaRow>
@@ -767,21 +768,56 @@ const initials = (name: string) =>
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
+/* PC : recherche de 48 px sur 62 % de la largeur (`PC-Decouvrir`). */
 .discover-toolbar__search {
-  flex: 1 1 auto;
-  max-width: 560px;
+  flex: 0 1 62%;
 }
+/* Mobile : recherche de 52 px et bouton Filtres rond de 52 px (`B2-Decouvrir`). */
 @media (max-width: 959px) {
   .discover-toolbar__search {
-    max-width: none;
+    flex: 1 1 auto;
+    --v-input-control-height: var(--hb-field-height);
   }
 }
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+.v-btn.discover-toolbar__filters {
+  width: var(--hb-field-height);
+  height: var(--hb-field-height);
+}
+.discover-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
+  margin-bottom: 16px;
+}
+.discover-tabs {
+  margin-bottom: 20px;
+}
+/* Mobile : les puces défilent jusqu'aux bords de l'écran. */
+@media (max-width: 959px) {
+  .discover-tabs {
+    margin-inline: calc(-1 * var(--hb-page-margin));
+    padding-inline: var(--hb-page-margin);
+  }
+}
+/* Meilleur résultat et personne : cartes `surface` au rayon 24, titres Sora. */
+.discover-best {
+  padding: var(--hb-card-padding);
+  cursor: pointer;
+}
+.discover-best__poster {
+  border-radius: 16px;
+}
+.discover-best__body {
+  min-width: 0;
+}
+.discover-best__title {
+  font-family: var(--hb-font-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 .best-overview {
   display: -webkit-box;

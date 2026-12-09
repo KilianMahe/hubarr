@@ -10,6 +10,7 @@
 // `limits.max` (l'original lisait une clé absente et plafonnait à 400).
 // Chaptarr (lot 36b, `bookFormats`) : chaque profil est propre à un format
 // (colonne « Format ») ; un nouveau profil part du modèle de son format.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { BOOK_MEDIA_TYPES, type BookMediaType } from '@hubarr/shared';
 import {
   qualityPageSchema,
@@ -223,19 +224,16 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
     :error="error"
   >
     <template v-if="page">
-      <v-card variant="flat" border class="mb-4">
-        <v-card-title class="d-flex align-center ga-2 text-title-medium">
-          {{ t(ctx.key('profiles_section')) }}
-          <v-chip size="x-small" variant="tonal">{{
-            t(ctx.key('profiles_count_tpl'), { count: page.profiles.length })
-          }}</v-chip>
+      <v-card variant="outlined" class="hb-table-card hb-table-card--stack mb-4">
+        <div class="hb-table-card__head">
+          <h3 class="hb-table-card__title">{{ t(ctx.key('profiles_section')) }}</h3>
+          <StatusChip :label="t(ctx.key('profiles_count_tpl'), { count: page.profiles.length })" />
           <v-spacer />
           <v-menu v-if="withFormats" location="bottom end">
             <template #activator="{ props: activator }">
               <v-btn
                 v-bind="activator"
                 color="service"
-                size="small"
                 :prepend-icon="msAdd"
                 data-test="quality-profile-add"
                 >{{ t(ctx.key('add')) }}</v-btn
@@ -254,13 +252,12 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
           <v-btn
             v-else
             color="service"
-            size="small"
             :prepend-icon="msAdd"
             data-test="quality-profile-add"
             @click="edit(null)"
             >{{ t(ctx.key('add')) }}</v-btn
           >
-        </v-card-title>
+        </div>
         <v-table density="compact">
           <thead>
             <tr>
@@ -278,20 +275,17 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
                 <MediaTypeChip :media-type="profile.profileType ?? null" />
               </td>
               <td>
-                <v-chip size="x-small" label color="info" variant="tonal">{{
-                  cutoffLabel(profile)
-                }}</v-chip>
+                <StatusChip color="info" :label="cutoffLabel(profile)" />
               </td>
               <td>
-                <v-chip
+                <StatusChip
                   v-for="name in allowedQualities(profile)"
                   :key="name"
-                  size="x-small"
                   class="me-1 mb-1"
-                  >{{ name }}</v-chip
-                >
+                  :label="name"
+                />
               </td>
-              <td class="text-end text-no-wrap">
+              <td class="text-end text-no-wrap hb-cell-actions">
                 <v-btn
                   :icon="msEdit"
                   variant="text"
@@ -322,23 +316,20 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
         </v-table>
       </v-card>
 
-      <v-card variant="flat" border>
-        <v-card-title class="d-flex align-center ga-2 text-title-medium">
-          {{ t(ctx.key('definitions_section')) }}
-          <v-chip size="x-small" variant="tonal">{{
-            t(ctx.key('definitions_count_tpl'), { count: rows.length })
-          }}</v-chip>
+      <v-card variant="outlined" class="hb-table-card">
+        <div class="hb-table-card__head">
+          <h3 class="hb-table-card__title">{{ t(ctx.key('definitions_section')) }}</h3>
+          <StatusChip :label="t(ctx.key('definitions_count_tpl'), { count: rows.length })" />
           <v-spacer />
           <v-btn
             color="service"
-            size="small"
             :loading="savingDefinitions"
             :disabled="rows.length === 0"
             data-test="quality-definitions-save"
             @click="saveDefinitions"
             >{{ t(ctx.key('save')) }}</v-btn
           >
-        </v-card-title>
+        </div>
         <v-card-text v-if="rows.length === 0" class="text-center text-muted">{{
           t(ctx.key('empty_definitions'))
         }}</v-card-text>
@@ -502,7 +493,7 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
               variant="outlined"
               density="compact"
               hide-details
-              style="max-width: 110px"
+              class="quality-format-score"
               :aria-label="format.name"
               @update:model-value="form.scores[format.id] = toNumber($event)"
             />
@@ -539,14 +530,12 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
           </template>
           <v-list-item-title class="d-flex flex-wrap align-center ga-1">
             <span>{{ qualityItemLabel(entry.item) }}</span>
-            <v-chip
+            <StatusChip
               v-for="sub in groupQualities(entry.item)"
               :key="sub"
-              size="x-small"
               color="info"
-              variant="tonal"
-              >{{ sub }}</v-chip
-            >
+              :label="sub"
+            />
           </v-list-item-title>
           <template #append>
             <v-btn
@@ -594,6 +583,9 @@ const maxGiB = computed(() => Math.ceil(toGiBPerHour(limit.value)));
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 4px 16px;
+}
+.quality-format-score {
+  flex: 0 0 110px;
 }
 .quality-item {
   cursor: grab;

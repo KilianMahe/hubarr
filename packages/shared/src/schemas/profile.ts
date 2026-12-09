@@ -5,10 +5,14 @@ import { z } from 'zod';
 import { PASSWORD_MIN_LENGTH } from '../constants/auth';
 import { MEDIA_TYPES } from '../constants/domain';
 import {
+  DEFAULT_DOCK,
   DISPLAY_NAME_MAX_LENGTH,
+  DOCK_ENTRIES,
+  DOCK_MAX_ENTRIES,
   DOWNLOAD_SORTS,
   LIBRARY_VIEW_MODES,
   TORRENT_VIEWS,
+  type DockEntry,
 } from '../constants/profile';
 import { REFRESH_RATES } from '../constants/refresh';
 import { authUserSchema } from './auth';
@@ -80,6 +84,15 @@ export const profileUpdateRequestSchema = z
 export type ProfileUpdateRequest = z.input<typeof profileUpdateRequestSchema>;
 
 /**
+ * Entrées épinglées du dock mobile, dans l'ordre (lot 4B) : au plus quatre,
+ * sans doublon ; « Plus » n'y figure jamais (toujours en dernier).
+ */
+export const dockSchema = z
+  .array(z.enum(DOCK_ENTRIES))
+  .max(DOCK_MAX_ENTRIES)
+  .refine((entries) => new Set(entries).size === entries.length, { message: 'duplicate' });
+
+/**
  * Préférences du compte : mode d'affichage par défaut des bibliothèques Radarr
  * et Sonarr (`auto` : grille sur grand écran, liste étendue sur mobile), mode et
  * filtre par défaut de la liste des torrents, tri de la page Téléchargements et
@@ -95,8 +108,19 @@ export const userPreferencesSchema = z.object({
   downloadsSort: z.enum(DOWNLOAD_SORTS),
   /** Cadence des relectures périodiques (lot 25), sur tous les appareils du compte. */
   refreshRate: z.enum(REFRESH_RATES),
+  /** Entrées épinglées du dock mobile, sur tous les appareils du compte (lot 4B). */
+  dock: dockSchema,
 });
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
+
+/**
+ * Enregistrement des préférences : toutes, sauf le dock, facultatif (un onglet
+ * d'une version antérieure ne l'envoie pas) ; absent, il reste inchangé.
+ */
+export const userPreferencesRequestSchema = userPreferencesSchema.extend({
+  dock: dockSchema.optional(),
+});
+export type UserPreferencesRequest = z.infer<typeof userPreferencesRequestSchema>;
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   moviesView: 'auto',
@@ -105,6 +129,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   torrentsFilter: 'all',
   downloadsSort: 'activity',
   refreshRate: 'normal',
+  dock: [...DEFAULT_DOCK],
 };
 
 /**
@@ -113,10 +138,18 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
  */
 export function parseUserPreferences(raw: unknown): UserPreferences {
   const source = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
-  const out = { ...DEFAULT_USER_PREFERENCES };
+  const out = { ...DEFAULT_USER_PREFERENCES, dock: [...DEFAULT_USER_PREFERENCES.dock] };
   for (const key of Object.keys(out) as (keyof UserPreferences)[]) {
+    if (key === 'dock') continue;
     const parsed = userPreferencesSchema.shape[key].safeParse(source[key]);
     if (parsed.success) Object.assign(out, { [key]: parsed.data });
+  }
+  // Dock : les entrées connues sont gardées (une entrée retirée par une version
+  // ultérieure n'efface pas les autres), sans doublon, quatre au plus.
+  if (Array.isArray(source.dock)) {
+    const known = new Set<string>(DOCK_ENTRIES);
+    const entries = [...new Set(source.dock.filter((v): v is DockEntry => known.has(v as string)))];
+    out.dock = entries.slice(0, DOCK_MAX_ENTRIES);
   }
   return out;
 }

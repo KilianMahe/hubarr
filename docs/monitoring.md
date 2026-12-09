@@ -1,6 +1,6 @@
 # Monitoring
 
-The **Monitoring** page follows the availability of every configured service (except TMDB, an external API, and Gluetun) and every active Radarr/Sonarr instance, keeps their history and tells you when an update is out. It is reserved to administrators: open it from the **Services** entry of the side menu (**Infrastructure** group, the **More** page on mobile), which also shows how many services respond, or go to `/monitoring`.
+The **Monitoring** page follows the availability of every configured service (except TMDB, an external API, and Gluetun) and every active Radarr/Sonarr instance, keeps their history and tells you when an update is out. It is reserved to administrators: open it from the **Services** entry of the side menu (**Infrastructure** group, the **More** page on mobile), which also shows how many of these services respond (same total as the **Online** tile), or go to `/monitoring`.
 
 ## How it works
 
@@ -16,15 +16,15 @@ At the top, four figures: services online, average uptime over 24 hours, average
 
 Below, one card per service or instance:
 
-| Item        | Content                                                                                                                                                                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Status      | Coloured dot and label; during an outage, how long ago it started.                                                                                                                                                                                                             |
-| Latency     | Response time of the last check.                                                                                                                                                                                                                                               |
-| Version     | Version installed, read from the service.                                                                                                                                                                                                                                      |
-| Update      | **Version x.y.z available**, with a link to the release notes when the information comes from GitHub.                                                                                                                                                                          |
-| Uptime      | 24 hours, 7 days and 30 days.                                                                                                                                                                                                                                                  |
-| Timeline    | One block per slice of the chosen period (30 minutes over 24 hours, 3 hours over 7 days, one day over 30 days): green when every check succeeded, orange for a partial outage, red when the service never answered, grey without checks. Hover or tap a block for its details. |
-| **Latency** | Opens the average latency of the period as an area chart (a gap where no check succeeded).                                                                                                                                                                                     |
+| Item        | Content                                                                                                                                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status      | Coloured dot and label; during an outage, how long ago it started.                                                                                                                                                                                                                          |
+| Latency     | Response time of the last check.                                                                                                                                                                                                                                                            |
+| Version     | Version installed, read from the service.                                                                                                                                                                                                                                                   |
+| Update      | **Version x.y.z available**, with a link to the release notes when the information comes from GitHub.                                                                                                                                                                                       |
+| Uptime      | 24 hours, 7 days and 30 days, each with a small gauge.                                                                                                                                                                                                                                      |
+| Timeline    | One block per slice of the chosen period (30 minutes over 24 hours, 3 hours over 7 days, one day over 30 days): green when every check succeeded, orange for a partial outage, red when the service never answered, on the empty rail without checks. Hover or tap a block for its details. |
+| **Latency** | Opens the average latency of the period as an area chart (a gap where no check succeeded).                                                                                                                                                                                                  |
 
 The **24 h / 7 days / 30 days** switch changes the period of every timeline.
 

@@ -4,6 +4,8 @@
 // `prowlarr/apps.html.twig`) : liste, ajout, modification, suppression
 // confirmée (refusée par Prowlarr si un indexeur l'utilise). En lecture seule
 // (`readonly`) sur l'onglet « Applications » des indexeurs (plan des écarts D3).
+// Cinéma (§4 bis, modèle Indexeurs) : tableau en carte sur PC, une ligne par
+// profil sur mobile.
 import {
   prowlarrAppProfileSchema,
   type ProwlarrAppProfile,
@@ -13,6 +15,7 @@ import { msAdd, msEdit } from '../../components/symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
 import { api } from '../../app/api/client';
 import { apiErrorText } from '../../app/api/error-text';
 import { fillLegacy } from '../../app/legacy-template';
@@ -21,9 +24,23 @@ import AdminDialog from '../arr-admin/AdminDialog.vue';
 import { useConfirmAction } from '../arr-admin/admin-api';
 import { PROWLARR_API, prowlarrApi, prowlarrKeys } from './prowlarr-api';
 import EmptyState from '../../components/EmptyState.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 
 const props = defineProps<{ readonly?: boolean }>();
 const { t } = useI18n();
+const { smAndDown } = useDisplay();
+/** Options d'un profil sur mobile : « RSS On · Auto Search On · … ». */
+const flags = (profile: ProwlarrAppProfile): string =>
+  (
+    [
+      ['prowlarr.apps.profile_col_rss', profile.enableRss],
+      ['prowlarr.apps.profile_col_auto', profile.enableAutomaticSearch],
+      ['prowlarr.apps.profile_col_interactive', profile.enableInteractiveSearch],
+    ] as const
+  )
+    .map(([key, on]) => `${t(key)} ${t(on ? 'prowlarr.common.on' : 'prowlarr.common.off')}`)
+    .concat(`${t('prowlarr.apps.profile_col_seeders')} ${profile.minimumSeeders}`)
+    .join(' · ');
 const queryClient = useQueryClient();
 const confirm = useConfirmAction();
 const profiles = useQuery({
@@ -110,26 +127,47 @@ function askDelete(): void {
 </script>
 
 <template>
-  <v-card variant="flat" border data-test="app-profiles">
-    <v-card-title class="d-flex align-center text-title-medium">
-      {{ t('prowlarr.apps.profiles_title') }}
-      <v-spacer />
+  <v-card variant="outlined" class="hb-table-card" data-test="app-profiles">
+    <div class="app-profiles__head">
+      <h2 class="hb-section-title">{{ t('prowlarr.apps.profiles_title') }}</h2>
       <v-btn
         v-if="!props.readonly"
-        size="small"
-        variant="tonal"
+        variant="outlined"
         :prepend-icon="msAdd"
         data-test="app-profile-add"
         @click="edit(null)"
         >{{ t('prowlarr.common.add') }}</v-btn
       >
-    </v-card-title>
+    </div>
     <v-progress-linear v-if="profiles.isPending.value" indeterminate color="service" />
     <EmptyState
       v-else-if="(profiles.data.value ?? []).length === 0"
       inline
       :title="t('prowlarr.apps.profile_empty')"
     />
+    <!-- Mobile : une ligne par profil (nom, puis options actives et seeders). -->
+    <ul v-else-if="smAndDown" class="hb-list-card hb-list-card--flush app-profiles__list">
+      <li
+        v-for="profile in profiles.data.value"
+        :key="profile.id"
+        class="hb-list-card__row"
+        data-test="app-profile-row"
+      >
+        <div class="hb-list-card__main">
+          <div class="hb-list-card__title">{{ profile.name }}</div>
+          <div class="hb-list-card__meta">{{ flags(profile) }}</div>
+        </div>
+        <div v-if="!props.readonly" class="hb-list-card__actions">
+          <v-btn
+            :icon="msEdit"
+            variant="text"
+            :aria-label="t('prowlarr.common.edit')"
+            data-test="app-profile-edit"
+            @click="edit(profile)"
+          />
+        </div>
+      </li>
+    </ul>
     <v-table v-else density="compact">
       <thead>
         <tr>
@@ -143,7 +181,7 @@ function askDelete(): void {
       </thead>
       <tbody>
         <tr v-for="profile in profiles.data.value" :key="profile.id" data-test="app-profile-row">
-          <td class="font-weight-medium">{{ profile.name }}</td>
+          <td class="font-weight-bold">{{ profile.name }}</td>
           <td
             v-for="(flag, index) in [
               profile.enableRss,
@@ -152,9 +190,10 @@ function askDelete(): void {
             ]"
             :key="index"
           >
-            <v-chip size="x-small" variant="tonal" :color="flag ? 'success' : undefined">{{
-              t(flag ? 'prowlarr.common.on' : 'prowlarr.common.off')
-            }}</v-chip>
+            <StatusChip
+              :label="t(flag ? 'prowlarr.common.on' : 'prowlarr.common.off')"
+              :color="flag ? 'success' : undefined"
+            />
           </td>
           <td class="text-muted">{{ profile.minimumSeeders }}</td>
           <td v-if="!props.readonly" class="text-end">
@@ -237,3 +276,25 @@ function askDelete(): void {
     @confirm="confirm.confirm"
   />
 </template>
+
+<style scoped>
+.app-profiles__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 12px 12px 20px;
+}
+@media (max-width: 959px) {
+  .app-profiles__head {
+    padding-inline-start: 16px;
+  }
+}
+.app-profiles__list {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.app-profiles__list > .hb-list-card__row {
+  padding-inline: 16px 8px;
+}
+</style>

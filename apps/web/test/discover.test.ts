@@ -17,6 +17,7 @@ import {
   parseDiscoverTab,
   popularYears,
 } from '../src/features/discover/discover-api';
+import { limitRow, posterColumns, rowLimit } from '../src/features/discover/poster-columns';
 import { posterPathOf } from '../src/features/discover/useWatchlist';
 import {
   addRecentSearch,
@@ -73,6 +74,19 @@ function card(id: number, overrides: Partial<TmdbCard> = {}): TmdbCard {
 }
 
 describe('logique', () => {
+  it('grille d’affiches (lot 8) : 8 colonnes à 1920 px, 6 à 1440, rangée d’une ligne sur PC', () => {
+    expect(posterColumns(1920)).toBe(8);
+    expect(posterColumns(1440)).toBe(6);
+    expect(posterColumns(1024)).toBe(5);
+    expect(posterColumns(390)).toBe(3);
+    expect(rowLimit(1920)).toBe(8);
+    expect(rowLimit(1440)).toBe(6);
+    expect(rowLimit(390)).toBeNull();
+    const cards = Array.from({ length: 20 }, (_, i) => i);
+    expect(limitRow(cards, 8)).toHaveLength(8);
+    expect(limitRow(cards, null)).toHaveLength(20);
+  });
+
   it('fiche dans l’URL, compte à rebours, chemin d’affiche', () => {
     expect(parseDetail('movie/603')).toEqual({ type: 'movie', id: 603 });
     expect(parseDetail('tv/1')).toEqual({ type: 'tv', id: 1 });

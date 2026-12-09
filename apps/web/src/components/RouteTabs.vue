@@ -1,9 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Onglets des pages d'un service sur mobile (étape 3b) : rangée défilante,
-// barre de défilement masquée, onglet actif souligné à l'accent. Un onglet à
-// menu (groupe des paramètres d'un service) ouvre la liste de ses pages ; un
-// compteur (`badge`) suit le libellé. Les `data-test` des onglets sont ceux de
+// Onglets des pages d'un service sur mobile (étape 3b) : segmenté de 52 px
+// (segments de 44 px, actif en `pill`, `B2-Films`), comme tous les onglets
+// sur mobile (`design-system.css`) ; rangée défilante, barre de défilement
+// masquée, sans icône, libellés courts (`shortLabelKey`) dont le nom
+// accessible reste le libellé complet. Un onglet à menu (groupe des
+// paramètres d'un service) ouvre la liste de ses pages ; un compteur
+// (`badge`) suit le libellé. Les `data-test` des onglets sont ceux de
 // l'ancienne barre basse du service (`bottom-nav-<clé>` ou `testId`).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -16,6 +19,8 @@ const { t } = useI18n();
 const route = useRoute();
 const active = computed(() => props.items.find((item) => bottomNavActive(item, route)) ?? null);
 const testId = (item: BottomNavItem) => item.testId ?? `bottom-nav-${item.labelKey}`;
+/** Libellé affiché : court, s'il existe. */
+const shown = (item: BottomNavItem) => t(item.shortLabelKey ?? item.labelKey);
 </script>
 
 <template>
@@ -35,8 +40,7 @@ const testId = (item: BottomNavItem) => item.testId ?? `bottom-nav-${item.labelK
             :aria-current="item === active ? 'page' : undefined"
             :data-test="testId(item)"
           >
-            <v-icon :icon="item.icon" size="18" />{{ t(item.labelKey)
-            }}<v-icon :icon="msKeyboardArrowDown" size="16" />
+            {{ shown(item) }}<v-icon :icon="msKeyboardArrowDown" size="16" />
           </button>
         </template>
         <v-list density="compact" nav :aria-label="t(item.labelKey)">
@@ -60,23 +64,26 @@ const testId = (item: BottomNavItem) => item.testId ?? `bottom-nav-${item.labelK
         class="route-tabs__tab"
         :class="{ 'route-tabs__tab--active': item === active }"
         :aria-current="item === active ? 'page' : undefined"
+        :aria-label="item.shortLabelKey ? t(item.labelKey) : undefined"
         :data-test="testId(item)"
       >
-        <v-icon :icon="item.icon" size="18" />{{ t(item.labelKey) }}
-        <span v-if="item.badge" class="route-tabs__badge mono">{{ item.badge }}</span>
+        {{ shown(item) }}
+        <span v-if="item.badge" class="route-tabs__badge num">{{ item.badge }}</span>
       </router-link>
     </template>
   </nav>
 </template>
 
 <style scoped>
+/* Segmenté de 52 px sur `surface`, segments de 44 px. */
 .route-tabs {
   display: flex;
-  gap: 4px;
-  margin: 0 -16px 12px;
-  padding: 0 16px;
+  gap: 2px;
+  padding: 3px;
   overflow-x: auto;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-pill);
+  background: rgb(var(--v-theme-surface));
   scrollbar-width: none;
 }
 .route-tabs::-webkit-scrollbar {
@@ -84,37 +91,42 @@ const testId = (item: BottomNavItem) => item.testId ?? `bottom-nav-${item.labelK
 }
 .route-tabs__tab {
   display: inline-flex;
-  flex: none;
+  flex: 1 0 auto;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  margin-bottom: -1px;
-  padding: 0 10px;
+  min-height: var(--hb-touch-target);
+  padding: 0 14px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--hb-radius-pill);
   background: transparent;
-  color: rgb(var(--v-theme-subtle));
+  color: rgb(var(--v-theme-muted));
   font: inherit;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
 .route-tabs__tab--active {
-  border-bottom-color: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-on-surface));
-  font-weight: 600;
+  background: rgb(var(--v-theme-pill));
+  color: rgb(var(--v-theme-on-pill));
 }
 .route-tabs__tab:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: -2px;
+  outline: var(--hb-focus-ring);
+  outline-offset: -3px;
 }
 .route-tabs__badge {
-  padding: 0 6px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--hb-badge-height);
+  min-width: var(--hb-badge-height);
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: var(--hb-radius-badge);
   background: rgb(var(--v-theme-error-soft));
   color: rgb(var(--v-theme-error));
   font-size: 0.75rem;
+  font-weight: 700;
 }
 </style>

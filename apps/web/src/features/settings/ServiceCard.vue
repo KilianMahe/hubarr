@@ -19,6 +19,7 @@ import { msBolt, msDelete, msSettings } from '../../components/symbols';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
 import { useNotifyStore } from '../../app/stores/notify';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PasswordField from '../../components/PasswordField.vue';
@@ -38,6 +39,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { mdAndUp } = useDisplay();
 const notify = useNotifyStore();
 const queryClient = useQueryClient();
 const spec = computed(() => SERVICE_SETTINGS[props.id]);
@@ -147,13 +149,18 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
 </script>
 
 <template>
-  <v-expansion-panel :value="id" :data-service-card="id" elevation="0">
+  <v-expansion-panel
+    :value="id"
+    :data-service-card="id"
+    :data-setting="`service-${id}`"
+    elevation="0"
+  >
     <v-expansion-panel-title>
       <div class="d-flex align-center ga-3 flex-grow-1 min-w-0">
-        <ServiceLogo :service="id" />
+        <ServiceLogo :service="id" :size="mdAndUp ? 38 : 40" />
         <div class="min-w-0 flex-grow-1">
-          <div class="text-title-medium">{{ spec.label }}</div>
-          <div class="text-body-small text-muted text-truncate">{{ subtitle }}</div>
+          <div class="service-card__name">{{ spec.label }}</div>
+          <div class="service-card__subtitle text-truncate">{{ subtitle }}</div>
         </div>
         <ServiceStatusChip
           :saved="state.saved"
@@ -167,7 +174,7 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
 
     <v-expansion-panel-text>
       <form
-        class="d-flex flex-column ga-1"
+        class="service-card__form"
         autocomplete="off"
         @submit.prevent="save.mutate({ services: { [id]: patch() } })"
       >
@@ -252,69 +259,67 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           >{{ t('admin.services.plex.filled') }}</v-alert
         >
 
-        <div class="d-flex flex-wrap align-center ga-2">
-          <v-btn
-            v-if="spec.testable"
-            :prepend-icon="msBolt"
-            variant="tonal"
-            :loading="test.isPending.value"
-            data-test="service-test"
-            @click="test.mutate()"
-            >{{ t('admin.services.test') }}</v-btn
-          >
-          <v-btn
-            type="submit"
-            color="primary"
-            variant="flat"
-            :loading="save.isPending.value"
-            data-test="service-save"
-            >{{ t('common.action.save') }}</v-btn
-          >
-          <!-- Paramètres du service, page à onglets (P5d.3, V24, D149) -->
-          <v-btn
-            v-if="administered && state.saved"
-            :to="serviceSettingsEntry(administered)"
-            :prepend-icon="msSettings"
-            :title="t('admin.service_admin.hint', { service: spec.label })"
-            variant="tonal"
-            :data-test="`service-settings-${id}`"
-            >{{ t('admin.service_admin.open') }}</v-btn
-          >
-          <v-spacer />
-          <v-btn
-            v-if="state.saved"
-            :prepend-icon="msDelete"
-            color="error"
-            variant="text"
-            data-test="service-remove"
-            @click="confirmRemove = true"
-            >{{ t('admin.services.remove') }}</v-btn
-          >
-        </div>
-
-        <div class="d-flex flex-wrap ga-4">
-          <v-switch
-            v-if="spec.toggleable"
-            :model-value="state.enabled"
-            :label="t('admin.services.enabled')"
-            :title="t('admin.services.enabled_title')"
-            color="primary"
-            hide-details
-            density="compact"
-            data-test="service-enabled"
-            @update:model-value="
-              (value) => save.mutate({ services: { [id]: { enabled: value === true } } })
-            "
-          />
-          <v-switch
-            :model-value="sidebarVisible"
-            :label="t('admin.services.sidebar_toggle')"
-            :title="t('admin.services.sidebar_toggle_title')"
-            color="primary"
-            hide-details
-            density="compact"
-            @update:model-value="(value) => save.mutate({ sidebar: { [id]: value === true } })"
-          />
+        <!-- Actions : Tester, Enregistrer, Paramètres du service ; interrupteurs
+             Activé et Menu (enregistrés tout de suite) ; Retirer en danger. -->
+        <div class="service-card__actions">
+          <div class="service-card__buttons">
+            <v-btn
+              v-if="spec.testable"
+              :prepend-icon="msBolt"
+              variant="outlined"
+              :loading="test.isPending.value"
+              data-test="service-test"
+              @click="test.mutate()"
+              >{{ t('admin.services.test') }}</v-btn
+            >
+            <v-btn
+              type="submit"
+              color="primary"
+              variant="flat"
+              :loading="save.isPending.value"
+              data-test="service-save"
+              >{{ t('common.action.save') }}</v-btn
+            >
+            <!-- Paramètres du service, page à onglets (P5d.3, V24, D149) -->
+            <v-btn
+              v-if="administered && state.saved"
+              :to="serviceSettingsEntry(administered)"
+              :prepend-icon="msSettings"
+              :title="t('admin.service_admin.hint', { service: spec.label })"
+              variant="outlined"
+              :data-test="`service-settings-${id}`"
+              >{{ t('admin.service_admin.open') }}</v-btn
+            >
+          </div>
+          <div class="service-card__toggles">
+            <v-switch
+              v-if="spec.toggleable"
+              :model-value="state.enabled"
+              :label="t('admin.services.enabled')"
+              :title="t('admin.services.enabled_title')"
+              hide-details
+              data-test="service-enabled"
+              @update:model-value="
+                (value) => save.mutate({ services: { [id]: { enabled: value === true } } })
+              "
+            />
+            <v-switch
+              :model-value="sidebarVisible"
+              :label="t('admin.services.sidebar_toggle')"
+              :title="t('admin.services.sidebar_toggle_title')"
+              hide-details
+              @update:model-value="(value) => save.mutate({ sidebar: { [id]: value === true } })"
+            />
+            <v-btn
+              v-if="state.saved"
+              :prepend-icon="msDelete"
+              color="error"
+              variant="outlined"
+              data-test="service-remove"
+              @click="confirmRemove = true"
+              >{{ t('admin.services.remove') }}</v-btn
+            >
+          </div>
         </div>
       </form>
     </v-expansion-panel-text>
@@ -328,3 +333,65 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
     />
   </v-expansion-panel>
 </template>
+
+<style scoped>
+.service-card__name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.service-card__subtitle {
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+}
+.service-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* Champs sur `surfaceAlt` (clé, URL), comme la recherche. */
+.service-card__form :deep(.v-field--variant-outlined) {
+  background: rgb(var(--v-theme-surface-alt));
+}
+.service-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+.service-card__buttons,
+.service-card__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.service-card__toggles {
+  margin-inline-start: auto;
+}
+.service-card__toggles :deep(.v-switch) {
+  flex: none;
+}
+.service-card__toggles :deep(.v-label) {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 1;
+}
+/* PC : boutons de 40 px (`PC-Parametres-Services`). */
+@media (min-width: 960px) {
+  .service-card__actions :deep(.v-btn--size-default:not(.v-btn--icon)) {
+    --v-btn-height: 40px;
+  }
+}
+/* Mobile : Tester et Enregistrer côte à côte sur toute la largeur. */
+@media (max-width: 959px) {
+  .service-card__buttons,
+  .service-card__toggles {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  .service-card__buttons > :deep(.v-btn) {
+    flex: 1 1 0;
+  }
+}
+</style>

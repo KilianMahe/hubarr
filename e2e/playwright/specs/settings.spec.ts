@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page Paramètres de Hubarr (lot 13) : six groupes de sections, une adresse
-// par section. Desktop : liste latérale groupée ; mobile : liste des sections,
-// puis la section en page avec un retour vers la liste.
+// par section. Desktop : onglets des groupes, puces des sections du groupe ;
+// mobile : liste des sections, puis la section en page avec un retour vers la
+// liste.
 
 import { createHmac } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -15,8 +16,18 @@ import {
   SERIES_LIBRARY,
 } from './env';
 
-/** Section ouverte depuis la liste (latérale sur desktop, page sur mobile). */
+/** Groupe de chaque section à plusieurs sections (onglet à ouvrir d'abord sur desktop). */
+const SECTION_GROUP: Record<string, string> = {
+  backup: 'system',
+  logs: 'system',
+  tasks: 'automation',
+};
+
+/** Section ouverte : onglet du groupe puis puce (desktop), ligne de la liste (mobile). */
 async function openSection(page: Page, section: string): Promise<void> {
+  const group = SECTION_GROUP[section];
+  if ((page.viewportSize()?.width ?? 0) >= 960 && group !== undefined)
+    await page.getByTestId(`settings-group-${group}`).click();
   await page.getByTestId(`tab-${section}`).click();
 }
 
@@ -39,12 +50,102 @@ test('paramètres : navigation entre les sections', async ({ page, isMobile }) =
     await expect(page).toHaveURL(/\/admin\/settings$/);
     await expect(page.getByTestId('tab-backup')).toBeVisible();
   } else {
-    await expect(page.getByTestId('tab-backup')).toHaveClass(/settings-nav__active/);
+    // Onglet du groupe souligné, puce de la section marquée.
+    await expect(page.getByTestId('settings-group-system')).toHaveClass(/v-tab--selected/);
+    await expect(page.getByTestId('tab-backup')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('tab-logs')).not.toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('mobile-nav')).toHaveCount(0);
   }
   // Ancienne adresse : redirigée vers la section.
   await page.goto('/admin/settings#section-stalled');
   await expect(page).toHaveURL(/\/admin\/settings\/automation\/stalled$/);
+});
+
+test('paramètres : Affichage enregistré tout de suite, thème Auto (lot 13B)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/admin/settings/interface/display');
+  const section = page.locator('[data-section="display"]');
+  await expect(section).toBeVisible();
+  await expect(page.getByTestId('display-save')).toHaveCount(0);
+  const state = page.getByTestId('display-save-state');
+  const time = section.locator('[data-display-option="display_time_format"]');
+
+  /** Format d'heure choisi : segmenté sur desktop, liste sur mobile. */
+  async function chooseTime(value: '12h' | '24h'): Promise<void> {
+    if (isMobile) {
+      await time.locator('.v-field').click();
+      await page
+        .getByRole('option', { name: value === '12h' ? '12h (2:30 PM)' : '24h (14:30)' })
+        .click();
+    } else {
+      await time.getByTestId(`display_time_format-${value}`).click();
+    }
+    await expect(state).toHaveText('Enregistré');
+  }
+
+  // Le réglage part sans bouton et tient au rechargement.
+  await chooseTime('12h');
+  await page.reload();
+  if (isMobile) await expect(time).toContainText('12h (2:30 PM)');
+  else
+    await expect(time.getByTestId('display_time_format-12h')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  await chooseTime('24h');
+
+  // Thème Auto : suit la préférence du système, en direct.
+  const html = page.locator('html');
+  const theme = section.locator('[data-display-option="theme"]');
+  await page.emulateMedia({ colorScheme: 'light' });
+  if (isMobile) {
+    await theme.locator('.v-field').click();
+    await page.getByRole('option', { name: 'Auto', exact: true }).click();
+  } else {
+    await theme.getByTestId('theme-auto').click();
+  }
+  await expect(html).toHaveAttribute('data-theme-mode', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme-mode', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme-mode', 'light');
+  // Thème propre au navigateur : rien n'est parti au serveur.
+  await expect(state).toHaveText('');
+});
+
+test('paramètres : rechercher un réglage (lot 13C)', async ({ page, isMobile }) => {
+  await page.goto('/admin/settings');
+  const input = page.getByRole('combobox', { name: 'Rechercher un réglage' });
+  await expect(input).toBeVisible();
+  await expect(input).toHaveAttribute('aria-expanded', 'false');
+
+  // Insensible à la casse et aux accents ; résultats groupés par section.
+  await input.fill('BLOQUE après');
+  const list = page.getByRole('listbox', { name: 'Réglages trouvés' });
+  await expect(list).toBeVisible();
+  const option = list.getByRole('option').first();
+  await expect(option).toHaveAttribute('data-setting-result', 'stalled-threshold');
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await input.press('Enter');
+
+  await expect(page).toHaveURL(/\/admin\/settings\/automation\/stalled$/);
+  const setting = page.locator('[data-setting="stalled-threshold"]');
+  await expect(setting).toHaveAttribute('data-setting-highlight', '');
+  await expect(setting.locator('input')).toBeFocused();
+  if (isMobile) await expect(page.getByTestId('page-title')).toHaveText('Téléchargements bloqués');
+
+  // Échap ferme la liste puis vide le champ (PC : le champ reste dans l'en-tête).
+  if (!isMobile) {
+    await input.fill('zzzz');
+    await expect(page.getByTestId('settings-search-empty')).toBeVisible();
+    await input.press('Escape');
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await input.press('Escape');
+    await expect(input).toHaveValue('');
+  }
 });
 
 test('paramètres : section Journaux', async ({ page, isMobile }) => {
@@ -263,6 +364,8 @@ test('page À propos par l’icône du menu : Aide et Code source, réglages par
   await expect(page.getByRole('link', { name: 'Code source' })).toHaveCount(0);
   // Entrée de la page Plus : jamais de « false » en sous-titre (#265).
   if (isMobile) await expect(page.getByTestId('drawer-about')).not.toContainText('false');
+  // Grand écran : À propos est dans le menu du compte (profil en pied de barre).
+  else await page.getByTestId('drawer-profile').click();
   await page.getByTestId('drawer-about').click();
   await expect(page).toHaveURL(/\/a-propos$/);
   await expect(page.getByTestId('page-title')).toHaveText('À propos');
@@ -288,6 +391,14 @@ test('avis de nouvelle version : pastille de l’icône ⓘ, carte et notes de l
   await refreshed;
   await page.goto(LIBRARY);
   if (isMobile) await page.getByTestId('mobile-nav-more').click();
+  else {
+    // Pastille sur le profil, puis sur À propos dans le menu du compte.
+    const profile = page.getByTestId('drawer-profile');
+    await expect(
+      profile.getByTestId('drawer-profile-update').locator('.v-badge__badge'),
+    ).toBeVisible();
+    await profile.click();
+  }
   const entry = page.getByTestId('drawer-about');
   await expect(entry.getByTestId('drawer-about-update').locator('.v-badge__badge')).toBeVisible();
   await entry.click();
@@ -313,8 +424,15 @@ test('mobile : barre du bas, onglets du service sous le titre (Radarr, Sonarr)',
   test.skip(!isMobile, 'Barre du bas propre au mobile');
   await page.goto(LIBRARY);
   await expect(page.getByTestId('page-title')).toHaveText('Films');
-  await expect(page.getByTestId('page-search')).toBeVisible();
-  await expect(page.getByTestId('mobile-nav-films')).toHaveClass(/v-btn--active/);
+  // Recherche derrière son bouton rond, onglets du service en segmenté.
+  await expect(page.getByTestId('page-search-toggle')).toBeVisible();
+  await expect(page.getByTestId('page-count')).toBeVisible();
+  // Dock : l'entrée active est une pilule avec son libellé, les autres des icônes nommées.
+  const dock = page.getByTestId('mobile-nav');
+  await expect(page.getByTestId('mobile-nav-films')).toHaveAttribute('aria-current', 'page');
+  await expect(dock.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(dock.locator('.hb-dock__label')).toHaveText(['Films']);
+  await expect(page.getByTestId('mobile-nav-series')).toHaveAccessibleName('Séries');
   await page.getByTestId('route-tabs').getByRole('link', { name: 'Serveur' }).click();
   await expect(page.getByTestId('route-tabs').locator('[aria-current="page"]')).toHaveText(
     'Serveur',

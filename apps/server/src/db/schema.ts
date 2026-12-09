@@ -433,6 +433,48 @@ export const userHomeShortcuts = sqliteTable('user_home_shortcuts', {
 });
 
 /**
+ * Historiques de lecture de Plex, Tautulli et Tracearr recopiés (#336) : la
+ * page Activité, les résumés et la liste des utilisateurs les lisent ici, et
+ * seules les lectures récentes sont redemandées aux services. `data` garde la
+ * ligne normalisée de la source (forme propre à chaque source, versionnée par
+ * `activity_history_sync.identity`).
+ */
+export const activityHistory = sqliteTable(
+  'activity_history',
+  {
+    source: text('source', { enum: ['plex', 'tautulli', 'tracearr'] }).notNull(),
+    /** Identifiant de la lecture dans la source. */
+    recordId: text('record_id').notNull(),
+    /** Date de la lecture (secondes Unix) : tri, période et purge. */
+    at: integer('at').notNull(),
+    /** Clé du média dans la source (Plex : `ratingKey`, pour réutiliser sa durée). */
+    mediaKey: text('media_key'),
+    data: text('data', { mode: 'json' }).$type<unknown>().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.source, table.recordId] }),
+    index('activity_history_at_idx').on(table.source, table.at),
+    index('activity_history_media_idx').on(table.source, table.mediaKey),
+  ],
+);
+
+/** État de la recopie, par source. */
+export const activityHistorySync = sqliteTable('activity_history_sync', {
+  source: text('source', { enum: ['plex', 'tautulli', 'tracearr'] }).primaryKey(),
+  /** Serveur suivi et version du format de `data` : un changement vide la copie. */
+  identity: text('identity').notNull(),
+  /** Date (secondes Unix) de la lecture la plus récente recopiée. */
+  cursorAt: integer('cursor_at'),
+  /** Dernière relecture complète réussie (`null` : à faire). */
+  lastFullAt: integer('last_full_at', { mode: 'timestamp_ms' }),
+  /** La dernière relecture complète s'est arrêtée avant le début de la période. */
+  truncated: integer('truncated', { mode: 'boolean' }).notNull().default(false),
+  lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
+  /** Le dernier passage a échoué (service injoignable). */
+  failed: integer('failed', { mode: 'boolean' }).notNull().default(false),
+});
+
+/**
  * Journal d'activité (lot 11) : une ligne par mutation de l'API ou action
  * automatique de Hubarr. Le nom de l'auteur est figé au moment de l'action ;
  * `user_id` passe à `null` si le compte est supprimé. Purgé selon la rétention

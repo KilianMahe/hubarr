@@ -18,9 +18,9 @@ features:
   - title: One interface
     details: 20 services driven through their APIs, one login, the same navigation everywhere. Your services stay as they are.
   - title: Built for mobile
-    details: Bottom bar, long press, pull to refresh, installable as an app (PWA).
+    details: Floating dock, long press, pull to refresh, installable as an app (PWA).
   - title: The big picture
-    details: Dashboard, calendar, global search and service health bring all your sources together.
+    details: A home page of widgets you arrange, calendar, global search and service health bring all your sources together.
   - title: Full administration
     details: Profiles, formats, indexers, clients, notifications, tasks and logs of Radarr, Sonarr and Prowlarr, without switching tabs.
   - title: Real time
@@ -29,7 +29,9 @@ features:
     details: One Docker image, one SQLite database, no external service. Free software under the AGPL-3.0.
 ---
 
-![Dashboard](/screenshots/desktop-dashboard.png)
+![Home, dark theme](/screenshots/desktop-dashboard.png)
+
+![Home, light theme](/screenshots/desktop-dashboard-light.png)
 
 ![Movie library](/screenshots/desktop-movies.png)
 

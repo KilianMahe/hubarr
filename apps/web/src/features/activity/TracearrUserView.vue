@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Fiche d'un utilisateur Tracearr (P5d.2, V23), ouverte depuis l'onglet
-// Utilisateurs : compteurs (lectures, heures, films, épisodes, dernière
+// Fiche d'un utilisateur Tracearr (P5d.2, V23), sous l'onglet Utilisateurs
+// de la page Activité : compteurs (lectures, heures, films, épisodes, dernière
 // activité), plateformes, titres les plus vus et dernières lectures. Les
 // chiffres sont calculés par le serveur sur l'historique récent (fenêtre
 // bornée, signalée quand elle ne couvre pas tout). L'adresse porte un jeton
 // opaque, jamais l'identifiant Tracearr (D148).
 import { msArrowBack, msPersonOff } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
-import type { TracearrHistory } from '@hubarr/shared';
+import type { HubPlay } from '@hubarr/shared';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -16,20 +16,21 @@ import { ApiError } from '../../app/api/client';
 import { useFormat } from '../../app/format';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
-import PageHeader from '../../components/ds/PageHeader.vue';
 import StatTile from '../../components/ds/StatTile.vue';
-import TracearrHistoryDialog from './TracearrHistoryDialog.vue';
-import SectionTabs from './SectionTabs.vue';
-import { durationLabel, tracearrApi } from './activity-api';
-import { TRACEARR_ROUTES, TRACEARR_SECTIONS } from './tracearr-nav';
+import ActivityHeader from './ActivityHeader.vue';
+import PlayDetailDialog from './PlayDetailDialog.vue';
+import PlayRows from './PlayRows.vue';
+import { tracearrApi } from './activity-api';
+import { ACTIVITY_ROUTES } from './activity-nav';
+import { tracearrPlay } from './plays';
 
 const { t } = useI18n();
 const format = useFormat();
 const route = useRoute();
 const key = computed(() => String(route.params.key ?? ''));
 
-/** Lecture ouverte dans sa fiche (plan : détail de l'historique). */
-const historyDetail = ref<TracearrHistory['rows'][number] | null>(null);
+/** Lecture ouverte dans sa fiche. */
+const play = ref<HubPlay | null>(null);
 const detail = useQuery({
   queryKey: computed(() => ['tracearr', 'user', key.value]),
   queryFn: ({ signal }) => tracearrApi.user(key.value, signal),
@@ -39,7 +40,7 @@ const data = computed(() => detail.data.value);
 const notFound = computed(
   () => detail.error.value instanceof ApiError && detail.error.value.status === 404,
 );
-const name = computed(() => data.value?.user.displayName ?? t('tracearr.user.title'));
+const plays = computed(() => (data.value?.history ?? []).map(tracearrPlay));
 
 const tiles = computed(() => {
   const s = data.value?.stats;
@@ -65,19 +66,12 @@ function share(list: { plays: number }[], plays: number): number {
 </script>
 
 <template>
-  <v-container fluid data-test="tracearr-user-page">
+  <v-container fluid class="hb-page" data-test="tracearr-user-page">
+    <ActivityHeader section="users" />
     <ServiceDownBanner service="tracearr" />
-    <PageHeader service="tracearr" :title="name" :subtitle="data?.user.serverName ?? null" />
-    <SectionTabs
-      section="users"
-      :sections="TRACEARR_SECTIONS"
-      :routes="TRACEARR_ROUTES"
-      label-prefix="tracearr.nav"
-      data-test="tracearr-nav"
-    />
 
     <v-btn
-      :to="{ name: TRACEARR_ROUTES.users.name }"
+      :to="{ name: ACTIVITY_ROUTES.users.name }"
       :prepend-icon="msArrowBack"
       variant="text"
       size="small"
@@ -104,7 +98,7 @@ function share(list: { plays: number }[], plays: number): number {
         </v-chip>
       </div>
 
-      <div class="stat-grid mb-2" data-test="tracearr-user-stats">
+      <div class="activity-tiles mb-2" data-test="tracearr-user-stats">
         <StatTile
           v-for="[label, value] in tiles"
           :key="label"
@@ -155,27 +149,16 @@ function share(list: { plays: number }[], plays: number): number {
         </v-col>
       </v-row>
 
-      <v-card variant="flat" border data-test="tracearr-user-history">
-        <v-card-title class="text-title-small">{{ t('tracearr.user.history') }}</v-card-title>
-        <p v-if="data.history.length === 0" class="text-muted px-4 pb-4">
+      <section class="activity-card" data-test="tracearr-user-history">
+        <div class="activity-section-head px-4 pt-4">
+          <h3 class="hb-section-title">{{ t('tracearr.user.history') }}</h3>
+        </div>
+        <p v-if="plays.length === 0" class="text-muted px-4 pb-4">
           {{ t('tracearr.user.empty') }}
         </p>
-        <v-list density="compact" class="py-0">
-          <v-list-item
-            v-for="(row, i) in data.history"
-            :key="i"
-            :title="row.title ?? '—'"
-            :subtitle="`${row.platform ?? '—'} · ${format.dateTime(row.watchedAt * 1000) ?? ''} · ${durationLabel(Math.round(row.durationMs / 1000))}`"
-            data-test="tracearr-user-history-row"
-            @click="historyDetail = row"
-          >
-            <template v-if="row.poster" #prepend>
-              <v-img :src="row.poster" width="32" height="48" cover class="me-3 rounded" />
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-card>
+        <PlayRows v-else :plays="plays" @open="(p) => (play = p)" />
+      </section>
     </template>
-    <TracearrHistoryDialog :row="historyDetail" @close="historyDetail = null" />
+    <PlayDetailDialog :play="play" @close="play = null" />
   </v-container>
 </template>

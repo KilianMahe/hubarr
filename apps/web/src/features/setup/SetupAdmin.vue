@@ -1,27 +1,27 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Étape 2 de l'assistant (`setup/admin.html.twig`) : création de l'unique
-// compte administrateur, connecté aussitôt, puis direction la section des
-// services des paramètres avec le message `setup.flash.connect_services`.
+// compte administrateur, connecté aussitôt, puis étape des services.
 // Toutes les erreurs de validation s'affichent ensemble ; une
 // course perdue (compte déjà créé) renvoie vers la connexion, comme l'original.
 import { PASSWORD_MIN_LENGTH, setupAdminResponseSchema } from '@hubarr/shared';
-import { reactive, ref } from 'vue';
+import { reactive, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { ApiError, api, validationMessages } from '../../app/api/client';
-import { useNotifyStore } from '../../app/stores/notify';
+import { useInitialFocus, type Focusable } from '../../app/initial-focus';
 import { useSessionStore } from '../../app/stores/session';
 import PasswordField from '../../components/PasswordField.vue';
+import { stepOf } from './setup-steps';
 
 const { t } = useI18n();
 const router = useRouter();
 const session = useSessionStore();
-const notify = useNotifyStore();
 
 const form = reactive({ email: '', displayName: '', password: '', passwordConfirm: '' });
 const errors = ref<string[]>([]);
 const submitting = ref(false);
+useInitialFocus(useTemplateRef<Focusable>('emailField'));
 
 async function submit(): Promise<void> {
   submitting.value = true;
@@ -38,8 +38,7 @@ async function submit(): Promise<void> {
       setupAdminResponseSchema,
     );
     session.completeSetup(response);
-    notify.success('setup.flash.connect_services');
-    await router.replace({ name: 'settings-services' });
+    await router.replace({ name: 'setup-services' });
   } catch (error) {
     if (error instanceof ApiError && error.code === 'SETUP_COMPLETED') {
       session.setupRequired = false;
@@ -57,7 +56,7 @@ async function submit(): Promise<void> {
 <template>
   <v-form @submit.prevent="submit">
     <v-card-text>
-      <div class="text-label-large text-muted">{{ t('setup.step.admin.eyebrow') }}</div>
+      <div class="text-label-large text-muted">{{ t('setup.eyebrow', stepOf('admin')) }}</div>
       <h1 class="text-headline-small mb-1">{{ t('setup.step.admin.title') }}</h1>
       <p class="text-body-medium text-muted mb-6">{{ t('setup.step.admin.subtitle') }}</p>
 
@@ -74,12 +73,12 @@ async function submit(): Promise<void> {
       </v-alert>
 
       <v-text-field
+        ref="emailField"
         v-model="form.email"
         :label="t('setup.step.admin.email')"
         type="email"
         autocomplete="email"
         :placeholder="t('login.email_placeholder')"
-        autofocus
         required
         data-test="setup-email"
       />
@@ -112,10 +111,10 @@ async function submit(): Promise<void> {
     </v-card-text>
     <v-divider />
     <v-card-actions class="justify-space-between pa-4">
-      <v-btn :to="{ name: 'setup-welcome' }" variant="text">{{ t('setup.step.admin.back') }}</v-btn>
+      <v-btn :to="{ name: 'setup-welcome' }" variant="text">{{ t('setup.step.back') }}</v-btn>
       <v-btn
         type="submit"
-        color="service"
+        color="primary"
         variant="flat"
         size="large"
         :loading="submitting"

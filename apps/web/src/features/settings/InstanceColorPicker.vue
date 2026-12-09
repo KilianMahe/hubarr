@@ -3,7 +3,12 @@
 // Choix de la couleur de repère d'une instance (refonte, plan des écarts A1) :
 // « Par défaut » (couleur calculée) ou une teinte de la palette fixe, en
 // groupe de boutons radio accessibles au clavier.
-import { INSTANCE_COLOR_IDS, INSTANCE_PALETTE, type InstanceColorId } from '@hubarr/shared';
+import {
+  INSTANCE_COLOR_IDS,
+  INSTANCE_PALETTE,
+  readableOn,
+  type InstanceColorId,
+} from '@hubarr/shared';
 import { useI18n } from 'vue-i18n';
 import { useHubarrTheme } from '../../app/theme/controller';
 import { msCheck } from '../../components/symbols';
@@ -26,7 +31,7 @@ const swatch = (id: InstanceColorId) => INSTANCE_PALETTE[id][theme.dark.value ? 
         :aria-checked="model === null"
         :aria-label="t('admin.instances.field.color_default')"
         :title="t('admin.instances.field.color_default')"
-        :style="{ background: defaultColor }"
+        :style="{ background: defaultColor, color: readableOn(defaultColor) }"
         data-test="instance-color-default"
         @click="model = null"
       >
@@ -42,7 +47,7 @@ const swatch = (id: InstanceColorId) => INSTANCE_PALETTE[id][theme.dark.value ? 
         :aria-checked="model === id"
         :aria-label="t(`admin.instances.color.${id}`)"
         :title="t(`admin.instances.color.${id}`)"
-        :style="{ background: swatch(id) }"
+        :style="{ background: swatch(id), color: readableOn(swatch(id)) }"
         :data-test="`instance-color-${id}`"
         @click="model = id"
       >
@@ -76,7 +81,6 @@ const swatch = (id: InstanceColorId) => INSTANCE_PALETTE[id][theme.dark.value ? 
   height: 28px;
   border: 2px solid transparent;
   border-radius: 8px;
-  color: #0b0c0e;
   cursor: pointer;
 }
 .color-picker__swatch[aria-checked='true'] {

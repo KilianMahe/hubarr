@@ -3,16 +3,18 @@
 // Onglet « Sorties » de Chaptarr (lot 36, `/livres/sorties`) : livres suivis
 // sortis ces 14 derniers jours ou attendus dans les 90 prochains, en deux
 // sections (« À venir » puis « Récentes ») ; couverture, auteur, type de
-// média, date, état. Une ligne ouvre la fiche du livre.
+// média, date, état. Une ligne ouvre la fiche du livre. Sections en en-têtes
+// de sous-page et listes en carte Cinéma (design/cinema/DESIGN.md §4 bis).
 import { BOOK_RELEASES_FUTURE_DAYS, BOOK_RELEASES_PAST_DAYS, type Book } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useDisplay } from 'vuetify';
+import { useRouter } from 'vue-router';
 import { useFormat } from '../../app/format';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
-import StatusDot from '../../components/ds/StatusDot.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import { msEventUpcoming, msMenuBook, msWarning } from '../../components/symbols';
 import ChaptarrNav from './ChaptarrNav.vue';
 import MediaTypeChip from './MediaTypeChip.vue';
@@ -23,7 +25,7 @@ const { t } = useI18n();
 const format = useFormat();
 const now = Date.now();
 // Mobile : l'état passe sous l'auteur, pour laisser la largeur au titre.
-const { smAndDown } = useDisplay();
+const router = useRouter();
 
 const releases = useQuery({
   queryKey: booksKeys.releases(),
@@ -49,10 +51,10 @@ function bookTo(book: Book) {
 </script>
 
 <template>
-  <v-container fluid data-test="chaptarr-releases-page">
+  <v-container fluid class="hb-page" data-test="chaptarr-releases-page">
     <ServiceDownBanner service="chaptarr" />
     <ChaptarrNav />
-    <v-progress-linear v-if="releases.isPending.value" indeterminate color="service" />
+    <v-progress-linear v-if="releases.isPending.value" indeterminate color="primary" />
     <EmptyState
       v-else-if="releases.isError.value"
       :icon="msWarning"
@@ -73,58 +75,48 @@ function bookTo(book: Book) {
     <section
       v-for="section in sections"
       :key="section.key"
-      class="mb-4"
+      class="mb-6"
       :data-test="`books-releases-${section.key}`"
     >
-      <h2 class="text-title-medium mb-2">{{ section.title }}</h2>
-      <v-card variant="flat" border>
-        <v-list :lines="smAndDown ? 'three' : 'two'" class="py-0">
-          <v-list-item
-            v-for="book in section.books"
-            :key="book.id"
-            :to="bookTo(book)"
-            data-test="books-release"
-          >
-            <template #prepend>
-              <v-avatar rounded="sm" size="44" color="surface-alt" class="me-3">
-                <v-img
-                  v-if="book.cover"
-                  :src="bookImageUrl('book', book.id, book.cover, 250) ?? ''"
-                  cover
-                />
-                <v-icon v-else :icon="msMenuBook" />
-              </v-avatar>
-            </template>
-            <v-list-item-title class="font-weight-medium">{{ book.title }}</v-list-item-title>
-            <v-list-item-subtitle class="d-flex align-center ga-2">
-              <MediaTypeChip
-                v-if="book.mediaType"
-                :media-type="book.mediaType"
-                class="flex-shrink-0"
-              />
-              <span v-if="book.authorName" class="text-truncate">{{ book.authorName }}</span>
-            </v-list-item-subtitle>
-            <StatusDot
-              v-if="smAndDown"
-              class="mt-1"
-              :label="t(`books.state.${bookState(book, now)}`)"
-              :color="BOOK_STATE_COLORS[bookState(book, now)]"
+      <SubPageHead :title="section.title" :count="section.books.length" />
+      <!-- Liste en carte (design/cinema/DESIGN.md §4 bis) : couverture, titre
+           et état, puis type, auteur et date. -->
+      <ul class="hb-list-card">
+        <li
+          v-for="book in section.books"
+          :key="book.id"
+          class="hb-list-card__row hb-list-card__row--clickable"
+          data-test="books-release"
+          @click="router.push(bookTo(book))"
+        >
+          <span class="hb-list-card__thumb hb-list-card__thumb--cover" aria-hidden="true">
+            <v-img
+              v-if="book.cover"
+              :src="bookImageUrl('book', book.id, book.cover, 250) ?? ''"
+              cover
             />
-            <template #append>
-              <div class="d-flex flex-column align-end ga-1">
-                <span v-if="book.releaseDate" class="text-body-small text-muted">{{
-                  format.date(book.releaseDate)
-                }}</span>
-                <StatusDot
-                  v-if="!smAndDown"
-                  :label="t(`books.state.${bookState(book, now)}`)"
-                  :color="BOOK_STATE_COLORS[bookState(book, now)]"
-                />
-              </div>
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-card>
+            <v-icon v-else :icon="msMenuBook" size="22" />
+          </span>
+          <div class="hb-list-card__main">
+            <div class="hb-list-card__line">
+              <span class="hb-list-card__title">
+                <RouterLink :to="bookTo(book)" class="hb-list-card__link" @click.stop>{{
+                  book.title
+                }}</RouterLink>
+              </span>
+              <StatusChip
+                :label="t(`books.state.${bookState(book, now)}`)"
+                :color="BOOK_STATE_COLORS[bookState(book, now)]"
+              />
+            </div>
+            <div class="hb-list-card__line hb-list-card__line--wrap mt-1">
+              <MediaTypeChip v-if="book.mediaType" :media-type="book.mediaType" />
+              <span v-if="book.authorName">{{ book.authorName }}</span>
+              <span v-if="book.releaseDate" class="num">{{ format.date(book.releaseDate) }}</span>
+            </div>
+          </div>
+        </li>
+      </ul>
     </section>
   </v-container>
 </template>

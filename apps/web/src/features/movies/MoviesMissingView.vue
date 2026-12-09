@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../app/format';
 import ArrPager from '../../components/ArrPager.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import RadarrNav from './RadarrNav.vue';
 import { reportedDownloads, searchedTitle } from './library';
@@ -206,32 +207,21 @@ async function searchAll(): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid class="radarr-page">
+  <v-container fluid class="radarr-page hb-page">
     <ServiceDownBanner service="radarr" :instance="slug" />
     <RadarrNav />
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <h2 class="text-title-medium">{{ t('media.films_missing.title') }}</h2>
-      <v-chip
-        v-if="missing.data.value"
-        size="small"
-        color="warning"
-        variant="tonal"
-        data-test="missing-total"
-        >{{ total }}</v-chip
-      >
-      <v-spacer />
+    <SubPageHead :title="t('media.films_missing.title')" :count="missing.data.value ? total : null">
       <v-btn
         v-write
         :prepend-icon="msSearch"
         color="service"
         variant="flat"
-        size="small"
         :loading="searchingAll"
         data-test="missing-search-all"
         @click="askSearchAll"
         >{{ t('media.films_missing.search_all') }}</v-btn
       >
-    </div>
+    </SubPageHead>
     <MissingFilters
       v-model:search="search"
       :profiles="profiles"

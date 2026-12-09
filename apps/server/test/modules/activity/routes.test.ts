@@ -413,11 +413,12 @@ describe('Tracearr', () => {
       })
       .persist();
 
-    // 7 jours : arrêt après la page qui dépasse le début de la période.
+    // 7 jours : calculée sur la copie en base (#338), lue une fois sur 365 jours,
+    // jusqu'à la page qui dépasse le début de la copie.
     const week = (
       await current.browser.get('/api/tracearr/comparison?period=7d')
     ).json<TracearrComparison>();
-    expect(seen).toEqual(['since:', 'since:c2']);
+    expect(seen).toEqual(['since:', 'since:c2', 'since:c3']);
     expect(JSON.stringify(week)).not.toMatch(/"u[12]"/);
     expect(week).toMatchObject({
       period: '7d',
@@ -451,7 +452,7 @@ describe('Tracearr', () => {
       ['bob', 3],
     ]);
 
-    // Gardée en cache ; période inconnue → 30 jours.
+    // Copie relue au plus une fois par minute ; période inconnue → 30 jours.
     seen.length = 0;
     await current.browser.get('/api/tracearr/comparison?period=7d');
     expect(seen).toEqual([]);
@@ -462,7 +463,7 @@ describe('Tracearr', () => {
     expect(fallback.totals.plays).toBe(5);
   });
 
-  it('résumé : historique de la période, gardé en cache ; panne → résumé vide non gardé', async () => {
+  it('résumé : historique gardé en base ; jamais lu → résumé vide, réessayé aussitôt', async () => {
     const current = await open();
     const pool = current.agent.get(TRACEARR);
     pool

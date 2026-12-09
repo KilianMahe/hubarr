@@ -88,6 +88,22 @@ export function displayStatusOf(
   return movie.monitored ? 'missing' : 'unmonitored';
 }
 
+/**
+ * Sous-titre d'une affiche (design/cinema/DESIGN.md §4) : l'année sur grand
+ * écran ; sur mobile (`B2-Films`), l'année suivie de la qualité du fichier, ou
+ * de l'état (`stateLabel` : « Manquant ») sans fichier.
+ */
+export function posterSubtitle(
+  movie: Pick<MovieLibraryItem, 'year' | 'hasFile' | 'quality'>,
+  mobile: boolean,
+  stateLabel: string,
+): string | null {
+  const year = movie.year === null ? null : String(movie.year);
+  if (!mobile) return year;
+  const detail = movie.hasFile ? movie.quality : stateLabel;
+  return [year, detail].filter((part) => part !== null && part !== '').join(' · ') || null;
+}
+
 /** Couleur Vuetify de chaque statut. */
 export const STATUS_COLORS: Record<MovieDisplayStatus, string> = {
   downloaded: 'success',

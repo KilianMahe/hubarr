@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Mise en page des pages de Bazarr (`bazarr/_shell.html.twig`) : bannière
 // « injoignable », en-tête de service (titre unique, sous-titre), navigation, préchauffage de l'index,
-// alerte de chargement, contenu.
+// alerte de chargement, contenu. Marges de page communes (design/cinema/
+// DESIGN.md §2).
 import { useI18n } from 'vue-i18n';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import BazarrNav from './BazarrNav.vue';
@@ -16,7 +17,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <v-container fluid data-test="bazarr-page">
+  <v-container fluid class="hb-page" data-test="bazarr-page">
     <ServiceDownBanner service="bazarr" />
     <PageHeader
       service="bazarr"
@@ -35,7 +36,7 @@ const { t } = useI18n();
       data-test="bazarr-error"
       >{{ t('error.service_banner.title_unreachable', { service: 'Bazarr' }) }}</v-alert
     >
-    <v-progress-linear v-else-if="loading" indeterminate color="service" class="mb-3" />
+    <v-progress-linear v-else-if="loading" indeterminate color="primary" class="mb-3" />
     <WarmingPanel v-else-if="warming" @reload="emit('reload')" />
     <slot v-else />
   </v-container>

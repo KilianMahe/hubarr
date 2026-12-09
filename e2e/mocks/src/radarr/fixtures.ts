@@ -47,6 +47,9 @@ interface Seed {
   hasFile?: boolean;
   quality?: string;
   collection?: boolean;
+  /** Pistes du fichier (`mediaInfo`) : audio français et anglais par défaut. */
+  audio?: string;
+  subtitles?: string;
 }
 
 const SEEDS: Seed[] = [
@@ -104,6 +107,9 @@ const SEEDS: Seed[] = [
     genres: ['Science Fiction', 'Comedy'],
     hasFile: true,
     quality: 'WEBDL-1080p',
+    // Filtre « Langue manquante » : audio anglais, sous-titres français.
+    audio: 'eng',
+    subtitles: 'fre',
   },
   { title: 'Le Jardin Suspendu', year: 2016, genres: ['Animation', 'Family'], monitored: false },
   { title: 'Brise-Glace', year: 2022, genres: ['Action', 'Thriller'] },
@@ -115,7 +121,16 @@ const SEEDS: Seed[] = [
     quality: 'Bluray-1080p',
   },
   { title: 'Les Veilleurs de Lune', year: 2025, genres: ['Fantasy'] },
-  { title: 'Archipel', year: 2011, genres: ['Documentary'], hasFile: true, quality: 'DVD' },
+  {
+    title: 'Archipel',
+    year: 2011,
+    genres: ['Documentary'],
+    hasFile: true,
+    quality: 'DVD',
+    // Filtre « Langue manquante » : ni audio ni sous-titre français.
+    audio: 'eng',
+    subtitles: 'eng',
+  },
 ];
 
 export const QUALITY_IDS: Record<string, number> = {
@@ -127,7 +142,13 @@ export const QUALITY_IDS: Record<string, number> = {
   'WEBDL-2160p': 18,
 };
 
-function movieFile(id: number, title: string, year: number, quality: string) {
+function movieFile(
+  id: number,
+  title: string,
+  year: number,
+  quality: string,
+  tracks: { audio?: string | undefined; subtitles?: string | undefined } = {},
+) {
   const relativePath = `${title} (${year}) ${quality}.mkv`;
   return {
     id: 100 + id,
@@ -153,7 +174,8 @@ function movieFile(id: number, title: string, year: number, quality: string) {
       resolution: quality.includes('2160') ? '3840x2160' : '1920x1080',
       audioCodec: 'EAC3',
       audioChannels: 5.1,
-      subtitles: 'French / English',
+      audioLanguages: tracks.audio ?? 'fre/eng',
+      subtitles: tracks.subtitles ?? 'French / English',
     },
   };
 }
@@ -197,7 +219,7 @@ export function seedMovies(): MockMovie[] {
       ...(seed.collection
         ? { collection: { tmdbId: 7001, title: 'Orbite Basse — la collection' } }
         : {}),
-      ...(hasFile ? { movieFile: movieFile(id, seed.title, seed.year, quality) } : {}),
+      ...(hasFile ? { movieFile: movieFile(id, seed.title, seed.year, quality, seed) } : {}),
     };
   });
 }

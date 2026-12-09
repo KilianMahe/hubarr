@@ -10,9 +10,9 @@ import { msCheck, msDownload } from '../../components/symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useDisplay } from 'vuetify';
 import { useNotifyStore } from '../../app/stores/notify';
-import DialogTitle from '../../components/DialogTitle.vue';
+import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import { useServiceAccess, vWrite } from '../../app/access';
 import { bazarrApi, bazarrKeys } from './bazarr-api';
 
@@ -28,7 +28,6 @@ const emit = defineEmits<{ downloaded: [] }>();
 const { t } = useI18n();
 // Recherche ouverte à la lecture ; téléchargement : droit d'écriture sur Bazarr.
 const { canWrite: bazarrWrite } = useServiceAccess('bazarr');
-const { smAndDown } = useDisplay();
 const notify = useNotifyStore();
 const queryClient = useQueryClient();
 
@@ -80,90 +79,104 @@ const results = computed(() => search.data.value?.results ?? []);
 </script>
 
 <template>
-  <v-dialog
+  <!-- Fenêtre Cinéma (plein écran sur mobile, `B2-Indexeur-Edit`) ; résultats en
+       tableau en carte, une ligne par sous-titre sur mobile
+       (design/cinema/DESIGN.md §4 bis). -->
+  <ResponsiveDialog
     v-model="open"
-    :fullscreen="smAndDown"
-    :max-width="smAndDown ? undefined : 960"
-    scrollable
+    :title="t('bazarr.modal.title')"
+    :max-width="960"
+    fullscreen
+    data-test="bazarr-search-dialog"
   >
-    <v-card data-test="bazarr-search-dialog">
-      <DialogTitle :title="t('bazarr.modal.title')" @close="open = false" />
-      <v-card-text>
-        <div v-if="search.isFetching.value" class="text-center text-muted py-6">
-          <v-progress-circular indeterminate size="20" color="service" class="me-2" />
-          {{ t('bazarr.modal.searching') }}
-        </div>
-        <p
-          v-else-if="search.isError.value"
-          class="text-center text-error py-6"
-          data-test="bazarr-search-error"
-        >
-          {{ t('bazarr.modal.error') }}
-        </p>
-        <p
-          v-else-if="results.length === 0"
-          class="text-center text-muted py-6"
-          data-test="bazarr-search-empty"
-        >
-          {{ t('bazarr.modal.no_results') }}
-        </p>
-        <template v-else>
-          <v-alert v-if="failed" type="error" variant="tonal" density="compact" class="mb-3">{{
-            t('bazarr.modal.error')
-          }}</v-alert>
-          <v-table density="compact">
-            <thead>
-              <tr>
-                <th>{{ t('bazarr.modal.columns.provider') }}</th>
-                <th>{{ t('bazarr.modal.columns.language') }}</th>
-                <th class="text-center">{{ t('bazarr.modal.columns.hi') }}</th>
-                <th class="text-center">{{ t('bazarr.modal.columns.forced') }}</th>
-                <th>{{ t('bazarr.modal.columns.score') }}</th>
-                <th>{{ t('bazarr.modal.columns.release') }}</th>
-                <th>{{ t('bazarr.modal.columns.uploader') }}</th>
-                <th class="text-end">{{ t('bazarr.modal.columns.actions') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(result, index) in results"
-                :key="`${result.provider}-${index}`"
-                data-test="bazarr-result"
-              >
-                <td>{{ result.provider }}</td>
-                <td>{{ result.language }}</td>
-                <td class="text-center"><v-icon v-if="result.hi" :icon="msCheck" size="16" /></td>
-                <td class="text-center">
-                  <v-icon v-if="result.forced" :icon="msCheck" size="16" />
-                </td>
-                <td>{{ result.score ?? '' }}</td>
-                <td class="bazarr-result__release" :title="result.release">{{ result.release }}</td>
-                <td class="text-muted">{{ result.uploader ?? '' }}</td>
-                <td class="text-end">
-                  <v-btn
-                    v-write="bazarrWrite"
-                    size="small"
-                    color="service"
-                    variant="tonal"
-                    :prepend-icon="msDownload"
-                    :loading="downloading === index"
-                    :disabled="downloading !== null"
-                    data-test="bazarr-download"
-                    @click="download(result, index)"
-                    >{{ t('bazarr.modal.download') }}</v-btn
-                  >
-                </td>
-              </tr>
-            </tbody>
-          </v-table>
-        </template>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn variant="text" @click="open = false">{{ t('common.action.close') }}</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <div v-if="search.isFetching.value" class="text-center text-muted py-6">
+      <v-progress-circular indeterminate size="20" color="primary" class="me-2" />
+      {{ t('bazarr.modal.searching') }}
+    </div>
+    <p
+      v-else-if="search.isError.value"
+      class="text-center text-error py-6"
+      data-test="bazarr-search-error"
+    >
+      {{ t('bazarr.modal.error') }}
+    </p>
+    <p
+      v-else-if="results.length === 0"
+      class="text-center text-muted py-6"
+      data-test="bazarr-search-empty"
+    >
+      {{ t('bazarr.modal.no_results') }}
+    </p>
+    <template v-else>
+      <v-alert v-if="failed" type="error" variant="tonal" density="compact" class="mb-3">{{
+        t('bazarr.modal.error')
+      }}</v-alert>
+      <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+        <v-table>
+          <thead>
+            <tr>
+              <th>{{ t('bazarr.modal.columns.provider') }}</th>
+              <th>{{ t('bazarr.modal.columns.language') }}</th>
+              <th class="text-center">{{ t('bazarr.modal.columns.hi') }}</th>
+              <th class="text-center">{{ t('bazarr.modal.columns.forced') }}</th>
+              <th>{{ t('bazarr.modal.columns.score') }}</th>
+              <th>{{ t('bazarr.modal.columns.release') }}</th>
+              <th>{{ t('bazarr.modal.columns.uploader') }}</th>
+              <th class="text-end">{{ t('bazarr.modal.columns.actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(result, index) in results"
+              :key="`${result.provider}-${index}`"
+              data-test="bazarr-result"
+            >
+              <td class="font-weight-bold">{{ result.provider }}</td>
+              <td :data-label="t('bazarr.modal.columns.language')">{{ result.language }}</td>
+              <td class="text-center">
+                <StatusChip
+                  v-if="result.hi"
+                  :label="t('bazarr.modal.columns.hi')"
+                  :icon="msCheck"
+                />
+              </td>
+              <td class="text-center">
+                <StatusChip
+                  v-if="result.forced"
+                  :label="t('bazarr.modal.columns.forced')"
+                  :icon="msCheck"
+                />
+              </td>
+              <td class="num" :data-label="t('bazarr.modal.columns.score')">
+                {{ result.score ?? '' }}
+              </td>
+              <td class="hb-cell-wide bazarr-result__release" :title="result.release">
+                {{ result.release }}
+              </td>
+              <td class="text-muted">{{ result.uploader ?? '' }}</td>
+              <td class="hb-cell-actions text-end">
+                <v-btn
+                  v-write="bazarrWrite"
+                  size="small"
+                  color="primary"
+                  variant="flat"
+                  :prepend-icon="msDownload"
+                  :loading="downloading === index"
+                  :disabled="downloading !== null"
+                  data-test="bazarr-download"
+                  @click="download(result, index)"
+                  >{{ t('bazarr.modal.download') }}</v-btn
+                >
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+      </v-card>
+    </template>
+    <template #actions>
+      <v-btn variant="outlined" @click="open = false">{{ t('common.action.close') }}</v-btn>
+    </template>
+  </ResponsiveDialog>
 </template>
 
 <style scoped>

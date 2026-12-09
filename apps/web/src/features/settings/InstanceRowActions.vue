@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Actions d'une instance Radarr/Sonarr (liste mobile et tableau desktop) :
+// Actions d'une instance Radarr/Sonarr (cartes mobiles et lignes du PC) :
 // paramètres de l'instance (page à onglets, P5d.3, D149), test de connexion,
-// puis menu défaut, activation, édition, suppression.
+// Modifier, puis menu défaut, activation (mobile), suppression.
 import type { ServiceInstance } from '@hubarr/shared';
-import { msBolt, msDelete, msEdit, msMoreVert, msSettings } from '../../components/symbols';
+import { msBolt, msDelete, msMoreVert, msSettings } from '../../components/symbols';
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
 
@@ -21,7 +21,6 @@ const emit = defineEmits<{
   test: [];
   setDefault: [];
   toggle: [];
-  menu: [];
   edit: [];
   remove: [];
 }>();
@@ -60,17 +59,25 @@ const { t } = useI18n();
         >{{ t('common.action.edit') }}</v-btn
       >
     </template>
-    <v-btn
-      v-else
-      :icon="msBolt"
-      :aria-label="t('admin.services.test')"
-      :title="t('admin.services.test')"
-      :loading="testing"
-      variant="text"
-      size="small"
-      data-test="instance-test"
-      @click="emit('test')"
-    />
+    <template v-else>
+      <v-btn
+        :icon="msBolt"
+        :aria-label="t('admin.services.test')"
+        :title="t('admin.services.test')"
+        :loading="testing"
+        variant="text"
+        data-test="instance-test"
+        @click="emit('test')"
+      />
+      <v-btn
+        variant="outlined"
+        class="ms-1"
+        :aria-label="t('admin.instances.action.edit')"
+        data-test="instance-edit"
+        @click="emit('edit')"
+        >{{ t('common.action.edit') }}</v-btn
+      >
+    </template>
     <v-menu>
       <template #activator="{ props: menu }">
         <v-btn
@@ -78,7 +85,7 @@ const { t } = useI18n();
           :icon="msMoreVert"
           :aria-label="t('admin.instances.col.actions')"
           variant="text"
-          size="small"
+          :size="labelled ? 'small' : 'default'"
         />
       </template>
       <v-list density="compact">
@@ -102,28 +109,6 @@ const { t } = useI18n();
             />
           </template>
         </v-list-item>
-        <v-list-item
-          v-if="showToggle"
-          :title="t('admin.instances.in_menu')"
-          data-test="instance-in-menu"
-          @click="emit('menu')"
-        >
-          <template #append>
-            <v-switch
-              :model-value="row.inMenu !== false"
-              color="primary"
-              density="compact"
-              hide-details
-              readonly
-            />
-          </template>
-        </v-list-item>
-        <v-list-item
-          v-if="!labelled"
-          :prepend-icon="msEdit"
-          :title="t('admin.instances.action.edit')"
-          @click="emit('edit')"
-        />
         <v-list-item
           :prepend-icon="msDelete"
           :title="t('admin.instances.action.delete')"

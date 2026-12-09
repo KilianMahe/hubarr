@@ -29,7 +29,7 @@ import { UpstreamError, type HttpClient } from '../http';
 import {
   clampPercent,
   emptyActivity,
-  emptyWatchSummary,
+  dailyPlays,
   resolutionLabel,
   float,
   int,
@@ -357,6 +357,11 @@ export function normalizeTracearrHistory(
   });
 }
 
+/** Identifiant Tracearr de chaque ligne d'une page d'historique, dans l'ordre. */
+export function tracearrHistoryIds(data: Record<string, unknown>): (string | null)[] {
+  return rows(data.data).map((raw) => text(camelize(raw).id));
+}
+
 /** Dernière lecture par utilisateur, tirée de l'historique (`lastSeenByUser`). */
 export function lastSeenByUser(data: Record<string, unknown>): Map<string, number> {
   const out = new Map<string, number>();
@@ -459,8 +464,10 @@ const byPlays = (a: { plays: number; name: string }, b: { plays: number; name: s
   b.plays - a.plays || a.name.localeCompare(b.name);
 
 /** Lectures d'une période parcourues dans l'historique. */
-interface HistoryScan {
+export interface HistoryScan {
   rows: TracearrHistory['rows'];
+  /** Identifiant Tracearr de chaque ligne de `rows` (même ordre), `null` s'il manque. */
+  ids: (string | null)[];
   scannedRows: number;
   /** La période compte plus de lectures que celles parcourues. */
   truncated: boolean;
@@ -479,6 +486,7 @@ export function tracearrSummary(
   range: WatchSummaryRange,
   names: ReadonlyMap<string, string>,
   truncated: boolean,
+  nowMs = Date.now(),
 ): WatchSummary {
   const users = new Map<string, WatchRankItem>();
   const movies = new Map<string, WatchRankItem>();
@@ -548,6 +556,10 @@ export function tracearrSummary(
     topMovies: topRanked(movies.values()),
     topShows: topRanked(shows.values()),
     topClients: topRanked(clients.values()),
+    daily: dailyPlays(
+      rows.map((row) => row.watchedAt),
+      nowMs,
+    ),
     truncated,
   };
 }
@@ -947,8 +959,8 @@ export class TracearrClient {
     const hit = this.cache?.get(cacheKey);
     if (hit !== undefined) return hit as TracearrComparison;
     const days = COMPARISON_DAYS[period];
-    const scan = await this.#scanSince(days === null ? null : nowMs - days * 86_400_000);
-    const result = tracearrComparison(scan.rows, period, await this.#userNames(), {
+    const scan = await this.scanSince(days === null ? null : nowMs - days * 86_400_000);
+    const result = tracearrComparison(scan.rows, period, await this.userNames(), {
       scannedRows: scan.scannedRows,
       truncated: scan.truncated,
     });
@@ -956,24 +968,8 @@ export class TracearrClient {
     return result;
   }
 
-  /**
-   * Résumé du visionnage des `range` derniers jours (lot 8.1), calculé sur
-   * l'historique comme la comparaison et gardé aussi longtemps ; une panne
-   * donne un résumé vide (`available: false`), non gardé.
-   */
-  async summary(range: WatchSummaryRange, nowMs = Date.now()): Promise<WatchSummary> {
-    const cacheKey = `tracearr.summary.${range}`;
-    const hit = this.cache?.get(cacheKey);
-    if (hit !== undefined) return hit as WatchSummary;
-    const scan = await this.#scanSince(nowMs - range * 86_400_000);
-    if (scan.failed) return emptyWatchSummary(range);
-    const result = tracearrSummary(scan.rows, range, await this.#userNames(), scan.truncated);
-    this.cache?.set(cacheKey, result, COMPARISON_TTL_MS);
-    return result;
-  }
-
   /** Nom affiché de chaque jeton d'utilisateur (liste des utilisateurs). */
-  async #userNames(): Promise<Map<string, string>> {
+  async userNames(): Promise<Map<string, string>> {
     const users = await this.#v1('/users', { page: '1', pageSize: '100' });
     const names = new Map<string, string>();
     if (users?.ok === true) {
@@ -990,16 +986,23 @@ export class TracearrClient {
    * sinon v1 page par page), du plus récent au plus ancien, jusqu'au début de
    * la période ou `COMPARISON_SCAN_MAX` lignes. `failed` : rien n'a pu être lu.
    */
-  async #scanSince(sinceMs: number | null): Promise<HistoryScan> {
+  async scanSince(sinceMs: number | null): Promise<HistoryScan> {
     const sinceSec = sinceMs === null ? 0 : Math.floor(sinceMs / 1000);
     const found: TracearrHistory['rows'] = [];
+    const ids: (string | null)[] = [];
     let scanned = 0;
     let more = false;
     let failed = false;
     /** Ajoute une page ; vrai s'il faut lire la suivante. */
-    const take = (page: TracearrHistory['rows'], hasNext: boolean): boolean => {
+    const take = (data: Record<string, unknown>, hasNext: boolean): boolean => {
+      const page = normalizeTracearrHistory(data, null);
+      const pageIds = tracearrHistoryIds(data);
       scanned += page.length;
-      found.push(...page.filter((row) => row.watchedAt >= sinceSec));
+      page.forEach((row, i) => {
+        if (row.watchedAt < sinceSec) return;
+        found.push(row);
+        ids.push(pageIds[i] ?? null);
+      });
       const oldest = page.reduce((min, row) => Math.min(min, row.watchedAt), Infinity);
       const reachedStart = sinceMs !== null && oldest < sinceSec;
       more = hasNext && !reachedStart;
@@ -1024,7 +1027,7 @@ export class TracearrClient {
       }
       const next = text(record(response.data.meta).nextCursor);
       cursor = next !== null && isCursor(next) ? next : null;
-      if (!take(normalizeTracearrHistory(response.data, null), cursor !== null)) break;
+      if (!take(response.data, cursor !== null)) break;
     }
     if (v1) {
       for (let page = 1; ; page += 1) {
@@ -1034,10 +1037,10 @@ export class TracearrClient {
           break;
         }
         const total = int(record(response.data.meta).total);
-        if (!take(normalizeTracearrHistory(response.data, null), page * 100 < total)) break;
+        if (!take(response.data, page * 100 < total)) break;
       }
     }
-    return { rows: found, scannedRows: scanned, truncated: more, failed };
+    return { rows: found, ids, scannedRows: scanned, truncated: more, failed };
   }
 
   /**

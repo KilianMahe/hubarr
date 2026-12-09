@@ -77,7 +77,7 @@ export function initialTorrentFilter(
 export function stateColor(state: TorrentState): string {
   switch (state) {
     case 'downloading':
-      return 'info';
+      return 'primary';
     case 'seeding':
       return 'success';
     case 'paused':
@@ -85,9 +85,9 @@ export function stateColor(state: TorrentState): string {
     case 'error':
       return 'error';
     case 'stalled':
-      return 'orange';
+      return 'warning';
     case 'completed':
-      return 'teal';
+      return 'success';
     case 'checking':
     case 'moving':
       return 'secondary';

@@ -1,7 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Section « Services externes » (`admin/_services_list.html.twig`) : services
-// regroupés par catégorie, recherche, services connectés en premier et ouverts.
+// Section « Services externes » (design/cinema/DESIGN.md §4 Paramètres,
+// `PC-Parametres-Services`, `B2-Parametres-Services`) : en-tête (titre en
+// Sora, « N connectés sur 20 », recherche), familles en micro-libellés, une
+// carte par famille dont chaque service est une ligne repliable (chevron) ;
+// services connectés en premier, ouverts sur PC, repliés sur mobile.
 import {
   isInstanceType,
   SERVICE_SETTINGS,
@@ -20,7 +23,11 @@ import InstancesPanel from './InstancesPanel.vue';
 import ServiceCard from './ServiceCard.vue';
 import { healthStateOf, type HealthState } from './service-status';
 
-const props = defineProps<{ settings: SettingsResponse }>();
+const props = defineProps<{
+  settings: SettingsResponse;
+  /** Dans l'assistant de premier démarrage : la carte porte déjà le titre. */
+  embedded?: boolean;
+}>();
 const { t } = useI18n();
 const health = useServicesHealth();
 const search = ref<string | null>('');
@@ -60,7 +67,7 @@ const noneConnected = computed(() =>
 // Services connectés ouverts au premier affichage, comme l'original ; sur
 // mobile, liste compacte repliée, dépliée à la demande (P5b.1 R2).
 const opened = ref<string[]>([]);
-const { smAndDown } = useDisplay();
+const { smAndDown, mdAndUp } = useDisplay();
 watch(
   () => props.settings,
   (settings, previous) => {
@@ -95,7 +102,10 @@ const flat = (id: ServiceId) => id as FlatServiceId;
 <template>
   <section id="section-services" data-section="services">
     <div class="services-head">
-      <h2 class="services-head__title">{{ t('admin.nav.services') }}</h2>
+      <!-- Mobile : le titre de la page est déjà le nom de la section. -->
+      <h2 v-if="mdAndUp && !embedded" class="services-head__title">
+        {{ t('admin.nav.services') }}
+      </h2>
       <span class="services-head__count" data-test="services-count">{{
         t('admin.services.connected_count', { connected: connectedCount, total: allIds.length })
       }}</span>
@@ -106,17 +116,19 @@ const flat = (id: ServiceId) => id as FlatServiceId;
         :aria-label="t('admin.services.search_placeholder')"
         density="compact"
         variant="outlined"
+        rounded="pill"
         hide-details
         clearable
         class="services-head__search"
+        data-test="services-search"
       />
     </div>
     <p v-if="noneConnected" class="text-body-medium text-muted mb-4">
       {{ t('admin.services.none_connected') }}
     </p>
 
-    <div v-for="group in groups" :key="group.labelKey" class="mb-6">
-      <div class="services-group">{{ t(group.labelKey) }}</div>
+    <div v-for="group in groups" :key="group.labelKey" class="services-family">
+      <h3 class="hb-micro-label services-group">{{ t(group.labelKey) }}</h3>
       <v-expansion-panels v-model="opened" multiple variant="accordion" class="services-panels">
         <template v-for="id in group.ids" :key="id">
           <InstancesPanel
@@ -151,35 +163,77 @@ const flat = (id: ServiceId) => id as FlatServiceId;
   gap: 8px 12px;
   margin-bottom: 20px;
 }
+/* Sora 24 sur PC, 18 sur mobile. */
 .services-head__title {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-family: var(--hb-font-heading);
+  font-size: 18px;
+  font-weight: 700;
 }
 .services-head__count {
   color: rgb(var(--v-theme-muted));
-  font-size: 0.8125rem;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .services-head__search {
-  flex: 0 1 280px;
-  margin-inline-start: auto;
+  flex: 1 1 100%;
 }
-@media (max-width: 599px) {
+@media (min-width: 960px) {
+  .services-head__title {
+    font-size: 24px;
+  }
   .services-head__search {
-    flex-basis: 100%;
+    flex: 0 1 300px;
+    margin-inline-start: auto;
   }
 }
-.services-group {
-  margin-bottom: 8px;
-  color: rgb(var(--v-theme-faint));
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+@media (max-width: 959px) {
+  .services-head__count {
+    margin-inline-start: auto;
+  }
 }
+.services-family + .services-family {
+  margin-top: 24px;
+}
+.services-group {
+  margin: 0 0 8px 4px;
+}
+/* Une carte par famille, sans padding : rayon 24, services séparés par `line`. */
 .services-panels {
   overflow: hidden;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 16px;
+  border-radius: var(--hb-radius-card);
+  background: rgb(var(--v-theme-surface));
+}
+.services-panels :deep(> .v-expansion-panel) {
+  border-radius: 0 !important;
+  background: transparent;
+}
+.services-panels :deep(> .v-expansion-panel:not(:first-child)) {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.services-panels :deep(> .v-expansion-panel::after) {
+  display: none;
+}
+.services-panels :deep(.v-expansion-panel-title) {
+  min-height: 66px;
+  padding: 14px 20px;
+}
+.services-panels :deep(.v-expansion-panel-title__overlay) {
+  opacity: 0;
+}
+.services-panels :deep(.v-expansion-panel-title:hover) {
+  background: rgb(var(--v-theme-surface-alt));
+}
+.services-panels :deep(.v-expansion-panel-text__wrapper) {
+  padding: 0 20px 16px;
+}
+@media (max-width: 959px) {
+  .services-panels :deep(.v-expansion-panel-title) {
+    padding: 14px 16px;
+  }
+  .services-panels :deep(.v-expansion-panel-text__wrapper) {
+    padding: 0 16px 16px;
+  }
 }
 </style>

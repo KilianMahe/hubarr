@@ -121,7 +121,7 @@ function save(): void {
     <template #actions>
       <v-btn variant="text" @click="open = false">{{ t('common.action.cancel') }}</v-btn>
       <v-btn
-        color="service"
+        color="primary"
         variant="flat"
         :loading="saving"
         :disabled="priorityInvalid"

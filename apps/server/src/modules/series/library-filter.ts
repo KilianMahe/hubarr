@@ -45,12 +45,16 @@ export interface SeriesLibraryResult<S> {
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const natcasecmp = (a: string, b: string): number => collator.compare(a, b);
 
+/** `extra` : critère calculé hors de la série normalisée (langue manquante, #324). */
 export function applySeriesLibraryFilter<S extends FilterableSeries>(
   series: readonly S[],
   query: SeriesLibraryQuery,
+  extra?: (entry: S) => boolean,
 ): SeriesLibraryResult<S> {
   const facets = collectFacets(series);
-  const filtered = series.filter((entry) => matches(entry, query));
+  const filtered = series.filter(
+    (entry) => matches(entry, query) && (extra === undefined || extra(entry)),
+  );
   filtered.sort((a, b) => compare(a, b, query.sort));
   const total = filtered.length;
 
@@ -83,12 +87,13 @@ export function applySeriesLibraryFilter<S extends FilterableSeries>(
 }
 
 /** Page du filtre qui contient la série `seriesId` (lien profond `?open=`), ou `null`. */
-export function pageOfSeries(
-  series: readonly FilterableSeries[],
+export function pageOfSeries<S extends FilterableSeries>(
+  series: readonly S[],
   query: SeriesLibraryQuery,
   seriesId: number,
+  extra?: (entry: S) => boolean,
 ): number | null {
-  const full = applySeriesLibraryFilter(series, { ...query, page: 1, unlimited: true });
+  const full = applySeriesLibraryFilter(series, { ...query, page: 1, unlimited: true }, extra);
   const position = full.items.findIndex((entry) => entry.id === seriesId);
   return position < 0 ? null : Math.floor(position / query.perPage) + 1;
 }

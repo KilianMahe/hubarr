@@ -4,6 +4,12 @@
 // logique des graphiques (empilement, échelle), testée hors composants.
 
 import {
+  activityHubSchema,
+  hubHistorySchema,
+  hubNowSchema,
+  hubStatsSchema,
+  hubSummarySchema,
+  type ActivityPeriod,
   activitySchema,
   chartSchema,
   mediaLatestSchema,
@@ -11,9 +17,7 @@ import {
   myWatchProgressSchema,
   watchProgressUserDetailSchema,
   watchProgressUsersSchema,
-  plexHistorySchema,
   plexLocateSchema,
-  plexStatsSchema,
   tautulliHistorySchema,
   tautulliMetadataSchema,
   tautulliStatsSchema,
@@ -38,6 +42,41 @@ import {
 import { api } from '../../app/api/client';
 
 export const NOW_PLAYING_POLL_MS = 10_000;
+
+/** Paramètres de requête, vides omis. */
+const params = (values: Record<string, string | number | undefined>) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(values))
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  const text = search.toString();
+  return text === '' ? '' : `?${text}`;
+};
+
+/** Page « Activité » fusionnée (lot 9 Activité), `/api/activite/…`. */
+export const hubApi = {
+  hub: (signal?: AbortSignal) => api.get('/api/activite', activityHubSchema, signal),
+  now: (server: string | undefined, signal?: AbortSignal) =>
+    api.get(`/api/activite/en-cours${params({ server })}`, hubNowSchema, signal),
+  summary: (period: ActivityPeriod, server: string | undefined, signal?: AbortSignal) =>
+    api.get(`/api/activite/resume${params({ period, server })}`, hubSummarySchema, signal),
+  stats: (
+    period: ActivityPeriod,
+    server: string | undefined,
+    user: string | undefined,
+    signal?: AbortSignal,
+  ) =>
+    api.get(
+      `/api/activite/statistiques${params({ period, server, user })}`,
+      hubStatsSchema,
+      signal,
+    ),
+  history: (cursor: number, server: string | undefined, signal?: AbortSignal) =>
+    api.get(
+      `/api/activite/historique${params({ cursor: cursor === 0 ? undefined : cursor, server })}`,
+      hubHistorySchema,
+      signal,
+    ),
+};
 
 export interface TautulliFilters {
   range: number;
@@ -94,22 +133,6 @@ export const MEDIA_SERVER_CAPABILITIES: Record<
   jellyfin: { libraries: false, history: false },
   plex: { libraries: true, history: true },
 };
-
-/** Statistiques de Plex (lot 26.2), d'un compte (`user`) ou de tous. */
-export const plexStatsApi = (range: WatchSummaryRange, user: string, signal?: AbortSignal) =>
-  api.get(
-    `/api/plex/stats?range=${range}${user === '' ? '' : `&user=${encodeURIComponent(user)}`}`,
-    plexStatsSchema,
-    signal,
-  );
-
-/** Une page de l'historique de Plex (lot 26.2). */
-export const plexHistoryApi = (start: number, user: string, signal?: AbortSignal) =>
-  api.get(
-    `/api/plex/history?start=${start}${user === '' ? '' : `&user=${encodeURIComponent(user)}`}`,
-    plexHistorySchema,
-    signal,
-  );
 
 export const mediaServerApi = (service: MediaServerId) => ({
   activity: (signal?: AbortSignal) => api.get(`/api/${service}/activity`, activitySchema, signal),

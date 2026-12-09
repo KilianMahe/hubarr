@@ -14,8 +14,10 @@ import { MockAgent } from 'undici';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../src/app';
 import { libraryKey } from '../../../src/cache';
+import { BAZARR_HARD_TTL_MS, BAZARR_KEYS } from '../../../src/integrations/bazarr/subtitle-index';
 import type { AppDatabase } from '../../../src/db/client';
 import { createInstance, type InstanceRow } from '../../../src/modules/instances/instances';
+import { applyServicePatch } from '../../../src/modules/services/config';
 import { setSetting } from '../../../src/modules/settings/settings';
 import { TestBrowser, UNUSED_DATA_DIR, createTestDatabase, createUser } from '../../helpers';
 
@@ -434,5 +436,69 @@ describe('deux instances', () => {
     expect(fourK.json<MovieLibraryResponse>().libraryTotal).toBe(2);
     expect(radarr.callsTo('GET', '/api/v3/movie')).toHaveLength(1);
     expect(other.callsTo('GET', '/api/v3/movie')).toHaveLength(1);
+  });
+});
+
+describe('filtre « Langue manquante » (#324)', () => {
+  const file = (audioLanguages: string | null, subtitles: string | null) => ({
+    quality: { quality: { name: 'Bluray-1080p' } },
+    size: 1,
+    mediaInfo: { audioLanguages, subtitles },
+  });
+  beforeEach(() => {
+    radarr.on('GET', '/api/v3/movie', [
+      rawMovie(1, { hasFile: true, movieFile: file('eng', 'eng') }),
+      rawMovie(2, { hasFile: true, movieFile: file('fre', null) }),
+      rawMovie(3, { hasFile: true, movieFile: file('eng', 'fre/eng') }),
+      // Fichier pas encore analysé : écarté.
+      rawMovie(4, { hasFile: true, movieFile: { size: 1 } }),
+      // Langue audio non renseignée : écartée, sauf pour un critère sur les sous-titres.
+      rawMovie(5, { hasFile: true, movieFile: file('und', '') }),
+      // Sans fichier : écarté.
+      rawMovie(6),
+    ]);
+  });
+  const ids = async (query: string) => {
+    const body = (await browser.get(url(query))).json<MovieLibraryResponse>();
+    return body.items.map((item) => item.id);
+  };
+
+  it('ni audio ni sous-titre, audio seul, sous-titre seul', async () => {
+    expect(await ids('?missing_lang=fr')).toEqual([1]);
+    expect(await ids('?missing_lang=fr&missing_track=audio')).toEqual([1, 3]);
+    expect(await ids('?missing_lang=fr&missing_track=subtitle')).toEqual([1, 2, 5]);
+    const body = (await browser.get(url('?missing_lang=fr'))).json<MovieLibraryResponse>();
+    expect(body.query).toMatchObject({ missingLang: 'fr', missingTrack: 'both' });
+    // Sans Bazarr : pistes intégrées seules.
+    expect(body.languageFilter).toEqual({ state: 'ready', externalSubtitles: false });
+    // Facettes et statistiques ne bougent pas.
+    expect(body.libraryTotal).toBe(6);
+  });
+
+  it('sans langue : ni critère ni état ; langue hors liste ignorée', async () => {
+    const body = (await browser.get(url('?missing_lang=xx'))).json<MovieLibraryResponse>();
+    expect(body.items).toHaveLength(6);
+    expect(body.languageFilter).toBeNull();
+  });
+
+  it('les actions « filtrées » suivent le même critère', async () => {
+    const body = (
+      await browser.get(url('/filter/ids?missing_lang=fr&missing_track=audio'))
+    ).json<FilteredIdsResponse>();
+    expect(body).toEqual({ ids: [1, 3], total: 2 });
+  });
+
+  it('sous-titres externes de Bazarr pris en compte (instance unique)', async () => {
+    applyServicePatch(database.db, 'bazarr', { url: 'http://bazarr.test', apiKey: 'b' });
+    app.cache.swr.write(BAZARR_KEYS.movies, {}, BAZARR_HARD_TTL_MS);
+    app.cache.swr.write(
+      BAZARR_KEYS.movieLangs,
+      { 1: { present: [{ lang: 'fr', hi: false, forced: false }], missing: [], tracked: true } },
+      BAZARR_HARD_TTL_MS,
+    );
+    const body = (await browser.get(url('?missing_lang=fr'))).json<MovieLibraryResponse>();
+    // Le film 1 a un .srt français : il sort du résultat.
+    expect(body.items).toEqual([]);
+    expect(body.languageFilter).toEqual({ state: 'ready', externalSubtitles: true });
   });
 });

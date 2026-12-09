@@ -26,7 +26,18 @@ import { useFormat } from '../../app/format';
 import { useNotifyStore } from '../../app/stores/notify';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import StatusChip from '../../components/ds/StatusChip.vue';
-import { msAdd, msDelete, msSend } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import {
+  msAdd,
+  msCalendarMonth,
+  msDelete,
+  msHistory,
+  msLink,
+  msNotifications,
+  msSend,
+} from '../../components/symbols';
+import SettingsSectionHead from './SettingsSectionHead.vue';
 import NotificationChannelDialog from './NotificationChannelDialog.vue';
 import {
   CHANNEL_ICONS,
@@ -193,73 +204,82 @@ const eventLabel = (event: NotificationLogEntry['event']) =>
 
 <template>
   <section id="section-notifications" data-section="notifications">
-    <h2 class="text-title-large mb-1">{{ t('admin.notifications.title') }}</h2>
-    <p class="text-body-medium text-muted mb-4">{{ t('admin.notifications.description') }}</p>
+    <SettingsSectionHead
+      :title="t('admin.notifications.title')"
+      :description="t('admin.notifications.description')"
+    />
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="query.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <template v-else-if="query.data.value">
-      <v-card variant="outlined" class="mb-4" data-test="channels">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{
-            t('admin.notifications.channels_title')
-          }}</v-card-title>
-          <template #append>
-            <v-menu location="bottom end">
-              <template #activator="{ props: menu }">
-                <v-btn
-                  v-bind="menu"
-                  color="primary"
-                  variant="tonal"
-                  :prepend-icon="msAdd"
-                  :disabled="channels.length >= NOTIFICATION_CHANNEL_LIMIT"
-                  data-test="channel-add"
-                  >{{ t('admin.notifications.add_channel') }}</v-btn
-                >
-              </template>
-              <v-list max-width="360" data-test="channel-add-menu">
-                <v-list-item
-                  v-for="type in NOTIFICATION_CHANNEL_TYPES"
-                  :key="type"
-                  :prepend-icon="CHANNEL_ICONS[type]"
-                  :data-type="type"
-                  @click="add(type)"
-                >
-                  <v-list-item-title>{{
-                    t(`admin.notifications.channel_types.${type}`)
-                  }}</v-list-item-title>
-                  <v-list-item-subtitle class="text-wrap">{{
-                    t(`admin.notifications.channel_type_hints.${type}`)
-                  }}</v-list-item-subtitle>
-                </v-list-item>
-              </v-list>
-            </v-menu>
-          </template>
-        </v-card-item>
-        <p
-          v-if="channels.length === 0"
-          class="text-body-medium text-muted px-4 pb-4"
-          data-test="channels-empty"
-        >
+    <div v-else-if="query.data.value" class="hb-stack">
+      <SettingsCard
+        :title="t('admin.notifications.channels_title')"
+        :icon="msNotifications"
+        data-test="channels"
+        data-setting="notifications-channels"
+      >
+        <template #actions>
+          <v-menu location="bottom end">
+            <template #activator="{ props: menu }">
+              <v-btn
+                v-bind="menu"
+                color="primary"
+                variant="tonal"
+                :prepend-icon="msAdd"
+                :disabled="channels.length >= NOTIFICATION_CHANNEL_LIMIT"
+                data-test="channel-add"
+                >{{ t('admin.notifications.add_channel') }}</v-btn
+              >
+            </template>
+            <v-list max-width="360" data-test="channel-add-menu">
+              <v-list-item
+                v-for="type in NOTIFICATION_CHANNEL_TYPES"
+                :key="type"
+                :prepend-icon="CHANNEL_ICONS[type]"
+                :data-type="type"
+                @click="add(type)"
+              >
+                <v-list-item-title>{{
+                  t(`admin.notifications.channel_types.${type}`)
+                }}</v-list-item-title>
+                <v-list-item-subtitle class="text-wrap">{{
+                  t(`admin.notifications.channel_type_hints.${type}`)
+                }}</v-list-item-subtitle>
+              </v-list-item>
+            </v-list>
+          </v-menu>
+        </template>
+        <p v-if="channels.length === 0" class="notifications-note" data-test="channels-empty">
           {{ t('admin.notifications.channels_empty') }}
         </p>
-        <v-list v-else density="comfortable" lines="two" class="bg-transparent py-0">
-          <v-list-item
+        <ul v-else class="hb-list-card hb-list-card--flush">
+          <!-- Toute la ligne ouvre le canal à la souris ; le nom est le bouton
+               du clavier et des lecteurs d'écran. -->
+          <li
             v-for="channel in channels"
             :key="channel.id"
-            :prepend-icon="CHANNEL_ICONS[channel.type]"
+            class="hb-list-card__row hb-list-card__row--clickable"
             :data-channel="channel.name"
             data-test="channel-row"
             @click="edit(channel)"
           >
-            <v-list-item-title>{{ channel.name }}</v-list-item-title>
-            <v-list-item-subtitle class="text-wrap">
-              {{ t(`admin.notifications.channel_types.${channel.type}`) }} ·
-              {{ t('admin.notifications.events_count', { count: enabledEvents(channel) }) }}
-            </v-list-item-subtitle>
-            <template #append>
+            <span class="hb-settings-card__icon" aria-hidden="true"
+              ><v-icon :icon="CHANNEL_ICONS[channel.type]" size="18"
+            /></span>
+            <div class="hb-list-card__main">
+              <div class="hb-list-card__title">
+                <button type="button" class="hb-list-card__open" @click.stop="edit(channel)">
+                  {{ channel.name }}
+                </button>
+              </div>
+              <div class="hb-list-card__meta">
+                {{ t(`admin.notifications.channel_types.${channel.type}`) }} ·
+                {{ t('admin.notifications.events_count', { count: enabledEvents(channel) }) }}
+              </div>
+            </div>
+            <div class="hb-list-card__actions">
               <StatusChip
                 :color="CHANNEL_STATE_COLORS[channelState(channel)]"
                 :label="t(`admin.notifications.channel_state.${channelState(channel)}`)"
@@ -272,7 +292,6 @@ const eventLabel = (event: NotificationLogEntry['event']) =>
                 :title="t('admin.notifications.test')"
                 :loading="testing === channel.id"
                 variant="text"
-                size="small"
                 data-test="channel-row-test"
                 @click.stop="test.mutate(channel)"
               />
@@ -281,124 +300,135 @@ const eventLabel = (event: NotificationLogEntry['event']) =>
                 :aria-label="t('admin.notifications.delete_channel', { name: channel.name })"
                 :title="t('admin.notifications.delete_channel', { name: channel.name })"
                 variant="text"
-                size="small"
+                color="error"
                 data-test="channel-row-delete"
                 @click.stop="askRemove(channel)"
               />
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-card>
+            </div>
+          </li>
+        </ul>
+      </SettingsCard>
 
-      <v-card variant="outlined" class="mb-6">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{
-            t('admin.notifications.general_title')
-          }}</v-card-title>
-        </v-card-item>
-        <v-card-text>
-          <v-form class="d-flex flex-wrap align-start ga-2" @submit.prevent="saveGeneral.mutate()">
+      <SettingsCard :title="t('admin.notifications.general_title')" :icon="msLink">
+        <v-form @submit.prevent="saveGeneral.mutate()">
+          <SettingRow
+            v-slot="{ labelId, helpId }"
+            :title="t('admin.notifications.public_url')"
+            :help="t('admin.notifications.public_url_hint')"
+          >
             <v-text-field
               v-model.trim="publicUrl"
-              class="flex-grow-1 general-url"
-              :label="t('admin.notifications.public_url')"
-              :hint="t('admin.notifications.public_url_hint')"
-              persistent-hint
+              :aria-labelledby="labelId"
+              :aria-describedby="helpId"
               :placeholder="t('admin.notifications.public_url_placeholder')"
               inputmode="url"
               autocomplete="off"
+              density="compact"
+              hide-details
               data-test="notifications-public-url"
+              data-setting="notifications-public-url"
             />
+          </SettingRow>
+          <div class="notifications-actions">
             <v-btn
               type="submit"
               color="primary"
-              class="mt-2"
+              variant="flat"
               :disabled="publicUrl === query.data.value.publicUrl"
               :loading="saveGeneral.isPending.value"
               data-test="notifications-public-url-save"
               >{{ t('common.action.save') }}</v-btn
             >
-          </v-form>
-        </v-card-text>
-      </v-card>
+          </div>
+        </v-form>
+      </SettingsCard>
 
-      <v-card variant="outlined" class="mb-6" data-test="notifications-digest">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{
-            t('admin.notifications.digest.title')
-          }}</v-card-title>
-          <v-card-subtitle class="text-wrap">{{
-            t('admin.notifications.digest.description')
-          }}</v-card-subtitle>
-        </v-card-item>
-        <v-card-text>
-          <v-form class="d-flex flex-wrap align-start ga-2" @submit.prevent="saveDigest.mutate()">
+      <SettingsCard
+        :title="t('admin.notifications.digest.title')"
+        :icon="msCalendarMonth"
+        :description="t('admin.notifications.digest.description')"
+        data-test="notifications-digest"
+        data-setting="notifications-digest"
+      >
+        <v-form @submit.prevent="saveDigest.mutate()">
+          <SettingRow v-slot="{ labelId }" :title="t('admin.notifications.digest.day')">
             <v-select
               v-model="digestDay"
-              class="digest-field"
               :items="dayItems"
-              :label="t('admin.notifications.digest.day')"
+              :aria-labelledby="labelId"
+              density="compact"
+              hide-details
               data-test="notifications-digest-day"
             />
+          </SettingRow>
+          <SettingRow v-slot="{ labelId }" :title="t('admin.notifications.digest.hour')">
             <v-select
               v-model="digestHour"
-              class="digest-field"
               :items="hourItems"
-              :label="t('admin.notifications.digest.hour')"
+              :aria-labelledby="labelId"
+              density="compact"
+              hide-details
               data-test="notifications-digest-hour"
             />
+          </SettingRow>
+          <div class="notifications-actions">
+            <p class="notifications-note flex-grow-1" data-test="notifications-digest-next">
+              {{
+                t('admin.notifications.digest.next', {
+                  date: format.dateTime(query.data.value.digest.nextAt),
+                })
+              }}
+            </p>
             <v-btn
               type="submit"
               color="primary"
-              class="mt-2"
+              variant="flat"
               :disabled="!digestChanged"
               :loading="saveDigest.isPending.value"
               data-test="notifications-digest-save"
               >{{ t('common.action.save') }}</v-btn
             >
-          </v-form>
-          <p class="text-body-small text-muted" data-test="notifications-digest-next">
-            {{
-              t('admin.notifications.digest.next', {
-                date: format.dateTime(query.data.value.digest.nextAt),
-              })
-            }}
-          </p>
-        </v-card-text>
-      </v-card>
+          </div>
+        </v-form>
+      </SettingsCard>
 
-      <h3 class="text-title-medium mb-2">{{ t('admin.notifications.log_title') }}</h3>
-      <p
-        v-if="query.data.value.log.length === 0"
-        class="text-body-medium text-muted"
-        data-test="notifications-log-empty"
+      <SettingsCard
+        :title="t('admin.notifications.log_title')"
+        :icon="msHistory"
+        data-setting="notifications-log"
       >
-        {{ t('admin.notifications.log_empty') }}
-      </p>
-      <v-list v-else density="compact" class="bg-transparent" data-test="notifications-log">
-        <v-list-item
-          v-for="entry in query.data.value.log"
-          :key="entry.id"
-          class="px-0"
-          data-test="notifications-log-row"
+        <p
+          v-if="query.data.value.log.length === 0"
+          class="notifications-note"
+          data-test="notifications-log-empty"
         >
-          <v-list-item-title class="text-wrap">{{ entry.title }}</v-list-item-title>
-          <v-list-item-subtitle class="text-wrap">
-            {{ format.dateTime(entry.at) }} · {{ eventLabel(entry.event) }}
-            <template v-if="entry.channel"> · {{ entry.channel.name }}</template>
-            <span v-if="entry.status === 'failed'" class="text-error">
-              · {{ errorText(entry.error, entry.httpStatus) }}</span
-            >
-          </v-list-item-subtitle>
-          <template #append>
+          {{ t('admin.notifications.log_empty') }}
+        </p>
+        <ul v-else class="hb-list-card hb-list-card--flush" data-test="notifications-log">
+          <li
+            v-for="entry in query.data.value.log"
+            :key="entry.id"
+            class="hb-list-card__row"
+            data-test="notifications-log-row"
+          >
+            <div class="hb-list-card__main">
+              <div class="notifications-log__title">{{ entry.title }}</div>
+              <div class="hb-list-card__meta">
+                {{ format.dateTime(entry.at) }} · {{ eventLabel(entry.event) }}
+                <template v-if="entry.channel"> · {{ entry.channel.name }}</template>
+                <span v-if="entry.status === 'failed'" class="text-error">
+                  · {{ errorText(entry.error, entry.httpStatus) }}</span
+                >
+              </div>
+            </div>
             <StatusChip
               :color="entry.status === 'sent' ? 'success' : 'error'"
               :label="t(`admin.notifications.status.${entry.status}`)"
             />
-          </template>
-        </v-list-item>
-      </v-list>
-    </template>
+          </li>
+        </ul>
+      </SettingsCard>
+    </div>
 
     <NotificationChannelDialog
       v-model="dialog"
@@ -419,11 +449,27 @@ const eventLabel = (event: NotificationLogEntry['event']) =>
 </template>
 
 <style scoped>
-.general-url {
-  min-width: min(100%, 320px);
+.notifications-note {
+  margin: 0;
+  padding: 8px 0 14px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
 }
-.digest-field {
-  flex: 1 1 160px;
-  max-width: 240px;
+.notifications-log__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Pied d'une carte : texte d'état à gauche, Enregistrer à droite. */
+.notifications-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  padding: 4px 0 14px;
+}
+.notifications-actions .notifications-note {
+  padding: 0;
 }
 </style>

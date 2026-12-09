@@ -222,7 +222,7 @@ describe('qBittorrent', () => {
     });
   });
 
-  it('refus du client (« Fails. ») → 502 avec son message', async () => {
+  it('refus de l’ajout (« Fails. ») → 502 avec un message traduit', async () => {
     const current = await open();
     qbitBasics(current.upstream.qbittorrent);
     current.upstream.qbittorrent.on('POST /api/v2/torrents/add', { text: 'Fails.' });
@@ -230,7 +230,40 @@ describe('qBittorrent', () => {
       urls: 'magnet:?xt=urn:btih:x',
     });
     expect(response.statusCode).toBe(502);
-    expect(response.json()).toMatchObject({ code: 'UPSTREAM_ERROR', message: 'Fails.' });
+    expect(response.json()).toMatchObject({
+      code: 'UPSTREAM_ERROR',
+      message: 'qbittorrent.api.add_failed',
+    });
+  });
+
+  it('ajout : réponse JSON de qBittorrent 5.x (succès, puis échec)', async () => {
+    const current = await open();
+    const qbit = current.upstream.qbittorrent;
+    qbitBasics(qbit);
+    const b = current.browser;
+    const file = {
+      files: [
+        { name: 'a.torrent', content: Buffer.from('d4:infod4:name1:aee').toString('base64') },
+      ],
+    };
+    let counts = { failure_count: 0, pending_count: 0, success_count: 1 };
+    qbit.on('POST /api/v2/torrents/add', () => ({
+      text: JSON.stringify({ added_torrent_ids: ['3dbfb87c'], ...counts }),
+    }));
+    expect((await b.post('/api/qbittorrent/add-file', file)).json()).toEqual({
+      ok: true,
+      count: 1,
+    });
+    expect((await b.post('/api/qbittorrent/add', { urls: 'magnet:?a' })).statusCode).toBe(200);
+    counts = { failure_count: 1, pending_count: 0, success_count: 0 };
+    for (const response of [
+      await b.post('/api/qbittorrent/add-file', file),
+      await b.post('/api/qbittorrent/add', { urls: 'magnet:?a' }),
+    ]) {
+      expect(response.statusCode).toBe(502);
+      // Jamais le corps brut de qBittorrent.
+      expect(response.json()).toMatchObject({ message: 'qbittorrent.api.add_failed' });
+    }
   });
 
   it('ajout : garde SSRF, fichiers contrôlés et envoyés en multipart', async () => {

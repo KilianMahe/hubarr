@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Entrées de la barre latérale (design/refonte/DESIGN.md §3) : services
+// Entrées de la barre latérale (design/cinema/DESIGN.md §3) : services
 // configurés, visibles dans le menu (`sidebar_hide_*`) et lisibles par le
 // compte, rangés par usage et non plus par famille de services :
 // - en tête : Accueil, Découvrir, Calendrier, Demandes ;
@@ -38,6 +38,7 @@ import {
   msTranslate,
   msTv,
 } from '../components/symbols';
+import { ACTIVITY_ROUTE_NAMES } from '../features/activity/activity-nav';
 import { MAINTENANCE_ROUTE_NAMES } from '../features/maintenance/maintenance-nav';
 import { calendarTabVisible, discoverTabVisible, weeklyDigestVisible } from './home-tabs';
 import {
@@ -274,15 +275,18 @@ export function buildDrawerSections(
           [serviceRow(services, id)].filter((i) => i !== null),
         )
       : null;
-  const activity = group(
-    'activity',
-    'sidebar.nav.activity',
-    msPlayCircle,
-    ACTIVITY_SOURCES.filter((id) => shown(services, id))
-      .map((id) => serviceRow(services, id))
-      .filter((item): item is DrawerServiceItem => item !== null),
-    'streams',
-  );
+  // Activité : la page unique (lot 9), active aussi sur ses onglets et fiches
+  // utilisateur ; compteur des lectures en cours.
+  const activity: DrawerServiceItem | null = ACTIVITY_SOURCES.some((id) => shown(services, id))
+    ? {
+        key: 'activity',
+        labelKey: 'sidebar.nav.activity',
+        icon: msPlayCircle,
+        to: { name: 'activity' },
+        activeRoutes: ACTIVITY_ROUTE_NAMES,
+        badge: 'streams',
+      }
+    : null;
   const pipelineItems = [
     downloads,
     single('prowlarr', 'sidebar.nav.indexers', msRadar),

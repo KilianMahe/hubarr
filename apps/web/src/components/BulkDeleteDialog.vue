@@ -45,7 +45,6 @@ watch(open, (value) => {
       :label="t(`${i18nPrefix}.delete_files`)"
       density="compact"
       hide-details
-      color="error"
       data-test="bulk-delete-files"
     />
     <v-checkbox
@@ -53,13 +52,12 @@ watch(open, (value) => {
       :label="t(`${i18nPrefix}.delete_exclude`)"
       density="compact"
       hide-details
-      color="error"
     />
-    <ul class="bulk-delete-list text-body-small text-muted mt-2">
+    <ul class="bulk-delete-list mt-3">
       <li v-for="(title, index) in titles" :key="index">{{ title }}</li>
     </ul>
     <template #actions>
-      <v-btn variant="text" @click="open = false">{{ t(`${i18nPrefix}.cancel`) }}</v-btn>
+      <v-btn variant="outlined" @click="open = false">{{ t(`${i18nPrefix}.cancel`) }}</v-btn>
       <v-btn
         color="error"
         variant="flat"
@@ -75,7 +73,12 @@ watch(open, (value) => {
 <style scoped>
 .bulk-delete-list {
   max-height: 150px;
+  margin: 0;
   overflow-y: auto;
-  padding-left: 20px;
+  padding: 10px 14px 10px 32px;
+  border-radius: var(--hb-radius-tile);
+  background: rgb(var(--v-theme-surface-alt));
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
 }
 </style>

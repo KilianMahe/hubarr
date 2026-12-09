@@ -7,7 +7,13 @@
 // jour complète, épisode par une réattribution ; une saison changée sans
 // épisode est refusée. Actions groupées sur les lignes cochées : appliquer une
 // valeur (saison, qualité, langue, groupe, type, drapeaux) ou attribuer des
-// épisodes dans l'ordre.
+// épisodes dans l'ordre. Sur mobile, le tableau passe en cartes : une par
+// fichier (case, chemin complet, suppression, puis les champs deux par deux,
+// chacun sous son libellé de colonne).
+// Performances (séries de centaines d'épisodes) : une ligne par composant
+// (`SeriesFileRow`) qui ne rend qu'elle quand elle change, listes de choix et
+// index (originaux, épisodes par saison, lignes modifiées) calculés une fois,
+// et premier affichage par paquets pour ne pas figer la page.
 import {
   FILE_LANGUAGE_CHOICES,
   INDEXER_FLAGS,
@@ -15,18 +21,19 @@ import {
   type ArrNamedItem,
   type Episode,
 } from '@hubarr/shared';
-import { msDelete } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
-import { seriesSize } from './library';
+import SeriesFileRow from './SeriesFileRow.vue';
 import { seriesApi, seriesKeys } from './series-api';
 import { fileRowsOf, isRowDirty, rowChanges, type FileRow } from './series-detail';
 
 const props = defineProps<{ slug: string; seriesId: number; season?: number | null }>();
 const emit = defineEmits<{ saved: [] }>();
 const { t } = useI18n();
+const { smAndDown } = useDisplay();
 
 const files = useQuery({
   queryKey: computed(() => seriesKeys.seriesSection(props.slug, props.seriesId, 'files')),
@@ -63,13 +70,37 @@ watch(
   { immediate: true },
 );
 const loading = computed(() => files.isPending.value || episodes.isPending.value);
-const originalOf = (row: FileRow) => originals.value.find((item) => item.fileId === row.fileId);
+const originalsById = computed(() => new Map(originals.value.map((row) => [row.fileId, row])));
+const originalOf = (row: FileRow) => originalsById.value.get(row.fileId);
 const dirty = computed(() =>
   rows.value.filter((row) => {
     const original = originalOf(row);
     return original !== undefined && isRowDirty(original, row, episodeList.value);
   }),
 );
+const dirtyIds = computed(() => new Set(dirty.value.map((row) => row.fileId)));
+
+// Premier affichage par paquets : 40 lignes, puis 40 de plus à chaque image.
+const BATCH = 40;
+const shown = ref(BATCH);
+let frame = 0;
+function grow(): void {
+  if (shown.value >= rows.value.length) return;
+  shown.value += BATCH;
+  frame = requestAnimationFrame(grow);
+}
+watch(
+  () => rows.value.length,
+  () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(grow);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame);
+});
+const visibleRows = computed(() => rows.value.slice(0, shown.value));
 
 // ── Choix ───────────────────────────────────────────────────────────────────
 
@@ -85,26 +116,52 @@ const seasonItems = computed(() =>
         : `S${String(season).padStart(2, '0')}`,
   })),
 );
-function episodeItems(season: number) {
-  return [
-    { value: null, title: '—' },
-    ...episodeList.value
-      .filter((episode) => episode.seasonNumber === season)
-      .sort((a, b) => a.episodeNumber - b.episodeNumber)
-      .map((episode) => ({
-        value: episode.episodeNumber,
-        title: `E${String(episode.episodeNumber).padStart(2, '0')} — ${episode.title ?? ''}`,
-      })),
-  ];
+interface EpisodeItem {
+  value: number | null;
+  title: string;
+}
+/** Choix d'épisode par saison, calculés une fois pour toutes les lignes. */
+const episodeItemsBySeason = computed(() => {
+  const bySeason = new Map<number, EpisodeItem[]>();
+  const sorted = [...episodeList.value].sort((a, b) => a.episodeNumber - b.episodeNumber);
+  for (const episode of sorted) {
+    let items = bySeason.get(episode.seasonNumber);
+    if (items === undefined) {
+      items = [{ value: null, title: '—' }];
+      bySeason.set(episode.seasonNumber, items);
+    }
+    items.push({
+      value: episode.episodeNumber,
+      title: `E${String(episode.episodeNumber).padStart(2, '0')} — ${episode.title ?? ''}`,
+    });
+  }
+  return bySeason;
+});
+const NO_EPISODE: EpisodeItem[] = [{ value: null, title: '—' }];
+function episodeItems(season: number): EpisodeItem[] {
+  return episodeItemsBySeason.value.get(season) ?? NO_EPISODE;
 }
 const qualityItems = computed(() =>
   (qualities.data.value ?? []).map((quality) => ({ value: quality.id, title: quality.name })),
 );
+const LANGUAGE_CHOICES: ArrNamedItem[] = [...FILE_LANGUAGE_CHOICES];
+/** Langues proposées : la liste commune (même tableau), plus celles du fichier hors liste. */
 function languageItems(row: FileRow): ArrNamedItem[] {
   const extra = row.languages.filter(
     (language) => !FILE_LANGUAGE_CHOICES.some((choice) => choice.id === language.id),
   );
-  return [...FILE_LANGUAGE_CHOICES, ...extra];
+  return extra.length === 0 ? LANGUAGE_CHOICES : [...FILE_LANGUAGE_CHOICES, ...extra];
+}
+// Identifiants des langues, gardés tant que le tableau de langues de la ligne
+// ne change pas (il est remplacé à chaque modification).
+const languageIdsCache = new WeakMap<readonly ArrNamedItem[], number[]>();
+function languageIds(row: FileRow): number[] {
+  let ids = languageIdsCache.get(row.languages);
+  if (ids === undefined) {
+    ids = row.languages.map((language) => language.id);
+    languageIdsCache.set(row.languages, ids);
+  }
+  return ids;
 }
 const RELEASE_TYPE_KEYS: Record<(typeof RELEASE_TYPES)[number], string> = {
   singleEpisode: 'media.series.filemanager.release_type_single',
@@ -135,9 +192,13 @@ function setLanguages(row: FileRow, ids: number[]): void {
 // ── Actions groupées ────────────────────────────────────────────────────────
 
 const selected = ref<number[]>([]);
-const selectedRows = computed(() =>
-  rows.value.filter((row) => selected.value.includes(row.fileId)),
-);
+const selectedIds = computed(() => new Set(selected.value));
+const selectedRows = computed(() => rows.value.filter((row) => selectedIds.value.has(row.fileId)));
+function select(row: FileRow, on: boolean): void {
+  selected.value = on
+    ? [...selected.value, row.fileId]
+    : selected.value.filter((id) => id !== row.fileId);
+}
 type BulkField = 'season' | 'episode' | 'quality' | 'language' | 'group' | 'releaseType' | 'flags';
 const bulk = reactive<{
   field: BulkField | null;
@@ -395,10 +456,14 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
       </div>
 
       <div class="series-files__scroll">
-        <v-table density="compact" class="series-files">
+        <v-table
+          density="compact"
+          class="series-files"
+          :class="{ 'series-files--stacked': smAndDown }"
+        >
           <thead>
             <tr>
-              <th style="width: 36px" />
+              <th class="series-files__check" />
               <th>{{ t('media.series.filemanager.col_path') }}</th>
               <th>{{ t('media.series.filemanager.col_season') }}</th>
               <th>{{ t('media.series.filemanager.col_episode') }}</th>
@@ -412,93 +477,25 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="row in rows"
+            <SeriesFileRow
+              v-for="row in visibleRows"
               :key="row.fileId"
-              :class="{ 'series-files__row--dirty': dirty.includes(row) }"
-              data-test="series-file-row"
-            >
-              <td>
-                <v-checkbox-btn v-model="selected" :value="row.fileId" color="service" />
-              </td>
-              <td class="series-files__path" :title="row.path">{{ row.path }}</td>
-              <td>
-                <v-select
-                  v-bind="field"
-                  :model-value="row.seasonNumber"
-                  :items="seasonItems"
-                  class="series-files__narrow"
-                  @update:model-value="(value: number) => setSeason(row, value)"
-                />
-              </td>
-              <td>
-                <v-select
-                  v-bind="field"
-                  v-model="row.episodeNumber"
-                  :items="episodeItems(row.seasonNumber)"
-                  class="series-files__wide"
-                  data-test="series-file-episode"
-                />
-              </td>
-              <td>
-                <v-select
-                  v-bind="field"
-                  v-model="row.qualityId"
-                  :items="qualityItems"
-                  class="series-files__wide"
-                  data-test="series-file-quality"
-                />
-              </td>
-              <td>
-                <v-select
-                  v-bind="field"
-                  :model-value="row.languages.map((language) => language.id)"
-                  :items="languageItems(row)"
-                  item-title="name"
-                  item-value="id"
-                  multiple
-                  chips
-                  class="series-files__wide"
-                  @update:model-value="(ids: number[]) => setLanguages(row, ids)"
-                />
-              </td>
-              <td>
-                <v-text-field
-                  v-bind="field"
-                  v-model="row.releaseGroup"
-                  class="series-files__narrow"
-                />
-              </td>
-              <td>
-                <v-select
-                  v-bind="field"
-                  v-model="row.releaseType"
-                  :items="releaseTypeItems"
-                  class="series-files__wide"
-                />
-              </td>
-              <td>
-                <v-select
-                  v-bind="field"
-                  v-model="row.indexerFlags"
-                  :items="flagItems"
-                  class="series-files__wide"
-                />
-              </td>
-              <td class="text-no-wrap text-muted">{{ seriesSize(t, row.size) }}</td>
-              <td>
-                <v-btn
-                  :icon="msDelete"
-                  size="x-small"
-                  variant="text"
-                  color="error"
-                  :aria-label="t('media.series.detail.delete_file')"
-                  :title="t('media.series.detail.delete_file')"
-                  data-test="series-file-delete"
-                  @click="askDelete(row.fileId)"
-                />
-              </td>
-            </tr>
+              :row="row"
+              :dirty="dirtyIds.has(row.fileId)"
+              :selected="selectedIds.has(row.fileId)"
+              :language-ids="languageIds(row)"
+              :season-items="seasonItems"
+              :episode-items="episodeItems(row.seasonNumber)"
+              :quality-items="qualityItems"
+              :language-items="languageItems(row)"
+              :release-type-items="releaseTypeItems"
+              :flag-items="flagItems"
+              @patch="(changes) => Object.assign(row, changes)"
+              @season="(season) => setSeason(row, season)"
+              @languages="(ids) => setLanguages(row, ids)"
+              @select="(on) => select(row, on)"
+              @delete="askDelete(row.fileId)"
+            />
           </tbody>
         </v-table>
       </div>
@@ -540,19 +537,19 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
   font-size: 0.8rem;
   min-width: 1100px;
 }
-.series-files__path {
+.series-files :deep(.series-files__path) {
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.series-files__narrow {
-  min-width: 90px;
+.series-files :deep(.series-files__narrow) {
+  min-width: 104px;
 }
-.series-files__wide {
+.series-files :deep(.series-files__wide) {
   min-width: 150px;
 }
-.series-files__row--dirty {
+.series-files :deep(.series-files__row--dirty) {
   background: rgba(var(--v-theme-warning), 0.08);
 }
 .series-files__bulk {
@@ -565,5 +562,65 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
 }
 .series-files__bulk-field {
   max-width: 220px;
+}
+.series-files__check,
+.series-files :deep(.series-files__check) {
+  width: 36px;
+}
+/* Mobile : une carte par fichier, grille de 4 colonnes (case, chemin sur
+   deux, suppression), puis les champs sur deux colonnes chacun. */
+.series-files--stacked {
+  min-width: 0;
+}
+.series-files--stacked thead {
+  display: none;
+}
+.series-files--stacked tbody {
+  display: block;
+}
+.series-files--stacked tbody tr {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 10px 12px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.series-files--stacked.v-table :deep(tbody > tr > td) {
+  height: auto;
+  padding: 0;
+  border-bottom: 0;
+}
+.series-files--stacked :deep(.series-files__check) {
+  width: auto;
+}
+.series-files--stacked :deep(.series-files__path) {
+  grid-column: 2 / 4;
+  max-width: none;
+  font-size: 0.8125rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.series-files--stacked :deep(.series-files__field),
+.series-files--stacked :deep(.series-files__size) {
+  grid-column: span 2;
+  min-width: 0;
+}
+.series-files--stacked :deep(.series-files__field)::before,
+.series-files--stacked :deep(.series-files__size)::before {
+  content: attr(data-label);
+  display: block;
+  margin-bottom: 4px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.series-files--stacked :deep(.series-files__narrow),
+.series-files--stacked :deep(.series-files__wide) {
+  min-width: 0;
+}
+.series-files--stacked :deep(.series-files__delete) {
+  grid-column: 4;
+  grid-row: 1;
 }
 </style>

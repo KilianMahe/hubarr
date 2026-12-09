@@ -263,6 +263,16 @@ async function requestOptions(
   return first === undefined ? null : { advanced, servers: [first, ...rest] };
 }
 
+/**
+ * Utilisateur lié relu seul : des droits changés dans Seerr (« Demandes
+ * avancées ») valent aussitôt, sans attendre la fin de la lecture partagée de
+ * la liste (#323). Lecture impossible : celui de la liste.
+ */
+async function freshSeerrUser(client: SeerrClient, user: SeerrUser): Promise<SeerrUser> {
+  const row = await client.optional(client.get(`/user/${String(user.id)}`), null);
+  return (row === null ? null : toSeerrUser(asRow(row))) ?? user;
+}
+
 export async function requestInfo(
   app: FastifyInstance,
   account: Account,
@@ -271,7 +281,8 @@ export async function requestInfo(
 ): Promise<SeerrRequestInfo> {
   const client = seerr(app);
   const [details, list] = await Promise.all([client.get(`/${type}/${id}`), seerrUsers(app)]);
-  const { user } = linkedSeerrUser(account, list);
+  const linked = linkedSeerrUser(account, list).user;
+  const user = linked === null ? null : await freshSeerrUser(client, linked);
   const options = requestOptions(client, type, isAdvanced(user));
   let quota: SeerrRequestInfo['quota'] = null;
   if (user !== null) {

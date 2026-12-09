@@ -40,9 +40,9 @@ const duration = computed(() => {
 </script>
 
 <template>
-  <v-card variant="flat" border class="widget" :data-pool="pool.name">
+  <v-card class="widget" :data-pool="pool.name">
     <div class="widget__head">
-      <h2 class="widget__title mono">{{ pool.name }}</h2>
+      <h2 class="widget__title">{{ pool.name }}</h2>
       <StatusDot
         class="text-body-small ms-auto"
         :color="poolTone(pool)"
@@ -53,18 +53,18 @@ const duration = computed(() => {
     <div class="pool__top">
       <dl class="pool__facts text-body-small">
         <dt class="text-muted">{{ t('truenas.pool.topology') }}</dt>
-        <dd class="mono" data-test="pool-topology">{{ topology }}</dd>
+        <dd class="num" data-test="pool-topology">{{ topology }}</dd>
         <dt class="text-muted">{{ t('truenas.pool.usable') }}</dt>
-        <dd class="mono">{{ pool.size === null ? '—' : format.bytes(pool.size) }}</dd>
+        <dd class="num">{{ pool.size === null ? '—' : format.bytes(pool.size) }}</dd>
         <dt class="text-muted">{{ t('truenas.pool.free') }}</dt>
-        <dd class="mono">{{ pool.free === null ? '—' : format.bytes(pool.free) }}</dd>
+        <dd class="num">{{ pool.free === null ? '—' : format.bytes(pool.free) }}</dd>
         <dt class="text-muted">{{ t('truenas.pool.last_scrub') }}</dt>
-        <dd class="mono" data-test="pool-last-scrub">
+        <dd class="num" data-test="pool-last-scrub">
           {{ pool.lastScrub?.at ? format.dateTime(pool.lastScrub.at) : '—' }}
         </dd>
         <template v-if="duration">
           <dt class="text-muted">{{ t('truenas.pool.scrub_duration') }}</dt>
-          <dd class="mono">{{ duration }}</dd>
+          <dd class="num">{{ duration }}</dd>
         </template>
       </dl>
       <RingGauge
@@ -93,29 +93,29 @@ const duration = computed(() => {
     <dl class="pool__storage text-body-small" data-test="pool-storage">
       <div>
         <dt class="text-muted">{{ t('truenas.pool.disks_errors') }}</dt>
-        <dd class="mono" :class="{ 'text-warning': withErrors > 0 }">
+        <dd class="num" :class="{ 'text-warning': withErrors > 0 }">
           {{ t('truenas.pool.of', { count: withErrors, total: pool.disks.length }) }}
         </dd>
       </div>
       <div>
         <dt class="text-muted">{{ t('truenas.pool.data_vdevs') }}</dt>
-        <dd class="mono">{{ pool.topology.dataVdevs }}</dd>
+        <dd class="num">{{ pool.topology.dataVdevs }}</dd>
       </div>
       <div>
         <dt class="text-muted">{{ t('truenas.pool.caches') }}</dt>
-        <dd class="mono">{{ pool.topology.caches }}</dd>
+        <dd class="num">{{ pool.topology.caches }}</dd>
       </div>
       <div>
         <dt class="text-muted">{{ t('truenas.pool.logs') }}</dt>
-        <dd class="mono">{{ pool.topology.logs }}</dd>
+        <dd class="num">{{ pool.topology.logs }}</dd>
       </div>
       <div>
         <dt class="text-muted">{{ t('truenas.pool.spares') }}</dt>
-        <dd class="mono">{{ pool.topology.spares }}</dd>
+        <dd class="num">{{ pool.topology.spares }}</dd>
       </div>
       <div>
         <dt class="text-muted">{{ t('truenas.pool.total_disks') }}</dt>
-        <dd class="mono">{{ pool.disks.length }}</dd>
+        <dd class="num">{{ pool.disks.length }}</dd>
       </div>
     </dl>
   </v-card>

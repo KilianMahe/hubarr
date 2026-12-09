@@ -371,7 +371,7 @@ describe('envoi de test', () => {
         {
           title: TEST_TITLE,
           url: 'https://hubarr.example.test/hubarr/admin/settings/notifications',
-          color: 0x60a5fa,
+          color: 0xb9c6ff,
           timestamp: new Date(now).toISOString(),
         },
       ],

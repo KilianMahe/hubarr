@@ -33,7 +33,7 @@ const updates = computed(() => pendingUpdates(query.data.value?.services ?? []))
     <ul v-else class="updates-list">
       <li v-for="service in updates" :key="service.key" data-test="update-row">
         <span class="text-body-medium text-truncate flex-grow-1">{{ service.name }}</span>
-        <span class="text-body-small text-muted mono">
+        <span class="text-body-small text-muted num">
           {{ service.version ?? '?' }} → {{ service.update?.version }}
         </span>
         <v-btn

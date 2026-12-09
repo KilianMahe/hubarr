@@ -1,57 +1,68 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Grille des widgets de l'accueil (lot 9, design/refonte/DESIGN.md §4) :
-// 12 colonnes et rangées de hauteur fixe sur grand écran, flux dense (un trou
-// se comble par le widget suivant qui y tient) ; une colonne à la hauteur du
-// contenu sur mobile.
+// Grille des widgets de l'accueil (lot 9 ; grille « Cinéma » du lot 6,
+// design/cinema/DESIGN.md §4, planches `PC-Accueil-Edition` et `B2-Edit`) :
+// 12 colonnes et rangées de 150 px sur grand écran, 2 colonnes et rangées de
+// 140 px sur mobile (taille S, M ou L), flux dense (un trou se comble par le
+// widget suivant qui y tient). Le contenu qui dépasse défile dans la carte.
 //
-// Mode édition : chaque widget porte une barre (poignée, nom, taille,
-// retrait) et, sur grand écran, une poignée de redimensionnement ; son contenu
-// reste visible mais inerte.
+// Mode édition : chaque widget est bordé de pointillés `bar-2` et porte trois
+// poignées rondes aux coins (déplacer, retirer, redimensionner) ; son contenu
+// reste net mais inerte. Un clic, un toucher ou le focus d'une poignée le
+// sélectionne (bordure `primary`, `v-model:selected`) : la barre mobile agit
+// sur le widget sélectionné (taille S/M/L, avant/après).
 // - Déplacer : glisser la poignée (souris ou doigt) : le widget suit le
 //   pointeur, un emplacement réservé montre où il sera déposé et les autres
 //   s'écartent ; la disposition change au relâchement, Échap annule. Au
 //   clavier : Espace ou Entrée saisit le widget, les flèches le déplacent,
-//   Espace ou Entrée le dépose, Échap annule. Sur mobile, boutons
-//   Monter/Descendre en plus.
-// - Redimensionner : glisser la poignée du coin (la taille suit les cases), ou
-//   au clavier sur cette poignée : flèches gauche/droite pour la largeur,
-//   haut/bas pour la hauteur.
+//   Espace ou Entrée le dépose, Échap annule. Sans glisser (WCAG 2.5.7) :
+//   boutons avant/après de la barre mobile (`step`).
+// - Redimensionner : glisser la poignée du coin (la taille suit les cases,
+//   affichée « colonnes × rangées » pendant le geste), ou au clavier sur cette
+//   poignée : flèches gauche/droite pour la largeur, haut/bas pour la hauteur.
+//   Sur mobile, le geste et les flèches choisissent S, M ou L.
 // Chaque changement est annoncé (région `aria-live`).
-import { HOME_GRID_COLUMNS, type HomeLayoutItem, type HomeWidgetId } from '@hubarr/shared';
+import {
+  HOME_GRID_COLUMNS,
+  HOME_MOBILE_SPANS,
+  type HomeLayoutItem,
+  type HomeMobileSize,
+  type HomeWidgetId,
+} from '@hubarr/shared';
 import { computed, nextTick, onBeforeUnmount, ref, type ComponentPublicInstance } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-  msArrowDownward,
-  msArrowUpward,
-  msClose,
-  msDragIndicator,
-  msOpenInFull,
-} from '../../components/symbols';
+import { msDragIndicator, msOpenInFull, msRemove } from '../../components/symbols';
 import { moveItem } from '../../app/sortable';
 import {
   HOME_GRID_GAP,
+  HOME_MOBILE_GRID_GAP,
+  HOME_MOBILE_ROW_HEIGHT,
   HOME_ROW_HEIGHT,
   displaySpan,
   edgeScroll,
   gridTargetIndex,
+  mobileSizeFromCells,
   moveBy,
   removeAt,
+  resizeMobileTo,
   resizeTo,
   sizeFromDrag,
 } from './home-grid';
 import { HOME_WIDGET_DEFS } from './home-widgets';
+import WidgetSizeProvider from './WidgetSizeProvider.vue';
 
 const props = defineProps<{
   widgets: HomeLayoutItem[];
   editing: boolean;
-  /** 1 sur mobile (ordre seul), 12 sinon. */
+  /** 2 sur mobile (tailles S, M, L), 12 sinon. */
   columns: number;
   /** Largeur minimale affichée (écran moyen). */
   minSpan: number;
 }>();
 const emit = defineEmits<{ 'update:widgets': [widgets: HomeLayoutItem[]] }>();
 defineSlots<{ default(props: { id: HomeWidgetId }): unknown }>();
+/** Widget sélectionné en mode édition. */
+const selected = defineModel<HomeWidgetId | null>('selected', { default: null });
 
 const { t } = useI18n();
 // La grille est rendue par `TransitionGroup` : déplacements animés pendant le
@@ -60,7 +71,9 @@ const { t } = useI18n();
 // après le relâchement et repousserait les widgets.
 const group = ref<ComponentPublicInstance | null>(null);
 const grid = computed(() => (group.value?.$el as HTMLElement | undefined) ?? null);
-const single = computed(() => props.columns < HOME_GRID_COLUMNS);
+const mobile = computed(() => props.columns < HOME_GRID_COLUMNS);
+const rowHeight = computed(() => (mobile.value ? HOME_MOBILE_ROW_HEIGHT : HOME_ROW_HEIGHT));
+const gap = computed(() => (mobile.value ? HOME_MOBILE_GRID_GAP : HOME_GRID_GAP));
 
 const nameOf = (id: HomeWidgetId) => t(HOME_WIDGET_DEFS[id].labelKey);
 const indexOf = (id: HomeWidgetId) => props.widgets.findIndex((item) => item.id === id);
@@ -131,6 +144,7 @@ function onHandleBlur(id: HomeWidgetId, event: FocusEvent): void {
   if (grabbed.value?.id === id && event.relatedTarget instanceof Element) grabbed.value = null;
 }
 
+/** Avance ou recule le widget `id` d'une place (boutons avant/après, sans glisser). */
 function step(id: HomeWidgetId, delta: -1 | 1): void {
   update(moveBy(props.widgets, indexOf(id), delta));
   void nextTick(() => {
@@ -138,14 +152,30 @@ function step(id: HomeWidgetId, delta: -1 | 1): void {
   });
 }
 
+/** Taille mobile S, M ou L du widget `id` (barre d'édition mobile). */
+function setMobileSize(id: HomeWidgetId, m: HomeMobileSize): void {
+  const index = indexOf(id);
+  const next = resizeMobileTo(props.widgets, index, m);
+  update(next);
+  announceMobileSize(id, next[index]?.m ?? m);
+}
+function announceMobileSize(id: HomeWidgetId, m: HomeMobileSize): void {
+  announcement.value = t('dashboard.layout.announce.resized_mobile', {
+    name: nameOf(id),
+    size: t(`dashboard.layout.mobile_size.${m}`),
+  });
+}
+defineExpose({ step, setMobileSize });
+
 function remove(id: HomeWidgetId): void {
   const index = indexOf(id);
   const name = nameOf(id);
   const next = removeAt(props.widgets, index);
   update(next);
   announcement.value = t('dashboard.layout.announce.removed', { name });
-  // Le focus passe au widget suivant (ou précédent).
+  // Le focus (et la sélection) passent au widget suivant (ou précédent).
   const neighbour = next[Math.min(index, next.length - 1)];
+  selected.value = neighbour?.id ?? null;
   if (neighbour !== undefined) void refocus(neighbour.id, 'handle');
 }
 
@@ -162,14 +192,30 @@ function onResizeKey(id: HomeWidgetId, event: KeyboardEvent): void {
   const index = indexOf(id);
   const item = props.widgets[index];
   if (item === undefined) return;
+  if (mobile.value) {
+    const span = HOME_MOBILE_SPANS[item.m];
+    const m = mobileSizeFromCells(id, item.m, span.w + (delta[0] ?? 0), span.h + (delta[1] ?? 0));
+    if (m !== item.m) setMobileSize(id, m);
+    return;
+  }
   const next = resizeTo(props.widgets, index, item.w + (delta[0] ?? 0), item.h + (delta[1] ?? 0));
   update(next);
-  const size = next[index] ?? item;
+  announceSize(id, next[index] ?? item);
+}
+function announceSize(id: HomeWidgetId, size: { w: number; h: number }): void {
   announcement.value = t('dashboard.layout.announce.resized', {
     name: nameOf(id),
     w: size.w,
     h: size.h,
   });
+}
+
+/** Widget dont la taille s'affiche (geste ou focus de la poignée de redimensionnement). */
+const sizing = ref<HomeWidgetId | null>(null);
+function sizeLabel(item: HomeLayoutItem): string {
+  return mobile.value
+    ? t(`dashboard.layout.mobile_size.${item.m}`)
+    : t('dashboard.layout.size', { w: item.w, h: item.h });
 }
 
 // ── Glisser-déposer (souris ou doigt) ───────────────────────────────────────
@@ -253,8 +299,7 @@ function cellAttrs(cell: Cell): Record<string, unknown> {
   if (cell.kind === 'placeholder') {
     return {
       class: 'home-placeholder',
-      // Sur mobile, la hauteur du widget saisi ; sinon, ses cases.
-      style: single.value ? { height: `${current?.height ?? 0}px` } : cellStyle(cell.item),
+      style: cellStyle(cell.item),
       'data-cell': '',
       'aria-hidden': 'true',
       'data-test': 'home-grid-placeholder',
@@ -268,6 +313,7 @@ function cellAttrs(cell: Cell): Record<string, unknown> {
         'home-widget--dragging': dragging.value === id,
         'home-widget--floating': floating,
         'home-widget--grabbed': grabbed.value?.id === id,
+        'home-widget--selected': props.editing && selected.value === id,
       },
     ],
     style:
@@ -292,6 +338,7 @@ function startDrag(id: HomeWidgetId, event: PointerEvent): void {
   const cell = grid.value?.querySelector<HTMLElement>(`[data-widget="${id}"]`);
   if (!cell) return;
   event.preventDefault();
+  selected.value = id;
   const rect = cell.getBoundingClientRect();
   pointer.x = event.clientX;
   pointer.y = event.clientY;
@@ -368,49 +415,69 @@ function startDrag(id: HomeWidgetId, event: PointerEvent): void {
 function startResize(id: HomeWidgetId, event: PointerEvent): void {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   event.preventDefault();
+  selected.value = id;
   const item = props.widgets[indexOf(id)];
   const width = grid.value?.getBoundingClientRect().width ?? 0;
   if (item === undefined || width === 0) return;
-  const columnWidth = (width - HOME_GRID_GAP * (props.columns - 1)) / props.columns;
-  const start = { w: item.w, h: item.h, x: event.clientX, y: event.clientY };
+  const columnWidth = (width - gap.value * (props.columns - 1)) / props.columns;
+  // Sur mobile, le geste part des cases de la taille S, M ou L.
+  const cells = mobile.value ? HOME_MOBILE_SPANS[item.m] : item;
+  const start = { w: cells.w, h: cells.h, x: event.clientX, y: event.clientY };
   dragging.value = id;
+  sizing.value = id;
   gesture(
     (move) => {
-      const size = sizeFromDrag(start, move.clientX - start.x, move.clientY - start.y, columnWidth);
+      const size = sizeFromDrag(
+        start,
+        move.clientX - start.x,
+        move.clientY - start.y,
+        columnWidth,
+        {
+          row: rowHeight.value,
+          gap: gap.value,
+        },
+      );
       const index = indexOf(id);
       const current = props.widgets[index];
+      if (current === undefined) return;
+      if (mobile.value) {
+        const m = mobileSizeFromCells(id, current.m, size.w, size.h);
+        if (m !== current.m) update(resizeMobileTo(props.widgets, index, m));
+        return;
+      }
       const next = resizeTo(props.widgets, index, size.w, size.h);
       const after = next[index];
-      if (current === undefined || after === undefined) return;
+      if (after === undefined) return;
       if (after.w !== current.w || after.h !== current.h) update(next);
     },
     () => {
       dragging.value = null;
+      sizing.value = null;
       const size = props.widgets[indexOf(id)];
-      if (size !== undefined)
-        announcement.value = t('dashboard.layout.announce.resized', {
-          name: nameOf(id),
-          w: size.w,
-          h: size.h,
-        });
+      if (size === undefined) return;
+      if (mobile.value) announceMobileSize(id, size.m);
+      else announceSize(id, size);
     },
   );
 }
 
-const gridStyle = computed(() =>
-  single.value
-    ? undefined
-    : {
-        gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))`,
-        gridAutoRows: `${HOME_ROW_HEIGHT}px`,
-      },
-);
+const gridStyle = computed(() => ({
+  gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))`,
+  gridAutoRows: `${rowHeight.value}px`,
+  gap: `${gap.value}px`,
+}));
 function cellStyle(item: HomeLayoutItem) {
-  if (single.value) return undefined;
-  return {
-    gridColumn: `span ${displaySpan(item.w, props.columns, props.minSpan)}`,
-    gridRow: `span ${item.h}`,
-  };
+  const span = displaySpan(item, props.columns, props.minSpan);
+  return { gridColumn: `span ${span.w}`, gridRow: `span ${span.h}` };
+}
+
+/** Sélection en mode édition : clic ou toucher sur le widget, focus d'une poignée. */
+function select(id: HomeWidgetId): void {
+  if (props.editing) selected.value = id;
+}
+function onResizeFocus(id: HomeWidgetId): void {
+  select(id);
+  sizing.value = id;
 }
 </script>
 
@@ -423,7 +490,7 @@ function cellStyle(item: HomeLayoutItem) {
     :css="false"
     class="home-grid"
     :class="{
-      'home-grid--single': single,
+      'home-grid--mobile': mobile,
       'home-grid--editing': editing,
       'home-grid--dragging': drag !== null,
     }"
@@ -436,84 +503,68 @@ function cellStyle(item: HomeLayoutItem) {
       v-for="cell in cells"
       :key="cell.kind === 'placeholder' ? '__placeholder' : cell.item.id"
       v-bind="cellAttrs(cell)"
+      @click="cell.kind === 'widget' && select(cell.item.id)"
     >
       <template v-if="cell.kind === 'placeholder'">{{ nameOf(cell.item.id) }}</template>
       <template v-else>
         <div
-          v-if="editing"
-          class="home-widget__bar"
-          role="group"
-          :aria-label="nameOf(cell.item.id)"
+          class="home-widget__body"
+          :inert="editing || undefined"
+          :data-empty="t('dashboard.layout.no_content')"
         >
+          <WidgetSizeProvider :size="{ w: cell.item.w, h: cell.item.h, m: cell.item.m, mobile }"
+            ><slot :id="cell.item.id"
+          /></WidgetSizeProvider>
+        </div>
+        <template v-if="editing">
+          <!-- Poignées rondes de 28 px dans une zone de 44 px, à cheval sur les coins. -->
           <button
             type="button"
-            class="home-widget__handle"
+            class="home-handle home-handle--move"
             data-part="handle"
             :aria-label="t('dashboard.layout.move', { name: nameOf(cell.item.id) })"
             :aria-pressed="grabbed?.id === cell.item.id"
             aria-describedby="home-grid-move-hint"
             :data-test="`home-widget-handle-${cell.item.id}`"
             @keydown="onHandleKey(cell.item.id, $event)"
+            @focus="select(cell.item.id)"
             @blur="onHandleBlur(cell.item.id, $event)"
             @pointerdown="startDrag(cell.item.id, $event)"
           >
-            <v-icon :icon="msDragIndicator" size="20" />
+            <span class="home-handle__dot"><v-icon :icon="msDragIndicator" size="16" /></span>
           </button>
-          <span class="home-widget__name">{{ nameOf(cell.item.id) }}</span>
-          <span v-if="!single" class="home-widget__size mono" data-test="home-widget-size">{{
-            t('dashboard.layout.size', { w: cell.item.w, h: cell.item.h })
-          }}</span>
-          <v-spacer />
-          <template v-if="single">
-            <v-btn
-              :icon="msArrowUpward"
-              size="small"
-              variant="text"
-              :disabled="indexOf(cell.item.id) === 0"
-              :aria-label="t('dashboard.layout.move_up', { name: nameOf(cell.item.id) })"
-              :data-test="`home-widget-up-${cell.item.id}`"
-              @click="step(cell.item.id, -1)"
-            />
-            <v-btn
-              :icon="msArrowDownward"
-              size="small"
-              variant="text"
-              :disabled="indexOf(cell.item.id) === widgets.length - 1"
-              :aria-label="t('dashboard.layout.move_down', { name: nameOf(cell.item.id) })"
-              :data-test="`home-widget-down-${cell.item.id}`"
-              @click="step(cell.item.id, 1)"
-            />
-          </template>
-          <v-btn
-            :icon="msClose"
-            size="small"
-            variant="text"
+          <button
+            type="button"
+            class="home-handle home-handle--remove"
             :aria-label="t('dashboard.layout.remove', { name: nameOf(cell.item.id) })"
             :title="t('dashboard.layout.remove', { name: nameOf(cell.item.id) })"
             :data-test="`home-widget-remove-${cell.item.id}`"
-            @click="remove(cell.item.id)"
-          />
-        </div>
-        <div
-          class="home-widget__body"
-          :inert="editing || undefined"
-          :data-empty="t('dashboard.layout.no_content')"
-        >
-          <slot :id="cell.item.id" />
-        </div>
-        <button
-          v-if="editing && !single"
-          type="button"
-          class="home-widget__resize"
-          data-part="resize"
-          :aria-label="t('dashboard.layout.resize', { name: nameOf(cell.item.id) })"
-          aria-describedby="home-grid-resize-hint"
-          :data-test="`home-widget-resize-${cell.item.id}`"
-          @keydown="onResizeKey(cell.item.id, $event)"
-          @pointerdown="startResize(cell.item.id, $event)"
-        >
-          <v-icon :icon="msOpenInFull" size="16" />
-        </button>
+            @click.stop="remove(cell.item.id)"
+          >
+            <span class="home-handle__dot"><v-icon :icon="msRemove" size="16" /></span>
+          </button>
+          <button
+            type="button"
+            class="home-handle home-handle--resize"
+            data-part="resize"
+            :aria-label="t('dashboard.layout.resize', { name: nameOf(cell.item.id) })"
+            aria-describedby="home-grid-resize-hint"
+            :data-test="`home-widget-resize-${cell.item.id}`"
+            @keydown="onResizeKey(cell.item.id, $event)"
+            @focus="onResizeFocus(cell.item.id)"
+            @blur="sizing = null"
+            @pointerdown="startResize(cell.item.id, $event)"
+          >
+            <span class="home-handle__dot"><v-icon :icon="msOpenInFull" size="14" /></span>
+          </button>
+          <span
+            v-if="sizing === cell.item.id"
+            class="home-widget__size num"
+            aria-hidden="true"
+            data-test="home-widget-size"
+            >{{ sizeLabel(cell.item) }}</span
+          >
+        </template>
       </template>
     </div>
   </TransitionGroup>
@@ -528,10 +579,6 @@ function cellStyle(item: HomeLayoutItem) {
 .home-grid {
   display: grid;
   grid-auto-flow: row dense;
-  gap: 20px;
-}
-.home-grid--single {
-  grid-template-columns: minmax(0, 1fr);
 }
 .home-widget {
   position: relative;
@@ -539,60 +586,75 @@ function cellStyle(item: HomeLayoutItem) {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  border-radius: var(--hb-radius-card);
 }
 /* Un widget qui n'a rien à montrer se masque (hors mode édition). */
 .home-grid:not(.home-grid--editing) .home-widget:has(> .home-widget__body:empty) {
   display: none;
 }
+/* Le widget prend toute la hauteur de sa case ; son contenu défile s'il la dépasse. */
 .home-widget__body {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-/* Grand écran : le widget prend toute la hauteur de sa case (sur mobile, il
-   garde la hauteur de son contenu). */
-.home-grid:not(.home-grid--single) .home-widget__body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
 }
-.home-grid:not(.home-grid--single) .home-widget__body > :deep(*) {
+.home-widget__body > :deep(*) {
   flex: 1 1 auto;
   min-height: 0;
 }
 /* Rangées d'affiches (tendances, ajouts, liste de suivi, reprendre) : les
    affiches suivent la hauteur de la case au lieu de déborder (largeur tirée de
    la hauteur de la rangée : image 2:3 plus deux lignes de texte, 52 px). */
-.home-grid:not(.home-grid--single) .home-widget__body :deep(.media-row) {
+.home-widget__body :deep(.media-row) {
   display: flex;
   flex-direction: column;
   margin-bottom: 0;
 }
-.home-grid:not(.home-grid--single) .home-widget__body :deep(.media-row .scroll-row) {
+.home-widget__body :deep(.media-row .scroll-row) {
   flex: 1 1 auto;
   min-height: 0;
 }
-.home-grid:not(.home-grid--single) .home-widget__body :deep(.media-row .scroll-row__track) {
+.home-widget__body :deep(.media-row .scroll-row__track) {
   height: 100%;
   container-type: size;
 }
-.home-grid:not(.home-grid--single)
-  .home-widget__body
-  :deep(.media-row .scroll-row__track > .v-card) {
-  width: clamp(96px, calc((100cqh - 56px) * 2 / 3), 220px) !important;
+.home-widget__body :deep(.media-row .scroll-row__track > .v-card) {
+  width: clamp(52px, calc((100cqh - 56px) * 2 / 3), 220px) !important;
 }
+
+/* Mode édition : bordure de 2 px pointillée `bar-2` par-dessus celle de la
+   carte (calque au-dessus du contenu, la carte peindrait sinon par-dessus un
+   contour) ; widget sélectionné ou saisi : 2 px pleins `primary`. */
 .home-grid--editing .home-widget {
-  outline: 1px dashed rgba(var(--v-theme-primary), 0.6);
-  outline-offset: 4px;
-  border-radius: 16px;
+  isolation: isolate;
+  cursor: pointer;
 }
-.home-grid--editing .home-widget__body {
-  opacity: 0.55;
-  overflow: hidden;
+.home-grid--editing .home-widget::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px dashed rgb(var(--v-theme-bar-2));
+  border-radius: inherit;
   pointer-events: none;
 }
-.home-grid--single.home-grid--editing .home-widget__body {
-  max-height: 160px;
+.home-grid--editing .home-widget--selected,
+.home-grid--editing .home-widget--dragging,
+.home-grid--editing .home-widget--grabbed {
+  z-index: 2;
+}
+.home-grid--editing .home-widget--selected::after,
+.home-grid--editing .home-widget--dragging::after,
+.home-grid--editing .home-widget--grabbed::after {
+  border-style: solid;
+  border-color: rgb(var(--v-theme-primary));
+}
+.home-grid--editing .home-widget__body {
+  overflow: hidden;
+  pointer-events: none;
 }
 /* Mode édition : un widget sans contenu pour l'instant le dit. */
 .home-grid--editing .home-widget__body:empty::before {
@@ -602,11 +664,6 @@ function cellStyle(item: HomeLayoutItem) {
   color: rgb(var(--v-theme-muted));
   font-size: 0.875rem;
 }
-.home-widget--dragging,
-.home-widget--grabbed {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  z-index: 2;
-}
 .home-widget--dragging {
   cursor: grabbing;
 }
@@ -615,14 +672,9 @@ function cellStyle(item: HomeLayoutItem) {
   position: fixed;
   z-index: 2000;
   pointer-events: none;
-  border-radius: 16px;
   background: rgb(var(--v-theme-background));
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--hb-shadow-floating);
   transform: rotate(-0.6deg);
-}
-/* Contenu net (pas l'opacité réduite du mode édition) : il couvre l'emplacement. */
-.home-grid--editing .home-widget--floating .home-widget__body {
-  opacity: 1;
 }
 /* Pendant le geste, toute la page montre la main fermée. */
 .home-grid--dragging,
@@ -637,7 +689,7 @@ function cellStyle(item: HomeLayoutItem) {
   min-height: 0;
   overflow: hidden;
   border: 2px dashed rgb(var(--v-theme-primary));
-  border-radius: 16px;
+  border-radius: var(--hb-radius-card);
   background: rgba(var(--v-theme-primary), 0.08);
   color: rgb(var(--v-theme-primary));
   font-size: 0.875rem;
@@ -652,61 +704,77 @@ function cellStyle(item: HomeLayoutItem) {
     transition: transform 180ms ease;
   }
 }
-.home-widget__bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 4px 0 0;
-  margin-bottom: 8px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 12px;
-  background: rgb(var(--v-theme-surface));
-}
-.home-widget__handle,
-.home-widget__resize {
+
+/* Poignées : zone de 44 px à −8 px du coin, pastille de 28 px bordée de 2 px
+   du fond de page. Déplacer et redimensionner en `primary`, retirer en
+   `on-surface` (pleine, comme la planche). */
+.home-handle {
+  position: absolute;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  color: rgb(var(--v-theme-on-surface));
-  /* Le doigt déplace le widget au lieu de faire défiler la page. */
+  width: var(--hb-touch-target);
+  height: var(--hb-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  /* Le doigt déplace ou redimensionne le widget au lieu de faire défiler la page. */
   touch-action: none;
 }
-.home-widget__handle {
-  width: 44px;
-  height: 44px;
+.home-handle__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid rgb(var(--v-theme-background));
+  border-radius: 50%;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+.home-handle--move {
+  top: -8px;
+  left: -8px;
   cursor: grab;
 }
-.home-widget__handle[aria-pressed='true'] {
-  background: rgba(var(--v-theme-primary), 0.16);
-  color: rgb(var(--v-theme-primary));
+.home-handle--remove {
+  top: -8px;
+  right: -8px;
 }
-.home-widget__name {
-  overflow: hidden;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.home-handle--remove .home-handle__dot {
+  background: rgb(var(--v-theme-on-surface));
+  color: rgb(var(--v-theme-background));
 }
-.home-widget__size {
-  font-size: 0.75rem;
-  color: rgb(var(--v-theme-muted));
-}
-.home-widget__resize {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 32px;
-  height: 32px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  background: rgb(var(--v-theme-surface));
+.home-handle--resize {
+  right: -8px;
+  bottom: -8px;
   cursor: nwse-resize;
+}
+.home-handle--resize .v-icon {
   transform: rotate(90deg);
 }
-.home-widget__handle:focus-visible,
-.home-widget__resize:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
+.home-handle--move[aria-pressed='true'] .home-handle__dot {
+  box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), 0.35);
+}
+.home-handle:focus-visible {
+  outline: var(--hb-focus-ring);
+  outline-offset: -4px;
+}
+/* Taille pendant le redimensionnement : pilule au centre du widget. */
+.home-widget__size {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  padding: 4px 12px;
+  border-radius: var(--hb-radius-pill);
+  background: rgb(var(--v-theme-pill));
+  color: rgb(var(--v-theme-on-pill));
+  font-size: 0.8125rem;
+  font-weight: 700;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
 }
 </style>

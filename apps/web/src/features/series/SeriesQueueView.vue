@@ -24,7 +24,7 @@ function onLeft(): void {
 </script>
 
 <template>
-  <v-container fluid class="sonarr-page" data-test="sonarr-queue-page">
+  <v-container fluid class="sonarr-page hb-page" data-test="sonarr-queue-page">
     <ServiceDownBanner service="sonarr" :instance="slug" />
     <SonarrNav />
     <QueuePageHeader service="sonarr" :slug="slug" />

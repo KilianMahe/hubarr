@@ -19,7 +19,8 @@ test('centre de notifications : historique, lecture, persistance, effacement', a
   await page.reload();
 
   const bell = page.getByTestId('notification-center');
-  const badge = page.getByTestId('notification-badge').locator('.v-badge__badge');
+  // Non lues : point sans nombre, le nombre est dans le nom accessible.
+  const badge = page.getByTestId('notification-dot');
   // Cloche : barre latérale sur desktop ; sur mobile, page Plus (point sur son entrée).
   if (!isMobile) await expect(bell).toBeVisible();
   await expect(badge).toBeHidden();
@@ -53,13 +54,17 @@ test('centre de notifications : historique, lecture, persistance, effacement', a
     await expect(page.getByTestId('mobile-nav-unread')).toBeVisible();
     await page.getByTestId('mobile-nav-more').click();
   }
-  await expect(badge).toHaveText('1');
+  await expect(badge).toBeVisible();
+  await expect(bell).toHaveAccessibleName('Notifications, 1 non lue');
 
   await bell.click();
   const panel = page.getByTestId('notification-panel');
   await expect(panel.locator('[data-notification="success"][data-unread]')).toContainText(
     'Film.mkv',
   );
+  // Mobile : fenêtre modale sur fond assombri ; PC : panneau sous la cloche.
+  if (isMobile) await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+  else await expect(panel).toHaveAttribute('role', 'dialog');
   await page.keyboard.press('Escape');
   await expect(badge).toBeHidden();
 

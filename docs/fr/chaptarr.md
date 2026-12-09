@@ -18,8 +18,8 @@ Hubarr appelle Chaptarr depuis son propre conteneur : `localhost` désigne Hubar
 
 Chaptarr garde une entrée par format : un même titre peut exister en **livre** (ebook) et en **livre audio**, chacun avec ses fichiers et son suivi. La page **Livres** les montre dans une seule liste, avec un badge sur chaque couverture.
 
-- Sélecteur de **type de média** (**Tous**, **Livres**, **Livres audio**), avec les nombres.
-- **Filtres** (tous, suivis, non suivis, manquants, présents), en onglets sur ordinateur et en puces sur mobile.
+- **Type de média** en segmenté (**Tous**, **Livres**, **Livres audio**), avec les nombres.
+- **Filtres** (tous, suivis, non suivis, manquants, présents), en puces avec leurs compteurs.
 - **Recherche** par titre, auteur ou série (sans tenir compte des accents) et **tri** par titre, auteur, date d'ajout, date de parution ou taille. Les critères restent dans l'adresse de la page.
 - **Couvertures** : sous chacune, le point d'état (présent, manquant, en téléchargement, à paraître, non suivi) et l'auteur. Le **marque-page** suit ou ne suit plus le livre sans l'ouvrir.
 - **Ajouter un livre** (bouton sur ordinateur, bouton flottant **+** sur mobile) : choisissez **Livre** ou **Livre audio**, puis cherchez dans le serveur de métadonnées de Chaptarr par titre, auteur ou ISBN (deux lettres au moins). Un exemplaire du format choisi déjà dans la bibliothèque ouvre sa fiche ; un autre résultat ouvre le formulaire : dossier racine, profil de qualité et profil de métadonnées de ce format, **Suivre ce livre** et **Rechercher le livre maintenant**.
@@ -42,7 +42,7 @@ L'onglet **Auteurs** (`/livres/auteurs`) montre chaque auteur avec son portrait,
 
 ## Sorties et file d'attente
 
-- **Sorties** (`/livres/sorties`) : livres suivis parus ces 14 derniers jours ou attendus dans les 90 prochains, en deux blocs (**À paraître**, puis **Récentes**). Un livre ouvre sa fiche.
+- **Sorties** (`/livres/sorties`) : livres suivis parus ces 14 derniers jours ou attendus dans les 90 prochains, en deux blocs (**À paraître**, puis **Récentes**) avec leur nombre, un livre par ligne (couverture, titre et état, puis format, auteur et date). Un livre ouvre sa fiche.
 - **File d'attente** (`/livres/file-attente`) : livres en cours de téléchargement ou d'import, avec l'avancement, le temps restant, le client, la qualité, le format et les messages de Chaptarr, relus toutes les 10 secondes. Un téléchargement dont l'import attend une confirmation dans Chaptarr l'indique. Un livre ouvre sa fiche ; la corbeille retire le téléchargement, au besoin du client et en ajoutant la release à la liste de blocage.
 
 ## Administration
@@ -58,7 +58,7 @@ Les autres réglages de Chaptarr (indexeurs, clients de téléchargement, nommag
 ## Ailleurs dans Hubarr
 
 - **[Calendrier](./calendrier.md)** : les sorties de livres et de livres audio, suivis ou non, avec le filtre **Livres** ; un livre ouvre sa fiche.
-- **[Téléchargements bloqués](./telechargements-bloques.md)** : un élément de la file Chaptarr en avertissement pendant son téléchargement apparaît dans **À traiter** (auteur · livre), avec **Supprimer, liste noire et rechercher**.
+- **[Téléchargements bloqués](./telechargements-bloques.md)** : un élément de la file Chaptarr en avertissement pendant son téléchargement apparaît dans **À faire** (auteur · livre), avec **Supprimer, liste noire et rechercher**.
 - **[Fichiers orphelins](./fichiers-orphelins.md#livres-chaptarr)** : les dossiers racines de Chaptarr (hors bibliothèques Calibre) sont parcourus à la recherche de livres numériques et de fichiers audio qu'aucun auteur ne suit ; **Importer…** confie à son import manuel les livres que Chaptarr identifie lui-même.
 - **[Import automatique](./import-automatique.md#livres-chaptarr)** : les téléchargements bloqués à l'import dans la file de Chaptarr sont importés quand Chaptarr identifie lui-même le livre récupéré.
 

@@ -48,12 +48,19 @@ export interface MovieLibraryResult<M> {
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const natcasecmp = (a: string, b: string): number => collator.compare(a, b);
 
+/**
+ * `extra` : critère calculé hors du film normalisé (langue manquante, #324),
+ * appliqué en plus des autres.
+ */
 export function applyMovieLibraryFilter<M extends FilterableMovie>(
   movies: readonly M[],
   query: MovieLibraryQuery,
+  extra?: (movie: M) => boolean,
 ): MovieLibraryResult<M> {
   const facets = collectFacets(movies);
-  const filtered = movies.filter((movie) => matches(movie, query));
+  const filtered = movies.filter(
+    (movie) => matches(movie, query) && (extra === undefined || extra(movie)),
+  );
   sortInPlace(filtered, query.sort);
   const total = filtered.length;
 
@@ -89,12 +96,13 @@ export function applyMovieLibraryFilter<M extends FilterableMovie>(
  * Page du filtre qui contient le film `movieId` (lien profond `?open=`), ou
  * `null` s'il n'y figure pas.
  */
-export function pageOfMovie(
-  movies: readonly FilterableMovie[],
+export function pageOfMovie<M extends FilterableMovie>(
+  movies: readonly M[],
   query: MovieLibraryQuery,
   movieId: number,
+  extra?: (movie: M) => boolean,
 ): number | null {
-  const full = applyMovieLibraryFilter(movies, { ...query, page: 1, unlimited: true });
+  const full = applyMovieLibraryFilter(movies, { ...query, page: 1, unlimited: true }, extra);
   const position = full.items.findIndex((movie) => movie.id === movieId);
   return position < 0 ? null : Math.floor(position / query.perPage) + 1;
 }

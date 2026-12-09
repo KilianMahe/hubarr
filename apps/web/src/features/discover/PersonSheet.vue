@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Filmographie d'une personne (`/decouverte/person/{id}`) : photo, biographie,
-// titres les plus populaires (distribution et équipe), état en bibliothèque.
+// titres les plus populaires (distribution et équipe), état en bibliothèque ;
+// filmographie en grille d'affiches de Découvrir avec compteur.
 import type { TmdbCard } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import { discoverApi } from './discover-api';
 import MediaCard from './MediaCard.vue';
 
@@ -37,22 +39,22 @@ const title = computed(() => person.data.value?.name ?? props.name ?? '');
       t('decouverte.error.person_not_found')
     }}</v-alert>
     <template v-if="person.data.value">
-      <div class="d-flex ga-4 mb-4">
+      <div class="d-flex ga-4 mb-5">
         <v-img
           v-if="person.data.value.profile"
           :src="person.data.value.profile"
           width="110"
           :aspect-ratio="2 / 3"
-          rounded="lg"
-          class="flex-grow-0"
+          cover
+          class="person-sheet__photo flex-grow-0"
         />
-        <p class="text-body-medium bio">{{ person.data.value.bio }}</p>
+        <p class="detail-overview person-sheet__bio">{{ person.data.value.bio }}</p>
       </div>
-      <h3 class="text-title-medium mb-2">
-        {{ t('decouverte.explorer.filmography') }} ·
-        {{ t('decouverte.explorer.titles_count', { count: person.data.value.results.length }) }}
-      </h3>
-      <div class="media-grid">
+      <SubPageHead
+        :title="t('decouverte.explorer.filmography')"
+        :count="person.data.value.results.length"
+      />
+      <div class="hb-poster-grid hb-poster-cols--sheet">
         <MediaCard
           v-for="card in person.data.value.results"
           :key="`${card.type}-${card.id}`"
@@ -65,14 +67,13 @@ const title = computed(() => person.data.value?.name ?? props.name ?? '');
 </template>
 
 <style scoped>
-.bio {
+.person-sheet__photo {
+  border-radius: 16px;
+}
+.person-sheet__bio {
   max-height: 10rem;
+  margin: 0;
   overflow-y: auto;
   white-space: pre-line;
-}
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 12px;
 }
 </style>

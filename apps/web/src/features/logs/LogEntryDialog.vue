@@ -36,43 +36,52 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <ResponsiveDialog v-model="open" :title="t('admin.logs.detail.title')" :max-width="760">
+  <ResponsiveDialog
+    v-model="open"
+    :title="t('admin.logs.detail.title')"
+    :max-width="760"
+    fullscreen
+  >
     <div v-if="entry" class="d-flex flex-column ga-3" data-test="log-detail">
       <div class="d-flex flex-wrap align-center ga-2">
-        <v-chip :color="levelColor(entry.level)" size="small" variant="tonal" label>{{
+        <v-chip :color="levelColor(entry.level)" size="small" variant="tonal">{{
           t(`admin.logs.level.${entry.level}`)
         }}</v-chip>
-        <span class="text-body-medium">{{ format.dateTime(entry.time, true) }}</span>
-        <span v-if="entry.service" class="text-body-medium text-muted"
+        <span class="log-meta num">{{ format.dateTime(entry.time, true) }}</span>
+        <span v-if="entry.service" class="log-meta text-muted"
           >· {{ logServiceLabel(entry.service) }}</span
         >
       </div>
-      <pre class="log-pre log-pre--msg" data-test="log-detail-msg">{{ entry.msg || '—' }}</pre>
+      <pre class="hb-code-block log-pre log-pre--msg" data-test="log-detail-msg">{{
+        entry.msg || '—'
+      }}</pre>
       <template v-if="context">
-        <div class="text-label-large">{{ t('admin.logs.detail.context') }}</div>
-        <pre class="log-pre" data-test="log-detail-context">{{ context }}</pre>
+        <h3 class="hb-micro-label">{{ t('admin.logs.detail.context') }}</h3>
+        <pre class="hb-code-block log-pre" data-test="log-detail-context">{{ context }}</pre>
       </template>
     </div>
     <template #actions>
-      <v-btn :prepend-icon="msContentCopy" variant="tonal" data-test="log-copy" @click="copy">{{
-        t('common.labels.copy')
+      <v-btn variant="text" data-test="log-detail-close" @click="open = false">{{
+        t('common.action.close')
       }}</v-btn>
+      <v-btn
+        :prepend-icon="msContentCopy"
+        variant="tonal"
+        color="primary"
+        data-test="log-copy"
+        @click="copy"
+        >{{ t('common.labels.copy') }}</v-btn
+      >
     </template>
   </ResponsiveDialog>
 </template>
 
 <style scoped>
+.log-meta {
+  font-size: 0.875rem;
+}
 .log-pre {
-  font-family: var(--hb-font-mono);
-  font-size: 0.8rem;
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  border-radius: 8px;
-  padding: 12px;
-  margin: 0;
   max-height: 50vh;
-  overflow: auto;
 }
 .log-pre--msg {
   font-size: 0.875rem;

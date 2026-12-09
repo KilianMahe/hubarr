@@ -16,6 +16,7 @@ import { useDisplay } from 'vuetify';
 import { VBottomSheet, VDialog } from 'vuetify/components';
 import { apiErrorText } from '../../app/api/error-text';
 import { useNotifyStore } from '../../app/stores/notify';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import DialogTitle from '../../components/DialogTitle.vue';
 import { discoverApi, discoverKeys } from './discover-api';
 
@@ -197,61 +198,61 @@ const submit = useMutation({
           >
 
           <template v-if="isTv && info.data.value.seasons.length > 0">
-            <h3 class="text-title-small mt-4 mb-1">{{ t('decouverte.request.seasons') }}</h3>
-            <div class="d-flex align-center ga-2">
-              <v-checkbox-btn
-                :model-value="allSelected"
-                :indeterminate="someSelected"
-                :disabled="requestable.length === 0"
-                :aria-label="t('decouverte.request.select_all')"
-                data-test="request-all"
-                @update:model-value="toggleAll"
-              />
-              <span class="text-label-large flex-grow-1">{{
-                t('decouverte.request.select_all')
-              }}</span>
-              <span
-                class="text-label-medium text-muted"
-                aria-live="polite"
-                data-test="request-count"
-                >{{ t('decouverte.request.selected', { count: selected.length }) }}</span
-              >
-            </div>
-            <v-divider />
-            <v-list density="compact" class="py-0">
-              <v-list-item
+            <h3 class="hb-micro-label mt-5 mb-2">{{ t('decouverte.request.seasons') }}</h3>
+            <ul class="hb-list-card" :aria-label="t('decouverte.request.seasons')">
+              <li class="hb-list-card__row request-row">
+                <v-checkbox-btn
+                  :model-value="allSelected"
+                  :indeterminate="someSelected"
+                  :disabled="requestable.length === 0"
+                  :aria-label="t('decouverte.request.select_all')"
+                  class="flex-grow-0"
+                  data-test="request-all"
+                  @update:model-value="toggleAll"
+                />
+                <span class="hb-list-card__main font-weight-bold">{{
+                  t('decouverte.request.select_all')
+                }}</span>
+                <span
+                  class="hb-list-card__meta num me-2"
+                  aria-live="polite"
+                  data-test="request-count"
+                  >{{ t('decouverte.request.selected', { count: selected.length }) }}</span
+                >
+              </li>
+              <li
                 v-for="season in info.data.value.seasons"
                 :key="season.number"
+                class="hb-list-card__row request-row"
                 :data-test="`request-season-${season.number}`"
               >
-                <template #prepend>
-                  <v-checkbox-btn
-                    v-model="selected"
-                    :value="season.number"
-                    :disabled="season.state !== 'none'"
-                    :aria-label="t('decouverte.request.season', { n: season.number })"
-                    class="me-2"
-                  />
-                </template>
-                <v-list-item-title class="d-flex flex-wrap align-center ga-2">
-                  <span>{{ t('decouverte.request.season', { n: season.number }) }}</span>
-                  <v-chip
-                    v-if="season.state !== 'none'"
-                    size="x-small"
-                    variant="tonal"
-                    :data-test="`request-season-state-${season.number}`"
-                    >{{ t(`decouverte.request.state.${season.state}`) }}</v-chip
-                  >
-                </v-list-item-title>
-                <v-list-item-subtitle>{{
-                  t('decouverte.request.episodes', { count: season.episodeCount })
-                }}</v-list-item-subtitle>
-              </v-list-item>
-            </v-list>
+                <v-checkbox-btn
+                  v-model="selected"
+                  :value="season.number"
+                  :disabled="season.state !== 'none'"
+                  :aria-label="t('decouverte.request.season', { n: season.number })"
+                  class="flex-grow-0"
+                />
+                <div class="hb-list-card__main">
+                  <div class="hb-list-card__title">
+                    <span>{{ t('decouverte.request.season', { n: season.number }) }}</span>
+                    <StatusChip
+                      v-if="season.state !== 'none'"
+                      :color="season.state === 'available' ? 'success' : 'info'"
+                      :label="t(`decouverte.request.state.${season.state}`)"
+                      :data-test="`request-season-state-${season.number}`"
+                    />
+                  </div>
+                  <div class="hb-list-card__meta num">
+                    {{ t('decouverte.request.episodes', { count: season.episodeCount }) }}
+                  </div>
+                </div>
+              </li>
+            </ul>
           </template>
 
           <template v-if="info.data.value.options && !nothingToRequest">
-            <h3 class="text-title-small mt-4 mb-1">{{ t('decouverte.request.options.title') }}</h3>
+            <h3 class="hb-micro-label mt-5 mb-2">{{ t('decouverte.request.options.title') }}</h3>
             <template v-if="options && server">
               <v-select
                 v-if="options.servers.length > 1"
@@ -321,3 +322,11 @@ const submit = useMutation({
     </v-card>
   </component>
 </template>
+
+<style scoped>
+.hb-list-card__row.request-row {
+  min-height: 56px;
+  padding-block: 6px;
+  padding-inline-start: 6px;
+}
+</style>

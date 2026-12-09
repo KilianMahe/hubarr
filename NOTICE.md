@@ -16,7 +16,7 @@ Hubarr is written in TypeScript (Node.js, Fastify, Vue, Vuetify), with its own a
 
 - `apps/web/src/components/symbols.ts`: icon paths from Material Symbols by Google (<https://github.com/google/material-design-icons>, `@material-symbols/svg-400`, Rounded style), under the Apache License 2.0.
 
-- Fonts bundled with the web interface: Inter by Rasmus Andersson (<https://github.com/rsms/inter>, `@fontsource-variable/inter`) and JetBrains Mono by JetBrains (<https://github.com/JetBrains/JetBrainsMono>, `@fontsource/jetbrains-mono`), under the SIL Open Font License 1.1.
+- Fonts bundled with the web interface: Sora by The Sora Project Authors (<https://github.com/sora-xor/sora-font>, `@fontsource-variable/sora`), DM Sans by The DM Sans Project Authors (<https://github.com/googlefonts/dm-fonts>, `@fontsource-variable/dm-sans`) and JetBrains Mono by JetBrains (<https://github.com/JetBrains/JetBrainsMono>, `@fontsource/jetbrains-mono`), under the SIL Open Font License 1.1.
 
 ## Trademarks
 

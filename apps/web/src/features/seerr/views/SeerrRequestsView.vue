@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Demandes Seerr (refonte « Salle de contrôle », DESIGN.md §4 Demandes et
-// §4 bis `MobileRequests`) : onglets d'état à compteurs (puces sur mobile),
-// filtre local par titre ou demandeur, type et tri dans l'URL, liste de
-// `SeerrRequestRow` (destination « serveur · profil » préremplie, Refuser /
-// Approuver), « Tout approuver » ; modification complète (dialogue),
-// suppression confirmée ; pagination de 20.
+// Demandes Seerr (design/cinema/DESIGN.md §4 Demandes, `PC-Demandes`,
+// `B2-Demandes`, `B2-Demandes-Attente`) : onglets d'état à compteurs (puces
+// sur mobile), filtre local par titre ou demandeur (360 px sur PC), type en
+// segmenté et tri (select sur PC, bouton rond sur mobile) dans l'URL, liste
+// de `SeerrRequestRow` dans une carte sans padding sur PC (destination
+// « serveur · profil » préremplie, Refuser / Approuver), « Tout approuver »
+// (en-tête sur PC, bandeau « N demandes à valider » sur mobile) ;
+// modification complète (dialogue), suppression confirmée ; pagination de 20.
 import {
   type SEERR_REQUEST_FILTERS,
   SERVICE_SETTINGS,
@@ -31,8 +33,9 @@ import SegmentedControl from '../../../components/ds/SegmentedControl.vue';
 import ServiceDot from '../../../components/ds/ServiceDot.vue';
 import {
   msAdd,
+  msCheck,
+  msGroup,
   msInbox,
-  msKeyboardArrowDown,
   msSearch,
   msSwapVert,
 } from '../../../components/symbols';
@@ -108,6 +111,9 @@ const sortLabel = computed(() =>
   t('jellyseerr.index.sort_label', {
     sort: t(`jellyseerr.filters.sort_${params.value.sort}`).toLocaleLowerCase(),
   }),
+);
+const sortItems = computed(() =>
+  SORTS.map((value) => ({ value, title: t(`jellyseerr.filters.sort_${value}`) })),
 );
 const counts = computed(() => page.data.value?.counts ?? {});
 const pendingCount = computed(() => field(counts.value, 'pending', 0));
@@ -246,8 +252,7 @@ const editTarget = ref<SeerrRequest | null>(null);
     <template #actions>
       <v-btn
         v-if="canRequest"
-        :color="session.isAdmin ? undefined : 'primary'"
-        :variant="session.isAdmin ? 'outlined' : 'flat'"
+        variant="outlined"
         :prepend-icon="msAdd"
         :to="{ name: 'tmdb' }"
         data-test="seerr-new-request"
@@ -256,6 +261,7 @@ const editTarget = ref<SeerrRequest | null>(null);
       <v-btn
         v-if="session.isAdmin && !smAndDown"
         variant="outlined"
+        :prepend-icon="msGroup"
         :to="{ name: 'seerr-users' }"
         data-test="seerr-users-link"
         >{{ t('jellyseerr.nav.users') }}</v-btn
@@ -289,43 +295,36 @@ const editTarget = ref<SeerrRequest | null>(null);
         :prepend-inner-icon="msSearch"
         :placeholder="t('jellyseerr.index.filter_placeholder')"
         :aria-label="t('jellyseerr.index.filter_placeholder')"
-        density="compact"
         variant="outlined"
-        hide-details
         clearable
         class="seerr-toolbar__search"
         data-test="seerr-search"
       />
       <SegmentedControl
         :model-value="params.type"
+        size="large"
+        :block="smAndDown"
         :aria-label="t('jellyseerr.index.type_label')"
         :options="[
           { value: '', label: t('jellyseerr.filters.type_all') },
           { value: 'movie', label: t('jellyseerr.filters.type_movie') },
           { value: 'tv', label: t('jellyseerr.filters.type_tv') },
         ]"
+        class="seerr-toolbar__type"
         @update:model-value="(v: string) => setQuery({ type: v })"
       />
-      <v-menu location="bottom end">
+      <!-- Mobile : tri derrière un bouton rond de 52 px. -->
+      <v-menu v-if="smAndDown" location="bottom end">
         <template #activator="{ props: menu }">
           <v-btn
-            v-if="smAndDown"
             v-bind="menu"
             variant="outlined"
             :icon="msSwapVert"
-            class="seerr-toolbar__sort"
+            class="seerr-toolbar__sort-btn"
             :aria-label="sortLabel"
+            :title="sortLabel"
             data-test="seerr-sort"
           />
-          <v-btn
-            v-else
-            v-bind="menu"
-            variant="outlined"
-            :append-icon="msKeyboardArrowDown"
-            class="seerr-toolbar__sort"
-            data-test="seerr-sort"
-            >{{ sortLabel }}</v-btn
-          >
         </template>
         <v-list density="compact">
           <v-list-item
@@ -339,6 +338,38 @@ const editTarget = ref<SeerrRequest | null>(null);
           </v-list-item>
         </v-list>
       </v-menu>
+      <v-filter-select
+        v-else
+        variant="outlined"
+        :model-value="params.sort"
+        :items="sortItems"
+        :label="t('jellyseerr.index.sort')"
+        hide-details
+        class="seerr-toolbar__sort"
+        data-test="seerr-sort"
+        @update:model-value="(sort: string) => setQuery({ sort })"
+      />
+    </div>
+
+    <!-- Mobile : « N demandes à valider » et « Tout approuver » (`B2-Demandes-Attente`). -->
+    <div
+      v-if="smAndDown && pendingVisible.length > 1"
+      class="seerr-pending-banner mb-3"
+      data-test="seerr-pending-banner"
+    >
+      <span class="seerr-pending-banner__text num">{{
+        t('jellyseerr.index.to_validate', { count: pendingVisible.length })
+      }}</span>
+      <v-btn
+        v-write
+        color="primary"
+        :prepend-icon="msCheck"
+        :loading="approvingAll"
+        class="seerr-pending-banner__action"
+        data-test="seerr-approve-all"
+        @click="approveAllOpen = true"
+        >{{ t('jellyseerr.index.approve_all_short') }}</v-btn
+      >
     </div>
 
     <EmptyState
@@ -412,31 +443,68 @@ const editTarget = ref<SeerrRequest | null>(null);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
+/* PC (`PC-Demandes`) : recherche de 360 px, segmenté de 240 px, tri de 210 px à droite. */
 .seerr-toolbar__search {
-  flex: 1 1 240px;
-  max-width: 360px;
+  flex: 0 1 360px;
+}
+.seerr-toolbar__type {
+  flex: 0 0 240px;
 }
 .seerr-toolbar__sort {
+  flex: 0 0 210px;
   margin-inline-start: auto;
 }
+/* Mobile (`B2-Demandes`) : recherche pleine largeur, puis segmenté et tri rond. */
 @media (max-width: 959px) {
+  .seerr-toolbar {
+    gap: 10px;
+  }
   .seerr-toolbar__search {
-    flex-basis: 100%;
-    max-width: none;
+    flex: 1 1 100%;
+  }
+  .seerr-toolbar__type {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
+.v-btn.seerr-toolbar__sort-btn {
+  width: var(--hb-field-height);
+  height: var(--hb-field-height);
+}
+/* Liste : carte sans padding sur PC ; cartes séparées sur mobile. */
 .seerr-list {
   overflow: hidden;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 16px;
+  border-radius: var(--hb-radius-card);
   background: rgb(var(--v-theme-surface));
 }
 .seerr-list--mobile {
   overflow: visible;
   border: 0;
+  border-radius: 0;
   background: none;
+}
+/* Bandeau des demandes à valider : `surfaceActive`, rayon 28. */
+.seerr-pending-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 28px;
+  background: rgb(var(--v-theme-surface-active));
+  color: rgb(var(--v-theme-info));
+}
+.seerr-pending-banner__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.seerr-pending-banner__action {
+  flex: none;
+  --v-btn-height: var(--hb-icon-button-size);
 }
 .seerr-hint {
   margin: 14px 0 0;

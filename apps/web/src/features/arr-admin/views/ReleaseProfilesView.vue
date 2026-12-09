@@ -5,6 +5,7 @@
 // Liste par nom, ajout, modification, suppression confirmée. Les termes se
 // saisissent comme des étiquettes (Entrée pour ajouter), les étiquettes et
 // l'indexeur se choisissent par leur nom.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import {
   releaseProfileSchema,
   releaseProfilesPageSchema,
@@ -127,17 +128,12 @@ function askDelete(profile: ReleaseProfile): void {
     :error="error"
   >
     <template #actions>
-      <v-btn
-        color="service"
-        :prepend-icon="msAdd"
-        size="small"
-        data-test="release-add"
-        @click="edit(null)"
-        >{{ t(ctx.key('add')) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="release-add" @click="edit(null)">{{
+        t(ctx.key('add'))
+      }}</v-btn>
     </template>
     <p class="text-body-2 text-muted mb-3">{{ t(ctx.key('intro')) }}</p>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -153,47 +149,44 @@ function askDelete(profile: ReleaseProfile): void {
           <tr v-for="profile in profiles" :key="profile.id" data-test="release-row">
             <td class="font-weight-medium">
               {{ nameOf(profile) }}
-              <v-chip
+              <StatusChip
                 v-if="profile.enabled === false"
-                size="x-small"
-                variant="tonal"
                 class="ms-1"
                 data-test="release-disabled"
-                >{{ t(ctx.key('disabled')) }}</v-chip
-              >
+                :label="t(ctx.key('disabled'))"
+              />
             </td>
             <td>
-              <v-chip
+              <StatusChip
                 v-for="term in profile.required"
                 :key="term"
-                size="x-small"
                 color="success"
-                variant="tonal"
                 class="me-1 mb-1"
-                >{{ term }}</v-chip
-              >
+                :label="term"
+              />
             </td>
             <td>
-              <v-chip
+              <StatusChip
                 v-for="term in profile.ignored"
                 :key="term"
-                size="x-small"
                 color="error"
-                variant="tonal"
                 class="me-1 mb-1"
-                >{{ term }}</v-chip
-              >
+                :label="term"
+              />
             </td>
             <td>{{ indexerName(profile.indexerId) }}</td>
             <td>
               <template v-if="(profile.tags ?? []).length > 0">
-                <v-chip v-for="tag in profile.tags" :key="tag" size="x-small" class="me-1 mb-1">{{
-                  tags.labelOf(tag)
-                }}</v-chip>
+                <StatusChip
+                  v-for="tag in profile.tags"
+                  :key="tag"
+                  class="me-1 mb-1"
+                  :label="tags.labelOf(tag)"
+                />
               </template>
               <span v-else class="text-muted">{{ t(ctx.key('all_tags')) }}</span>
             </td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

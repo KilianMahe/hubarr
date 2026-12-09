@@ -41,7 +41,7 @@ const empty = computed(() => (props.tags ?? []).length === 0);
     <p v-if="tags !== undefined && empty" class="text-body-small text-muted">
       {{ t(`${i18nPrefix}.no_tag_defined`) }}
     </p>
-    <v-progress-linear v-else-if="tags === undefined" indeterminate color="service" />
+    <v-progress-linear v-else-if="tags === undefined" indeterminate />
     <v-checkbox
       v-for="tag in tags ?? []"
       :key="tag.id"
@@ -50,24 +50,22 @@ const empty = computed(() => (props.tags ?? []).length === 0);
       :label="tag.label"
       density="compact"
       hide-details
-      color="service"
     />
     <v-select
       v-model="mode"
       :items="modes"
       :label="t(`${i18nPrefix}.tags_action`)"
-      density="compact"
-      variant="outlined"
       hide-details
-      class="mt-3"
+      class="mt-4"
+      data-test="bulk-tags-mode"
     />
     <p class="text-body-small text-muted mt-3">
       {{ t(`${i18nPrefix}.selected_hint`, { count }) }}
     </p>
     <template #actions>
-      <v-btn variant="text" @click="open = false">{{ t(`${i18nPrefix}.cancel`) }}</v-btn>
+      <v-btn variant="outlined" @click="open = false">{{ t(`${i18nPrefix}.cancel`) }}</v-btn>
       <v-btn
-        color="service"
+        color="primary"
         variant="flat"
         :loading="loading"
         :disabled="chosen.length === 0"

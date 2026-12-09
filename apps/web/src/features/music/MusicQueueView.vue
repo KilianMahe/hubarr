@@ -3,11 +3,13 @@
 // Onglet « File d'attente » d'une instance Lidarr (lot 35) : albums en
 // téléchargement ou en cours d'import (avancement, temps restant, client,
 // qualité, messages), relus toutes les 10 s ; une ligne ouvre la fiche de
-// l'album ; suppression avec retrait du client et liste de blocage.
+// l'album ; suppression avec retrait du client et liste de blocage. En-tête
+// de sous-page et liste en carte Cinéma (design/cinema/DESIGN.md §4 bis).
 import type { MusicQueueItem } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { vWrite } from '../../app/access';
 import { notifyError } from '../../app/api/error-toast';
 import { useFormat } from '../../app/format';
@@ -16,6 +18,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ProgressRow from '../../components/ds/ProgressRow.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import { msDelete, msDownload, msWarning } from '../../components/symbols';
 import { queueState } from '../movies/queue';
 import { useRoutePage } from '../movies/useRoutePage';
@@ -26,6 +29,7 @@ const QUEUE_POLL_MS = 10_000;
 
 const { t } = useI18n();
 const { slug } = useRoutePage();
+const router = useRouter();
 const queryClient = useQueryClient();
 const notify = useNotifyStore();
 const format = useFormat();
@@ -37,10 +41,12 @@ const queue = useQuery({
   retry: false,
 });
 
-function albumTo(item: MusicQueueItem) {
-  return item.albumId === null
-    ? undefined
-    : { name: 'lidarr-album', params: { slug: slug.value, id: String(item.albumId) } };
+function albumRoute(albumId: number) {
+  return { name: 'lidarr-album', params: { slug: slug.value, id: String(albumId) } };
+}
+/** Clic sur la ligne : fiche de l'album (le titre reste le lien du clavier). */
+function open(item: MusicQueueItem): void {
+  if (item.albumId !== null) void router.push(albumRoute(item.albumId));
 }
 function stateOf(item: MusicQueueItem) {
   return queueState(
@@ -88,14 +94,15 @@ async function confirmRemove(): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid data-test="lidarr-queue-page">
+  <v-container fluid class="hb-page" data-test="lidarr-queue-page">
     <ServiceDownBanner service="lidarr" :instance="slug" />
     <LidarrNav
       :subtitle="
         queue.data.value ? t('music.queue.count', { count: queue.data.value.total }) : null
       "
     />
-    <v-progress-linear v-if="queue.isPending.value" indeterminate color="service" />
+    <SubPageHead :title="t('media.queue_page.title')" :count="queue.data.value?.total" />
+    <v-progress-linear v-if="queue.isPending.value" indeterminate color="primary" />
     <EmptyState
       v-else-if="queue.isError.value"
       :icon="msWarning"
@@ -108,57 +115,61 @@ async function confirmRemove(): Promise<void> {
       :icon="msDownload"
       :title="t('music.queue.empty')"
     />
-    <v-card v-else variant="flat" border>
-      <v-list class="py-0" lines="three">
-        <v-list-item
-          v-for="item in queue.data.value?.items ?? []"
-          :key="item.id"
-          :to="albumTo(item)"
-          data-test="music-queue-item"
-        >
-          <v-list-item-title class="font-weight-medium">
-            {{ item.albumTitle ?? item.title }}
-          </v-list-item-title>
-          <v-list-item-subtitle v-if="item.artistName">{{ item.artistName }}</v-list-item-subtitle>
-          <ProgressRow
-            :value="item.progress"
-            :color="warned(item) ? 'warning' : 'service'"
-            class="mt-1"
-          >
-            <span>{{ statusLabel(item) }}</span>
-            <span v-if="item.timeleft">{{ item.timeleft }}</span>
-            <span
-              >{{ format.bytes(item.size - item.sizeleft) }} / {{ format.bytes(item.size) }}</span
+    <!-- Liste en carte (design/cinema/DESIGN.md §4 bis) : une ligne par album,
+         titre et suppression, artiste, progression, messages. -->
+    <ul v-else class="hb-list-card">
+      <li
+        v-for="item in queue.data.value?.items ?? []"
+        :key="item.id"
+        class="hb-list-card__row hb-list-card__row--stacked"
+        :class="{ 'hb-list-card__row--clickable': item.albumId !== null }"
+        data-test="music-queue-item"
+        @click="open(item)"
+      >
+        <div class="hb-list-card__line">
+          <span class="hb-list-card__title">
+            <RouterLink
+              v-if="item.albumId !== null"
+              :to="albumRoute(item.albumId)"
+              class="hb-list-card__link"
+              @click.stop
+              >{{ item.albumTitle ?? item.title }}</RouterLink
             >
-            <span v-if="item.downloadClient">{{ item.downloadClient }}</span>
-            <span v-if="item.quality">{{ item.quality }}</span>
-          </ProgressRow>
-          <div
-            v-for="message in item.errorMessage
-              ? [item.errorMessage, ...item.statusMessages]
-              : item.statusMessages"
-            :key="message"
-            class="text-body-small text-warning mt-1"
+            <span v-else class="text-truncate">{{ item.albumTitle ?? item.title }}</span>
+          </span>
+          <v-btn
+            v-write
+            :icon="msDelete"
+            size="small"
+            variant="text"
+            color="error"
+            :aria-label="t('media.films.queue.action_delete')"
+            :title="t('media.films.queue.action_delete')"
+            data-test="music-queue-delete"
+            @click.stop="askRemove(item)"
+          />
+        </div>
+        <div v-if="item.artistName" class="hb-list-card__detail">{{ item.artistName }}</div>
+        <ProgressRow :value="item.progress" :color="warned(item) ? 'warning' : 'primary'">
+          <span>{{ statusLabel(item) }}</span>
+          <span v-if="item.timeleft" class="num">{{ item.timeleft }}</span>
+          <span class="num"
+            >{{ format.bytes(item.size - item.sizeleft) }} / {{ format.bytes(item.size) }}</span
           >
-            {{ message }}
-          </div>
-          <template #append>
-            <v-btn
-              v-write
-              :icon="msDelete"
-              size="small"
-              variant="text"
-              color="error"
-              :aria-label="t('media.films.queue.action_delete')"
-              :title="t('media.films.queue.action_delete')"
-              data-test="music-queue-delete"
-              @click.prevent.stop="askRemove(item)"
-            />
-          </template>
-        </v-list-item>
-      </v-list>
-    </v-card>
-
+          <span v-if="item.downloadClient">{{ item.downloadClient }}</span>
+          <span v-if="item.quality">{{ item.quality }}</span>
+        </ProgressRow>
+        <div
+          v-for="message in item.errorMessage
+            ? [item.errorMessage, ...item.statusMessages]
+            : item.statusMessages"
+          :key="message"
+          class="text-body-small text-warning"
+        >
+          {{ message }}
+        </div>
+      </li>
+    </ul>
     <ResponsiveDialog
       :model-value="target !== null"
       :title="t('media.films.queue.action_delete')"

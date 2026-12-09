@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Distribution ou équipe d'une fiche en puces avatar (plan des écarts C2) :
-// photo TMDB (ou initiales), nom, rôle. Avec `limit`, les premières puces
+// Distribution ou équipe d'une fiche en puces personne (design/cinema/
+// DESIGN.md §4, `PC-Fiche-Film`) : grille de puces `surface-alt` au rayon 16,
+// avatar de 36 px `info` (photo TMDB ou initiales), nom 14 px 700, rôle. Avec `limit`, les premières puces
 // seulement, puis « Tout voir (N) » (`more`). Le marque-page « Suivre cet
 // artiste » (P2.6) passe par le slot `action`.
 import type { MovieCredit } from '@hubarr/shared';
@@ -66,10 +67,10 @@ function photo(url: string | null): string | null {
 
 <style scoped>
 .credits {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .credits__chip {
   position: relative;
@@ -77,24 +78,24 @@ function photo(url: string | null): string | null {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  max-width: 260px;
-  padding: 8px 14px 8px 8px;
+  padding: 10px 12px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 12px;
-  background: rgb(var(--v-theme-surface));
+  border-radius: 16px;
+  background: rgb(var(--v-theme-surface-alt));
 }
 .credits__avatar {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   overflow: hidden;
   border-radius: 50%;
-  background: rgb(var(--v-theme-surface-alt));
-  font-size: 0.8125rem;
-  font-weight: 600;
+  background: rgb(var(--v-theme-info-soft));
+  color: rgb(var(--v-theme-info));
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 .credits__avatar img {
   width: 100%;
@@ -103,6 +104,7 @@ function photo(url: string | null): string | null {
 }
 .credits__text {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
 }
@@ -114,10 +116,18 @@ function photo(url: string | null): string | null {
 }
 .credits__name {
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 700;
 }
 .credits__role {
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
+}
+.credits__more {
+  justify-self: start;
+}
+@media (max-width: 599px) {
+  .credits {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

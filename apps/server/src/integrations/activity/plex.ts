@@ -419,6 +419,12 @@ export class PlexClient {
     return show === null ? null : plexTmdbId(show);
   }
 
+  /** Nom du serveur (`friendlyName`) ; `null` si Plex ne répond pas. */
+  async serverName(): Promise<string | null> {
+    const identity = await safeGet(this.http, '/');
+    return identity?.ok ? text(container(identity.data).friendlyName) : null;
+  }
+
   /** Identifiant du serveur (`machineIdentifier`) ; `null` si Plex ne répond pas. */
   async machineIdentifier(): Promise<string | null> {
     const identity = await safeGet(this.http, '/');

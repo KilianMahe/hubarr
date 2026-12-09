@@ -3,6 +3,7 @@
 // Étiquettes de l'instance (`radarr/tags.html.twig`) : ajout, renommage,
 // suppression confirmée ; Hubarr affiche aussi le nombre d'éléments qui
 // utilisent chaque étiquette (`/tag/detail`).
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
 import { arrTagItemSchema, arrTagUsageSchema } from '@hubarr/shared';
 import { msAdd, msDelete, msEdit } from '../../../components/symbols';
 import { ref } from 'vue';
@@ -77,9 +78,8 @@ function askDelete(tag: { id: number; label: string }): void {
     :loading="query.isPending.value"
     :error="error"
   >
-    <v-card variant="flat" border class="mb-4">
-      <v-card-title class="text-title-medium">{{ t(ctx.key('add_card_title')) }}</v-card-title>
-      <v-card-text>
+    <SettingsCard :title="t(ctx.key('add_card_title'))" class="mb-4">
+      <div class="pb-3">
         <form class="d-flex ga-2" @submit.prevent="add">
           <v-text-field
             v-model="newLabel"
@@ -99,51 +99,46 @@ function askDelete(tag: { id: number; label: string }): void {
             >{{ t(ctx.key('add_button')) }}</v-btn
           >
         </form>
-      </v-card-text>
-    </v-card>
-    <v-card variant="flat" border>
-      <v-card-title class="text-title-medium">{{ t(ctx.key('existing_card_title')) }}</v-card-title>
-      <v-list v-if="(query.data.value ?? []).length > 0" density="compact">
-        <v-list-item
-          v-for="tag in query.data.value"
-          :key="tag.id"
-          :title="tag.label"
-          data-test="tag-row"
-        >
-          <template #append>
-            <v-chip
-              size="x-small"
-              variant="tonal"
-              class="me-2"
-              :title="t('media.arr_admin.tags_usage')"
-              >{{ tag.usage }}</v-chip
-            >
-            <v-btn
-              :icon="msEdit"
-              variant="text"
-              size="small"
-              :aria-label="t(ctx.key('btn_rename'))"
-              :title="t(ctx.key('btn_rename'))"
-              data-test="tag-rename"
-              @click="openRename(tag)"
-            />
-            <v-btn
-              :icon="msDelete"
-              variant="text"
-              color="error"
-              size="small"
-              :aria-label="t(ctx.key('btn_delete'))"
-              :title="t(ctx.key('btn_delete'))"
-              data-test="tag-delete"
-              @click="askDelete(tag)"
-            />
-          </template>
-        </v-list-item>
-      </v-list>
-      <v-card-text v-else class="text-center text-muted py-6">{{
-        t(ctx.key('empty'))
-      }}</v-card-text>
-    </v-card>
+      </div>
+    </SettingsCard>
+    <h3 class="hb-section-title mb-2">{{ t(ctx.key('existing_card_title')) }}</h3>
+    <ul v-if="(query.data.value ?? []).length > 0" class="hb-list-card">
+      <li
+        v-for="tag in query.data.value"
+        :key="tag.id"
+        class="hb-list-card__row"
+        data-test="tag-row"
+      >
+        <div class="hb-list-card__main">
+          <div class="hb-list-card__title">{{ tag.label }}</div>
+        </div>
+        <div class="hb-list-card__actions">
+          <span class="hb-count num me-1" :title="t('media.arr_admin.tags_usage')">{{
+            tag.usage
+          }}</span>
+          <v-btn
+            :icon="msEdit"
+            variant="text"
+            size="small"
+            :aria-label="t(ctx.key('btn_rename'))"
+            :title="t(ctx.key('btn_rename'))"
+            data-test="tag-rename"
+            @click="openRename(tag)"
+          />
+          <v-btn
+            :icon="msDelete"
+            variant="text"
+            color="error"
+            size="small"
+            :aria-label="t(ctx.key('btn_delete'))"
+            :title="t(ctx.key('btn_delete'))"
+            data-test="tag-delete"
+            @click="askDelete(tag)"
+          />
+        </div>
+      </li>
+    </ul>
+    <p v-else class="hb-list-card hb-list-card__empty">{{ t(ctx.key('empty')) }}</p>
 
     <AdminDialog
       v-model="renameOpen"

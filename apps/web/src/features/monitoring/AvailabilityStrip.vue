@@ -77,14 +77,14 @@ const tip = computed(() => {
         :key="i"
         class="strip__cell"
         :class="{ 'strip__cell--dim': hover.active.value !== null && hover.active.value !== i }"
-        :style="{ background: `rgb(var(--v-theme-${tone}))` }"
+        :style="tone === 'neutral' ? undefined : { background: `rgb(var(--v-theme-${tone}))` }"
         :data-tone="tone"
       />
     </div>
     <ChartTooltip v-if="tip" :index="tip.index" :count="cells.length">
       <div class="font-weight-medium mb-1">{{ tip.period }}</div>
       <div>{{ tip.uptime }}</div>
-      <div v-if="tip.latency" class="mono">{{ tip.latency }}</div>
+      <div v-if="tip.latency" class="num">{{ tip.latency }}</div>
     </ChartTooltip>
   </div>
 </template>
@@ -105,11 +105,10 @@ const tip = computed(() => {
   outline-offset: 2px;
   border-radius: 4px;
 }
+/* Tranche sans sonde : rail `track` (design/cinema/DESIGN.md §5). */
 .strip__cell {
-  border-radius: 2px;
-}
-.strip__cell[data-tone='neutral'] {
-  opacity: 0.35;
+  border-radius: 3px;
+  background: rgb(var(--v-theme-track));
 }
 .strip__cell--dim {
   opacity: 0.55;

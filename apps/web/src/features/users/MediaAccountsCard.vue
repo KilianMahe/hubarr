@@ -2,14 +2,16 @@
 <script setup lang="ts">
 // Carte Emby ou Jellyfin de la section « Utilisateurs » (lot 29), comme la
 // carte Plex : import des utilisateurs du serveur et interrupteur de la
-// connexion avec le serveur média.
+// connexion avec le serveur média, en carte de réglages (lot 14A).
 import type { MediaAuthService, MediaImportResponse } from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { serviceLabel } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
-import { msGroup } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msGroup, msHowToReg } from '../../components/symbols';
 import MediaImportDialog from './MediaImportDialog.vue';
 import { USERS_KEY, mediaAuthKey, usersApi } from './users-api';
 
@@ -49,34 +51,41 @@ async function onImported(result: MediaImportResponse): Promise<void> {
 </script>
 
 <template>
-  <v-card variant="outlined" class="mb-4 pa-4" :data-test="`users-${service}`">
-    <div class="d-flex flex-wrap align-center ga-3">
-      <div class="flex-grow-1">
-        <h3 class="text-title-medium">{{ name }}</h3>
-        <p class="text-body-small text-muted mb-0">
-          {{ t(`users.media.description.${service}`) }}
-        </p>
-      </div>
+  <SettingsCard
+    :title="name"
+    :icon="msHowToReg"
+    :description="t(`users.media.description.${service}`)"
+    :data-test="`users-${service}`"
+  >
+    <template #actions>
       <v-btn
         variant="tonal"
+        color="primary"
         :prepend-icon="msGroup"
         :data-test="`users-${service}-import`"
         @click="importOpen = true"
         >{{ t('users.media.action.import', { service: name }) }}</v-btn
       >
-    </div>
-    <v-switch
-      :model-value="settings.data.value?.loginEnabled ?? false"
-      :loading="settings.isPending.value || save.isPending.value"
-      :disabled="settings.isPending.value"
-      :label="t('users.media.login_enabled', { service: name })"
-      :hint="t('users.media.login_enabled_hint', { service: name })"
-      persistent-hint
-      color="primary"
-      class="mt-2"
-      :data-test="`users-${service}-login`"
-      @update:model-value="(value) => save.mutate(value === true)"
-    />
+    </template>
+    <SettingRow
+      v-slot="{ labelId, helpId }"
+      :title="t('users.media.login_enabled', { service: name })"
+      :help="t('users.media.login_enabled_hint', { service: name })"
+      inline
+    >
+      <v-switch
+        :model-value="settings.data.value?.loginEnabled ?? false"
+        :loading="settings.isPending.value || save.isPending.value"
+        :disabled="settings.isPending.value"
+        :aria-labelledby="labelId"
+        :aria-describedby="helpId"
+        color="primary"
+        inset
+        hide-details
+        :data-test="`users-${service}-login`"
+        @update:model-value="(value) => save.mutate(value === true)"
+      />
+    </SettingRow>
     <MediaImportDialog v-model="importOpen" :service="service" @imported="onImported" />
-  </v-card>
+  </SettingsCard>
 </template>

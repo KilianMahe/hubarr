@@ -4,7 +4,8 @@ Le calendrier (`/calendrier`, onglet **Calendrier** de l'[**Accueil**](./premier
 
 ## Mois et liste du jour
 
-- La **carte du mois** n'affiche aucun titre : chaque jour porte un point par type présent — **jaune** pour les films, **bleu** pour les épisodes, **vert** pour les albums, **rose** pour les livres — et l'étiquette **Nouv. saison** quand une saison commence ce jour-là. La grille reste lisible avec des centaines de sorties par mois ; les lecteurs d'écran annoncent le détail de chaque jour. Le numéro du jour actuel est en couleur d'accent ; le jour choisi est encadré.
+- La **carte du mois** n'affiche aucun titre : chaque jour porte un point par type présent — **jaune** pour les films, **bleu** pour les épisodes, **vert** pour les albums, **rose** pour les livres — et l'étiquette **Nouv. saison** au-dessus du numéro quand une saison commence ce jour-là, sur téléphone aussi. La grille reste lisible avec des centaines de sorties par mois ; les lecteurs d'écran annoncent le détail de chaque jour. Le numéro du jour actuel est mis en évidence ; le jour choisi est encadré. Une légende sous la grille nomme les couleurs.
+- Sur ordinateur, la carte du mois (640 px au plus) est à gauche et la liste du jour occupe le reste de la largeur ; sur un écran plus étroit, la liste passe sous la grille.
 - Cliquez sur un jour pour afficher ses sorties dans la **liste du jour**, à droite sur grand écran, sous la grille sur mobile : une carte par sortie avec une barre de la couleur du type, l'affiche, le titre, le type de sortie (cinéma, numérique, physique) ou le code et le titre de l'épisode, l'heure et l'instance (toutes ses instances, avec leur repère de couleur, quand plusieurs la suivent ; sur mobile, les repères seuls ; survolez un nom pour son propre état), et l'état à droite. La carte d'un album montre sa pochette, son titre et l'artiste ; celle d'un livre, sa couverture, son titre, l'auteur et le format (livre ou livre audio). Les films d'abord, puis les albums, puis les livres, puis les épisodes par heure de diffusion, toutes listées. Plusieurs épisodes d'une même série le même jour partagent une carte (plage d'épisodes, par exemple `3x01 – 3x04`, et nombre d'épisodes) : cliquez dessus pour déplier une carte par épisode. Le premier épisode d'une saison porte la mention **Nouvelle saison**.
 - Les sorties déjà vues (films et épisodes ; la carte d'une série quand tous ses épisodes sont vus) sont atténuées, avec une coche, quand votre compte est relié à [Tracearr](./tracearr.md#vu), à [Plex](./plex.md#vu), à Emby ou à Jellyfin.
 - **Aujourd'hui**, **Précédent** et **Suivant** changent de mois. Une adresse comme `/calendrier?date=2026-11-25` ouvre directement un jour.
@@ -12,20 +13,20 @@ Le calendrier (`/calendrier`, onglet **Calendrier** de l'[**Accueil**](./premier
 
 ## Filtres
 
-- **Tout · Films · Épisodes · Albums · Livres**, en haut de la page (**Albums** quand une instance Lidarr est configurée, **Livres** quand vous pouvez lire Chaptarr).
-- **Filtres** ouvre un panneau avec les **statuts**, les **instances** (si vous en avez plusieurs, Chaptarr compris ; une sortie suivie par plusieurs instances prend alors l'état de la plus avancée de celles choisies), **Masquer les non suivis** (coché par défaut) et les **sorties de films** (cinéma, numérique, physique). Le bouton compte les filtres actifs ; **Réinitialiser** revient aux réglages par défaut. Le navigateur mémorise vos filtres.
-- Sur mobile, le bouton de filtre à côté du titre ouvre une feuille du bas avec le type, les filtres et l'adresse iCal.
+- Puces **Tout · Films · Épisodes · Albums · Livres**, en haut de la page (**Films** quand vous pouvez lire Radarr, **Épisodes** quand vous pouvez lire Sonarr, **Albums** quand une instance Lidarr est configurée, **Livres** quand vous pouvez lire Chaptarr).
+- **Filtres** ouvre un panneau avec les **statuts**, les **instances** (si vous en avez plusieurs, Chaptarr compris ; une sortie suivie par plusieurs instances prend alors l'état de la plus avancée de celles choisies), **Masquer les non suivis** (interrupteur, activé par défaut) et les **sorties de films** (cinéma, numérique, physique). Le bouton indique le nombre de filtres actifs (**Filtres · 1**) ; **Réinitialiser** revient aux réglages par défaut. Le navigateur mémorise vos filtres.
+- Sur mobile, le bouton rond de filtre à côté du titre, avec une pastille qui compte les filtres actifs, ouvre une feuille du bas avec le type, les filtres et l'adresse iCal.
 
 Si une instance ne répond pas, une bannière l'indique sans masquer les autres. Un service que vous n'utilisez pas (aucune instance active) n'affiche jamais de bannière.
 
 ## États
 
-Chaque sortie affiche son **statut de téléchargement**, par un point de couleur et son libellé :
+Chaque sortie affiche son **statut de téléchargement**, par un badge à son libellé sur fond teinté :
 
 | Couleur | Statut     | Signification                                                                                                                                                                                                           |
 | ------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vert    | Téléchargé | Le fichier est présent.                                                                                                                                                                                                 |
-| Accent  | En cours   | Le film, l'épisode, l'album ou le livre est dans la file de l'instance.                                                                                                                                                 |
+| Bleu    | En cours   | Le film, l'épisode, l'album ou le livre est dans la file de l'instance.                                                                                                                                                 |
 | Orange  | Manquant   | Sorti (ou diffusé) et suivi, sans fichier. Pour un film, « sorti » suit sa disponibilité minimale dans Radarr : annoncé, en salle, ou sorti (sortie numérique ou physique, à défaut 90 jours après la sortie en salle). |
 | Bleu    | À venir    | Suivi, pas encore sorti.                                                                                                                                                                                                |
 | Gris    | Non suivi  | Non suivi et sans fichier (masqué par défaut).                                                                                                                                                                          |

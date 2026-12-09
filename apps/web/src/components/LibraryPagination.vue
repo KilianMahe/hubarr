@@ -53,7 +53,7 @@ function go(page: number): void {
       <v-btn
         :icon="msChevronLeft"
         size="small"
-        variant="text"
+        variant="outlined"
         :disabled="page <= 1"
         :aria-label="t(`${i18nPrefix}.prev`)"
         @click="go(page - 1)"
@@ -64,8 +64,9 @@ function go(page: number): void {
           v-else
           size="small"
           min-width="36"
-          :variant="link === page ? 'tonal' : 'text'"
-          :color="link === page ? 'service-text' : undefined"
+          class="library-pagination__page num"
+          :variant="link === page ? 'flat' : 'text'"
+          :color="link === page ? 'pill' : undefined"
           :aria-current="link === page ? 'page' : undefined"
           @click="go(link)"
           >{{ link }}</v-btn
@@ -74,7 +75,7 @@ function go(page: number): void {
       <v-btn
         :icon="msChevronRight"
         size="small"
-        variant="text"
+        variant="outlined"
         :disabled="page >= totalPages"
         :aria-label="t(`${i18nPrefix}.next`)"
         @click="go(page + 1)"
@@ -95,10 +96,23 @@ function go(page: number): void {
         density="compact"
         hide-details
         variant="outlined"
-        style="width: 96px"
+        rounded="pill"
+        class="library-pagination__jump"
         inputmode="numeric"
       />
       <span class="text-body-small text-muted">/ {{ totalPages }}</span>
     </form>
   </div>
 </template>
+
+<style scoped>
+/* Pages : rondes de 36 px, page courante en `pill` (design/cinema/DESIGN.md §5). */
+.library-pagination__page.v-btn {
+  padding-inline: 0;
+  border-radius: 18px;
+}
+.library-pagination__jump {
+  width: 104px;
+  flex: none;
+}
+</style>

@@ -1,42 +1,144 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Utilitaires des couleurs propres à Hubarr (voir vuetify-theme.ts). Vuetify
    génère déjà `bg-*` et `text-*` pour chaque couleur du thème (`text-muted`,
-   `bg-sidebar`…) : seules les combinaisons qu'il ne sait pas faire sont ici.
-   Vuetify 4 range tous ses styles dans des `@layer` : une règle hors couche
-   l'emporte sans `!important` (un `!important` hors couche perdrait au
+   `bg-sidebar`, `bg-pill`…) : seules les combinaisons qu'il ne sait pas faire
+   sont ici. Vuetify 4 range tous ses styles dans des `@layer` : une règle hors
+   couche l'emporte sans `!important` (un `!important` hors couche perdrait au
    contraire contre un `!important` de Vuetify). */
 
-/* Barre du haut translucide : le contenu défile flouté sous elle. */
-.bg-topbar-translucent {
-  background-color: rgba(var(--v-theme-topbar), var(--v-topbar-opacity));
-  backdrop-filter: blur(12px);
-}
-
-/* Typographie et mesures du thème (design/refonte/DESIGN.md §2) : Inter pour
-   l'interface, JetBrains Mono pour les données (chiffres, débits, tailles,
-   codes d'épisode, noms de releases, URL, versions), polices auto-hébergées
-   (`main.ts`). Vuetify lit `--v-font-body` et `--v-font-heading`. */
+/* Typographie et mesures du thème « Cinéma » (design/cinema/DESIGN.md §2) :
+   Sora pour les titres, DM Sans pour le texte et les chiffres (tabulaires),
+   JetBrains Mono seulement pour du vrai code (journaux, chemins, extraits) ;
+   polices auto-hébergées (`main.ts`). Vuetify lit `--v-font-body` et
+   `--v-font-heading`. */
 :root {
-  --hb-font-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --hb-font-ui: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif;
+  --hb-font-heading: 'Sora Variable', 'Sora', var(--hb-font-ui);
   --hb-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --v-font-body: var(--hb-font-ui);
-  --v-font-heading: var(--hb-font-ui);
+  --v-font-heading: var(--hb-font-heading);
 
-  --hb-radius-chip: 8px;
-  --hb-radius-control: 10px;
-  --hb-radius-menu: 12px;
-  --hb-radius-card: 16px;
+  /* Rayons (design/cinema/DESIGN.md §2 et §5) : contrôles et puces en
+     pilule ; champs de formulaire à 14 px ; affiches selon le contexte
+     (variable surchargée par les rangées de Découvrir et les widgets). */
+  --hb-radius-pill: 9999px;
+  --hb-radius-chip: var(--hb-radius-pill);
+  --hb-radius-control: var(--hb-radius-pill);
+  --hb-radius-field: 14px;
+  --hb-radius-badge: 12px;
+  --hb-radius-checkbox: 7px;
+  --hb-radius-tile: 16px;
+  --hb-radius-alert: 18px;
+  --hb-radius-menu: 16px;
+  --hb-radius-nav-item: 14px;
+  --hb-radius-poster: 22px;
+  --hb-radius-card: 24px;
+  --hb-radius-dialog: 28px;
+  --hb-radius-hero: 28px;
 
-  --hb-control-height: 40px;
-  --hb-control-height-touch: 44px;
+  /* Hauteurs (mobile ; PC plus bas). Bouton : 44 px sur PC, 48 px sur
+     mobile ; `--hb-control-height-touch` reste la zone tactile minimale. */
+  --hb-control-height: 48px;
+  --hb-control-height-touch: 48px;
+  --hb-control-height-small: 36px;
+  --hb-icon-button-size: 44px;
+  --hb-icon-button-size-small: 34px;
+  --hb-field-height: 52px;
+  --hb-filter-height: 48px;
+  --hb-chip-height: 40px;
+  --hb-toggle-chip-height: 38px;
+  --hb-badge-height: 24px;
+  --hb-tab-height: 48px;
+  --hb-tab-underline: 3px;
+  --hb-segment-height: 44px;
+  --hb-touch-target: 44px;
+
+  /* Navigation (design/cinema/DESIGN.md §3) : barre latérale de 288 px
+     (72 px en rail), entrées de 44 px, compteurs en pilule de 22 px. */
+  --hb-sidebar-width: 288px;
+  --hb-sidebar-rail-width: 72px;
+  --hb-nav-item-height: 44px;
+  --hb-nav-badge-height: 22px;
+  /* Dock mobile : pilule de 64 px à 20 px des bords et 18 px du bas (plus la
+     zone sûre) ; `--hb-dock-space` est l'espace réservé sous le contenu, et
+     place le bouton d'action flottant au-dessus du dock. */
+  --hb-dock-height: 64px;
+  --hb-dock-inset: 20px;
+  --hb-dock-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  --hb-dock-space: calc(var(--hb-dock-bottom) + var(--hb-dock-height) + 16px);
+  --hb-dock-item-size: 48px;
+  --hb-fab-size: 56px;
+
+  /* Focus visible commun. */
+  --hb-focus-ring: 2px solid rgb(var(--v-theme-primary));
+  --hb-focus-offset: 2px;
+
+  /* Échelle typographique (mobile ; PC plus bas). */
+  --hb-text-page-title: 28px;
+  --hb-tracking-page-title: -0.5px;
+  --hb-text-section-title: 15px;
+  --hb-text-body: 14px;
+  --hb-text-secondary: 12px;
+  --hb-text-micro: 11px;
+  --hb-tracking-micro: 1.2px;
+
+  /* Espacements. Marges de page identiques sur toutes les pages (décision du
+     06/12/2026, design/cinema/DESIGN.md §2) : 8 px sur mobile, sans marge
+     basse (le dock réserve sa place) ; 12 px sur PC, 16 px en bas. */
+  --hb-page-margin: 8px;
+  --hb-page-margin-bottom: 0px;
+  --hb-grid-gap: 12px;
+  --hb-card-padding: 16px;
+
+  /* Ombre des éléments flottants (dock, barres flottantes), des petits
+     flottants (bouton étendu) et des fenêtres. */
+  --hb-shadow-floating: 0 10px 28px
+    rgba(var(--v-shadow-color), var(--v-shadow-floating-opacity, 0.14));
+  --hb-shadow-floating-small: 0 8px 20px
+    rgba(var(--v-shadow-color), var(--v-shadow-floating-opacity, 0.14));
+  --hb-shadow-dialog: 0 30px 80px rgba(var(--v-shadow-color), 0.45);
+  /* Voile des fenêtres modales. */
+  --hb-scrim-opacity: 0.6;
+}
+
+@media (min-width: 960px) {
+  :root {
+    --hb-text-page-title: 32px;
+    --hb-tracking-page-title: -0.6px;
+    --hb-text-section-title: 17px;
+    --hb-text-body: 15px;
+    --hb-text-secondary: 13px;
+    --hb-radius-hero: 32px;
+    --hb-radius-poster: 20px;
+    --hb-control-height: 44px;
+    --hb-field-height: 48px;
+    --hb-segment-height: 34px;
+    --hb-page-margin: 12px;
+    --hb-page-margin-bottom: 16px;
+    --hb-grid-gap: 16px;
+  }
 }
 
 body {
   font-family: var(--hb-font-ui);
 }
 
-/* Données : police mono et chiffres de largeur fixe (colonnes alignées). */
-.mono {
+/* Chiffres (valeurs, débits, tailles, durées, versions, codes S01E05) :
+   largeur fixe pour aligner les colonnes, dans la police du texte. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vrai code : journaux, chemins techniques, extraits de configuration. */
+.code {
   font-family: var(--hb-font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Micro-libellé : en-tête de section en capitales espacées. */
+.micro-label {
+  font-size: var(--hb-text-micro);
+  font-weight: 700;
+  letter-spacing: var(--hb-tracking-micro);
+  text-transform: uppercase;
 }

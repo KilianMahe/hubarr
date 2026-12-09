@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// État d'un service dans les paramètres (refonte « Salle de contrôle »,
-// DESIGN.md §4 Réglages) : point de couleur et libellé (« En ligne »,
+// État d'un service dans les paramètres (design/cinema/DESIGN.md
+// §4 Paramètres) : point de couleur et libellé (« En ligne »,
 // « Injoignable »…), comme partout ailleurs.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

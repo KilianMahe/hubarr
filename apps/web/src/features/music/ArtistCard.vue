@@ -61,7 +61,7 @@ const monitorLabel = computed(() =>
         data-test="artist-card-monitor"
         @click="!pageReadOnly && emit('monitor')"
       >
-        <v-icon :icon="artist.monitored ? msBookmarkFill : msBookmark" size="20" />
+        <v-icon :icon="artist.monitored ? msBookmarkFill : msBookmark" size="16" />
       </component>
     </template>
   </PosterCard>

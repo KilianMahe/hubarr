@@ -142,7 +142,7 @@ describe('pages', () => {
     click('[data-test="bazarr-segment-all"]');
     type('[data-test="bazarr-grid-search"]', 'dune');
     await settle();
-    click('[data-test="bazarr-card"]');
+    click('[data-test="bazarr-card"] .poster-card__hit');
     await settle();
     expect(document.querySelectorAll('[data-test="bazarr-result"]')).toHaveLength(1);
     click('[data-test="bazarr-download"]');

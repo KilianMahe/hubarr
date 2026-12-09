@@ -6,6 +6,7 @@
 // complet ; rien si Bazarr ne suit pas l'élément.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import type { SubtitleBadgeStatus } from './bazarr-api';
 
 const props = defineProps<{ kind: 'movie' | 'series'; id: number; status: SubtitleBadgeStatus }>();
@@ -21,67 +22,58 @@ const missingTitle = computed(() =>
 </script>
 
 <template>
-  <span
+  <!-- Badge clair d'affiche (`StatusChip overlay`, design/cinema/DESIGN.md §5),
+       dans un bouton ou un lien quand il ouvre quelque chose. -->
+  <StatusChip
     v-if="status === 'pending'"
-    class="subtitle-badge subtitle-badge--pending"
+    overlay
+    label="…"
     :title="t('bazarr.badge.pending')"
     data-test="subtitle-badge"
-    >…</span
-  >
+  />
   <template v-else-if="status !== null && status.state === 'missing'">
     <button
       v-if="kind === 'movie'"
       type="button"
-      class="subtitle-badge subtitle-badge--missing"
+      class="subtitle-badge"
       :title="missingTitle"
       data-test="subtitle-badge"
       @click.stop="emit('search')"
     >
-      {{ t('bazarr.badge.missing') }} {{ status.count }}
+      <StatusChip overlay color="warning" :label="`${t('bazarr.badge.missing')} ${status.count}`" />
     </button>
     <router-link
       v-else
-      class="subtitle-badge subtitle-badge--missing"
+      class="subtitle-badge"
       :to="{ name: 'bazarr-series-detail', params: { seriesId: id } }"
       :title="missingTitle"
       data-test="subtitle-badge"
       @click.stop
-      >{{ t('bazarr.badge.missing') }} {{ status.count }}</router-link
-    >
+      ><StatusChip overlay color="warning" :label="`${t('bazarr.badge.missing')} ${status.count}`"
+    /></router-link>
   </template>
-  <span
+  <StatusChip
     v-else-if="status !== null && status.state === 'complete'"
-    class="subtitle-badge subtitle-badge--complete"
+    overlay
+    color="success"
+    :label="t('bazarr.badge.subs')"
     :title="t('bazarr.badge.complete')"
     data-test="subtitle-badge"
-    >{{ t('bazarr.badge.subs') }}</span
-  >
+  />
 </template>
 
 <style scoped>
 .subtitle-badge {
   display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
+  padding: 0;
   border: 0;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
-  color: #fff;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.5;
+  border-radius: var(--hb-radius-badge);
+  background: none;
   text-decoration: none;
-  cursor: default;
-}
-.subtitle-badge--missing {
-  color: rgb(var(--v-theme-warning));
   cursor: pointer;
 }
-.subtitle-badge--complete {
-  color: rgb(var(--v-theme-success));
-}
-.subtitle-badge--pending {
-  color: rgba(255, 255, 255, 0.7);
+.subtitle-badge:focus-visible {
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
 }
 </style>

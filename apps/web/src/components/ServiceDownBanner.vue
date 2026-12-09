@@ -122,6 +122,7 @@ async function retry(): Promise<void> {
       <v-btn
         variant="flat"
         color="error"
+        size="small"
         :loading="retrying"
         data-test="service-retry"
         @click="retry"
@@ -133,8 +134,9 @@ async function retry(): Promise<void> {
         v-bind="
           content.cta === 'cta_plex_reconnect'
             ? { variant: 'flat', color: 'plex' }
-            : { variant: 'text' }
+            : { variant: 'outlined' }
         "
+        size="small"
         :to="{ name: 'settings-services' }"
       >
         {{ t(`error.service_banner.${content.cta}`, { service: serviceLabel(service) }) }}

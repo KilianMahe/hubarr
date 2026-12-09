@@ -65,9 +65,11 @@ const app = buildApp({
   dataDir: env.HUBARR_DATA_DIR,
   monitoring: true,
   stalledWatch: true,
+  seerrWatch: true,
   playbackAlerts: true,
   plexLanguages: true,
   weeklyDigest: true,
+  activityHistoryCheck: true,
   ...(webRoot === undefined ? {} : { webRoot }),
   ...(docsRoot === undefined ? {} : { docsRoot }),
 });

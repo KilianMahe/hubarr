@@ -69,6 +69,7 @@ export default defineConfig({
             text: 'Using Hubarr',
             items: [
               { text: 'Dashboard', link: '/dashboard' },
+              { text: 'Activity', link: '/activity' },
               { text: 'Calendar', link: '/calendar' },
               { text: 'Weekly digest', link: '/weekly-digest' },
               { text: 'Discover and watchlist', link: '/discover' },
@@ -153,6 +154,7 @@ export default defineConfig({
             text: 'Utilisation',
             items: [
               { text: 'Tableau de bord', link: '/fr/tableau-de-bord' },
+              { text: 'Activité', link: '/fr/activite' },
               { text: 'Calendrier', link: '/fr/calendrier' },
               { text: 'Résumé de la semaine', link: '/fr/resume-de-la-semaine' },
               { text: 'Découverte et watchlist', link: '/fr/decouverte' },

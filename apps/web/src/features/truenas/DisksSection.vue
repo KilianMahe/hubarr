@@ -35,16 +35,9 @@ const temperatureText = (disk: TrueNasDiskDetail) =>
 <template>
   <section :aria-label="t('truenas.disks')" data-test="truenas-disks">
     <div v-if="smAndDown" class="disks-cards">
-      <v-card
-        v-for="disk in disks"
-        :key="disk.name"
-        variant="flat"
-        border
-        class="disk-card"
-        :data-disk="disk.name"
-      >
+      <v-card v-for="disk in disks" :key="disk.name" class="disk-card" :data-disk="disk.name">
         <div class="disk-card__head">
-          <span class="mono text-title-small">{{ disk.name }}</span>
+          <span class="num text-title-small">{{ disk.name }}</span>
           <span class="text-body-small text-muted">{{ typeText(disk) }}</span>
           <StatusDot
             v-if="disk.status"
@@ -57,13 +50,13 @@ const temperatureText = (disk: TrueNasDiskDetail) =>
           <dt class="text-muted">{{ t('truenas.disk.model') }}</dt>
           <dd>{{ disk.model ?? '—' }}</dd>
           <dt class="text-muted">{{ t('truenas.disk.serial') }}</dt>
-          <dd class="mono">{{ disk.serial ?? '—' }}</dd>
+          <dd class="num">{{ disk.serial ?? '—' }}</dd>
           <dt class="text-muted">{{ t('truenas.disk.size') }}</dt>
-          <dd class="mono">{{ disk.size === null ? '—' : format.bytes(disk.size) }}</dd>
+          <dd class="num">{{ disk.size === null ? '—' : format.bytes(disk.size) }}</dd>
           <dt class="text-muted">{{ t('truenas.disk.pool') }}</dt>
-          <dd class="mono">{{ disk.pool ?? t('truenas.disk.no_pool') }}</dd>
+          <dd class="num">{{ disk.pool ?? t('truenas.disk.no_pool') }}</dd>
           <dt class="text-muted">{{ t('truenas.disk.temperature') }}</dt>
-          <dd class="mono">
+          <dd class="num">
             <span
               class="disk-dot"
               :style="{ background: `rgb(var(--v-theme-${diskTemperatureTone(disk)}))` }"
@@ -77,8 +70,8 @@ const temperatureText = (disk: TrueNasDiskDetail) =>
         </dl>
       </v-card>
     </div>
-    <div v-else class="disks-table">
-      <v-table density="comfortable">
+    <v-card v-else class="hb-table-card">
+      <v-table>
         <thead>
           <tr>
             <th>{{ t('truenas.disk.name') }}</th>
@@ -93,14 +86,14 @@ const temperatureText = (disk: TrueNasDiskDetail) =>
         <tbody>
           <tr v-for="disk in disks" :key="disk.name" :data-disk="disk.name">
             <td>
-              <span class="mono">{{ disk.name }}</span>
+              <span class="num">{{ disk.name }}</span>
               <span class="text-body-small text-muted ms-2">{{ typeText(disk) }}</span>
             </td>
             <td>{{ disk.model ?? '—' }}</td>
-            <td class="mono">{{ disk.serial ?? '—' }}</td>
-            <td class="mono text-end">{{ disk.size === null ? '—' : format.bytes(disk.size) }}</td>
-            <td class="mono">{{ disk.pool ?? '—' }}</td>
-            <td class="mono text-end" data-test="disk-temperature">
+            <td class="num">{{ disk.serial ?? '—' }}</td>
+            <td class="num text-end">{{ disk.size === null ? '—' : format.bytes(disk.size) }}</td>
+            <td class="num">{{ disk.pool ?? '—' }}</td>
+            <td class="num text-end" data-test="disk-temperature">
               <span
                 class="disk-dot"
                 :style="{ background: `rgb(var(--v-theme-${diskTemperatureTone(disk)}))` }"
@@ -126,22 +119,17 @@ const temperatureText = (disk: TrueNasDiskDetail) =>
           </tr>
         </tbody>
       </v-table>
-    </div>
+    </v-card>
   </section>
 </template>
 
 <style scoped>
-.disks-table {
-  overflow-x: auto;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: var(--hb-radius-card);
-}
 .disks-cards {
   display: grid;
   gap: 12px;
 }
 .disk-card {
-  padding: 14px 16px;
+  padding: 16px;
 }
 .disk-card__head {
   display: flex;

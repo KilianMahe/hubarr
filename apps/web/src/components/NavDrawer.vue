@@ -1,20 +1,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Barre latérale (design/refonte/DESIGN.md §3) : permanente sur grand écran,
-// tiroir temporaire sur mobile. De haut en bas : logo, version et
-// notifications ; recherche globale ; Accueil, Découvrir, Calendrier,
-// Demandes ; BIBLIOTHÈQUE (Films, Séries : une ligne par instance) ; PIPELINE
-// (Téléchargements, Indexeurs, Sous-titres, Activité) ; INFRASTRUCTURE
-// (TrueNAS, Services pour les admins) ;
-// compte, réglages et déconnexion ; page À propos (aide, code source, licence :
-// lot 22 ; pastille pour les admins quand une nouvelle version de Hubarr est
-// publiée, lot 27), bascule de thème et repli du menu.
-// Repliable en rail sur grand écran (icônes seules, libellés en infobulle) :
-// bouton du pied ou touche `[`, choix mémorisé par navigateur.
+// Barre latérale PC (design/cinema/DESIGN.md §3) : 288 px, fond `sidebar`
+// bordé à droite. De haut en bas : logo et version, puis la loupe de la
+// recherche globale (Ctrl+K) et la cloche des notifications (ticket #330) ;
+// entrées de navigation (`SidebarNavList`) ; en
+// pied, le profil (avatar, nom et rôle), qui ouvre le menu du compte (Mon
+// profil, À propos avec sa pastille de nouvelle version, repli en rail,
+// déconnexion), puis les boutons ronds Paramètres (admins) et Thème.
+// À propos reste accessible à tous les comptes (lien « Code source », AGPL).
+// Repliable en rail (icônes seules, libellés en infobulle) : menu du compte ou
+// touche `[`, choix mémorisé par navigateur. Entre 960 et 1279 px, la barre
+// passe d'elle-même en rail sans toucher au choix enregistré ; le repli s'y
+// inverse pour la session seulement.
 import { APP_NAME } from '@hubarr/shared';
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { useDisplay } from 'vuetify';
 import { buildDrawerSections } from '../app/drawer';
 import {
   isSidebarRailShortcut,
@@ -28,7 +30,14 @@ import GlobalSearch from './GlobalSearch.vue';
 import HubarrLogo from './HubarrLogo.vue';
 import NotificationCenter from './NotificationCenter.vue';
 import SidebarNavList from './SidebarNavList.vue';
-import { msInfo, msLeftPanelClose, msLeftPanelOpen, msLogout, msSettings } from './symbols';
+import {
+  msInfo,
+  msLeftPanelClose,
+  msLeftPanelOpen,
+  msLogout,
+  msPerson,
+  msSettings,
+} from './symbols';
 import ThemeToggle from './ThemeToggle.vue';
 import UserAvatar from './UserAvatar.vue';
 
@@ -37,6 +46,7 @@ const props = defineProps<{ permanent: boolean }>();
 const { t } = useI18n();
 const session = useSessionStore();
 const router = useRouter();
+const { lgAndUp } = useDisplay();
 async function logout(): Promise<void> {
   await session.logout().catch(() => undefined);
   await router.replace({ name: 'login' });
@@ -51,15 +61,25 @@ const aboutLabel = computed(() =>
 
 const sections = computed(() => buildDrawerSections(session.services, { admin: session.isAdmin }));
 
-// Rail : barre permanente (grand écran) seulement.
-const rail = computed(() => props.permanent && sidebarRail.value);
+// Rail : barre permanente (grand écran) seulement. Sous `lg`, rail d'office ;
+// le bouton et la touche `[` l'inversent sans l'enregistrer.
+const autoRail = computed(() => !lgAndUp.value);
+const autoExpanded = ref(false);
+watch(autoRail, () => (autoExpanded.value = false));
+const rail = computed(
+  () => props.permanent && (autoRail.value ? !autoExpanded.value : sidebarRail.value),
+);
+function toggleRail(): void {
+  if (autoRail.value) autoExpanded.value = !autoExpanded.value;
+  else toggleSidebarRail();
+}
 const railToggleLabel = computed(() =>
   t(rail.value ? 'sidebar.footer.expand' : 'sidebar.footer.collapse'),
 );
 function onKeydown(event: KeyboardEvent): void {
   if (!props.permanent || !isSidebarRailShortcut(event)) return;
   event.preventDefault();
-  toggleSidebarRail();
+  toggleRail();
 }
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
@@ -67,6 +87,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
 });
+
+const role = computed(() => (session.user ? t(`users.role.${session.user.role}`) : ''));
+const accountLabel = computed(() =>
+  session.user ? t('sidebar.footer.account', { name: session.user.displayName }) : '',
+);
 </script>
 
 <template>
@@ -75,9 +100,9 @@ onBeforeUnmount(() => {
     :permanent="permanent"
     :temporary="!permanent"
     :rail="rail"
-    rail-width="64"
+    rail-width="72"
     color="sidebar"
-    width="240"
+    width="288"
     class="sidebar"
     :class="{ 'sidebar--rail': rail }"
     data-test="nav-drawer"
@@ -88,96 +113,119 @@ onBeforeUnmount(() => {
         :aria-label="t('topbar.brand.home')"
         class="sidebar__logo text-decoration-none text-high-emphasis"
       >
-        <HubarrLogo :size="28" :with-name="false" />
+        <HubarrLogo :size="36" :with-name="false" />
         <span v-if="!rail" class="sidebar__name">
-          <span class="text-title-medium font-weight-bold">{{ APP_NAME }}</span>
+          <span class="sidebar__app">{{ APP_NAME }}</span>
           <span
-            class="sidebar__version mono text-faint"
+            class="sidebar__version num text-muted"
             :title="session.version"
             data-test="drawer-version"
             >{{ session.version }}</span
           >
         </span>
       </router-link>
-      <NotificationCenter v-if="session.user && props.permanent" class="ms-auto" />
-    </div>
-    <!-- Notifications, recherche et thème : barre du haut sur mobile (étape 3b). -->
-    <div v-if="session.user && props.permanent" class="sidebar__search">
-      <GlobalSearch sidebar :rail="rail" />
+      <div v-if="session.user && props.permanent" class="sidebar__tools">
+        <GlobalSearch sidebar />
+        <NotificationCenter />
+      </div>
     </div>
 
-    <nav :aria-label="t('sidebar.aria_label')">
+    <nav :aria-label="t('sidebar.aria_label')" class="sidebar__nav">
       <SidebarNavList :sections="sections" :rail="rail" />
     </nav>
 
     <template #append>
       <div class="sidebar__footer">
-        <div v-if="session.user" class="sidebar__user">
-          <router-link
-            :to="{ name: 'profile' }"
-            class="sidebar__profile text-decoration-none text-high-emphasis"
-            data-test="drawer-profile"
-          >
-            <UserAvatar :user="session.user" :size="32" />
-            <span v-if="!rail" class="sidebar__identity">
-              <span class="text-body-medium text-truncate">{{ session.user.displayName }}</span>
-              <span class="text-label-small text-muted text-truncate">{{
-                t(`users.role.${session.user.role}`)
-              }}</span>
-            </span>
-          </router-link>
-          <v-btn
-            v-if="session.isAdmin"
-            :to="{ name: 'settings' }"
-            :icon="msSettings"
-            size="small"
-            variant="text"
-            :aria-label="t('sidebar.footer.settings')"
-            :title="t('sidebar.footer.settings')"
-            data-test="drawer-settings"
-          />
-          <v-btn
-            :icon="msLogout"
-            size="small"
-            variant="text"
-            :aria-label="t('topbar.profile.logout')"
-            :title="t('topbar.profile.logout')"
-            data-test="drawer-logout"
-            @click="logout"
-          />
-        </div>
-        <div v-if="props.permanent" class="sidebar__toggles">
-          <!-- Page À propos (aide, code source, licence : lot 22). -->
-          <v-btn
-            :to="{ name: 'about' }"
-            icon
-            size="small"
-            variant="text"
-            :aria-label="aboutLabel"
-            :title="aboutLabel"
-            data-test="drawer-about"
-          >
-            <v-badge
-              :model-value="updateAvailable"
-              dot
-              color="primary"
-              data-test="drawer-about-update"
-            >
-              <v-icon :icon="msInfo" />
-            </v-badge>
-          </v-btn>
-          <ThemeToggle size="small" />
-          <v-btn
-            :icon="rail ? msLeftPanelOpen : msLeftPanelClose"
-            size="small"
-            variant="text"
-            :aria-label="railToggleLabel"
-            :aria-expanded="!rail"
-            :title="`${railToggleLabel} (${SIDEBAR_RAIL_SHORTCUT})`"
-            data-test="drawer-rail-toggle"
-            @click="toggleSidebarRail()"
-          />
-        </div>
+        <template v-if="session.user">
+          <v-menu location="top start" :offset="8">
+            <template #activator="{ props: menu }">
+              <button
+                v-bind="menu"
+                type="button"
+                class="sidebar__profile"
+                :aria-label="accountLabel"
+                :title="rail ? accountLabel : undefined"
+                data-test="drawer-profile"
+              >
+                <v-badge
+                  :model-value="updateAvailable"
+                  dot
+                  color="primary"
+                  location="top end"
+                  data-test="drawer-profile-update"
+                >
+                  <UserAvatar :user="session.user" :size="40" accent />
+                </v-badge>
+                <span v-if="!rail" class="sidebar__identity">
+                  <span class="sidebar__user-name text-truncate">{{
+                    session.user.displayName
+                  }}</span>
+                  <span class="sidebar__role text-muted text-truncate">{{ role }}</span>
+                </span>
+              </button>
+            </template>
+            <v-list class="sidebar__account" data-test="drawer-account-menu">
+              <v-list-item
+                :to="{ name: 'profile' }"
+                :prepend-icon="msPerson"
+                :title="t('profile.title')"
+                data-test="drawer-profile-link"
+              />
+              <!-- Page À propos (aide, code source, licence). -->
+              <v-list-item
+                :to="{ name: 'about' }"
+                :aria-label="aboutLabel"
+                :title="t('about.title')"
+                data-test="drawer-about"
+              >
+                <template #prepend>
+                  <v-badge
+                    :model-value="updateAvailable"
+                    dot
+                    color="primary"
+                    data-test="drawer-about-update"
+                  >
+                    <v-icon :icon="msInfo" />
+                  </v-badge>
+                </template>
+                <template v-if="updateAvailable" #subtitle>{{
+                  t('about.update.available_short')
+                }}</template>
+              </v-list-item>
+              <v-list-item
+                v-if="props.permanent"
+                :prepend-icon="rail ? msLeftPanelOpen : msLeftPanelClose"
+                :title="railToggleLabel"
+                :aria-expanded="!rail"
+                data-test="drawer-rail-toggle"
+                @click="toggleRail()"
+              >
+                <template #append>
+                  <kbd class="sidebar__kbd">{{ SIDEBAR_RAIL_SHORTCUT }}</kbd>
+                </template>
+              </v-list-item>
+              <v-divider class="my-1" />
+              <v-list-item
+                :prepend-icon="msLogout"
+                :title="t('sidebar.footer.logout')"
+                data-test="drawer-logout"
+                @click="logout"
+              />
+            </v-list>
+          </v-menu>
+          <div class="sidebar__actions">
+            <v-btn
+              v-if="session.isAdmin"
+              :to="{ name: 'settings' }"
+              :icon="msSettings"
+              variant="text"
+              :aria-label="t('sidebar.footer.settings')"
+              :title="t('sidebar.footer.settings')"
+              data-test="drawer-settings"
+            />
+            <ThemeToggle />
+          </div>
+        </template>
         <span class="d-sr-only">{{ t('footer.version', { version: session.version }) }}</span>
       </div>
     </template>
@@ -185,12 +233,18 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.sidebar {
+  border-inline-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.sidebar :deep(.v-navigation-drawer__content) {
+  padding: 16px 12px 0;
+}
 .sidebar__brand {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 56px;
-  padding: 12px 12px 4px 16px;
+  padding-inline: 4px 0;
 }
 .sidebar__logo {
   display: flex;
@@ -198,6 +252,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  border-radius: var(--hb-radius-nav-item);
 }
 /* Nom puis version sur deux lignes : une version longue (préversion) est tronquée. */
 .sidebar__name {
@@ -206,37 +261,56 @@ onBeforeUnmount(() => {
   min-width: 0;
   line-height: 1.2;
 }
+.sidebar__app {
+  font-family: var(--hb-font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
 .sidebar__version {
   overflow: hidden;
-  font-size: 0.6875rem;
+  font-size: var(--hb-text-micro);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sidebar__search {
-  padding: 8px 12px 4px;
+.sidebar__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.sidebar__nav {
+  padding-top: 8px;
 }
 .sidebar__footer {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 12px 12px;
-}
-.sidebar__user {
-  display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  padding: 12px 0 16px;
+  margin-inline: 12px;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .sidebar__profile {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  min-height: var(--hb-touch-target);
   padding: 4px;
-  border-radius: 9px;
+  border: 0;
+  border-radius: var(--hb-radius-nav-item);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 .sidebar__profile:hover {
   background: rgb(var(--v-theme-surface-alt));
+}
+.sidebar__profile:focus-visible {
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
 }
 .sidebar__identity {
   display: flex;
@@ -244,35 +318,60 @@ onBeforeUnmount(() => {
   min-width: 0;
   line-height: 1.25;
 }
-.sidebar__toggles {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+.sidebar__user-name {
+  font-size: 14px;
+  font-weight: 700;
 }
-/* Rail : une colonne centrée (logo, notifications, recherche, compte, bascules). */
+.sidebar__role {
+  font-size: 12px;
+}
+.sidebar__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.sidebar__account {
+  min-width: 240px;
+  padding: 6px;
+  border-radius: var(--hb-radius-menu);
+  box-shadow: var(--hb-shadow-floating);
+}
+.sidebar__account :deep(.v-list-item) {
+  min-height: var(--hb-nav-item-height);
+  border-radius: var(--hb-radius-nav-item);
+}
+.sidebar__kbd {
+  padding: 1px 6px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 6px;
+  color: rgb(var(--v-theme-muted));
+  font: inherit;
+  font-size: var(--hb-text-micro);
+}
+/* Rail : une colonne centrée (logo, recherche, notifications, compte, boutons). */
+.sidebar--rail :deep(.v-navigation-drawer__content) {
+  padding-inline: 8px;
+}
 .sidebar--rail .sidebar__brand {
   flex-direction: column;
-  padding: 12px 0 4px;
+  padding: 0;
 }
 .sidebar--rail .sidebar__logo {
   flex: 0 0 auto;
 }
-.sidebar--rail .sidebar__search {
-  display: flex;
-  justify-content: center;
-  padding-inline: 0;
+.sidebar--rail .sidebar__tools {
+  flex-direction: column;
 }
 .sidebar--rail .sidebar__footer {
-  align-items: center;
-  padding-inline: 8px;
-}
-.sidebar--rail .sidebar__user,
-.sidebar--rail .sidebar__toggles {
   flex-direction: column;
-  gap: 2px;
-  padding: 0;
+  margin-inline: 8px;
 }
 .sidebar--rail .sidebar__profile {
   flex: 0 0 auto;
+  padding: 2px;
+}
+.sidebar--rail .sidebar__actions {
+  flex-direction: column;
 }
 </style>

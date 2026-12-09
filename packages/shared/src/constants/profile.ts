@@ -31,3 +31,33 @@ export const DOWNLOAD_SORTS = [
   'eta',
 ] as const;
 export type DownloadSort = (typeof DOWNLOAD_SORTS)[number];
+
+/**
+ * Entrées épinglables dans le dock mobile (lot 4B) : celles du menu, par usage.
+ * « Plus » n'en fait pas partie, il ferme toujours le dock.
+ */
+export const DOCK_ENTRIES = [
+  'home',
+  'discover',
+  'calendar',
+  'weekly-digest',
+  'requests',
+  'films',
+  'series',
+  'music',
+  'books',
+  'maintenance',
+  'downloads',
+  'indexers',
+  'subtitles',
+  'activity',
+  'truenas',
+  'services',
+] as const;
+export type DockEntry = (typeof DOCK_ENTRIES)[number];
+
+/** Nombre maximal d'entrées épinglées (« Plus » en sus). */
+export const DOCK_MAX_ENTRIES = 4;
+
+/** Dock par défaut : celui d'avant le lot 4B. */
+export const DEFAULT_DOCK: readonly DockEntry[] = ['home', 'films', 'series', 'calendar'];

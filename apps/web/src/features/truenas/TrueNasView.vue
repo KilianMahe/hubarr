@@ -152,7 +152,7 @@ const chartEmpty = computed(() => {
 </script>
 
 <template>
-  <v-container fluid class="truenas py-4" data-test="truenas-view">
+  <v-container fluid class="truenas hb-page" data-test="truenas-view">
     <PageHeader
       service="truenas"
       :title="t('truenas.title')"
@@ -161,7 +161,7 @@ const chartEmpty = computed(() => {
       <v-btn
         v-if="session.isAdmin && data"
         :icon="msTune"
-        variant="text"
+        variant="outlined"
         :aria-label="t('truenas.settings.title')"
         :title="t('truenas.settings.title')"
         data-test="truenas-settings"
@@ -209,10 +209,10 @@ const chartEmpty = computed(() => {
           {{ t('truenas.pools_empty') }}
         </p>
 
-        <v-card variant="flat" border class="truenas__chart mb-6">
-          <div class="truenas__chart-head">
-            <h2 class="text-title-medium">{{ t('truenas.history') }}</h2>
-            <div class="truenas__chart-controls">
+        <v-card class="truenas__chart mb-6">
+          <div class="hb-toolbar">
+            <h2 class="hb-section-title">{{ t('truenas.history') }}</h2>
+            <div class="hb-toolbar__controls">
               <SegmentedControl
                 v-model="metric"
                 :options="metricOptions"
@@ -245,11 +245,11 @@ const chartEmpty = computed(() => {
         </v-card>
 
         <template v-if="data.disks.length > 0">
-          <h2 class="text-title-medium mb-3">{{ t('truenas.disks') }}</h2>
+          <h2 class="hb-section-title mb-3">{{ t('truenas.disks') }}</h2>
           <DisksSection :disks="data.disks" class="mb-6" />
         </template>
 
-        <h2 class="text-title-medium mb-3">{{ t('truenas.alerts') }}</h2>
+        <h2 class="hb-section-title mb-3">{{ t('truenas.alerts') }}</h2>
         <p
           v-if="data.alerts.length === 0"
           class="text-body-medium text-muted"
@@ -257,27 +257,26 @@ const chartEmpty = computed(() => {
         >
           {{ t('truenas.alerts_empty') }}
         </p>
-        <v-list v-else class="truenas__alerts bg-transparent" data-test="truenas-alerts">
-          <v-list-item
+        <ul v-else class="hb-list-card" data-test="truenas-alerts">
+          <li
             v-for="alert in data.alerts"
             :key="alert.id"
-            class="px-0"
+            class="hb-list-card__row"
             :data-alert="alert.id"
           >
-            <v-list-item-title class="text-wrap text-body-medium">{{
-              alert.message
-            }}</v-list-item-title>
-            <v-list-item-subtitle v-if="alert.at">{{
-              format.dateTime(alert.at)
-            }}</v-list-item-subtitle>
-            <template #append>
-              <StatusChip
-                :color="alertTone(alert.level)"
-                :label="t(`truenas.level.${alert.level}`)"
-              />
-            </template>
-          </v-list-item>
-        </v-list>
+            <div class="hb-list-card__main">
+              <div class="truenas__alert-message">{{ alert.message }}</div>
+              <div v-if="alert.at" class="hb-list-card__meta num">
+                {{ format.dateTime(alert.at) }}
+              </div>
+            </div>
+            <StatusChip
+              class="truenas__alert-level"
+              :color="alertTone(alert.level)"
+              :label="t(`truenas.level.${alert.level}`)"
+            />
+          </li>
+        </ul>
       </template>
     </template>
     <EmptyState v-else :title="t('error.generic.title')" :text="t('error.generic.message')" />
@@ -294,37 +293,28 @@ const chartEmpty = computed(() => {
 <style scoped>
 .truenas__widgets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   margin-bottom: 24px;
 }
 .truenas__chart {
   padding: 16px;
 }
-.truenas__chart-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+.truenas__alert-message {
+  font-size: var(--hb-text-body);
+  overflow-wrap: anywhere;
 }
-.truenas__chart-head h2 {
-  margin: 0;
+.truenas__alert-level {
+  flex: none;
+  margin-inline-end: 8px;
 }
-.truenas__chart-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-@media (max-width: 959px) {
+@media (min-width: 960px) {
   .truenas__widgets {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 16px;
   }
-  .truenas__chart-head,
-  .truenas__chart-controls {
-    flex-direction: column;
-    align-items: stretch;
+  .truenas__chart {
+    padding: 18px 22px;
   }
 }
 </style>
@@ -344,7 +334,8 @@ const chartEmpty = computed(() => {
 }
 .truenas .widget__title {
   margin: 0 0 8px;
-  font-size: 0.9375rem;
+  font-family: var(--hb-font-heading);
+  font-size: 16px;
   font-weight: 600;
 }
 .truenas .widget__head .widget__title {

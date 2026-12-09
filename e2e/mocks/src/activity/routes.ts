@@ -29,6 +29,22 @@ export const TRACEARR_SHOW = '22222222-3333-4444-5555-666666666666';
 /** Lecture en cours côté Tracearr (identifiant de session, arrêt en v1). */
 export const TRACEARR_SESSION = '33333333-4444-5555-6666-777777777777';
 
+/**
+ * Nom du faux Plex, le même pour Tracearr, Tautulli et Plex : la page
+ * Activité reconnaît ainsi le même serveur derrière les trois sources.
+ */
+export const SERVER_NAME = 'Plex E2E';
+
+/**
+ * Lecture commune (page Activité, lot 9) : « Lecture 1 », film vu par alice
+ * pendant l'heure qui précède l'heure passée, que Tracearr (sa première
+ * ligne d'historique), Tautulli et Plex rapportent chacun ; la page n'en
+ * montre qu'une. Début en secondes Unix.
+ */
+export function sharedPlayStart(): number {
+  return Math.floor(Date.now() / 3_600_000) * 3_600 - 3_600;
+}
+
 /** PNG transparent d'un pixel. */
 export const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
@@ -59,7 +75,28 @@ function chart(names: string[]) {
 }
 
 function history(start: number, length: number) {
-  return Array.from({ length: 40 }, (_, i) => ({
+  const started = sharedPlayStart();
+  const shared = {
+    row_id: 1,
+    rating_key: '4001',
+    media_type: 'movie',
+    title: 'Lecture 1',
+    grandparent_title: '',
+    year: 2024,
+    thumb: '/library/metadata/4001/thumb/1',
+    friendly_name: 'alice',
+    date: started,
+    started,
+    stopped: started + 3_600,
+    play_duration: 3_600,
+    percent_complete: 100,
+    platform: 'Firefox',
+    product: 'Plex Web',
+    player: 'Firefox',
+    transcode_decision: 'direct play',
+  };
+  const old = Array.from({ length: 40 }, (_, i) => ({
+    row_id: 100 + i,
     rating_key: String(100 + i),
     media_type: i % 2 === 0 ? 'movie' : 'episode',
     title: i % 2 === 0 ? `Film Historique ${i + 1}` : `Épisode ${i + 1}`,
@@ -72,7 +109,8 @@ function history(start: number, length: number) {
     friendly_name: i % 3 === 0 ? 'alice' : 'bob',
     date: 1_763_700_000 - i * 3_600,
     percent_complete: 100,
-  })).slice(start, start + length);
+  }));
+  return [shared, ...old].slice(start, start + length);
 }
 
 export const tautulliMock: FastifyPluginAsync = async (app) => {
@@ -178,6 +216,8 @@ export const tautulliMock: FastifyPluginAsync = async (app) => {
       case 'get_plays_by_stream_resolution':
       case 'get_stream_type_by_top_10_users':
         return ok(chart(['Movies']));
+      case 'get_server_info':
+        return ok({ pms_name: SERVER_NAME, pms_version: '1.41.0' });
       case 'get_history':
         return ok({ data: history(Number(q.start ?? 0), Number(q.length ?? 25)) });
       case 'get_libraries':
@@ -257,7 +297,7 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
     episodeNumber: 3,
     mediaTitle: 'Le Guet',
     serverId: TRACEARR_SERVER,
-    serverName: 'Plex Salon',
+    serverName: SERVER_NAME,
     thumbPath: '/library/metadata/90/thumb/1',
     username: 'bob',
     product: 'Plex Web',
@@ -371,9 +411,14 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
       if (request.query.user_id !== undefined)
         return { data: watchedHistory(request.query.user_id), meta: { nextCursor: null } };
       const second = request.query.cursor === 'page2';
+      // Lectures récentes, une toutes les 6 h depuis l'heure passée : la
+      // semaine en cours (lectures par jour de l'accueil) et les périodes du
+      // résumé restent remplies quelle que soit la date du passage.
+      const anchor = sharedPlayStart() * 1000;
       return {
         // Une ligne sur trois est un épisode vu par bob (fiche utilisateur, P5d.2).
         data: Array.from({ length: second ? 4 : 24 }, (_, i) => ({
+          id: `${second ? 'h2' : 'h1'}-${i}`,
           ...(i % 3 === 2
             ? {
                 mediaType: 'episode',
@@ -396,8 +441,8 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
                 isTranscode: i % 2 === 0,
                 bitrate: 8000,
               }),
-          startedAt: new Date(Date.UTC(2026, 10, 20, 20) - i * 3_600_000).toISOString(),
-          stoppedAt: new Date(Date.UTC(2026, 10, 20, 21) - i * 3_600_000).toISOString(),
+          startedAt: new Date(anchor - i * 6 * 3_600_000).toISOString(),
+          stoppedAt: new Date(anchor + 3_600_000 - i * 6 * 3_600_000).toISOString(),
           durationMs: 3_600_000,
           totalDurationMs: 3_600_000,
           progressMs: 3_600_000,
@@ -412,7 +457,7 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
       {
         id: 'u1',
         username: 'alice',
-        serverName: 'Plex Salon',
+        serverName: SERVER_NAME,
         lastActivityAt: '2026-11-20T21:00:00Z',
         sessionCount: 50,
         trustScore: 98,
@@ -420,7 +465,7 @@ export const tracearrMock: FastifyPluginAsync = async (app) => {
       {
         id: 'u2',
         username: 'bob',
-        serverName: 'Plex Salon',
+        serverName: SERVER_NAME,
         lastActivityAt: '2026-11-19T21:00:00Z',
         sessionCount: 37,
         trustScore: 72,
@@ -766,7 +811,7 @@ export const plexMock: FastifyPluginAsync = async (app) => {
   });
   app.get('/', async () => ({
     MediaContainer: {
-      friendlyName: 'Plex E2E',
+      friendlyName: SERVER_NAME,
       machineIdentifier: PLEX_MACHINE_ID,
       version: '1.41.3.9314-a0bfb8370',
     },
@@ -925,8 +970,12 @@ export const plexMock: FastifyPluginAsync = async (app) => {
     '/status/sessions/history/all',
     async (request) => {
       const now = Math.floor(Date.now() / 1000);
+      // `historyKey` stable d'une lecture à l'autre, comme sur un vrai Plex :
+      // Hubarr garde l'historique en base et le remplace par cette clé (#336).
       const movie = (accountID: number, ratingKey: string, title: string, ago: number) => ({
-        historyKey: `/status/sessions/history/${String(ago)}`,
+        historyKey: `/status/sessions/history/${String(accountID)}-${ratingKey}-${String(
+          ratingKey === '5003' ? 0 : ago,
+        )}`,
         accountID,
         ratingKey,
         key: `/library/metadata/${ratingKey}`,
@@ -935,6 +984,8 @@ export const plexMock: FastifyPluginAsync = async (app) => {
         viewedAt: now - ago,
       });
       const all = [
+        // Lecture commune (`sharedPlayStart`) : Plex la date à sa fin.
+        movie(102, '5003', 'Lecture 1', now - (sharedPlayStart() + 3_600)),
         movie(1, '5002', 'Le Phare des Brumes', 3_600),
         movie(101, '5001', 'Orbite Basse', 86_400),
         movie(101, '5001', 'Orbite Basse', 2 * 86_400),
@@ -967,6 +1018,7 @@ export const plexMock: FastifyPluginAsync = async (app) => {
         { id: 0, name: '' },
         { id: 1, name: 'e2e-owner' },
         { id: 101, name: 'carol' },
+        { id: 102, name: 'alice' },
       ],
     },
   }));

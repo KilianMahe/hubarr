@@ -10,6 +10,10 @@ import type {
 } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInstance, updateInstance } from '../../../src/modules/instances/instances';
+import {
+  EPISODE_LANGUAGES_HARD_TTL_MS,
+  episodeLanguagesKey,
+} from '../../../src/modules/series/episode-languages';
 import { noDns } from '../movies/radarr-env';
 import { rawSeries, sonarrEnv, warmSeries, type SonarrEnv } from './sonarr-env';
 
@@ -326,5 +330,59 @@ describe('configuration (n° 223, 224, 226, 227)', () => {
     });
     const empty = await env.browser.post(env.sonarrUrl('/tags-json'), { label: '' });
     expect(empty.statusCode).toBe(400);
+  });
+});
+
+describe('filtre « Langue manquante » (#324)', () => {
+  const tracks = (audio: string[], subtitles: string[]) => ({ audio, subtitles });
+  beforeEach(() => {
+    env.sonarr.on('GET', '/api/v3/series', [rawSeries(1), rawSeries(2), rawSeries(3)]);
+    env.sonarr.on('GET', '/api/v3/calendar', []);
+  });
+  const seed = () => {
+    env.app.cache.swr.write(
+      episodeLanguagesKey(env.instance.slug),
+      {
+        externalSubtitles: false,
+        series: {
+          1: [tracks(['en'], ['en']), tracks(['en'], []), tracks(['fr'], [])],
+          2: [tracks(['fr'], ['fr'])],
+          // Fichier non analysé et audio non renseigné : ne comptent pas.
+          3: [null, tracks([], [])],
+        },
+      },
+      EPISODE_LANGUAGES_HARD_TTL_MS,
+    );
+  };
+
+  it('index absent : aucune série, état `pending`, construction demandée', async () => {
+    const body = (await env.browser.get(env.url('?missing_lang=fr'))).json<SeriesLibraryResponse>();
+    expect(body.items).toEqual([]);
+    expect(body.languageFilter).toEqual({ state: 'pending', externalSubtitles: false });
+  });
+
+  it('séries avec au moins un fichier concerné, et leur nombre', async () => {
+    seed();
+    const body = (await env.browser.get(env.url('?missing_lang=fr'))).json<SeriesLibraryResponse>();
+    expect(body.items.map((item) => [item.id, item.missingEpisodes])).toEqual([[1, 2]]);
+    expect(body.languageFilter).toEqual({ state: 'ready', externalSubtitles: false });
+    const audio = (
+      await env.browser.get(env.url('?missing_lang=en&missing_track=audio'))
+    ).json<SeriesLibraryResponse>();
+    expect(audio.items.map((item) => [item.id, item.missingEpisodes])).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+  });
+
+  it('sans filtre : ni compteur ni état ; ids filtrés cohérents', async () => {
+    seed();
+    const body = (await env.browser.get(env.url())).json<SeriesLibraryResponse>();
+    expect(body.items[0]).not.toHaveProperty('missingEpisodes');
+    expect(body.languageFilter).toBeNull();
+    const ids = (
+      await env.browser.get(env.url('/filter/ids?missing_lang=fr'))
+    ).json<FilteredIdsResponse>();
+    expect(ids).toEqual({ ids: [1], total: 1 });
   });
 });

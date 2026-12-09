@@ -18,8 +18,8 @@ Hubarr calls Chaptarr from its own container: `localhost` means Hubarr itself. U
 
 Chaptarr keeps one entry per format: the same title can exist as a **book** (ebook) and as an **audiobook**, each with its own files and monitoring. The **Books** page shows both in a single list, with a badge on each cover.
 
-- **Media type** selector (**All**, **Books**, **Audiobooks**), with counts.
-- **Filters** (all, monitored, unmonitored, missing, present), as tabs on a computer and chips on mobile.
+- **Media type** segmented control (**All**, **Books**, **Audiobooks**), with counts.
+- **Filters** (all, monitored, unmonitored, missing, present) as pill chips with counts.
 - **Search** by title, author or series (accents ignored), and **sort** by title, author, date added, release date or size. The criteria are kept in the page address.
 - **Covers**: under each cover, the state dot (present, missing, downloading, upcoming, unmonitored) and the author. The **bookmark** monitors or unmonitors the book without opening it.
 - **Add a book** (button on a computer, floating **+** button on mobile): choose **Book** or **Audiobook**, then search Chaptarr's metadata server by title, author or ISBN (two letters at least). A copy of the chosen format already in the library opens its page; another result opens the form: root folder, quality profile and metadata profile of that format, **Monitor this book** and **Search for the book now**.
@@ -42,7 +42,7 @@ The **Authors** tab (`/livres/auteurs`) shows every author with their portrait, 
 
 ## Releases and queue
 
-- **Releases** (`/livres/sorties`): monitored books released in the last 14 days or expected in the next 90, in two blocks (**Upcoming**, then **Recent**). A book opens its page.
+- **Releases** (`/livres/sorties`): monitored books released in the last 14 days or expected in the next 90, in two blocks (**Upcoming**, then **Recent**) with their count, one book per line (cover, title and state, then format, author and date). A book opens its page.
 - **Queue** (`/livres/file-attente`): books being downloaded or imported, with progress, time left, client, quality, format and Chaptarr's messages, read again every 10 seconds. A download whose import waits for a confirmation in Chaptarr says so. A book opens its page; the bin removes the download, optionally from the client and adding the release to the blocklist.
 
 ## Administration

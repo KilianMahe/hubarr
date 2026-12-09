@@ -25,7 +25,7 @@ Each poster shows its library state; a title requested in Seerr and not yet in a
 
 While you search, the results replace the chips.
 
-Rows have no scroll bar: arrows at their edges move them, on a computer as on mobile, and each arrow disappears at the end of the row; on a touch screen, a row can also be swiped.
+On a computer, posters line up on the same grid everywhere in Discover (eight per row on a 1920 px screen, six at 1440 px); a row that has **See all →** stops at one line, the rest being on its page. On mobile, rows scroll sideways to the edges of the screen. Rows have no scroll bar: arrows at their edges move them, on a computer as on mobile, and each arrow disappears at the end of the row; on a touch screen, a row can also be swiped.
 
 - **Search** (press `/`) ranks results by relevance: exact title, title starting with the query, popularity; a typed year ("dune 1984") picks the right version. It fixes typos ("interstelar" → _Interstellar_) and offers "Did you mean…" when little is found; **Search instead** goes back to the exact query. A well-known person comes first when you type their name.
 - Filters: type (all, movies, TV shows or **Anime**), genre, minimum rating and sort, next to the search field; on mobile, the filter button opens them in a bottom sheet, with a badge counting the active ones. Without text, filters browse the catalog ("Load more").
@@ -33,7 +33,7 @@ Rows have no scroll bar: arrows at their edges move them, on a computer as on mo
 
 ## Title page
 
-A poster opens the title page: overview, cast, crew, seasons, streaming providers, rating, reviews, gallery and similar titles. Its address (`/decouverte?detail=movie/603`) can be shared. The trailer opens on YouTube.
+A poster opens the title page: overview, cast, crew, seasons, streaming providers, rating, reviews, gallery and similar titles. Its address (`/decouverte?detail=movie/603`) can be shared. The trailer opens on YouTube. Like a movie page, it shows the library state as a badge on its banner, the type, rating, certification and genres on one line, the main action (**Add to Radarr**, **Request** or **View in Movies**) as a filled button and the others outlined, its sections as rounded cards, and similar titles as a row of posters.
 
 ## Recommended for you
 
@@ -62,7 +62,7 @@ When [Seerr](./seerr.md) is configured, an account with **Request** (or **Write*
 
 On a computer, the poster of such a title also offers **Request** on hover when the account cannot add it to Radarr or Sonarr itself.
 
-**Options** then offer the Radarr or Sonarr server of Seerr (4K servers excluded; the default one is preselected, and the choice only appears when Seerr has several), then its quality profile, root folder and tags, prefilled with that server's defaults: picking another server loads its own. Seerr only keeps these choices when the Seerr user has the **Advanced requests** permission (or **Manage requests**): otherwise the window says that Seerr applies its defaults. A request sent with the Seerr API key (no linked user) can always choose.
+**Options** then offer the Radarr or Sonarr server of Seerr (4K servers excluded; the default one is preselected, and the choice only appears when Seerr has several), then its quality profile, root folder and tags, prefilled with that server's defaults: picking another server loads its own. Seerr only keeps these choices when the Seerr user has the **Advanced requests** permission (or **Manage requests**): otherwise the window says that Seerr applies its defaults. A request sent with the Seerr API key (no linked user) can always choose. A permission changed in Seerr applies the next time the window opens.
 
 Seerr decides the rest: the request is approved at once or waits for approval, depending on the Seerr user's permissions. A reached quota, a title already requested or a missing Seerr permission is explained in the window. The poster then reads **Requested**.
 
@@ -70,18 +70,18 @@ Seerr decides the rest: the request is approved at once or waits for approval, d
 
 TMDB has no anime type: Hubarr treats as anime the titles of the Animation genre whose original language is Japanese, as when it sets a series' type to anime before adding it to Sonarr.
 
-`/decouverte/explorer` (the **Explorer** tab of Home) filters TMDB by type (movies, TV shows, or **Anime** with a TV shows / movies choice), genres, decade or a precise **year** (picking one clears the other) and sort (popular, top rated, newest, box office); **Hide what I have** immediately removes from the results the titles already in a library. It also finds a **collection** or an **actor** to list all their titles.
+`/decouverte/explorer` (the **Explorer** tab of Home) filters TMDB, from a card of filters (on the left on a computer), by type (movies, TV shows, or **Anime** with a TV shows / movies choice), genres, decade or a precise **year** (picking one clears the other) and sort (popular, top rated, newest, box office), as chips that show a tick when selected; **Hide what I have** immediately removes from the results the titles already in a library. It also finds a **collection** or an **actor** to list all their titles.
 
 ## Collections
 
-`/decouverte/collections` (the **Collections** tab of Home) lists the TMDB collections (sagas) of your movies: **Your collections**, those holding the most movies of your Radarr libraries, then **Trending collections**, those of this week's trending movies. Each tile shows how many of its movies you have (**2 / 3 movies**); a click opens the collection with the library state of each movie and quick add. The list is refreshed at most every hour.
+`/decouverte/collections` (the **Collections** tab of Home) lists the TMDB collections (sagas) of your movies: **Your collections**, those holding the most movies of your Radarr libraries, then **Trending collections**, those of this week's trending movies. Each poster shows how many of its movies you have as a badge (**2/3**, green when complete) and under its title (**2 / 3 movies**); a click opens the collection with the library state of each movie and quick add. The list is refreshed at most every hour.
 
 ## Watchlist
 
-A poster's star (shown when the pointer is over the poster on a computer; on mobile, in the title's sheet) adds the title to the **watchlist**, shared by all users. The `/decouverte/watchlist` page (the **Watchlist** tab of Home) filters it (movies, TV shows, text), sorts it, lets you add a note and remove a title.
+A poster's star (shown when the pointer is over the poster on a computer; on mobile, in the title's sheet) adds the title to the **watchlist**, shared by all users. The `/decouverte/watchlist` page (the **Watchlist** tab of Home) filters it (movies, TV shows, text), sorts it, lets you add a note and remove a title. Its posters follow Discover: library state as a badge, type, year and rating under the title, then the note and the **Note** and **Remove** buttons.
 
 ## Global search
 
-For admins, **Search…** in the side menu (`Ctrl+K`; on mobile, the magnifier of the dashboard or the **More** page, full screen) searches all your libraries then online through Radarr and Sonarr, with the subtitle status when Bazarr is linked. A result opens its quick look; a missing title is added in two clicks. Recent searches are kept in the browser.
+For admins, the magnifier at the top of the side menu, next to the bell (`Ctrl+K`; on mobile, the magnifier of the dashboard or the **More** page, full screen) searches all your libraries then online through Radarr and Sonarr, with the subtitle status when Bazarr is linked. A result opens its quick look; a missing title is added in two clicks. Recent searches are kept in the browser.
 
 The library search covers movies (Radarr), TV shows (Sonarr), artists (Lidarr) and books (Chaptarr, also found by author or series). It ignores accents and case and tolerates typos ("interstelar", "daft punck"), words in any order and a word still being typed. A title that matches well (same title, or starting with your query) is shown first in a **Top result** card. Chips under the field narrow the results by **type** (All, Movies, TV shows, Music, Books: only the services you can read) and by **state** (**Available**: files present; **Missing**). A year at the end of the query ("dune 2021") filters on that year and shows a **Year** chip that removes it; when no title of that year matches, the year counts as part of the title ("blade runner 2049"). When nothing matches, **Did you mean…** suggests the closest title of your libraries. An artist or a book opens its page.

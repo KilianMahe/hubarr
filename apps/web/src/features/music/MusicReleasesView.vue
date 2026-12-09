@@ -3,7 +3,8 @@
 // Onglet « Sorties » d'une instance Lidarr (lot 35) : albums suivis sortis
 // ces 14 derniers jours ou attendus dans les 90 prochains, en deux sections
 // (« À venir » puis « Récentes ») ; pochette, artiste, date, état. Une ligne
-// ouvre la fiche de l'album.
+// ouvre la fiche de l'album. Sections en en-têtes de sous-page et listes en
+// carte Cinéma (design/cinema/DESIGN.md §4 bis).
 import {
   MUSIC_RELEASES_FUTURE_DAYS,
   MUSIC_RELEASES_PAST_DAYS,
@@ -12,10 +13,12 @@ import {
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { useFormat } from '../../app/format';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
-import StatusDot from '../../components/ds/StatusDot.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import { msAlbum, msEventUpcoming, msWarning } from '../../components/symbols';
 import { useRoutePage } from '../movies/useRoutePage';
 import LidarrNav from './LidarrNav.vue';
@@ -25,6 +28,7 @@ import { MUSIC_STATE_COLORS, albumState } from './music';
 const { t } = useI18n();
 const format = useFormat();
 const { slug } = useRoutePage();
+const router = useRouter();
 const now = Date.now();
 
 const releases = useQuery({
@@ -52,10 +56,10 @@ function albumTo(album: MusicAlbum) {
 </script>
 
 <template>
-  <v-container fluid data-test="lidarr-releases-page">
+  <v-container fluid class="hb-page" data-test="lidarr-releases-page">
     <ServiceDownBanner service="lidarr" :instance="slug" />
     <LidarrNav />
-    <v-progress-linear v-if="releases.isPending.value" indeterminate color="service" />
+    <v-progress-linear v-if="releases.isPending.value" indeterminate color="primary" />
     <EmptyState
       v-else-if="releases.isError.value"
       :icon="msWarning"
@@ -76,46 +80,54 @@ function albumTo(album: MusicAlbum) {
     <section
       v-for="section in sections"
       :key="section.key"
-      class="mb-4"
+      class="mb-6"
       :data-test="`music-releases-${section.key}`"
     >
-      <h2 class="text-title-medium mb-2">{{ section.title }}</h2>
-      <v-card variant="flat" border>
-        <v-list lines="two" class="py-0">
-          <v-list-item
-            v-for="album in section.albums"
-            :key="album.id"
-            :to="albumTo(album)"
-            data-test="music-release"
-          >
-            <template #prepend>
-              <v-avatar rounded="sm" size="44" color="surface-alt" class="me-3">
-                <v-img
-                  v-if="album.cover"
-                  :src="musicImageUrl(slug, 'album', album.id, album.cover, 250) ?? ''"
-                  cover
-                />
-                <v-icon v-else :icon="msAlbum" />
-              </v-avatar>
-            </template>
-            <v-list-item-title class="font-weight-medium">{{ album.title }}</v-list-item-title>
-            <v-list-item-subtitle>
-              {{ [album.artistName, album.albumType].filter(Boolean).join(' · ') }}
-            </v-list-item-subtitle>
-            <template #append>
-              <div class="d-flex flex-column align-end ga-1">
-                <span v-if="album.releaseDate" class="text-body-small text-muted">{{
-                  format.date(album.releaseDate)
-                }}</span>
-                <StatusDot
-                  :label="t(`music.state.${albumState(album, now)}`)"
-                  :color="MUSIC_STATE_COLORS[albumState(album, now)]"
-                />
-              </div>
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-card>
+      <SubPageHead :title="section.title" :count="section.albums.length" />
+      <!-- Liste en carte (design/cinema/DESIGN.md §4 bis) : pochette, titre et
+           état, puis artiste, type et date. -->
+      <ul class="hb-list-card">
+        <li
+          v-for="album in section.albums"
+          :key="album.id"
+          class="hb-list-card__row hb-list-card__row--clickable"
+          data-test="music-release"
+          @click="router.push(albumTo(album))"
+        >
+          <span class="hb-list-card__thumb" aria-hidden="true">
+            <v-img
+              v-if="album.cover"
+              :src="musicImageUrl(slug, 'album', album.id, album.cover, 250) ?? ''"
+              cover
+            />
+            <v-icon v-else :icon="msAlbum" size="22" />
+          </span>
+          <div class="hb-list-card__main">
+            <div class="hb-list-card__line">
+              <span class="hb-list-card__title">
+                <RouterLink :to="albumTo(album)" class="hb-list-card__link" @click.stop>{{
+                  album.title
+                }}</RouterLink>
+              </span>
+              <StatusChip
+                :label="t(`music.state.${albumState(album, now)}`)"
+                :color="MUSIC_STATE_COLORS[albumState(album, now)]"
+              />
+            </div>
+            <div class="hb-list-card__meta">
+              {{
+                [
+                  album.artistName,
+                  album.albumType,
+                  album.releaseDate ? format.date(album.releaseDate) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              }}
+            </div>
+          </div>
+        </li>
+      </ul>
     </section>
   </v-container>
 </template>

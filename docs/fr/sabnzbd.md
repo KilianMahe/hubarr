@@ -10,8 +10,9 @@ Hubarr pilote [SABnzbd](https://sabnzbd.org) : file des téléchargements en tem
 
 ## La page
 
-- **En-tête** : téléchargements en cours et en attente, vitesse, temps restant, espace libre ; **Tout mettre en pause** ou **Tout reprendre** selon l'état ; **Limite de vitesse** en Mo/s (vide = illimitée).
-- **File** : relue toutes les 3 secondes, filtrée par état et par nom, triée ; vues liste, tableau et compacte, au menu **Affichage**. Pause, reprise et suppression d'un élément (les fichiers partiels sont supprimés), ou de plusieurs après sélection. Un NZB en cours de récupération affiche son délai d'attente.
+- **En-tête** : **Ajouter un NZB**, puis **Tout mettre en pause** et **Tout reprendre** en boutons ronds ; un badge **En pause** sous le titre quand la file est en pause.
+- **Carte de statistiques** : vitesse de réception en grand, téléchargements en cours et en attente, temps restant, espace libre, et le champ **Limite de vitesse** en Mo/s (vide = illimitée).
+- **File** : relue toutes les 3 secondes, filtrée par état (panneau à gauche avec compteurs à partir de 1600 px de large, puces en dessous) et par nom, triée ; vues liste (une carte par téléchargement), tableau (sur ordinateur seulement) et compacte, au menu **Affichage**, avec le même rail de progression coloré que les clients torrent. Pause, reprise et suppression d'un élément (les fichiers partiels sont supprimés), ou de plusieurs après sélection (**Mode sélection**). Un NZB en cours de récupération affiche son délai d'attente.
 - **Fiche** : statut, catégorie, tailles, progression, vitesse, temps restant, identifiant et motif d'un échec.
 - **Ajouter un NZB** : URL (une par ligne) ou fichiers `.nzb`, catégorie facultative.
 - **Historique récent** : les 15 derniers téléchargements, et **Tout voir** pour l'historique complet, 50 par page.

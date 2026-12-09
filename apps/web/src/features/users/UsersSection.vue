@@ -25,7 +25,10 @@ import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import UserAvatar from '../../components/UserAvatar.vue';
-import { msDelete, msEdit, msGroup, msPersonAdd } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import SettingsSectionHead from '../settings/SettingsSectionHead.vue';
+import { msDelete, msEdit, msGroup, msHowToReg, msPersonAdd } from '../../components/symbols';
 import MediaAccountsCard from './MediaAccountsCard.vue';
 import OidcCard from './OidcCard.vue';
 import PlexImportDialog from './PlexImportDialog.vue';
@@ -160,63 +163,34 @@ function summary(user: ManagedUser): string {
 
 <template>
   <section id="section-users" data-section="users">
-    <div class="d-flex flex-wrap align-center ga-2 mb-1">
-      <h2 class="text-title-large flex-grow-1">{{ t('users.title') }}</h2>
-      <v-btn
-        color="primary"
-        variant="flat"
-        :prepend-icon="msPersonAdd"
-        data-test="user-add"
-        @click="openDialog(null)"
-        >{{ t('users.action.add') }}</v-btn
-      >
-    </div>
-    <p class="text-body-medium text-muted mb-4">{{ t('users.description') }}</p>
-
-    <v-card v-if="plexConfigured" variant="outlined" class="mb-4 pa-4" data-test="users-plex">
-      <div class="d-flex flex-wrap align-center ga-3">
-        <div class="flex-grow-1">
-          <h3 class="text-title-medium">{{ t('users.plex.title') }}</h3>
-          <p class="text-body-small text-muted mb-0">{{ t('users.plex.description') }}</p>
-        </div>
+    <SettingsSectionHead :title="t('users.title')" :description="t('users.description')">
+      <template #actions>
         <v-btn
-          variant="tonal"
-          :prepend-icon="msGroup"
-          data-test="users-plex-import"
-          @click="importOpen = true"
-          >{{ t('users.plex.action.import') }}</v-btn
+          color="primary"
+          variant="flat"
+          :prepend-icon="msPersonAdd"
+          data-test="user-add"
+          @click="openDialog(null)"
+          >{{ t('users.action.add') }}</v-btn
         >
-      </div>
-      <v-switch
-        :model-value="plexSettings.data.value?.loginEnabled ?? false"
-        :loading="plexSettings.isPending.value || savePlexSettings.isPending.value"
-        :disabled="plexSettings.isPending.value"
-        :label="t('users.plex.login_enabled')"
-        :hint="t('users.plex.login_enabled_hint')"
-        persistent-hint
-        color="primary"
-        class="mt-2"
-        data-test="users-plex-login"
-        @update:model-value="(value) => savePlexSettings.mutate(value === true)"
-      />
-    </v-card>
+      </template>
+    </SettingsSectionHead>
 
-    <MediaAccountsCard v-for="service in mediaServers" :key="service" :service="service" />
-    <OidcCard />
-
-    <v-progress-linear v-if="users.isPending.value" indeterminate color="primary" />
-    <v-alert v-else-if="users.isError.value" type="error" variant="tonal">{{
-      t('error.generic.message')
-    }}</v-alert>
-    <v-card v-else-if="users.data.value" variant="outlined">
-      <v-list lines="two" class="py-0">
-        <template v-for="(user, index) in users.data.value.users" :key="user.id">
-          <v-divider v-if="index > 0" />
-          <v-list-item :data-test="`user-row-${user.id}`">
-            <template #prepend>
-              <UserAvatar :user="user" class="me-3" />
-            </template>
-            <v-list-item-title class="d-flex flex-wrap align-center ga-2">
+    <div class="hb-stack">
+      <v-progress-linear v-if="users.isPending.value" indeterminate color="primary" />
+      <v-alert v-else-if="users.isError.value" type="error" variant="tonal">{{
+        t('error.generic.message')
+      }}</v-alert>
+      <ul v-else-if="users.data.value" class="hb-list-card" :aria-label="t('users.title')">
+        <li
+          v-for="user in users.data.value.users"
+          :key="user.id"
+          class="hb-list-card__row"
+          :data-test="`user-row-${user.id}`"
+        >
+          <UserAvatar :user="user" class="align-self-start" />
+          <div class="hb-list-card__main">
+            <div class="hb-list-card__title">
               <span class="text-truncate">{{ user.displayName }}</span>
               <v-chip
                 size="x-small"
@@ -249,44 +223,87 @@ function summary(user: ManagedUser): string {
                 :data-test="`user-oidc-${user.id}`"
                 >{{ oidcProvider }}</v-chip
               >
-            </v-list-item-title>
-            <v-list-item-subtitle>
-              <span>{{ user.email }}</span>
-              <span class="d-block" data-test="user-summary">{{ summary(user) }}</span>
-              <span
-                v-if="!user.hasPassword"
-                class="d-block"
-                :data-test="`user-sign-in-only-${user.id}`"
-                >{{ externalOnly(user) }}</span
-              >
-              <span class="d-block">{{
+            </div>
+            <div class="hb-list-card__meta text-break">{{ user.email }}</div>
+            <div class="hb-list-card__meta" data-test="user-summary">{{ summary(user) }}</div>
+            <div
+              v-if="!user.hasPassword"
+              class="hb-list-card__meta"
+              :data-test="`user-sign-in-only-${user.id}`"
+            >
+              {{ externalOnly(user) }}
+            </div>
+            <div class="hb-list-card__meta">
+              {{
                 user.lastLoginAt === null
                   ? t('users.last_login.never')
                   : t('users.last_login.at', { date: format.dateTime(user.lastLoginAt) })
-              }}</span>
-            </v-list-item-subtitle>
-            <template #append>
-              <v-btn
-                :icon="msEdit"
-                variant="text"
-                :aria-label="t('users.action.edit', { name: user.displayName })"
-                :data-test="`user-edit-${user.id}`"
-                @click="openDialog(user)"
-              />
-              <v-btn
-                v-if="user.id !== session.user?.id"
-                :icon="msDelete"
-                variant="text"
-                color="error"
-                :aria-label="t('users.action.delete', { name: user.displayName })"
-                :data-test="`user-delete-${user.id}`"
-                @click="askRemove(user)"
-              />
-            </template>
-          </v-list-item>
+              }}
+            </div>
+          </div>
+          <div class="hb-list-card__actions">
+            <v-btn
+              :icon="msEdit"
+              variant="text"
+              :aria-label="t('users.action.edit', { name: user.displayName })"
+              :data-test="`user-edit-${user.id}`"
+              @click="openDialog(user)"
+            />
+            <v-btn
+              v-if="user.id !== session.user?.id"
+              :icon="msDelete"
+              variant="text"
+              color="error"
+              :aria-label="t('users.action.delete', { name: user.displayName })"
+              :data-test="`user-delete-${user.id}`"
+              @click="askRemove(user)"
+            />
+          </div>
+        </li>
+      </ul>
+
+      <SettingsCard
+        v-if="plexConfigured"
+        :title="t('users.plex.title')"
+        :icon="msHowToReg"
+        :description="t('users.plex.description')"
+        data-test="users-plex"
+      >
+        <template #actions>
+          <v-btn
+            variant="tonal"
+            color="primary"
+            :prepend-icon="msGroup"
+            data-test="users-plex-import"
+            @click="importOpen = true"
+            >{{ t('users.plex.action.import') }}</v-btn
+          >
         </template>
-      </v-list>
-    </v-card>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('users.plex.login_enabled')"
+          :help="t('users.plex.login_enabled_hint')"
+          inline
+        >
+          <v-switch
+            :model-value="plexSettings.data.value?.loginEnabled ?? false"
+            :loading="plexSettings.isPending.value || savePlexSettings.isPending.value"
+            :disabled="plexSettings.isPending.value"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            color="primary"
+            inset
+            hide-details
+            data-test="users-plex-login"
+            data-setting="plex-login"
+            @update:model-value="(value) => savePlexSettings.mutate(value === true)"
+          />
+        </SettingRow>
+      </SettingsCard>
+
+      <MediaAccountsCard v-for="service in mediaServers" :key="service" :service="service" />
+      <OidcCard />
+    </div>
 
     <UserDialog v-model="dialogOpen" :user="editing" @saved="onSaved" />
     <PlexImportDialog v-model="importOpen" @imported="onImported" />

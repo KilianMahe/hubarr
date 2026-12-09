@@ -16,6 +16,8 @@ export interface BottomNavContext {
 /** Onglet de la barre basse d'un service (déclaré par la route, `meta.bottomNav`). */
 export interface BottomNavItem {
   labelKey: string;
+  /** Libellé court des onglets en segmenté (« File » pour « File d'attente »). */
+  shortLabelKey?: string;
   icon: string;
   /**
    * Page de l'onglet, désignée par le nom de sa route (paramètres de la route

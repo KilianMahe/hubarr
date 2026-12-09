@@ -3,23 +3,38 @@
 // Watchlist (`decouverte/watchlist.html.twig`, routes n° 564 à 568) : filtre
 // par type, recherche, tri (ajout, titre, note, année), note personnelle,
 // retrait après confirmation ; un clic ouvre la fiche (`?detail=…`).
+// Cinéma (design/cinema/DESIGN.md §4 bis, modèle Découvrir) : barre d'outils
+// de la bibliothèque (recherche, type en segmenté, tri à droite), grille
+// d'affiches avec l'état en bibliothèque en badge, note et actions dessous.
 import type { WatchlistItem } from '@hubarr/shared';
-import { msDelete, msEditNote, msMovie, msStarFill, msTv } from '../../components/symbols';
+import {
+  msDelete,
+  msEditNote,
+  msMovie,
+  msSearch,
+  msStarFill,
+  msTv,
+} from '../../components/symbols';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
 import DiscoverHeader from './DiscoverHeader.vue';
+import DiscoverPoster from './DiscoverPoster.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import { STATUS_COLORS } from '../../components/ds/status';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import { useNotifyStore } from '../../app/stores/notify';
-import { discoverApi, discoverKeys } from './discover-api';
+import { cardStatus, discoverApi, discoverKeys } from './discover-api';
 import TmdbDetailDialog from './TmdbDetailDialog.vue';
 import { useRouteDetail } from './useRouteDetail';
 
-const { t } = useI18n();
+const { t, n } = useI18n();
+const { smAndDown } = useDisplay();
 const notify = useNotifyStore();
 const client = useQueryClient();
 const detail = useRouteDetail();
@@ -62,6 +77,24 @@ const items = computed(() => {
   };
   return [...rows].sort(by[sort.value]);
 });
+
+/** État en bibliothèque (badge de l'affiche, comme dans Découvrir). */
+const statusOf = (item: WatchlistItem) => ({
+  inLibrary: item.inLibrary,
+  libStatus: null,
+  requested: false,
+});
+/** Méta sous l'affiche : type, année, note. */
+const meta = (item: WatchlistItem) =>
+  [
+    t(item.type === 'tv' ? 'decouverte.watchlist.type_tv' : 'decouverte.watchlist.type_film'),
+    item.year ? String(item.year) : null,
+    item.vote && item.vote > 0
+      ? n(item.vote, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+      : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
 
 const refresh = () => {
   void client.invalidateQueries({ queryKey: discoverKeys.watchlist });
@@ -118,10 +151,19 @@ const remove = useMutation({
 </script>
 
 <template>
-  <v-container fluid class="py-4" data-test="watchlist-view">
+  <v-container fluid class="hb-page" data-test="watchlist-view">
     <DiscoverHeader :title="t('decouverte.watchlist.title')" />
     <ServiceDownBanner service="tmdb" />
-    <div class="d-flex flex-wrap align-center ga-2 mb-4">
+    <div class="watchlist-toolbar mb-4">
+      <v-filter-field
+        v-model="term"
+        :prepend-inner-icon="msSearch"
+        :placeholder="t('decouverte.watchlist.search_placeholder')"
+        :aria-label="t('decouverte.watchlist.search_placeholder')"
+        variant="outlined"
+        clearable
+        class="watchlist-toolbar__search"
+      />
       <SegmentedControl
         v-model="typeFilter"
         :options="[
@@ -130,22 +172,11 @@ const remove = useMutation({
           { value: 'tv', label: t('decouverte.watchlist.filter_tv') },
         ]"
       />
-      <v-filter-field
-        v-model="term"
-        :placeholder="t('decouverte.watchlist.search_placeholder')"
-        density="compact"
-        hide-details
-        variant="outlined"
-        clearable
-        style="max-width: 280px"
-      />
       <v-filter-select
         v-model="sort"
         :items="sortItems"
-        density="compact"
-        hide-details
         variant="outlined"
-        style="max-width: 200px"
+        class="watchlist-toolbar__sort"
         :label="t('decouverte.filters.sort')"
       />
     </div>
@@ -161,64 +192,39 @@ const remove = useMutation({
       }}</v-btn>
     </EmptyState>
 
-    <div class="media-grid" data-test="watchlist-grid">
-      <v-card
+    <div class="hb-poster-grid hb-poster-cols" data-test="watchlist-grid">
+      <DiscoverPoster
         v-for="item in items"
         :key="item.id"
-        rounded="lg"
+        :title="item.title"
+        :image="item.poster"
+        :icon="item.type === 'tv' ? msTv : msMovie"
+        :meta="meta(item)"
         :data-test="`watchlist-item-${item.tmdbId}`"
-        @click="detail = { type: item.type, id: item.tmdbId }"
+        @open="detail = { type: item.type, id: item.tmdbId }"
       >
-        <v-img :src="item.poster ?? ''" :aspect-ratio="2 / 3" cover class="bg-surface-alt">
-          <template #error>
-            <div class="d-flex align-center justify-center fill-height">
-              <v-icon :icon="item.type === 'tv' ? msTv : msMovie" size="32" />
-            </div>
-          </template>
-          <div class="d-flex pa-1 ga-1">
-            <v-chip
-              v-if="item.vote"
-              size="x-small"
-              variant="flat"
-              color="surface"
-              :prepend-icon="msStarFill"
-              >{{ item.vote }}</v-chip
-            >
-            <v-spacer />
-            <v-chip v-if="item.inLibrary" size="x-small" variant="flat" color="success">{{
-              t('decouverte.card.in_library_short')
-            }}</v-chip>
-          </div>
-        </v-img>
-        <div class="pa-2">
-          <div class="text-body-medium text-truncate" :title="item.title">{{ item.title }}</div>
-          <div class="text-body-small text-muted">
-            {{
-              t(
-                item.type === 'tv'
-                  ? 'decouverte.watchlist.type_tv'
-                  : 'decouverte.watchlist.type_film',
-              )
-            }}<template v-if="item.year"> · {{ item.year }}</template>
-          </div>
-          <div
-            v-if="item.notes"
-            class="text-body-small font-italic text-truncate"
-            :title="item.notes"
-          >
-            {{ item.notes }}
-          </div>
+        <template #overlay>
+          <StatusChip
+            overlay
+            tinted
+            :color="STATUS_COLORS[cardStatus(statusOf(item)).kind]"
+            :size="smAndDown ? 'small' : undefined"
+            :label="t(cardStatus(statusOf(item)).key)"
+            class="discover-poster__badge"
+          />
+        </template>
+        <div v-if="item.notes" class="watchlist-notes text-truncate" :title="item.notes">
+          {{ item.notes }}
         </div>
-        <v-card-actions class="pt-0">
+        <div class="watchlist-actions">
           <v-btn
             :icon="msEditNote"
             size="small"
             variant="text"
             :aria-label="t('decouverte.watchlist.notes_title')"
             data-test="watchlist-notes"
-            @click.stop="editNotes(item)"
+            @click="editNotes(item)"
           />
-          <v-spacer />
           <v-btn
             :icon="msDelete"
             size="small"
@@ -226,10 +232,10 @@ const remove = useMutation({
             color="error"
             :aria-label="t('common.action.delete')"
             data-test="watchlist-remove"
-            @click.stop="askRemove(item)"
+            @click="askRemove(item)"
           />
-        </v-card-actions>
-      </v-card>
+        </div>
+      </DiscoverPoster>
     </div>
 
     <ResponsiveDialog v-model="notesOpen" :title="t('decouverte.watchlist.notes_title')">
@@ -264,9 +270,36 @@ const remove = useMutation({
 </template>
 
 <style scoped>
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+.watchlist-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
+}
+.watchlist-toolbar__search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.watchlist-toolbar__sort {
+  flex: 0 0 220px;
+  margin-left: auto;
+}
+.watchlist-notes {
+  margin-top: 2px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+  font-style: italic;
+}
+.watchlist-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: -8px;
+}
+@media (max-width: 959px) {
+  .watchlist-toolbar__search,
+  .watchlist-toolbar__sort {
+    flex: 1 1 100%;
+    max-width: none;
+  }
 }
 </style>

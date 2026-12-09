@@ -4,6 +4,7 @@
 // listes d'import et recommandations, en affiches (badges recommandé,
 // tendance, populaire ; « déjà ajouté ») ; ajout par un dialogue (synopsis,
 // durée, studio, notes, genres ; profil, dossier, recherche automatique).
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { suggestionsPageSchema, type Suggestion } from '@hubarr/shared';
 import { msCheck } from '../../../components/symbols';
 import { computed, reactive, ref } from 'vue';
@@ -120,23 +121,27 @@ const runtime = (minutes: number) =>
           </div>
           <div class="d-flex align-center ga-1 flex-wrap">
             <span class="text-body-small text-muted">{{ movie.year ?? '' }}</span>
-            <v-chip
+            <StatusChip
               v-if="inLibrary(movie)"
-              size="x-small"
               color="success"
-              variant="tonal"
-              :prepend-icon="msCheck"
-              >{{ t(ctx.key('already_added')) }}</v-chip
-            >
-            <v-chip v-else-if="movie.recommended" size="x-small" color="info" variant="tonal">{{
-              t(ctx.key('badge_recommended'))
-            }}</v-chip>
-            <v-chip v-else-if="movie.trending" size="x-small" color="warning" variant="tonal">{{
-              t(ctx.key('badge_trending'))
-            }}</v-chip>
-            <v-chip v-else-if="movie.popular" size="x-small" color="error" variant="tonal">{{
-              t(ctx.key('badge_popular'))
-            }}</v-chip>
+              :icon="msCheck"
+              :label="t(ctx.key('already_added'))"
+            />
+            <StatusChip
+              v-else-if="movie.recommended"
+              color="info"
+              :label="t(ctx.key('badge_recommended'))"
+            />
+            <StatusChip
+              v-else-if="movie.trending"
+              color="warning"
+              :label="t(ctx.key('badge_trending'))"
+            />
+            <StatusChip
+              v-else-if="movie.popular"
+              color="error"
+              :label="t(ctx.key('badge_popular'))"
+            />
           </div>
         </div>
       </v-card>
@@ -165,26 +170,11 @@ const runtime = (minutes: number) =>
           >{{ t(ctx.key('already_in_lib')) }}</v-alert
         >
         <div class="d-flex flex-wrap ga-1 mb-3">
-          <v-chip v-if="current.runtime" size="x-small" variant="tonal">{{
-            runtime(current.runtime)
-          }}</v-chip>
-          <v-chip v-if="current.studio" size="x-small" variant="tonal" color="info">{{
-            current.studio
-          }}</v-chip>
-          <v-chip v-if="current.ratings.imdb" size="x-small" variant="tonal" color="warning"
-            >IMDb {{ current.ratings.imdb }}</v-chip
-          >
-          <v-chip v-if="current.ratings.tmdb" size="x-small" variant="tonal" color="success"
-            >TMDB {{ current.ratings.tmdb }}</v-chip
-          >
-          <v-chip
-            v-for="genre in current.genres"
-            :key="genre"
-            size="x-small"
-            variant="tonal"
-            color="purple"
-            >{{ genre }}</v-chip
-          >
+          <StatusChip v-if="current.runtime" :label="runtime(current.runtime)" />
+          <StatusChip v-if="current.studio" color="info" :label="current.studio" />
+          <StatusChip v-if="current.ratings.imdb" :label="`IMDb ${current.ratings.imdb}`" />
+          <StatusChip v-if="current.ratings.tmdb" :label="`TMDB ${current.ratings.tmdb}`" />
+          <StatusChip v-for="genre in current.genres" :key="genre" :label="genre" />
         </div>
         <p class="text-body-medium mb-4">{{ current.overview ?? t(ctx.key('no_overview')) }}</p>
         <template v-if="!inLibrary(current)">

@@ -7,6 +7,9 @@
 // les indexeurs, clients, listes, notifications, métadonnées et par les
 // conditions des formats personnalisés et des auto-tags (P3b), puis Prowlarr
 // (P3c). Les textes du schéma sont rendus en texte.
+// Cinéma (design/cinema/DESIGN.md §4 Indexeurs, `B2-Indexeur-Edit`) : champs
+// empilés à 18 px, aide de 12 px seulement s'il y en a une, encart `info` au
+// rayon 18 et titre en Sora 15.
 import type { ProviderField } from '@hubarr/shared';
 import { computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -114,9 +117,9 @@ function hint(field: ProviderField): string | undefined {
         :label="view.label"
         :hint="hint(view.field)"
         :persistent-hint="hint(view.field) !== undefined"
-        color="service"
+        hide-details="auto"
+        color="primary"
         density="compact"
-        class="mb-2"
         :data-test="testId(view.field.name)"
         @update:model-value="update(view.field.name, $event === true)"
       />
@@ -127,9 +130,9 @@ function hint(field: ProviderField): string | undefined {
         :label="view.label"
         :hint="hint(view.field)"
         persistent-hint
+        hide-details="auto"
         variant="outlined"
         density="compact"
-        class="mb-3"
         :data-test="testId(view.field.name)"
         @update:model-value="update(view.field.name, $event)"
       />
@@ -140,12 +143,12 @@ function hint(field: ProviderField): string | undefined {
         :label="view.label"
         :hint="hint(view.field)"
         persistent-hint
+        hide-details="auto"
         multiple
         chips
         closable-chips
         variant="outlined"
         density="compact"
-        class="mb-3"
         :data-test="testId(view.field.name)"
         @update:model-value="update(view.field.name, $event)"
       />
@@ -154,6 +157,7 @@ function hint(field: ProviderField): string | undefined {
         :model-value="listOf(view.field.name)"
         :label="view.label"
         :hint="hint(view.field) ?? t('media.arr_admin.schema_modal.csv_help')"
+        hide-details="auto"
         :placeholder="t('media.arr_admin.schema_modal.csv_placeholder')"
         persistent-hint
         multiple
@@ -161,7 +165,6 @@ function hint(field: ProviderField): string | undefined {
         closable-chips
         variant="outlined"
         density="compact"
-        class="mb-3"
         :data-test="testId(view.field.name)"
         @update:model-value="updateList(view.field.name, $event)"
       />
@@ -171,11 +174,11 @@ function hint(field: ProviderField): string | undefined {
         :label="view.label"
         :hint="hint(view.field)"
         persistent-hint
+        hide-details="auto"
         type="number"
         :step="view.field.isFloat ? 'any' : 1"
         variant="outlined"
         density="compact"
-        class="mb-3"
         :data-test="testId(view.field.name)"
         @update:model-value="update(view.field.name, numberValue($event))"
       />
@@ -185,11 +188,11 @@ function hint(field: ProviderField): string | undefined {
         :label="view.label"
         :hint="hint(view.field)"
         persistent-hint
+        hide-details="auto"
         rows="3"
         auto-grow
         variant="outlined"
         density="compact"
-        class="mb-3"
         :data-test="testId(view.field.name)"
         @update:model-value="update(view.field.name, $event)"
       />
@@ -198,7 +201,7 @@ function hint(field: ProviderField): string | undefined {
         type="info"
         variant="tonal"
         density="compact"
-        class="mb-3 schema-form__info"
+        class="schema-form__info"
         :title="infoText(view.field, values[view.field.name]) === null ? undefined : view.label"
         :data-test="testId(view.field.name)"
         >{{ infoText(view.field, values[view.field.name]) ?? view.label }}</v-alert
@@ -209,6 +212,7 @@ function hint(field: ProviderField): string | undefined {
         :label="view.label"
         :hint="hint(view.field)"
         persistent-hint
+        hide-details="auto"
         :type="view.control === 'password' ? 'password' : view.control === 'url' ? 'url' : 'text'"
         :autocomplete="view.control === 'password' ? 'new-password' : 'off'"
         :placeholder="
@@ -221,7 +225,6 @@ function hint(field: ProviderField): string | undefined {
         "
         variant="outlined"
         density="compact"
-        class="mb-3"
         :data-test="testId(view.field.name)"
         @update:model-value="update(view.field.name, $event)"
       />
@@ -230,7 +233,28 @@ function hint(field: ProviderField): string | undefined {
 </template>
 
 <style scoped>
+.schema-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
 .schema-form__info {
+  flex: none;
+  background: rgb(var(--v-theme-info-soft));
+  color: rgb(var(--v-theme-on-surface));
   white-space: pre-line;
+}
+.schema-form__info :deep(.v-alert__underlay) {
+  opacity: 0;
+}
+.schema-form__info :deep(.v-alert-title) {
+  margin-bottom: 2px;
+  color: rgb(var(--v-theme-info));
+  font-family: var(--hb-font-heading);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.schema-form__info :deep(.v-alert__prepend) {
+  color: rgb(var(--v-theme-info));
 }
 </style>

@@ -231,15 +231,15 @@ const active = computed(() => {
         <ChartTooltip v-if="active" :index="active.index" :count="count">
           <div class="font-weight-medium mb-1">{{ labels[active.index] }}</div>
           <!-- Espace hors du nom : en fin d'élément, Vue le supprimerait. -->
-          <div class="mono" data-test="area-chart-tip-value">
+          <div class="num" data-test="area-chart-tip-value">
             <span v-if="seriesNames" class="area-chart__tip-name">{{ seriesNames[0] }}</span>
             {{ active.value === null ? emptyText : format(active.value) }}
           </div>
-          <div v-if="secondary" class="mono" data-test="area-chart-tip-secondary">
+          <div v-if="secondary" class="num" data-test="area-chart-tip-secondary">
             <span v-if="seriesNames" class="area-chart__tip-name">{{ seriesNames[1] }}</span>
             {{ active.second === null ? emptyText : format(active.second) }}
           </div>
-          <div v-if="tertiary" class="mono" data-test="area-chart-tip-tertiary">
+          <div v-if="tertiary" class="num" data-test="area-chart-tip-tertiary">
             <span v-if="seriesNames?.[2]" class="area-chart__tip-name">{{ seriesNames[2] }}</span>
             {{ active.third === null ? emptyText : format(active.third) }}
           </div>

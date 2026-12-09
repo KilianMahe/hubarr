@@ -43,7 +43,7 @@ const chartLabel = computed(() =>
 </script>
 
 <template>
-  <v-card variant="flat" border class="widget" data-test="truenas-cpu">
+  <v-card class="widget" data-test="truenas-cpu">
     <h2 class="widget__title">{{ t('truenas.cpu.title') }}</h2>
     <p v-if="system?.model" class="widget__subtitle text-muted text-truncate">
       {{ system.model }}
@@ -57,11 +57,11 @@ const chartLabel = computed(() =>
       />
       <dl class="cpu__facts text-body-small">
         <dt class="text-muted">{{ t('truenas.cpu.cores') }}</dt>
-        <dd class="mono">{{ system?.physicalCores ?? '—' }}</dd>
+        <dd class="num">{{ system?.physicalCores ?? '—' }}</dd>
         <dt class="text-muted">{{ t('truenas.cpu.threads') }}</dt>
-        <dd class="mono">{{ system?.cores ?? cpu.threads.length }}</dd>
+        <dd class="num">{{ system?.cores ?? cpu.threads.length }}</dd>
         <dt class="text-muted">{{ t('truenas.cpu.highest') }}</dt>
-        <dd class="mono" data-test="cpu-highest">
+        <dd class="num" data-test="cpu-highest">
           {{
             highest === null
               ? '—'
@@ -69,7 +69,7 @@ const chartLabel = computed(() =>
           }}
         </dd>
         <dt class="text-muted">{{ t('truenas.cpu.hottest') }}</dt>
-        <dd class="mono" data-test="cpu-hottest">
+        <dd class="num" data-test="cpu-hottest">
           {{
             hottest === null
               ? '—'
@@ -91,7 +91,7 @@ const chartLabel = computed(() =>
               :style="{ height: `${Math.min(100, bar.temperature ?? 0)}%` }"
             />
           </span>
-          <span class="cpu__index mono" aria-hidden="true">{{ bar.index }}</span>
+          <span class="cpu__index num" aria-hidden="true">{{ bar.index }}</span>
         </div>
       </div>
       <div class="cpu__legend text-body-small" aria-hidden="true">
@@ -149,19 +149,21 @@ const chartLabel = computed(() =>
   width: 40%;
   max-width: 10px;
   min-height: 1px;
-  border-radius: 2px 2px 0 0;
+  border-radius: 3px 3px 0 0;
 }
+/* Barres du graphique (design/cinema/DESIGN.md §5) : utilisation mise en
+   avant en `primary`, température en `bar2`. */
 .cpu__bar--usage {
   background: rgb(var(--v-theme-primary));
 }
 .cpu__bar--temp {
-  background: rgb(var(--v-theme-warning));
+  background: rgb(var(--v-theme-bar-2));
 }
 .cpu__index {
   position: absolute;
   bottom: -16px;
-  font-size: 0.6875rem;
-  opacity: 0.7;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-micro);
 }
 .cpu__legend {
   display: flex;

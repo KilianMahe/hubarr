@@ -311,6 +311,12 @@ export class EmbyClient {
   }
 
   /** Derniers ajouts ; `null` si le serveur ne répond pas. */
+  /** Nom du serveur (`ServerName`) ; `null` s'il ne répond pas. */
+  async serverName(): Promise<string | null> {
+    const info = await this.#request('/System/Info');
+    return info?.ok ? text(record(info.data).ServerName) : null;
+  }
+
   async latest(): Promise<MediaLatestItem[] | null> {
     const response = await this.#request('/Items', {
       Recursive: 'true',

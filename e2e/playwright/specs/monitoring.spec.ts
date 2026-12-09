@@ -19,6 +19,11 @@ test('monitoring : cartes, mises à jour, période, latence, réglages', async (
 
   const films = page.locator('[data-monitor="radarr:films"]');
   await expect(films.getByTestId('monitor-status')).toHaveText('En ligne');
+  // Total de la tuile « En ligne », repris par le compteur du menu (#309 : sans TMDB).
+  const onlineTile = page.getByTestId('monitoring-stats').getByTestId('stat-tile').first();
+  await expect(onlineTile.locator('.stat-tile__value')).toHaveText(/^\d+\/\d+$/);
+  const monitoredTotal = (await onlineTile.locator('.stat-tile__value').innerText()).split('/')[1];
+  const sameTotal = new RegExp(`^\\d+/${monitoredTotal}$`);
   await expect(films.getByTestId('monitor-version')).toHaveText('5.14.0.9383');
   // Mise à jour signalée par Radarr lui-même : pas de lien GitHub.
   await expect(films.getByTestId('monitor-update')).toContainText('5.15.0.9412');
@@ -86,16 +91,17 @@ test('monitoring : cartes, mises à jour, période, latence, réglages', async (
   const entry = page.locator('[data-drawer-item="monitoring"]');
   if (isMobile) {
     await page.goto('/plus');
-    await expect(entry.getByTestId('drawer-health-count')).toHaveText(/^\d+\/\d+$/);
+    await expect(entry.getByTestId('drawer-health-count')).toHaveText(sameTotal);
     await entry.click();
     await expect(page).toHaveURL(/\/monitoring$/);
   } else {
     await page.goto('/tableau-de-bord');
-    await expect(entry.getByTestId('drawer-health-count')).toHaveText(/^\d+\/\d+$/);
+    await expect(entry.getByTestId('drawer-health-count')).toHaveText(sameTotal);
     await entry.click();
     await expect(page).toHaveURL(/\/monitoring$/);
     // Rail : icône seule, compteur dans le libellé ; la barre est rouverte ensuite.
     await page.goto('/tableau-de-bord');
+    await page.getByTestId('drawer-profile').click();
     await page.getByTestId('drawer-rail-toggle').click();
     await expect(entry).toHaveAttribute(
       'aria-label',
@@ -103,6 +109,7 @@ test('monitoring : cartes, mises à jour, période, latence, réglages', async (
     );
     await entry.click();
     await expect(page).toHaveURL(/\/monitoring$/);
+    await page.getByTestId('drawer-profile').click();
     await page.getByTestId('drawer-rail-toggle').click();
   }
 });

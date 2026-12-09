@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Frise d'historique d'une fiche (design/refonte/DESIGN.md §4, plan des
-// écarts C2) : un point coloré par type d'évènement, le libellé (et l'épisode),
-// puis la date relative et les détails (qualité, indexeur, client) en mono ;
+// Frise d'historique d'une fiche (design/cinema/DESIGN.md §4
+// Fiches) : un point coloré par type d'évènement, le libellé (et l'épisode),
+// puis la date relative et les détails (qualité, indexeur, client) en chiffres tabulaires ;
 // la release ou le chemin importé en dernière ligne, tronqué.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -50,7 +50,7 @@ const rows = computed(() =>
           <time v-if="row.when" :datetime="row.date ?? undefined" :title="row.exact">{{
             row.when
           }}</time>
-          <span v-for="(part, index) in row.meta" :key="index" class="mono">{{ part }}</span>
+          <span v-for="(part, index) in row.meta" :key="index" class="num">{{ part }}</span>
         </div>
         <div v-if="row.source" class="frise__source" :title="row.source">{{ row.source }}</div>
       </div>

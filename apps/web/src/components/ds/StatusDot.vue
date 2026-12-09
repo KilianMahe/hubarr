@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// État d'un élément (design/refonte/DESIGN.md §1.5 et §5) : point de couleur
+// État d'un élément (design/cinema/DESIGN.md §5 et §7) : point de couleur
 // suivi de son libellé, jamais la couleur seule. `color` (couleur du thème)
 // remplace celle de l'état pour les cas hors liste (en ligne, injoignable…).
 import { computed } from 'vue';
@@ -13,7 +13,7 @@ const props = withDefaults(
     color?: string | undefined;
     size?: number;
   }>(),
-  { status: undefined, color: undefined, size: 6 },
+  { status: undefined, color: undefined, size: 7 },
 );
 const tone = computed(
   () => props.color ?? (props.status ? STATUS_COLORS[props.status] : 'neutral'),

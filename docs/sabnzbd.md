@@ -10,8 +10,9 @@ Hubarr drives [SABnzbd](https://sabnzbd.org): live download queue, actions, spee
 
 ## The page
 
-- **Header**: active and queued downloads, speed, time left, free space; **Pause all** or **Resume all** depending on the state; **Speed limit** in MB/s (empty = unlimited).
-- **Queue**: refreshed every 3 seconds, filtered by state and name, sorted; list, table and compact views, in the **Display** menu. Pause, resume and delete one item (partial files are removed), or several after selecting them. An NZB being fetched shows its wait time.
+- **Header**: **Add NZB**, then **Pause all** and **Resume all** as round buttons; a **Paused** badge under the title while the queue is paused.
+- **Statistics card**: download speed in large type, active and queued downloads, time left, free space, and the **Speed limit** field in MB/s (empty = unlimited).
+- **Queue**: refreshed every 3 seconds, filtered by state (a left panel with counts on screens 1600 px wide and more, chips otherwise) and by name, sorted; list (one card per download), table (computer only) and compact views, in the **Display** menu, with the same coloured progress rail as the torrent clients. Pause, resume and delete one item (partial files are removed), or several after selecting them (**Selection mode**). An NZB being fetched shows its wait time.
 - **Details**: status, category, sizes, progress, speed, time left, identifier and failure reason.
 - **Add NZB**: URLs (one per line) or `.nzb` files, optional category.
 - **Recent history**: the last 15 downloads, and **View all** for the full history, 50 per page.

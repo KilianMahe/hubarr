@@ -4,6 +4,7 @@
 // ajout (identifiant TMDB ou TVDB, titre, année pour un film), liste paginée
 // par l'instance (50, page dans l'URL), cases et « tout cocher », suppression
 // unitaire et groupée confirmées.
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
 import { exclusionPageSchema, exclusionSchema } from '@hubarr/shared';
 import { msAdd, msDelete } from '../../../components/symbols';
 import { computed, reactive, ref, watch } from 'vue';
@@ -89,16 +90,14 @@ function askBulkDelete(): void {
         v-if="selected.length > 0"
         color="error"
         variant="tonal"
-        size="small"
         :prepend-icon="msDelete"
         data-test="exclusions-bulk-delete"
         @click="askBulkDelete"
         >{{ t(ctx.key('bulk_delete')) }} ({{ selected.length }})</v-btn
       >
     </template>
-    <v-card variant="flat" border class="mb-4">
-      <v-card-title class="text-title-medium">{{ t(ctx.key('add_card_title')) }}</v-card-title>
-      <v-card-text>
+    <SettingsCard :title="t(ctx.key('add_card_title'))" class="mb-4">
+      <div class="pb-3">
         <form class="d-flex flex-wrap ga-2 align-center" @submit.prevent="add">
           <v-text-field
             v-model="form.externalId"
@@ -108,7 +107,7 @@ function askBulkDelete(): void {
             variant="outlined"
             density="compact"
             hide-details
-            style="max-width: 160px"
+            class="exclusion-field exclusion-field--id"
             data-test="exclusion-id"
           />
           <v-text-field
@@ -118,7 +117,7 @@ function askBulkDelete(): void {
             variant="outlined"
             density="compact"
             hide-details
-            style="min-width: 220px"
+            class="exclusion-field exclusion-field--title"
             data-test="exclusion-title"
           />
           <v-text-field
@@ -131,7 +130,7 @@ function askBulkDelete(): void {
             variant="outlined"
             density="compact"
             hide-details
-            style="max-width: 120px"
+            class="exclusion-field exclusion-field--year"
           />
           <v-btn
             type="submit"
@@ -143,16 +142,27 @@ function askBulkDelete(): void {
             >{{ t(ctx.key('add_button')) }}</v-btn
           >
         </form>
-      </v-card-text>
-    </v-card>
-    <v-card variant="flat" border>
+      </div>
+    </SettingsCard>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div v-if="records.length > 0" class="hb-table-card__head hb-table-card__head--stack-only">
+        <v-checkbox
+          :model-value="allSelected"
+          :label="t('common.ds.select_all')"
+          color="service"
+          density="compact"
+          hide-details
+          @update:model-value="toggleAll"
+        />
+      </div>
       <v-table density="compact">
         <thead>
           <tr>
-            <th style="width: 40px">
+            <th class="exclusion-col-select">
               <v-checkbox-btn
                 :model-value="allSelected"
                 color="service"
+                :aria-label="t('common.ds.select_all')"
                 data-test="exclusions-check-all"
                 @update:model-value="toggleAll"
               />
@@ -165,11 +175,20 @@ function askBulkDelete(): void {
         </thead>
         <tbody>
           <tr v-for="record in records" :key="record.id" data-test="exclusion-row">
-            <td><v-checkbox-btn v-model="selected" :value="record.id" color="service" /></td>
-            <td class="font-weight-medium">{{ record.title ?? '—' }}</td>
-            <td v-if="isRadarr">{{ record.year ?? '—' }}</td>
-            <td class="text-muted">{{ record.externalId ?? '—' }}</td>
-            <td class="text-end">
+            <td class="hb-cell-select">
+              <v-checkbox-btn
+                v-model="selected"
+                :value="record.id"
+                color="service"
+                :aria-label="record.title ?? String(record.externalId ?? record.id)"
+              />
+            </td>
+            <td class="font-weight-medium hb-cell-title">{{ record.title ?? '—' }}</td>
+            <td v-if="isRadarr" class="num">{{ record.year ?? '—' }}</td>
+            <td class="text-muted" :data-label="t(ctx.key(isRadarr ? 'col_tmdb' : 'col_tvdb'))">
+              {{ record.externalId ?? '—' }}
+            </td>
+            <td class="text-end hb-cell-actions">
               <v-btn
                 :icon="msDelete"
                 color="error"
@@ -208,3 +227,23 @@ function askBulkDelete(): void {
     />
   </AdminPage>
 </template>
+
+<style scoped>
+.exclusion-field--id {
+  flex: 0 1 160px;
+}
+.exclusion-field--title {
+  flex: 1 1 220px;
+}
+.exclusion-field--year {
+  flex: 0 1 120px;
+}
+.exclusion-col-select {
+  width: 40px;
+}
+@media (max-width: 599px) {
+  .exclusion-field {
+    flex-basis: 100%;
+  }
+}
+</style>

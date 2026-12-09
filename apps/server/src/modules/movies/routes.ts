@@ -34,6 +34,7 @@ import {
   type ArrCommandStatus,
   type LibraryWarning,
   type Movie,
+  type MovieLibraryQuery,
 } from '@hubarr/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -44,6 +45,8 @@ import { isUpstreamError } from '../../integrations/http';
 import { LIBRARY_TIMEOUT_MS, type RadarrClient } from '../../integrations/radarr/client';
 import { guardServiceModule } from '../../plugins/access';
 import { defaultQualityProfileIdOf } from '../instances/instances';
+import { fileMissesLanguage, fileTracks } from '../media/track-languages';
+import { isServiceConfigured } from '../services/config';
 import { radarrClient } from '../services/clients';
 import { readResolvedPreferences } from '../settings/preferences';
 import { MOVIES_BASE, RADARR_CONFIG, boundInstance, rawQuery, scalar, slugParams } from './common';
@@ -89,6 +92,29 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
   };
   const defaultPerPage = () => Number(readResolvedPreferences(app.db).display_page_size);
 
+  /**
+   * Filtre « Langue manquante » (#324) : pistes du fichier (`mediaInfo`), plus
+   * les sous-titres externes de Bazarr s'il couvre l'instance et que son index
+   * est chargé. Sans langue choisie, ni critère ni état.
+   */
+  const languageFilterOf = (query: MovieLibraryQuery) => {
+    if (query.missingLang === '') return { extra: undefined, state: null };
+    const external =
+      isServiceConfigured(app.db, 'bazarr') && !instance.upstream.health.isDown('bazarr')
+        ? app.cache.bazarr.movieLangsMap()
+        : null;
+    const { missingLang, missingTrack } = query;
+    return {
+      extra: (movie: LibraryMovie) =>
+        fileMissesLanguage(
+          fileTracks(movie.movieFile?.mediaInfo, external?.[movie.id]?.present),
+          missingLang,
+          missingTrack,
+        ),
+      state: { state: 'ready' as const, externalSubtitles: external !== null },
+    };
+  };
+
   // n° 118 : données de la page `/medias/{slug}/films`.
   app.get(
     base,
@@ -103,13 +129,14 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
     async (request, reply) => {
       const movies = await library(request);
       let query = parseMovieLibraryQuery(request.query, defaultPerPage());
+      const language = languageFilterOf(query);
       // Lien profond `?open=<id>` (badge d'un torrent…) : la page qui contient le film.
       const openId = Number.parseInt(scalar(request.query.open), 10);
       if (openId > 0 && !query.unlimited) {
-        const page = pageOfMovie(movies, query, openId);
+        const page = pageOfMovie(movies, query, openId, language.extra);
         if (page !== null) query = { ...query, page };
       }
-      const result = applyMovieLibraryFilter(movies, query);
+      const result = applyMovieLibraryFilter(movies, query, language.extra);
       void reply.header('cache-control', 'no-store');
       return {
         items: result.items,
@@ -122,6 +149,7 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
         facets: { genres: result.genres, qualities: result.qualities, languages: result.languages },
         stats: libraryStats(movies),
         query: { ...query, page: result.page },
+        languageFilter: language.state,
       };
     },
   );
@@ -172,7 +200,11 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
       const searchableOnly = ['1', 'true', 'on', 'yes'].includes(
         scalar(request.query.searchable_only).toLowerCase(),
       );
-      const ids = applyMovieLibraryFilter(await library(request), query)
+      const ids = applyMovieLibraryFilter(
+        await library(request),
+        query,
+        languageFilterOf(query).extra,
+      )
         .items.filter((movie) => !searchableOnly || (!movie.hasFile && movie.monitored))
         .map((movie) => movie.id);
       return { ids, total: ids.length };

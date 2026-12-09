@@ -4,7 +4,8 @@
 // défaut), informations, nom affiché et mot de passe (un seul envoi, tout ou
 // rien : MEMOIRE D45), statistiques, préférences d'affichage du compte,
 // aperçu de la watchlist et compte Tracearr (« Vu », lot 7) quand le service
-// est configuré.
+// est configuré. Habillage Cinéma (design/cinema/DESIGN.md §4 bis, modèle
+// Paramètres) : cartes de réglages (`SettingsCard`, `SettingRow`).
 import {
   AVATAR_MAX_BYTES,
   AVATAR_MIME_TYPES,
@@ -12,11 +13,20 @@ import {
   profileResponseSchema,
   type ProfileResponse,
 } from '@hubarr/shared';
-import { msDelete, msPhotoCamera } from '../../components/symbols';
+import {
+  msBarChart,
+  msBookmark,
+  msDelete,
+  msLock,
+  msPerson,
+  msPhotoCamera,
+} from '../../components/symbols';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PageHeader from '../../components/ds/PageHeader.vue';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
 import { ApiError, api, validationMessages } from '../../app/api/client';
 import { isConfigured } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
@@ -138,28 +148,30 @@ const dateOf = (iso: string | null) =>
 </script>
 
 <template>
-  <v-container class="py-6" style="max-width: 1100px">
+  <v-container fluid class="hb-page profile-page" data-test="profile-page">
     <PageHeader :title="t('profile.title')" />
     <div v-if="profile.isPending.value" class="d-flex justify-center pa-12">
-      <v-progress-circular indeterminate color="service" :aria-label="t('common.status.loading')" />
+      <v-progress-circular indeterminate color="primary" :aria-label="t('common.status.loading')" />
     </div>
     <EmptyState
       v-else-if="profile.isError.value || !profile.data.value"
       :title="t('error.generic.title')"
       :text="t('error.generic.message')"
     >
-      <v-btn color="service" variant="flat" @click="profile.refetch()">{{
+      <v-btn color="primary" variant="flat" @click="profile.refetch()">{{
         t('error.action.retry')
       }}</v-btn>
     </EmptyState>
 
-    <v-row v-else>
-      <v-col cols="12" md="4">
-        <v-card rounded="xl" class="pa-4 text-center">
+    <div v-else class="profile-grid">
+      <div class="hb-stack">
+        <v-card class="profile-identity" data-test="profile-identity">
           <UserAvatar :user="profile.data.value.user" :size="112" class="mb-3" />
-          <div class="text-title-large">{{ profile.data.value.user.displayName }}</div>
-          <div class="text-body-medium text-muted mb-3">{{ profile.data.value.user.email }}</div>
-          <v-chip color="service-text" variant="tonal" size="small" class="mb-4">{{
+          <div class="profile-identity__name">{{ profile.data.value.user.displayName }}</div>
+          <div class="text-body-medium text-muted text-break mb-3">
+            {{ profile.data.value.user.email }}
+          </div>
+          <v-chip color="primary" variant="tonal" size="small" class="mb-4">{{
             t(
               profile.data.value.user.role === 'admin'
                 ? 'profile.stats.role_admin_short'
@@ -178,7 +190,7 @@ const dateOf = (iso: string | null) =>
             <v-btn
               :prepend-icon="msPhotoCamera"
               :loading="upload.isPending.value"
-              color="service-text"
+              color="primary"
               variant="tonal"
               @click="fileInput?.click()"
               >{{ t('profile.avatar.upload_button') }}</v-btn
@@ -188,7 +200,7 @@ const dateOf = (iso: string | null) =>
               :prepend-icon="msDelete"
               :loading="removeAvatar.isPending.value"
               color="error"
-              variant="text"
+              variant="outlined"
               @click="confirmDelete = true"
               >{{ t('profile.avatar.delete') }}</v-btn
             >
@@ -196,86 +208,75 @@ const dateOf = (iso: string | null) =>
           <div class="text-body-small text-muted mt-2">{{ t('profile.avatar.hint') }}</div>
         </v-card>
 
-        <v-card rounded="xl" class="pa-2 mt-4">
-          <v-card-title class="text-title-medium">{{ t('profile.stats.section') }}</v-card-title>
-          <v-list density="comfortable" bg-color="transparent">
-            <v-list-item
-              :title="
-                t('profile.stats.watchlist_label', { count: profile.data.value.watchlist.count })
-              "
-            />
-            <v-list-item v-if="membership" :subtitle="t('profile.stats.member_since')">
-              <v-list-item-title>{{
-                t(membership.key, { count: membership.count })
-              }}</v-list-item-title>
-            </v-list-item>
-            <v-list-item :subtitle="t('profile.stats.role')" :title="t(roleKey)" />
-          </v-list>
-        </v-card>
-      </v-col>
+        <SettingsCard :title="t('profile.stats.section')" :icon="msBarChart">
+          <p class="profile-stats__watchlist num">
+            {{ t('profile.stats.watchlist_label', { count: profile.data.value.watchlist.count }) }}
+          </p>
+          <dl class="hb-facts" data-test="profile-stats">
+            <template v-if="membership">
+              <dt>{{ t('profile.stats.member_since') }}</dt>
+              <dd class="num">{{ t(membership.key, { count: membership.count }) }}</dd>
+            </template>
+            <dt>{{ t('profile.stats.role') }}</dt>
+            <dd>{{ t(roleKey) }}</dd>
+          </dl>
+        </SettingsCard>
+      </div>
 
-      <v-col cols="12" md="8">
-        <v-card rounded="xl" class="pa-2">
-          <v-form @submit.prevent="save.mutate()">
-            <v-card-title class="text-title-medium">{{
-              t('profile.identity.section')
-            }}</v-card-title>
-            <v-card-text>
-              <v-alert
-                v-if="errors.length"
-                type="error"
-                variant="tonal"
-                class="mb-4"
-                data-test="profile-errors"
-              >
-                <ul class="ps-4">
-                  <li v-for="message in errors" :key="message">{{ t(message) }}</li>
-                </ul>
-              </v-alert>
+      <div class="hb-stack">
+        <v-form class="hb-stack" @submit.prevent="save.mutate()">
+          <SettingsCard :title="t('profile.identity.section')" :icon="msPerson">
+            <v-alert
+              v-if="errors.length"
+              type="error"
+              variant="tonal"
+              class="my-2"
+              data-test="profile-errors"
+            >
+              <ul class="ps-4">
+                <li v-for="message in errors" :key="message">{{ t(message) }}</li>
+              </ul>
+            </v-alert>
+            <SettingRow
+              v-slot="{ labelId, helpId }"
+              :title="t('profile.identity.display_name')"
+              :help="t('profile.identity.display_name_help')"
+            >
               <v-text-field
                 v-model="form.displayName"
-                :label="t('profile.identity.display_name')"
-                :hint="t('profile.identity.display_name_help')"
+                :aria-labelledby="labelId"
+                :aria-describedby="helpId"
                 :counter="DISPLAY_NAME_MAX_LENGTH"
                 :maxlength="DISPLAY_NAME_MAX_LENGTH"
-                persistent-hint
                 autocomplete="name"
                 data-test="profile-display-name"
               />
-              <v-row density="compact" class="mt-4 text-body-medium">
-                <v-col cols="12" sm="6">
-                  <div class="text-muted text-label-medium">{{ t('profile.identity.email') }}</div>
-                  {{ profile.data.value.user.email }}
-                </v-col>
-                <v-col cols="12" sm="6">
-                  <div class="text-muted text-label-medium">{{ t('profile.identity.role') }}</div>
-                  {{ t(roleKey) }}
-                </v-col>
-                <v-col cols="12" sm="6">
-                  <div class="text-muted text-label-medium">
-                    {{ t('profile.identity.registered_on') }}
-                  </div>
-                  {{ dateOf(profile.data.value.createdAt) }}
-                </v-col>
-                <v-col cols="12" sm="6">
-                  <div class="text-muted text-label-medium">
-                    {{ t('profile.identity.last_login') }}
-                  </div>
-                  {{ dateOf(profile.data.value.lastLoginAt) }}
-                </v-col>
-              </v-row>
-            </v-card-text>
+            </SettingRow>
+            <dl class="hb-facts profile-facts">
+              <dt>{{ t('profile.identity.email') }}</dt>
+              <dd>{{ profile.data.value.user.email }}</dd>
+              <dt>{{ t('profile.identity.role') }}</dt>
+              <dd>{{ t(roleKey) }}</dd>
+              <dt>{{ t('profile.identity.registered_on') }}</dt>
+              <dd class="num">{{ dateOf(profile.data.value.createdAt) }}</dd>
+              <dt>{{ t('profile.identity.last_login') }}</dt>
+              <dd class="num">{{ dateOf(profile.data.value.lastLoginAt) }}</dd>
+            </dl>
+          </SettingsCard>
 
-            <v-card-title class="text-title-medium">{{
-              t('profile.password.section')
-            }}</v-card-title>
-            <v-card-text v-if="profile.data.value.plexAccount">
-              <p class="text-body-medium text-muted" data-test="profile-password-plex">
-                {{ t('profile.password.plex') }}
-              </p>
-            </v-card-text>
-            <v-card-text v-else>
-              <p class="text-body-small text-muted mb-4">{{ t('profile.password.hint') }}</p>
+          <SettingsCard
+            :title="t('profile.password.section')"
+            :icon="msLock"
+            :description="profile.data.value.plexAccount ? undefined : t('profile.password.hint')"
+          >
+            <p
+              v-if="profile.data.value.plexAccount"
+              class="text-body-medium text-muted py-2"
+              data-test="profile-password-plex"
+            >
+              {{ t('profile.password.plex') }}
+            </p>
+            <div v-else class="profile-passwords">
               <PasswordField
                 v-model="form.currentPassword"
                 :label="t('profile.password.current')"
@@ -300,80 +301,70 @@ const dateOf = (iso: string | null) =>
                   />
                 </v-col>
               </v-row>
-            </v-card-text>
-            <v-card-actions class="justify-end px-4 pb-4">
-              <v-btn
-                type="submit"
-                color="service"
-                variant="flat"
-                :loading="save.isPending.value"
-                data-test="profile-save"
-                >{{ t('profile.identity.save') }}</v-btn
-              >
-            </v-card-actions>
-          </v-form>
-        </v-card>
+            </div>
+          </SettingsCard>
+          <div class="hb-form__actions">
+            <v-btn
+              type="submit"
+              color="primary"
+              variant="flat"
+              :loading="save.isPending.value"
+              data-test="profile-save"
+              >{{ t('profile.identity.save') }}</v-btn
+            >
+          </div>
+        </v-form>
 
-        <DisplayPreferencesCard class="mt-4" />
+        <DisplayPreferencesCard />
 
-        <OidcLinkCard class="mt-4" />
+        <OidcLinkCard />
 
-        <TracearrLinkCard v-if="isConfigured(session.services, 'tracearr')" class="mt-4" />
+        <TracearrLinkCard v-if="isConfigured(session.services, 'tracearr')" />
 
         <PlexLanguagesProfileCard
           v-if="isConfigured(session.services, 'plex')"
           :plex-account="profile.data.value.plexAccount"
-          class="mt-4"
         />
 
-        <PushNotificationsCard class="mt-4" />
+        <PushNotificationsCard />
 
-        <ProfileActivityCard class="mt-4" />
+        <ProfileActivityCard />
 
-        <v-card v-if="profile.data.value.watchlist.recent.length" rounded="xl" class="pa-2 mt-4">
-          <v-card-title class="text-title-medium">{{
-            t('profile.watchlist_preview.title')
-          }}</v-card-title>
-          <v-card-text>
-            <v-row density="compact">
-              <v-col
-                v-for="item in profile.data.value.watchlist.recent"
-                :key="`${item.mediaType}-${item.tmdbId}`"
-                cols="6"
-                sm="3"
-              >
-                <v-img
-                  v-if="item.posterPath"
-                  :src="`${TMDB_POSTER}${item.posterPath}`"
-                  :aspect-ratio="2 / 3"
-                  cover
-                  rounded="lg"
-                  class="bg-surface-alt"
-                  alt=""
-                />
-                <v-sheet
-                  v-else
-                  color="surface-alt"
-                  rounded="lg"
-                  :style="{ aspectRatio: '2 / 3' }"
-                />
-                <div class="text-body-medium mt-1 text-truncate">{{ item.title }}</div>
-                <div class="text-body-small text-muted">
-                  {{
-                    t(
-                      item.mediaType === 'movie'
-                        ? 'profile.watchlist_preview.type_film'
-                        : 'profile.watchlist_preview.type_tv',
-                    )
-                  }}
-                  <template v-if="item.year"> · {{ item.year }}</template>
-                </div>
-              </v-col>
-            </v-row>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
+        <SettingsCard
+          v-if="profile.data.value.watchlist.recent.length"
+          :title="t('profile.watchlist_preview.title')"
+          :icon="msBookmark"
+        >
+          <ul class="profile-watchlist hb-poster-cols--sheet">
+            <li
+              v-for="item in profile.data.value.watchlist.recent"
+              :key="`${item.mediaType}-${item.tmdbId}`"
+            >
+              <v-img
+                v-if="item.posterPath"
+                :src="`${TMDB_POSTER}${item.posterPath}`"
+                :aspect-ratio="2 / 3"
+                cover
+                class="profile-watchlist__poster bg-surface-alt"
+                alt=""
+              />
+              <div v-else class="profile-watchlist__poster profile-watchlist__poster--empty" />
+              <div class="text-body-medium mt-1 text-truncate">{{ item.title }}</div>
+              <div class="text-body-small text-muted num">
+                {{
+                  t(
+                    item.mediaType === 'movie'
+                      ? 'profile.watchlist_preview.type_film'
+                      : 'profile.watchlist_preview.type_tv',
+                  )
+                }}
+                <template v-if="item.year"> · {{ item.year }}</template>
+              </div>
+            </li>
+          </ul>
+        </SettingsCard>
+      </div>
+    </div>
 
     <ConfirmDialog
       v-model="confirmDelete"
@@ -384,3 +375,58 @@ const dateOf = (iso: string | null) =>
     />
   </v-container>
 </template>
+
+<style scoped>
+/* Contenu de 1100 px au plus, centré ; colonne du compte (avatar, statistiques)
+   à gauche sur PC, réglages à droite (modèle Paramètres). */
+.profile-page {
+  max-width: calc(1100px + 2 * var(--hb-page-margin));
+  margin-inline: auto;
+}
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+.profile-identity {
+  padding: var(--hb-card-padding);
+  text-align: center;
+}
+.profile-identity__name {
+  font-family: var(--hb-font-heading);
+  font-size: 20px;
+  font-weight: 700;
+}
+.profile-stats__watchlist {
+  margin: 8px 0 0;
+  font-weight: 700;
+}
+.profile-facts {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  padding-top: 14px;
+}
+.profile-passwords {
+  padding: 8px 0 4px;
+}
+.profile-watchlist {
+  display: grid;
+  grid-template-columns: repeat(var(--hb-poster-cols), minmax(0, 1fr));
+  gap: 16px var(--hb-poster-gap);
+  margin: 0;
+  padding: 8px 0 14px;
+  list-style: none;
+}
+.profile-watchlist__poster {
+  border-radius: var(--hb-radius-tile);
+}
+.profile-watchlist__poster--empty {
+  aspect-ratio: 2 / 3;
+  background: rgb(var(--v-theme-surface-alt));
+}
+</style>

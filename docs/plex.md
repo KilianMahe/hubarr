@@ -1,24 +1,24 @@
 # Connect Plex
 
-Hubarr talks to your [Plex Media Server](https://www.plex.tv) directly: a summary, current streams, statistics and history on the **Plex** page (`/plex`), a source of the **Activity** switch next to Tautulli, Tracearr and Emby, and an **Open in Plex** link on movie and series pages. Plex alone is enough for what is playing now and for statistics drawn from its history; Tautulli adds what the history lacks (platforms, playback mode, concurrent streams).
+Hubarr talks to your [Plex Media Server](https://www.plex.tv) directly: its current streams and play history feed the [Activity](./activity.md) page, merged with the other sources, and movie and series pages get an **Open in Plex** link. Plex alone is enough for what is playing now and for statistics drawn from its history; Tautulli or Tracearr add what the history lacks (platforms, playback mode, concurrent streams).
 
-## Plex page
+## On the Activity page
 
-The page has tabs, at the top on a computer and in the bottom bar on a phone. The **Summary**, **Now playing**, **Statistics** and **History** tabs are open to every account that can read Plex; **Users** is for administrators. An account with the [**Personal**](./users.md#access-levels) access level only has **My Plex**: `/plex` opens it, without tabs.
+Plex feeds the merged tabs of the [Activity](./activity.md) page (summary, now playing, statistics, history), for every account that can read Plex. Its server's name is the one used by the server filter.
 
-- **Summary** (`/plex`): watch time, plays and viewers over 7, 30 or 90 days, then the top five viewers, movies and shows, and the latest plays with a link to **History**.
-- **Now playing** (`/plex/en-cours`):
-  - **Now playing**: a summary line (Direct Play, Direct Stream, transcodes, bandwidth split between local network and Internet), then one card per stream (poster, title, user and player, playback mode, codecs and quality, progress in minutes, **42 / 112 min**), pushed by the live stream; click a card to open its details.
-  - **Recently added**: the last 16 movies, episodes and seasons added to Plex, with how long ago (music and photos are left out); click one to open its quick look when Plex knows its TMDB entry. The list is read at most once a minute.
-  - **Libraries**: each library with its number of items and, for TV libraries, of episodes; refreshed every 5 minutes.
-- **My Plex** (`/plex/moi`): your watch progress, when your Hubarr account is [linked to a Plex account](./users.md#plex-accounts) that has access to the server: **Continue watching** (movies and episodes you started, with a progress bar) and **Up next** (the next episodes of the series you are watching) in rows, then **Paused series** in a grid (a scrolling row on a phone): series you started and did not finish that are in neither row (Plex keeps a series in **Up next** while you watch it, 16 weeks by default). Click one to open its quick look. Without a linked account, a message says so.
-- **Statistics** (`/plex/statistiques`): over 7, 30 or 90 days, for every user or one of them: the most watched movie and show, the most active user and the busiest day, then plays by day of the week, by day, by hour and by user, movies and episodes apart.
-- **History** (`/plex/historique`): every play, most recent first (25 at a time, **Load more**), with the user, the date and the length of the title; filter by user. Click a play to open its quick look when the title is still on the server.
-- **Users** (administrators only, `/plex/utilisateurs`): plays, watch time and viewers over the last 30 days, then a card per Plex user (the owner and the users the server is shared with) with their plays and watch time over 30 days, their last activity (their latest play in the history) and the account linked in Hubarr. The list stays light: a user's progress is only read when their page is opened. A card opens the user's page, laid out like yours: the same figures with their titles in progress and paused series, then their **Continue watching**, **Up next** and **Paused series**. The list is refreshed at most every 5 minutes, a user's page every minute.
+- **Now playing**: Plex's streams, merged with the same streams seen by Tracearr or Tautulli, then its **Recently added** row (the last 16 movies, episodes and seasons, music and photos left out; click one to open its quick look when Plex knows its TMDB entry; read at most once a minute) and its **Libraries** (number of items and, for TV libraries, of episodes; refreshed every 5 minutes).
+
+### My Plex
+
+**My Plex** (`/activite/mon-plex`) shows your watch progress, when your Hubarr account is [linked to a Plex account](./users.md#plex-accounts) that has access to the server: **Continue watching** (movies and episodes you started, with a progress bar) and **Up next** (the next episodes of the series you are watching) in rows, then **Paused series** in a grid (a scrolling row on a phone): series you started and did not finish that are in neither row (Plex keeps a series in **Up next** while you watch it, 16 weeks by default). Click one to open its quick look. Without a linked account, a message says so. An account with the [**Personal**](./users.md#access-levels) access level only has this tab.
+
+### Users
+
+In the **Users** tab (administrators only), a **Plex** section shows plays, watch time and viewers over the last 30 days, then a card per Plex user (the owner and the users the server is shared with) with their plays and watch time over 30 days, their last activity (their latest play in the history) and the account linked in Hubarr. The list stays light: a user's progress is only read when their page is opened. A card opens the user's page (`/activite/utilisateurs/plex/…`), laid out like yours: the same figures with their titles in progress and paused series, then their **Continue watching**, **Up next** and **Paused series**. The list is refreshed at most every 5 minutes, a user's page every minute.
 
 ### What the history gives
 
-Summary, statistics and the users' figures come from the server's play history (movies and episodes; music is left out), read for the last 90 days (up to the last 5,000 plays) and kept 10 minutes. Plex records neither how long a play lasted, nor the platform, nor the playback mode: the watch time is estimated from the length of each title watched, and there is no client ranking nor transcoded share. Days and hours follow the time zone of the Hubarr server (`TZ`).
+Plex's play history (movies and episodes; music is left out) is read for the last 365 days, up to the last 5,000 plays, and copied into Hubarr's database: after that, only new plays are read, and the history is read in full once a day (see [Activity](./activity.md)). The length of each title is read once, when its play is copied, so it stays known after the title leaves Plex. Plex records neither how long a play lasted, nor the platform, nor the playback mode: the watch time is estimated from the length of each title watched, and the start of a play from its end and that length. When Tracearr or Tautulli also saw the play, their figures win. Days and hours follow the time zone of the Hubarr server (`TZ`).
 
 ### How Hubarr reads each user's progress
 
@@ -55,7 +55,7 @@ An item added to Plex early, before its metadata is published, keeps a "TBA" tit
 2. Hubarr lists the servers this account owns (servers only shared with it are left out: their token gives access to neither history, nor streams, nor users). Pick the server, then one of its addresses: local first, then remote; the Plex relay is flagged, as it limits bandwidth.
 3. **Use this server** fills in the URL and token and runs the test; save.
 
-Hubarr keeps only the server's token, never your Plex account's. It shows in Plex under **Authorized Devices**: if you remove Hubarr there, or if Plex rejects the token, the **Plex** page asks you to sign in with Plex again from the settings. Signing in to Hubarr with Plex never replaces the service token.
+Hubarr keeps only the server's token, never your Plex account's. It shows in Plex under **Authorized Devices**: if you remove Hubarr there, or if Plex rejects the token, the **Activity** page asks you to sign in with Plex again from the settings. Signing in to Hubarr with Plex never replaces the service token.
 
 ### By hand
 

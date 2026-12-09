@@ -65,7 +65,8 @@
       "release_to_refresh": "Release to refresh",
       "select_all": "Select all",
       "actions": "Actions",
-      "dismiss_alert": "Hide this alert"
+      "dismiss_alert": "Hide this alert",
+      "filter_sort": "Filter · Sort"
     },
     "empty": {
       "default": "Nothing to show yet."
@@ -106,12 +107,15 @@
       "weekly_digest": "Weekly digest"
     },
     "mobile": {
-      "more": "More"
+      "more": "More",
+      "hidden_services": "{count, plural, one {# service not enabled, hidden from the menu} other {# services not enabled, hidden from the menu}}",
+      "manage": "Manage",
+      "manage_label": "Manage services"
     },
     "section": {
       "explore": "Explore",
       "app": "App",
-      "library": "Library",
+      "library": "{count, plural, one {Library} other {Libraries}}",
       "pipeline": "Pipeline",
       "infrastructure": "Infrastructure"
     },
@@ -127,7 +131,8 @@
       "collapse": "Collapse sidebar",
       "expand": "Expand sidebar",
       "settings": "Settings",
-      "logout": "Sign out"
+      "logout": "Sign out",
+      "account": "Account menu: {name}"
     },
     "family": {
       "arrs": "Arrs",
@@ -137,7 +142,8 @@
       "others": "Others"
     },
     "library_count": "{count, plural, one {# item} other {# items}}",
-    "download_speed": "Download speed: {speed}B/s"
+    "download_speed": "Download speed: {value} {unit, select, G {GB/s} M {MB/s} K {KB/s} other {B/s}}",
+    "speed_badge": "↓ {value} {unit, select, G {GB/s} M {MB/s} K {KB/s} other {B/s}}"
   },
   "topbar": {
     "brand": {
@@ -194,7 +200,8 @@
       "mark_all_read": "Mark all as read",
       "clear": "Clear all",
       "remove": "Remove notification",
-      "empty": "No notifications."
+      "empty": "No notifications.",
+      "unread": "Unread"
     },
     "health": {
       "status": {
@@ -338,20 +345,39 @@
     "stepper": {
       "welcome": "Welcome",
       "admin": "Account",
-      "services": "Services"
-    },
-    "flash": {
-      "connect_services": "Your admin account is ready. Connect your services below to get started."
+      "services": "Services",
+      "preferences": "Preferences",
+      "done": "Done"
     },
     "step": {
       "welcome": {
         "title": "Welcome to Hubarr",
-        "subtitle": "A unified dashboard for your self-hosted media stack. A few minutes are enough to configure everything.",
+        "subtitle": "Your whole self-hosted media stack in a single app, on desktop and mobile. A few minutes are enough to connect it.",
         "features": {
-          "media": "Movies & TV shows",
-          "indexers": "Indexers",
-          "downloads": "Downloads",
-          "discovery": "TMDb discovery"
+          "libraries": {
+            "title": "Libraries",
+            "text": "Movies, series, music and books from Radarr, Sonarr, Lidarr and Chaptarr, across several instances."
+          },
+          "discovery": {
+            "title": "Discover and requests",
+            "text": "TMDB trends, watchlist and Seerr requests, in one place."
+          },
+          "downloads": {
+            "title": "Downloads",
+            "text": "Torrent and Usenet clients together, with Gluetun for the VPN."
+          },
+          "indexers": {
+            "title": "Indexers and subtitles",
+            "text": "Prowlarr search and administration, Bazarr subtitles."
+          },
+          "activity": {
+            "title": "Activity",
+            "text": "Now playing and history from Plex, Emby, Jellyfin, Tautulli and Tracearr."
+          },
+          "monitoring": {
+            "title": "Monitoring",
+            "text": "Service availability, TrueNAS, notifications and the weekly digest."
+          }
         },
         "cta": "Start the setup →",
         "language_label": "Language",
@@ -361,7 +387,6 @@
         }
       },
       "admin": {
-        "eyebrow": "Step 2 of 3",
         "title": "Create your admin account",
         "subtitle": "This account will have access to every Hubarr configuration option. You can create more users later from the admin area.",
         "email": "Email",
@@ -371,8 +396,28 @@
         "password_hint": "(8 min.)",
         "password_confirm": "Confirm",
         "toggle_visibility": "Show/hide",
-        "back": "← Back",
         "cta": "Create account →"
+      },
+      "next": "Continue →",
+      "back": "← Back",
+      "services": {
+        "title": "Connect your services",
+        "subtitle": "Enter the address and key of each service you use: the connection is tested before it is saved. You can add more later from Settings → Services.",
+        "skip": "Skip this step"
+      },
+      "preferences": {
+        "title": "Your preferences",
+        "subtitle": "The page opened on arrival and how the instance shows dates.",
+        "later": "The menu, the dock, refresh rates and the home layout are set in Settings → Display."
+      },
+      "done": {
+        "title": "Hubarr is ready",
+        "subtitle": "Setup is complete. The settings then let you invite users, set up notifications or backups.",
+        "connected": "{count, plural, =0 {No service connected} one {# service connected} other {# services connected}}",
+        "instances": "{service} ({count} instances)",
+        "none": "You can connect your services at any time from Settings → Services.",
+        "settings": "Open settings",
+        "home": "Go to home"
       }
     },
     "test": {
@@ -385,7 +430,8 @@
         "unconfigured": "Fill in the URL and credentials first",
         "unknown": "Unexpected response"
       }
-    }
+    },
+    "eyebrow": "Step {step} of {total}"
   },
   "home": {
     "tabs": {
@@ -473,12 +519,12 @@
     },
     "hero": {
       "stats": {
-        "films": "Movies",
-        "series": "TV Shows",
-        "upcoming": "Next 7 d",
-        "speed": "Speed",
-        "queue": "Queued",
-        "streams": "Playing"
+        "films": "{count, plural, one {movie} other {movies}}",
+        "series": "{count, plural, one {show} other {shows}}",
+        "upcoming": "next 7 d",
+        "speed": "speed",
+        "queue": "queued",
+        "streams": "{count, plural, one {playing} other {playing}}"
       }
     },
     "weekdays": {
@@ -493,8 +539,8 @@
     "upcoming": {
       "title": "This week",
       "empty": "No releases planned this week.",
-      "more": "{count, plural, one {+ # more} other {+ # more}}",
-      "calendar_cta": "Calendar →"
+      "calendar_cta": "Calendar →",
+      "day": "{weekday} {day}"
     },
     "today": {
       "title": "Today's releases",
@@ -505,7 +551,8 @@
       "empty": "No pending requests.",
       "manage_cta": "Manage →",
       "by": "by",
-      "status_pending": "Pending"
+      "status_pending": "Pending",
+      "to_review": "to review"
     },
     "my_requests": {
       "title": "My requests",
@@ -542,7 +589,9 @@
     "truenas": {
       "title": "TrueNAS",
       "cta": "TrueNAS",
-      "unreachable": "TrueNAS is unreachable."
+      "unreachable": "TrueNAS is unreachable.",
+      "cpu": "CPU",
+      "ram": "RAM"
     },
     "truenas_network": {
       "title": "TrueNAS network",
@@ -557,7 +606,9 @@
       "plays": "Plays",
       "top_movie": "Most watched movie",
       "top_show": "Most watched show",
-      "unavailable": "Statistics are unavailable."
+      "unavailable": "Statistics are unavailable.",
+      "daily": "Plays per day · 7 d",
+      "daily_label": "Plays per day over 7 days: {days}"
     },
     "search": {
       "title": "Quick search"
@@ -696,7 +747,8 @@
         "cast": "Cast:",
         "studio": "Studio:",
         "tech": "Stream"
-      }
+      },
+      "progress": "Progress of {title}"
     },
     "emby": {
       "title": "Current Emby activity",
@@ -733,8 +785,8 @@
       "in_library": "In your library",
       "monitored": "Monitored · awaiting download",
       "trending": "★ Trending this week",
-      "cta_view": "▶ View details",
-      "cta_discover": "▶ Discover"
+      "cta_view": "View details",
+      "cta_discover": "Discover"
     },
     "quicklook": {
       "manage": "Manage",
@@ -782,12 +834,12 @@
         "preview_hint": "Preview with your data, at the widget's default size.",
         "group": {
           "general": "General",
-          "libraries": "Movies and series · Radarr, Sonarr",
+          "libraries": "Movies and series",
           "downloads": "Downloads",
-          "playback": "Playback · Plex, Emby, Jellyfin, Tautulli, Tracearr",
-          "requests": "Requests · Seerr",
-          "discover": "Discover · TMDB",
-          "monitoring": "Monitoring · services, TrueNAS"
+          "playback": "Playback",
+          "requests": "Requests",
+          "discover": "Discover",
+          "monitoring": "Monitoring"
         },
         "describe": {
           "stats": "Movies, series, downloads and requests at a glance.",
@@ -819,27 +871,47 @@
           "notifications": "Latest notifications sent.",
           "shortcuts": "Your links to Hubarr pages or external services.",
           "storage_forecast": "Volumes closest to filling up, with their estimated date."
-        }
+        },
+        "group_services": "{group} · {services}",
+        "preview_short": "Preview"
       },
       "reset": "Reset",
       "empty": "No widgets on the home page: add some with \"Edit layout\".",
       "empty_editing": "No widgets: add some with \"Add a widget\".",
       "size": "{w} × {h}",
       "move": "Move {name}",
-      "move_up": "Move {name} up",
-      "move_down": "Move {name} down",
       "remove": "Remove {name}",
       "resize": "Resize {name}",
       "no_content": "Nothing to show for now.",
       "move_hint": "Space or Enter to grab the widget, arrow keys to move it, Space or Enter to drop it, Escape to cancel.",
-      "resize_hint": "Left and right arrow keys for the width, up and down for the height.",
+      "resize_hint": "Left and right arrow keys for the width, up and down for the height (on mobile: sizes S, M and L).",
       "announce": {
         "grabbed": "{name} grabbed, position {position} of {total}. Arrow keys to move, Space to drop, Escape to cancel.",
         "moved": "{name}: position {position} of {total}.",
         "dropped": "{name} dropped, position {position} of {total}.",
         "cancelled": "Move of {name} cancelled, position {position} of {total}.",
         "removed": "{name} removed from the home page.",
-        "resized": "{name}: {w, plural, one {# column} other {# columns}} of 12, {h, plural, one {# row} other {# rows}}."
+        "resized": "{name}: {w, plural, one {# column} other {# columns}} of 12, {h, plural, one {# row} other {# rows}}.",
+        "resized_mobile": "{name}: {size}."
+      },
+      "editing": "Editing",
+      "fixed_zone": "Fixed area",
+      "hint": "Edit mode · drag the handles to move, pull the corner to resize (12-column grid)",
+      "done": "Done",
+      "more": "More actions",
+      "move_before": "Move {name} before",
+      "move_after": "Move {name} after",
+      "mobile_size_of": "Size of the {name} widget",
+      "mobile_size_none": "Widget size: select a widget",
+      "mobile_size_short": {
+        "s": "S",
+        "m": "M",
+        "l": "L"
+      },
+      "mobile_size": {
+        "s": "1 column × 1",
+        "m": "2 columns × 1",
+        "l": "2 columns × 2"
       }
     },
     "queue": {
@@ -896,7 +968,9 @@
         "refresh_scan": "Refresh & scan",
         "refresh_scan_title": "Refresh & scan {title}"
       },
-      "reload": "Refresh the list"
+      "reload": "Refresh the list",
+      "average": "Average progress: {percent}%",
+      "in_progress": "in progress"
     },
     "downloads": {
       "title": "Downloaded per day · 30 days",
@@ -922,7 +996,6 @@
     }
   },
   "tautulli": {
-    "title": "Plex Activity",
     "section": {
       "stats": "Statistics",
       "plays": "Plays over time",
@@ -973,52 +1046,16 @@
     },
     "history": {
       "load_more": "Load more"
-    },
-    "nav": {
-      "summary": "Summary",
-      "stats": "Statistics"
     }
   },
   "tracearr": {
-    "title": "Tracearr Activity",
-    "period": {
-      "week": "7 days",
-      "month": "30 days",
-      "year": "1 year"
-    },
     "section": {
-      "now_playing": "Now playing",
-      "plays": "Plays over time",
-      "activity_hour": "Plays by hour of day",
-      "activity_dow": "Plays by day of week",
-      "platforms": "Plays by platform",
-      "quality": "Stream quality",
-      "concurrent": "Concurrent streams",
-      "history": "History",
-      "users": "Users"
-    },
-    "now_playing": {
-      "empty": "Nothing is playing right now."
-    },
-    "stats": {
-      "today_plays": "Plays today",
-      "watch_time_today": "Hours watched today",
-      "active_users_today": "Active users today",
-      "plays_30d": "Plays (30 days)",
-      "total_users": "Users",
-      "violations_7d": "Violations (7 days)"
+      "quality": "Stream quality"
     },
     "charts": {
-      "empty": "No play data for this period",
       "tip": {
-        "plays": "{count, plural, =0 {No plays} one {# play} other {# plays}}",
-        "streams": "{count, plural, =0 {No streams} one {# stream} other {# streams}}",
-        "hour": "{hour}h"
+        "streams": "{count, plural, =0 {No streams} one {# stream} other {# streams}}"
       }
-    },
-    "history": {
-      "load_more": "Load more",
-      "empty": "No watch history yet."
     },
     "users": {
       "empty": "No user activity yet.",
@@ -1030,15 +1067,6 @@
       "search": "Search a user",
       "no_match": "No matching user."
     },
-    "nav": {
-      "summary": "Summary",
-      "now": "Now playing",
-      "stats": "Statistics",
-      "history": "History",
-      "users": "Users",
-      "compare": "Comparison"
-    },
-    "see_all": "See all",
     "user": {
       "title": "User profile",
       "back": "Users",
@@ -1147,6 +1175,25 @@
         "fast": "Speeds every second, CPU every 2 s, now playing every 5 s."
       }
     },
+    "dock": {
+      "title": "In the dock",
+      "hint": "Pick up to {max} pinned entries, on all your devices. More always stays on the right.",
+      "edit": "Edit the dock: {entries}",
+      "dialog_title": "Dock entries",
+      "pinned": "Pinned ({count} of {max})",
+      "available": "Available",
+      "full": "The dock is full: remove an entry to pin another one (up to {max}).",
+      "none_available": "No other entry available.",
+      "unusable": "Unavailable: service not enabled or hidden from the menu",
+      "more_fixed": "Always last",
+      "drag": "Drag to move {label}",
+      "move_up": "Move {label} up",
+      "move_down": "Move {label} down",
+      "pin": "Pin {label}",
+      "unpin": "Remove {label}",
+      "default": "Default dock",
+      "saved": "Dock saved."
+    },
     "watchlist_preview": {
       "title": "Latest additions to my watchlist",
       "view_all": "View all →",
@@ -1240,6 +1287,7 @@
         "inspiration": "Original project",
         "icons": "Icons",
         "font": "Interface font",
+        "font_heading": "Heading font",
         "font_mono": "Monospace font"
       }
     },
@@ -1321,7 +1369,14 @@
   "admin": {
     "page": {
       "title": "Settings",
-      "subtitle": "Changes apply immediately, without a restart."
+      "subtitle": "Changes apply immediately, without a restart.",
+      "subtitle_short": "Applied immediately"
+    },
+    "search": {
+      "placeholder": "Search settings",
+      "results": "Matching settings",
+      "empty": "No setting matches.",
+      "count": "{count, plural, =0 {No setting found} one {# setting found} other {# settings found}}"
     },
     "nav": {
       "services": "External services",
@@ -1356,6 +1411,8 @@
         "tmdb": "Movie & TV search, watchlist",
         "radarr": "Movie manager",
         "sonarr": "TV show manager",
+        "lidarr": "Music manager",
+        "chaptarr": "Book manager",
         "prowlarr": "Indexer aggregator",
         "jellyseerr": "Request platform",
         "qbittorrent": "Torrent client",
@@ -1504,18 +1561,37 @@
       "saved_success": "Languages updated.",
       "partial_error": "Partial save: {services} failed.",
       "info_jellyseerr_global": "Sets the Seerr app default language (Settings → General). Users who set their own profile language keep their override.",
-      "info_existing_items": "Tip: changing a service language does not retranslate indexers/notifications/clients that were already created. To retranslate them you need to recreate them."
+      "info_existing_items": "Tip: changing a service language does not retranslate indexers/notifications/clients that were already created. To retranslate them you need to recreate them.",
+      "special": {
+        "any": "Any",
+        "original": "Original language",
+        "unknown": "Unknown"
+      },
+      "other_services": "Other services"
     },
     "display": {
       "title": "Display",
-      "description": "Personal display preferences (timezone, date format, theme, density) and sidebar section visibility.",
+      "description": "Personal preferences and sidebar content. Changes apply right away.",
+      "autosave": "Changes apply right away.",
+      "saving": "Saving…",
+      "saved": "Saved",
       "preferences": {
         "title": "Preferences",
         "subtitle": "Default UI behaviour"
       },
       "sidebar": {
-        "title": "Sidebar visibility",
-        "description": "Pick which services and features show up in the left sidebar."
+        "title": "Sidebar",
+        "count": "{visible} of {total} visible",
+        "hide_all": "Hide all",
+        "show_all": "Show all",
+        "preview_title": "Menu preview",
+        "preview_help": "Updates as you tick a service.",
+        "preview_head": "Main",
+        "preview_hidden": "(hidden)",
+        "group_pages": "Pages",
+        "mobile_title": "Menu sections",
+        "mobile_description": "Visibility of menu and dock entries. A service that is not enabled never shows.",
+        "inactive": "{service} not enabled"
       },
       "dashboard_layout": {
         "title": "Default home layout",
@@ -1563,6 +1639,10 @@
         "options": {
           "24h": "24h (14:30)",
           "12h": "12h (2:30 PM)"
+        },
+        "short": {
+          "24h": "24h",
+          "12h": "12h"
         }
       },
       "qbit_refresh": {
@@ -1636,6 +1716,25 @@
           "pt_BR": "Português — Brazil (pt-BR)",
           "ja_JP": "日本語 (ja-JP)"
         }
+      },
+      "cards": {
+        "general": "General",
+        "datetime": "Date and time",
+        "live": "Live data"
+      },
+      "refresh_short": {
+        "off": "Off",
+        "seconds": "{seconds}s"
+      },
+      "preview": "Preview: {value}",
+      "theme": {
+        "label": "Theme",
+        "help": "Follows the system, or forces light / dark. Specific to this browser.",
+        "options": {
+          "light": "Light",
+          "dark": "Dark",
+          "auto": "Auto"
+        }
       }
     },
     "field": {
@@ -1684,7 +1783,6 @@
         "confirm": "Reset all display preferences to their default values?"
       }
     },
-    "save": "Save changes",
     "flash": {
       "saved": "Changes saved.",
       "import_failed": "Import failed.",
@@ -2033,7 +2131,8 @@
       "range_error": "Between {min} and {max}.",
       "saved": "Stalled download settings saved",
       "check": "Check now",
-      "checked": "Check done"
+      "checked": "Check done",
+      "rules_title": "Detection"
     },
     "playback_alerts": {
       "title": "Playback alerts",
@@ -2062,7 +2161,8 @@
         "transcodes": "Transcodes over the limit",
         "bandwidth": "Bandwidth over the limit",
         "transcode_4k": "Transcoded 4K"
-      }
+      },
+      "rules_title": "Alert rules"
     },
     "audit": {
       "title": "Activity log",
@@ -2120,7 +2220,8 @@
         "ip": "IP address",
         "route": "Request",
         "details": "Details"
-      }
+      },
+      "settings_title": "Log settings"
     },
     "plex_languages": {
       "title": "Automatic languages (Plex)",
@@ -2159,7 +2260,8 @@
         "subtitle": "Subtitles: {track}",
         "no_subtitle": "Subtitles: none",
         "reference": "from {episode}"
-      }
+      },
+      "rules_title": "Rules"
     }
   },
   "decouverte": {
@@ -2204,7 +2306,7 @@
       "on_air": "TV shows currently airing",
       "top_movies": "Top-rated movies",
       "top_tv": "Top-rated TV shows",
-      "see_all": "See all"
+      "see_all": "See all →"
     },
     "scroll": {
       "prev": "Previous",
@@ -2240,7 +2342,6 @@
         "absent": "Not in library",
         "requested": "Requested"
       },
-      "in_library_short": "In library",
       "countdown": "D-{days}"
     },
     "modal": {
@@ -2381,7 +2482,6 @@
       "empty_hint": "Pick some filters and click Search, or choose a collection / actor.",
       "network_error": "Network error",
       "results_count": "{count, plural, one {# result} other {# results}}",
-      "titles_count": "{count, plural, one {# title} other {# titles}}",
       "filmography": "Filmography",
       "page": "Page {current} / {total}",
       "decade_label": "{decade}s"
@@ -5102,6 +5202,7 @@
     },
     "queue_page": {
       "title": "Queue",
+      "short": "Queue",
       "empty": "Nothing downloading or waiting for import.",
       "open_series": "Open the series",
       "open_movie": "Open the movie"
@@ -5116,7 +5217,26 @@
     "library": {
       "free_space": "{size} free",
       "remove_filter": "Remove the {filter} filter",
-      "clear_filters": "Clear all"
+      "clear_filters": "Clear all",
+      "missing_language": {
+        "label": "Missing language",
+        "none": "None",
+        "track_label": "Missing in",
+        "track": {
+          "both": "Neither audio nor subtitles",
+          "audio": "Audio",
+          "subtitle": "Subtitles"
+        },
+        "track_short": {
+          "both": "neither audio nor subtitles",
+          "audio": "audio",
+          "subtitle": "subtitles"
+        },
+        "chip": "{lang} ({track})",
+        "pending": "Analysing episode files… The list updates by itself.",
+        "embedded_only": "External subtitles (.srt) are not taken into account: only the tracks inside the files are read.",
+        "episodes": "{count, plural, one {# episode affected} other {# episodes affected}}"
+      }
     },
     "open_in_plex": "Open in Plex"
   },
@@ -5130,12 +5250,13 @@
       "stalled": "Stalled",
       "paused": "Paused",
       "errored": "Errors",
-      "total_downloaded": "Total downloaded",
-      "total_uploaded": "Total uploaded",
       "session": "Session",
       "free_space": "Free",
       "peak_dl": "Peak ↓",
-      "peak_up": "Peak ↑"
+      "peak_up": "Peak ↑",
+      "connection_connected": "Connected",
+      "connection_firewalled": "Firewalled",
+      "connection_disconnected": "Disconnected"
     },
     "vpn": {
       "label": "VPN",
@@ -5163,12 +5284,15 @@
       "paused": "Paused",
       "completed": "Completed",
       "error": "Errors",
-      "category_label": "Category:",
+      "category_label": "Category",
       "category_all": "All",
-      "tag_label": "Tag:",
+      "tag_label": "Tag",
       "tag_all": "All",
-      "sort_label": "Sort:",
-      "select_all": "Select all"
+      "sort_label": "Sort",
+      "select_all": "Select all",
+      "state_label": "Status",
+      "panel_label": "Filters",
+      "select_mode": "Select mode"
     },
     "count_tpl": "{count, plural, one {# torrent} other {# torrents}}",
     "sort": {
@@ -5406,7 +5530,8 @@
       "no_valid_hash": "No valid hash",
       "no_valid_file": "No valid file",
       "torrent_not_found": "Torrent not found",
-      "invalid_priority": "Invalid priority"
+      "invalid_priority": "Invalid priority",
+      "add_failed": "qBittorrent rejected the torrent"
     }
   },
   "usenet": {
@@ -5416,11 +5541,10 @@
     "stats": {
       "active": "Downloading",
       "queued": "Queued",
-      "speed": "Speed",
-      "remaining": "Remaining",
       "eta": "ETA",
       "free_space": "Free",
-      "paused": "Paused"
+      "paused": "Paused",
+      "running": "Running"
     },
     "filters": {
       "search_placeholder": "Search...",
@@ -5435,7 +5559,8 @@
       "completed": "Completed",
       "failed": "Failed",
       "select_all": "Select all",
-      "sort_label": "Sort"
+      "sort_label": "Sort",
+      "select_mode": "Select mode"
     },
     "count_tpl": "{count, plural, one {# job} other {# jobs}}",
     "table": {
@@ -5465,10 +5590,6 @@
       "progress_desc": "Progress (highest)",
       "speed_desc": "Speed (fastest)",
       "eta_asc": "ETA (soonest)"
-    },
-    "bulk": {
-      "count": "{count, plural, one {# selected} other {# selected}}",
-      "clear": "Clear"
     },
     "status": {
       "downloading": "Downloading",
@@ -5688,7 +5809,8 @@
       "field_priority": "Priority",
       "field_redirect": "Redirect",
       "field_tags": "Tags",
-      "field_new_tag": "New…",
+      "field_new_tag": "New tag",
+      "field_new_tag_btn": "New",
       "field_create_tag_title": "Create a tag",
       "error_size_units": "GB",
       "info_tab_details": "Details",
@@ -5769,6 +5891,8 @@
       "disable": "Disable",
       "sync_apps_long": "Sync apps",
       "filter_label": "Filter indexers",
+      "filter_title": "Filter",
+      "col_actions": "Actions",
       "page_actions": "Indexer actions"
     },
     "search": {
@@ -5903,7 +6027,7 @@
     "history": {
       "title": "History",
       "page_title_full": "History — Prowlarr",
-      "since_label": "Since:",
+      "since_field": "Since",
       "filter_btn": "Filter",
       "empty": "No history.",
       "col_date": "Date",
@@ -6114,7 +6238,6 @@
       "requested_by_label": "Requested by",
       "tags_hint": "Tags applied to the movie or series in {service}.",
       "destination": "Destination",
-      "destination_to": "To",
       "destination_hint": "The destination is prefilled with the default server; the 4K server is suggested automatically when the request is made in 4K.",
       "no_destination": "No server",
       "default_server": "default",
@@ -6125,7 +6248,10 @@
       "confirm_approve_all": "{count, plural, one {Approve # pending request?} other {Approve the # pending requests?}}",
       "approved_count": "{count, plural, =0 {No request approved} one {# request approved} other {# requests approved}}",
       "sort_label": "Sort: {sort}",
-      "type_label": "Type"
+      "type_label": "Type",
+      "sort": "Sort",
+      "to_validate": "{count, plural, one {# request to review} other {# requests to review}}",
+      "approve_all_short": "Approve all"
     },
     "user_detail": {
       "tab_general": "General settings",
@@ -6346,7 +6472,9 @@
         "not_configured": "Not configured",
         "server_id": "Server ID",
         "show": "Show",
-        "copy": "Copy"
+        "copy": "Copy",
+        "lib_enabled": "Enabled",
+        "lib_disabled": "Disabled"
       },
       "logs": {
         "title": "Logs",
@@ -6676,7 +6804,10 @@
       "status_not_tracked": "Not tracked",
       "all_languages": "All languages",
       "sort_title_asc": "Title A→Z",
-      "sort_missing_desc": "Most missing first"
+      "sort_missing_desc": "Most missing first",
+      "status_label": "Status",
+      "language_label": "Language",
+      "sort_label": "Sort"
     },
     "grid": {
       "complete": "Complete",
@@ -6771,6 +6902,8 @@
       "status_unmonitored": "Not monitored",
       "kind": "Type",
       "open": "Filters",
+      "open_count": "{count, plural, =0 {Filters} other {Filters · #}}",
+      "open_label": "{count, plural, =0 {Filters} other {Filters, # active}}",
       "statuses": "Statuses",
       "instances": "Instances",
       "releases": "Movie releases",
@@ -6888,7 +7021,6 @@
       "subtitle": "{count, plural, one {# item} other {# items}} · {clients, plural, one {# client connected} other {# clients connected}}",
       "receive": "Download",
       "send": "Upload",
-      "ratio": "Global ratio {ratio}",
       "free": "Free space",
       "vpn": "VPN · Gluetun",
       "client": "Client",
@@ -6933,7 +7065,12 @@
         "down": "Download speed",
         "up": "Upload speed",
         "eta": "Finishing soonest"
-      }
+      },
+      "connected": "{count} of {total} clients reachable",
+      "ratio_label": "Ratio",
+      "filters": "Filters",
+      "vpn_ok": "Connected",
+      "vpn_ko": "Down"
     },
     "none": "No download client configured.",
     "toast": {
@@ -7075,6 +7212,64 @@
       "stopped": "Ended",
       "watch_time": "Watch time",
       "watch_time_of": "{watched} of {total}"
+    },
+    "nav": {
+      "summary": "Summary",
+      "now": "Now playing",
+      "stats": "Statistics",
+      "history": "History",
+      "users": "Users",
+      "compare": "Comparison",
+      "tautulli": "Tautulli"
+    },
+    "servers": {
+      "all": "All",
+      "label": "Server"
+    },
+    "period_short": {
+      "week": "Week",
+      "month": "Month",
+      "year": "Year"
+    },
+    "hub": {
+      "tiles": {
+        "today_plays": "Plays today",
+        "today_watch_time": "Watch time today",
+        "today_viewers": "Viewers today",
+        "month_plays": "Plays, last 30 days",
+        "month_viewers": "Viewers, last 30 days",
+        "alerts": "Alerts, last 7 days",
+        "streams": "Active streams"
+      },
+      "stats_tiles": {
+        "plays": "Plays",
+        "watch_time": "Watch time",
+        "viewers": "Viewers",
+        "transcoded": "Transcoded",
+        "peak": "Peak concurrent",
+        "busiest_day": "Busiest day"
+      },
+      "chart": {
+        "daily": "Plays per day",
+        "daily_weekly": "Plays per week",
+        "hours": "Plays by hour",
+        "weekdays": "Plays by weekday",
+        "platforms": "Plays by platform",
+        "concurrent": "Peak concurrent streams",
+        "byUser": "Plays by viewer"
+      },
+      "see_all": "See all",
+      "now_empty": "Nothing playing right now",
+      "recent": "Recent plays",
+      "history_empty": "No plays in this period",
+      "history_truncated": "History limited to the most recent plays: older ones are not read.",
+      "latest": "Recently added · {server}",
+      "users_tracearr": "Tracearr users",
+      "users_server": "Watch progress · {server}",
+      "sources_down": "{count, plural, one {Source unreachable: {names}. Its plays are missing.} other {Sources unreachable: {names}. Their plays are missing.}}"
+    },
+    "history": {
+      "sources": "{count, plural, one {# source} other {# sources}}"
     }
   },
   "users": {
@@ -7472,7 +7667,8 @@
       "github": "Check for updates on GitHub",
       "github_hint": "New versions of Hubarr, and of services whose API does not report updates: latest published release, checked every 6 hours. When off, Hubarr never contacts GitHub.",
       "range_error": "Between {min} and {max}.",
-      "saved": "Monitoring settings saved"
+      "saved": "Monitoring settings saved",
+      "checks_title": "Checks"
     }
   },
   "truenas": {
@@ -7977,10 +8173,6 @@
   },
   "media_server": {
     "nav": {
-      "summary": "Summary",
-      "now": "Now playing",
-      "stats": "Statistics",
-      "history": "History",
       "mine_plex": "My Plex",
       "mine_emby": "My Emby",
       "mine_jellyfin": "My Jellyfin",
@@ -7991,29 +8183,21 @@
       "empty": "Nothing to resume: no started title or upcoming episode.",
       "unavailable": "{service} did not respond: watch progress unavailable."
     },
-    "see_all": "See all",
-    "estimated": "Watch time is estimated from the length of the titles watched (Plex history).",
     "history": {
-      "latest": "Latest plays",
-      "empty": "No plays in the history.",
       "load_more": "Load more"
     },
     "stats": {
       "user": "User",
       "all_users": "All users",
-      "busiest_day": "Busiest day",
       "plays": "{count, plural, one {# play} other {# plays}}",
       "hour": "{hour}:00",
       "empty": "No plays in this period.",
       "series": {
         "movies": "Movies",
         "episodes": "Episodes",
-        "plays": "Plays"
-      },
-      "chart": {
-        "daily": "Plays per day",
-        "hours": "Plays per hour",
-        "byUser": "Plays per user"
+        "plays": "Plays",
+        "other": "Other",
+        "peak": "Peak"
       }
     }
   },

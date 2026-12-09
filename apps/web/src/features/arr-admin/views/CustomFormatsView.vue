@@ -4,6 +4,7 @@
 // conditions, ajout, modification (nom, « inclure dans le renommage »,
 // conditions), suppression confirmée. Les modèles de conditions viennent de
 // `GET …/formats/schema`, chargés à la première ouverture du dialogue.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { customFormatSchema, specificationSchema, type CustomFormat } from '@hubarr/shared';
 import { msAdd, msDelete, msEdit } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
@@ -119,16 +120,11 @@ const labels = computed(() => ({
     :error="error"
   >
     <template #actions>
-      <v-btn
-        color="service"
-        size="small"
-        :prepend-icon="msAdd"
-        data-test="format-add"
-        @click="edit(null)"
-        >{{ t(ctx.key('add')) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="format-add" @click="edit(null)">{{
+        t(ctx.key('add'))
+      }}</v-btn>
     </template>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -143,19 +139,18 @@ const labels = computed(() => ({
             <td class="font-weight-medium">{{ format.name }}</td>
             <td>
               <template v-if="(format.specifications ?? []).length > 0">
-                <v-chip
+                <StatusChip
                   v-for="(spec, index) in format.specifications"
                   :key="index"
-                  size="x-small"
                   class="me-1 mb-1"
                   :color="spec.negate ? 'error' : undefined"
-                  >{{ spec.negate ? '!' : '' }}{{ spec.name ?? spec.implementation ?? '?' }}</v-chip
-                >
+                  :label="`${spec.negate ? '!' : ''}${spec.name ?? spec.implementation ?? '?'}`"
+                />
               </template>
               <span v-else class="text-muted">{{ t(ctx.key('none')) }}</span>
             </td>
             <td>{{ t(ctx.key(format.includeCustomFormatWhenRenaming ? 'yes' : 'no')) }}</td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

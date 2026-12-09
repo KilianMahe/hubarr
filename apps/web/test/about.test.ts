@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page À propos (lot 22) : ouverte à tous les comptes, liens d'aide (langue de
 // l'interface), de code source et de licence, crédits et dépendances ; accès
-// par l'icône du menu latéral (page Plus sur mobile). Avis de nouvelle version
+// par le menu du compte de la barre latérale (page Plus sur mobile). Avis de nouvelle version
 // (lot 27) : carte et pastille pour les admins seulement, notes de version
 // assainies (aucun HTML interprété, liens https seulement).
 import { SOURCE_CODE_URL, type AppUpdateResponse } from '@hubarr/shared';
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { CREDITS, DEPENDENCIES, LICENSE_URL } from '../src/features/about/credits';
 import { parseInline, parseReleaseNotes } from '../src/features/about/release-notes';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
+import { accountMenuItem, ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
 const USER = { ...ADMIN, id: 2, role: 'user' as const };
@@ -68,11 +68,11 @@ describe('page À propos', () => {
     expect(router.currentRoute.value.name).toBe('about');
   });
 
-  it('accessible depuis l’icône du menu latéral', async () => {
+  it('accessible depuis le menu du compte de la barre latérale', async () => {
     fakeFetch({});
     const { wrapper, router } = await mountApp('/', bootstrapOf({ user: USER }));
     await settle();
-    const about = wrapper.get('[data-test="nav-drawer"] [data-test="drawer-about"]');
+    const about = await accountMenuItem(wrapper, 'drawer-about');
     expect(about.attributes('aria-label')).toBe(t('about.title'));
     await about.trigger('click');
     await settle();
@@ -94,7 +94,7 @@ const AVAILABLE: AppUpdateResponse = {
 };
 
 describe('avis de nouvelle version', () => {
-  it('admin : carte, notes assainies et pastille de l’icône ⓘ', async () => {
+  it('admin : carte, notes assainies et pastille du menu du compte', async () => {
     const { calls } = fakeFetch({ 'GET /api/a-propos/update': () => ({ body: AVAILABLE }) });
     const { wrapper } = await mountApp('/a-propos', bootstrapOf({ user: ADMIN }));
     await settle();
@@ -112,7 +112,7 @@ describe('avis de nouvelle version', () => {
     expect(card.get('[data-test="about-update-open"]').attributes('href')).toBe(
       AVAILABLE.latest?.url,
     );
-    const about = wrapper.get('[data-test="nav-drawer"] [data-test="drawer-about"]');
+    const about = await accountMenuItem(wrapper, 'drawer-about');
     expect(about.attributes('aria-label')).toBe(
       `${t('about.title')} · ${t('about.update.available_short')}`,
     );
@@ -129,7 +129,7 @@ describe('avis de nouvelle version', () => {
     expect(wrapper.get('[data-test="about-update-status"]').text()).toContain(
       t('about.update.disabled'),
     );
-    const about = wrapper.get('[data-test="nav-drawer"] [data-test="drawer-about"]');
+    const about = await accountMenuItem(wrapper, 'drawer-about');
     expect(about.attributes('aria-label')).toBe(t('about.title'));
   });
 
@@ -138,18 +138,16 @@ describe('avis de nouvelle version', () => {
     const plain = await mountApp('/plus', bootstrapOf({ user: ADMIN }));
     await settle();
     const entry = plain.wrapper.get('[data-test="more-view"] [data-test="drawer-about"]');
-    expect(entry.find('.v-list-item-subtitle').exists()).toBe(false);
+    expect(entry.find('[data-test="drawer-about-subtitle"]').exists()).toBe(false);
     expect(entry.text()).not.toContain('false');
     plain.wrapper.unmount();
 
     fakeFetch({ 'GET /api/a-propos/update': () => ({ body: AVAILABLE }) });
     const { wrapper } = await mountApp('/plus', bootstrapOf({ user: ADMIN }));
     await settle();
-    expect(
-      wrapper
-        .get('[data-test="more-view"] [data-test="drawer-about"] .v-list-item-subtitle')
-        .text(),
-    ).toBe(t('about.update.available_short'));
+    expect(wrapper.get('[data-test="more-view"] [data-test="drawer-about-subtitle"]').text()).toBe(
+      t('about.update.available_short'),
+    );
   });
 
   it('compte non admin : ni appel, ni carte', async () => {

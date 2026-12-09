@@ -4,6 +4,7 @@
 // ajout, modification, suppression confirmée. Les étiquettes se choisissent
 // par leur nom (l'original demandait leurs ids séparés par des virgules) ; le
 // profil par défaut (sans étiquette, dernier) ne se supprime pas.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { delayProfileSchema, type DelayProfile } from '@hubarr/shared';
 import { msAdd, msDelete, msEdit } from '../../../components/symbols';
 import { reactive, ref } from 'vue';
@@ -117,16 +118,11 @@ const protocols = [
     :error="error"
   >
     <template #actions>
-      <v-btn
-        color="service"
-        :prepend-icon="msAdd"
-        size="small"
-        data-test="delay-add"
-        @click="edit(null)"
-        >{{ t(ctx.key('add')) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="delay-add" @click="edit(null)">{{
+        t(ctx.key('add'))
+      }}</v-btn>
     </template>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -142,13 +138,18 @@ const protocols = [
           <tr v-for="profile in query.data.value" :key="profile.id" data-test="delay-row">
             <td>
               <template v-if="(profile.tags ?? []).length > 0">
-                <v-chip v-for="tag in profile.tags" :key="tag" size="x-small" class="me-1">{{
-                  tags.labelOf(tag)
-                }}</v-chip>
+                <StatusChip
+                  v-for="tag in profile.tags"
+                  :key="tag"
+                  class="me-1"
+                  :label="tags.labelOf(tag)"
+                />
               </template>
-              <v-chip v-else size="x-small" variant="tonal" color="info">{{
-                t(ctx.key(isDefaultDelayProfile(profile) ? 'default' : 'tags_global'))
-              }}</v-chip>
+              <StatusChip
+                v-else
+                color="info"
+                :label="t(ctx.key(isDefaultDelayProfile(profile) ? 'default' : 'tags_global'))"
+              />
             </td>
             <td>
               <span v-if="profile.enableUsenet && profile.enableTorrent">{{
@@ -159,7 +160,7 @@ const protocols = [
             <td>{{ profile.enableUsenet ? (profile.usenetDelay ?? 0) : '—' }}</td>
             <td>{{ profile.enableTorrent ? (profile.torrentDelay ?? 0) : '—' }}</td>
             <td>{{ t(ctx.key(profile.bypassIfHighestQuality ? 'yes' : 'no')) }}</td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

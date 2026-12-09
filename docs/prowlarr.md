@@ -16,9 +16,9 @@ Hubarr calls Prowlarr from its own container: `localhost` is Hubarr itself. Use 
 
 The Prowlarr pages are four tabs: **Indexers**, **Search**, **History** and **Applications**.
 
-The **Indexers** page has the counts under its title (indexers, enabled, synced applications) and **Search**, **Test all**, **Sync apps** and **Add** on the right (in a **⋯** menu on mobile). Each issue reported by Prowlarr is a tinted banner with **View logs** (administrators) and **Test**. The indexer table shows the name with its privacy and definition, protocol, capabilities (RSS · Search), priority, queries, grabs, failures (in red above zero) and a state dot; disabled indexers are faded. A filter narrows the list to enabled, disabled, torrent or usenet indexers.
+The **Indexers** page has the counts under its title (indexers, enabled, synced applications) and **Search**, **Test all**, **Sync apps** and **Add** on the right (in a **⋯** menu on mobile). Each issue reported by Prowlarr is a tinted banner with **View logs** (administrators) and **Test**. The indexer table shows the name with its privacy and definition, protocol, capabilities (**RSS**, **Search** badges), priority, queries, grabs, failures (in red above zero) and a state dot; disabled indexers are faded. A **Filter** field narrows the list to enabled, disabled, torrent or usenet indexers. On mobile, each indexer is a card with its protocol and privacy badges (public in green, semi-private in orange, private in red), its state, its counters, a switch and **Edit**, **Test** and **Delete** buttons; **Add** is the round button above the dock.
 
-- **Add**: pick a definition from the catalogue (accent-insensitive search, filters by protocol, privacy, language and category), then fill in the name, application profile, priority, redirect, tags (created on the fly) and the indexer's own fields. **Test** before adding.
+- **Add**: pick a definition from the catalogue (accent-insensitive search, filters by protocol, privacy, language and category), then fill in the name, application profile, priority, redirect, tags (**New** creates one on the fly) and the indexer's own fields. **Test** before adding. On mobile the form fills the screen, with **Test**, **Cancel** and **Save** fixed at the bottom.
 - **Indexer row**: the **⋯** menu edits, tests, enables or disables, or deletes it (a switch and buttons on the mobile cards). The name opens its **details**: description, search capabilities, categories and recent history.
 - **Test all**: every enabled indexer is tested; failing ones are named with their reason.
 - **Sync apps**: pushes indexers to Radarr, Sonarr… and follows the command to completion.
@@ -32,7 +32,7 @@ The **Search** tab queries every enabled indexer (or just one) from two characte
 
 ## Applications
 
-The **Applications** tab shows one tile per application Prowlarr syncs its indexers to (Radarr, Sonarr…), then the sync profiles, read-only. Administrators manage them with **Manage**, which opens the Prowlarr settings below.
+The **Applications** tab shows one tile per application Prowlarr syncs its indexers to (Radarr, Sonarr…), then the sync profiles, read-only (a table on a computer, one profile per line on mobile). Administrators manage them with **Manage**, which opens the Prowlarr settings below.
 
 ## Settings and system
 
@@ -47,7 +47,7 @@ These pages open from **Settings → Services → Prowlarr**, **Settings** butto
 | General          | Host, security, proxy, logging (the API key is not displayed) |
 | UI               | Date and time formats, theme, Prowlarr interface language     |
 
-The **System** group shows status and health, scheduled tasks (run on demand), backups (create, delete), updates (in a container, update the image) and logs (level, search). The **History** tab lists queries, RSS and grabs, paged or since a date.
+The **System** group shows status and health, scheduled tasks (run on demand), backups (create, delete), updates (in a container, update the image) and logs (level, search); on mobile, tasks, backups, tags and logs list one item per line. The **History** tab lists queries, RSS and grabs, paged or since a date (one line per event on mobile).
 
 ## Troubleshooting
 

@@ -205,8 +205,8 @@ describe('page', () => {
     mounted.push(wrapper);
     await settle();
     expect(wrapper.findAll('[data-test="download-row"]')).toHaveLength(3);
-    // Réception : torrents et Usenet cumulés ; envoi avec le ratio global.
-    expect(wrapper.get('[data-test="downloads-send"]').text()).toContain('1.33');
+    // Carte de statistiques : débits cumulés, ratio global.
+    expect(wrapper.get('[data-test="downloads-ratio"]').text()).toContain('1.33');
     // Jauge du disque (plan des écarts B4) : capacité vue par Radarr/Sonarr, espace libre du client.
     const free = wrapper.get('[data-test="downloads-free"]');
     expect(free.text()).toContain('sur 3.6 To');
@@ -352,7 +352,7 @@ describe('page', () => {
     expect(document.querySelector('[data-test="torrent-limits"]')).not.toBeNull();
   });
 
-  it('mobile : « + » pour ajouter, pause, reprise et limite dans le menu « ⋮ »', async () => {
+  it('mobile : « + » flottant pour ajouter, pause et reprise dans l’en-tête, limite dans la carte', async () => {
     setViewportWidth(390);
     const { calls } = fakeFetch({
       'GET /api/health/services': () => ({
@@ -382,15 +382,15 @@ describe('page', () => {
     );
     mounted.push(wrapper);
     await settle();
-    // Bouton icône nommé, sans libellé vide à la place de l'icône.
+    // Bouton flottant nommé, sans libellé vide à la place de l'icône.
     const add = wrapper.get('[data-test="downloads-add"]');
     expect(add.attributes('aria-label')).toBe('Ajouter');
     expect(add.find('.v-icon').exists()).toBe(true);
-    expect(wrapper.find('[data-test="downloads-pause-all"]').exists()).toBe(false);
-    await wrapper.get('[data-test="downloads-more"]').trigger('click');
-    await settle();
-    expect(document.querySelector('[data-test="downloads-limits"]')).not.toBeNull();
-    document.querySelector<HTMLElement>('[data-test="downloads-resume-all"]')?.click();
+    expect(add.element.closest('.service-fab')).not.toBeNull();
+    expect(wrapper.get('[data-test="downloads-limits"]').attributes('aria-label')).toBe(
+      'Limite de vitesse',
+    );
+    await wrapper.get('[data-test="downloads-resume-all"]').trigger('click');
     await settle();
     expect(calls.some((call) => call.url === '/api/qbittorrent/bulk/resume')).toBe(true);
   });

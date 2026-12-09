@@ -72,7 +72,7 @@ function open(author: BookAuthor): void {
 </script>
 
 <template>
-  <v-container fluid data-test="chaptarr-authors-page">
+  <v-container fluid class="hb-page" data-test="chaptarr-authors-page">
     <ServiceDownBanner service="chaptarr" />
     <ChaptarrNav
       :subtitle="
@@ -81,7 +81,7 @@ function open(author: BookAuthor): void {
           : null
       "
     />
-    <v-progress-linear v-if="authors.isPending.value" indeterminate color="service" />
+    <v-progress-linear v-if="authors.isPending.value" indeterminate color="primary" />
     <EmptyState
       v-else-if="authors.isError.value && !unreachable"
       :title="t('error.generic.message')"
@@ -89,17 +89,15 @@ function open(author: BookAuthor): void {
       <v-btn variant="tonal" @click="authors.refetch()">{{ t('common.action.retry') }}</v-btn>
     </EmptyState>
     <template v-else-if="authors.data.value">
-      <v-text-field
+      <v-filter-field
         v-if="mdAndUp"
         v-model="search"
         :prepend-inner-icon="msSearch"
         :placeholder="t('books.authors.search')"
         :aria-label="t('books.authors.search')"
-        density="compact"
         variant="outlined"
-        hide-details
         clearable
-        class="authors-search mb-3"
+        class="authors-search mb-4"
         data-test="authors-search"
       />
       <EmptyState
@@ -138,15 +136,17 @@ function open(author: BookAuthor): void {
 .authors-search {
   max-width: 420px;
 }
+/* Grille de la bibliothèque Films (design/cinema/DESIGN.md §4 bis) : deux
+   colonnes sur mobile. */
 .authors-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 20px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px 18px;
 }
 @media (max-width: 599px) {
   .authors-grid {
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 12px 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
   }
 }
 </style>

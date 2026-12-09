@@ -57,8 +57,8 @@ test('barre latérale : Accueil, Découvrir et Calendrier, entrée active', asyn
   const home = drawer.locator('[data-drawer-item="sidebar.nav.home"]');
   const calendar = drawer.locator('[data-drawer-item="calendar"]');
   await expect(home).toHaveText('Accueil');
-  await expect(calendar).toHaveClass(/v-list-item--active/);
-  await expect(home).not.toHaveClass(/v-list-item--active/);
+  await expect(calendar).toHaveAttribute('aria-current', 'page');
+  await expect(home).not.toHaveAttribute('aria-current', 'page');
   await expect(drawer.locator('[data-drawer-item="tmdb"]')).toHaveText('Découvrir');
 
   await home.click();
@@ -73,9 +73,22 @@ test('barre latérale repliée en rail : icônes, infobulle, choix mémorisé', 
   await page.goto('/tableau-de-bord');
   const drawer = page.getByTestId('nav-drawer');
   const width = (await drawer.boundingBox())?.width ?? 0;
+  // Repli dans le menu du compte (profil en pied de barre).
+  await page.getByTestId('drawer-profile').click();
   await page.getByTestId('drawer-rail-toggle').click();
   await expect(drawer).toHaveClass(/sidebar--rail/);
   await expect.poll(async () => (await drawer.boundingBox())?.width).toBeLessThan(width);
+  // Loupe puis cloche, en colonne sous le logo (ticket #330).
+  const search = drawer.getByTestId('global-search-open');
+  const bell = drawer.getByTestId('notification-center');
+  await expect(search).toBeVisible();
+  await expect(bell).toBeVisible();
+  const [searchBox, bellBox] = [await search.boundingBox(), await bell.boundingBox()];
+  expect(searchBox && bellBox && searchBox.y < bellBox.y).toBe(true);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByTestId('global-search')).toBeVisible();
+  await page.getByRole('dialog').getByTestId('dialog-close').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
 
   const calendar = drawer.locator('[data-drawer-item="calendar"]');
   await calendar.hover();

@@ -106,7 +106,7 @@ const save = useMutation({
           :placeholder="t('dashboard.shortcuts.url_placeholder')"
           density="compact"
           hide-details="auto"
-          class="shortcut-row__url mono"
+          class="shortcut-row__url"
           inputmode="url"
           data-test="shortcut-url"
         />

@@ -10,6 +10,8 @@ import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ArrPager from '../../components/ArrPager.vue';
+import EmptyState from '../../components/EmptyState.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import { useRoutePage } from '../movies/useRoutePage';
 import SonarrNav from './SonarrNav.vue';
@@ -64,28 +66,22 @@ async function searchAll(): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid class="sonarr-page">
+  <v-container fluid class="sonarr-page hb-page">
     <ServiceDownBanner service="sonarr" :instance="slug" />
     <SonarrNav />
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <h2 class="text-title-medium">{{ t('media.series_missing.title') }}</h2>
-      <v-chip v-if="missing.data.value" size="small" variant="tonal" color="warning">{{
-        missing.data.value.totalRecords
-      }}</v-chip>
-      <v-spacer />
+    <SubPageHead :title="t('media.series_missing.title')" :count="missing.data.value?.totalRecords">
       <v-btn
         v-if="records.length > 0"
         v-write
         :prepend-icon="msSearch"
         color="service"
         variant="flat"
-        size="small"
         :loading="searchingAll"
         data-test="search-all-missing"
         @click="searchAll"
         >{{ t('media.series_missing.search_all') }}</v-btn
       >
-    </div>
+    </SubPageHead>
     <v-alert
       v-if="banner"
       :type="banner.type"
@@ -96,75 +92,65 @@ async function searchAll(): Promise<void> {
       >{{ banner.text }}</v-alert
     >
     <v-progress-linear v-if="missing.isPending.value" indeterminate color="service" />
-    <v-card v-else variant="flat" border>
-      <v-table density="compact">
-        <thead>
-          <tr>
-            <th>{{ t('media.series_missing.col_series') }}</th>
-            <th>{{ t('media.series_missing.col_episode') }}</th>
-            <th>{{ t('media.series_missing.col_title') }}</th>
-            <th>{{ t('media.series_missing.col_air_date') }}</th>
-            <th class="text-end">{{ t('media.series_missing.col_actions') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="episode in records" :key="episode.id" data-test="missing-row">
-            <td class="font-weight-medium">
-              <!-- Affiche de la série, comme les listes de Radarr. -->
-              <div class="sonarr-series">
-                <img
-                  v-if="posterUrl(episode.poster ?? null, 'w92')"
-                  :src="posterUrl(episode.poster ?? null, 'w92') ?? ''"
-                  alt=""
-                  class="sonarr-poster"
-                  loading="lazy"
-                  data-test="series-poster"
-                />
-                <div v-else class="sonarr-poster" />
-                <router-link
-                  v-if="episode.seriesId !== null"
-                  :to="mediaDetailLocation('sonarr', slug, episode.seriesId)"
-                  class="sonarr-page__link"
-                  >{{ episode.seriesTitle }}</router-link
-                >
-                <template v-else>{{ episode.seriesTitle }}</template>
-              </div>
-            </td>
-            <td>
-              <v-chip size="x-small" label variant="tonal">{{
+    <template v-else>
+      <EmptyState v-if="records.length === 0" :title="t('media.series_missing.empty')" />
+      <!-- Une ligne par épisode (Cinéma §4 bis, comme les manquants de Radarr) :
+           affiche, série, puis code, titre et date ; recherche à droite. -->
+      <ul v-else class="hb-list-card">
+        <li
+          v-for="episode in records"
+          :key="episode.id"
+          class="hb-list-card__row"
+          data-test="missing-row"
+        >
+          <img
+            v-if="posterUrl(episode.poster ?? null, 'w92')"
+            :src="posterUrl(episode.poster ?? null, 'w92') ?? ''"
+            alt=""
+            class="sonarr-poster"
+            loading="lazy"
+            data-test="series-poster"
+          />
+          <div v-else class="sonarr-poster" />
+          <div class="hb-list-card__main">
+            <div class="hb-list-card__title">
+              <router-link
+                v-if="episode.seriesId !== null"
+                :to="mediaDetailLocation('sonarr', slug, episode.seriesId)"
+                class="sonarr-page__link text-truncate"
+                >{{ episode.seriesTitle }}</router-link
+              >
+              <span v-else class="text-truncate">{{ episode.seriesTitle }}</span>
+            </div>
+            <div class="hb-list-card__line hb-list-card__line--wrap mt-1">
+              <span class="num font-weight-bold">{{
                 episodeCode(episode.seasonNumber, episode.episodeNumber)
-              }}</v-chip>
-            </td>
-            <td class="text-muted">{{ episode.title ?? '—' }}</td>
-            <td class="text-muted">{{ episode.airDate ?? '—' }}</td>
-            <td class="text-end">
-              <v-btn
-                v-write
-                :icon="STATE_ICONS[states[episode.id] ?? 'running']"
-                :loading="states[episode.id] === 'running'"
-                :color="
-                  states[episode.id] === 'failed'
-                    ? 'error'
-                    : states[episode.id] === 'done'
-                      ? 'success'
-                      : 'service-text'
-                "
-                variant="text"
-                size="small"
-                :aria-label="t('media.series_missing.search_title')"
-                :title="t('media.series_missing.search_title')"
-                data-test="missing-search"
-                @click="searchEpisode(episode)"
-              />
-            </td>
-          </tr>
-          <tr v-if="records.length === 0">
-            <td colspan="5" class="text-center text-muted py-6">
-              {{ t('media.series_missing.empty') }}
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
+              }}</span>
+              <span v-if="episode.title" class="text-truncate">{{ episode.title }}</span>
+              <span class="num">{{ episode.airDate ?? '—' }}</span>
+            </div>
+          </div>
+          <div class="hb-list-card__actions">
+            <v-btn
+              v-write
+              :icon="STATE_ICONS[states[episode.id] ?? 'running']"
+              :loading="states[episode.id] === 'running'"
+              :color="
+                states[episode.id] === 'failed'
+                  ? 'error'
+                  : states[episode.id] === 'done'
+                    ? 'success'
+                    : 'service-text'
+              "
+              variant="text"
+              :aria-label="t('media.series_missing.search_title')"
+              :title="t('media.series_missing.search_title')"
+              data-test="missing-search"
+              @click="searchEpisode(episode)"
+            />
+          </div>
+        </li>
+      </ul>
       <ArrPager
         :page="page"
         :count="records.length"
@@ -174,26 +160,21 @@ async function searchAll(): Promise<void> {
         pages-summary
         @update:page="setPage"
       />
-    </v-card>
+    </template>
   </v-container>
 </template>
 
 <style scoped>
-.sonarr-series {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 0;
-}
 .sonarr-poster {
   flex: none;
-  width: 32px;
-  height: 48px;
+  width: 36px;
+  height: 54px;
   border-radius: 4px;
   object-fit: cover;
-  background: rgba(var(--v-theme-on-surface), 0.06);
+  background: rgb(var(--v-theme-surface-alt));
 }
 .sonarr-page__link {
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }

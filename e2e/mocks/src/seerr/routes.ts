@@ -4,7 +4,9 @@
 // demande au nom de l'utilisateur de `X-API-User`, lot 7), fiches TMDB,
 // utilisateurs (création, permissions, suppression), réglages (clés en clair
 // pour vérifier le masquage de Hubarr), serveurs Radarr/Sonarr, règles,
-// tâches, cache, journaux. État en mémoire, réinitialisé par `POST /__reset`.
+// tâches, cache, journaux. État en mémoire, réinitialisé par `POST /__reset` ;
+// `POST /__request` ajoute une demande d'un utilisateur (notification
+// « Nouvelle demande Seerr », #356).
 
 import type { FastifyPluginAsync } from 'fastify';
 
@@ -158,13 +160,26 @@ const TMDB: Record<string, Row> = {
 export const seerrMock: FastifyPluginAsync = async (app) => {
   let state = initialState();
   app.addHook('onRequest', async (request, reply) => {
-    if (request.url.endsWith('/__reset')) return;
+    if (/\/__(reset|request)$/.test(request.url)) return;
     if (request.headers['x-api-key'] !== SEERR_API_KEY)
       await reply.code(401).send({ message: 'Unauthorized' });
   });
   app.post('/__reset', async () => {
     state = initialState();
     return { ok: true };
+  });
+  app.post('/__request', async (_request, reply) => {
+    const user = state.users.find((u) => u.id !== 1) ?? state.users[0];
+    const created: Row = {
+      id: state.nextRequest++,
+      status: 1,
+      type: 'movie',
+      media: { tmdbId: 502, status: 2, mediaType: 'movie' },
+      requestedBy: { id: user?.id ?? 1, displayName: user?.displayName ?? 'e2e' },
+      createdAt: new Date().toISOString(),
+    };
+    state.requests.unshift(created);
+    return reply.code(201).send(created);
   });
 
   app.get('/api/v1/settings/about', async () => ({

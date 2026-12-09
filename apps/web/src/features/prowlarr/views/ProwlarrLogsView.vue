@@ -3,6 +3,7 @@
 // Journaux de Prowlarr (`prowlarr/logs.html.twig`, n° 272, données n° 299) :
 // 100 par page, niveau passé à Prowlarr et porté par l'URL (l'original
 // filtrait la page affichée), recherche dans la page.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { arrPaged, logRecordSchema } from '@hubarr/shared';
 import { computed, ref } from 'vue';
 import { useFormat } from '../../../app/format';
@@ -51,9 +52,9 @@ const levelColor = (value: string) =>
 
 <template>
   <ProwlarrPage :title="t('prowlarr.logs.title')" :loading="query.isPending.value" :error="error">
-    <v-card variant="flat" border>
-      <v-card-title class="d-flex flex-wrap align-center ga-2 text-title-medium">
-        {{ t('prowlarr.logs.card_title') }}
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div class="hb-table-card__head">
+        <h3 class="hb-table-card__title">{{ t('prowlarr.logs.card_title') }}</h3>
         <v-spacer />
         <v-filter-field
           v-model="search"
@@ -62,7 +63,7 @@ const levelColor = (value: string) =>
           density="compact"
           hide-details
           clearable
-          style="max-width: 240px"
+          :aria-label="t('prowlarr.logs.search_placeholder')"
           data-test="logs-search"
         />
         <v-filter-select
@@ -71,11 +72,11 @@ const levelColor = (value: string) =>
           variant="outlined"
           density="compact"
           hide-details
-          style="max-width: 140px"
+          :aria-label="t('prowlarr.logs.col_level')"
           data-test="logs-level"
           @update:model-value="setLevel"
         />
-      </v-card-title>
+      </div>
       <EmptyState v-if="records.length === 0" inline :title="t('prowlarr.logs.empty')" />
       <v-table v-else density="compact">
         <thead>
@@ -88,19 +89,15 @@ const levelColor = (value: string) =>
         </thead>
         <tbody>
           <tr v-for="(record, index) in records" :key="index" data-test="log-row">
-            <td class="text-muted text-no-wrap">
+            <td class="text-muted text-no-wrap hb-cell-meta">
               {{ record.time ? format.dateTime(record.time, true) : '—' }}
             </td>
             <td>
-              <v-chip size="x-small" variant="tonal" :color="levelColor(record.level)">{{
-                record.level
-              }}</v-chip>
+              <StatusChip :color="levelColor(record.level)" :label="record.level" />
             </td>
-            <td class="prowlarr-logs__message">
+            <td class="prowlarr-logs__message hb-cell-title">
               {{ record.message ?? '—' }}
-              <pre v-if="record.exception" class="text-body-small text-muted mt-1">{{
-                record.exception
-              }}</pre>
+              <pre v-if="record.exception" class="hb-code-block mt-1">{{ record.exception }}</pre>
             </td>
             <td class="text-muted">{{ record.logger ?? '—' }}</td>
           </tr>

@@ -283,7 +283,7 @@ const hint = (field: Parameters<typeof savedHint>[0], fallback?: string) =>
 </script>
 
 <template>
-  <ResponsiveDialog v-model="open" :title="title" :max-width="640">
+  <ResponsiveDialog v-model="open" :title="title" :max-width="640" fullscreen>
     <template #tabs>
       <v-tabs v-model="tab" color="primary" grow density="compact">
         <v-tab value="connection" data-test="channel-tab-connection">{{

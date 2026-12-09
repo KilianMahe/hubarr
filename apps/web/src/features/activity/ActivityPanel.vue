@@ -2,15 +2,14 @@
 <script setup lang="ts">
 // Lectures en cours (`_now_playing`) : résumé (flux, Direct Play, Direct
 // Stream, transcodages, bande passante), erreur du service, cartes ; en mode
-// `compact` (tableau de bord, maquette P0, P5b.1 D3), une ligne de résumé et
-// une ligne dense par lecture (vignette, titre, utilisateur · appareil,
-// décision, débit, progression).
+// `compact` (cartes de l'accueil, design/cinema/DESIGN.md §4 « En cours de
+// lecture »), une ligne de résumé puis, par lecture, l'affiche 64 × 96, le
+// titre, utilisateur · appareil · décision · débit et un rail de progression.
 import type { Activity, ActivityServiceId, ActivitySession } from '@hubarr/shared';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import EmptyState from '../../components/EmptyState.vue';
-import MediaListItem from '../../components/ds/MediaListItem.vue';
 import MetaLine from '../../components/ds/MetaLine.vue';
-import StatusChip from '../../components/ds/StatusChip.vue';
 import SessionCard from './SessionCard.vue';
 import { activitySummary } from './activity-api';
 
@@ -19,8 +18,12 @@ const props = defineProps<{
   service: ActivityServiceId;
   emptyKey: string;
   compact?: boolean;
-  /** Titre de la section (« En cours de lecture »), suivi du résumé en mono. */
+  /** Avec `compact`, case d'une rangée : sans ligne de résumé, affiche de 52 × 78. */
+  dense?: boolean;
+  /** Titre de la section (« En cours de lecture »), suivi du résumé en chiffres tabulaires. */
   title?: string | undefined;
+  /** Sans `compact`, nombre de cartes au plus (onglet Résumé de la page Activité). */
+  limit?: number;
 }>();
 const emit = defineEmits<{ open: [session: ActivitySession] }>();
 const { t } = useI18n();
@@ -45,6 +48,22 @@ function decisionOf(session: ActivitySession): { key: string; color: string } | 
       return null;
   }
 }
+/** Utilisateur · appareil · décision · débit, sur une ligne. */
+const metaOf = (session: ActivitySession) => {
+  const decision = decisionOf(session);
+  return [
+    session.userDisplayName,
+    session.player ?? session.device,
+    decision ? t(decision.key) : null,
+    session.bandwidthKbps > 0 ? `${mbps(session.bandwidthKbps)} ${t('dashboard.plex.mbps')}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+};
+const cards = computed(() => {
+  const sessions = props.activity?.sessions ?? [];
+  return props.limit === undefined ? sessions : sessions.slice(0, props.limit);
+});
 const titleOf = (session: ActivitySession) =>
   session.grandparentTitle
     ? `${session.grandparentTitle}${session.episodeCode ? ` · ${session.episodeCode}` : ''}`
@@ -63,7 +82,7 @@ const titleOf = (session: ActivitySession) =>
       >{{ t(errorKey(activity.error)) }}</v-alert
     >
     <template v-else-if="compact">
-      <MetaLine class="mb-2" data-test="activity-summary">
+      <MetaLine v-if="!dense" class="mb-2" data-test="activity-summary">
         <span
           ><strong>{{ activity.streamCount }}</strong> {{ t('dashboard.plex.streams') }}</span
         >
@@ -86,52 +105,45 @@ const titleOf = (session: ActivitySession) =>
       >
         {{ t(emptyKey) }}
       </p>
-      <div v-else class="activity-rows">
-        <MediaListItem
+      <div v-else class="now-rows" :class="{ 'now-rows--dense': dense }">
+        <div
           v-for="(session, i) in activity.sessions"
           :key="session.sessionKey ?? i"
-          :title="titleOf(session)"
-          :image="session.poster"
+          class="now-row"
           data-test="activity-row"
-          @open="emit('open', session)"
         >
-          <template #meta>
-            <span v-if="session.userDisplayName">{{ session.userDisplayName }}</span>
-            <span v-if="session.player ?? session.device">{{
-              session.player ?? session.device
-            }}</span>
-          </template>
-          <template #chips>
-            <StatusChip
-              v-if="decisionOf(session)"
-              :label="t(decisionOf(session)?.key ?? '')"
-              :color="decisionOf(session)?.color"
-            />
-            <span v-if="session.bandwidthKbps > 0" class="text-caption text-muted"
-              >{{ mbps(session.bandwidthKbps) }} {{ t('dashboard.plex.mbps') }}</span
-            >
-          </template>
-          <v-progress-linear
-            :model-value="session.progressPercent"
-            color="service"
-            height="3"
-            rounded
-            class="mt-1"
-          />
-        </MediaListItem>
+          <button type="button" class="now-row__hit" @click="emit('open', session)">
+            <span class="now-row__poster">
+              <img v-if="session.poster" :src="session.poster" alt="" loading="lazy" />
+            </span>
+            <span class="now-row__body">
+              <span class="now-row__title" :title="titleOf(session)">{{ titleOf(session) }}</span>
+              <span class="now-row__meta">{{ metaOf(session) }}</span>
+              <span
+                class="now-row__rail"
+                role="progressbar"
+                :aria-valuenow="Math.round(session.progressPercent)"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                :aria-label="t('dashboard.plex.progress', { title: titleOf(session) })"
+                ><span :style="{ width: `${session.progressPercent}%` }"
+              /></span>
+            </span>
+          </button>
+        </div>
       </div>
     </template>
     <template v-else>
       <div class="activity-head">
         <h2 v-if="title" class="activity-head__title">{{ title }}</h2>
-        <span class="activity-head__summary mono" data-test="activity-summary">{{
+        <span class="activity-head__summary num" data-test="activity-summary">{{
           activitySummary(activity, t)
         }}</span>
       </div>
       <EmptyState v-if="activity.sessions.length === 0" :title="t(emptyKey)" />
       <div v-else class="activity-grid">
         <SessionCard
-          v-for="(session, i) in activity.sessions"
+          v-for="(session, i) in cards"
           :key="session.sessionKey ?? i"
           :session="session"
           @open="emit('open', session)"
@@ -174,7 +186,82 @@ const titleOf = (session: ActivitySession) =>
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 12px;
 }
-.activity-rows {
-  margin: 0 -16px;
+.now-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.now-row__hit {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.now-row__hit:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+.now-row__poster {
+  flex: none;
+  width: 64px;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-alt));
+}
+.now-rows--dense .now-row__poster {
+  width: 52px;
+  height: 78px;
+}
+.now-rows--dense .now-row__rail {
+  margin-top: 8px;
+}
+.now-row__poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.now-row__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.now-row__title {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.now-row__meta {
+  overflow: hidden;
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.now-row__rail {
+  display: block;
+  height: 6px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-track));
+}
+.now-row__rail > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--v-theme-primary));
 }
 </style>

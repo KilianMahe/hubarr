@@ -2,6 +2,8 @@
 <script setup lang="ts">
 // Statut de Prowlarr (`prowlarr/system.html.twig`, n° 271) : informations
 // (n° 298) et santé (n° 297), chargées indépendamment.
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { prowlarrHealthSchema, prowlarrStatusSchema } from '@hubarr/shared';
 import { msCheckCircleFill } from '../../../components/symbols';
 import { computed } from 'vue';
@@ -40,38 +42,37 @@ const info = computed(() => {
   >
     <v-row density="compact">
       <v-col cols="12" md="6">
-        <v-card variant="flat" border class="h-100" data-test="prowlarr-system-info">
-          <v-card-title class="text-title-medium">{{
-            t('prowlarr.system.info_card')
-          }}</v-card-title>
-          <v-card-text>
-            <dl class="prowlarr-system__info">
-              <template v-for="[key, value] in info" :key="key">
-                <dt class="text-muted">{{ t(`prowlarr.system.${key}`) }}</dt>
-                <dd>{{ value }}</dd>
-              </template>
-            </dl>
-          </v-card-text>
-        </v-card>
+        <SettingsCard
+          :title="t('prowlarr.system.info_card')"
+          class="h-100"
+          data-test="prowlarr-system-info"
+        >
+          <dl class="prowlarr-system__info pb-3">
+            <template v-for="[key, value] in info" :key="key">
+              <dt class="text-muted">{{ t(`prowlarr.system.${key}`) }}</dt>
+              <dd>{{ value }}</dd>
+            </template>
+          </dl>
+        </SettingsCard>
       </v-col>
       <v-col cols="12" md="6">
-        <v-card variant="flat" border class="h-100" data-test="prowlarr-system-health">
-          <v-card-title class="text-title-medium d-flex align-center ga-2">
-            {{ t('prowlarr.system.health_card') }}
-            <v-chip
-              v-if="(health.query.data.value ?? []).length === 0 && health.query.isSuccess.value"
-              size="x-small"
-              color="success"
-              variant="tonal"
-              >{{ t('prowlarr.system.health_ok_badge') }}</v-chip
-            >
-          </v-card-title>
-          <v-card-text>
+        <SettingsCard
+          :title="t('prowlarr.system.health_card')"
+          class="h-100"
+          data-test="prowlarr-system-health"
+        >
+          <template
+            v-if="(health.query.data.value ?? []).length === 0 && health.query.isSuccess.value"
+            #actions
+          >
+            <StatusChip color="success" :label="t('prowlarr.system.health_ok_badge')" />
+          </template>
+          <div class="pb-3">
             <p
               v-if="(health.query.data.value ?? []).length === 0 && health.query.isSuccess.value"
               class="d-flex align-center ga-2 text-success"
             >
-              <v-icon :icon="msCheckCircleFill" size="small" /> {{ t('prowlarr.system.health_ok') }}
+              <v-icon :icon="msCheckCircleFill" size="18" /> {{ t('prowlarr.system.health_ok') }}
             </p>
             <v-alert
               v-for="(item, index) in health.query.data.value ?? []"
@@ -84,8 +85,8 @@ const info = computed(() => {
               <div>{{ item.message }}</div>
               <div v-if="item.source" class="text-body-small text-muted">{{ item.source }}</div>
             </v-alert>
-          </v-card-text>
-        </v-card>
+          </div>
+        </SettingsCard>
       </v-col>
     </v-row>
   </ProwlarrPage>

@@ -39,11 +39,6 @@ import {
   tracearrUsersSchema,
   watchSummaryQuerySchema,
   watchSummarySchema,
-  PLEX_HISTORY_PAGE_SIZE,
-  plexHistoryQuerySchema,
-  plexHistorySchema,
-  plexStatsQuerySchema,
-  plexStatsSchema,
 } from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -61,13 +56,8 @@ import { TautulliClient } from '../../integrations/activity/tautulli';
 import { TracearrClient, isUuid } from '../../integrations/activity/tracearr';
 import { HttpClient, apiKeyHeader, apiKeyQuery, bearer } from '../../integrations/http';
 import { hasRequiredFields, readServiceConfig } from '../services/config';
-import {
-  emptyPlexStats,
-  plexHistoryPage,
-  plexHistoryScan,
-  plexStats,
-  plexWatchSummary,
-} from './plex-history';
+import { plexHistoryScan, plexWatchSummary } from './plex-history';
+import { storedTracearrComparison, storedTracearrSummary } from './tracearr-stored';
 
 type Service = 'tautulli' | 'tracearr' | 'emby' | 'jellyfin' | 'plex';
 
@@ -357,14 +347,14 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) => tracearr().charts(request.query.period),
   );
-  // Résumé du visionnage (lot 8.1), calculé sur l'historique (gardé 10 min).
+  // Résumé du visionnage (lot 8.1), calculé sur l'historique gardé en base (#338).
   app.get(
     '/api/tracearr/summary',
     {
       config: trConfig,
       schema: { querystring: watchSummaryQuerySchema, response: { 200: watchSummarySchema } },
     },
-    async (request) => tracearr().summary(request.query.range),
+    async (request) => storedTracearrSummary(instance, request.query.range),
   );
   app.get(
     '/api/tracearr/history',
@@ -390,7 +380,7 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
         response: { 200: tracearrComparisonSchema },
       },
     },
-    async (request) => tracearr().comparison(request.query.period),
+    async (request) => storedTracearrComparison(instance, request.query.period),
   );
   app.get(
     '/api/tracearr/users',
@@ -506,8 +496,8 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
     async (request) =>
       (await plex().resolveTmdbId(request.params.ratingKey)) ?? { type: null, id: null },
   );
-  // Résumé, statistiques et historique (lot 26.2), tirés de l'historique de
-  // Plex : lecture partagée des 90 derniers jours (`plex-history.ts`).
+  // Résumé du visionnage (lot 26.2 ; carte de l'accueil), tiré de l'historique
+  // de Plex : lecture partagée (`plex-history.ts`).
   app.get(
     '/api/plex/summary',
     {
@@ -520,28 +510,6 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
         ? emptyWatchSummary(request.query.range)
         : plexWatchSummary(scan, request.query.range, Math.floor(Date.now() / 1000));
     },
-  );
-  app.get(
-    '/api/plex/stats',
-    {
-      config: pConfig,
-      schema: { querystring: plexStatsQuerySchema, response: { 200: plexStatsSchema } },
-    },
-    async (request) => {
-      const scan = await plexHistoryScan(instance);
-      return scan === null
-        ? emptyPlexStats(request.query.range)
-        : plexStats(scan, request.query.range, request.query.user, Math.floor(Date.now() / 1000));
-    },
-  );
-  app.get(
-    '/api/plex/history',
-    {
-      config: pConfig,
-      schema: { querystring: plexHistoryQuerySchema, response: { 200: plexHistorySchema } },
-    },
-    async (request) =>
-      plexHistoryPage(instance, request.query.start, PLEX_HISTORY_PAGE_SIZE, request.query.user),
   );
   // « Ouvrir dans Plex » depuis une fiche film ou série : index des
   // bibliothèques partagé (une relecture complète au plus toutes les 15 min).

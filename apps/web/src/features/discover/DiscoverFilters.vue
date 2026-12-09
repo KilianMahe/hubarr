@@ -6,6 +6,10 @@
 // Repris par la page « Recommandé pour vous » (lot 31) : sans « Animés »
 // (`anime: false`), avec des filtres de plus dans l'emplacement par défaut
 // (chacun de la largeur d'un champ).
+// Cinéma (design/cinema/DESIGN.md §4, `PC-Decouvrir`) : segmenté de 52 px,
+// selects à libellé flottant de 48 px en pilule (Genre, Note, Tri ; demande
+// du test du lot 8, à la place du rayon 14 de la planche),
+// interrupteur ; même composant dans la feuille du bas sur mobile.
 import type { SmartSearchParams } from './discover-api';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -51,6 +55,7 @@ const typeOptions = computed(() => [
   <div class="discover-filters" :class="{ 'discover-filters--stacked': stacked }">
     <SegmentedControl
       v-model="type"
+      size="large"
       :block="stacked"
       :aria-label="t('decouverte.filters.type')"
       :options="typeOptions"
@@ -58,9 +63,7 @@ const typeOptions = computed(() => [
     <v-filter-select
       v-model="genre"
       :items="genreItems"
-      density="compact"
       variant="outlined"
-      hide-details
       class="discover-filters__field"
       :label="t('decouverte.filters.genre')"
     />
@@ -68,18 +71,14 @@ const typeOptions = computed(() => [
     <v-filter-select
       v-model="vote"
       :items="voteItems"
-      density="compact"
       variant="outlined"
-      hide-details
       class="discover-filters__field discover-filters__field--narrow"
       :label="t('decouverte.srch.rating')"
     />
     <v-filter-select
       v-model="sort"
       :items="sortItems"
-      density="compact"
       variant="outlined"
-      hide-details
       class="discover-filters__field"
       :label="t('decouverte.filters.sort')"
     />
@@ -100,18 +99,18 @@ const typeOptions = computed(() => [
   flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
-.discover-filters__field {
-  flex: 0 1 200px;
-  min-width: 140px;
-}
+.discover-filters__field,
 .discover-filters > :slotted(*) {
-  flex: 0 1 200px;
-  min-width: 140px;
+  flex: 0 1 190px;
+  min-width: 150px;
 }
 .discover-filters__field--narrow {
-  flex-basis: 160px;
+  flex-basis: 200px;
+}
+.discover-filters > .v-switch {
+  flex: none;
 }
 .discover-filters--stacked {
   flex-direction: column;

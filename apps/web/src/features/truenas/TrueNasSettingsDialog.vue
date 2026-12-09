@@ -107,7 +107,6 @@ async function submit(): Promise<void> {
           color="primary"
           density="compact"
           hide-details
-          class="mono"
           :data-interface-toggle="name"
           @update:model-value="(value) => toggleInterface(name, value === true)"
         />

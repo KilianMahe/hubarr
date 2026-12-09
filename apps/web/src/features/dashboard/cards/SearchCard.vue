@@ -12,7 +12,7 @@ const { t } = useI18n();
 
 <template>
   <DashCard :title="t('dashboard.search.title')" data-test="card-search">
-    <GlobalSearch sidebar no-shortcut class="search-card__field" />
+    <GlobalSearch field no-shortcut class="search-card__field" />
   </DashCard>
 </template>
 

@@ -190,3 +190,15 @@ test('onglets « Prochains » et « File d’attente » (P5c.6, V17, V18)', asyn
   await page.getByTestId('queue-refresh-scan').first().click();
   await expect(page.getByText(/Commande lancée/)).toBeVisible();
 });
+
+test('bibliothèque : filtre « Langue manquante », épisodes concernés (#324)', async ({ page }) => {
+  // Liste vide tant que l'analyse n'est pas prête : on attend l'en-tête seul.
+  await page.goto(`${SERIES_LIBRARY}?missing_lang=fr`);
+  await expect(page.getByTestId('series-stats')).toBeVisible();
+  const content = page.getByTestId('series-content');
+  // Analyse des fichiers d'épisode en arrière-plan : la liste se remplit d'elle-même.
+  await expect(content).toContainText('Station Polaire', { timeout: 45_000 });
+  await expect(content).toContainText('4 épisodes concernés');
+  await expect(content).not.toContainText('Brume');
+  await expect(page.getByTestId('active-filters')).toContainText('Langue manquante : Français');
+});

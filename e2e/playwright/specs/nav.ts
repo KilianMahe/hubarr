@@ -7,10 +7,17 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Champ de recherche de la bibliothèque (`movies-search`, `series-search`…) ;
- * sur mobile, celui de l'en-tête de la page.
+ * sur mobile, celui de l'en-tête de la page, déplié par son bouton rond.
  */
-export function librarySearch(page: Page, isMobile: boolean, testId: string): Promise<Locator> {
-  return Promise.resolve(page.getByTestId(isMobile ? 'page-search' : testId).locator('input'));
+export async function librarySearch(
+  page: Page,
+  isMobile: boolean,
+  testId: string,
+): Promise<Locator> {
+  if (!isMobile) return page.getByTestId(testId).locator('input');
+  const field = page.getByTestId('page-search');
+  if (!(await field.isVisible())) await page.getByTestId('page-search-toggle').click();
+  return field.locator('input');
 }
 
 /**

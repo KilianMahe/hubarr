@@ -25,7 +25,7 @@ const title = computed(() =>
 </script>
 
 <template>
-  <v-container style="max-width: 1100px">
+  <v-container fluid class="hb-page" data-test="service-index">
     <ServiceDownBanner v-if="service" :service="service" :instance="slug" />
     <EmptyState
       :icon="msBuild"

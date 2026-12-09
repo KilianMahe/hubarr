@@ -286,6 +286,16 @@ export class BazarrSubtitleIndex {
   }
 
   /**
+   * Langues de tous les films (filtre « Langue manquante », #324) : `null` hors
+   * instance unique ou tant que l'index n'est pas chargé (reconstruction demandée).
+   */
+  movieLangsMap(): LangsMap | null {
+    if (!this.#deps.gate('radarr')) return null;
+    if (this.#read(BAZARR_KEYS.movies, BAZARR_KEYS.movies) === null) return null;
+    return this.swr.read<LangsMap>(BAZARR_KEYS.movieLangs, BAZARR_SOFT_TTL_MS)?.value ?? null;
+  }
+
+  /**
    * Langues d'un film (fiche) : la carte en cache d'abord ; sur un miss dur,
    * une seule lecture de ce film. Tout échec rend « non suivi ».
    */

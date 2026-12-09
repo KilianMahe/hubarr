@@ -4,6 +4,7 @@
 // installée, versions (dernière, installée, disponible, ancienne) et leurs
 // changements ; en conteneur, mise à jour par l'image ; sinon vérification
 // lancée par la commande `ApplicationUpdateCheck` (comme l'original).
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { updatesPageSchema } from '@hubarr/shared';
 import { ref } from 'vue';
 import { useFormat } from '../../../app/format';
@@ -53,25 +54,24 @@ const statusOf = (update: { installed: boolean; installable: boolean }) =>
         <!-- eslint-disable-next-line vue/no-v-html -->
         <span v-html="t('prowlarr.updates.docker_warning')" />
       </v-alert>
-      <v-card variant="flat" border class="mb-3">
-        <v-card-text class="d-flex flex-wrap align-center ga-3">
+      <section class="hb-settings-card mb-4">
+        <div class="d-flex flex-wrap align-center ga-3 pb-3">
           <div>
             <div class="text-body-small text-muted">
               {{ t('prowlarr.updates.version_installed') }}
             </div>
-            <div class="text-title-large" data-test="update-version">
+            <div class="text-title-large num" data-test="update-version">
               {{ query.data.value.version ?? '—' }}
             </div>
           </div>
-          <v-chip
+          <StatusChip
             :color="latest() && !latest()?.installed ? 'warning' : 'success'"
-            variant="tonal"
-            >{{
+            :label="
               latest() && !latest()?.installed
                 ? t('prowlarr.updates.update_available')
                 : t('prowlarr.updates.up_to_date')
-            }}</v-chip
-          >
+            "
+          />
           <v-spacer />
           <v-btn
             v-if="!query.data.value.docker && latest() && !latest()?.installed"
@@ -85,34 +85,32 @@ const statusOf = (update: { installed: boolean; installable: boolean }) =>
               })
             }}</v-btn
           >
-        </v-card-text>
-      </v-card>
-      <h2 class="text-title-medium mb-2">{{ t('prowlarr.updates.history_title') }}</h2>
+        </div>
+      </section>
+      <h2 class="hb-section-title mb-2">{{ t('prowlarr.updates.history_title') }}</h2>
       <EmptyState
         v-if="query.data.value.updates.length === 0"
         inline
         :title="t('prowlarr.updates.empty')"
       />
-      <v-card
+      <section
         v-for="update in query.data.value.updates"
         :key="update.version"
-        variant="flat"
-        border
-        class="mb-2"
+        class="hb-settings-card mb-2"
         data-test="update-row"
       >
-        <v-card-text>
+        <div class="pb-3">
           <div class="d-flex flex-wrap align-center ga-2 mb-1">
             <span class="font-weight-medium">{{ update.version }}</span>
-            <v-chip v-if="update.latest" size="x-small" color="service-text" variant="tonal">{{
-              t('prowlarr.updates.badge_latest')
-            }}</v-chip>
-            <v-chip
-              size="x-small"
-              variant="tonal"
+            <StatusChip
+              v-if="update.latest"
+              color="service-text"
+              :label="t('prowlarr.updates.badge_latest')"
+            />
+            <StatusChip
               :color="update.installed ? 'success' : undefined"
-              >{{ statusOf(update) }}</v-chip
-            >
+              :label="statusOf(update)"
+            />
             <span class="text-body-small text-muted">{{ update.branch ?? '' }}</span>
             <v-spacer />
             <span class="text-body-small text-muted">{{
@@ -135,8 +133,8 @@ const statusOf = (update: { installed: boolean; installable: boolean }) =>
               <li v-for="(change, index) in update.changes.fixed" :key="index">{{ change }}</li>
             </ul>
           </template>
-        </v-card-text>
-      </v-card>
+        </div>
+      </section>
     </template>
   </ProwlarrPage>
 </template>

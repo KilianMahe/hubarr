@@ -5,7 +5,13 @@
 
 import { resolveActivitySource } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
-import { episodeCode, rasterContentType } from '../../../src/integrations/activity/common';
+import {
+  dailyPlays,
+  episodeCode,
+  lastDays,
+  localDay,
+  rasterContentType,
+} from '../../../src/integrations/activity/common';
 import {
   embyLocation,
   isEmbyItemId,
@@ -319,6 +325,45 @@ describe('Tautulli, résumé', () => {
     expect(summary).toMatchObject({ available: true, truncated: false });
     const empty = { categories: [], series: [] };
     expect(tautulliSummary(7, stats, [], empty, empty, empty).totals.transcodePercent).toBeNull();
+  });
+
+  it('résumé : lectures par jour des 7 derniers jours, tirées du graphique des lectures', () => {
+    const now = Date.parse('2026-12-06T12:00:00');
+    const days = lastDays(now);
+    const empty = { categories: [], series: [] };
+    const plays = {
+      // Le 1er jour du graphique sort de la fenêtre ; un jour sans catégorie vaut 0.
+      categories: ['2026-11-29', days[0] ?? '', days[6] ?? ''],
+      series: [
+        { name: 'Movies', data: [9, 1, 2] },
+        { name: 'TV', data: [9, 1, 3] },
+      ],
+    };
+    const summary = tautulliSummary(30, normalizeTautulliStats([]), [], plays, empty, empty, now);
+    expect(summary.daily).toHaveLength(7);
+    expect(summary.daily[0]).toEqual({ date: '2026-11-30', plays: 2 });
+    expect(summary.daily[3]).toEqual({ date: '2026-12-03', plays: 0 });
+    expect(summary.daily[6]).toEqual({ date: '2026-12-06', plays: 5 });
+  });
+});
+
+describe('lectures par jour', () => {
+  it('7 jours du plus ancien à aujourd’hui, lectures hors fenêtre ignorées', () => {
+    const now = Date.parse('2026-12-06T12:00:00');
+    const unix = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+    const daily = dailyPlays(
+      [
+        unix('2026-12-06T08:00:00'),
+        unix('2026-12-06T23:30:00'),
+        unix('2026-11-30T00:10:00'),
+        unix('2026-11-29T23:50:00'),
+        0,
+      ],
+      now,
+    );
+    expect(daily.map((d) => d.date)).toEqual(lastDays(now));
+    expect(daily.map((d) => d.plays)).toEqual([1, 0, 0, 0, 0, 0, 2]);
+    expect(localDay(unix('2026-12-06T23:30:00'))).toBe('2026-12-06');
   });
 });
 
@@ -684,6 +729,16 @@ describe('Tracearr', () => {
       ['Plex HTPC', 1],
       ['TV', 1],
     ]);
+    // Lectures par jour : 7 jours jusqu'à `nowMs`, au jour de chaque lecture.
+    const at = Math.floor(Date.parse('2026-12-05T20:00:00') / 1000);
+    const week = tracearrSummary(
+      [movie('k1', 'a', 'X', { watchedAt: at })],
+      7,
+      new Map(),
+      false,
+      Date.parse('2026-12-06T12:00:00'),
+    ).daily;
+    expect(week.map((d) => d.plays)).toEqual([0, 0, 0, 0, 0, 1, 0]);
     // Aucun mode de lecture connu : part transcodée inconnue.
     expect(tracearrSummary([movie('k1', 'a', 'X')], 7, new Map(), false).totals).toMatchObject({
       transcodePercent: null,

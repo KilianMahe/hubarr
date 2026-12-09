@@ -16,11 +16,15 @@ export { IcuMessageCache, type IcuErrorHandler, type MessageValues } from './i18
 export {
   AVATAR_MAX_BYTES,
   AVATAR_MIME_TYPES,
+  DEFAULT_DOCK,
   DISPLAY_NAME_MAX_LENGTH,
+  DOCK_ENTRIES,
+  DOCK_MAX_ENTRIES,
   DOWNLOAD_SORTS,
   LIBRARY_VIEW_MODES,
   TORRENT_VIEWS,
   type AvatarMimeType,
+  type DockEntry,
   type DownloadSort,
   type LibraryViewMode,
   type TorrentView,
@@ -65,6 +69,7 @@ export {
 } from './schemas/bootstrap';
 export {
   HEALTH_FLAT_SERVICES,
+  MONITORED_FLAT_SERVICES,
   appHealthResponseSchema,
   instanceHealthSchema,
   serviceDiagnosisResponseSchema,
@@ -90,12 +95,15 @@ export {
   profileUpdateRequestSchema,
   profileWatchlistItemSchema,
   DEFAULT_USER_PREFERENCES,
+  dockSchema,
   parseUserPreferences,
+  userPreferencesRequestSchema,
   userPreferencesSchema,
   type ProfileResponse,
   type ProfileUpdateRequest,
   type ProfileWatchlistItem,
   type UserPreferences,
+  type UserPreferencesRequest,
 } from './schemas/profile';
 export {
   DARK_PALETTE,
@@ -104,7 +112,9 @@ export {
   THEME_MODES,
   THEME_MODE_STORAGE_KEY,
   paletteFor,
+  resolveThemeMode,
   type ThemeMode,
+  type ThemeVariant,
   type ThemePalette,
 } from './theme/palette';
 export { contrastRatio, readableOn, relativeLuminance } from './theme/color-math';
@@ -285,6 +295,10 @@ export {
   filteredIdsResponseSchema,
   hasActiveLibraryFilter,
   isLibraryPerPage,
+  languageFilterStateSchema,
+  missingLanguageParams,
+  parseMissingLanguage,
+  type LanguageFilterState,
   libraryFilterCount,
   libraryWarningSchema,
   libraryWarningsResponseSchema,
@@ -322,6 +336,7 @@ export {
   type QualityProfileSummary,
   type RootFolderSummary,
 } from './schemas/movie-library';
+export * from './constants/track-languages';
 // Fiche film et pages Radarr (P2.4 à P2.7) : modules exportés en entier.
 export * from './schemas/movie-detail';
 export * from './schemas/arr-lists';
@@ -340,6 +355,7 @@ export * from './schemas/bazarr';
 export * from './schemas/torrents';
 export * from './schemas/usenet';
 export * from './schemas/activity';
+export * from './schemas/activity-hub';
 export * from './schemas/tracearr-watch';
 export * from './schemas/watch-progress';
 export * from './schemas/watched';

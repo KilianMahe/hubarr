@@ -45,6 +45,10 @@ export const SETTING_KEYS = {
   audit: 'audit',
   /** Clés VAPID du web push (`modules/notifications/web-push`), tirées une fois ; jamais exporté. */
   webPushVapid: 'web_push_vapid',
+  /** Dernière demande Seerr vue par le sondeur des notifications (`modules/seerr-watch`) ; jamais exporté. */
+  seerrRequestsSeen: 'seerr_requests_seen',
+  /** État connu des téléchargements, pour leur fin (`modules/downloads-done`) ; jamais exporté. */
+  downloadsCompleted: 'downloads_completed',
 } as const;
 
 /** Clés construites : visibilité dans le menu, mise en page du dashboard (P1.5). */

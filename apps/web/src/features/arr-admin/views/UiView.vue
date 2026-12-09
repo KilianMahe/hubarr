@@ -43,7 +43,7 @@ async function save(): Promise<void> {
     :error="error"
   >
     <template #actions>
-      <v-btn color="service" size="small" :loading="saving" data-test="config-save" @click="save">{{
+      <v-btn color="service" :loading="saving" data-test="config-save" @click="save">{{
         t(ctx.key('save'))
       }}</v-btn>
     </template>

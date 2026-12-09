@@ -3,6 +3,7 @@
 // Sections d'une configuration de l'instance (interface, nommage, gestion des
 // médias, hôte), décrites dans `config-forms.ts` : cases, listes, nombres,
 // textes, mots de passe (vides = inchangés), langues de l'instance.
+import SettingsCard from '../../components/ds/SettingsCard.vue';
 import type { ArrKind, NamedRef } from '@hubarr/shared';
 import { nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -54,9 +55,12 @@ function text(key: string): string {
 <template>
   <v-row density="compact">
     <v-col v-for="section in sections" :key="section.id" cols="12" :md="wide ? 12 : 6">
-      <v-card variant="flat" border class="h-100" :data-test="`config-section-${section.id}`">
-        <v-card-title class="text-title-medium">{{ t(section.titleKey) }}</v-card-title>
-        <v-card-text>
+      <SettingsCard
+        :title="t(section.titleKey)"
+        class="h-100"
+        :data-test="`config-section-${section.id}`"
+      >
+        <div class="pt-2 pb-3">
           <template v-for="field in section.fields" :key="field.key">
             <v-switch
               v-if="field.type === 'bool'"
@@ -102,8 +106,8 @@ function text(key: string): string {
             />
           </template>
           <slot :name="`after-${section.id}`" />
-        </v-card-text>
-      </v-card>
+        </div>
+      </SettingsCard>
     </v-col>
   </v-row>
 </template>

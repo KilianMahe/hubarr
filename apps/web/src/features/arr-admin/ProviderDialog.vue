@@ -251,7 +251,7 @@ function triggerLabel(name: string): string {
             variant="outlined"
             density="compact"
             hide-details
-            style="max-width: 140px"
+            class="provider-option--number"
             @update:model-value="form.options[option.key] = Number($event) || 0"
           />
           <v-select
@@ -262,7 +262,7 @@ function triggerLabel(name: string): string {
             variant="outlined"
             density="compact"
             hide-details
-            style="min-width: 220px"
+            class="provider-option--select"
           />
           <v-select
             v-else
@@ -272,7 +272,7 @@ function triggerLabel(name: string): string {
             variant="outlined"
             density="compact"
             hide-details
-            style="min-width: 220px"
+            class="provider-option--select"
           />
         </template>
       </div>
@@ -311,6 +311,12 @@ function triggerLabel(name: string): string {
 </template>
 
 <style scoped>
+.provider-option--number {
+  flex: 0 1 140px;
+}
+.provider-option--select {
+  flex: 1 1 220px;
+}
 .provider-triggers {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

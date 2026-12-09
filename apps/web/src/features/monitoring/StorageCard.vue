@@ -45,11 +45,11 @@ const hasHistory = computed(
 </script>
 
 <template>
-  <v-card variant="flat" border class="storage-card" :data-volume="volume.key">
+  <v-card class="storage-card" :data-volume="volume.key">
     <div class="storage-card__head">
       <ServiceDot v-if="volume.source === 'truenas'" service="truenas" />
       <v-icon v-else :icon="msDatabase" size="16" class="text-muted" />
-      <h3 class="storage-card__name text-title-small text-truncate" :title="volume.name">
+      <h3 class="storage-card__name text-truncate" :title="volume.name">
         {{ volume.name }}
       </h3>
       <span class="text-body-small text-muted text-no-wrap ms-auto">{{
@@ -66,7 +66,7 @@ const hasHistory = computed(
           })
         }}</span>
         <v-spacer />
-        <span class="mono" data-test="storage-percent">{{ percent(volume.usedPercent) }}</span>
+        <span class="num" data-test="storage-percent">{{ percent(volume.usedPercent) }}</span>
       </div>
       <v-progress-linear
         :model-value="volume.usedPercent"
@@ -80,7 +80,7 @@ const hasHistory = computed(
     <dl class="storage-card__facts text-body-small">
       <div>
         <dt class="text-muted">{{ t('monitoring.storage.growth') }}</dt>
-        <dd class="mono" data-test="storage-growth">{{ growth }}</dd>
+        <dd class="num" data-test="storage-growth">{{ growth }}</dd>
       </div>
       <div>
         <dt class="text-muted">{{ t('monitoring.storage.forecast') }}</dt>
@@ -126,9 +126,13 @@ const hasHistory = computed(
   gap: 8px;
   min-width: 0;
 }
+/* Nom du service : Sora 16 600, comme les titres des cartes de l'Accueil. */
 .storage-card__name {
   margin: 0;
   min-width: 0;
+  font-family: var(--hb-font-heading);
+  font-size: 16px;
+  font-weight: 600;
 }
 .storage-card__facts {
   display: grid;

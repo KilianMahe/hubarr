@@ -153,7 +153,7 @@ test.describe('déconnexion', () => {
     await expect(card.getByTestId('profile-push-device')).toBeVisible();
     expect(await endpoints()).toContain(endpoint);
 
-    if (isMobile) await page.getByTestId('mobile-nav-more').click();
+    await page.getByTestId(isMobile ? 'mobile-nav-more' : 'drawer-profile').click();
     await page.getByTestId('drawer-logout').click();
     await expect(page).toHaveURL(/\/login/);
 

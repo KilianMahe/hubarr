@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// État d'un titre dans le bandeau d'une fiche (design/refonte/DESIGN.md §4,
-// « Manquant · surveillé ») : pastille teintée de la couleur de l'état,
-// icône, libellé, puis la précision (suivi, qualité, taille) atténuée.
-// `tip` : explication complète au survol.
+// État d'un titre dans le bandeau d'une fiche (design/cinema/DESIGN.md §4,
+// « Manquant · Surveillé ») : pilule de 26 px (24 px sur mobile), fond de la
+// couleur de l'état à 20 %, texte de cette couleur en 12 px 700 ; icône, libellé
+// puis la précision (suivi, qualité, taille). Le bandeau étant toujours sombre,
+// les couleurs sont celles du thème sombre. `tip` : explication au survol.
 defineProps<{ color: string; icon: string; title: string; subtitle?: string; tip?: string }>();
 </script>
 
@@ -23,27 +24,36 @@ defineProps<{ color: string; icon: string; title: string; subtitle?: string; tip
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  min-height: 26px;
-  padding: 3px 10px;
+  height: 26px;
+  padding: 0 12px;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: 13px;
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .detail-state::before {
   content: '';
   position: absolute;
   inset: 0;
   background: currentColor;
-  opacity: 0.14;
+  opacity: 0.2;
 }
 .detail-state > * {
   position: relative;
 }
+.detail-state__title {
+  flex: none;
+}
 .detail-state__sub {
   overflow: hidden;
-  color: rgb(var(--v-theme-subtle));
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+@media (max-width: 959px) {
+  .detail-state {
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 12px;
+  }
 }
 </style>

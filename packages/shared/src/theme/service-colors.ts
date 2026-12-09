@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Couleurs de repère des services (design/refonte/DESIGN.md §1.2 et §2) : un
+// Couleurs de repère des services (design/cinema/DESIGN.md §1.7 et §2) : un
 // carré 8 × 8 devant le nom d'un service ou d'une instance, le logo d'un
 // service, l'icône de l'en-tête d'une page d'instance. Jamais en fond de
 // bouton, de barre ou de page : l'accent de l'interface est unique.

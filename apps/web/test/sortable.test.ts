@@ -4,12 +4,26 @@
 // Paramètres → Affichage, et les widgets de l'accueil déplacés et
 // redimensionnés au pointeur (lot 9).
 
-import { defaultHomeLayout, type BootstrapServices, type DashboardPage } from '@hubarr/shared';
+import {
+  defaultHomeLayout,
+  type BootstrapServices,
+  type DashboardPage,
+  type DashboardSection,
+  type SettingsResponse,
+} from '@hubarr/shared';
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../src/app/plugins/i18n';
 import { moveItem, targetIndex } from '../src/app/sortable';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settingsOf, settle } from './helpers';
+import {
+  ADMIN,
+  bootstrapOf,
+  fakeFetch,
+  mountApp,
+  settingsOf,
+  settle,
+  type FakeCall,
+} from './helpers';
 
 beforeAll(async () => {
   await setLocale('en');
@@ -21,6 +35,12 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
+
+/** Réponse du faux serveur : la disposition envoyée, pour un enregistrement cohérent. */
+function echoLayout(call: FakeCall, base: SettingsResponse): { body: SettingsResponse } {
+  const order = (call.body as { dashboard: { order: DashboardSection[] } }).dashboard.order;
+  return { body: { ...base, dashboard: order.map((key) => ({ key, visible: true })) } };
+}
 
 describe('logique', () => {
   it('déplacement d’un élément, bornes respectées', () => {
@@ -73,7 +93,7 @@ describe('mise en page du tableau de bord', () => {
     const { calls } = fakeFetch({
       'GET /api/admin/settings': () => ({ body: settingsOf() }),
       'GET /api/health/services': () => ({ status: 404 }),
-      'POST /api/admin/settings': () => ({ body: settingsOf() }),
+      'POST /api/admin/settings': (call) => echoLayout(call, settingsOf()),
     });
     const { wrapper } = await mountApp(
       '/admin/settings#section-display',
@@ -93,7 +113,8 @@ describe('mise en page du tableau de bord', () => {
       .findAll('[data-dashboard-row]')
       .map((r) => r.attributes('data-dashboard-row'));
     expect(after).toEqual([before[1], before[2], before[0], ...before.slice(3)]);
-    await wrapper.get('#section-display form').trigger('submit');
+    // Enregistrement immédiat, après une courte pause.
+    await new Promise((resolve) => setTimeout(resolve, 450));
     await settle();
     const save = calls.find((c) => c.method === 'POST' && c.url === '/api/admin/settings');
     expect((save?.body as { dashboard: { order: string[] } }).dashboard.order.slice(0, 3)).toEqual(
@@ -162,8 +183,8 @@ describe('mise en page du tableau de bord', () => {
     await wrapper
       .get('[data-test="home-widget-resize-health"]')
       .trigger('pointerdown', { pointerType: 'mouse', button: 0, clientX: 500, clientY: 500 });
-    await pointer('pointermove', 500 - 2 * (GRID_COLUMN + 20), 552);
-    await pointer('pointerup', 500 - 2 * (GRID_COLUMN + 20), 552);
+    await pointer('pointermove', 500 - 2 * (GRID_COLUMN + 16), 500 + 166);
+    await pointer('pointerup', 500 - 2 * (GRID_COLUMN + 16), 500 + 166);
 
     await wrapper.get('[data-test="layout-save"]').trigger('click');
     await settle();
@@ -172,11 +193,11 @@ describe('mise en page du tableau de bord', () => {
     );
     const widgets = (save?.body as DashboardPage['home']['layout']).widgets;
     expect(widgets.map((w) => w.id)).toEqual(['recent', 'attention', 'health', 'upcoming']);
-    expect(widgets.find((w) => w.id === 'health')).toEqual({ id: 'health', w: 4, h: 6 });
+    expect(widgets.find((w) => w.id === 'health')).toEqual({ id: 'health', w: 4, h: 3, m: 'l' });
   });
 });
 
-/** Largeur d'une colonne de la grille simulée (12 colonnes, écart de 20 px). */
+/** Largeur d'une colonne de la grille simulée (12 colonnes, écart de 16 px ; rangées de 150 px). */
 const GRID_COLUMN = 60;
 
 /**
@@ -185,7 +206,7 @@ const GRID_COLUMN = 60;
  */
 function stubWidgetGeometry(): void {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const width = this.matches('[data-test="home-grid"]') ? 12 * GRID_COLUMN + 11 * 20 : 100;
+    const width = this.matches('[data-test="home-grid"]') ? 12 * GRID_COLUMN + 11 * 16 : 100;
     const items = [...document.querySelectorAll('[data-widget]')];
     const i = Math.max(0, items.indexOf(this));
     return {

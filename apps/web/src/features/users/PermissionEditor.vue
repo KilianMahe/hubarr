@@ -65,7 +65,7 @@ function setAll(choice: Choice): void {
 <template>
   <div data-test="user-permissions">
     <div class="d-flex flex-wrap align-center ga-2 mb-2">
-      <h3 class="text-title-small flex-grow-1">{{ t('users.permissions.title') }}</h3>
+      <h3 class="permission-title flex-grow-1">{{ t('users.permissions.title') }}</h3>
       <span class="text-label-medium text-muted">{{ t('users.permissions.set_all') }}</span>
       <v-btn
         v-for="choice in choices"
@@ -77,21 +77,19 @@ function setAll(choice: Choice): void {
         >{{ t(`users.level.${choice}`) }}</v-btn
       >
     </div>
-    <p class="text-body-small text-muted mb-3">{{ t('users.permissions.hint') }}</p>
+    <p class="permission-hint">{{ t('users.permissions.hint') }}</p>
     <p v-if="groups.length === 0" class="text-body-medium text-muted">
       {{ t('users.permissions.no_service') }}
     </p>
     <div v-for="group in groups" :key="group.family" class="mb-3">
-      <div class="text-label-large text-muted mb-1">
-        {{ t(`sidebar.family.${group.family}`) }}
-      </div>
+      <h4 class="hb-micro-label mb-1">{{ t(`sidebar.family.${group.family}`) }}</h4>
       <div
         v-for="row in group.rows"
         :key="row.key"
         class="permission-row"
         :data-test="`permission-${row.key}`"
       >
-        <span class="text-body-medium text-truncate">{{ row.label }}</span>
+        <span class="permission-row__label text-truncate">{{ row.label }}</span>
         <SegmentedControl
           :model-value="levelOf(row.key)"
           :options="
@@ -110,6 +108,18 @@ function setAll(choice: Choice): void {
 </template>
 
 <style scoped>
+/* Titre en Sora 15, familles en micro-libellés, une ligne par service
+   (libellé à gauche, segmenté à droite) séparée par `line`. */
+.permission-title {
+  font-family: var(--hb-font-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+.permission-hint {
+  margin: 0 0 12px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
 .permission-row {
   display: flex;
   flex-wrap: wrap;
@@ -119,8 +129,10 @@ function setAll(choice: Choice): void {
   padding: 6px 0;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
-.permission-row > span {
+.permission-row__label {
   min-width: 0;
   flex: 1 1 160px;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 </style>

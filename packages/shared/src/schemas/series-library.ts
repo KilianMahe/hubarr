@@ -11,10 +11,18 @@
 
 import { z } from 'zod';
 import {
+  DEFAULT_MISSING_TRACK,
+  MISSING_TRACKS,
+  type MissingTrack,
+} from '../constants/track-languages';
+import {
   APPLY_TAGS_MODES,
   DEFAULT_LIBRARY_PER_PAGE,
   isLibraryPerPage,
+  languageFilterStateSchema,
   libraryWarningSchema,
+  missingLanguageParams,
+  parseMissingLanguage,
 } from './movie-library';
 import {
   firstQueryValue as first,
@@ -57,6 +65,9 @@ export interface SeriesLibraryQuery {
   status: SeriesLibraryStatus;
   genre: string;
   network: string;
+  /** Langue (ISO 639-1) absente des pistes d'au moins un fichier d'épisode (#324). */
+  missingLang: string;
+  missingTrack: MissingTrack;
   sort: SeriesLibrarySort;
   page: number;
   perPage: number;
@@ -69,6 +80,8 @@ export const DEFAULT_SERIES_LIBRARY_QUERY: SeriesLibraryQuery = {
   status: 'all',
   genre: '',
   network: '',
+  missingLang: '',
+  missingTrack: DEFAULT_MISSING_TRACK,
   sort: 'title-asc',
   page: 1,
   perPage: DEFAULT_LIBRARY_PER_PAGE,
@@ -96,6 +109,7 @@ export function parseSeriesLibraryQuery(
     status,
     genre: (first(raw.genre) ?? '').trim(),
     network: (first(raw.network) ?? '').trim(),
+    ...parseMissingLanguage(raw),
     sort: oneOf(SERIES_LIBRARY_SORTS, first(raw.sort)) ?? 'title-asc',
     page: Math.max(1, phpInt(first(raw.page) ?? '1')),
     perPage: isLibraryPerPage(perPage) ? perPage : fallbackPerPage,
@@ -105,7 +119,9 @@ export function parseSeriesLibraryQuery(
 
 /** Filtre actif au-delà d'un tri ou d'une recherche : affiche les actions « filtrées ». */
 export function hasActiveSeriesFilter(query: SeriesLibraryQuery): boolean {
-  return query.status !== 'all' || query.genre !== '' || query.network !== '';
+  return (
+    query.status !== 'all' || query.genre !== '' || query.network !== '' || query.missingLang !== ''
+  );
 }
 
 /** Nombre de critères modifiés (pastille du bouton « Filtres » sur mobile). */
@@ -115,6 +131,7 @@ export function seriesFilterCount(query: SeriesLibraryQuery): number {
     query.q !== '',
     query.genre !== '',
     query.network !== '',
+    query.missingLang !== '',
     query.sort !== 'title-asc',
   ].filter(Boolean).length;
 }
@@ -133,6 +150,7 @@ export function seriesLibraryQueryParams(
   if (query.status !== 'all') out.status = query.status;
   if (query.genre !== '') out.genre = query.genre;
   if (query.network !== '') out.network = query.network;
+  Object.assign(out, missingLanguageParams(query));
   if (query.sort !== 'title-asc') out.sort = query.sort;
   if (query.perPage !== defaultPerPage) out.per_page = String(query.perPage);
   return out;
@@ -168,7 +186,11 @@ export const seriesLibraryItemSchema = seriesSchema
     addedAt: true,
     nextAiring: true,
   })
-  .extend({ id: z.number() });
+  .extend({
+    id: z.number(),
+    /** Fichiers d'épisode sans la langue cherchée (filtre « Langue manquante » actif). */
+    missingEpisodes: z.number().optional(),
+  });
 export type SeriesLibraryItem = z.infer<typeof seriesLibraryItemSchema>;
 
 export const seriesLibraryQuerySchema = z.object({
@@ -176,6 +198,8 @@ export const seriesLibraryQuerySchema = z.object({
   status: z.enum(SERIES_LIBRARY_STATUSES),
   genre: z.string(),
   network: z.string(),
+  missingLang: z.string(),
+  missingTrack: z.enum(MISSING_TRACKS),
   sort: z.enum(SERIES_LIBRARY_SORTS),
   page: z.number(),
   perPage: z.number(),
@@ -199,6 +223,7 @@ export const seriesLibraryResponseSchema = z.object({
     totalGb: z.number(),
   }),
   query: seriesLibraryQuerySchema,
+  languageFilter: languageFilterStateSchema.nullable().optional(),
   /** Épisodes des 14 prochains jours (carte « Prochains épisodes »). */
   calendar: z.array(calendarEpisodeSchema),
   /** Profil préféré de l'instance (dialogue d'ajout) ; `null` : le premier. */

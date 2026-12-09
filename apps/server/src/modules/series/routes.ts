@@ -39,6 +39,7 @@ import {
   type CalendarEpisode,
   type LibraryWarning,
   type Series,
+  type SeriesLibraryQuery,
 } from '@hubarr/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -54,6 +55,7 @@ import {
 import { guardServiceModule } from '../../plugins/access';
 import { auditTarget } from '../../plugins/audit';
 import { defaultQualityProfileIdOf } from '../instances/instances';
+import { fileMissesLanguage } from '../media/track-languages';
 import { commandStatusOf } from '../movies/routes';
 import { sonarrClient } from '../services/clients';
 import { readResolvedPreferences } from '../settings/preferences';
@@ -102,6 +104,33 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
   };
   const defaultPerPage = () => Number(readResolvedPreferences(app.db).display_page_size);
 
+  /**
+   * Filtre « Langue manquante » (#324) : nombre de fichiers d'épisode sans la
+   * langue, lu dans l'index de l'instance. Tant que l'index n'existe pas, aucune
+   * série ne correspond et l'état est `pending` (la page l'annonce).
+   */
+  const languageFilterOf = (request: FastifyRequest, query: SeriesLibraryQuery) => {
+    if (query.missingLang === '') return { extra: undefined, counts: null, state: null };
+    const read = app.cache.episodeLanguages.read(sonarrInstance(request).slug);
+    const counts = new Map<number, number>();
+    if (read.state === 'ready') {
+      for (const [id, files] of Object.entries(read.index.series)) {
+        const count = files.filter((tracks) =>
+          fileMissesLanguage(tracks, query.missingLang, query.missingTrack),
+        ).length;
+        if (count > 0) counts.set(Number(id), count);
+      }
+    }
+    return {
+      extra: (entry: LibrarySeries) => counts.has(entry.id),
+      counts,
+      state: {
+        state: read.state,
+        externalSubtitles: read.state === 'ready' && read.index.externalSubtitles,
+      },
+    };
+  };
+
   // n° 119 : données de la page `/medias/{slug}/series`.
   app.get(
     base,
@@ -124,16 +153,24 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
         }),
       ]);
       let query = parseSeriesLibraryQuery(request.query, defaultPerPage());
+      const language = languageFilterOf(request, query);
       // Lien profond `?open=<id>` : la page qui contient la série.
       const openId = Number.parseInt(scalar(request.query.open), 10);
       if (openId > 0 && !query.unlimited) {
-        const page = pageOfSeries(series, query, openId);
+        const page = pageOfSeries(series, query, openId, language.extra);
         if (page !== null) query = { ...query, page };
       }
-      const result = applySeriesLibraryFilter(series, query);
+      const result = applySeriesLibraryFilter(series, query, language.extra);
+      const { counts } = language;
       void reply.header('cache-control', 'no-store');
       return {
-        items: result.items,
+        items:
+          counts === null
+            ? result.items
+            : result.items.map((entry) => ({
+                ...entry,
+                missingEpisodes: counts.get(entry.id) ?? 0,
+              })),
         total: result.total,
         libraryTotal: result.libraryTotal,
         page: result.page,
@@ -143,6 +180,7 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
         facets: { genres: result.genres, networks: result.networks },
         stats: seriesStats(series),
         query: { ...query, page: result.page },
+        languageFilter: language.state,
         calendar,
         defaultQualityProfileId: defaultQualityProfileIdOf(sonarrInstance(request)),
       };
@@ -251,7 +289,11 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
       const searchableOnly = ['1', 'true', 'on', 'yes'].includes(
         scalar(request.query.searchable_only).toLowerCase(),
       );
-      const ids = applySeriesLibraryFilter(await library(request), query)
+      const ids = applySeriesLibraryFilter(
+        await library(request),
+        query,
+        languageFilterOf(request, query).extra,
+      )
         .items.filter((entry) => !searchableOnly || hasMissingEpisodes(entry))
         .map((entry) => entry.id);
       return { ids, total: ids.length };

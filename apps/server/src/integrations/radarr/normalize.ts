@@ -109,6 +109,7 @@ export function normalizeMovie(m: RadarrMovieResource): Movie {
                     audioCodec: mi.audioCodec ?? null,
                     audioBitrate: mi.audioBitrate ?? null,
                     audioChannels: mi.audioChannels ?? null,
+                    audioLanguages: mi.audioLanguages ?? null,
                     subtitles: mi.subtitles ?? null,
                   },
           },

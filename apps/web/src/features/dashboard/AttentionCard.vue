@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Bloc « À traiter » de l'accueil (design/refonte/DESIGN.md §1.3 et §4) : ce
+// Bloc « À faire » de l'accueil (design/cinema/DESIGN.md §4, widget « À faire ») : ce
 // qui demande une intervention, avant les statistiques. Une ligne par
 // problème : icône dans un carré teinté de l'état, titre, détail, action.
 // Sources : imports bloqués et erreurs des files d'attente, demandes Seerr en
@@ -9,8 +9,9 @@
 // plan des écarts B1) et téléchargements bloqués au-delà du seuil (lot 4 :
 // menu Relancer, Supprimer + liste noire + rechercher, Ignorer, selon les
 // droits ; relu toutes les 2 min). Un élément de file déjà signalé comme
-// bloqué n'est pas répété en ligne « import ». Sur mobile, la ligne entière
-// mène à l'action (chevron).
+// bloqué n'est pas répété en ligne « import ». Chaque ligne mène à son action
+// par un chevron (libellé de l'action en nom accessible et en infobulle) ; la
+// liste défile dans la case du widget.
 import {
   SERVICE_SETTINGS,
   stalledActionResponseSchema,
@@ -21,7 +22,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
-import { useDisplay } from 'vuetify';
 import { api } from '../../app/api/client';
 import { notifyError } from '../../app/api/error-toast';
 import { relativeTime } from '../../app/format';
@@ -51,7 +51,6 @@ const MAX_IMPORTS = 3;
 const { t, locale } = useI18n();
 const notify = useNotifyStore();
 const queryClient = useQueryClient();
-const { smAndDown } = useDisplay();
 const session = useSessionStore();
 const queue = useDashboardQueue();
 const health = useServicesHealth();
@@ -138,7 +137,7 @@ const rows = computed<Row[]>(() => {
       },
     });
   }
-  const pending = requests.data.value?.available ? requests.data.value.items.length : 0;
+  const pending = requests.data.value?.available ? requests.data.value.total : 0;
   if (pending > 0)
     list.push({
       key: 'requests',
@@ -232,7 +231,7 @@ function confirmRemove(): void {
   <section class="attention" aria-labelledby="attention-title" data-test="attention-card">
     <div class="attention__head">
       <h2 id="attention-title" class="attention__title">{{ t('dashboard.attention.title') }}</h2>
-      <span v-if="total > 0" class="attention__count mono" data-test="attention-count">{{
+      <span v-if="total > 0" class="attention__count num" data-test="attention-count">{{
         total
       }}</span>
     </div>
@@ -296,19 +295,16 @@ function confirmRemove(): void {
             />
           </v-list>
         </v-menu>
-        <template v-else-if="row.to && row.action">
-          <v-btn
-            v-if="smAndDown"
-            :to="row.to"
-            :icon="msChevronRight"
-            variant="text"
-            :aria-label="row.action"
-            class="attention__go"
-          />
-          <v-btn v-else :to="row.to" variant="tonal" size="small" class="attention__action">{{
-            row.action
-          }}</v-btn>
-        </template>
+        <v-btn
+          v-else-if="row.to && row.action"
+          :to="row.to"
+          :icon="msChevronRight"
+          variant="text"
+          size="small"
+          :aria-label="row.action"
+          :title="row.action"
+          class="attention__go"
+        />
       </li>
     </ul>
     <ConfirmDialog
@@ -329,10 +325,12 @@ function confirmRemove(): void {
 
 <style scoped>
 .attention {
-  /* Remplit la case de la grille de l'accueil, comme les autres cartes. */
+  /* Remplit la case de la grille de l'accueil ; la liste y défile. */
+  display: flex;
   box-sizing: border-box;
-  min-height: 100%;
-  padding: 20px;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px 12px 8px 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: var(--hb-radius-card);
   background: rgb(var(--v-theme-surface));
@@ -340,41 +338,55 @@ function confirmRemove(): void {
 .attention__head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 4px;
 }
 .attention__title {
   margin: 0;
-  font-size: 0.9375rem;
+  font-family: var(--hb-font-heading);
+  font-size: 16px;
   font-weight: 600;
 }
 .attention__count {
-  padding: 2px 8px;
-  border-radius: 6px;
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 999px;
   background: rgb(var(--v-theme-warning-soft));
   color: rgb(var(--v-theme-warning));
-  font-size: 0.75rem;
+  font-size: 12px;
+  font-weight: 700;
 }
 .attention__list {
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
+  scrollbar-width: thin;
 }
 .attention__row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 56px;
-  padding: 10px 0;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
   border-top: 1px solid rgb(var(--v-theme-divider));
+}
+.attention__row:first-child {
+  border-top: 0;
 }
 .attention__icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
 }
 .attention__icon--warning {
   background: rgb(var(--v-theme-warning-soft));
@@ -397,18 +409,17 @@ function confirmRemove(): void {
 }
 .attention__row-title {
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .attention__detail {
   overflow: hidden;
-  font-size: 0.75rem;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.attention__action,
 .attention__go {
   flex: none;
 }

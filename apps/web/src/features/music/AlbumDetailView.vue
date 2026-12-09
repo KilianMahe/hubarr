@@ -22,6 +22,8 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
+import MetaLine from '../../components/ds/MetaLine.vue';
+import QualityChip from '../../components/ds/QualityChip.vue';
 import StatusDot from '../../components/ds/StatusDot.vue';
 import {
   msBookmark,
@@ -180,7 +182,7 @@ useActionBar(() =>
         />
       </template>
       <template v-if="album" #meta>
-        <div class="d-flex flex-wrap align-center ga-3 text-body-medium detail-soft my-2">
+        <MetaLine :muted="false" class="detail-meta detail-soft">
           <router-link
             v-if="artist && artistTo"
             :to="artistTo"
@@ -188,13 +190,9 @@ useActionBar(() =>
             data-test="album-artist"
             >{{ artist.name }}</router-link
           >
-          <span v-for="part in meta" :key="part">{{ part }}</span>
-        </div>
-        <div v-if="album.genres.length > 0" class="d-flex flex-wrap ga-1">
-          <v-chip v-for="genre in album.genres" :key="genre" size="x-small" variant="tonal">{{
-            genre
-          }}</v-chip>
-        </div>
+          <span v-for="part in meta" :key="part" class="num">{{ part }}</span>
+          <span v-for="genre in album.genres" :key="genre">{{ genre }}</span>
+        </MetaLine>
       </template>
       <template v-if="album" #actions>
         <v-btn
@@ -228,7 +226,7 @@ useActionBar(() =>
         <v-btn variant="tonal" @click="detail.refetch()">{{ t('common.action.retry') }}</v-btn>
       </EmptyState>
       <div v-else-if="!album" class="d-flex justify-center pa-8">
-        <v-progress-circular indeterminate color="service" />
+        <v-progress-circular indeterminate color="primary" />
       </div>
       <div v-else class="detail-page__cards">
         <DetailCard
@@ -253,12 +251,10 @@ useActionBar(() =>
             </h3>
             <ol class="track-list">
               <li v-for="track in disc.tracks" :key="track.id" class="track" data-test="track-row">
-                <span class="track__number mono text-muted">{{ track.trackNumber }}</span>
+                <span class="track__number num text-muted">{{ track.trackNumber }}</span>
                 <span class="track__title text-truncate">
                   {{ track.title }}
-                  <v-chip v-if="track.explicit" size="x-small" label variant="outlined" class="ms-1"
-                    >E</v-chip
-                  >
+                  <QualityChip v-if="track.explicit" quality="E" class="ms-1" />
                 </span>
                 <StatusDot
                   :label="
@@ -269,7 +265,7 @@ useActionBar(() =>
                   :color="track.hasFile ? 'success' : album.monitored ? 'error' : 'muted'"
                   class="track__state"
                 />
-                <span class="track__duration mono text-muted">{{
+                <span class="track__duration num text-muted">{{
                   track.duration > 0 ? formatTrackDuration(track.duration) : ''
                 }}</span>
               </li>

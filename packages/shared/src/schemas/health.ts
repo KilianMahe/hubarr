@@ -37,6 +37,16 @@ export const HEALTH_FLAT_SERVICES = [
   'truenas',
 ] as const satisfies readonly ServiceId[];
 
+/**
+ * Services à configuration unique suivis par le monitoring, dans l'ordre
+ * d'affichage : ceux de la santé sans TMDB (API publique externe, pas un
+ * service de la stack). Seule règle de comptage, partagée par le sondeur de
+ * fond, le compteur de la barre latérale et les cartes de l'accueil.
+ */
+export const MONITORED_FLAT_SERVICES = HEALTH_FLAT_SERVICES.filter(
+  (id): id is Exclude<(typeof HEALTH_FLAT_SERVICES)[number], 'tmdb'> => id !== 'tmdb',
+);
+
 /** `true` joignable, `false` injoignable, `null` non configuré. */
 const healthStateSchema = z.boolean().nullable();
 

@@ -277,7 +277,7 @@ describe('cartes', () => {
     });
   });
 
-  it('santé : une pastille par instance active, services non configurés absents', async () => {
+  it('santé : une pastille par instance active, ni service non configuré, ni TMDB', async () => {
     env = await mediaEnv();
     for (const id of ['radarr', 'radarr4k', 'sonarr'] as const)
       env.up[id].on('GET /api/v3/system/status', { body: {} });
@@ -289,7 +289,6 @@ describe('cartes', () => {
       ['radarr', 'Films', 'up'],
       ['radarr', 'Films 4K', 'up'],
       ['sonarr', 'Séries', 'up'],
-      ['tmdb', 'TMDb', 'up'],
     ]);
   });
 
@@ -319,6 +318,8 @@ describe('cartes', () => {
             },
             { id: 5, media: {} },
           ],
+          // Total des demandes en attente, au-delà des premières lues.
+          pageInfo: { results: 12 },
         },
       };
     });
@@ -328,6 +329,7 @@ describe('cartes', () => {
     const data = (
       await env.browser.get('/api/tableau-de-bord/widget/requests')
     ).json<DashboardRequests>();
+    expect(data.total).toBe(12);
     expect(data.items).toEqual([
       {
         id: 4,

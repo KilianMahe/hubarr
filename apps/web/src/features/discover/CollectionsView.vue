@@ -4,7 +4,8 @@
 // des films de vos bibliothèques (les plus fournies d'abord) et des films
 // tendance, avec le nombre de films possédés. Une collection s'ouvre sur ses
 // films, leur état en bibliothèque et l'ajout rapide. La recherche d'une
-// collection reste dans l'Explorateur.
+// collection reste dans l'Explorateur. Cinéma (design/cinema/DESIGN.md
+// §4 bis, modèle Découvrir) : rangées d'affiches, films possédés en badge.
 import type { DiscoverCollection, TmdbCard } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -12,9 +13,10 @@ import { useI18n } from 'vue-i18n';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import { msMovie } from '../../components/symbols';
-import PosterTile from '../dashboard/cards/PosterTile.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import CollectionSheet from './CollectionSheet.vue';
 import DiscoverHeader from './DiscoverHeader.vue';
+import DiscoverPoster from './DiscoverPoster.vue';
 import MediaRow from './MediaRow.vue';
 import TmdbDetailDialog from './TmdbDetailDialog.vue';
 import { discoverApi } from './discover-api';
@@ -45,7 +47,7 @@ const progress = (item: DiscoverCollection) =>
 </script>
 
 <template>
-  <v-container fluid class="py-4" data-test="collections-view">
+  <v-container fluid class="hb-page" data-test="collections-view">
     <DiscoverHeader
       :title="t('decouverte.collections.title')"
       :subtitle="t('decouverte.collections.subtitle')"
@@ -69,18 +71,29 @@ const progress = (item: DiscoverCollection) =>
       v-for="row in rows"
       :key="row.key"
       :title="row.title"
+      posters
       :data-test="`collections-${row.key}`"
     >
-      <PosterTile
+      <DiscoverPoster
         v-for="item in row.items"
         :key="item.id"
         :title="item.name"
-        :subtitle="progress(item)"
-        :poster="item.poster"
-        :tv="false"
-        data-test="collection-tile"
+        :image="item.poster"
+        :meta="progress(item)"
+        open-test="collection-tile"
         @open="collectionId = item.id"
-      />
+      >
+        <template #overlay>
+          <StatusChip
+            overlay
+            tinted
+            :color="item.total > 0 && item.owned >= item.total ? 'success' : undefined"
+            :label="`${item.owned}/${item.total}`"
+            :title="progress(item)"
+            class="discover-poster__badge num"
+          />
+        </template>
+      </DiscoverPoster>
     </MediaRow>
     <TmdbDetailDialog v-model="detail" />
     <CollectionSheet v-model="collectionId" @open="openCard" />

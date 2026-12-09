@@ -315,6 +315,20 @@ describe('demande', () => {
     });
   });
 
+  it('options : droits de l’utilisateur lié relus, sans attendre la liste partagée (#323)', async () => {
+    const current = await open();
+    seerr.on('GET /api/v1/movie/10', { body: {} });
+    seerr.on('GET /api/v1/service/radarr', { body: [{ id: 0, name: 'Radarr', is4k: false }] });
+    const advanced = async () =>
+      (await current.browser.get('/api/decouverte/demande/movie/10')).json<SeerrRequestInfo>()
+        .options?.advanced;
+    // Liste lue (Bob : « Demander » seul), puis « Demandes avancées » données dans Seerr.
+    expect(await advanced()).toBe(false);
+    seerr.on('GET /api/v1/user/7', { body: { ...SEERR_USERS[1], permissions: 32 | 8192 } });
+    expect(await advanced()).toBe(true);
+    expect(seerr.callsTo('GET /api/v1/user')).toHaveLength(1);
+  });
+
   it('part au nom de l’utilisateur Seerr lié, saisons transmises', async () => {
     const current = await open();
     seerr.on('POST /api/v1/request', { status: 201, body: { id: 50, status: 1 } });

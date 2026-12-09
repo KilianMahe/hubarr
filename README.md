@@ -27,7 +27,7 @@
 A media stack quickly grows to a dozen services, each with its own interface, password and logic, and most are awkward on a phone. Hubarr replaces none of them: it **drives them through their APIs** and brings them together behind **one interface and one login**.
 
 - **Everything in one place**: 20 services, the same navigation everywhere, a global search (`Ctrl+K`) across your libraries and TMDB.
-- **Built for mobile**: bottom bar, long press to select, pull to refresh, installable as an app (PWA).
+- **Built for mobile**: floating dock, long press to select, pull to refresh, installable as an app (PWA).
 - **The big picture**: customizable dashboard, calendar of all your instances (with an iCal feed), continuous service health.
 - **Full administration**: quality profiles, custom formats, indexers, clients, notifications, tasks and logs of Radarr, Sonarr, Prowlarr, Lidarr and Chaptarr, without switching tabs.
 - **Real time**: downloads, queues and active streams update live, without hammering your services.
@@ -55,9 +55,9 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 - **Activity and statistics**: live streams from Plex, Emby, Jellyfin, Tautulli and Tracearr, watching summaries (top viewers, titles, clients), continue watching and up next; audio and subtitle choices follow each Plex user from one episode to the next. → [Plex](docs/plex.md), [Automatic languages](docs/plex-languages.md)
 - **Library maintenance**: cleanup suggestions (titles nobody watches, or that everyone has watched, sorted by the space they would free) and orphan files on disk. → [Cleanup](docs/cleanup.md), [Orphan files](docs/orphan-files.md)
 - **Monitoring and notifications**: status, latency and uptime of every service, storage forecast, TrueNAS widgets, playback alerts, scheduled tasks (at an interval or daily), alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](docs/monitoring.md), [Playback alerts](docs/playback-alerts.md), [Notifications](docs/notifications.md)
-- **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a grid, under a **To do** list of what needs attention. → [Dashboard](docs/dashboard.md)
+- **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a 12-column grid (2 columns on mobile), under a **To do** list of what needs attention; an edit mode moves, resizes and adds widgets, then **Cancel** or **Save**. → [Dashboard](docs/dashboard.md)
 - **Users and access**: administrators and users, personal, read, request or write access per service and per instance, single sign-on (OpenID Connect), sign in with Plex, Emby or Jellyfin and import of their users, activity log. → [Users and access](docs/users.md)
-- **Mobile and PWA**: mobile-first interface installable as an app, bottom bar, long press to select, pull to refresh; dark and light themes, English and French. → [Mobile app](docs/mobile-app.md)
+- **Mobile and PWA**: mobile-first interface installable as an app, floating dock, long press to select, pull to refresh; dark, light or automatic theme, English and French. → [Mobile app](docs/mobile-app.md)
 
 How does it compare with similar projects? See the [comparison with Prismarr and StreamForge](docs/comparison.md).
 
@@ -65,6 +65,8 @@ How does it compare with similar projects? See the [comparison with Prismarr and
 
 | | |
 | --- | --- |
+| ![Home, dark theme](docs/public/screenshots/desktop-dashboard.png) | ![Home, light theme](docs/public/screenshots/desktop-dashboard-light.png) |
+| **Home**: widgets you arrange yourself, dark theme… | …or light, chosen in each browser |
 | ![Movie library](docs/public/screenshots/desktop-movies.png) | ![Movie page](docs/public/screenshots/desktop-movie.png) |
 | **Libraries**: grid, list or table, filters, bulk actions | **Detail pages**: files, history, interactive release search |
 | ![Show page](docs/public/screenshots/desktop-series.png) | ![Downloads](docs/public/screenshots/desktop-downloads.png) |
@@ -73,14 +75,17 @@ How does it compare with similar projects? See the [comparison with Prismarr and
 | **Calendar**: releases and air dates from every instance | **Discover**: TMDB trends, state in your libraries |
 | ![Seerr requests](docs/public/screenshots/desktop-requests.png) | ![Tautulli activity](docs/public/screenshots/desktop-activity.png) |
 | **Requests**: approve, decline, manage users | **Activity**: active streams, statistics, charts |
+| ![Prowlarr indexers](docs/public/screenshots/desktop-indexers.png) | ![Settings](docs/public/screenshots/desktop-settings.png) |
+| **Indexers**: health, statistics, search | **Settings**: services, display, menu |
 
 ### On mobile
 
 <p align="center">
-  <img src="docs/public/screenshots/mobile-dashboard.png" width="23%" alt="Dashboard on mobile" />
-  <img src="docs/public/screenshots/mobile-movies.png" width="23%" alt="Library on mobile" />
-  <img src="docs/public/screenshots/mobile-movie.png" width="23%" alt="Movie page on mobile" />
-  <img src="docs/public/screenshots/mobile-drawer.png" width="23%" alt="Menu on mobile" />
+  <img src="docs/public/screenshots/mobile-dashboard.png" width="18%" alt="Home on mobile, dark theme" />
+  <img src="docs/public/screenshots/mobile-dashboard-light.png" width="18%" alt="Home on mobile, light theme" />
+  <img src="docs/public/screenshots/mobile-movies.png" width="18%" alt="Library on mobile" />
+  <img src="docs/public/screenshots/mobile-movie.png" width="18%" alt="Movie page on mobile" />
+  <img src="docs/public/screenshots/mobile-more.png" width="18%" alt="More page (full menu) on mobile" />
 </p>
 
 ## Installation

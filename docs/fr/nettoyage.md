@@ -33,7 +33,7 @@ Le calcul tourne en arrière-plan : c'est la tâche planifiée **Suggestions de 
 - En-tête : date du calcul, **Recalculer** et un bouton vers les règles.
 - Indicateurs : place récupérable, nombre de suggestions, jamais regardés, vus par tous (les deux derniers filtrent la liste). Deux filtres : **Tout / Films / Séries** (les saisons comptent avec les séries ; les indicateurs le suivent) et **Tout / Jamais regardés / Vus par tous**. La liste montre 50 titres par page.
 - Une ligne par titre (ou par saison) : affiche, instance, année, dernière lecture et qui l'a regardé, la raison, **Non suivi** quand le titre n'est plus suivi, et sa taille. Toucher une ligne la sélectionne ; le menu d'une ligne ouvre la fiche du titre ou lance une action.
-- Avec une sélection, la barre du bas affiche la taille sélectionnée et applique **Supprimer**, **Arrêter le suivi** ou **Exclure** à tous les titres choisis, l'un après l'autre.
+- Avec une sélection, la barre de sélection flottante affiche la taille sélectionnée et applique **Supprimer**, **Arrêter le suivi** ou **Exclure** à tous les titres choisis, l'un après l'autre.
 
 ## Actions
 

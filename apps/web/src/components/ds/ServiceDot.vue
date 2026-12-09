@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Repère de couleur d'une instance, d'un client ou d'un service
-// (design/refonte/DESIGN.md §1.2 et §5) : carré de 8 px, rayon 2 px, posé
+// (design/cinema/DESIGN.md §1.7 et §5) : carré de 8 px, rayon 2 px, posé
 // devant un nom. Décoratif (le nom porte l'information), jamais un fond.
 // `color` (couleur CSS) l'emporte sur la couleur de repère de `service`.
 import { serviceColor, type ServiceId } from '@hubarr/shared';

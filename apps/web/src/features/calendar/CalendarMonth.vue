@@ -1,10 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Carte mois du calendrier (design/refonte/DESIGN.md §4 Calendrier) : grille
-// à points, conçue pour 1 000+ sorties par mois. Une case ne montre aucun
-// titre : un point par type présent (films, épisodes, albums, livres) et l'étiquette
-// « Nouv. saison » ; le détail est dans l'`aria-label` et la liste du jour.
-// Chaque case est un vrai bouton (`aria-pressed` : jour choisi).
+// Carte du mois du calendrier (design/cinema/DESIGN.md §4 Calendrier,
+// `PC-Calendrier`, `B2-Agenda`) : grille à points, conçue pour 1 000+ sorties
+// par mois. Une case ne montre aucun titre : numéro centré, un point par type
+// présent (films, épisodes, albums, livres) et l'étiquette « Nouv. saison »
+// au-dessus du numéro, sur toutes les tailles (#319) ; le détail est dans
+// l'`aria-label` et la liste du jour. Chaque case est un vrai bouton
+// (`aria-pressed` : jour choisi, `aria-current` : aujourd'hui). Cases de 68 px
+// sur PC et de 44 px sur mobile (zone tactile) ; une rangée qui porte une
+// « Nouv. saison » s'agrandit sur mobile pour que l'étiquette tienne sur deux
+// lignes sans chevaucher le numéro.
 import type { CalendarEvent } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -12,18 +17,25 @@ import { useDisplay } from 'vuetify';
 import { msCalendarToday, msChevronLeft, msChevronRight } from '../../components/symbols';
 import { dayHeading, monthGrid, summarize, type CalendarColors } from './calendar-api';
 
-const props = defineProps<{
-  /** Premier jour du mois affiché (« AAAA-MM-01 »). */
-  month: string;
-  selected: string;
-  today: string;
-  days: ReadonlyMap<string, CalendarEvent[]>;
-  colors: CalendarColors;
-  /** Légende des albums (Lidarr lisible, lot 35c). */
-  showAlbums?: boolean;
-  /** Légende des livres (Chaptarr lisible, lot 36c). */
-  showBooks?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** Premier jour du mois affiché (« AAAA-MM-01 »). */
+    month: string;
+    selected: string;
+    today: string;
+    days: ReadonlyMap<string, CalendarEvent[]>;
+    colors: CalendarColors;
+    /** Légende des films (Radarr lisible ; vrai par défaut). */
+    showFilms?: boolean;
+    /** Légende des épisodes (Sonarr lisible ; vrai par défaut). */
+    showEpisodes?: boolean;
+    /** Légende des albums (Lidarr lisible, lot 35c). */
+    showAlbums?: boolean;
+    /** Légende des livres (Chaptarr lisible, lot 36c). */
+    showBooks?: boolean;
+  }>(),
+  { showFilms: true, showEpisodes: true, showAlbums: false, showBooks: false },
+);
 const emit = defineEmits<{ select: [day: string]; shift: [delta: -1 | 1]; today: [] }>();
 const { t, locale } = useI18n();
 const { smAndDown } = useDisplay();
@@ -60,33 +72,28 @@ const cells = computed(() =>
       <v-btn
         v-if="smAndDown"
         :icon="msCalendarToday"
-        variant="text"
+        variant="outlined"
         :aria-label="t('calendar.nav.today')"
         :title="t('calendar.nav.today')"
         data-test="calendar-today"
         @click="emit('today')"
       />
-      <v-btn
-        v-else
-        variant="outlined"
-        size="small"
-        data-test="calendar-today"
-        @click="emit('today')"
-        >{{ t('calendar.nav.today') }}</v-btn
-      >
+      <v-btn v-else variant="outlined" data-test="calendar-today" @click="emit('today')">{{
+        t('calendar.nav.today')
+      }}</v-btn>
       <v-btn
         :icon="msChevronLeft"
-        :variant="smAndDown ? 'text' : 'outlined'"
-        size="small"
+        variant="outlined"
         :aria-label="t('calendar.nav.prev')"
+        :title="t('calendar.nav.prev')"
         data-test="calendar-prev"
         @click="emit('shift', -1)"
       />
       <v-btn
         :icon="msChevronRight"
-        :variant="smAndDown ? 'text' : 'outlined'"
-        size="small"
+        variant="outlined"
         :aria-label="t('calendar.nav.next')"
+        :title="t('calendar.nav.next')"
         data-test="calendar-next"
         @click="emit('shift', 1)"
       />
@@ -105,6 +112,7 @@ const cells = computed(() =>
           'cal-cell--other': !cell.inMonth,
           'cal-cell--today': cell.day === today,
           'cal-cell--selected': cell.day === selected,
+          'cal-cell--premiere': cell.summary.premiere,
         }"
         :aria-label="cell.label"
         :aria-pressed="cell.day === selected"
@@ -114,12 +122,13 @@ const cells = computed(() =>
         @click="emit('select', cell.day)"
       >
         <span
-          v-if="cell.summary.premiere && !smAndDown"
+          v-if="cell.summary.premiere"
           class="cal-cell__premiere"
           aria-hidden="true"
+          data-test="calendar-cell-premiere"
           >{{ t('calendar.legend.premiere') }}</span
         >
-        <span class="cal-cell__number mono" aria-hidden="true">{{
+        <span class="cal-cell__number num" aria-hidden="true">{{
           Number(cell.day.slice(8, 10))
         }}</span>
         <span class="cal-cell__dots" aria-hidden="true">
@@ -152,12 +161,12 @@ const cells = computed(() =>
     </div>
 
     <div class="cal-legend text-muted" data-test="calendar-legend">
-      <span class="cal-legend__item"
+      <span v-if="showFilms" class="cal-legend__item"
         ><span class="cal-dot" :style="{ background: colors.film }" />{{
           t('calendar.legend.film')
         }}</span
       >
-      <span class="cal-legend__item"
+      <span v-if="showEpisodes" class="cal-legend__item"
         ><span class="cal-dot" :style="{ background: colors.episode }" />{{
           t('calendar.legend.episode')
         }}</span
@@ -172,10 +181,8 @@ const cells = computed(() =>
           t('calendar.legend.book')
         }}</span
       >
-      <span v-if="!smAndDown" class="cal-legend__item"
-        ><span class="cal-cell__premiere cal-cell__premiere--inline">{{
-          t('calendar.legend.premiere')
-        }}</span
+      <span class="cal-legend__item" data-test="calendar-legend-premiere"
+        ><span class="cal-legend__premiere">{{ t('calendar.legend.premiere') }}</span
         >{{ t('calendar.legend.premiere_hint') }}</span
       >
     </div>
@@ -183,6 +190,7 @@ const cells = computed(() =>
 </template>
 
 <style scoped>
+/* Carte du mois : rayon 24 (carte commune), padding 20 / 12. */
 .cal-month {
   padding: 20px;
 }
@@ -190,97 +198,100 @@ const cells = computed(() =>
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 16px;
+  min-height: 48px;
+  margin-bottom: 12px;
 }
 .cal-month__title {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--hb-font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 .cal-grid__weekday {
-  padding-bottom: 4px;
-  color: rgb(var(--v-theme-faint));
-  font-size: 0.75rem;
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+  font-weight: 700;
   text-align: center;
 }
+/* Case : numéro centré, points dessous. Fond `surface-alt` dans le mois,
+   transparente et atténuée hors du mois. */
 .cal-cell {
   position: relative;
-  display: block;
-  /* Largeur explicite : avec `aspect-ratio`, un élément de grille ne s'étire
-     pas sur sa colonne et prendrait 68 px × 6/5, plus large qu'elle (#270). */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
   width: 100%;
-  /* Cases proportionnelles : 68 px de haut à la largeur de la maquette (1440 px),
-     plus grandes sur un grand écran. */
-  min-height: 68px;
-  aspect-ratio: 6 / 5;
-  padding: 0;
+  height: 68px;
+  padding: 0 2px;
   border: 2px solid transparent;
-  border-radius: 10px;
+  border-radius: 16px;
   background: rgb(var(--v-theme-surface-alt));
-  color: rgb(var(--v-theme-subtle));
+  color: rgb(var(--v-theme-on-surface));
   font: inherit;
   cursor: pointer;
 }
 .cal-cell:hover {
-  border-color: rgb(var(--v-theme-control));
+  border-color: rgb(var(--v-theme-bar-2));
 }
 .cal-cell:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
+  outline: var(--hb-focus-ring);
   outline-offset: 2px;
 }
-/* Hors du mois : fond de la barre latérale, plus discret. */
 .cal-cell--other {
-  background: rgb(var(--v-theme-sidebar));
-  color: rgb(var(--v-theme-faint));
+  background: transparent;
+  color: rgb(var(--v-theme-muted));
+  opacity: 0.5;
 }
-.cal-cell--today .cal-cell__number {
-  color: rgb(var(--v-theme-primary));
-  font-weight: 600;
+/* Aujourd'hui : numéro en `info`, 800 (repère gardé quand un autre jour est
+   choisi) ; jour choisi : bordure `primary` en plus. */
+.cal-cell--today .cal-cell__number,
+.cal-cell--selected .cal-cell__number {
+  color: rgb(var(--v-theme-info));
+  font-weight: 800;
 }
-/* Jour choisi (listé à côté ou dessous) : fond accent, bordure accent. */
 .cal-cell--selected,
 .cal-cell--selected:hover {
   border-color: rgb(var(--v-theme-primary));
-  background: rgb(var(--v-theme-accent-soft));
-  color: rgb(var(--v-theme-on-surface));
 }
 .cal-cell__number {
-  position: absolute;
-  top: 6px;
-  right: 9px;
-  font-size: 0.8125rem;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
 }
+/* « Nouv. saison » : au-dessus du numéro, 10 px `info`. */
 .cal-cell__premiere {
   position: absolute;
-  top: 5px;
-  left: 6px;
-  max-width: calc(100% - 28px);
+  top: 4px;
+  right: 2px;
+  left: 2px;
+  overflow: hidden;
   color: rgb(var(--v-theme-info));
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.1;
-  text-align: start;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.cal-cell__premiere--inline {
-  position: static;
-  margin-right: 6px;
+.cal-cell--premiere .cal-cell__number {
+  margin-top: 10px;
 }
 .cal-cell__dots {
-  position: absolute;
-  right: 0;
-  bottom: 8px;
-  left: 0;
   display: flex;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
+  height: 7px;
 }
 .cal-dot {
   display: inline-block;
@@ -292,46 +303,77 @@ const cells = computed(() =>
 .cal-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin-top: 16px;
-  font-size: 0.75rem;
+  gap: 8px 16px;
+  margin-top: 14px;
+  font-size: 12px;
 }
 .cal-legend__item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-/* Mobile (§4 bis) : cases de 44 px, numéro centré, points de 5 px. */
+.cal-legend .cal-dot {
+  width: 8px;
+  height: 8px;
+}
+.cal-legend__premiere {
+  color: rgb(var(--v-theme-info));
+  font-weight: 700;
+}
+/* Mobile : padding 12, tête de 44 px, cases de 44 px au rayon 12, numéro de
+   14 px, points de 6 px. */
 @media (max-width: 959px) {
   .cal-month {
-    padding: 16px 12px;
+    padding: 12px;
   }
   .cal-month__head {
-    gap: 0;
+    gap: 6px;
+    min-height: 44px;
     margin-bottom: 8px;
     padding-left: 4px;
   }
+  .cal-month__title {
+    font-size: 18px;
+  }
+  /* Rangée des jours de la semaine à sa hauteur, puis rangées de 44 px au
+     moins. */
   .cal-grid {
-    gap: 4px;
+    grid-template-rows: auto;
+    grid-auto-rows: minmax(44px, auto);
+    gap: 6px;
+  }
+  .cal-grid__weekday {
+    font-size: 12px;
   }
   .cal-cell {
-    min-height: 0;
-    height: 44px;
-    aspect-ratio: auto;
-    border-radius: 8px;
+    gap: 3px;
+    height: auto;
+    min-height: 44px;
+    border-radius: 12px;
   }
   .cal-cell__number {
-    top: 5px;
-    right: 0;
-    left: 0;
-    text-align: center;
+    font-size: 14px;
   }
   .cal-cell__dots {
-    bottom: 6px;
+    gap: 3px;
+    height: 6px;
   }
   .cal-cell__dots .cal-dot {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
+  }
+  /* Étiquette dans le flux, sur deux lignes (« Nouv. / saison »). */
+  .cal-cell--premiere {
+    padding: 4px 2px;
+  }
+  .cal-cell__premiere {
+    position: static;
+    font-size: 9px;
+    line-height: 1.05;
+    white-space: normal;
+  }
+  .cal-cell--premiere .cal-cell__number {
+    margin-top: 0;
   }
 }
 </style>

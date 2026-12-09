@@ -21,7 +21,10 @@ import { api } from '../../app/api/client';
 import { apiErrorText } from '../../app/api/error-text';
 import { useFormat } from '../../app/format';
 import { useNotifyStore } from '../../app/stores/notify';
-import { msRefresh } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msLiveTv, msMonitorHeart, msRefresh } from '../../components/symbols';
+import SettingsSectionHead from './SettingsSectionHead.vue';
 
 const PLAYBACK_ALERTS_KEY = ['admin', 'settings', 'playback-alerts'] as const;
 const URL = '/api/admin/settings/playback-alerts';
@@ -106,80 +109,107 @@ const check = useMutation({
 
 <template>
   <section id="section-playback-alerts" data-section="playback-alerts">
-    <h2 class="text-title-large mb-1">{{ t('admin.playback_alerts.title') }}</h2>
-    <p class="text-body-medium text-muted mb-4">{{ t('admin.playback_alerts.description') }}</p>
+    <SettingsSectionHead
+      :title="t('admin.playback_alerts.title')"
+      :description="t('admin.playback_alerts.description')"
+    />
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="query.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <v-form v-else @submit.prevent="valid && save.mutate()">
-      <v-card variant="outlined" class="mb-4">
-        <v-card-text class="playback-rules">
-          <div class="playback-rule">
-            <v-switch
-              v-model="form.transcodesEnabled"
-              color="primary"
-              :label="t('admin.playback_alerts.transcodes')"
-              :hint="t('admin.playback_alerts.transcodes_hint')"
-              persistent-hint
-              inset
-              data-test="playback-transcodes"
-            />
-            <v-text-field
-              v-if="form.transcodesEnabled"
-              v-model.number="form.transcodesMax"
-              type="number"
-              :min="1"
-              :max="PLAYBACK_TRANSCODES_MAX"
-              :label="t('admin.playback_alerts.transcodes_max')"
-              :rules="[between(1, PLAYBACK_TRANSCODES_MAX)]"
-              data-test="playback-transcodes-max"
-            />
-          </div>
-          <div class="playback-rule">
-            <v-switch
-              v-model="form.bandwidthEnabled"
-              color="primary"
-              :label="t('admin.playback_alerts.bandwidth')"
-              :hint="t('admin.playback_alerts.bandwidth_hint')"
-              persistent-hint
-              inset
-              data-test="playback-bandwidth"
-            />
-            <v-text-field
-              v-if="form.bandwidthEnabled"
-              v-model.number="form.bandwidthMaxMbps"
-              type="number"
-              :min="1"
-              :max="PLAYBACK_BANDWIDTH_MAX_MBPS"
-              :label="t('admin.playback_alerts.bandwidth_max')"
-              :suffix="t('admin.playback_alerts.mbps')"
-              :rules="[between(1, PLAYBACK_BANDWIDTH_MAX_MBPS)]"
-              data-test="playback-bandwidth-max"
-            />
-          </div>
+    <v-form v-else class="hb-stack" @submit.prevent="valid && save.mutate()">
+      <SettingsCard :title="t('admin.playback_alerts.rules_title')" :icon="msLiveTv">
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.playback_alerts.transcodes')"
+          :help="t('admin.playback_alerts.transcodes_hint')"
+          inline
+        >
+          <v-switch
+            v-model="form.transcodesEnabled"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            hide-details
+            data-test="playback-transcodes"
+            data-setting="playback-transcodes"
+          />
+        </SettingRow>
+        <SettingRow
+          v-if="form.transcodesEnabled"
+          v-slot="{ labelId }"
+          :title="t('admin.playback_alerts.transcodes_max')"
+        >
+          <v-text-field
+            v-model.number="form.transcodesMax"
+            type="number"
+            :min="1"
+            :max="PLAYBACK_TRANSCODES_MAX"
+            :aria-labelledby="labelId"
+            :rules="[between(1, PLAYBACK_TRANSCODES_MAX)]"
+            density="compact"
+            data-test="playback-transcodes-max"
+          />
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.playback_alerts.bandwidth')"
+          :help="t('admin.playback_alerts.bandwidth_hint')"
+          inline
+        >
+          <v-switch
+            v-model="form.bandwidthEnabled"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            hide-details
+            data-test="playback-bandwidth"
+            data-setting="playback-bandwidth"
+          />
+        </SettingRow>
+        <SettingRow
+          v-if="form.bandwidthEnabled"
+          v-slot="{ labelId }"
+          :title="t('admin.playback_alerts.bandwidth_max')"
+        >
+          <v-text-field
+            v-model.number="form.bandwidthMaxMbps"
+            type="number"
+            :min="1"
+            :max="PLAYBACK_BANDWIDTH_MAX_MBPS"
+            :aria-labelledby="labelId"
+            :suffix="t('admin.playback_alerts.mbps')"
+            :rules="[between(1, PLAYBACK_BANDWIDTH_MAX_MBPS)]"
+            density="compact"
+            data-test="playback-bandwidth-max"
+          />
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.playback_alerts.transcode_4k')"
+          :help="t('admin.playback_alerts.transcode_4k_hint')"
+          inline
+        >
           <v-switch
             v-model="form.transcode4kEnabled"
-            color="primary"
-            :label="t('admin.playback_alerts.transcode_4k')"
-            :hint="t('admin.playback_alerts.transcode_4k_hint')"
-            persistent-hint
-            inset
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            hide-details
             data-test="playback-4k"
+            data-setting="playback-4k"
           />
-        </v-card-text>
-      </v-card>
+        </SettingRow>
+      </SettingsCard>
 
-      <v-card variant="outlined" class="mb-4" data-test="playback-snapshot">
-        <v-card-title class="text-title-small">{{
-          t('admin.playback_alerts.snapshot.title')
-        }}</v-card-title>
-        <v-card-text v-if="snapshot === null" class="text-body-medium text-muted">{{
-          t('admin.playback_alerts.snapshot.none')
-        }}</v-card-text>
-        <v-card-text v-else>
-          <p class="text-body-medium mb-1" data-test="playback-snapshot-values">
+      <SettingsCard
+        :title="t('admin.playback_alerts.snapshot.title')"
+        :icon="msMonitorHeart"
+        data-test="playback-snapshot"
+      >
+        <p v-if="snapshot === null" class="playback-snapshot__text text-muted">
+          {{ t('admin.playback_alerts.snapshot.none') }}
+        </p>
+        <div v-else class="playback-snapshot">
+          <p class="playback-snapshot__text" data-test="playback-snapshot-values">
             {{
               t('admin.playback_alerts.snapshot.values', {
                 streams: snapshot.streams,
@@ -189,7 +219,7 @@ const check = useMutation({
               })
             }}
           </p>
-          <p class="text-body-small text-muted mb-0">
+          <p class="playback-snapshot__meta">
             {{
               snapshot.sources.length === 0
                 ? t('admin.playback_alerts.snapshot.no_source', {
@@ -212,25 +242,27 @@ const check = useMutation({
               >{{ t(`admin.playback_alerts.breached.${rule}`) }}</v-chip
             >
           </div>
-        </v-card-text>
-      </v-card>
+        </div>
+      </SettingsCard>
 
-      <div class="d-flex flex-wrap ga-2">
-        <v-btn
-          type="submit"
-          color="primary"
-          :disabled="!dirty || !valid"
-          :loading="save.isPending.value"
-          data-test="playback-save"
-          >{{ t('common.action.save') }}</v-btn
-        >
+      <div class="d-flex flex-wrap justify-end ga-2">
         <v-btn
           variant="tonal"
+          color="primary"
           :prepend-icon="msRefresh"
           :loading="check.isPending.value"
           data-test="playback-check"
           @click="check.mutate()"
           >{{ t('admin.playback_alerts.check') }}</v-btn
+        >
+        <v-btn
+          type="submit"
+          color="primary"
+          variant="flat"
+          :disabled="!dirty || !valid"
+          :loading="save.isPending.value"
+          data-test="playback-save"
+          >{{ t('common.action.save') }}</v-btn
         >
       </div>
     </v-form>
@@ -238,16 +270,21 @@ const check = useMutation({
 </template>
 
 <style scoped>
-.playback-rules {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+/* Dernier relevé : valeurs en chiffres tabulaires, sources en 13 px `muted`. */
+.playback-snapshot {
+  padding: 4px 0 14px;
 }
-/* Interrupteur et seuil côte à côte sur desktop, l'un sous l'autre sur mobile. */
-.playback-rule {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px 16px;
-  align-items: start;
+.playback-snapshot__text {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+p.playback-snapshot__text.text-muted {
+  padding: 4px 0 14px;
+}
+.playback-snapshot__meta {
+  margin: 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
 }
 </style>

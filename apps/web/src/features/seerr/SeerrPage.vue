@@ -44,7 +44,7 @@ const main = computed(() =>
 </script>
 
 <template>
-  <v-container fluid data-test="seerr-page">
+  <v-container fluid class="hb-page" data-test="seerr-page">
     <ServiceDownBanner service="seerr" />
     <PageHeader
       :service="heading ? undefined : 'seerr'"

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Chiffres clés d'une fiche (notes, qualité, taille…) en ligne, valeurs en
-// police mono (« IMDb 8,1 · TMDB 70 % ») ; les valeurs absentes sont omises
+// chiffres tabulaires (« IMDb 8,1 · TMDB 70 % ») ; les valeurs absentes sont omises
 // par l'appelant.
 defineProps<{ facts: { key: string; label: string; value: string }[] }>();
 </script>
@@ -10,7 +10,7 @@ defineProps<{ facts: { key: string; label: string; value: string }[] }>();
   <dl v-if="facts.length > 0" class="detail-facts" data-test="detail-facts">
     <div v-for="fact in facts" :key="fact.key" class="detail-facts__item">
       <dt>{{ fact.label }}</dt>
-      <dd class="mono" :title="fact.value">{{ fact.value }}</dd>
+      <dd class="num" :title="fact.value">{{ fact.value }}</dd>
     </div>
   </dl>
 </template>

@@ -28,6 +28,7 @@ import {
   summaryFields,
   type ProwlarrProviderFamilyId,
 } from './providers';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import EmptyState from '../../components/EmptyState.vue';
 
 const props = defineProps<{ family: ProwlarrProviderFamilyId }>();
@@ -122,14 +123,9 @@ const TRIGGER_BADGES = [
     :error="error"
   >
     <template #actions>
-      <v-btn
-        color="service"
-        size="small"
-        :prepend-icon="msAdd"
-        data-test="provider-add"
-        @click="edit(null)"
-        >{{ t(`${spec.prefix}.add_btn`) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="provider-add" @click="edit(null)">{{
+        t(`${spec.prefix}.add_btn`)
+      }}</v-btn>
     </template>
     <EmptyState
       v-if="items.length === 0"
@@ -141,28 +137,24 @@ const TRIGGER_BADGES = [
       "
       data-test="provider-empty"
     />
-    <div v-else class="prowlarr-providers mb-4">
+    <div v-else class="hb-card-grid mb-4">
       <v-card
         v-for="(item, index) in items"
         :key="item.id ?? `new-${index}`"
-        variant="flat"
-        border
+        variant="outlined"
         data-test="provider-card"
       >
         <v-card-text>
           <div class="d-flex align-center ga-2 mb-2">
             <div class="flex-grow-1 min-w-0">
-              <div class="font-weight-medium text-truncate">{{ item.name ?? '—' }}</div>
+              <div class="prowlarr-providers__name text-truncate">{{ item.name ?? '—' }}</div>
               <div class="text-body-small text-muted">{{ item.implementationName ?? '' }}</div>
             </div>
-            <v-chip
+            <StatusChip
               v-if="spec.showProtocol"
-              size="x-small"
-              label
-              variant="tonal"
-              :color="item.protocol === 'usenet' ? 'info' : 'primary'"
-              >{{ item.protocol === 'usenet' ? 'Usenet' : 'Torrent' }}</v-chip
-            >
+              :label="item.protocol === 'usenet' ? 'Usenet' : 'Torrent'"
+              color="info"
+            />
           </div>
           <dl class="prowlarr-providers__fields mb-2">
             <template v-for="field in summaryFields(item)" :key="field.label">
@@ -176,25 +168,23 @@ const TRIGGER_BADGES = [
           </dl>
           <div class="d-flex flex-wrap ga-1">
             <template v-if="family === 'downloadClients'">
-              <v-chip size="x-small" variant="tonal">{{
-                fillLegacy(t('prowlarr.download_clients.priority_label_tpl'), {
-                  VALUE: typeof item.priority === 'number' ? item.priority : 0,
-                })
-              }}</v-chip>
-              <v-chip
-                size="x-small"
-                variant="tonal"
-                :color="item.enable === true ? 'success' : undefined"
-                >{{
+              <StatusChip
+                :label="
+                  fillLegacy(t('prowlarr.download_clients.priority_label_tpl'), {
+                    VALUE: typeof item.priority === 'number' ? item.priority : 0,
+                  })
+                "
+              />
+              <StatusChip
+                :label="
                   t(item.enable === true ? 'prowlarr.common.active' : 'prowlarr.common.disabled')
-                }}</v-chip
-              >
+                "
+                :color="item.enable === true ? 'success' : undefined"
+              />
             </template>
             <template v-if="family === 'notifications'">
               <template v-for="[key, label] in TRIGGER_BADGES" :key="key">
-                <v-chip v-if="item[key] === true" size="x-small" variant="tonal">{{
-                  t(label)
-                }}</v-chip>
+                <StatusChip v-if="item[key] === true" :label="t(label)" />
               </template>
             </template>
           </div>
@@ -248,10 +238,9 @@ const TRIGGER_BADGES = [
 </template>
 
 <style scoped>
-.prowlarr-providers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+.prowlarr-providers__name {
+  font-size: 15px;
+  font-weight: 700;
 }
 .prowlarr-providers__fields {
   display: grid;

@@ -14,14 +14,16 @@ import {
   useNotifyStore,
 } from '../src/app/stores/notify';
 import { useSessionStore } from '../src/app/stores/session';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
+import { ADMIN, bootstrapOf, fakeFetch, mountApp, setViewportWidth, settle } from './helpers';
 
 /** Laisse se régler les promesses en attente. */
 const settleMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
+const desktopWidth = window.innerWidth;
 
 afterEach(() => {
+  setViewportWidth(desktopWidth);
   vi.unstubAllGlobals();
   localStorage.clear();
   document.body.innerHTML = '';
@@ -133,7 +135,7 @@ describe('temps relatif', () => {
 });
 
 describe('centre de notifications (barre du haut)', () => {
-  it('badge des non lues, liste, puis tout passe à « lu » à la fermeture', async () => {
+  it('point des non lues (nombre dans le nom), liste, puis tout passe à « lu » à la fermeture', async () => {
     fakeFetch({});
     const { wrapper } = await mountApp('/profil', bootstrapOf({ user: ADMIN }));
     await settle();
@@ -143,18 +145,73 @@ describe('centre de notifications (barre du haut)', () => {
     // Action de l'utilisateur : pas dans le centre.
     notify.success('users.flash.deleted');
     await settle();
-    expect(wrapper.get('[data-test="notification-badge"]').text()).toContain('2');
+    const bell = wrapper.get('[data-test="notification-center"]');
+    expect(bell.find('[data-test="notification-dot"]').exists()).toBe(true);
+    expect(bell.text()).not.toContain('2');
+    expect(bell.attributes('aria-label')).toBe(t('topbar.notifications.label', { count: 2 }));
 
-    await wrapper.get('[data-test="notification-center"]').trigger('click');
+    await bell.trigger('click');
     await settle();
+    // PC : panneau sous la cloche, pas de fenêtre modale.
+    const panel = document.body.querySelector('[data-test="notification-panel"]');
+    expect(panel?.getAttribute('role')).toBe('dialog');
+    expect(panel?.closest('.v-menu')).not.toBeNull();
     const items = document.body.querySelectorAll('[data-notification]');
     expect(items).toHaveLength(2);
     expect(items[0]?.textContent).toContain(t('downloads.toast.errored', { name: 'Film.mkv' }));
     expect(items[0]?.hasAttribute('data-unread')).toBe(true);
+    expect(items[0]?.querySelector('[data-test="notification-unread"]')).not.toBeNull();
 
-    await wrapper.get('[data-test="notification-center"]').trigger('click');
+    await bell.trigger('click');
     await settle();
     expect(notify.unread).toBe(0);
+    expect(bell.find('[data-test="notification-dot"]').exists()).toBe(false);
+  });
+
+  it('sous-ligne unique « détail · temps relatif », retrait d’une entrée', async () => {
+    fakeFetch({});
+    const { wrapper } = await mountApp('/profil', bootstrapOf({ user: ADMIN }));
+    await settle();
+    const notify = useNotifyStore();
+    notify.error(
+      'downloads.toast.errored',
+      { name: 'Film.mkv' },
+      {
+        toast: false,
+        description: { key: 'admin.flash.saved' },
+      },
+    );
+    notify.info('admin.flash.saved', undefined, { toast: false });
+    await wrapper.get('[data-test="notification-center"]').trigger('click');
+    await settle();
+    const metas = document.body.querySelectorAll('[data-test="notification-meta"]');
+    expect(metas).toHaveLength(2);
+    // La plus récente (sans détail) : le temps seul.
+    expect(metas[0]?.textContent.trim()).toBe(
+      relativeTime(Date.now(), Date.now(), i18n.global.locale.value),
+    );
+    expect(metas[1]?.textContent).toContain(`${t('admin.flash.saved')} · `);
+    expect(metas[1]?.querySelector('time')?.getAttribute('datetime')).toBeTruthy();
+
+    document.body.querySelector<HTMLElement>('[data-test="notification-remove"]')?.click();
+    await settle();
+    expect(notify.history).toHaveLength(1);
+  });
+
+  it('mobile : fenêtre modale nommée « Notifications »', async () => {
+    setViewportWidth(390);
+    fakeFetch({});
+    const { wrapper } = await mountApp('/plus', bootstrapOf({ user: ADMIN }));
+    await settle();
+    useNotifyStore().info('admin.flash.saved', undefined, { toast: false });
+    await wrapper.get('[data-test="notification-center"]').trigger('click');
+    await settle();
+    const dialog = document.body.querySelector('.v-dialog[role="dialog"]');
+    expect(dialog?.getAttribute('aria-label')).toBe(t('topbar.notifications.title'));
+    expect(
+      dialog?.querySelector('.notification-dialog [data-test="notification-panel"]'),
+    ).not.toBeNull();
+    expect(document.body.querySelectorAll('[data-notification]')).toHaveLength(1);
   });
 
   it('état vide et effacement', async () => {

@@ -70,7 +70,7 @@ function open(section: WeeklyDigestSection, item: WeeklyDigestItem): void {
 </script>
 
 <template>
-  <v-container class="weekly-digest py-6" data-test="weekly-digest-view">
+  <v-container fluid class="weekly-digest hb-page" data-test="weekly-digest-view">
     <PageHeader :title="t('weekly_digest.title')" :subtitle="period" />
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
@@ -81,7 +81,11 @@ function open(section: WeeklyDigestSection, item: WeeklyDigestItem): void {
       {{ t('weekly_digest.no_source') }}
     </p>
     <template v-else-if="digest">
-      <div v-if="sections.length > 0" class="stat-grid mb-6" data-test="weekly-digest-totals">
+      <div
+        v-if="sections.length > 0"
+        class="weekly-digest__tiles mb-6"
+        data-test="weekly-digest-totals"
+      >
         <StatTile
           v-for="section in sections"
           :key="section"
@@ -128,7 +132,7 @@ function open(section: WeeklyDigestSection, item: WeeklyDigestItem): void {
           />
         </MediaRow>
         <template v-else>
-          <h2 class="weekly-digest__title mb-1">{{ t(`weekly_digest.sections.${section}`) }}</h2>
+          <h2 class="hb-section-title mb-1">{{ t(`weekly_digest.sections.${section}`) }}</h2>
           <p class="text-body-medium text-muted mb-6">
             {{ t('weekly_digest.section_empty') }}
           </p>
@@ -136,7 +140,7 @@ function open(section: WeeklyDigestSection, item: WeeklyDigestItem): void {
       </section>
 
       <section v-if="watched" data-test="weekly-digest-watched" :data-source="watched.source">
-        <h2 class="weekly-digest__title mb-1">{{ t('weekly_digest.watched.title') }}</h2>
+        <h2 class="hb-section-title mb-1">{{ t('weekly_digest.watched.title') }}</h2>
         <p class="text-body-small text-muted mb-3">
           {{ t('weekly_digest.watched.source', { service: serviceLabel(watched.source) }) }}
         </p>
@@ -149,7 +153,7 @@ function open(section: WeeklyDigestSection, item: WeeklyDigestItem): void {
           >{{ t('watch_summary.unavailable') }}</v-alert
         >
         <template v-else>
-          <div class="stat-grid mb-4">
+          <div class="weekly-digest__tiles mb-4">
             <StatTile
               :label="t('watch_summary.tiles.watch_time')"
               :value="durationLabel(Math.round(watched.summary.totals.watchTimeMs / 1000))"
@@ -180,13 +184,26 @@ function open(section: WeeklyDigestSection, item: WeeklyDigestItem): void {
 </template>
 
 <style scoped>
-.weekly-digest__title {
-  font-size: 0.9375rem;
-  font-weight: 600;
+/* Tuiles des chiffres (design/cinema/DESIGN.md §4 bis, tuiles de l'Accueil) :
+   2 colonnes sur mobile, rangée sur PC. */
+.weekly-digest__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 .weekly-digest__ranks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+@media (min-width: 960px) {
+  .weekly-digest__tiles {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+  }
+  .weekly-digest__ranks {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+  }
 }
 </style>

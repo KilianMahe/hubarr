@@ -13,7 +13,7 @@ import {
   type ThemeControllerOptions,
 } from '../theme/controller';
 import { themeDefinitions, themeName } from '../theme/vuetify-theme';
-import { readThemeMode } from '../theme/mode';
+import { readThemeMode, systemPrefersDark, variantOf } from '../theme/mode';
 import { symbolAliases } from '../../components/symbols';
 import { materialSymbols } from './material-symbols';
 
@@ -22,19 +22,28 @@ export interface HubarrVuetify {
   theme: ThemeController;
 }
 
-/** Défauts communs des champs de filtre (V13). */
-export const FILTER_FIELD_DEFAULTS = { rounded: 'pill', hideDetails: true } as const;
+/**
+ * Champs de recherche et de filtre (design/cinema/DESIGN.md §5) : pilule de
+ * 48 px (`design-system.css`), sans message d'aide.
+ */
+export const FILTER_FIELD_DEFAULTS = {
+  rounded: 'pill',
+  hideDetails: true,
+  density: 'compact',
+} as const;
 
 /**
- * Champs de formulaire (design/refonte/DESIGN.md §6) : contour, 40 px de haut
- * (44 px sur mobile, `design-system.css`), rayon 10 px.
+ * Champs de formulaire (design/cinema/DESIGN.md §5) : contour, rayon 14 px,
+ * 48 px de haut sur PC et 52 px sur mobile (`design-system.css`).
  */
 export const FORM_FIELD_DEFAULTS = { variant: 'outlined', density: 'compact' } as const;
 
 /**
- * Défauts des composants (DESIGN.md §6) : boutons pleins sans ombre, cartes
- * sans ombre avec bordure 1 px. Les rayons et les hauteurs, que les props de
- * Vuetify ne savent pas donner en pixels, sont dans `design-system.css`.
+ * Défauts des composants (design/cinema/DESIGN.md §5 et §6) : boutons pleins
+ * sans ombre, cartes bordées sans ombre, interrupteur `inset` à l'accent,
+ * cases à l'accent, barres de progression sur le rail `track`, onglets
+ * soulignés à l'accent. Les rayons et les hauteurs, que les props de Vuetify
+ * ne savent pas donner en pixels, sont dans `design-system.css`.
  */
 export const COMPONENT_DEFAULTS = {
   VBtn: { variant: 'flat' },
@@ -45,6 +54,13 @@ export const COMPONENT_DEFAULTS = {
   VAutocomplete: FORM_FIELD_DEFAULTS,
   VCombobox: FORM_FIELD_DEFAULTS,
   VFileInput: FORM_FIELD_DEFAULTS,
+  VSwitch: { inset: true, color: 'primary', flat: true },
+  VCheckbox: { color: 'primary' },
+  VCheckboxBtn: { color: 'primary' },
+  // Rail `track` dans `design-system.css` (barres actives seulement : les
+  // chargeurs internes des champs et des cartes restent invisibles au repos).
+  VProgressLinear: { color: 'primary', height: 8, rounded: true },
+  VTabs: { sliderColor: 'primary' },
 } as const;
 
 export function createHubarrVuetify(options: ThemeControllerOptions = {}): HubarrVuetify {
@@ -68,7 +84,9 @@ export function createHubarrVuetify(options: ThemeControllerOptions = {}): Hubar
     },
     theme: {
       // Thème unique, variante choisie dans le navigateur (le contrôleur bascule).
-      defaultTheme: themeName(readThemeMode(options.storage)),
+      defaultTheme: themeName(
+        variantOf(readThemeMode(options.storage), systemPrefersDark(options.window)),
+      ),
       themes: themeDefinitions(),
     },
   });

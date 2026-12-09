@@ -1,24 +1,24 @@
 # Connecter Plex
 
-Hubarr dialogue directement avec votre [Plex Media Server](https://www.plex.tv) : résumé, lectures en cours, statistiques et historique sur la page **Plex** (`/plex`), source du sélecteur **Activité** à côté de Tautulli, Tracearr et Emby, et lien **Ouvrir dans Plex** sur les fiches films et séries. Plex seul suffit pour ce qui est en cours de lecture et pour les statistiques tirées de son historique ; Tautulli ajoute ce que l'historique ne porte pas (plateformes, mode de lecture, flux simultanés).
+Hubarr dialogue directement avec votre [Plex Media Server](https://www.plex.tv) : ses lectures en cours et son historique alimentent la page [Activité](./activite.md), fusionnés avec les autres sources, et les fiches films et séries ont un lien **Ouvrir dans Plex**. Plex seul suffit pour ce qui est en cours de lecture et pour les statistiques tirées de son historique ; Tautulli ou Tracearr ajoutent ce que l'historique ne porte pas (plateformes, mode de lecture, flux simultanés).
 
-## Page Plex
+## Dans la page Activité
 
-La page a des onglets, en haut sur ordinateur et dans la barre du bas sur téléphone. Les onglets **Résumé**, **En cours**, **Statistiques** et **Historique** sont ouverts à tout compte qui lit Plex ; **Utilisateurs** est réservé aux administrateurs. Un compte au niveau d'accès [**Personnel**](./utilisateurs.md#niveaux-d-acces) n'a que **Mon Plex** : `/plex` l'ouvre, sans onglets.
+Plex alimente les onglets fusionnés de la page [Activité](./activite.md) (résumé, en cours, statistiques, historique), pour tout compte qui lit Plex. Le nom de son serveur est celui du filtre par serveur.
 
-- **Résumé** (`/plex`) : temps de visionnage, lectures et spectateurs sur 7, 30 ou 90 jours, puis les cinq premiers spectateurs, films et séries, et les dernières lectures avec un lien vers **Historique**.
-- **En cours** (`/plex/en-cours`) :
-  - **En cours de lecture** : une ligne de résumé (Direct Play, Direct Stream, transcodages, bande passante répartie entre réseau local et Internet), puis une carte par lecture (affiche, titre, utilisateur et lecteur, mode de lecture, codecs et qualité, progression en minutes, **42 / 112 min**), poussées par le flux temps réel ; un clic ouvre son détail.
-  - **Derniers ajouts** : les 16 derniers films, épisodes et saisons ajoutés à Plex, avec leur ancienneté (la musique et les photos sont écartées) ; un clic ouvre l'aperçu rapide quand Plex connaît la fiche TMDB. La liste est relue au plus une fois par minute.
-  - **Bibliothèques** : chaque bibliothèque avec son nombre d'éléments et, pour les séries, d'épisodes ; relues toutes les 5 minutes.
-- **Mon Plex** (`/plex/moi`) : votre suivi de lecture, quand votre compte Hubarr est [relié à un compte Plex](./utilisateurs.md#comptes-plex) qui a accès au serveur : **Reprendre** (films et épisodes commencés, avec une barre d'avancement) et **À suivre** (prochains épisodes des séries que vous suivez) en rangées, puis **Séries en pause** en grille (en rangée défilante sur téléphone) : les séries commencées et pas finies qui ne sont dans aucune des deux rangées (Plex garde une série dans **À suivre** tant que vous la regardez, 16 semaines par défaut). Un clic ouvre l'aperçu rapide. Sans compte relié, un message l'indique.
-- **Statistiques** (`/plex/statistiques`) : sur 7, 30 ou 90 jours, pour tous les utilisateurs ou l'un d'eux : le film et la série les plus vus, l'utilisateur le plus actif et le jour le plus chargé, puis les lectures par jour de la semaine, par jour, par heure et par utilisateur, films et épisodes à part.
-- **Historique** (`/plex/historique`) : toutes les lectures, les plus récentes d'abord (25 à la fois, **Charger plus**), avec l'utilisateur, la date et la durée du titre ; filtre par utilisateur. Un clic ouvre l'aperçu rapide quand le titre est encore sur le serveur.
-- **Utilisateurs** (administrateurs seulement, `/plex/utilisateurs`) : lectures, temps de visionnage et spectateurs des 30 derniers jours, puis une carte par utilisateur Plex (le propriétaire et les utilisateurs avec qui le serveur est partagé) avec ses lectures et son temps de visionnage sur 30 jours, sa dernière activité (sa lecture la plus récente dans l'historique) et le compte relié dans Hubarr. La liste reste légère : la progression d'un utilisateur n'est lue qu'à l'ouverture de sa page. Une carte ouvre la page de l'utilisateur, construite comme la vôtre : les mêmes chiffres avec ses titres en cours et ses séries en pause, puis ses **Reprendre**, **À suivre** et **Séries en pause**. La liste est relue au plus toutes les 5 minutes, la page d'un utilisateur toutes les minutes.
+- **En cours** : les lectures de Plex, fusionnées avec les mêmes lectures vues par Tracearr ou Tautulli, puis sa rangée **Derniers ajouts** (les 16 derniers films, épisodes et saisons, sans la musique ni les photos ; un clic ouvre l'aperçu rapide quand Plex connaît la fiche TMDB ; relue au plus une fois par minute) et ses **Bibliothèques** (nombre d'éléments et, pour les séries, d'épisodes ; relues toutes les 5 minutes).
+
+### Mon Plex
+
+**Mon Plex** (`/activite/mon-plex`) montre votre suivi de lecture, quand votre compte Hubarr est [relié à un compte Plex](./utilisateurs.md#comptes-plex) qui a accès au serveur : **Reprendre** (films et épisodes commencés, avec une barre d'avancement) et **À suivre** (prochains épisodes des séries que vous suivez) en rangées, puis **Séries en pause** en grille (en rangée défilante sur téléphone) : les séries commencées et pas finies qui ne sont dans aucune des deux rangées (Plex garde une série dans **À suivre** tant que vous la regardez, 16 semaines par défaut). Un clic ouvre l'aperçu rapide. Sans compte relié, un message l'indique. Un compte au niveau d'accès [**Personnel**](./utilisateurs.md#niveaux-d-acces) n'a que cet onglet.
+
+### Utilisateurs
+
+Dans l'onglet **Utilisateurs** (administrateurs seulement), une section **Plex** montre les lectures, le temps de visionnage et les spectateurs des 30 derniers jours, puis une carte par utilisateur Plex (le propriétaire et les utilisateurs avec qui le serveur est partagé) avec ses lectures et son temps de visionnage sur 30 jours, sa dernière activité (sa lecture la plus récente dans l'historique) et le compte relié dans Hubarr. La liste reste légère : la progression d'un utilisateur n'est lue qu'à l'ouverture de sa page. Une carte ouvre la page de l'utilisateur (`/activite/utilisateurs/plex/…`), construite comme la vôtre : les mêmes chiffres avec ses titres en cours et ses séries en pause, puis ses **Reprendre**, **À suivre** et **Séries en pause**. La liste est relue au plus toutes les 5 minutes, la page d'un utilisateur toutes les minutes.
 
 ### Ce que donne l'historique
 
-Le résumé, les statistiques et les chiffres des utilisateurs viennent de l'historique des lectures du serveur (films et épisodes ; la musique est écartée), lu sur les 90 derniers jours (les 5 000 dernières lectures au plus) et gardé 10 minutes. Plex n'enregistre ni la durée d'une lecture, ni la plateforme, ni le mode de lecture : le temps de visionnage est estimé d'après la durée de chaque titre vu, et il n'y a ni classement des clients, ni part transcodée. Les jours et les heures suivent le fuseau du serveur Hubarr (`TZ`).
+L'historique des lectures de Plex (films et épisodes ; la musique est écartée) est lu sur les 365 derniers jours, dans la limite des 5 000 dernières lectures, et recopié dans la base de Hubarr : ensuite, seules les nouvelles lectures sont lues, et l'historique est relu en entier une fois par jour (voir [Activité](./activite.md)). La durée de chaque titre est lue une fois, à la recopie de sa lecture : elle reste connue quand le titre quitte Plex. Plex n'enregistre ni la durée d'une lecture, ni la plateforme, ni le mode de lecture : le temps de visionnage est estimé d'après la durée de chaque titre vu, et le début d'une lecture d'après sa fin et cette durée. Quand Tracearr ou Tautulli ont aussi vu la lecture, leurs chiffres l'emportent. Les jours et les heures suivent le fuseau du serveur Hubarr (`TZ`).
 
 ### Comment Hubarr lit la progression de chacun
 
@@ -55,7 +55,7 @@ Un élément ajouté à Plex tôt, avant la publication de ses métadonnées, ga
 2. Hubarr liste les serveurs dont ce compte est propriétaire (les serveurs seulement partagés avec lui sont écartés : leur jeton ne donne accès ni à l'historique, ni aux lectures, ni aux utilisateurs). Choisissez le serveur, puis l'une de ses adresses : locale d'abord, puis distante ; le relais de Plex est signalé, car il limite le débit.
 3. **Utiliser ce serveur** remplit l'URL et le jeton et lance le test ; enregistrez.
 
-Hubarr ne garde que le jeton du serveur, jamais celui de votre compte Plex. Il apparaît dans Plex sous **Appareils autorisés** : si vous y retirez Hubarr, ou si Plex refuse le jeton, la page **Plex** vous invite à vous reconnecter à Plex depuis les paramètres. Se connecter à Hubarr avec Plex ne remplace jamais le jeton du service.
+Hubarr ne garde que le jeton du serveur, jamais celui de votre compte Plex. Il apparaît dans Plex sous **Appareils autorisés** : si vous y retirez Hubarr, ou si Plex refuse le jeton, la page **Activité** vous invite à vous reconnecter à Plex depuis les paramètres. Se connecter à Hubarr avec Plex ne remplace jamais le jeton du service.
 
 ### À la main
 

@@ -8,8 +8,8 @@ import {
   DARK_PALETTE,
   LIGHT_PALETTE,
   PLEX_SIGN_IN_BUTTON,
-  type ThemeMode,
   type ThemePalette,
+  type ThemeVariant,
 } from '@hubarr/shared';
 import type { ThemeDefinition } from 'vuetify';
 
@@ -26,9 +26,15 @@ export type Definition = Required<Pick<ThemeDefinition, 'dark'>> & {
  * `bg-*` et `text-*` : `bg-surface-alt`, `bg-sidebar`, `text-subtle`,
  * `text-muted`, `text-faint`, `bg-accent-soft`, `bg-warning-soft`…
  *
+ * Rôles Cinéma (design/cinema/DESIGN.md §2) : `track` (rails des jauges),
+ * `bar` et `bar-2` (graphiques), `pill`/`on-pill` (onglet, puce et segmenté
+ * actifs), `neutral-soft` ; l'ombre des éléments flottants passe par les
+ * variables `shadow-color` (reprise par les élévations de Vuetify) et
+ * `shadow-floating-opacity` (`--hb-shadow-floating`).
+ *
  * Les couleurs `service*` sont celles de l'ancienne teinte par service : elles
  * reprennent l'accent, unique désormais, le temps que les écrans passent à
- * `primary` au fil de la refonte (design/refonte/DESIGN.md §6.3).
+ * `primary` au fil de la refonte.
  */
 export function definitionFor(palette: ThemePalette): Definition {
   const colors: Record<string, string> = {
@@ -39,7 +45,6 @@ export function definitionFor(palette: ThemePalette): Definition {
     'surface-alt': palette.surfaceAlt,
     'surface-active': palette.surfaceActive,
     sidebar: palette.sidebar,
-    topbar: palette.topbar,
     control: palette.control,
     divider: palette.divider,
     subtle: palette.textSubtle,
@@ -59,10 +64,15 @@ export function definitionFor(palette: ThemePalette): Definition {
     info: palette.info,
     'info-soft': palette.infoSoft,
     neutral: palette.neutral,
+    'neutral-soft': palette.neutralSoft,
+    track: palette.track,
+    bar: palette.bar,
+    'bar-2': palette.bar2,
+    pill: palette.pill,
+    'on-pill': palette.onPill,
     service: palette.primary,
     'on-service': palette.onPrimary,
     'service-text': palette.primary,
-    'service-bar': palette.topbar,
     'service-container': palette.accentSoft,
     'on-service-container': palette.onAccentSoft,
     // Boutons de connexion à Plex : couleur de l'application officielle.
@@ -72,7 +82,8 @@ export function definitionFor(palette: ThemePalette): Definition {
   const variables: Record<string, string | number> = {
     'border-color': palette.border,
     'border-opacity': palette.borderOpacity,
-    'topbar-opacity': palette.topbarOpacity,
+    'shadow-color': palette.shadow,
+    'shadow-floating-opacity': palette.shadowOpacity,
   };
   return { dark: palette.dark, colors, variables };
 }
@@ -85,6 +96,6 @@ export function themeDefinitions(): Record<HubarrThemeName, Definition> {
   };
 }
 
-export function themeName(mode: ThemeMode): HubarrThemeName {
-  return THEME_NAMES[mode];
+export function themeName(variant: ThemeVariant): HubarrThemeName {
+  return THEME_NAMES[variant];
 }

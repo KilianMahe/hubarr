@@ -44,12 +44,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="text-center py-10" data-test="bazarr-warming">
-    <v-progress-circular indeterminate color="service" class="mb-4" />
+    <v-progress-circular indeterminate color="primary" class="mb-4" />
     <p class="text-title-medium">{{ t('bazarr.warming.title') }}</p>
     <p class="text-body-medium text-muted mb-4">{{ t('bazarr.warming.subtitle') }}</p>
     <v-btn
       v-if="attempts >= WARMING_SCHEDULE.length"
-      color="service"
+      color="primary"
+      variant="flat"
       :loading="retrying"
       data-test="bazarr-warming-retry"
       @click="retry"

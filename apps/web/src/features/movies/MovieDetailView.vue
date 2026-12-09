@@ -24,7 +24,7 @@ import {
   msBookmark,
   msBookmarkFill,
   msCheckCircle,
-  msChevronRight,
+  msArrowForward,
   msDelete,
   msDescription,
   msEdit,
@@ -51,6 +51,7 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailFacts from '../../components/ds/DetailFacts.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
+import MetaLine from '../../components/ds/MetaLine.vue';
 import DetailState from '../../components/ds/DetailState.vue';
 import DetailTabs from '../../components/ds/DetailTabs.vue';
 import { useDetailTab } from '../../app/detail-tab';
@@ -887,15 +888,11 @@ function onFilesChanged(): void {
         >
           {{ t('media.films.detail.original_title_prefix') }}{{ movie.originalTitle }}
         </div>
-        <div v-if="movie" class="d-flex flex-wrap align-center ga-2 text-body-medium detail-soft">
+        <MetaLine v-if="movie" :muted="false" class="movie-page__meta" data-test="movie-meta">
           <WatchedBadge v-if="watched" :progress="{ kind: 'all' }" />
-          <span v-if="movie.runtime">{{ formatRuntime(movie.runtime) }}</span>
-          <v-chip v-if="movie.certification" size="x-small" label variant="outlined">{{
-            movie.certification
-          }}</v-chip>
-          <v-chip v-for="genre in movie.genres" :key="genre" size="x-small" variant="tonal">{{
-            genre
-          }}</v-chip>
+          <span v-if="movie.runtime" class="num">{{ formatRuntime(movie.runtime) }}</span>
+          <span v-if="movie.certification">{{ movie.certification }}</span>
+          <span v-for="genre in movie.genres" :key="genre">{{ genre }}</span>
           <a v-if="imdbUrl" :href="imdbUrl" target="_blank" rel="noopener" class="detail-link"
             >IMDb</a
           >
@@ -903,7 +900,7 @@ function onFilesChanged(): void {
             >TMDB</a
           >
           <OpenInPlexLink type="movie" :tmdb-id="movie.tmdbId" :imdb-id="movie.imdbId" />
-        </div>
+        </MetaLine>
         <DetailFacts v-if="movie" :facts="facts" />
       </template>
 
@@ -1021,6 +1018,7 @@ function onFilesChanged(): void {
             <DetailCard
               :title="t('media.detail.file')"
               :icon="msDescription"
+              class="detail-page__span-7"
               data-test="movie-file-card"
             >
               <dl v-if="techSummary.length > 0" class="movie-page__tech">
@@ -1036,7 +1034,7 @@ function onFilesChanged(): void {
                   </dd>
                 </template>
               </dl>
-              <div v-else class="movie-page__empty" data-test="movie-file-empty">
+              <div v-else class="detail-empty" data-test="movie-file-empty">
                 <div class="text-body-medium font-weight-medium">
                   {{ t('media.detail.no_file_title') }}
                 </div>
@@ -1053,8 +1051,8 @@ function onFilesChanged(): void {
               <v-btn
                 variant="text"
                 size="small"
-                class="px-0 mt-2"
-                :append-icon="msChevronRight"
+                class="detail-link-action mt-2"
+                :append-icon="msArrowForward"
                 data-test="movie-goto-files"
                 @click="tab = 'fichiers'"
                 >{{ t('media.films.detail.manage_files') }}</v-btn
@@ -1064,6 +1062,7 @@ function onFilesChanged(): void {
             <DetailCard
               :title="t('media.films.detail.history')"
               :icon="msHistory"
+              class="detail-page__span-5"
               data-test="movie-history-card"
             >
               <v-progress-linear v-if="history.isPending.value" indeterminate color="service" />
@@ -1077,38 +1076,42 @@ function onFilesChanged(): void {
               <v-btn
                 variant="text"
                 size="small"
-                class="px-0"
-                :append-icon="msChevronRight"
+                class="detail-link-action"
+                :append-icon="msArrowForward"
                 data-test="movie-goto-history"
                 @click="tab = 'historique'"
                 >{{ t('common.action.view_all') }}</v-btn
               >
             </DetailCard>
+
+            <DetailCard
+              v-if="cast.length > 0"
+              :title="t('media.films.detail.cast')"
+              class="detail-page__wide"
+              data-test="movie-cast-summary"
+            >
+              <MovieCredits :people="cast" :limit="CAST_PREVIEW" @more="tab = 'distribution'">
+                <template #action="{ person }">
+                  <button
+                    v-if="person.personTmdbId !== null"
+                    v-write
+                    type="button"
+                    class="movie-page__follow"
+                    :class="{ 'movie-page__follow--on': isFollowed(person) }"
+                    :aria-pressed="isFollowed(person)"
+                    :title="t('media.films.detail.bookmark_artist')"
+                    :aria-label="followLabel(person)"
+                    data-test="person-follow"
+                    @click="toggleFollow(person)"
+                  >
+                    <v-icon :icon="isFollowed(person) ? msBookmarkFill : msBookmark" size="16" />
+                  </button>
+                </template>
+              </MovieCredits>
+            </DetailCard>
           </div>
 
-          <section v-if="cast.length > 0" class="mt-6" data-test="movie-cast-summary">
-            <h2 class="movie-page__section">{{ t('media.films.detail.cast') }}</h2>
-            <MovieCredits :people="cast" :limit="CAST_PREVIEW" @more="tab = 'distribution'">
-              <template #action="{ person }">
-                <button
-                  v-if="person.personTmdbId !== null"
-                  v-write
-                  type="button"
-                  class="movie-page__follow"
-                  :class="{ 'movie-page__follow--on': isFollowed(person) }"
-                  :aria-pressed="isFollowed(person)"
-                  :title="t('media.films.detail.bookmark_artist')"
-                  :aria-label="followLabel(person)"
-                  data-test="person-follow"
-                  @click="toggleFollow(person)"
-                >
-                  <v-icon :icon="isFollowed(person) ? msBookmarkFill : msBookmark" size="16" />
-                </button>
-              </template>
-            </MovieCredits>
-          </section>
-
-          <DetailSuggestions type="movie" :tmdb-id="movie.tmdbId" class="mt-6" />
+          <DetailSuggestions type="movie" :tmdb-id="movie.tmdbId" class="mt-4" />
         </template>
 
         <!-- Fichiers : informations techniques, extras, renommage, gestion -->
@@ -1437,12 +1440,18 @@ function onFilesChanged(): void {
   font-size: 0.9375rem;
   font-weight: 600;
 }
-.movie-page__empty {
-  padding: 16px;
-  border: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 12px;
-}
 .movie-page__follow--on {
-  color: rgb(var(--v-theme-service-text));
+  color: rgb(var(--v-theme-primary));
+}
+/* Méta du bandeau : texte du bandeau, 14 px (13 px sur mobile). */
+.movie-page__meta {
+  font-size: inherit !important;
+}
+.movie-page__meta :deep(a) {
+  font-weight: 700;
+  text-decoration: none;
+}
+.movie-page__meta :deep(a:hover) {
+  text-decoration: underline;
 }
 </style>

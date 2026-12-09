@@ -65,33 +65,32 @@ function openPreview(instance: AutoImportInstance): void {
 
 <template>
   <div data-test="auto-import-instances">
-    <h3 class="text-title-small">{{ t('admin.tasks.arr_auto_import.instances_title') }}</h3>
-    <p class="text-body-medium text-muted mb-2">
+    <h4 class="hb-micro-label">{{ t('admin.tasks.arr_auto_import.instances_title') }}</h4>
+    <p class="auto-import__hint">
       {{ t('admin.tasks.arr_auto_import.instances_hint') }}
     </p>
     <v-progress-linear v-if="instances.isPending.value" indeterminate color="primary" />
-    <p v-else-if="list.length === 0" class="text-body-medium text-muted">
+    <p v-else-if="list.length === 0" class="auto-import__hint">
       {{ t('admin.tasks.arr_auto_import.instances_empty') }}
     </p>
-    <v-list v-else density="compact" class="bg-transparent border rounded-lg py-0">
-      <template v-for="(instance, index) in list" :key="keyOf(instance)">
-        <v-divider v-if="index > 0" />
-        <v-list-item
-          class="auto-import-instance"
-          :data-test="`auto-import-instance-${keyOf(instance)}`"
-        >
-          <template #prepend>
-            <v-checkbox-btn
-              :model-value="instance.enabled"
-              :aria-label="instance.name"
-              :disabled="save.isPending.value"
-              color="primary"
-              data-test="auto-import-instance-enabled"
-              @update:model-value="save.mutate(instance)"
-            />
-          </template>
-          <v-list-item-title class="text-wrap">{{ instance.name }}</v-list-item-title>
-          <v-list-item-subtitle class="text-wrap">
+    <ul v-else class="hb-list-card">
+      <li
+        v-for="instance in list"
+        :key="keyOf(instance)"
+        class="hb-list-card__row auto-import-instance"
+        :data-test="`auto-import-instance-${keyOf(instance)}`"
+      >
+        <v-checkbox-btn
+          :model-value="instance.enabled"
+          :aria-label="instance.name"
+          :disabled="save.isPending.value"
+          class="flex-grow-0"
+          data-test="auto-import-instance-enabled"
+          @update:model-value="save.mutate(instance)"
+        />
+        <div class="hb-list-card__main">
+          <div class="hb-list-card__title">{{ instance.name }}</div>
+          <div class="hb-list-card__meta">
             <template v-if="serviceLabel(instance) !== instance.name"
               >{{ serviceLabel(instance) }} ·
             </template>
@@ -103,32 +102,40 @@ function openPreview(instance: AutoImportInstance): void {
                   })
                 : t('admin.tasks.never_run')
             }}
-          </v-list-item-subtitle>
-          <template #append>
-            <v-btn
-              variant="text"
-              size="small"
-              color="primary"
-              :prepend-icon="msVisibility"
-              :aria-label="
-                t('admin.tasks.arr_auto_import.open_preview_of', { name: instance.name })
-              "
-              data-test="auto-import-instance-preview"
-              @click="openPreview(instance)"
-              >{{ t('admin.tasks.arr_auto_import.open_preview') }}</v-btn
-            >
-          </template>
-        </v-list-item>
-      </template>
-    </v-list>
+          </div>
+        </div>
+        <v-btn
+          variant="text"
+          size="small"
+          color="primary"
+          :prepend-icon="msVisibility"
+          :aria-label="t('admin.tasks.arr_auto_import.open_preview_of', { name: instance.name })"
+          data-test="auto-import-instance-preview"
+          @click="openPreview(instance)"
+          >{{ t('admin.tasks.arr_auto_import.open_preview') }}</v-btn
+        >
+      </li>
+    </ul>
     <AutoImportPreviewDialog v-if="previewed" v-model="previewOpen" :instance="previewed" />
   </div>
 </template>
 
 <style scoped>
+.auto-import__hint {
+  margin: 4px 0 8px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+/* Mobile : « Aperçu » passe sous le texte. */
 @media (max-width: 599px) {
-  .auto-import-instance :deep(.v-list-item__append) {
-    align-self: flex-start;
+  .auto-import-instance {
+    flex-wrap: wrap;
+  }
+  .auto-import-instance .hb-list-card__main {
+    flex-basis: calc(100% - 60px);
+  }
+  .auto-import-instance > .v-btn {
+    margin-inline-start: 48px;
   }
 }
 </style>

@@ -442,6 +442,12 @@ export const watchRankItemSchema = z.object({
 });
 export type WatchRankItem = z.infer<typeof watchRankItemSchema>;
 
+/** Jours de la série des lectures par jour du résumé (carte de l'accueil). */
+export const WATCH_DAILY_DAYS = 7;
+/** Lectures d'un jour (`AAAA-MM-JJ`, fuseau du serveur). */
+export const watchDailySchema = z.object({ date: z.string(), plays: z.number() });
+export type WatchDaily = z.infer<typeof watchDailySchema>;
+
 /**
  * Résumé du visionnage sur une période, commun à Tracearr (calculé sur
  * l'historique, au plus `scannedRows` lignes) et à Tautulli (ses agrégats) :
@@ -463,82 +469,12 @@ export const watchSummarySchema = z.object({
   topMovies: z.array(watchRankItemSchema),
   topShows: z.array(watchRankItemSchema),
   topClients: z.array(watchRankItemSchema),
+  /**
+   * Lectures des `WATCH_DAILY_DAYS` derniers jours, du plus ancien à
+   * aujourd'hui ; vide si le service n'a pas répondu.
+   */
+  daily: z.array(watchDailySchema),
   /** Vrai si la période compte plus de lectures que celles parcourues (Tracearr). */
   truncated: z.boolean(),
 });
 export type WatchSummary = z.infer<typeof watchSummarySchema>;
-
-// ── Historique et statistiques de Plex (lot 26.2) ────────────────────────────
-
-/** Identifiant d'un compte du serveur Plex (`accountID` : 1 pour le propriétaire). */
-const plexAccountId = z.string().regex(/^\d{1,12}$/);
-
-/** Lectures d'une page de l'historique de Plex. */
-export const PLEX_HISTORY_PAGE_SIZE = 25;
-export const plexHistoryQuerySchema = z.object({
-  start: z.coerce.number().int().min(0).max(100_000).catch(0),
-  user: plexAccountId.optional().catch(undefined),
-});
-export type PlexHistoryQuery = z.infer<typeof plexHistoryQuerySchema>;
-
-/** Lecture de l'historique de Plex. */
-export const plexHistoryItemSchema = z.object({
-  /** Identifiant unique dans la liste. */
-  id: z.string(),
-  /** Élément Plex (aperçu rapide), `null` s'il n'est plus sur le serveur. */
-  ratingKey: nullableString,
-  /** `movie` ou `episode`. */
-  mediaType: nullableString,
-  title: nullableString,
-  /** Série d'un épisode. */
-  seriesName: nullableString,
-  episodeCode: nullableString,
-  poster: nullableString,
-  userName: nullableString,
-  /** Date de la lecture (secondes Unix). */
-  viewedAt: z.number(),
-  /** Durée du titre (estimation du temps vu), `null` si inconnue. */
-  durationMs: nullableNumber,
-});
-export type PlexHistoryItem = z.infer<typeof plexHistoryItemSchema>;
-export const plexHistorySchema = z.object({
-  /** Faux si Plex n'a pas répondu. */
-  available: z.boolean(),
-  rows: z.array(plexHistoryItemSchema),
-  /** Début de la page suivante (`start`), `null` à la fin de l'historique. */
-  nextStart: z.number().nullable(),
-});
-export type PlexHistory = z.infer<typeof plexHistorySchema>;
-
-export const plexStatsQuerySchema = z.object({
-  range: z.coerce.number().pipe(z.literal(WATCH_SUMMARY_RANGES)).catch(30),
-  user: plexAccountId.optional().catch(undefined),
-});
-export type PlexStatsQuery = z.infer<typeof plexStatsQuerySchema>;
-
-/**
- * Statistiques de Plex sur une période, tirées de son historique (au plus
- * quelques milliers de lectures, `truncated` au-delà). Les graphiques ont deux
- * séries, `movies` et `episodes` ; leurs catégories sont des clés que
- * l'interface traduit : jour `AAAA-MM-JJ`, jour de la semaine `1` (lundi) à
- * `7`, heure `0` à `23` (fuseau du serveur Hubarr).
- */
-export const plexStatsSchema = z.object({
-  range: z.number(),
-  available: z.boolean(),
-  truncated: z.boolean(),
-  /** Comptes vus dans l'historique de la période (filtre par utilisateur). */
-  users: z.array(z.object({ id: z.string(), name: z.string() })),
-  totals: z.object({ plays: z.number(), watchTimeMs: z.number() }),
-  topMovie: watchRankItemSchema.nullable(),
-  topShow: watchRankItemSchema.nullable(),
-  topUser: watchRankItemSchema.nullable(),
-  /** Jour le plus chargé (`AAAA-MM-JJ`). */
-  busiestDay: z.object({ date: z.string(), plays: z.number() }).nullable(),
-  daily: chartSchema,
-  weekdays: chartSchema,
-  hours: chartSchema,
-  /** Lectures par utilisateur, les plus actifs d'abord (catégories : noms). */
-  byUser: chartSchema,
-});
-export type PlexStats = z.infer<typeof plexStatsSchema>;

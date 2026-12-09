@@ -7,6 +7,9 @@
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useNotifyStore } from '../../app/stores/notify';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msTranslate } from '../../components/symbols';
 import { usePlexLanguagesProfile, usePlexLanguagesProfileSave } from './plex-languages-api';
 
 const props = defineProps<{ plexAccount: boolean }>();
@@ -31,20 +34,22 @@ function toggle(enabled: boolean | null): void {
 </script>
 
 <template>
-  <v-card v-if="visible" rounded="xl" class="pa-2" data-test="profile-plex-languages">
-    <v-card-title class="text-title-medium">{{ t('profile.plex_languages.section') }}</v-card-title>
-    <v-card-text>
-      <p class="text-body-small text-muted mb-2">{{ t('profile.plex_languages.hint') }}</p>
+  <SettingsCard
+    v-if="visible"
+    :title="t('profile.plex_languages.section')"
+    :icon="msTranslate"
+    :description="t('profile.plex_languages.hint')"
+    data-test="profile-plex-languages"
+  >
+    <SettingRow v-slot="{ labelId }" :title="t('profile.plex_languages.enabled')" inline>
       <v-switch
         :model-value="query.data.value?.enabled ?? false"
-        color="primary"
-        inset
+        :aria-labelledby="labelId"
         hide-details
         :loading="save.isPending.value"
-        :label="t('profile.plex_languages.enabled')"
         data-test="profile-plex-languages-enabled"
         @update:model-value="toggle"
       />
-    </v-card-text>
-  </v-card>
+    </SettingRow>
+  </SettingsCard>
 </template>

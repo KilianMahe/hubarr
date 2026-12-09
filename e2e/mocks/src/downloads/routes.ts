@@ -6,7 +6,9 @@
 // cookie, API à clé, JSON-RPC en Basic) avec des torrents et des NZB
 // inventés ; deux noms correspondent aux faux Radarr et Sonarr (« Orbite
 // Basse » 2019, « Les Veilleurs ») pour la résolution vers la fiche. État en
-// mémoire, réinitialisé par `POST /<service>/__reset`.
+// mémoire, réinitialisé par `POST /<service>/__reset`. `POST /<service>/__complete`
+// termine le premier téléchargement en cours (notification « Téléchargement
+// terminé », #356).
 
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 
@@ -93,6 +95,16 @@ function torrents(): FakeTorrent[] {
   ];
 }
 
+/** Termine le premier torrent en cours (`POST /__complete`), `null` s'il n'y en a pas. */
+function completeOne(list: FakeTorrent[]): { hash: string } | null {
+  const torrent = list.find((t) => t.progress < 1 && t.state !== 'paused');
+  if (torrent === undefined) return null;
+  torrent.progress = 1;
+  torrent.state = 'seeding';
+  torrent.dlspeed = 0;
+  return { hash: torrent.hash };
+}
+
 function formParser(app: FastifyInstance): void {
   app.addContentTypeParser(
     'application/x-www-form-urlencoded',
@@ -137,7 +149,7 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
   let altSpeed = false;
   let counter = 0x10;
   app.addHook('onRequest', async (request, reply) => {
-    if (request.url.endsWith('/__reset') || request.url.endsWith('/auth/login')) return;
+    if (/\/__(reset|complete)$/.test(request.url) || request.url.endsWith('/auth/login')) return;
     if (!(request.headers.cookie ?? '').includes('SID=e2e-sid'))
       await reply.code(403).send('Forbidden');
   });
@@ -146,6 +158,7 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
     altSpeed = false;
     return { ok: true };
   });
+  app.post('/__complete', async () => ({ completed: completeOne(state) }));
   app.post<{ Body: Record<string, string> }>('/api/v2/auth/login', async (request, reply) => {
     if (
       request.body.username !== QBIT_CREDENTIALS.user ||
@@ -315,17 +328,28 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
     altSpeed = !altSpeed;
     return ok(reply);
   });
+  // Réponse JSON des qBittorrent 5.x récents (« Ok. » en 4.x).
   app.post<{ Body: Record<string, string> }>('/api/v2/torrents/add', async (request, reply) => {
     const body = request.body as Record<string, string> & { raw?: string };
+    const added: string[] = [];
     if (body.raw !== undefined) {
       const file = /filename="([^"]+)"/.exec(body.raw)?.[1] ?? 'upload.torrent';
-      addFromName(state, file.replace(/\.torrent$/i, ''), newHash(counter++));
-      return reply.send('Ok.');
+      const hash = newHash(counter++);
+      added.push(hash);
+      addFromName(state, file.replace(/\.torrent$/i, ''), hash);
+    } else {
+      for (const link of (body.urls ?? '').split('\n').filter((l) => l.trim() !== '')) {
+        const hash = newHash(counter++);
+        added.push(hash);
+        addFromName(state, magnetName(link), hash);
+      }
     }
-    for (const link of (body.urls ?? '').split('\n').filter((l) => l.trim() !== '')) {
-      addFromName(state, magnetName(link), newHash(counter++));
-    }
-    return reply.send('Ok.');
+    return reply.send({
+      added_torrent_ids: added,
+      failure_count: 0,
+      pending_count: 0,
+      success_count: added.length,
+    });
   });
 };
 
@@ -343,6 +367,7 @@ export const transmissionMock: FastifyPluginAsync = async (app) => {
     stalled = false;
     return { ok: true };
   });
+  app.post('/__complete', async () => ({ completed: completeOne(state) }));
   app.post('/__stall', async () => {
     stalled = true;
     return { ok: true };
@@ -468,6 +493,7 @@ export const delugeMock: FastifyPluginAsync = async (app) => {
     state = torrents();
     return { ok: true };
   });
+  app.post('/__complete', async () => ({ completed: completeOne(state) }));
   const delugeState = (t: FakeTorrent) =>
     t.state === 'paused' ? 'Paused' : t.state === 'seeding' ? 'Seeding' : 'Downloading';
   app.post<{ Body: { method: string; params?: unknown[]; id?: number } }>(
@@ -632,22 +658,54 @@ const HISTORY = Array.from({ length: 64 }, (_, i) => ({
   /** Fin il y a i × 10 h : l'historique couvre les 30 derniers jours (lot 13). */
   agoSeconds: i * 36_000,
 }));
-const completedAt = (h: { agoSeconds: number }) => Math.floor(Date.now() / 1000) - h.agoSeconds;
+/**
+ * Origine fixe de l'historique (démarrage du faux) : une date de fin qui
+ * suivrait l'horloge ferait passer l'élément le plus récent pour une nouvelle
+ * fin à chaque lecture (#356).
+ */
+const HISTORY_ORIGIN = Math.floor(Date.now() / 1000);
+const completedAt = (h: { agoSeconds: number }) => HISTORY_ORIGIN - h.agoSeconds;
+
+/** NZB terminé par `POST /__complete`, en tête de l'historique. */
+interface FinishedJob {
+  id: string;
+  name: string;
+  bytes: number;
+  completed: number;
+}
+
+/** Sort de la file le premier NZB en cours (`POST /__complete`), terminé maintenant. */
+function finishOne(queue: FakeJob[], finished: FinishedJob[]): FinishedJob | null {
+  const job = queue.find((j) => j.status === 'Downloading') ?? queue[0];
+  if (job === undefined) return null;
+  queue.splice(queue.indexOf(job), 1);
+  const done = {
+    id: job.id,
+    name: job.name,
+    bytes: job.mb * 1024 * 1024,
+    completed: Math.floor(Date.now() / 1000),
+  };
+  finished.unshift(done);
+  return done;
+}
 
 export const sabnzbdMock: FastifyPluginAsync = async (app) => {
   formParser(app);
   let state = jobs('SABnzbd_nzo_e2e');
+  let finished: FinishedJob[] = [];
   let paused = false;
   let limit = 0;
   let counter = 10;
   app.post('/__reset', async () => {
     state = jobs('SABnzbd_nzo_e2e');
+    finished = [];
     paused = false;
     limit = 0;
     return { ok: true };
   });
+  app.post('/__complete', async () => ({ completed: finishOne(state, finished) }));
   app.addHook('onRequest', async (request, reply) => {
-    if (request.url.endsWith('/__reset')) return;
+    if (/\/__(reset|complete)$/.test(request.url)) return;
     const key = new URL(request.url, 'http://x').searchParams.get('apikey');
     if (key !== SABNZBD_API_KEY) await reply.code(403).send('API Key Incorrect');
   });
@@ -692,19 +750,28 @@ export const sabnzbdMock: FastifyPluginAsync = async (app) => {
       case 'history': {
         const start = Number(q.start ?? 0);
         const count = Number(q.limit ?? 20);
+        const slots = [
+          ...finished.map((f) => ({
+            nzo_id: f.id,
+            name: f.name,
+            status: 'Completed',
+            bytes: f.bytes,
+            category: 'movies',
+            fail_message: '',
+            completed: f.completed,
+          })),
+          ...HISTORY.map((h, i) => ({
+            nzo_id: `SABnzbd_nzo_hist${i}`,
+            name: h.name,
+            status: h.ok ? 'Completed' : 'Failed',
+            bytes: h.bytes,
+            category: 'movies',
+            fail_message: h.ok ? '' : 'Repair failed, not enough repair blocks',
+            completed: completedAt(h),
+          })),
+        ];
         return {
-          history: {
-            noofslots: HISTORY.length,
-            slots: HISTORY.slice(start, start + count).map((h, i) => ({
-              nzo_id: `SABnzbd_nzo_hist${start + i}`,
-              name: h.name,
-              status: h.ok ? 'Completed' : 'Failed',
-              bytes: h.bytes,
-              category: 'movies',
-              fail_message: h.ok ? '' : 'Repair failed, not enough repair blocks',
-              completed: completedAt(h),
-            })),
-          },
+          history: { noofslots: slots.length, slots: slots.slice(start, start + count) },
         };
       }
       case 'pause':
@@ -747,13 +814,16 @@ export const sabnzbdMock: FastifyPluginAsync = async (app) => {
 
 export const nzbgetMock: FastifyPluginAsync = async (app) => {
   let state = jobs('');
+  let finished: FinishedJob[] = [];
   let paused = false;
   let counter = 10;
   app.post('/__reset', async () => {
     state = jobs('');
+    finished = [];
     paused = false;
     return { ok: true };
   });
+  app.post('/__complete', async () => ({ completed: finishOne(state, finished) }));
   app.post<{ Body: { method: string; params?: unknown[] } }>('/jsonrpc', async (request, reply) => {
     const auth = `Basic ${Buffer.from(`${NZBGET_CREDENTIALS.user}:${NZBGET_CREDENTIALS.password}`).toString('base64')}`;
     if (request.headers.authorization !== auth) return reply.code(401).send('Unauthorized');
@@ -796,8 +866,17 @@ export const nzbgetMock: FastifyPluginAsync = async (app) => {
           { Name: 'Category2.Name', Value: 'tv' },
         ]);
       case 'history':
-        return result(
-          HISTORY.map((h, i) => ({
+        return result([
+          ...finished.map((f) => ({
+            NZBID: Number(f.id),
+            Name: f.name,
+            Status: 'SUCCESS/ALL',
+            FileSizeLo: f.bytes % 4_294_967_296,
+            FileSizeHi: Math.floor(f.bytes / 4_294_967_296),
+            Category: 'movies',
+            HistoryTime: f.completed,
+          })),
+          ...HISTORY.map((h, i) => ({
             NZBID: 1000 + i,
             Name: h.name,
             Status: h.ok ? 'SUCCESS/ALL' : 'FAILURE/PAR',
@@ -806,7 +885,7 @@ export const nzbgetMock: FastifyPluginAsync = async (app) => {
             Category: 'tv',
             HistoryTime: completedAt(h),
           })),
-        );
+        ]);
       case 'pausedownload':
         paused = true;
         return result(true);

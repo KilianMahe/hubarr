@@ -14,6 +14,7 @@ import {
   LOGIN_THROTTLE,
   profileResponseSchema,
   profileUpdateRequestSchema,
+  userPreferencesRequestSchema,
   userPreferencesSchema,
   type ProfileResponse,
 } from '@hubarr/shared';
@@ -164,16 +165,18 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
     },
   );
 
-  // Le corps est complet : le formulaire du profil envoie toutes les préférences.
+  // Le corps est complet : le formulaire du profil envoie toutes les préférences,
+  // sauf le dock, gardé tel quel s'il manque (onglet d'une version antérieure).
   app.post(
     '/api/profil/preferences',
     {
       config: { access: 'user', audit: false },
-      schema: { body: userPreferencesSchema, response: { 200: userPreferencesSchema } },
+      schema: { body: userPreferencesRequestSchema, response: { 200: userPreferencesSchema } },
     },
     async (request) => {
       const user = currentUser(request);
-      saveUserPreferences(app.db, user.id, request.body);
+      const { dock = readUserPreferences(app.db, user.id).dock, ...rest } = request.body;
+      saveUserPreferences(app.db, user.id, { ...rest, dock });
       return readUserPreferences(app.db, user.id);
     },
   );

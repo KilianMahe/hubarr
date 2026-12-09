@@ -3,6 +3,7 @@
 // Commandes de l'instance (`radarr/commands.html.twig`) : récentes en tête,
 // relues toutes les 5 s (onglet visible), statut, début, fin, durée, message ;
 // annulation confirmée d'une commande en attente ou en cours.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { arrCommandSummarySchema, type ArrCommandSummary } from '@hubarr/shared';
 import { msBlock } from '../../../components/symbols';
 import { useI18n } from 'vue-i18n';
@@ -56,12 +57,12 @@ function askCancel(command: ArrCommandSummary): void {
     :loading="query.isPending.value"
     :error="error"
   >
-    <v-card variant="flat" border>
-      <v-card-title class="d-flex align-center text-title-medium">
-        {{ t(ctx.key('card_title')) }}
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div class="hb-table-card__head">
+        <h3 class="hb-table-card__title">{{ t(ctx.key('card_title')) }}</h3>
         <v-spacer />
-        <span class="text-body-small text-muted">{{ t(ctx.key('refresh_hint')) }}</span>
-      </v-card-title>
+        <span class="hb-table-card__hint">{{ t(ctx.key('refresh_hint')) }}</span>
+      </div>
       <v-table density="compact">
         <thead>
           <tr>
@@ -77,24 +78,27 @@ function askCancel(command: ArrCommandSummary): void {
         </thead>
         <tbody>
           <tr v-for="command in query.data.value" :key="command.id" data-test="command-row">
-            <td class="text-muted">{{ command.id }}</td>
-            <td class="font-weight-medium">{{ command.name }}</td>
+            <td class="text-muted hb-cell-meta">{{ command.id }}</td>
+            <td class="font-weight-medium hb-cell-title">{{ command.name }}</td>
             <td>
-              <v-chip size="x-small" variant="tonal" :color="STATUS_COLORS[command.status]">{{
-                statusLabel(command.status)
-              }}</v-chip>
+              <StatusChip
+                :color="STATUS_COLORS[command.status]"
+                :label="statusLabel(command.status)"
+              />
             </td>
-            <td class="text-muted text-no-wrap">
+            <td class="text-muted text-no-wrap" :data-label="t(ctx.key('col_started'))">
               {{ command.started === null ? '—' : (format.time(command.started) ?? '—') }}
             </td>
-            <td class="text-muted text-no-wrap">
+            <td class="text-muted text-no-wrap" :data-label="t(ctx.key('col_ended'))">
               {{ command.ended === null ? '—' : (format.time(command.ended) ?? '—') }}
             </td>
-            <td class="text-muted">{{ command.duration ?? '—' }}</td>
+            <td class="text-muted" :data-label="t(ctx.key('col_duration'))">
+              {{ command.duration ?? '—' }}
+            </td>
             <td class="text-muted text-body-small commands-message" :title="command.message ?? ''">
               {{ command.message ?? '' }}
             </td>
-            <td class="text-end">
+            <td class="text-end hb-cell-actions">
               <v-btn
                 v-if="command.status === 'queued' || command.status === 'started'"
                 :icon="msBlock"

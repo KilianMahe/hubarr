@@ -16,6 +16,7 @@ import { useSessionStore } from '../app/stores/session';
 import { useFormat } from '../app/format';
 import { dashboardApi } from '../features/dashboard/dashboard-api';
 import { useWatchlist } from '../features/discover/useWatchlist';
+import StatusChip from './ds/StatusChip.vue';
 import ResponsiveDialog from './ResponsiveDialog.vue';
 import { mediaDetailLocation } from '../app/media-links';
 
@@ -114,25 +115,32 @@ function add(): void {
         t('dashboard.quicklook.error')
       }}</v-alert>
       <template v-if="d">
-        <v-img v-if="d.backdrop" :src="d.backdrop" height="160" cover rounded="lg" class="mb-3" />
+        <v-img
+          v-if="d.backdrop"
+          :src="d.backdrop"
+          height="160"
+          cover
+          class="quicklook__backdrop mb-3"
+        />
         <div class="d-flex ga-3">
           <v-img
             v-if="d.poster"
             :src="d.poster"
             width="96"
             :aspect-ratio="2 / 3"
-            rounded="md"
-            class="flex-grow-0"
+            class="quicklook__poster flex-grow-0"
           />
           <div class="flex-grow-1">
             <div class="text-body-medium text-muted">{{ meta }}</div>
             <div class="d-flex flex-wrap ga-1 my-2">
-              <v-chip v-if="d.rating" size="small" :prepend-icon="msStarFill">{{
+              <v-chip v-if="d.rating" size="small" :prepend-icon="msStarFill" class="num">{{
                 Math.round(d.rating * 10) / 10
               }}</v-chip>
-              <v-chip v-if="d.status" size="small" :color="STATUS_COLOR[d.status]" variant="flat">{{
-                t(`dashboard.quicklook.status.${d.status}`)
-              }}</v-chip>
+              <StatusChip
+                v-if="d.status"
+                :color="STATUS_COLOR[d.status]"
+                :label="t(`dashboard.quicklook.status.${d.status}`)"
+              />
               <v-chip v-if="d.airStatus" size="small" variant="outlined">{{
                 t(`dashboard.quicklook.airstatus.${d.airStatus}`)
               }}</v-chip>
@@ -145,6 +153,7 @@ function add(): void {
                 size="small"
                 :color="chip.upcoming ? 'primary' : undefined"
                 :variant="chip.upcoming ? 'flat' : 'outlined'"
+                class="num"
                 >{{ t(`dashboard.quicklook.date.${chip.kind}`) }} ·
                 {{ format.date(`${chip.date}T12:00:00Z`) }}</v-chip
               >
@@ -153,7 +162,7 @@ function add(): void {
         </div>
         <p v-if="d.overview" class="text-body-medium my-3">{{ d.overview }}</p>
         <template v-if="d.providers.length">
-          <div class="text-label-large mb-1">{{ t('dashboard.quicklook.providers') }}</div>
+          <h3 class="hb-micro-label mb-2">{{ t('dashboard.quicklook.providers') }}</h3>
           <div class="d-flex flex-wrap ga-1 mb-3">
             <v-chip v-for="p in d.providers" :key="p.name" size="small">
               <template v-if="p.logo" #prepend>
@@ -164,7 +173,7 @@ function add(): void {
           </div>
         </template>
         <div v-if="d.cast.length" class="d-flex ga-3 overflow-x-auto mb-2">
-          <div v-for="c in d.cast" :key="c.name" class="text-center" style="width: 64px">
+          <div v-for="c in d.cast" :key="c.name" class="quicklook__cast text-center">
             <v-avatar size="52" color="surface-alt">
               <v-img v-if="c.profile" :src="c.profile" cover />
               <span v-else>{{ c.name.charAt(0) }}</span>
@@ -179,7 +188,7 @@ function add(): void {
         <v-btn
           v-if="canWatchlist"
           :prepend-icon="inWatchlist ? msStarFill : msStar"
-          variant="text"
+          variant="outlined"
           :color="inWatchlist ? 'warning' : undefined"
           @click="star"
           >{{
@@ -191,13 +200,14 @@ function add(): void {
           :href="trailerUrl"
           target="_blank"
           rel="noopener"
-          variant="text"
+          variant="outlined"
           :prepend-icon="msPlayArrowFill"
           :append-icon="msOpenInNew"
           >{{ t('dashboard.quicklook.trailer') }}</v-btn
         >
         <v-btn
           v-if="canAdd"
+          color="primary"
           variant="tonal"
           :prepend-icon="msAdd"
           data-test="quicklook-add"
@@ -213,9 +223,22 @@ function add(): void {
           >{{ action.label }}</v-btn
         >
       </template>
-      <v-btn v-else variant="text" @click="open = false">{{
+      <v-btn v-else variant="outlined" @click="open = false">{{
         t('dashboard.quicklook.close')
       }}</v-btn>
     </template>
   </ResponsiveDialog>
 </template>
+
+<style scoped>
+.quicklook__backdrop {
+  border-radius: var(--hb-radius-tile);
+}
+.quicklook__poster {
+  border-radius: var(--hb-radius-tile);
+}
+.quicklook__cast {
+  flex: none;
+  width: 64px;
+}
+</style>

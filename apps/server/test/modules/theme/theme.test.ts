@@ -19,11 +19,25 @@ describe('GET /api/theme.css', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toBe('text/css; charset=utf-8');
     expect(response.body).toContain(
-      ':root,:root[data-theme-mode="dark"]{color-scheme:dark;--hubarr-boot-background:#0b0c0e;--hubarr-boot-text:#ecedef}',
+      ':root,:root[data-theme-mode="dark"]{color-scheme:dark;--hubarr-boot-background:#0d0f13;--hubarr-boot-text:#f2f4f8}',
     );
     expect(response.body).toContain(
-      ':root[data-theme-mode="light"]{color-scheme:light;--hubarr-boot-background:#f6f7f9;--hubarr-boot-text:#15171a}',
+      ':root[data-theme-mode="light"]{color-scheme:light;--hubarr-boot-background:#f3f4f7;--hubarr-boot-text:#101319}',
     );
+    await app.close();
+  });
+
+  it('déclare l’ordre des couches de Vuetify avant toute règle', async () => {
+    const { app } = await setup();
+    const { body } = await app.inject({ method: 'GET', url: '/api/theme.css' });
+    const statement = body.split('\n').find((line) => line.startsWith('@layer '));
+    expect(statement).toBe(
+      '@layer vuetify-core.reset,vuetify-core.base,vuetify-components,vuetify-overrides,' +
+        'vuetify-utilities.theme-base,vuetify-utilities.typography,vuetify-utilities.helpers,' +
+        'vuetify-utilities.theme-background,vuetify-utilities.theme-foreground,' +
+        'vuetify-final.transitions,vuetify-final.trumps;',
+    );
+    expect(body.indexOf('@layer ')).toBeLessThan(body.indexOf('{'));
     await app.close();
   });
 

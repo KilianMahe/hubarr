@@ -6,7 +6,7 @@ Hubarr exposes the settings of your [Radarr](https://radarr.video) and [Sonarr](
 
 ## Opening the settings
 
-An instance's configuration and system pages open from **Settings → Services**, with the instance's **Settings** icon (cog) in the Radarr or Sonarr card, or, for administrators, from the cog at the top of the instance's pages (Movies, Series, queue, history…), which opens the settings of the instance shown. Each page keeps its address (`/medias/<slug>/radarr/qualite`…) and shows a **Back to settings** button (**Back to** followed by the instance name when opened from an instance page: it leads back to that page, even after switching between settings pages), then two rows of tabs: the groups below, then the group's pages. On mobile, the groups are in the bottom bar, and a tap on a group lists its pages. Day-to-day pages (commands, Sonarr calendar, library import, suggestions, exclusions) stay in the instance navigation: **More** menu on a computer, **Server** tab on mobile. Pages are grouped as in Radarr and Sonarr:
+An instance's configuration and system pages open from **Settings → Services**, with the instance's **Settings** icon (cog) in the Radarr or Sonarr card, or, for administrators, from the cog at the top of the instance's pages (Movies, Series, queue, history…), which opens the settings of the instance shown. Each page keeps its address (`/medias/<slug>/radarr/qualite`…) and shows a **Back to settings** button (**Back to** followed by the instance name when opened from an instance page: it leads back to that page, even after switching between settings pages), then two rows of tabs: the groups below, then the group's pages. On mobile, the groups are the tabs under the title, and a tap on a group lists its pages. Day-to-day pages (commands, Sonarr calendar, library import, suggestions, exclusions) stay in the instance navigation: **More** menu on a computer, **Server** tab on mobile. Pages are grouped as in Radarr and Sonarr:
 
 | Group        | Pages                                                                                        |
 | ------------ | -------------------------------------------------------------------------------------------- |
@@ -19,6 +19,8 @@ An instance's configuration and system pages open from **Settings → Services**
 | System       | General (host), Tasks, Logs, Stats, Parse a title, Backups, Updates                          |
 
 Every page keeps the original address: `/medias/<slug>/radarr/qualite`, `/medias/<slug>/sonarr/indexeurs`…
+
+Each page shows its title and count, with its actions on the right (under the title on mobile). Lists (indexers, profiles, tags, logs, tasks…) are tables in a rounded card on a computer; on mobile they list one item per line (name and actions, then the details), without scrolling sideways, and a **Select all** box replaces the table header where rows can be checked. The **Server** tab of an instance shows the library counters as tiles, then its pages and commands as cards of rows.
 
 ## Indexers, clients, lists, notifications, metadata
 

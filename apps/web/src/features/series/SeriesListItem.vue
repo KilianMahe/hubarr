@@ -63,6 +63,9 @@ const monitorLabel = computed(() =>
       <span>{{ t('media.series.status.season_tpl', { count: series.seasonCount }) }}</span>
       <span v-if="series.network" class="d-none d-sm-inline-flex">{{ series.network }}</span>
       <span v-if="series.sizeGb">{{ formatGb(series.sizeGb) }}</span>
+      <span v-if="series.missingEpisodes !== undefined" data-test="series-missing-episodes">{{
+        t('media.library.missing_language.episodes', { count: series.missingEpisodes })
+      }}</span>
     </template>
     <template #chips>
       <StatusChip v-if="airing" :label="t(airing)" :color="AIRING_STATUS_COLORS[series.status]" />

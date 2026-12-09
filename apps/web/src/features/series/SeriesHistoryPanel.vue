@@ -2,7 +2,7 @@
 <script setup lang="ts">
 // Historique d'une série ou d'une saison dans la fiche (`btn-serie-history`,
 // `btn-season-history`), en frise (plan des écarts C2) : épisode et action,
-// date relative, qualité et indexeur en mono, release ; 100 évènements pour la
+// date relative, qualité et indexeur en chiffres tabulaires, release ; 100 évènements pour la
 // série, 50 pour une saison (comme l'original).
 import type { SeriesHistoryItem } from '@hubarr/shared';
 import { computed } from 'vue';

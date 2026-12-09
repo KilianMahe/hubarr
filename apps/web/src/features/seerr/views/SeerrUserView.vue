@@ -7,6 +7,9 @@
 // Telegram, Pushbullet, Pushover), demandes récentes ; suppression. Retour
 // à la liste au-dessus des onglets, comme sur la fiche Tracearr ; chaque
 // formulaire a un bouton « Annuler » qui rétablit les valeurs enregistrées.
+// Cinéma (design/cinema/DESIGN.md §4 bis, modèle Paramètres) : formulaires
+// en cartes de réglages (`SettingsCard`, `SettingRow`), demandes récentes
+// en liste en carte avec badge d'état.
 import { SEERR_PERMISSION_TREE } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
@@ -16,6 +19,10 @@ import { apiErrorText } from '../../../app/api/error-text';
 import { useNotifyStore } from '../../../app/stores/notify';
 import { fillLegacy } from '../../../app/legacy-template';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
+import SettingRow from '../../../components/ds/SettingRow.vue';
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
+import StatusChip from '../../../components/ds/StatusChip.vue';
+import SubPageHead from '../../../components/ds/SubPageHead.vue';
 import { msArrowBack } from '../../../components/symbols';
 import SeerrPage from '../SeerrPage.vue';
 import {
@@ -216,7 +223,7 @@ const passwordError = computed(() =>
       >
     </template>
     <template v-if="detail.data.value">
-      <v-tabs v-model="tab" density="compact" class="mb-3">
+      <v-tabs v-model="tab" class="mb-4">
         <v-tab value="general">{{ t('jellyseerr.user_detail.tab_general') }}</v-tab>
         <v-tab value="password">{{ t('jellyseerr.user_detail.tab_password') }}</v-tab>
         <v-tab value="perms" data-test="seerr-tab-perms">{{
@@ -227,83 +234,123 @@ const passwordError = computed(() =>
       </v-tabs>
       <v-window v-model="tab">
         <v-window-item value="general">
-          <v-card variant="flat" border class="pa-4" style="max-width: 720px">
-            <div class="text-title-small mb-2">
-              {{ t('jellyseerr.user_detail.section_profile') }}
-            </div>
-            <v-text-field
-              v-model="general.username"
-              :label="t('jellyseerr.user_detail.field_display_name')"
-              density="compact"
-            />
-            <v-text-field
-              v-model="general.email"
-              :label="t('jellyseerr.user_detail.field_email')"
-              density="compact"
-            />
-            <v-text-field
-              v-model="general.discordId"
-              :label="t('jellyseerr.user_detail.field_discord_id')"
-              density="compact"
-            />
-            <div class="text-title-small my-2">
-              {{ t('jellyseerr.user_detail.section_regions_languages') }}
-            </div>
-            <v-select
-              v-model="general.discoverRegion"
-              :items="regions"
-              :label="t('jellyseerr.user_detail.discover_country')"
-              clearable
-              density="compact"
-            />
-            <v-select
-              v-model="general.originalLanguage"
-              :items="languages"
-              :label="t('jellyseerr.user_detail.discover_language')"
-              clearable
-              density="compact"
-            />
-            <v-select
-              v-model="general.streamingRegion"
-              :items="regions"
-              :label="t('jellyseerr.user_detail.streaming_country')"
-              clearable
-              density="compact"
-            />
-            <div class="text-title-small my-2">
-              {{ t('jellyseerr.user_detail.section_quotas') }}
-            </div>
-            <v-row density="compact">
-              <v-col cols="6"
-                ><v-text-field
-                  v-model="general.movieQuotaLimit"
-                  :label="t('jellyseerr.user_detail.movie_request_limit')"
-                  type="number"
+          <div class="hb-stack hb-form">
+            <SettingsCard :title="t('jellyseerr.user_detail.section_profile')">
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.field_display_name')"
+              >
+                <v-text-field
+                  v-model="general.username"
+                  :aria-labelledby="labelId"
                   density="compact"
-              /></v-col>
-              <v-col cols="6"
-                ><v-text-field
-                  v-model="general.movieQuotaDays"
-                  :label="t('jellyseerr.user_detail.days')"
-                  type="number"
+                  hide-details="auto"
+                />
+              </SettingRow>
+              <SettingRow v-slot="{ labelId }" :title="t('jellyseerr.user_detail.field_email')">
+                <v-text-field
+                  v-model="general.email"
+                  :aria-labelledby="labelId"
                   density="compact"
-              /></v-col>
-              <v-col cols="6"
-                ><v-text-field
-                  v-model="general.tvQuotaLimit"
-                  :label="t('jellyseerr.user_detail.tv_request_limit')"
-                  type="number"
+                  hide-details="auto"
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.field_discord_id')"
+              >
+                <v-text-field
+                  v-model="general.discordId"
+                  :aria-labelledby="labelId"
                   density="compact"
-              /></v-col>
-              <v-col cols="6"
-                ><v-text-field
-                  v-model="general.tvQuotaDays"
-                  :label="t('jellyseerr.user_detail.days')"
-                  type="number"
+                  hide-details="auto"
+                />
+              </SettingRow>
+            </SettingsCard>
+            <SettingsCard :title="t('jellyseerr.user_detail.section_regions_languages')">
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.discover_country')"
+              >
+                <v-select
+                  v-model="general.discoverRegion"
+                  :items="regions"
+                  :aria-labelledby="labelId"
+                  clearable
                   density="compact"
-              /></v-col>
-            </v-row>
-            <div class="d-flex ga-2">
+                  hide-details
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.discover_language')"
+              >
+                <v-select
+                  v-model="general.originalLanguage"
+                  :items="languages"
+                  :aria-labelledby="labelId"
+                  clearable
+                  density="compact"
+                  hide-details
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.streaming_country')"
+              >
+                <v-select
+                  v-model="general.streamingRegion"
+                  :items="regions"
+                  :aria-labelledby="labelId"
+                  clearable
+                  density="compact"
+                  hide-details
+                />
+              </SettingRow>
+            </SettingsCard>
+            <SettingsCard :title="t('jellyseerr.user_detail.section_quotas')">
+              <SettingRow :title="t('jellyseerr.user_detail.movie_request_limit')">
+                <div class="hb-field-pair">
+                  <v-text-field
+                    v-model="general.movieQuotaLimit"
+                    :aria-label="t('jellyseerr.user_detail.movie_request_limit')"
+                    type="number"
+                    density="compact"
+                    hide-details
+                  />
+                  <span>{{ t('jellyseerr.settings.settings_users.movies_every') }}</span>
+                  <v-text-field
+                    v-model="general.movieQuotaDays"
+                    :aria-label="t('jellyseerr.user_detail.days')"
+                    type="number"
+                    density="compact"
+                    hide-details
+                  />
+                  <span>{{ t('jellyseerr.user_detail.days') }}</span>
+                </div>
+              </SettingRow>
+              <SettingRow :title="t('jellyseerr.user_detail.tv_request_limit')">
+                <div class="hb-field-pair">
+                  <v-text-field
+                    v-model="general.tvQuotaLimit"
+                    :aria-label="t('jellyseerr.user_detail.tv_request_limit')"
+                    type="number"
+                    density="compact"
+                    hide-details
+                  />
+                  <span>{{ t('jellyseerr.settings.settings_users.tv_every') }}</span>
+                  <v-text-field
+                    v-model="general.tvQuotaDays"
+                    :aria-label="t('jellyseerr.user_detail.days')"
+                    type="number"
+                    density="compact"
+                    hide-details
+                  />
+                  <span>{{ t('jellyseerr.user_detail.days') }}</span>
+                </div>
+              </SettingRow>
+            </SettingsCard>
+            <div class="hb-form__actions">
               <v-btn
                 variant="text"
                 :disabled="!dirty.general"
@@ -311,36 +358,49 @@ const passwordError = computed(() =>
                 @click="resetGeneral"
                 >{{ t('jellyseerr.common.cancel') }}</v-btn
               >
-              <v-btn
-                color="service"
-                variant="flat"
-                data-test="seerr-user-save"
-                @click="saveGeneral"
-                >{{ t('jellyseerr.common.save_changes') }}</v-btn
-              >
+              <v-btn color="primary" data-test="seerr-user-save" @click="saveGeneral">{{
+                t('jellyseerr.common.save_changes')
+              }}</v-btn>
             </div>
-          </v-card>
+          </div>
         </v-window-item>
         <v-window-item value="password">
-          <v-card variant="flat" border class="pa-4" style="max-width: 480px">
-            <p class="text-body-small text-muted mb-3">
-              {{ t('jellyseerr.user_detail.password_warning') }}
-            </p>
-            <v-text-field
-              v-model="password"
-              :label="t('jellyseerr.user_detail.new_password')"
-              :placeholder="t('jellyseerr.user_detail.placeholder_min8')"
-              type="password"
-              density="compact"
-            />
-            <v-text-field
-              v-model="confirm"
-              :label="t('jellyseerr.user_detail.confirm_password')"
-              type="password"
-              density="compact"
-              :error-messages="passwordError ? [t(passwordError)] : []"
-            />
-            <div class="d-flex ga-2">
+          <div class="hb-stack hb-form">
+            <SettingsCard
+              :title="t('jellyseerr.user_detail.tab_password')"
+              :description="t('jellyseerr.user_detail.password_warning')"
+            >
+              <SettingRow
+                v-slot="{ labelId, helpId }"
+                :title="t('jellyseerr.user_detail.new_password')"
+                :help="t('jellyseerr.user_detail.placeholder_min8')"
+              >
+                <v-text-field
+                  v-model="password"
+                  :aria-labelledby="labelId"
+                  :aria-describedby="helpId"
+                  type="password"
+                  autocomplete="new-password"
+                  density="compact"
+                  hide-details
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.confirm_password')"
+              >
+                <v-text-field
+                  v-model="confirm"
+                  :aria-labelledby="labelId"
+                  type="password"
+                  autocomplete="new-password"
+                  density="compact"
+                  hide-details="auto"
+                  :error-messages="passwordError ? [t(passwordError)] : []"
+                />
+              </SettingRow>
+            </SettingsCard>
+            <div class="hb-form__actions">
               <v-btn
                 variant="text"
                 :disabled="!dirty.password"
@@ -349,8 +409,7 @@ const passwordError = computed(() =>
                 >{{ t('jellyseerr.common.cancel') }}</v-btn
               >
               <v-btn
-                color="service"
-                variant="flat"
+                color="primary"
                 :disabled="password === '' || passwordError !== null"
                 @click="
                   run(() => seerrApi.userAction(id, 'password', { password }), cancelPassword)
@@ -358,41 +417,41 @@ const passwordError = computed(() =>
                 >{{ t('jellyseerr.user_detail.save_password') }}</v-btn
               >
             </div>
-          </v-card>
+          </div>
         </v-window-item>
         <v-window-item value="perms">
-          <v-card
-            variant="flat"
-            border
-            class="pa-4"
-            style="max-width: 760px"
-            data-test="seerr-perms"
-          >
-            <template v-for="node in SEERR_PERMISSION_TREE" :key="node.bit">
-              <div
-                v-if="
-                  node.section &&
-                  !permissionState(node.bit, permissions, detail.data.value.has4k).hidden
-                "
-                class="text-title-small mt-3 mb-1"
-              >
-                {{ t(`jellyseerr.user_detail.perms.${node.section}`) }}
+          <div class="hb-stack hb-form">
+            <SettingsCard :title="t('jellyseerr.user_detail.tab_perms')" data-test="seerr-perms">
+              <div class="pb-3">
+                <template v-for="node in SEERR_PERMISSION_TREE" :key="node.bit">
+                  <h4
+                    v-if="
+                      node.section &&
+                      !permissionState(node.bit, permissions, detail.data.value.has4k).hidden
+                    "
+                    class="hb-micro-label mt-4 mb-1"
+                  >
+                    {{ t(`jellyseerr.user_detail.perms.${node.section}`) }}
+                  </h4>
+                  <v-checkbox
+                    v-if="!permissionState(node.bit, permissions, detail.data.value.has4k).hidden"
+                    :model-value="
+                      permissionState(node.bit, permissions, detail.data.value.has4k).checked
+                    "
+                    :disabled="
+                      permissionState(node.bit, permissions, detail.data.value.has4k).disabled
+                    "
+                    :label="t(`jellyseerr.user_detail.perms.${node.key}_label`)"
+                    :messages="t(`jellyseerr.user_detail.perms.${node.key}_desc`)"
+                    :class="{ 'ms-6': node.parent !== undefined }"
+                    density="compact"
+                    :data-test="`seerr-perm-${node.bit}`"
+                    @update:model-value="permissions = togglePermission(permissions, node.bit)"
+                  />
+                </template>
               </div>
-              <v-checkbox
-                v-if="!permissionState(node.bit, permissions, detail.data.value.has4k).hidden"
-                :model-value="
-                  permissionState(node.bit, permissions, detail.data.value.has4k).checked
-                "
-                :disabled="permissionState(node.bit, permissions, detail.data.value.has4k).disabled"
-                :label="t(`jellyseerr.user_detail.perms.${node.key}_label`)"
-                :messages="t(`jellyseerr.user_detail.perms.${node.key}_desc`)"
-                :class="{ 'ms-6': node.parent !== undefined }"
-                density="compact"
-                :data-test="`seerr-perm-${node.bit}`"
-                @update:model-value="permissions = togglePermission(permissions, node.bit)"
-              />
-            </template>
-            <div class="d-flex ga-2 mt-3">
+            </SettingsCard>
+            <div class="hb-form__actions">
               <v-btn
                 variant="text"
                 :disabled="!dirty.perms"
@@ -401,50 +460,86 @@ const passwordError = computed(() =>
                 >{{ t('jellyseerr.common.cancel') }}</v-btn
               >
               <v-btn
-                color="service"
-                variant="flat"
+                color="primary"
                 data-test="seerr-perms-save"
                 @click="run(() => seerrApi.userAction(id, 'permissions', { permissions }))"
                 >{{ t('jellyseerr.common.save_changes') }}</v-btn
               >
             </div>
-          </v-card>
+          </div>
         </v-window-item>
         <v-window-item value="notifs">
-          <v-card variant="flat" border class="pa-4" style="max-width: 560px">
-            <v-text-field
-              v-model="notifs.discordId"
-              :label="t('jellyseerr.user_detail.notif_discord_id_label')"
-              density="compact"
-            />
-            <v-text-field
-              v-model="notifs.telegramChatId"
-              :label="t('jellyseerr.user_detail.notif_telegram_id_label')"
-              density="compact"
-            />
-            <v-switch
-              v-model="notifs.telegramSendSilently"
-              :label="t('jellyseerr.user_detail.notif_telegram_silent')"
-              color="service"
-              density="compact"
-              hide-details
-            />
-            <v-text-field
-              v-model="notifs.pushbulletAccessToken"
-              :label="t('jellyseerr.user_detail.notif_pushbullet_label')"
-              density="compact"
-            />
-            <v-text-field
-              v-model="notifs.pushoverApplicationToken"
-              :label="t('jellyseerr.user_detail.notif_pushover_app_label')"
-              density="compact"
-            />
-            <v-text-field
-              v-model="notifs.pushoverUserKey"
-              :label="t('jellyseerr.user_detail.notif_pushover_user_label')"
-              density="compact"
-            />
-            <div class="d-flex ga-2">
+          <div class="hb-stack hb-form">
+            <SettingsCard :title="t('jellyseerr.user_detail.tab_notifs')">
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.notif_discord_id_label')"
+              >
+                <v-text-field
+                  v-model="notifs.discordId"
+                  :aria-labelledby="labelId"
+                  density="compact"
+                  hide-details="auto"
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.notif_telegram_id_label')"
+              >
+                <v-text-field
+                  v-model="notifs.telegramChatId"
+                  :aria-labelledby="labelId"
+                  density="compact"
+                  hide-details="auto"
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.notif_telegram_silent')"
+                inline
+              >
+                <v-switch
+                  v-model="notifs.telegramSendSilently"
+                  :aria-labelledby="labelId"
+                  color="primary"
+                  hide-details
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.notif_pushbullet_label')"
+              >
+                <v-text-field
+                  v-model="notifs.pushbulletAccessToken"
+                  :aria-labelledby="labelId"
+                  density="compact"
+                  hide-details="auto"
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.notif_pushover_app_label')"
+              >
+                <v-text-field
+                  v-model="notifs.pushoverApplicationToken"
+                  :aria-labelledby="labelId"
+                  density="compact"
+                  hide-details="auto"
+                />
+              </SettingRow>
+              <SettingRow
+                v-slot="{ labelId }"
+                :title="t('jellyseerr.user_detail.notif_pushover_user_label')"
+              >
+                <v-text-field
+                  v-model="notifs.pushoverUserKey"
+                  :aria-labelledby="labelId"
+                  density="compact"
+                  hide-details="auto"
+                />
+              </SettingRow>
+            </SettingsCard>
+            <div class="hb-form__actions">
               <v-btn
                 variant="text"
                 :disabled="!dirty.notifs"
@@ -453,34 +548,39 @@ const passwordError = computed(() =>
                 >{{ t('jellyseerr.common.cancel') }}</v-btn
               >
               <v-btn
-                color="service"
-                variant="flat"
+                color="primary"
                 @click="run(() => seerrApi.userAction(id, 'notifications', { ...notifs }))"
                 >{{ t('jellyseerr.common.save_changes') }}</v-btn
               >
             </div>
-          </v-card>
+          </div>
         </v-window-item>
         <v-window-item value="requests">
-          <p v-if="detail.data.value.requests.length === 0" class="text-muted">
-            {{ t('jellyseerr.user_detail.no_requests') }}
-          </p>
-          <v-list v-else density="compact">
-            <v-list-item
+          <SubPageHead
+            :title="t('jellyseerr.user_detail.tab_requests')"
+            :count="detail.data.value.requests.length"
+          />
+          <ul class="hb-list-card" :aria-label="t('jellyseerr.user_detail.tab_requests')">
+            <li
               v-for="request in detail.data.value.requests"
               :key="request.id"
-              :title="
-                request.tmdb?.title ??
-                fillLegacy(t('jellyseerr.index.edit_request_fallback_tpl'), { ID: request.id })
-              "
+              class="hb-list-card__row"
             >
-              <template #append>
-                <v-chip size="x-small" label :color="STATUS_COLORS[request.displayStatus]">{{
-                  t(STATUS_KEYS[request.displayStatus] ?? 'common.labels.unknown')
-                }}</v-chip>
-              </template>
-            </v-list-item>
-          </v-list>
+              <div class="hb-list-card__main hb-list-card__title">
+                <span class="text-truncate">{{
+                  request.tmdb?.title ??
+                  fillLegacy(t('jellyseerr.index.edit_request_fallback_tpl'), { ID: request.id })
+                }}</span>
+              </div>
+              <StatusChip
+                :color="STATUS_COLORS[request.displayStatus]"
+                :label="t(STATUS_KEYS[request.displayStatus] ?? 'common.labels.unknown')"
+              />
+            </li>
+            <li v-if="detail.data.value.requests.length === 0" class="hb-list-card__empty">
+              {{ t('jellyseerr.user_detail.no_requests') }}
+            </li>
+          </ul>
         </v-window-item>
       </v-window>
     </template>

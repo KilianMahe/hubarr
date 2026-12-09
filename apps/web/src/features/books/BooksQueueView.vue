@@ -4,11 +4,13 @@
 // livres en téléchargement ou en cours d'import (avancement, temps restant,
 // client, qualité, type de média, messages, import en attente de
 // confirmation), relus toutes les 10 s ; une ligne ouvre la fiche du livre ;
-// suppression avec retrait du client et liste de blocage.
+// suppression avec retrait du client et liste de blocage. En-tête de
+// sous-page et liste en carte Cinéma (design/cinema/DESIGN.md §4 bis).
 import type { BookQueueItem } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { vWrite } from '../../app/access';
 import { notifyError } from '../../app/api/error-toast';
 import { useFormat } from '../../app/format';
@@ -17,6 +19,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ProgressRow from '../../components/ds/ProgressRow.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import { msDelete, msDownload, msWarning } from '../../components/symbols';
 import { queueState } from '../movies/queue';
 import ChaptarrNav from './ChaptarrNav.vue';
@@ -26,6 +29,7 @@ import { booksApi, booksKeys } from './books-api';
 const QUEUE_POLL_MS = 10_000;
 
 const { t } = useI18n();
+const router = useRouter();
 const queryClient = useQueryClient();
 const notify = useNotifyStore();
 const format = useFormat();
@@ -37,10 +41,12 @@ const queue = useQuery({
   retry: false,
 });
 
-function bookTo(item: BookQueueItem) {
-  return item.bookId === null
-    ? undefined
-    : { name: 'chaptarr-book', params: { id: String(item.bookId) } };
+function bookRoute(bookId: number) {
+  return { name: 'chaptarr-book', params: { id: String(bookId) } };
+}
+/** Clic sur la ligne : fiche du livre (le titre reste le lien du clavier). */
+function open(item: BookQueueItem): void {
+  if (item.bookId !== null) void router.push(bookRoute(item.bookId));
 }
 function stateOf(item: BookQueueItem) {
   return queueState(
@@ -89,14 +95,15 @@ async function confirmRemove(): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid data-test="chaptarr-queue-page">
+  <v-container fluid class="hb-page" data-test="chaptarr-queue-page">
     <ServiceDownBanner service="chaptarr" />
     <ChaptarrNav
       :subtitle="
         queue.data.value ? t('books.queue.count', { count: queue.data.value.total }) : null
       "
     />
-    <v-progress-linear v-if="queue.isPending.value" indeterminate color="service" />
+    <SubPageHead :title="t('media.queue_page.title')" :count="queue.data.value?.total" />
+    <v-progress-linear v-if="queue.isPending.value" indeterminate color="primary" />
     <EmptyState
       v-else-if="queue.isError.value"
       :icon="msWarning"
@@ -109,60 +116,70 @@ async function confirmRemove(): Promise<void> {
       :icon="msDownload"
       :title="t('books.queue.empty')"
     />
-    <v-card v-else variant="flat" border>
-      <v-list class="py-0" lines="three">
-        <v-list-item
-          v-for="item in queue.data.value?.items ?? []"
-          :key="item.id"
-          :to="bookTo(item)"
-          data-test="books-queue-item"
-        >
-          <v-list-item-title class="font-weight-medium">
-            {{ item.bookTitle ?? item.title }}
-          </v-list-item-title>
-          <v-list-item-subtitle class="d-flex flex-wrap align-center ga-2">
-            <MediaTypeChip v-if="item.mediaType" :media-type="item.mediaType" />
-            <span v-if="item.authorName">{{ item.authorName }}</span>
-          </v-list-item-subtitle>
-          <ProgressRow
-            :value="item.progress"
-            :color="warned(item) || item.awaitingImportConfirmation ? 'warning' : 'service'"
-            class="mt-1"
-          >
-            <span>{{ statusLabel(item) }}</span>
-            <span v-if="item.timeleft">{{ item.timeleft }}</span>
-            <span
-              >{{ format.bytes(item.size - item.sizeleft) }} / {{ format.bytes(item.size) }}</span
+    <!-- Liste en carte (design/cinema/DESIGN.md §4 bis) : une ligne par livre,
+         titre et suppression, type et auteur, progression, messages. -->
+    <ul v-else class="hb-list-card">
+      <li
+        v-for="item in queue.data.value?.items ?? []"
+        :key="item.id"
+        class="hb-list-card__row hb-list-card__row--stacked"
+        :class="{ 'hb-list-card__row--clickable': item.bookId !== null }"
+        data-test="books-queue-item"
+        @click="open(item)"
+      >
+        <div class="hb-list-card__line">
+          <span class="hb-list-card__title">
+            <RouterLink
+              v-if="item.bookId !== null"
+              :to="bookRoute(item.bookId)"
+              class="hb-list-card__link"
+              @click.stop
+              >{{ item.bookTitle ?? item.title }}</RouterLink
             >
-            <span v-if="item.downloadClient">{{ item.downloadClient }}</span>
-            <span v-if="item.quality">{{ item.quality }}</span>
-          </ProgressRow>
-          <div
-            v-for="message in item.errorMessage
-              ? [item.errorMessage, ...item.statusMessages]
-              : item.statusMessages"
-            :key="message"
-            class="text-body-small text-warning mt-1"
+            <span v-else class="text-truncate">{{ item.bookTitle ?? item.title }}</span>
+          </span>
+          <v-btn
+            v-write
+            :icon="msDelete"
+            size="small"
+            variant="text"
+            color="error"
+            :aria-label="t('media.films.queue.action_delete')"
+            :title="t('media.films.queue.action_delete')"
+            data-test="books-queue-delete"
+            @click.stop="askRemove(item)"
+          />
+        </div>
+        <div
+          v-if="item.mediaType || item.authorName"
+          class="hb-list-card__line hb-list-card__line--wrap"
+        >
+          <MediaTypeChip v-if="item.mediaType" :media-type="item.mediaType" />
+          <span v-if="item.authorName">{{ item.authorName }}</span>
+        </div>
+        <ProgressRow
+          :value="item.progress"
+          :color="warned(item) || item.awaitingImportConfirmation ? 'warning' : 'primary'"
+        >
+          <span>{{ statusLabel(item) }}</span>
+          <span v-if="item.timeleft" class="num">{{ item.timeleft }}</span>
+          <span class="num"
+            >{{ format.bytes(item.size - item.sizeleft) }} / {{ format.bytes(item.size) }}</span
           >
-            {{ message }}
-          </div>
-          <template #append>
-            <v-btn
-              v-write
-              :icon="msDelete"
-              size="small"
-              variant="text"
-              color="error"
-              :aria-label="t('media.films.queue.action_delete')"
-              :title="t('media.films.queue.action_delete')"
-              data-test="books-queue-delete"
-              @click.prevent.stop="askRemove(item)"
-            />
-          </template>
-        </v-list-item>
-      </v-list>
-    </v-card>
-
+          <span v-if="item.downloadClient">{{ item.downloadClient }}</span>
+          <span v-if="item.quality">{{ item.quality }}</span>
+        </ProgressRow>
+        <div
+          v-for="message in item.errorMessage
+            ? [item.errorMessage, ...item.statusMessages]
+            : item.statusMessages"
+          :key="message"
+          class="text-body-small text-warning"
+        >
+          {{ message }}
+        </div>
+      </li>
+    </ul>
     <ResponsiveDialog
       :model-value="target !== null"
       :title="t('media.films.queue.action_delete')"

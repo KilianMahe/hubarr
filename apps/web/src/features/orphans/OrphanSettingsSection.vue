@@ -11,7 +11,16 @@ import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { apiErrorText } from '../../app/api/error-text';
 import { useNotifyStore } from '../../app/stores/notify';
-import { msAdd, msClose, msFolderOpen, msSchedule } from '../../components/symbols';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import {
+  msAdd,
+  msBlock,
+  msClose,
+  msDriveFileMove,
+  msFolderOpen,
+  msSchedule,
+} from '../../components/symbols';
+import SettingsSectionHead from '../settings/SettingsSectionHead.vue';
 import { settingsLocation } from '../settings/sections';
 import { useOrphanSettings, useOrphanSettingsSave, useOrphans } from './orphans-api';
 
@@ -94,37 +103,38 @@ async function submit(): Promise<void> {
 
 <template>
   <section id="section-orphans" data-section="orphans">
-    <h2 class="text-title-large mb-1">{{ t('orphans.settings.title') }}</h2>
-    <p class="text-body-medium text-muted mb-2">{{ t('orphans.settings.description') }}</p>
-    <div class="d-flex flex-wrap ga-2 mb-4">
-      <v-btn
-        variant="tonal"
-        color="primary"
-        :prepend-icon="msFolderOpen"
-        :to="{ name: 'orphans' }"
-        data-test="orphans-open"
-        >{{ t('orphans.settings.open') }}</v-btn
-      >
-      <v-btn variant="text" :prepend-icon="msSchedule" :to="settingsLocation('tasks')">{{
-        t('orphans.settings.task')
-      }}</v-btn>
-    </div>
+    <SettingsSectionHead
+      :title="t('orphans.settings.title')"
+      :description="t('orphans.settings.description')"
+    >
+      <template #actions>
+        <v-btn variant="text" :prepend-icon="msSchedule" :to="settingsLocation('tasks')">{{
+          t('orphans.settings.task')
+        }}</v-btn>
+        <v-btn
+          variant="tonal"
+          color="primary"
+          :prepend-icon="msFolderOpen"
+          :to="{ name: 'orphans' }"
+          data-test="orphans-open"
+          >{{ t('orphans.settings.open') }}</v-btn
+        >
+      </template>
+    </SettingsSectionHead>
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="query.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <v-form v-else @submit.prevent="submit">
-      <v-card variant="outlined" class="mb-4" data-test="orphans-mappings">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{
-            t('orphans.settings.mappings')
-          }}</v-card-title>
-          <v-card-subtitle class="orphans-settings__wrap">{{
-            t('orphans.settings.mappings_hint')
-          }}</v-card-subtitle>
-        </v-card-item>
-        <v-card-text class="d-flex flex-column ga-3">
+    <v-form v-else class="hb-stack" @submit.prevent="submit">
+      <SettingsCard
+        :title="t('orphans.settings.mappings')"
+        :icon="msDriveFileMove"
+        :description="t('orphans.settings.mappings_hint')"
+        data-test="orphans-mappings"
+        data-setting="orphans-mappings"
+      >
+        <div class="orphans-settings__body">
           <div
             v-for="(mapping, index) in form.pathMappings"
             :key="index"
@@ -142,7 +152,7 @@ async function submit(): Promise<void> {
               v-model="mapping.from"
               :label="t('orphans.settings.from')"
               :placeholder="t('orphans.settings.from_placeholder')"
-              class="mono"
+              class="code"
               :rules="[required]"
               data-test="orphans-mapping-from"
             />
@@ -150,14 +160,13 @@ async function submit(): Promise<void> {
               v-model="mapping.to"
               :label="t('orphans.settings.to')"
               :placeholder="t('orphans.settings.to_placeholder')"
-              class="mono"
+              class="code"
               :rules="[required]"
               data-test="orphans-mapping-to"
             />
             <v-btn
               :icon="msClose"
               variant="text"
-              size="small"
               :aria-label="t('orphans.settings.mapping_remove')"
               :title="t('orphans.settings.mapping_remove')"
               @click="removeMapping(index)"
@@ -173,7 +182,7 @@ async function submit(): Promise<void> {
             >
           </div>
           <div v-if="detected.length > 0" data-test="orphans-detected">
-            <div class="text-body-small text-muted mb-1">{{ t('orphans.settings.detected') }}</div>
+            <h4 class="hb-micro-label mb-2">{{ t('orphans.settings.detected') }}</h4>
             <div class="d-flex flex-wrap ga-2">
               <v-chip
                 v-for="mapping in detected"
@@ -183,62 +192,73 @@ async function submit(): Promise<void> {
                 :prepend-icon="msAdd"
                 :title="t('orphans.settings.use_detected')"
                 @click="useDetected(mapping)"
-                ><span class="mono">{{ mapping.from }} → {{ mapping.to }}</span
+                ><span class="code">{{ mapping.from }} → {{ mapping.to }}</span
                 >&nbsp;· {{ t(`orphans.server.${mapping.server}`) }}</v-chip
               >
             </div>
           </div>
-        </v-card-text>
-      </v-card>
+        </div>
+      </SettingsCard>
 
-      <v-card variant="outlined" class="mb-4" data-test="orphans-exclusions">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{
-            t('orphans.settings.exclusions', { count: form.exclusions.length })
-          }}</v-card-title>
-        </v-card-item>
-        <v-card-text v-if="form.exclusions.length === 0" class="text-body-medium text-muted">
+      <SettingsCard
+        :title="t('orphans.settings.exclusions', { count: form.exclusions.length })"
+        :icon="msBlock"
+        data-test="orphans-exclusions"
+      >
+        <p v-if="form.exclusions.length === 0" class="orphans-settings__note">
           {{ t('orphans.settings.exclusions_empty') }}
-        </v-card-text>
-        <v-list v-else density="compact" class="py-0">
-          <v-list-item
+        </p>
+        <ul v-else class="hb-list-card hb-list-card--flush">
+          <li
             v-for="entry in form.exclusions"
             :key="entry.key"
+            class="hb-list-card__row"
             data-test="orphans-exclusion"
           >
-            <v-list-item-title class="mono orphans-settings__wrap">{{
-              entry.path
-            }}</v-list-item-title>
-            <template #append>
-              <v-btn
-                :icon="msClose"
-                variant="text"
-                size="small"
-                :aria-label="t('orphans.settings.exclusion_remove', { path: entry.path })"
-                :title="t('orphans.settings.exclusion_remove', { path: entry.path })"
-                @click="removeExclusion(entry)"
-              />
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-card>
+            <div class="hb-list-card__main code orphans-settings__wrap">{{ entry.path }}</div>
+            <v-btn
+              :icon="msClose"
+              variant="text"
+              :aria-label="t('orphans.settings.exclusion_remove', { path: entry.path })"
+              :title="t('orphans.settings.exclusion_remove', { path: entry.path })"
+              @click="removeExclusion(entry)"
+            />
+          </li>
+        </ul>
+      </SettingsCard>
 
-      <div class="d-flex ga-2">
+      <div class="d-flex justify-end ga-2">
+        <v-btn v-if="dirty" variant="text" @click="reset">{{ t('common.action.cancel') }}</v-btn>
         <v-btn
           type="submit"
           color="primary"
+          variant="flat"
           :disabled="!dirty || !valid"
           :loading="save.isPending.value"
           data-test="orphans-settings-save"
           >{{ t('common.action.save') }}</v-btn
         >
-        <v-btn v-if="dirty" variant="text" @click="reset">{{ t('common.action.cancel') }}</v-btn>
       </div>
     </v-form>
   </section>
 </template>
 
 <style scoped>
+.orphans-settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 14px;
+}
+.orphans-settings__note {
+  margin: 0;
+  padding: 4px 0 14px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.orphans-settings__wrap {
+  font-size: 0.8125rem;
+}
 .orphans-settings__mapping {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr) auto;

@@ -24,7 +24,16 @@ import {
   weekdayKey,
 } from '../src/features/dashboard/dashboard-api';
 import { ACTIVITY } from './activity-fixtures';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle, type FakeHandler } from './helpers';
+import { useNotifyStore } from '../src/app/stores/notify';
+import {
+  ADMIN,
+  bootstrapOf,
+  fakeFetch,
+  mountApp,
+  setViewportWidth,
+  settle,
+  type FakeHandler,
+} from './helpers';
 
 beforeAll(async () => {
   await setLocale('en');
@@ -313,7 +322,7 @@ describe('page', () => {
     expect(user.wrapper.find('[data-test="card-queue"]').exists()).toBe(false);
   });
 
-  it('lecture en cours : lien vers la page du service, fenêtre de la page Tracearr ou Tautulli', async () => {
+  it('lecture en cours : lien vers l’onglet En cours de la page Activité, fenêtre de la page Tracearr ou Tautulli', async () => {
     const layout = [{ key: 'plex', visible: true }] as Sections;
     const metadata = { metadata: null };
     const mountWith = async (source: 'tautulli' | 'tracearr') => {
@@ -340,7 +349,9 @@ describe('page', () => {
 
     // Tracearr : détail de la lecture (flux, lecteur, réseau).
     let wrapper = await mountWith('tracearr');
-    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe('/tracearr');
+    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe(
+      '/activite/en-cours',
+    );
     expect(document.querySelector('[data-test="session-detail-title"]')?.textContent).toBe(
       'Orbite Basse',
     );
@@ -351,7 +362,9 @@ describe('page', () => {
 
     // Tautulli : métadonnées Plex du titre.
     wrapper = await mountWith('tautulli');
-    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe('/tautulli');
+    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe(
+      '/activite/en-cours',
+    );
     expect(document.querySelector('[data-test="tautulli-metadata"]')).not.toBeNull();
     expect(document.querySelector('[data-test="session-detail"]')).toBeNull();
     expect(wrapper.find('[data-test="card-activity"]').exists()).toBe(true);
@@ -394,6 +407,151 @@ describe('page', () => {
     );
   });
 
+  describe('zone de salutation (lot 5)', () => {
+    const desktopWidth = window.innerWidth;
+    afterEach(() => {
+      setViewportWidth(desktopWidth);
+    });
+    const withSpotlight = () =>
+      routes({
+        'GET /api/tableau-de-bord/widget/hero': () => ({
+          body: {
+            spotlight: {
+              source: 'library',
+              url: 'api/images/fanart.jpg',
+              title: 'Orbite Basse',
+              overview: 'Synopsis',
+              year: 2019,
+              runtime: 84,
+              quality: 'Bluray-1080p',
+              rating: 7.4,
+              genres: ['Science-fiction'],
+              badge: 'in_library',
+              ref: { kind: 'library', type: 'movie', slug: 'films', id: 7 },
+            },
+            stats: { films: 12, series: 4 },
+            upcomingCount: 3,
+          },
+        }),
+      });
+    const statKeys = (wrapper: VueWrapper) =>
+      wrapper
+        .get('[data-test="dashboard-hero"]')
+        .findAll('[data-test="hero-stat"]')
+        .map((s) => s.attributes('data-stat'));
+
+    it('PC : image et carte de mise en avant, chiffres dans l’ordre, recherche et cloche dans la barre latérale', async () => {
+      fakeFetch(withSpotlight());
+      const { wrapper } = await mountApp(
+        '/tableau-de-bord',
+        bootstrapOf({ user: ADMIN, services }),
+      );
+      mounted.push(wrapper);
+      await settle();
+      const hero = wrapper.get('[data-test="dashboard-hero"]');
+      expect(hero.get('[data-test="hero-image"]').attributes('aria-hidden')).toBe('true');
+      const spot = hero.get('[data-test="hero-spot"]');
+      expect(spot.text()).toContain('Orbite Basse');
+      expect(spot.text()).toContain(t('dashboard.hero_badge.in_library'));
+      expect(spot.text()).toContain('Bluray-1080p');
+      expect(spot.get('[data-test="hero-cta"]').text()).toBe(t('dashboard.hero_badge.cta_view'));
+      // Ordre PC : films, séries, sous 7 j, puis l'activité (file Radarr).
+      expect(statKeys(wrapper)).toEqual(['films', 'series', 'upcoming', 'queue']);
+      // Libellé accordé, sous la valeur (le `<dt>` précède le `<dd>`).
+      const films = hero.get('[data-stat="films"]');
+      expect(films.get('dt').text()).toBe(t('dashboard.hero.stats.films', { count: 12 }));
+      expect(
+        [...films.element.children].filter((el) => el.tagName !== 'SPAN').map((el) => el.tagName),
+      ).toEqual(['DT', 'DD']);
+      // Icône décorative devant chaque chiffre.
+      expect(films.get('.home-hero__stat-icon').attributes('aria-hidden')).toBe('true');
+      // PC : disposition seule dans la zone ; recherche et cloche sont dans
+      // l'en-tête de la barre latérale (ticket #330), une seule fois chacune.
+      const actions = hero.get('.hb-on-image');
+      expect(hero.find('[data-test="global-search-open"]').exists()).toBe(false);
+      expect(hero.find('[data-test="notification-center"]').exists()).toBe(false);
+      expect(actions.find('[data-test="layout-edit"]').text()).toBe(t('dashboard.layout.edit'));
+      expect(wrapper.findAll('[data-test="global-search-open"]')).toHaveLength(1);
+      expect(wrapper.findAll('[data-test="notification-center"]')).toHaveLength(1);
+      const tools = wrapper.get('[data-test="nav-drawer"] .sidebar__tools');
+      const search = tools.get('[data-test="global-search-open"]');
+      expect(search.attributes('aria-label')).toBe(
+        `${t('topbar.search.label')} (${t('topbar.search.shortcut_hint')})`,
+      );
+      expect(search.attributes('aria-keyshortcuts')).toBe('Control+K Meta+K');
+      expect(tools.find('[data-test="notification-center"]').exists()).toBe(true);
+      expect(wrapper.find('[data-test="nav-drawer"] .sidebar-search').exists()).toBe(false);
+      // Un seul titre de niveau 1.
+      expect(wrapper.findAll('h1')).toHaveLength(1);
+    });
+
+    it('mobile : trois chiffres prioritaires, image et ligne du titre mis en avant, point des non-lues', async () => {
+      setViewportWidth(390);
+      fakeFetch(withSpotlight());
+      const { wrapper } = await mountApp(
+        '/tableau-de-bord',
+        bootstrapOf({ user: ADMIN, services }),
+      );
+      mounted.push(wrapper);
+      await settle();
+      const hero = wrapper.get('[data-test="dashboard-hero"]');
+      // Lot 5B : image en fond (décorative), une ligne « Titre · année › »
+      // qui ouvre la fiche, sans la carte du PC.
+      expect(hero.find('[data-test="hero-spot"]').exists()).toBe(false);
+      expect(hero.get('[data-test="hero-image"]').attributes('aria-hidden')).toBe('true');
+      const line = hero.get('[data-test="hero-spot-line"]');
+      expect(line.element.tagName).toBe('BUTTON');
+      expect(line.text()).toContain('Orbite Basse');
+      expect(line.text()).toContain('2019');
+      expect(line.text()).toContain(t('dashboard.hero_badge.cta_view'));
+      await line.trigger('click');
+      await settle();
+      expect(document.querySelector('[data-test="quicklook"]')).not.toBeNull();
+      document.querySelector<HTMLElement>('[data-test="dialog-close"]')?.click();
+      await settle();
+      // Ordre mobile : films, séries, débit, file, lectures, sous 7 j (trois au plus).
+      expect(statKeys(wrapper)).toEqual(['films', 'series', 'queue']);
+      expect(wrapper.get('[data-test="dashboard-view"]').find('.sidebar-search').exists()).toBe(
+        false,
+      );
+      // Mobile : recherche et cloche restent dans la zone (pas de barre latérale).
+      expect(hero.find('[data-test="global-search-open"]').exists()).toBe(true);
+      // Cloche : point sans nombre, le nombre dans le nom accessible.
+      const bell = hero.get('[data-test="notification-center"]');
+      expect(bell.find('[data-test="notification-dot"]').exists()).toBe(false);
+      useNotifyStore().info('admin.flash.saved', undefined, { toast: false });
+      await settle();
+      expect(bell.find('[data-test="notification-dot"]').exists()).toBe(true);
+      expect(bell.find('[data-test="notification-badge"]').exists()).toBe(false);
+      expect(bell.attributes('aria-label')).toBe(t('topbar.notifications.label', { count: 1 }));
+      expect(hero.get('[data-test="layout-edit"]').attributes('aria-label')).toBe(
+        t('dashboard.layout.edit'),
+      );
+    });
+
+    it('mobile sans titre mis en avant : dégradé seul, ni image ni ligne de pied', async () => {
+      setViewportWidth(390);
+      fakeFetch(
+        routes({
+          'GET /api/tableau-de-bord/widget/hero': () => ({
+            body: { spotlight: null, stats: { films: 12, series: 4 }, upcomingCount: 3 },
+          }),
+        }),
+      );
+      const { wrapper } = await mountApp(
+        '/tableau-de-bord',
+        bootstrapOf({ user: ADMIN, services }),
+      );
+      mounted.push(wrapper);
+      await settle();
+      const hero = wrapper.get('[data-test="dashboard-hero"]');
+      expect(hero.find('[data-test="hero-image"]').exists()).toBe(false);
+      expect(hero.find('[data-test="hero-spot-line"]').exists()).toBe(false);
+      expect(hero.find('.home-hero__foot').exists()).toBe(false);
+      expect(hero.findAll('[data-test="hero-stat"]').length).toBeGreaterThan(0);
+    });
+  });
+
   it('accueil : « À traiter » (import en avertissement, service injoignable) et débit', async () => {
     const withTorrents: BootstrapServices = {
       ...services,
@@ -421,7 +579,10 @@ describe('page', () => {
           const base = page({ layout: [{ key: 'queue', visible: true }] });
           const layout = {
             ...base.home.layout,
-            widgets: [{ id: 'stats' as const, w: 12, h: 3 }, ...base.home.layout.widgets],
+            widgets: [
+              { id: 'stats' as const, w: 12, h: 1, m: 'm' as const },
+              ...base.home.layout.widgets,
+            ],
           };
           return { body: { ...base, home: { ...base.home, layout, custom: true } } };
         },
@@ -623,8 +784,16 @@ describe('page', () => {
       wrapper.findAll('[data-widget]').map((el) => el.attributes('data-widget') ?? '');
     // Requêtes, Plex, Emby et Transmission : services absents, non affichés.
     expect(shown()).toEqual(['attention', 'health', 'upcoming', 'watchlist', 'recent']);
+    expect(wrapper.find('[data-test="hero-fixed"]').exists()).toBe(false);
     await wrapper.get('[data-test="layout-edit"]').trigger('click');
     await settle();
+    // Zone de salutation : « Édition en cours » enfoncé, badge « Zone fixe ».
+    expect(wrapper.get('[data-test="layout-edit"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-test="layout-edit"]').text()).toBe('Editing');
+    expect(wrapper.get('[data-test="hero-fixed"]').text()).toBe('Fixed area');
+    // Un clic sur un widget le sélectionne (bordure `primary`).
+    await wrapper.get('[data-widget="recent"]').trigger('click');
+    expect(wrapper.get('[data-widget="recent"]').classes()).toContain('home-widget--selected');
 
     // Espace saisit, la flèche déplace, Espace dépose ; chaque étape est annoncée.
     const handle = () => wrapper.get('[data-test="home-widget-handle-upcoming"]');
@@ -929,5 +1098,90 @@ describe('surveillance des téléchargements', () => {
       wrapper.findAll(`[data-test="${card}"] [data-test="watched-badge"]`).map((b) => b.text());
     expect(badges('card-trending')).toEqual(['Watched', '2 episodes watched']);
     expect(badges('card-recent')).toEqual(['Watched']);
+  });
+});
+
+describe('rendus compacts des cartes (lot 6B)', () => {
+  const summary = {
+    range: 30,
+    available: true,
+    totals: { plays: 9, watchTimeMs: 3_600_000, viewers: 2, transcodePercent: null },
+    topUsers: [],
+    topMovies: [],
+    topShows: [],
+    topClients: [],
+    daily: [
+      { date: '2026-11-30', plays: 1 },
+      { date: '2026-12-01', plays: 0 },
+      { date: '2026-12-02', plays: 2 },
+      { date: '2026-12-03', plays: 0 },
+      { date: '2026-12-04', plays: 3 },
+      { date: '2026-12-05', plays: 1 },
+      { date: '2026-12-06', plays: 2 },
+    ],
+    truncated: false,
+  };
+  const requests = {
+    available: true,
+    total: 7,
+    items: [
+      {
+        id: 1,
+        type: 'movie',
+        tmdbId: 603,
+        title: 'The Matrix',
+        poster: null,
+        requestedBy: 'Alice',
+        requestedAt: null,
+      },
+    ],
+  };
+  async function mountWith(h: number) {
+    const base = page({ configured: { ...page().configured, seerr: true, tracearr: true } });
+    const layout = {
+      version: 2 as const,
+      widgets: [
+        { id: 'requests' as const, w: 3, h, m: 'l' as const },
+        { id: 'watch_stats' as const, w: 6, h, m: 'l' as const },
+      ],
+    };
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: { ...base, home: { ...base.home, layout, custom: true } },
+        }),
+        'GET /api/tableau-de-bord/widget/requests': () => ({ body: requests }),
+        'GET /api/tracearr/summary': () => ({ body: summary }),
+      }),
+    );
+    const app = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(app.wrapper);
+    await settle();
+    return app.wrapper;
+  }
+
+  it('une rangée : Demandes en variante accent avec le total, lectures par jour seules', async () => {
+    const wrapper = await mountWith(1);
+    const card = wrapper.get('[data-test="card-requests"]');
+    expect(card.classes()).toContain('dash-card--accent');
+    expect(card.get('[data-test="requests-total"]').text()).toBe('7');
+    expect(card.text()).toContain('to review');
+    expect(card.find('.v-list-item').exists()).toBe(false);
+
+    const stats = wrapper.get('[data-test="card-watch-stats"]');
+    const bars = stats.get('[data-test="watch-stats-daily"]');
+    expect(bars.findAll('.mini-bars__bar')).toHaveLength(7);
+    expect(bars.attributes('aria-label')).toContain('Friday 3');
+    expect(stats.find('[data-test="watch-stats-time"]').exists()).toBe(false);
+  });
+
+  it('plus grand : liste des demandes et statistiques complètes, histogramme en dessous', async () => {
+    const wrapper = await mountWith(3);
+    const card = wrapper.get('[data-test="card-requests"]');
+    expect(card.classes()).not.toContain('dash-card--accent');
+    expect(card.text()).toContain('The Matrix');
+    const stats = wrapper.get('[data-test="card-watch-stats"]');
+    expect(stats.find('[data-test="watch-stats-time"]').exists()).toBe(true);
+    expect(stats.find('[data-test="watch-stats-daily"]').exists()).toBe(true);
   });
 });

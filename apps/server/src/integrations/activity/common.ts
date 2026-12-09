@@ -5,7 +5,13 @@
 // proxifiée des serveurs média (Emby, Plex) ; résumé du visionnage vide et
 // classements (lot 8.1).
 
-import type { Activity, WatchRankItem, WatchSummary } from '@hubarr/shared';
+import {
+  WATCH_DAILY_DAYS,
+  type Activity,
+  type WatchDaily,
+  type WatchRankItem,
+  type WatchSummary,
+} from '@hubarr/shared';
 import { UpstreamError, type HttpClient, type Query } from '../http';
 
 /**
@@ -249,8 +255,37 @@ export function emptyWatchSummary(range: number): WatchSummary {
     topMovies: [],
     topShows: [],
     topClients: [],
+    daily: [],
     truncated: false,
   };
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** `AAAA-MM-JJ` dans le fuseau du serveur. */
+export function localDay(unix: number): string {
+  const date = new Date(unix * 1000);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Les `WATCH_DAILY_DAYS` derniers jours (`AAAA-MM-JJ`), du plus ancien à aujourd'hui. */
+export function lastDays(nowMs: number): string[] {
+  const nowUnix = Math.floor(nowMs / 1000);
+  const days: string[] = [];
+  for (let i = WATCH_DAILY_DAYS - 1; i >= 0; i--) days.push(localDay(nowUnix - i * 86_400));
+  return days;
+}
+
+/** Lectures par jour des `WATCH_DAILY_DAYS` derniers jours ; `unixTimes` en secondes. */
+export function dailyPlays(unixTimes: Iterable<number>, nowMs: number): WatchDaily[] {
+  const counts = new Map(lastDays(nowMs).map((date) => [date, 0]));
+  for (const unix of unixTimes) {
+    if (unix <= 0) continue;
+    const day = localDay(unix);
+    const count = counts.get(day);
+    if (count !== undefined) counts.set(day, count + 1);
+  }
+  return [...counts].map(([date, plays]) => ({ date, plays }));
 }
 
 /** Élément de classement sans affiche ni utilisateur. */

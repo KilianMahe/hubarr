@@ -12,6 +12,7 @@ import {
   type DashboardPage,
   type DashboardSection,
   type HomeWidgetId,
+  type ServiceId,
 } from '@hubarr/shared';
 import { defineComponent, h, type Component } from 'vue';
 import AttentionCard from './AttentionCard.vue';
@@ -212,4 +213,26 @@ export function groupedCatalog(
     group,
     ids: ids.filter((id) => HOME_WIDGET_GROUP[id] === group),
   })).filter((entry) => entry.ids.length > 0);
+}
+
+/** Services dont chaque groupe du catalogue montre les données (intertitre). */
+export const HOME_WIDGET_GROUP_SERVICES: Record<HomeWidgetGroup, readonly ServiceId[]> = {
+  general: [],
+  libraries: ['radarr', 'sonarr'],
+  downloads: ['qbittorrent', 'transmission', 'deluge', 'sabnzbd', 'nzbget', 'gluetun'],
+  playback: ['plex', 'emby', 'jellyfin', 'tautulli', 'tracearr'],
+  requests: ['seerr'],
+  discover: ['tmdb'],
+  monitoring: ['truenas'],
+};
+
+/**
+ * Services configurés d'un groupe, dans l'ordre du groupe : l'intertitre du
+ * catalogue les cite après le nom du groupe (« Téléchargements · qBittorrent »).
+ */
+export function groupServices(
+  group: HomeWidgetGroup,
+  configured: (id: ServiceId) => boolean,
+): ServiceId[] {
+  return HOME_WIDGET_GROUP_SERVICES[group].filter(configured);
 }

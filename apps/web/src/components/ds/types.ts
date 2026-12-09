@@ -6,6 +6,15 @@ export interface FilterChipOption<V> {
   label: string;
   count?: number | null;
   icon?: string;
+  /** Point de couleur (CSS) à la place de l'icône : repère d'un service. */
+  dot?: string;
+}
+
+/** Puce de `ToggleChips` (choix multiple). */
+export interface ToggleChipOption<V> {
+  value: V;
+  label: string;
+  dataTest?: string;
 }
 
 /** Entrée de `ViewModeMenu` (P5c.2). */
@@ -24,5 +33,7 @@ export interface SegmentedOption<V extends string | number> {
   ariaLabel?: string;
   /** Point de couleur (CSS) devant le libellé : repère de type, décoratif. */
   dot?: string;
+  /** Segment non proposé (taille non permise…) : visible, inactif. */
+  disabled?: boolean;
   dataTest?: string;
 }

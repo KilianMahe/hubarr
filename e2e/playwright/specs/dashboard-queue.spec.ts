@@ -6,12 +6,18 @@
 
 import { expect, test } from '@playwright/test';
 import { MOCKS_URL } from './env';
+import { largeOnMobile, resetHome } from './home';
 
 test.beforeEach(async ({ request }) => {
   await request.post(`${MOCKS_URL}/sonarr/__reset`);
 });
+test.afterEach(async ({ page }) => {
+  await resetHome(page);
+});
 
 test('tableau de bord : import manuel d’un téléchargement bloqué', async ({ page }) => {
+  // « Files d'attente » en grand : en S sur mobile, ses lignes ne tiennent pas.
+  await largeOnMobile(page, ['queue']);
   await page.goto('/tableau-de-bord');
   const card = page.getByTestId('card-queue');
   const blocked = card.locator('[data-test="dashboard-queue-row"][data-manageable="true"]');

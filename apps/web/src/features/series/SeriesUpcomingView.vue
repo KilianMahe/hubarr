@@ -13,6 +13,7 @@ import { useFormat } from '../../app/format';
 import { mediaDetailLocation } from '../../app/media-links';
 import { useSessionStore } from '../../app/stores/session';
 import EmptyState from '../../components/EmptyState.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import { calendarApi } from '../calendar/calendar-api';
 import { useRoutePage } from '../movies/useRoutePage';
@@ -63,10 +64,10 @@ function open(episode: CalendarEvent): void {
 </script>
 
 <template>
-  <v-container fluid class="sonarr-page" data-test="sonarr-upcoming-page">
+  <v-container fluid class="sonarr-page hb-page" data-test="sonarr-upcoming-page">
     <ServiceDownBanner service="sonarr" :instance="slug" />
     <SonarrNav />
-    <h2 class="text-title-medium mb-2">{{ t('media.upcoming.title') }}</h2>
+    <SubPageHead :title="t('media.upcoming.title')" />
     <v-progress-linear v-if="calendar.isPending.value" indeterminate color="service" />
     <EmptyState
       v-else-if="days.length === 0"

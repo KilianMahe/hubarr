@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Shell de l'application connectée (design/refonte/DESIGN.md §3) : il n'y a
+// Shell de l'application connectée (design/cinema/DESIGN.md §3) : il n'y a
 // plus de barre du haut, chaque page porte son titre (`PageHeader`).
-// Grand écran : barre latérale permanente. Mobile : barre du bas globale
-// (Accueil, Films, Séries, Téléchargements, Plus), bouton d'action principal
-// flottant au-dessus, onglets des pages d'un service sous le titre de la page
-// (ici, à défaut d'en-tête) ; pendant une sélection multiple, une barre
-// contextuelle en haut remplace la barre du bas.
+// Grand écran : barre latérale permanente. Mobile : dock flottant (Accueil,
+// Films, Séries, Calendrier, Plus), hors du layout Vuetify : le contenu lui
+// réserve sa place en bas (`--hb-dock-space`) ; bouton d'action flottant
+// au-dessus, onglets des pages d'un service sous le titre de la page (ici, à
+// défaut d'en-tête). Le dock s'efface pendant une sélection multiple (barre
+// contextuelle en haut), sur une fiche (barre d'actions fixe) et quand une vue
+// le masque (`useHideDock`).
 // Pendant le rafraîchissement des données restaurées du cache persistant, un
 // fin liseré en haut de l'écran signale la mise à jour.
 import { computed, ref, watch } from 'vue';
@@ -15,7 +17,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { pageReadOnly, useServiceAccess } from '../app/access';
 import { useDownloadWatchers } from '../app/download-watch';
-import { libraryOfRoute, rememberInstance } from '../app/mobile-nav';
+import { dockHidden, libraryOfRoute, rememberInstance } from '../app/mobile-nav';
 import { pageHeader } from '../app/page-header';
 import { useRestoredRefreshing } from '../app/query-persist';
 import { useRouteTabs } from '../app/route-tabs';
@@ -41,7 +43,7 @@ const refreshing = useRestoredRefreshing();
 const drawer = ref(true);
 useDownloadWatchers();
 
-// Films et Séries de la barre du bas rouvrent la dernière instance consultée.
+// Films et Séries du dock rouvrent la dernière instance consultée.
 watch(
   () => [libraryOfRoute(route), route.params.slug] as const,
   ([library, slug]) => {
@@ -73,9 +75,12 @@ const readOnly = computed(
   () => routeService.value !== null && routeAccess.canRead.value && !routeAccess.canWrite.value,
 );
 watch(readOnly, (value) => (pageReadOnly.value = value), { immediate: true });
-// Barre d'actions d'une fiche (mobile), absente en lecture seule : la barre du bas revient.
+// Barre d'actions d'une fiche (mobile), absente en lecture seule : le dock revient.
 const actionBar = computed(() =>
   smAndDown.value && !readOnly.value ? chrome.actionBar.value : null,
+);
+const dock = computed(
+  () => smAndDown.value && !selection.value && !actionBar.value && !dockHidden.value,
 );
 // FAB : celui de la page (speed-dial des fiches…), sinon celui de la route,
 // qui mène à la page d'index du service avec `?action=` (`useFabQueryAction`).
@@ -113,7 +118,13 @@ const fab = computed<FabSpec | null>(() => {
   </div>
   <NavDrawer v-if="!smAndDown" v-model="drawer" permanent />
   <SelectionTopBar v-if="selection" :selection="selection" />
-  <v-main id="main-content" ref="main" tabindex="-1" class="main-content">
+  <v-main
+    id="main-content"
+    ref="main"
+    tabindex="-1"
+    class="main-content"
+    :class="{ 'main-content--dock': dock || actionBar !== null }"
+  >
     <!-- La pastille « Lecture seule » (droit de lecture seul sur le service), au-dessus de la page. -->
     <div v-if="readOnly" class="read-only-strip">
       <v-chip
@@ -129,11 +140,11 @@ const fab = computed<FabSpec | null>(() => {
     <router-view />
   </v-main>
   <template v-if="smAndDown && !selection">
-    <!-- Fiche : barre d'actions fixe à la place de la barre du bas et du FAB. -->
+    <!-- Fiche : barre d'actions fixe à la place du dock et du FAB. -->
     <ActionBar v-if="actionBar" :bar="actionBar" />
     <template v-else>
-      <MobileNav />
-      <ServiceFab v-if="fab" :fab="fab" floating above-nav />
+      <MobileNav v-if="dock" />
+      <ServiceFab v-if="fab" :fab="fab" :above-nav="dock" />
     </template>
   </template>
   <QuickLookSheet />
@@ -166,6 +177,11 @@ const fab = computed<FabSpec | null>(() => {
 }
 .main-content:focus {
   outline: none;
+}
+/* Espace du dock, ou de la barre d'actions flottante d'une fiche, sous la fin
+   de la page (tous deux flottent hors du layout). */
+.main-content--dock {
+  padding-bottom: calc(var(--v-layout-bottom, 0px) + var(--hb-dock-space));
 }
 .read-only-strip {
   display: flex;

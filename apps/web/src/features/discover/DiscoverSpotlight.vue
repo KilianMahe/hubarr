@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Bloc « À la une » de la découverte (refonte « Salle de contrôle »,
-// DESIGN.md §4 Découvrir) : compact, pas plein écran. Affiche, rang, titre,
-// méta (type, année, note en mono), synopsis ; bouton scindé « Ajouter à
+// Bloc « À la une » de la découverte (conservé par décision du 06/12/2026,
+// restylé Cinéma : carte `surface` au rayon 24, titre Sora, badge d'état,
+// design/cinema/DESIGN.md §4 Découvrir) : compact, pas plein écran. Affiche, rang, titre,
+// méta (type, année, note en chiffres tabulaires), synopsis ; bouton scindé « Ajouter à
 // <instance> ▾ » dont le menu liste les instances accessibles en écriture
 // (« par défaut » marqué), puis la watchlist. Titre déjà présent : son état
 // en bibliothèque à la place de l'ajout. L'affiche et le titre ouvrent la fiche.
@@ -11,7 +12,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import ServiceDot from '../../components/ds/ServiceDot.vue';
-import StatusDot from '../../components/ds/StatusDot.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import { STATUS_COLORS } from '../../components/ds/status';
 import { msAdd, msKeyboardArrowDown, msStar, msStarFill } from '../../components/symbols';
 import { openQuickAdd } from '../../app/overlays';
 import { useSessionStore } from '../../app/stores/session';
@@ -89,14 +91,14 @@ function star(): void {
       <div class="spotlight__meta">
         <template v-for="(part, i) in meta" :key="i"
           ><span v-if="i > 0" aria-hidden="true"> · </span
-          ><span :class="{ mono: i > 0 }">{{ part }}</span></template
+          ><span :class="{ num: i > 0 }">{{ part }}</span></template
         >
       </div>
       <p v-if="card.overview && !smAndDown" class="spotlight__overview">{{ card.overview }}</p>
       <div class="spotlight__actions">
-        <StatusDot
+        <StatusChip
           v-if="card.inLibrary || card.requested === true"
-          :status="status.kind"
+          :color="STATUS_COLORS[status.kind]"
           :label="t(status.key)"
           class="spotlight__owned"
           data-test="spotlight-status"
@@ -167,7 +169,7 @@ function star(): void {
   margin-bottom: 28px;
   padding: 24px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 16px;
+  border-radius: var(--hb-radius-card);
   background: rgb(var(--v-theme-surface));
 }
 .spotlight__poster {
@@ -176,12 +178,12 @@ function star(): void {
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: 16px;
   background: rgb(var(--v-theme-surface-alt));
   cursor: pointer;
 }
 .spotlight__poster:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
+  outline: var(--hb-focus-ring);
   outline-offset: 2px;
 }
 .spotlight__body {
@@ -201,6 +203,7 @@ function star(): void {
 }
 .spotlight__title {
   margin: 0;
+  font-family: var(--hb-font-heading);
   font-size: 2rem;
   font-weight: 700;
   line-height: 1.15;
@@ -234,9 +237,6 @@ function star(): void {
   align-items: center;
   gap: 10px;
   margin-top: 6px;
-}
-.spotlight__owned {
-  font-size: 0.875rem;
 }
 .spotlight__split {
   display: inline-flex;

@@ -15,6 +15,8 @@ import { fillLegacy } from '../../../app/legacy-template';
 import { useNotifyStore } from '../../../app/stores/notify';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import ResponsiveDialog from '../../../components/ResponsiveDialog.vue';
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import SeerrPage from '../SeerrPage.vue';
 import { field, seerrApi, text } from '../seerr-api';
 
@@ -209,99 +211,102 @@ const ruleSummary = (r: Row) =>
     :loading="services.isPending.value"
     :error="services.isError.value"
   >
-    <v-row v-if="services.data.value" density="compact">
-      <v-col v-for="kind in KINDS" :key="kind" cols="12" md="6">
-        <v-card variant="flat" border :data-test="'seerr-' + kind + '-servers'">
-          <v-card-title class="d-flex align-center text-title-small">
-            {{ t('jellyseerr.settings.services.' + kind + '_settings') }}
-            <v-spacer />
-            <v-btn
-              :prepend-icon="msAdd"
-              size="small"
-              variant="tonal"
-              :data-test="'seerr-add-' + kind"
-              @click="openServer(kind, null)"
-              >{{ t('jellyseerr.settings.services.add_' + kind) }}</v-btn
-            >
-          </v-card-title>
-          <v-list density="compact">
-            <v-list-item
-              v-for="srv in serversOf(kind)"
-              :key="text(srv.id)"
-              :title="text(srv.name)"
-              :subtitle="serverUrl(srv)"
-              data-test="seerr-server"
-            >
-              <template #append>
-                <v-chip v-if="srv.isDefault" size="x-small" label class="me-1">{{
-                  t('jellyseerr.settings.services.default_badge')
-                }}</v-chip>
-                <v-chip v-if="srv.is4k" size="x-small" label class="me-1">4K</v-chip>
-                <v-btn
-                  :icon="msEdit"
-                  size="small"
-                  variant="text"
-                  :aria-label="t('jellyseerr.common.edit')"
-                  data-test="seerr-server-edit"
-                  @click="openServer(kind, srv)"
+    <div v-if="services.data.value" class="hb-card-grid seerr-services">
+      <SettingsCard
+        v-for="kind in KINDS"
+        :key="kind"
+        :title="t('jellyseerr.settings.services.' + kind + '_settings')"
+        :data-test="'seerr-' + kind + '-servers'"
+      >
+        <template #actions>
+          <v-btn
+            :prepend-icon="msAdd"
+            variant="tonal"
+            color="primary"
+            :data-test="'seerr-add-' + kind"
+            @click="openServer(kind, null)"
+            >{{ t('jellyseerr.settings.services.add_' + kind) }}</v-btn
+          >
+        </template>
+        <ul class="hb-list-card hb-list-card--flush">
+          <li
+            v-for="srv in serversOf(kind)"
+            :key="text(srv.id)"
+            class="hb-list-card__row"
+            data-test="seerr-server"
+          >
+            <div class="hb-list-card__main">
+              <div class="hb-list-card__title">
+                <span class="text-truncate">{{ text(srv.name) }}</span>
+                <StatusChip
+                  v-if="srv.isDefault"
+                  color="info"
+                  :label="t('jellyseerr.settings.services.default_badge')"
                 />
-                <v-btn
-                  :icon="msDelete"
-                  size="small"
-                  variant="text"
-                  color="error"
-                  :aria-label="t('jellyseerr.common.delete')"
-                  @click="
-                    deleteTarget = { kind, id: Number(srv.id) };
-                    deleteOpen = true;
-                  "
-                />
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-card>
-      </v-col>
-      <v-col cols="12">
-        <v-card variant="flat" border data-test="seerr-rules">
-          <v-card-title class="d-flex align-center text-title-small">
-            {{ t('jellyseerr.settings.services.rules_title') }}
-            <v-spacer />
-            <v-btn :prepend-icon="msAdd" size="small" variant="tonal" @click="openRule(null)">{{
-              t('jellyseerr.common.add')
-            }}</v-btn>
-          </v-card-title>
-          <v-card-subtitle>{{ t('jellyseerr.settings.services.rules_subtitle') }}</v-card-subtitle>
-          <p v-if="services.data.value.rules.length === 0" class="text-muted px-4 py-2">
+                <StatusChip v-if="srv.is4k" label="4K" />
+              </div>
+              <div class="hb-list-card__meta text-truncate">{{ serverUrl(srv) }}</div>
+            </div>
+            <div class="hb-list-card__actions">
+              <v-btn
+                :icon="msEdit"
+                variant="text"
+                :aria-label="t('jellyseerr.common.edit')"
+                data-test="seerr-server-edit"
+                @click="openServer(kind, srv)"
+              />
+              <v-btn
+                :icon="msDelete"
+                variant="text"
+                color="error"
+                :aria-label="t('jellyseerr.common.delete')"
+                @click="
+                  deleteTarget = { kind, id: Number(srv.id) };
+                  deleteOpen = true;
+                "
+              />
+            </div>
+          </li>
+        </ul>
+      </SettingsCard>
+      <SettingsCard
+        :title="t('jellyseerr.settings.services.rules_title')"
+        :description="t('jellyseerr.settings.services.rules_subtitle')"
+        class="seerr-services__wide"
+        data-test="seerr-rules"
+      >
+        <template #actions>
+          <v-btn :prepend-icon="msAdd" variant="tonal" color="primary" @click="openRule(null)">{{
+            t('jellyseerr.common.add')
+          }}</v-btn>
+        </template>
+        <ul class="hb-list-card hb-list-card--flush">
+          <li v-for="r in services.data.value.rules" :key="text(r.id)" class="hb-list-card__row">
+            <div class="hb-list-card__main hb-list-card__title">
+              <span class="text-break">{{ ruleSummary(r) || `#${text(r.id)}` }}</span>
+            </div>
+            <div class="hb-list-card__actions">
+              <v-btn
+                :icon="msEdit"
+                variant="text"
+                :aria-label="t('jellyseerr.common.edit')"
+                @click="openRule(r)"
+              />
+              <v-btn
+                :icon="msDelete"
+                variant="text"
+                color="error"
+                :aria-label="t('jellyseerr.common.delete')"
+                @click="run(() => seerrApi.deleteRule(Number(r.id)))"
+              />
+            </div>
+          </li>
+          <li v-if="services.data.value.rules.length === 0" class="hb-list-card__empty">
             {{ t('jellyseerr.settings.services.rules_no_rules') }}
-          </p>
-          <v-list v-else density="compact">
-            <v-list-item
-              v-for="r in services.data.value.rules"
-              :key="text(r.id)"
-              :title="ruleSummary(r) || `#${text(r.id)}`"
-            >
-              <template #append>
-                <v-btn
-                  :icon="msEdit"
-                  size="small"
-                  variant="text"
-                  :aria-label="t('jellyseerr.common.edit')"
-                  @click="openRule(r)"
-                />
-                <v-btn
-                  :icon="msDelete"
-                  size="small"
-                  variant="text"
-                  color="error"
-                  :aria-label="t('jellyseerr.common.delete')"
-                  @click="run(() => seerrApi.deleteRule(Number(r.id)))"
-                />
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-card>
-      </v-col>
-    </v-row>
+          </li>
+        </ul>
+      </SettingsCard>
+    </div>
 
     <ResponsiveDialog
       v-model="dialog.open"
@@ -318,18 +323,18 @@ const ruleSummary = (r: Row) =>
       :max-width="640"
     >
       <div data-test="seerr-server-dialog">
-        <div class="d-flex ga-4">
+        <div class="d-flex flex-wrap ga-4">
           <v-switch
             v-model="server.isDefault"
             :label="t('jellyseerr.settings.services.default_server')"
-            color="service"
+            color="primary"
             density="compact"
             hide-details
           />
           <v-switch
             v-model="server.is4k"
             :label="t('jellyseerr.settings.services.server_4k')"
-            color="service"
+            color="primary"
             density="compact"
             hide-details
           />
@@ -358,7 +363,7 @@ const ruleSummary = (r: Row) =>
         <v-switch
           v-model="server.useSsl"
           :label="t('jellyseerr.settings.services.enable_ssl')"
-          color="service"
+          color="primary"
           density="compact"
           hide-details
         />
@@ -413,7 +418,7 @@ const ruleSummary = (r: Row) =>
           <v-switch
             v-model="server.enableSeasonFolders"
             :label="t('jellyseerr.settings.services.auto_season_folders')"
-            color="service"
+            color="primary"
             density="compact"
             hide-details
           />
@@ -421,14 +426,14 @@ const ruleSummary = (r: Row) =>
         <v-switch
           v-model="server.syncEnabled"
           :label="t('jellyseerr.settings.services.enable_sync')"
-          color="service"
+          color="primary"
           density="compact"
           hide-details
         />
         <v-switch
           :model-value="!server.preventSearch"
           :label="t('jellyseerr.settings.services.enable_search')"
-          color="service"
+          color="primary"
           density="compact"
           hide-details
           @update:model-value="server.preventSearch = !$event"
@@ -436,7 +441,7 @@ const ruleSummary = (r: Row) =>
         <v-switch
           v-model="server.tagRequests"
           :label="t('jellyseerr.settings.services.tag_requests')"
-          color="service"
+          color="primary"
           density="compact"
           hide-details
         />
@@ -453,7 +458,7 @@ const ruleSummary = (r: Row) =>
         <v-btn variant="text" @click="dialog.open = false">{{
           t('jellyseerr.settings.services.modal_cancel')
         }}</v-btn>
-        <v-btn color="service" variant="flat" data-test="seerr-server-save" @click="saveServer">{{
+        <v-btn color="primary" variant="flat" data-test="seerr-server-save" @click="saveServer">{{
           t('jellyseerr.settings.services.modal_save')
         }}</v-btn>
       </template>
@@ -515,7 +520,7 @@ const ruleSummary = (r: Row) =>
           t('jellyseerr.common.cancel')
         }}</v-btn>
         <v-btn
-          color="service"
+          color="primary"
           variant="flat"
           @click="
             run(
@@ -547,3 +552,14 @@ const ruleSummary = (r: Row) =>
     />
   </SeerrPage>
 </template>
+
+<style scoped>
+@media (min-width: 960px) {
+  .seerr-services {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.seerr-services__wide {
+  grid-column: 1 / -1;
+}
+</style>

@@ -5,8 +5,8 @@
 // comme l'original (le serveur garde 10 s en cache).
 
 import {
-  HEALTH_FLAT_SERVICES,
   INSTANCE_TYPES,
+  MONITORED_FLAT_SERVICES,
   SERVICE_SETTINGS,
   servicesHealthResponseSchema,
   type ServicesHealthResponse,
@@ -43,13 +43,12 @@ export interface HealthRow {
 }
 
 /**
- * Lignes de santé : TMDB, une ligne par instance Radarr/Sonarr/Lidarr (ou le service
- * sans instance), puis les autres services ; les non configurés sont omis.
+ * Lignes de santé, même périmètre que la page Monitoring : une ligne par instance
+ * Radarr/Sonarr/Lidarr (ou le service sans instance), puis les autres services
+ * suivis (`MONITORED_FLAT_SERVICES`, sans TMDB) ; les non configurés sont omis.
  */
 export function healthRows(data: ServicesHealthResponse): HealthRow[] {
-  const rows: { key: string; name: string; state: boolean | null | undefined }[] = [
-    { key: 'tmdb', name: SERVICE_SETTINGS.tmdb.label, state: data.services.tmdb },
-  ];
+  const rows: { key: string; name: string; state: boolean | null | undefined }[] = [];
   for (const type of INSTANCE_TYPES) {
     const instances = data.instances[type] ?? [];
     if (instances.length === 0)
@@ -63,9 +62,7 @@ export function healthRows(data: ServicesHealthResponse): HealthRow[] {
         })),
       );
   }
-  for (const id of HEALTH_FLAT_SERVICES) {
-    if (id !== 'tmdb')
-      rows.push({ key: id, name: SERVICE_SETTINGS[id].label, state: data.services[id] });
-  }
+  for (const id of MONITORED_FLAT_SERVICES)
+    rows.push({ key: id, name: SERVICE_SETTINGS[id].label, state: data.services[id] });
   return rows.filter((row): row is HealthRow => typeof row.state === 'boolean');
 }

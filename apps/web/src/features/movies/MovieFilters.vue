@@ -1,10 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Menus de filtre (qualité, genre, langue) et de tri. Les choix viennent des
-// facettes de toute la bibliothèque : un filtre ne vide jamais les menus.
+// Menus de filtre (qualité, genre, langue, langue manquante) et de tri. Les
+// choix viennent des facettes de toute la bibliothèque : un filtre ne vide
+// jamais les menus.
 import { MOVIE_LIBRARY_SORTS, type MovieLibraryQuery, type MovieLibrarySort } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import MissingLanguageFields from '../../components/MissingLanguageFields.vue';
 
 const props = defineProps<{
   query: MovieLibraryQuery;
@@ -57,6 +59,11 @@ const fieldProps = { density: 'compact', variant: 'outlined', hideDetails: true 
       data-test="filter-language"
       @update:model-value="(value: string) => emit('change', { language: value })"
     />
+    <MissingLanguageFields
+      :missing-lang="query.missingLang"
+      :missing-track="query.missingTrack"
+      @change="(change) => emit('change', change)"
+    />
     <v-filter-select
       v-bind="fieldProps"
       :model-value="query.sort"
@@ -71,7 +78,7 @@ const fieldProps = { density: 'compact', variant: 'outlined', hideDetails: true 
 <style scoped>
 .movie-filters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 8px;
 }
 .movie-filters--stacked {

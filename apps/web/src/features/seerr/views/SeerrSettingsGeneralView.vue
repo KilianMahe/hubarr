@@ -3,7 +3,9 @@
 // Réglages généraux de Seerr (`settings/general.html.twig`, routes n° 83-84)
 // et réglages des utilisateurs par défaut (`settings/users.html.twig`,
 // n° 85) : une vue, deux sections (`meta.seerrSection`). La clé d'API de
-// Seerr n'est ni affichée ni modifiable (masquée par le serveur).
+// Seerr n'est ni affichée ni modifiable (masquée par le serveur). Cinéma
+// (design/cinema/DESIGN.md §4 bis, modèle Paramètres) : une carte de
+// réglages par section, en lignes de réglage.
 import { SEERR_PERMISSION_TREE } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
@@ -11,6 +13,8 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { apiErrorText } from '../../../app/api/error-text';
 import { useNotifyStore } from '../../../app/stores/notify';
+import SettingRow from '../../../components/ds/SettingRow.vue';
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
 import SeerrPage from '../SeerrPage.vue';
 import { field, permissionState, seerrApi, togglePermission, text } from '../seerr-api';
 
@@ -122,202 +126,282 @@ async function save(): Promise<void> {
     :loading="settings.isPending.value"
     :error="settings.isError.value"
   >
-    <v-card
-      variant="flat"
-      border
-      class="pa-4"
-      style="max-width: 760px"
-      data-test="seerr-settings-form"
-    >
+    <div class="hb-stack hb-form" data-test="seerr-settings-form">
       <template v-if="!users">
-        <div class="text-title-small mb-2">
-          {{ t('jellyseerr.settings.general.section_application') }}
-        </div>
-        <v-text-field
-          v-model="form.applicationTitle"
-          :label="t('jellyseerr.settings.general.app_name')"
-          density="compact"
-          data-test="seerr-app-title"
-        />
-        <v-text-field
-          v-model="form.applicationUrl"
-          :label="t('jellyseerr.settings.general.app_url')"
-          density="compact"
-        />
-        <v-text-field
-          v-model="form.youtubeUrl"
-          :label="t('jellyseerr.settings.general.youtube_url')"
-          :hint="t('jellyseerr.settings.general.youtube_url_desc')"
-          density="compact"
-        />
-        <v-switch
-          v-model="form.cacheImages"
-          :label="t('jellyseerr.settings.general.enable_image_proxy')"
-          :messages="t('jellyseerr.settings.general.enable_image_proxy_desc')"
-          color="service"
-          density="compact"
-        />
-        <div class="text-title-small my-2">
-          {{ t('jellyseerr.settings.general.section_regions_languages') }}
-        </div>
-        <v-text-field
-          v-model="form.locale"
-          :label="t('jellyseerr.settings.general.display_language')"
-          density="compact"
-        />
-        <v-select
-          v-model="form.discoverRegion"
-          :items="regions"
-          :label="t('jellyseerr.settings.general.discover_country')"
-          clearable
-          density="compact"
-        />
-        <v-select
-          v-model="form.originalLanguage"
-          :items="languages"
-          :label="t('jellyseerr.settings.general.discover_language')"
-          clearable
-          density="compact"
-        />
-        <v-select
-          v-model="form.streamingRegion"
-          :items="regions"
-          :label="t('jellyseerr.settings.general.streaming_country')"
-          clearable
-          density="compact"
-        />
-        <div class="text-title-small my-2">
-          {{ t('jellyseerr.settings.general.section_filters_blocking') }}
-        </div>
-        <v-text-field
-          v-model="form.blacklistedTags"
-          :label="t('jellyseerr.settings.general.blocked_tags')"
-          :placeholder="t('jellyseerr.settings.general.blocked_tags_placeholder')"
-          density="compact"
-        />
-        <v-text-field
-          v-model="form.blacklistedTagsLimit"
-          :label="t('jellyseerr.settings.general.tags_limit')"
-          type="number"
-          density="compact"
-        />
-        <v-switch
-          v-model="form.hideAvailable"
-          :label="t('jellyseerr.settings.general.hide_available')"
-          color="service"
-          density="compact"
-          hide-details
-        />
-        <v-switch
-          v-model="form.hideBlacklisted"
-          :label="t('jellyseerr.settings.general.hide_blocked')"
-          color="service"
-          density="compact"
-          hide-details
-        />
-        <div class="text-title-small my-2">
-          {{ t('jellyseerr.settings.general.section_requests') }}
-        </div>
-        <v-switch
-          v-model="form.partialRequestsEnabled"
-          :label="t('jellyseerr.settings.general.partial_requests')"
-          color="service"
-          density="compact"
-          hide-details
-        />
-        <v-switch
-          v-model="form.enableSpecialEpisodes"
-          :label="t('jellyseerr.settings.general.special_episodes')"
-          color="service"
-          density="compact"
-          hide-details
-        />
+        <SettingsCard :title="t('jellyseerr.settings.general.section_application')">
+          <SettingRow v-slot="{ labelId }" :title="t('jellyseerr.settings.general.app_name')">
+            <v-text-field
+              v-model="form.applicationTitle"
+              :aria-labelledby="labelId"
+              density="compact"
+              hide-details
+              data-test="seerr-app-title"
+            />
+          </SettingRow>
+          <SettingRow v-slot="{ labelId }" :title="t('jellyseerr.settings.general.app_url')">
+            <v-text-field
+              v-model="form.applicationUrl"
+              :aria-labelledby="labelId"
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId, helpId }"
+            :title="t('jellyseerr.settings.general.youtube_url')"
+            :help="t('jellyseerr.settings.general.youtube_url_desc')"
+          >
+            <v-text-field
+              v-model="form.youtubeUrl"
+              :aria-labelledby="labelId"
+              :aria-describedby="helpId"
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId, helpId }"
+            :title="t('jellyseerr.settings.general.enable_image_proxy')"
+            :help="t('jellyseerr.settings.general.enable_image_proxy_desc')"
+            inline
+          >
+            <v-switch
+              v-model="form.cacheImages"
+              :aria-labelledby="labelId"
+              :aria-describedby="helpId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+        </SettingsCard>
+        <SettingsCard :title="t('jellyseerr.settings.general.section_regions_languages')">
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.display_language')"
+          >
+            <v-text-field
+              v-model="form.locale"
+              :aria-labelledby="labelId"
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.discover_country')"
+          >
+            <v-select
+              v-model="form.discoverRegion"
+              :items="regions"
+              :aria-labelledby="labelId"
+              clearable
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.discover_language')"
+          >
+            <v-select
+              v-model="form.originalLanguage"
+              :items="languages"
+              :aria-labelledby="labelId"
+              clearable
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.streaming_country')"
+          >
+            <v-select
+              v-model="form.streamingRegion"
+              :items="regions"
+              :aria-labelledby="labelId"
+              clearable
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+        </SettingsCard>
+        <SettingsCard :title="t('jellyseerr.settings.general.section_filters_blocking')">
+          <SettingRow v-slot="{ labelId }" :title="t('jellyseerr.settings.general.blocked_tags')">
+            <v-text-field
+              v-model="form.blacklistedTags"
+              :aria-labelledby="labelId"
+              :placeholder="t('jellyseerr.settings.general.blocked_tags_placeholder')"
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow v-slot="{ labelId }" :title="t('jellyseerr.settings.general.tags_limit')">
+            <v-text-field
+              v-model="form.blacklistedTagsLimit"
+              :aria-labelledby="labelId"
+              type="number"
+              density="compact"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.hide_available')"
+            inline
+          >
+            <v-switch
+              v-model="form.hideAvailable"
+              :aria-labelledby="labelId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.hide_blocked')"
+            inline
+          >
+            <v-switch
+              v-model="form.hideBlacklisted"
+              :aria-labelledby="labelId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+        </SettingsCard>
+        <SettingsCard :title="t('jellyseerr.settings.general.section_requests')">
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.partial_requests')"
+            inline
+          >
+            <v-switch
+              v-model="form.partialRequestsEnabled"
+              :aria-labelledby="labelId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.general.special_episodes')"
+            inline
+          >
+            <v-switch
+              v-model="form.enableSpecialEpisodes"
+              :aria-labelledby="labelId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+        </SettingsCard>
       </template>
       <template v-else>
-        <div class="text-title-small mb-2">
-          {{ t('jellyseerr.settings.settings_users.section_auth') }}
-        </div>
-        <v-switch
-          v-model="form.localLogin"
-          :label="t('jellyseerr.settings.settings_users.enable_local_login')"
-          color="service"
-          density="compact"
-          hide-details
-        />
-        <v-switch
-          v-model="form.mediaServerLogin"
-          :label="t('jellyseerr.settings.settings_users.enable_jellyfin_login')"
-          color="service"
-          density="compact"
-          hide-details
-        />
-        <v-switch
-          v-model="form.newPlexLogin"
-          :label="t('jellyseerr.settings.settings_users.allow_new_jellyfin_login')"
-          color="service"
-          density="compact"
-          hide-details
-        />
-        <div class="text-title-small my-2">
-          {{ t('jellyseerr.settings.settings_users.section_global_quotas') }}
-        </div>
-        <v-row density="compact">
-          <v-col cols="6"
-            ><v-text-field
-              v-model="quotas.movieLimit"
-              :label="t('jellyseerr.settings.settings_users.global_movie_limit')"
-              type="number"
-              density="compact"
-          /></v-col>
-          <v-col cols="6"
-            ><v-text-field
-              v-model="quotas.movieDays"
-              :label="t('jellyseerr.settings.settings_users.days')"
-              type="number"
-              density="compact"
-          /></v-col>
-          <v-col cols="6"
-            ><v-text-field
-              v-model="quotas.tvLimit"
-              :label="t('jellyseerr.settings.settings_users.global_tv_limit')"
-              type="number"
-              density="compact"
-          /></v-col>
-          <v-col cols="6"
-            ><v-text-field
-              v-model="quotas.tvDays"
-              :label="t('jellyseerr.settings.settings_users.days')"
-              type="number"
-              density="compact"
-          /></v-col>
-        </v-row>
-        <div class="text-title-small my-2">
-          {{ t('jellyseerr.settings.settings_users.section_default_perms') }}
-        </div>
-        <template v-for="node in SEERR_PERMISSION_TREE" :key="node.bit">
-          <div v-if="node.section" class="text-body-medium font-weight-medium mt-2">
-            {{ t(`jellyseerr.user_detail.perms.${node.section}`) }}
+        <SettingsCard :title="t('jellyseerr.settings.settings_users.section_auth')">
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.settings_users.enable_local_login')"
+            inline
+          >
+            <v-switch
+              v-model="form.localLogin"
+              :aria-labelledby="labelId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.settings_users.enable_jellyfin_login')"
+            inline
+          >
+            <v-switch
+              v-model="form.mediaServerLogin"
+              :aria-labelledby="labelId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+          <SettingRow
+            v-slot="{ labelId }"
+            :title="t('jellyseerr.settings.settings_users.allow_new_jellyfin_login')"
+            inline
+          >
+            <v-switch
+              v-model="form.newPlexLogin"
+              :aria-labelledby="labelId"
+              color="primary"
+              hide-details
+            />
+          </SettingRow>
+        </SettingsCard>
+        <SettingsCard :title="t('jellyseerr.settings.settings_users.section_global_quotas')">
+          <SettingRow :title="t('jellyseerr.settings.settings_users.global_movie_limit')">
+            <div class="hb-field-pair">
+              <v-text-field
+                v-model="quotas.movieLimit"
+                :aria-label="t('jellyseerr.settings.settings_users.global_movie_limit')"
+                type="number"
+                density="compact"
+                hide-details
+              />
+              <span>{{ t('jellyseerr.settings.settings_users.movies_every') }}</span>
+              <v-text-field
+                v-model="quotas.movieDays"
+                :aria-label="t('jellyseerr.settings.settings_users.days')"
+                type="number"
+                density="compact"
+                hide-details
+              />
+              <span>{{ t('jellyseerr.settings.settings_users.days') }}</span>
+            </div>
+          </SettingRow>
+          <SettingRow :title="t('jellyseerr.settings.settings_users.global_tv_limit')">
+            <div class="hb-field-pair">
+              <v-text-field
+                v-model="quotas.tvLimit"
+                :aria-label="t('jellyseerr.settings.settings_users.global_tv_limit')"
+                type="number"
+                density="compact"
+                hide-details
+              />
+              <span>{{ t('jellyseerr.settings.settings_users.tv_every') }}</span>
+              <v-text-field
+                v-model="quotas.tvDays"
+                :aria-label="t('jellyseerr.settings.settings_users.days')"
+                type="number"
+                density="compact"
+                hide-details
+              />
+              <span>{{ t('jellyseerr.settings.settings_users.days') }}</span>
+            </div>
+          </SettingRow>
+        </SettingsCard>
+        <SettingsCard :title="t('jellyseerr.settings.settings_users.section_default_perms')">
+          <div class="pb-3">
+            <template v-for="node in SEERR_PERMISSION_TREE" :key="node.bit">
+              <h4 v-if="node.section" class="hb-micro-label mt-4 mb-1">
+                {{ t(`jellyseerr.user_detail.perms.${node.section}`) }}
+              </h4>
+              <v-checkbox
+                :model-value="permissionState(node.bit, permissions, true).checked"
+                :disabled="permissionState(node.bit, permissions, true).disabled"
+                :label="t(`jellyseerr.user_detail.perms.${node.key}_label`)"
+                :class="{ 'ms-6': node.parent !== undefined }"
+                density="compact"
+                hide-details
+                @update:model-value="permissions = togglePermission(permissions, node.bit)"
+              />
+            </template>
           </div>
-          <v-checkbox
-            :model-value="permissionState(node.bit, permissions, true).checked"
-            :disabled="permissionState(node.bit, permissions, true).disabled"
-            :label="t(`jellyseerr.user_detail.perms.${node.key}_label`)"
-            :class="{ 'ms-6': node.parent !== undefined }"
-            density="compact"
-            hide-details
-            @update:model-value="permissions = togglePermission(permissions, node.bit)"
-          />
-        </template>
+        </SettingsCard>
       </template>
-      <v-btn
-        color="service"
-        variant="flat"
-        class="mt-4"
-        :loading="saving"
-        data-test="seerr-settings-save"
-        @click="save"
-        >{{ t('jellyseerr.common.save_changes') }}</v-btn
-      >
-    </v-card>
+      <div class="hb-form__actions">
+        <v-btn color="primary" :loading="saving" data-test="seerr-settings-save" @click="save">{{
+          t('jellyseerr.common.save_changes')
+        }}</v-btn>
+      </div>
+    </div>
   </SeerrPage>
 </template>

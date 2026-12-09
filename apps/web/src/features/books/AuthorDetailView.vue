@@ -24,7 +24,8 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
-import StatusDot from '../../components/ds/StatusDot.vue';
+import MetaLine from '../../components/ds/MetaLine.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import {
   msBookmark,
   msBookmarkFill,
@@ -258,40 +259,37 @@ useActionBar(() =>
         />
       </template>
       <template v-if="author" #meta>
-        <div class="d-flex flex-wrap align-center ga-3 text-body-medium detail-soft my-2">
-          <span v-for="part in meta" :key="part">{{ part }}</span>
-          <span v-if="author.disambiguation" class="text-muted">{{ author.disambiguation }}</span>
-        </div>
-        <div class="d-flex flex-wrap ga-1 mb-2" data-test="author-formats">
-          <v-chip
+        <MetaLine :muted="false" class="detail-meta detail-soft">
+          <span v-for="part in meta" :key="part" class="num">{{ part }}</span>
+          <span v-if="author.disambiguation">{{ author.disambiguation }}</span>
+          <span v-for="genre in author.genres" :key="genre">{{ genre }}</span>
+        </MetaLine>
+        <div class="d-flex flex-wrap ga-2 mb-2" data-test="author-formats">
+          <StatusChip
             v-for="item in formats"
             :key="item.mediaType"
-            size="small"
-            label
-            :variant="item.monitored ? 'tonal' : 'outlined'"
+            :label="`${t(`books.media.${item.mediaType}`)} · ${t(item.monitored ? 'books.book.monitored' : 'books.book.unmonitored')}`"
+            :icon="item.icon"
             :color="item.monitored ? 'success' : undefined"
-            :prepend-icon="item.icon"
             :data-test="`author-format-${item.mediaType}`"
-            >{{ t(`books.media.${item.mediaType}`) }} ·
-            {{ t(item.monitored ? 'books.book.monitored' : 'books.book.unmonitored') }}</v-chip
-          >
+          />
         </div>
-        <div v-if="author.genres.length > 0" class="d-flex flex-wrap ga-1 mb-2">
-          <v-chip v-for="genre in author.genres" :key="genre" size="x-small" variant="tonal">{{
-            genre
-          }}</v-chip>
-        </div>
-        <div v-if="author.links.length > 0" class="d-flex flex-wrap ga-2" data-test="author-links">
+        <MetaLine
+          v-if="author.links.length > 0"
+          :muted="false"
+          class="detail-meta"
+          data-test="author-links"
+        >
           <a
             v-for="link in author.links"
             :key="link.url"
             :href="link.url"
             target="_blank"
             rel="noopener noreferrer"
-            class="detail-link text-body-small d-inline-flex align-center ga-1"
+            class="detail-link"
             >{{ link.name }}<v-icon :icon="msOpenInNew" size="12"
           /></a>
-        </div>
+        </MetaLine>
       </template>
       <template v-if="author" #actions>
         <v-btn
@@ -347,7 +345,7 @@ useActionBar(() =>
         <v-btn variant="tonal" @click="detail.refetch()">{{ t('common.action.retry') }}</v-btn>
       </EmptyState>
       <div v-else-if="!author" class="d-flex justify-center pa-8">
-        <v-progress-circular indeterminate color="service" />
+        <v-progress-circular indeterminate color="primary" />
       </div>
       <div v-else class="detail-page__cards">
         <DetailCard
@@ -366,67 +364,72 @@ useActionBar(() =>
           data-test="author-books"
         >
           <EmptyState v-if="books.length === 0" inline :title="t('books.author.no_books')" />
-          <v-list v-else class="py-0 bg-transparent" lines="two">
-            <v-list-item
+          <!-- Une ligne par livre (liste en carte, design/cinema/DESIGN.md §4 bis) :
+               couverture, titre, année, type, état, série, actions ; la ligne
+               ouvre le livre. -->
+          <ul v-else class="hb-list-card hb-list-card--flush">
+            <li
               v-for="book in books"
               :key="book.id"
-              :to="bookTo(book)"
-              class="px-1"
+              class="hb-list-card__row hb-list-card__row--clickable"
               data-test="author-book-row"
+              @click="router.push(bookTo(book))"
             >
-              <template #prepend>
-                <v-avatar rounded="sm" size="48" color="surface-alt" class="me-3">
-                  <v-img
-                    v-if="book.cover"
-                    :src="bookImageUrl('book', book.id, book.cover, 250) ?? ''"
-                    cover
-                  />
-                  <v-icon v-else :icon="msMenuBook" />
-                </v-avatar>
-              </template>
-              <v-list-item-title class="font-weight-medium">{{ book.title }}</v-list-item-title>
-              <v-list-item-subtitle class="d-flex flex-wrap align-center ga-2">
-                <span v-if="yearOf(book.releaseDate)" class="mono">{{
-                  yearOf(book.releaseDate)
-                }}</span>
-                <MediaTypeChip v-if="book.mediaType" :media-type="book.mediaType" />
-                <StatusDot
-                  :label="t(`books.state.${bookState(book, now)}`)"
-                  :color="BOOK_STATE_COLORS[bookState(book, now)]"
+              <span class="hb-list-card__thumb hb-list-card__thumb--cover" aria-hidden="true">
+                <v-img
+                  v-if="book.cover"
+                  :src="bookImageUrl('book', book.id, book.cover, 250) ?? ''"
+                  cover
                 />
-                <span v-if="book.seriesTitle" class="text-truncate">{{ book.seriesTitle }}</span>
-              </v-list-item-subtitle>
-              <template #append>
-                <div class="d-flex align-center" @click.prevent.stop>
-                  <v-btn
-                    v-write
-                    :icon="msSearch"
-                    size="small"
-                    variant="text"
-                    :disabled="bookBusy.has(book.id)"
-                    :aria-label="t('books.actions.search')"
-                    :title="t('books.actions.search')"
-                    data-test="author-book-search"
-                    @click="bookAction(book, 'search')"
-                  />
-                  <v-btn
-                    v-write
-                    :icon="book.monitored ? msBookmarkFill : msBookmark"
-                    size="small"
-                    variant="text"
-                    :aria-pressed="book.monitored"
-                    :disabled="bookBusy.has(book.id)"
-                    :aria-label="
-                      t(book.monitored ? 'books.actions.unmonitor' : 'books.actions.monitor')
-                    "
-                    :title="t(book.monitored ? 'books.actions.unmonitor' : 'books.actions.monitor')"
-                    data-test="author-book-monitor"
-                    @click="bookAction(book, 'monitor')"
-                  />
+                <v-icon v-else :icon="msMenuBook" size="22" />
+              </span>
+              <div class="hb-list-card__main">
+                <div class="hb-list-card__title">
+                  <RouterLink :to="bookTo(book)" class="hb-list-card__link" @click.stop>{{
+                    book.title
+                  }}</RouterLink>
                 </div>
-              </template>
-            </v-list-item>
-          </v-list>
+                <div class="hb-list-card__line hb-list-card__line--wrap mt-1">
+                  <span v-if="yearOf(book.releaseDate)" class="num">{{
+                    yearOf(book.releaseDate)
+                  }}</span>
+                  <MediaTypeChip v-if="book.mediaType" :media-type="book.mediaType" />
+                  <StatusChip
+                    :label="t(`books.state.${bookState(book, now)}`)"
+                    :color="BOOK_STATE_COLORS[bookState(book, now)]"
+                  />
+                  <span v-if="book.seriesTitle">{{ book.seriesTitle }}</span>
+                </div>
+              </div>
+              <div class="hb-list-card__actions" @click.stop>
+                <v-btn
+                  v-write
+                  :icon="msSearch"
+                  size="small"
+                  variant="text"
+                  :disabled="bookBusy.has(book.id)"
+                  :aria-label="t('books.actions.search')"
+                  :title="t('books.actions.search')"
+                  data-test="author-book-search"
+                  @click="bookAction(book, 'search')"
+                />
+                <v-btn
+                  v-write
+                  :icon="book.monitored ? msBookmarkFill : msBookmark"
+                  size="small"
+                  variant="text"
+                  :aria-pressed="book.monitored"
+                  :disabled="bookBusy.has(book.id)"
+                  :aria-label="
+                    t(book.monitored ? 'books.actions.unmonitor' : 'books.actions.monitor')
+                  "
+                  :title="t(book.monitored ? 'books.actions.unmonitor' : 'books.actions.monitor')"
+                  data-test="author-book-monitor"
+                  @click="bookAction(book, 'monitor')"
+                />
+              </div>
+            </li>
+          </ul>
         </DetailCard>
       </div>
     </DetailLayout>

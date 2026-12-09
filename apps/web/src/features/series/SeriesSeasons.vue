@@ -187,7 +187,7 @@ const isWatched = (episode: Episode) =>
               <span class="season__bar">
                 <span
                   class="season__bar-fill"
-                  :class="group.percent === 100 ? 'bg-success' : 'bg-service'"
+                  :class="group.percent === 100 ? 'bg-success' : 'bg-primary'"
                   :style="{ width: `${group.percent}%` }"
                 />
               </span>
@@ -196,9 +196,8 @@ const isWatched = (episode: Episode) =>
         </button>
         <v-btn
           :icon="group.monitored ? msBookmarkFill : msBookmark"
-          :color="group.monitored ? 'service-text' : 'muted'"
-          variant="text"
-          size="small"
+          :color="group.monitored ? 'primary' : undefined"
+          variant="outlined"
           :disabled="!seriesMonitored || pageReadOnly"
           :aria-pressed="group.monitored"
           :aria-label="monitorTitle(group.monitored)"
@@ -210,10 +209,7 @@ const isWatched = (episode: Episode) =>
           v-write
           :icon="searches[`s${group.seasonNumber}`] === 'done' ? msCheck : msSearch"
           :loading="searches[`s${group.seasonNumber}`] === 'running'"
-          variant="tonal"
-          rounded="lg"
-          size="small"
-          color="service-text"
+          variant="outlined"
           :aria-label="t('media.series.detail.search_season_title')"
           :title="t('media.series.detail.search_season_title')"
           data-test="season-search"
@@ -225,7 +221,6 @@ const isWatched = (episode: Episode) =>
               v-bind="menu"
               :icon="msMoreVert"
               variant="text"
-              size="small"
               :aria-label="t('common.action.more_actions')"
               :title="t('common.action.more_actions')"
               data-test="season-menu"
@@ -264,7 +259,6 @@ const isWatched = (episode: Episode) =>
         <v-btn
           :icon="msKeyboardArrowDown"
           variant="text"
-          size="small"
           class="season__chevron"
           :aria-label="seasonLabel(t, group.seasonNumber)"
           :aria-expanded="openSeason === group.seasonNumber"
@@ -281,9 +275,9 @@ const isWatched = (episode: Episode) =>
         >
           <v-btn
             :icon="episode.monitored ? msBookmarkFill : msBookmark"
-            :color="episode.monitored ? 'service-text' : 'muted'"
+            :color="episode.monitored ? 'primary' : 'muted'"
             variant="text"
-            size="x-small"
+            class="episode__action"
             :disabled="!seriesMonitored || pageReadOnly"
             :aria-pressed="episode.monitored"
             :aria-label="monitorTitle(episode.monitored)"
@@ -356,7 +350,6 @@ const isWatched = (episode: Episode) =>
               :loading="searches[`e${episode.id}`] === 'running'"
               variant="text"
               class="episode__action"
-              size="small"
               :aria-label="t('media.series.detail.search_bookmark')"
               :title="t('media.series.detail.search_bookmark')"
               data-test="episode-search"
@@ -367,7 +360,6 @@ const isWatched = (episode: Episode) =>
               :icon="msManageSearch"
               variant="text"
               class="episode__action"
-              size="small"
               :aria-label="t('media.series.detail.interactive_search')"
               :title="t('media.series.detail.interactive_search')"
               data-test="episode-interactive"
@@ -378,7 +370,6 @@ const isWatched = (episode: Episode) =>
               :icon="msSubtitles"
               variant="text"
               class="episode__action"
-              size="small"
               :aria-label="
                 t('bazarr.detail.search_episode', { code: `E${pad(episode.episodeNumber)}` })
               "
@@ -392,7 +383,6 @@ const isWatched = (episode: Episode) =>
               :icon="msDelete"
               variant="text"
               class="episode__action episode__action--danger"
-              size="small"
               :aria-label="t('media.series.detail.delete_file')"
               :title="t('media.series.detail.delete_file')"
               data-test="episode-delete-file"
@@ -413,27 +403,26 @@ const isWatched = (episode: Episode) =>
 </template>
 
 <style scoped>
+/* Saisons en cartes (design/cinema/DESIGN.md §4, `B2-Fiche-Serie`) : pastille
+   « S1 » de 40 px `info` au rayon 12, titre et compte d'épisodes, suivi rond
+   de 44 px ; épisodes en lignes de 56 px, pastille « E12 » de 40 × 30 au
+   rayon 9 à la couleur de l'état, actions de 40 × 44. */
 .series-seasons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 .season {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 12px;
   overflow: hidden;
-}
-.season--open {
-  border-color: rgba(var(--v-theme-service), 0.5);
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-card);
+  background: rgb(var(--v-theme-surface));
 }
 .season__head {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 6px 6px 6px 10px;
-}
-.season--open .season__head {
-  background: linear-gradient(90deg, rgba(var(--v-theme-service), 0.12), transparent);
+  gap: 6px;
+  padding: 12px 12px 12px 16px;
 }
 .season__toggle {
   flex: 1;
@@ -441,7 +430,7 @@ const isWatched = (episode: Episode) =>
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 4px 0;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -454,30 +443,34 @@ const isWatched = (episode: Episode) =>
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 10px;
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 .season__badge {
   width: 40px;
   height: 40px;
-  color: rgb(var(--v-theme-service-text));
-  background: rgba(var(--v-theme-service), 0.16);
+  border-radius: 12px;
+  background: rgb(var(--v-theme-info-soft));
+  color: rgb(var(--v-theme-info));
+  font-size: 0.875rem;
 }
 .season__text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
 .season__label {
-  font-weight: 500;
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 .season__sub {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.8rem;
-  opacity: 0.8;
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
 }
 .season__bar {
   flex: 1;
@@ -485,7 +478,7 @@ const isWatched = (episode: Episode) =>
   height: 4px;
   border-radius: 2px;
   overflow: hidden;
-  background: rgba(var(--v-theme-on-surface), 0.12);
+  background: rgb(var(--v-theme-track));
 }
 .season__bar-fill {
   display: block;
@@ -504,24 +497,26 @@ const isWatched = (episode: Episode) =>
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 6px 6px 8px;
+  min-height: 56px;
+  padding: 6px 8px 6px 10px;
 }
 .episode + .episode {
-  border-top: 1px solid rgba(var(--v-border-color), 0.06);
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .episode__badge {
   position: relative;
   width: 40px;
-  height: 32px;
-  font-size: 0.78rem;
+  height: 30px;
   overflow: hidden;
+  border-radius: 9px;
+  font-size: 0.75rem;
 }
 .episode__badge::before {
   content: '';
   position: absolute;
   inset: 0;
   background: currentColor;
-  opacity: 0.16;
+  opacity: 0.18;
 }
 .episode__main {
   flex: 1;
@@ -529,7 +524,7 @@ const isWatched = (episode: Episode) =>
   margin: -4px 0;
   padding: 4px 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: none;
   color: inherit;
   font: inherit;
@@ -538,11 +533,13 @@ const isWatched = (episode: Episode) =>
 }
 .episode__main:hover,
 .episode__main:focus-visible {
-  background: rgba(var(--v-theme-on-surface), 0.06);
+  background: rgb(var(--v-theme-surface-alt));
 }
 .episode__title {
   display: block;
   overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -551,8 +548,9 @@ const isWatched = (episode: Episode) =>
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
+  color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
-  color: rgba(var(--v-theme-on-surface), 0.7);
+  font-variant-numeric: tabular-nums;
 }
 .episode__watched {
   display: inline-flex;
@@ -566,35 +564,59 @@ const isWatched = (episode: Episode) =>
   gap: 2px;
   flex-shrink: 0;
 }
-/* Actions d'un épisode : icônes Material Symbols sans fond, grises au repos,
-   à la couleur du service au survol (rouge pour la suppression). */
-.episode__action {
-  color: rgba(var(--v-theme-on-surface), 0.62);
+/* Actions d'un épisode : 40 × 44, `muted` au repos, `primary` au survol
+   (`error` pour la suppression). */
+.episode__action.v-btn {
+  width: 40px;
+  height: 44px;
+  border-radius: 22px;
+}
+.episode__action:not(.text-primary) {
+  color: rgb(var(--v-theme-muted));
 }
 .episode__action:hover,
 .episode__action:focus-visible {
-  color: rgb(var(--v-theme-service-text));
+  color: rgb(var(--v-theme-primary));
 }
 .episode__action--danger:hover,
 .episode__action--danger:focus-visible {
   color: rgb(var(--v-theme-error));
 }
 @media (max-width: 599px) {
+  .season__head {
+    padding: 10px 8px 10px 12px;
+  }
   .season__bar {
     max-width: 80px;
   }
-  /* Une seule ligne sous le titre : l'état est porté par la couleur de la pastille. */
-  .episode__meta {
-    flex-wrap: nowrap;
+  /* Épisode sur deux rangées : suivi, pastille et texte (titre sur deux
+     lignes, méta repliée), puis les actions alignées à droite. L'état est
+     porté par la pastille (couleur et infobulle) et repris dans la fenêtre
+     de l'épisode. */
+  .episode {
+    display: grid;
+    grid-template-columns: 40px 40px minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 8px 8px 4px 10px;
+  }
+  .episode__main {
+    margin: 0;
+  }
+  .episode__title {
+    display: -webkit-box;
     overflow: hidden;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
   }
   .episode__status,
   .episode__score {
     display: none;
   }
-  .episode__langs {
-    flex-wrap: nowrap;
+  .episode__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
   }
 }
 </style>

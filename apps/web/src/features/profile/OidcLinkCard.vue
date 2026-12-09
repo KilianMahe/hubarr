@@ -7,9 +7,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useNotifyStore } from '../../app/stores/notify';
-import { msCheckCircle, msLink } from '../../components/symbols';
+import { msCheckCircle, msLink, msShieldLock } from '../../components/symbols';
 import { oidcNavigation } from '../auth/oidc-login';
 import { OIDC_LINK_KEY, OIDC_LINK_RETURN, oidcLinkApi, oidcLinkErrorKey } from './oidc-link';
 
@@ -62,26 +63,26 @@ onMounted(() => {
 </script>
 
 <template>
-  <v-card v-if="link.data.value?.provider" rounded="xl" class="pa-2" data-test="profile-oidc">
-    <v-card-title class="text-title-medium">{{ t('profile.oidc.section') }}</v-card-title>
-    <v-card-text>
-      <p class="text-body-small text-muted mb-4">
-        {{ t('profile.oidc.hint', { provider: link.data.value.provider }) }}
-      </p>
-      <div
-        v-if="link.data.value.linked"
-        class="d-flex align-center ga-2 text-body-medium"
-        data-test="profile-oidc-linked"
-      >
-        <v-icon :icon="msCheckCircle" color="success" size="20" />
-        <span>{{ t('profile.oidc.linked_state', { provider: link.data.value.provider }) }}</span>
-      </div>
-    </v-card-text>
-    <v-card-actions class="justify-end px-4 pb-4">
+  <SettingsCard
+    v-if="link.data.value?.provider"
+    data-test="profile-oidc"
+    :title="t('profile.oidc.section')"
+    :icon="msShieldLock"
+    :description="t('profile.oidc.hint', { provider: link.data.value.provider })"
+  >
+    <div
+      v-if="link.data.value.linked"
+      class="d-flex align-center ga-2 text-body-medium"
+      data-test="profile-oidc-linked"
+    >
+      <v-icon :icon="msCheckCircle" color="success" size="20" />
+      <span>{{ t('profile.oidc.linked_state', { provider: link.data.value.provider }) }}</span>
+    </div>
+    <div class="hb-settings-card__footer">
       <v-btn
         :prepend-icon="msLink"
         :loading="redirecting || complete.isPending.value"
-        color="service-text"
+        color="primary"
         variant="tonal"
         data-test="profile-oidc-link"
         @click="start.mutate()"
@@ -91,6 +92,6 @@ onMounted(() => {
           })
         }}</v-btn
       >
-    </v-card-actions>
-  </v-card>
+    </div>
+  </SettingsCard>
 </template>

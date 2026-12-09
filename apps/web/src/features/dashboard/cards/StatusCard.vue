@@ -57,7 +57,7 @@ const upCount = computed(() => services.value.filter((s) => s.status === 'up').l
             class="text-body-medium flex-grow-1"
           />
           <span class="d-sr-only">{{ t(statusKey(service.status)) }}</span>
-          <span class="text-body-small text-muted mono" :title="t('dashboard.status.uptime_day')">{{
+          <span class="text-body-small text-muted num" :title="t('dashboard.status.uptime_day')">{{
             formatUptime(service.uptimeDay, locale)
           }}</span>
         </li>

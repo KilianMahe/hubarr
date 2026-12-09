@@ -31,6 +31,7 @@ import {
   msRssFeed,
   msSearch,
   msShelves,
+  msTune,
   msViewAgenda,
   msViewList,
   msViewModule,
@@ -74,6 +75,9 @@ import SonarrNav from './SonarrNav.vue';
 import BulkActionBar from '../../components/ds/BulkActionBar.vue';
 import ViewModeMenu from '../../components/ds/ViewModeMenu.vue';
 import ActiveFilters from '../../components/ds/ActiveFilters.vue';
+import LanguageFilterNotice from '../../components/LanguageFilterNotice.vue';
+import { missingLanguageChip } from '../../app/missing-language';
+import ExtendedFab from '../../components/ds/ExtendedFab.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
 import PullToRefresh from '../../components/ds/PullToRefresh.vue';
 import {
@@ -86,7 +90,7 @@ import { seriesApi, seriesKeys } from './series-api';
 import { useSubtitleStatuses } from '../bazarr/bazarr-api';
 import { vWrite } from '../../app/access';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const subtitles = useSubtitleStatuses('series');
 const watched = useWatched();
@@ -104,11 +108,16 @@ const apiParams = computed(() => seriesApiParamsOf(query.value));
 
 // ── Données ─────────────────────────────────────────────────────────────────
 
+/** Relecture de la liste pendant l'analyse des fichiers d'épisode (#324). */
+const LANGUAGE_INDEX_POLL_MS = 15_000;
 const library = useQuery({
   queryKey: computed(() => seriesKeys.library(slug.value, apiParams.value.toString())),
   queryFn: ({ signal }) => seriesApi.library(slug.value, apiParams.value, signal),
   placeholderData: keepPreviousData,
   retry: false,
+  // Filtre « Langue manquante » : relu tant que l'analyse des fichiers n'est pas prête.
+  refetchInterval: (current) =>
+    current.state.data?.languageFilter?.state === 'pending' ? LANGUAGE_INDEX_POLL_MS : false,
 });
 const warnings = useQuery({
   queryKey: computed(() => seriesKeys.warnings(slug.value)),
@@ -228,18 +237,21 @@ function setStatus(value: StatusTab | null | undefined): void {
   patch({ status: value ?? 'all' });
 }
 // Filtres actifs en puces supprimables (plan des écarts C3).
-const activeChips = computed(() =>
-  (
+const activeChips = computed(() => {
+  const chips: { key: string; label: string }[] = (
     [
       ['genre', 'media.series.filters.genre'],
       ['network', 'media.series.filters.network'],
     ] as const
   )
     .filter(([key]) => query.value[key] !== '')
-    .map(([key, label]) => ({ key, label: `${t(label)} : ${query.value[key]}` })),
-);
+    .map(([key, label]) => ({ key, label: `${t(label)} : ${query.value[key]}` }));
+  const missing = missingLanguageChip(query.value, t, locale.value);
+  return missing === null ? chips : [...chips, missing];
+});
 function removeFilter(key: string): void {
   if (key === 'genre' || key === 'network') patch({ [key]: '' });
+  if (key === 'missingLang') patch({ missingLang: '' });
 }
 
 // Panneau des filtres (mobile) : brouillon appliqué par « Appliquer ».
@@ -256,6 +268,16 @@ function resetFromSheet(): void {
   filtersOpen.value = false;
   resetFilters();
 }
+// Méta de l'en-tête : total et taille (grand écran) ; sur mobile, le total est
+// la pastille du titre, la taille reste en méta.
+const headerSubtitle = computed(() => {
+  const stats = data.value?.stats;
+  if (!stats) return null;
+  const size = formatGb(stats.totalGb);
+  return mdAndUp.value
+    ? `${t('media.series.header_count', { count: stats.total })} · ${size}`
+    : size;
+});
 const filterCount = computed(() => seriesFilterCount(query.value));
 // Panneau des filtres (grand écran) : ouvert d'office quand un filtre est actif.
 const filtersPanel = ref(filterCount.value > 0);
@@ -613,22 +635,27 @@ void resumeActiveCommands();
 </script>
 
 <template>
-  <v-container fluid class="series-view" :class="{ 'series-view--selecting': selectMode }">
+  <v-container
+    fluid
+    class="series-view hb-page"
+    :class="{ 'series-view--selecting': selectMode, 'hb-page--fab': !mdAndUp && !selectMode }"
+  >
     <ServiceDownBanner service="sonarr" :instance="slug" />
-    <SonarrNav
-      :subtitle="
-        data
-          ? `${t('media.series.header_count', { count: data.stats.total })} · ${formatGb(data.stats.totalGb)}`
-          : null
-      "
-    >
+    <SonarrNav :subtitle="headerSubtitle" :count="data?.stats.total ?? null">
+      <!-- Mobile : affichage dans l'en-tête (comme `B2-Films`). -->
+      <ViewModeMenu
+        v-if="!mdAndUp"
+        v-model="viewMode"
+        :options="viewOptions"
+        :label="t('common.view_mode')"
+        test-id="series-view"
+      />
       <v-btn
         v-if="mdAndUp"
         v-write
         :prepend-icon="msAdd"
-        color="service"
+        color="primary"
         variant="flat"
-        size="small"
         data-test="series-add"
         @click="addOpen = true"
         >{{ t('media.series.actions.add') }}</v-btn
@@ -639,8 +666,7 @@ void resumeActiveCommands();
             v-write
             v-bind="menuProps"
             :icon="msMoreVert"
-            size="small"
-            variant="text"
+            variant="outlined"
             :loading="busy.refreshAll || busy.rss"
             :aria-label="t('media.films.actions.more')"
             data-test="series-more"
@@ -657,6 +683,14 @@ void resumeActiveCommands();
             :prepend-icon="msRssFeed"
             :title="t('media.series.actions.rss_sync')"
             @click="runInstanceCommand('rss')"
+          />
+          <!-- Mobile : mode sélection (aussi par appui long sur une affiche). -->
+          <v-list-item
+            v-if="!mdAndUp"
+            :prepend-icon="msCheckBox"
+            :title="t('media.series.actions.select_mode')"
+            data-test="series-select-mode"
+            @click="toggleSelectMode"
           />
         </v-list>
       </v-menu>
@@ -700,20 +734,10 @@ void resumeActiveCommands();
         </div>
       </v-alert>
 
-      <!-- Statuts en onglets avec compteurs (grand écran, refonte §4). -->
-      <FilterChips
-        v-if="mdAndUp"
-        :model-value="query.status"
-        :options="statusTabs"
-        variant="tabs"
-        :label="t('media.series.table.status')"
-        test-prefix="status"
-        class="mb-4"
-        data-test="series-stats"
-        @update:model-value="setStatus"
-      />
-      <!-- Barre d'outils -->
-      <div class="series-toolbar mb-3">
+      <!-- Barre d'outils (design/cinema/DESIGN.md §4 bis, sur `PC-Films`) :
+           recherche, filtres, statuts en puces avec compteurs, affichage, mode
+           sélection. Mobile : statuts seuls ; filtres et tri par le bouton flottant. -->
+      <div class="series-toolbar mb-4">
         <v-filter-field
           v-if="mdAndUp"
           :model-value="search"
@@ -722,6 +746,7 @@ void resumeActiveCommands();
           :aria-label="t('media.series.filters.search_placeholder')"
           density="compact"
           variant="outlined"
+          rounded="pill"
           hide-details
           clearable
           class="series-toolbar__search"
@@ -733,40 +758,25 @@ void resumeActiveCommands();
           v-if="mdAndUp"
           :prepend-icon="msFilterList"
           variant="outlined"
+          class="series-toolbar__tall"
           :aria-expanded="filtersPanel"
           data-test="series-filters-toggle"
           @click="filtersPanel = !filtersPanel"
           >{{ t('media.films.filters.open') }}
-          <span v-if="filterCount > 0" class="series-toolbar__count mono">{{
+          <span v-if="filterCount > 0" class="series-toolbar__count num">{{
             filterCount
           }}</span></v-btn
         >
         <FilterChips
-          v-if="!mdAndUp"
           :model-value="query.status"
           :options="statusTabs"
+          :label="t('media.series.table.status')"
           test-prefix="status"
           class="series-toolbar__status"
           data-test="series-stats"
           @update:model-value="setStatus"
         />
-        <div class="series-toolbar__actions">
-          <v-badge
-            v-if="!mdAndUp"
-            :content="filterCount"
-            :model-value="filterCount > 0"
-            color="service"
-          >
-            <v-btn
-              :icon="msFilterList"
-              variant="text"
-              size="small"
-              :aria-label="t('media.series.filters.open')"
-              :title="t('media.series.filters.open')"
-              data-test="series-filters-open"
-              @click="filtersOpen = true"
-            />
-          </v-badge>
+        <div v-if="mdAndUp" class="series-toolbar__actions">
           <ViewModeMenu
             v-model="viewMode"
             :options="viewOptions"
@@ -774,47 +784,34 @@ void resumeActiveCommands();
             test-id="series-view"
           />
           <v-btn
-            v-if="mdAndUp"
             v-write
             :prepend-icon="selectMode ? msClose : msCheckBox"
-            size="small"
+            class="series-toolbar__tall"
             :variant="selectMode ? 'flat' : 'outlined'"
-            :color="selectMode ? 'service' : undefined"
+            :color="selectMode ? 'primary' : undefined"
+            :aria-pressed="selectMode"
             data-test="series-select-mode"
             @click="toggleSelectMode"
             >{{
               selectMode ? t('media.series.bulk.cancel') : t('media.series.actions.select_mode')
             }}</v-btn
           >
-          <v-btn
-            v-else
-            v-write
-            :icon="selectMode ? msClose : msCheckBox"
-            size="small"
-            :variant="selectMode ? 'flat' : 'text'"
-            :color="selectMode ? 'service' : undefined"
-            :aria-label="
-              selectMode ? t('media.series.bulk.cancel') : t('media.series.actions.select_mode')
-            "
-            :aria-pressed="selectMode"
-            data-test="series-select-mode"
-            @click="toggleSelectMode"
-          />
         </div>
       </div>
       <SeriesFilters
         v-if="mdAndUp && filtersPanel"
         :query="query"
         :facets="facets"
-        class="mb-3"
+        class="mb-4"
         @change="patch"
       />
       <ActiveFilters
         :chips="activeChips"
         class="mb-3"
         @remove="removeFilter"
-        @clear="patch({ genre: '', network: '' })"
+        @clear="patch({ genre: '', network: '', missingLang: '' })"
       />
+      <LanguageFilterNotice :state="data.languageFilter" />
 
       <!-- Actions sur tout le filtre -->
       <div v-if="activeFilter || query.q !== ''" class="d-flex flex-wrap align-center ga-2 mb-2">
@@ -932,8 +929,18 @@ void resumeActiveCommands();
       />
     </template>
     <div v-else-if="library.isPending.value" class="d-flex justify-center pa-8">
-      <v-progress-circular indeterminate color="service" />
+      <v-progress-circular indeterminate color="primary" />
     </div>
+
+    <!-- Mobile : filtres et tri (comme `B2-Films`), au-dessus du dock. -->
+    <ExtendedFab
+      v-if="!mdAndUp && !selectMode && data !== undefined"
+      :icon="msTune"
+      :label="t('common.ds.filter_sort')"
+      :count="filterCount"
+      test-id="series-filters-open"
+      @click="filtersOpen = true"
+    />
 
     <!-- Barre de sélection -->
     <BulkActionBar
@@ -1063,43 +1070,45 @@ void resumeActiveCommands();
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 .series-toolbar__search {
   flex: 1 1 260px;
-  max-width: 360px;
+  max-width: 420px;
+}
+/* Filtres et mode sélection : 48 px, à la hauteur de la recherche. */
+.series-toolbar__tall.v-btn {
+  --v-btn-height: var(--hb-filter-height);
 }
 .series-toolbar__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
   margin-left: 8px;
-  padding: 1px 6px;
-  border-radius: 5px;
+  padding: 0 6px;
+  border-radius: 11px;
   background: rgb(var(--v-theme-accent-soft));
   color: rgb(var(--v-theme-on-accent-soft));
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 .series-toolbar__status {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
 .series-toolbar__actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
   margin-left: auto;
 }
-@media (max-width: 599px) {
-  .series-toolbar__search {
-    max-width: none;
-    flex-basis: 100%;
-  }
-  /* Puces de statut sur leur propre ligne, pleine largeur, sous les actions. */
+/* Sous 1800 px, les puces de statut passent sur leur propre rangée, sous la
+   recherche et les actions. */
+@media (max-width: 1799px) {
   .series-toolbar__status {
     flex: 1 1 100%;
-    order: 2;
+    order: 1;
     min-width: 0;
-  }
-  .series-toolbar__actions {
-    flex-wrap: nowrap;
   }
 }
 .series-content {
@@ -1111,10 +1120,11 @@ void resumeActiveCommands();
 .series-content--loading {
   opacity: 0.5;
 }
+/* Grille (sur `PC-Films`) : 7 colonnes à 1920 px, 5 à 1440 ; 2 sur mobile. */
 .series-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 20px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px 18px;
 }
 .series-wall {
   display: grid;
@@ -1123,12 +1133,12 @@ void resumeActiveCommands();
 }
 @media (max-width: 599px) {
   .series-grid {
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 12px 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
   }
 }
 .series-list {
-  margin: 0 -16px;
+  margin: 0 calc(-1 * var(--hb-page-margin));
   background: transparent;
 }
 </style>

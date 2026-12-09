@@ -8,6 +8,7 @@
 // choisis à l'ajout. Chaptarr (lot 36b, `bookFormats`) : un dossier est réservé
 // aux livres, aux livres audio ou mixte, avec les profils de chacun de ses
 // formats ; une bibliothèque Calibre est signalée (elle se crée dans Chaptarr).
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import {
   BOOK_MEDIA_TYPES,
   rootFolderSchema,
@@ -211,16 +212,11 @@ function askDelete(folder: RootFolder): void {
     :error="error"
   >
     <template #actions>
-      <v-btn
-        color="service"
-        size="small"
-        :prepend-icon="msAdd"
-        data-test="root-folder-add"
-        @click="openAdd"
-        >{{ t(ctx.key('add')) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="root-folder-add" @click="openAdd">{{
+        t(ctx.key('add'))
+      }}</v-btn>
     </template>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -236,21 +232,16 @@ function askDelete(folder: RootFolder): void {
           <tr v-for="folder in query.data.value" :key="folder.id" data-test="root-folder-row">
             <td v-if="withDefaults || withFormats">{{ folder.name ?? '—' }}</td>
             <td v-if="withFormats" class="text-no-wrap">
-              <v-chip v-if="folder.folderType" size="x-small" label variant="tonal">{{
-                folderTypeLabel(folder.folderType)
-              }}</v-chip>
-              <v-chip
+              <StatusChip v-if="folder.folderType" :label="folderTypeLabel(folder.folderType)" />
+              <StatusChip
                 v-if="folder.calibre"
-                size="x-small"
-                label
-                variant="tonal"
                 color="info"
                 class="ms-1"
                 data-test="root-folder-calibre"
-                >{{ t(ctx.key('calibre')) }}</v-chip
-              >
+                :label="t(ctx.key('calibre'))"
+              />
             </td>
-            <td class="font-monospace text-body-small">
+            <td class="text-body-small">
               <v-icon
                 v-if="!folder.accessible"
                 :icon="msErrorFill"

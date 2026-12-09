@@ -198,3 +198,26 @@ test('bibliothèque : onglet « Seuil qualité », filtres actifs en puces', asy
   await page.getByTestId('status-cutoff').first().click();
   await expect(page).toHaveURL(/\/films\/cutoff/);
 });
+
+test('bibliothèque : filtre « Langue manquante » (#324)', async ({ page, isMobile }) => {
+  await openLibrary(page);
+  if (isMobile) await page.getByTestId('movies-filters-open').click();
+  else await page.getByTestId('movies-filters-toggle').click();
+  await page.getByTestId('filter-missing-lang').locator('.v-field').click();
+  await page.getByRole('option', { name: 'Français', exact: true }).click();
+  if (isMobile) await page.getByTestId('movies-filters-apply').click();
+  await expect(page).toHaveURL(/missing_lang=fr/);
+  const content = page.getByTestId('movies-content');
+  // « Archipel » : ni audio ni sous-titre français ; « Ascenseur pour Kepler » a des sous-titres.
+  await expect(content).toContainText('Archipel');
+  await expect(content).not.toContainText('Ascenseur pour Kepler');
+  await expect(content).not.toContainText('Orbite Basse');
+  await expect(page.getByTestId('active-filters')).toContainText(
+    'Langue manquante : Français (ni audio ni sous-titre)',
+  );
+
+  // Audio seul : le film sous-titré en français apparaît aussi.
+  await openLibrary(page, '?missing_lang=fr&missing_track=audio');
+  await expect(content).toContainText('Ascenseur pour Kepler');
+  await expect(content).toContainText('Archipel');
+});

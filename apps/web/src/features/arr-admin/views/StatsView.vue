@@ -4,6 +4,7 @@
 // compteurs (films : total, téléchargés, suivis, manquants ; séries : total,
 // en cours, terminées, suivies), taille totale, disques, répartition par
 // qualité, genre, décennie (Radarr) ou réseau (Sonarr).
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
 import { libraryStatsSchema } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -70,20 +71,17 @@ const maxNetwork = computed(() =>
       </v-row>
       <v-row density="compact">
         <v-col cols="12" md="6">
-          <v-card variant="flat" border class="h-100">
-            <v-card-title class="text-title-medium">{{
-              t(ctx.key('storage_disk_card_title'))
-            }}</v-card-title>
-            <v-card-text>
+          <SettingsCard :title="t(ctx.key('storage_disk_card_title'))" class="h-100">
+            <div class="pb-3">
               <p class="mb-3">
                 {{ t(ctx.key('total_size')) }} :
                 <strong>{{ format.bytes(stats.sizeOnDisk) }}</strong>
               </p>
               <div v-for="disk in stats.disks" :key="disk.path ?? disk.label ?? ''" class="mb-3">
                 <div class="d-flex text-body-small">
-                  <span class="font-monospace">{{ disk.path ?? disk.label }}</span>
+                  <span class="font-weight-bold">{{ disk.path ?? disk.label }}</span>
                   <v-spacer />
-                  <span class="text-muted">{{
+                  <span class="text-muted num">{{
                     t('media.arr_system.disk.free_total_sizes', {
                       free: format.bytes(disk.freeSpace),
                       total: format.bytes(disk.totalSpace),
@@ -96,19 +94,21 @@ const maxNetwork = computed(() =>
                       ? ((disk.totalSpace - disk.freeSpace) / disk.totalSpace) * 100
                       : 0
                   "
-                  color="service"
+                  color="primary"
+                  bg-color="track"
+                  bg-opacity="1"
                   height="6"
                   rounded
                 />
               </div>
-            </v-card-text>
-          </v-card>
+            </div>
+          </SettingsCard>
         </v-col>
         <v-col v-if="isRadarr" cols="12" md="6">
-          <v-card variant="flat" border class="h-100">
-            <v-card-title class="text-title-medium">{{
-              t(ctx.key('by_quality_card_title'))
-            }}</v-card-title>
+          <v-card variant="outlined" class="hb-table-card hb-table-card--stack h-100">
+            <h3 class="hb-table-card__head hb-table-card__title">
+              {{ t(ctx.key('by_quality_card_title')) }}
+            </h3>
             <v-table density="compact">
               <thead>
                 <tr>
@@ -120,7 +120,7 @@ const maxNetwork = computed(() =>
               <tbody>
                 <tr v-for="quality in stats.qualities" :key="quality.name">
                   <td>{{ quality.name }}</td>
-                  <td>{{ quality.count }}</td>
+                  <td :data-label="t(ctx.key('col_films'))">{{ quality.count }}</td>
                   <td class="text-muted">{{ format.bytes(quality.size) }}</td>
                 </tr>
                 <tr v-if="stats.qualities.length === 0">
@@ -131,20 +131,22 @@ const maxNetwork = computed(() =>
           </v-card>
         </v-col>
         <v-col cols="12" md="6">
-          <v-card variant="flat" border class="h-100">
-            <v-card-title class="text-title-medium">{{
-              t(ctx.key(isRadarr ? 'by_genre_card_title' : 'genres_card_title'))
-            }}</v-card-title>
-            <v-card-text>
+          <SettingsCard
+            :title="t(ctx.key(isRadarr ? 'by_genre_card_title' : 'genres_card_title'))"
+            class="h-100"
+          >
+            <div class="pb-3">
               <div v-for="genre in stats.genres.slice(0, 15)" :key="genre.name" class="mb-1">
                 <div class="d-flex text-body-small">
-                  <span>{{ genre.name }}</span><v-spacer /><span class="text-muted">{{
+                  <span>{{ genre.name }}</span><v-spacer /><span class="text-muted num">{{
                     genre.count
                   }}</span>
                 </div>
                 <v-progress-linear
                   :model-value="(genre.count / maxGenre) * 100"
-                  color="service"
+                  color="primary"
+                  bg-color="track"
+                  bg-opacity="1"
                   height="4"
                   rounded
                 />
@@ -152,24 +154,23 @@ const maxNetwork = computed(() =>
               <p v-if="stats.genres.length === 0" class="text-center text-muted">
                 {{ t(ctx.key('no_data')) }}
               </p>
-            </v-card-text>
-          </v-card>
+            </div>
+          </SettingsCard>
         </v-col>
         <v-col v-if="isRadarr" cols="12" md="6">
-          <v-card variant="flat" border class="h-100">
-            <v-card-title class="text-title-medium">{{
-              t(ctx.key('by_decade_card_title'))
-            }}</v-card-title>
-            <v-card-text>
+          <SettingsCard :title="t(ctx.key('by_decade_card_title'))" class="h-100">
+            <div class="pb-3">
               <div v-for="decade in stats.decades" :key="decade.name" class="mb-1">
                 <div class="d-flex text-body-small">
-                  <span>{{ decade.name }}</span><v-spacer /><span class="text-muted">{{
+                  <span>{{ decade.name }}</span><v-spacer /><span class="text-muted num">{{
                     decade.count
                   }}</span>
                 </div>
                 <v-progress-linear
                   :model-value="(decade.count / maxDecade) * 100"
-                  color="service"
+                  color="primary"
+                  bg-color="track"
+                  bg-opacity="1"
                   height="4"
                   rounded
                 />
@@ -177,24 +178,23 @@ const maxNetwork = computed(() =>
               <p v-if="stats.decades.length === 0" class="text-center text-muted">
                 {{ t(ctx.key('no_data')) }}
               </p>
-            </v-card-text>
-          </v-card>
+            </div>
+          </SettingsCard>
         </v-col>
         <v-col v-else cols="12" md="6">
-          <v-card variant="flat" border class="h-100">
-            <v-card-title class="text-title-medium">{{
-              t(ctx.key('networks_card_title'))
-            }}</v-card-title>
-            <v-card-text>
+          <SettingsCard :title="t(ctx.key('networks_card_title'))" class="h-100">
+            <div class="pb-3">
               <div v-for="network in stats.networks.slice(0, 15)" :key="network.name" class="mb-1">
                 <div class="d-flex text-body-small">
-                  <span>{{ network.name }}</span><v-spacer /><span class="text-muted">{{
+                  <span>{{ network.name }}</span><v-spacer /><span class="text-muted num">{{
                     network.count
                   }}</span>
                 </div>
                 <v-progress-linear
                   :model-value="(network.count / maxNetwork) * 100"
-                  color="service"
+                  color="primary"
+                  bg-color="track"
+                  bg-opacity="1"
                   height="4"
                   rounded
                 />
@@ -202,8 +202,8 @@ const maxNetwork = computed(() =>
               <p v-if="stats.networks.length === 0" class="text-center text-muted">
                 {{ t(ctx.key('no_data')) }}
               </p>
-            </v-card-text>
-          </v-card>
+            </div>
+          </SettingsCard>
         </v-col>
       </v-row>
     </template>

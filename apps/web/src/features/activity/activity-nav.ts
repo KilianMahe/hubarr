@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Onglets de la page « Activité » unique (refonte Cinéma, lot 9 Activité) :
+// les onglets communs (Résumé, En cours, Statistiques, Historique) fusionnent
+// les sources que le compte peut lire ; les onglets propres à une
+// application n'apparaissent que si elle est là : « Mon Plex » / « Mon Emby »
+// / « Mon Jellyfin » (suivi de lecture du compte, seuls onglets d'un compte
+// au niveau `personal`), « Utilisateurs » (fiches Tracearr, suivi de tous
+// les utilisateurs pour un admin), « Comparaison » (Tracearr), « Tautulli »
+// (statistiques détaillées et bibliothèques). Sans historique (Emby ou
+// Jellyfin seuls), ni résumé, ni statistiques, ni historique : `/activite`
+// ouvre les lectures en cours. En haut sur grand écran, en segmenté sous le
+// titre sur mobile ; un compte qui n'a qu'un onglet n'en voit aucun.
+
+import type { BootstrapServices, ServiceId } from '@hubarr/shared';
+import type { BottomNavContext, BottomNavItem } from '../../app/navigation';
+import { isConfigured } from '../../app/services';
+import type { MediaServerId } from './activity-api';
+
+export const MEDIA_SERVERS: readonly MediaServerId[] = ['plex', 'emby', 'jellyfin'];
+
+export const ACTIVITY_SECTIONS = [
+  'summary',
+  'now',
+  'stats',
+  'history',
+  'mine-plex',
+  'mine-emby',
+  'mine-jellyfin',
+  'users',
+  'compare',
+  'tautulli',
+] as const;
+export type ActivitySection = (typeof ACTIVITY_SECTIONS)[number];
+
+/** Onglets communs, qui fusionnent les sources (filtre par serveur). */
+export const MERGED_SECTIONS: readonly ActivitySection[] = ['summary', 'now', 'stats', 'history'];
+
+export const ACTIVITY_ROUTES: Record<ActivitySection, { name: string; path: string }> = {
+  summary: { name: 'activity', path: 'activite' },
+  now: { name: 'activity-now', path: 'activite/en-cours' },
+  stats: { name: 'activity-stats', path: 'activite/statistiques' },
+  history: { name: 'activity-history', path: 'activite/historique' },
+  'mine-plex': { name: 'activity-mine-plex', path: 'activite/mon-plex' },
+  'mine-emby': { name: 'activity-mine-emby', path: 'activite/mon-emby' },
+  'mine-jellyfin': { name: 'activity-mine-jellyfin', path: 'activite/mon-jellyfin' },
+  users: { name: 'activity-users', path: 'activite/utilisateurs' },
+  compare: { name: 'activity-compare', path: 'activite/comparaison' },
+  tautulli: { name: 'activity-tautulli', path: 'activite/tautulli' },
+};
+
+/** Fiche d'un utilisateur Tracearr, sous l'onglet « Utilisateurs ». */
+export const TRACEARR_USER_ROUTE = {
+  name: 'activity-tracearr-user',
+  path: 'activite/utilisateurs/tracearr/:key',
+};
+/** Suivi de lecture d'un utilisateur de Plex, d'Emby ou de Jellyfin (admins). */
+export const SERVER_USER_ROUTE = {
+  name: 'activity-server-user',
+  path: 'activite/utilisateurs/:service(plex|emby|jellyfin)/:user',
+};
+
+/** Toutes les routes de la page (entrée « Activité » du menu active). */
+export const ACTIVITY_ROUTE_NAMES: ReadonlySet<string> = new Set([
+  ...ACTIVITY_SECTIONS.map((section) => ACTIVITY_ROUTES[section].name),
+  TRACEARR_USER_ROUTE.name,
+  SERVER_USER_ROUTE.name,
+]);
+
+/** Sources d'activité. */
+export const ACTIVITY_SOURCE_IDS: readonly ServiceId[] = [
+  'tracearr',
+  'tautulli',
+  'plex',
+  'emby',
+  'jellyfin',
+];
+const HISTORY_SOURCES: readonly ServiceId[] = ['tracearr', 'tautulli', 'plex'];
+
+/** Ce que le compte peut voir. */
+export type ActivityViewer = Pick<BottomNavContext, 'services' | 'isAdmin' | 'can'>;
+
+const readable = (viewer: ActivityViewer, id: ServiceId) =>
+  isConfigured(viewer.services, id) && viewer.can(id, null, 'read');
+
+/** Onglet visible par ce compte. */
+export function sectionVisible(section: ActivitySection, viewer: ActivityViewer): boolean {
+  switch (section) {
+    case 'summary':
+    case 'stats':
+    case 'history':
+      return HISTORY_SOURCES.some((id) => readable(viewer, id));
+    case 'now':
+      return ACTIVITY_SOURCE_IDS.some((id) => readable(viewer, id));
+    case 'mine-plex':
+    case 'mine-emby':
+    case 'mine-jellyfin': {
+      // Suivi du compte : niveau `personal` au moins.
+      const id = MEDIA_SERVERS.find((server) => section === `mine-${server}`) ?? 'plex';
+      return isConfigured(viewer.services, id) && viewer.can(id, null, 'personal');
+    }
+    case 'users':
+      return (
+        readable(viewer, 'tracearr') ||
+        (viewer.isAdmin && MEDIA_SERVERS.some((id) => isConfigured(viewer.services, id)))
+      );
+    case 'compare':
+      return readable(viewer, 'tracearr');
+    case 'tautulli':
+      return readable(viewer, 'tautulli');
+  }
+}
+
+export function activitySections(viewer: ActivityViewer): ActivitySection[] {
+  return ACTIVITY_SECTIONS.filter((section) => sectionVisible(section, viewer));
+}
+
+/** Page « Activité » proposée : au moins un onglet. */
+export function activityVisible(viewer: ActivityViewer): boolean {
+  return activitySections(viewer).length > 0;
+}
+
+/** Une source d'activité est configurée (menu, garde de la page). */
+export function hasActivitySource(services: BootstrapServices): boolean {
+  return ACTIVITY_SOURCE_IDS.some((id) => isConfigured(services, id));
+}
+
+/** Clé i18n du libellé d'un onglet. */
+export function sectionLabelKey(section: ActivitySection): string {
+  return section.startsWith('mine-')
+    ? `media_server.nav.mine_${section.slice('mine-'.length)}`
+    : `activity.nav.${section}`;
+}
+
+/** Onglet d'une route de la page (les fiches utilisateur relèvent de « Utilisateurs »). */
+export function activitySectionOf(name: unknown): ActivitySection | null {
+  if (name === TRACEARR_USER_ROUTE.name || name === SERVER_USER_ROUTE.name) return 'users';
+  return ACTIVITY_SECTIONS.find((section) => ACTIVITY_ROUTES[section].name === name) ?? null;
+}
+
+/** Onglets de la page (mobile), chacun selon les droits du compte. */
+export const ACTIVITY_TABS: BottomNavItem[] = ACTIVITY_SECTIONS.map((section) => ({
+  labelKey: sectionLabelKey(section),
+  icon: '',
+  to: { name: ACTIVITY_ROUTES[section].name },
+  testId: `activity-tab-${section}`,
+  visible: (context) => sectionVisible(section, context),
+  ...(section === 'users'
+    ? {
+        matches: (route) =>
+          route.name === TRACEARR_USER_ROUTE.name || route.name === SERVER_USER_ROUTE.name,
+      }
+    : {}),
+}));

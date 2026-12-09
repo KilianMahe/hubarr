@@ -1,7 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Téléchargements unifiés (route n° 231 ; design/refonte/DESIGN.md §4,
-// `Downloads`, `MobileDownloads`) : une seule liste pour tous les clients
+// Téléchargements unifiés (route n° 231 ; design/cinema/DESIGN.md §4 bis, au
+// gabarit du client torrent `PC-Telechargements`, `B2-Telechargements`) : en-tête
+// (Ajouter, tout mettre en pause et tout reprendre en ronds ; ajout en bouton
+// flottant au-dessus du dock sur mobile, speed-dial s'il y a plusieurs
+// clients), carte de statistiques (débits, espace libre et jauge du disque,
+// ratio, VPN, limite de débit), panneau des filtres sur PC (client, état,
+// catégorie) ou puces sur mobile. Une seule liste pour tous les clients
 // configurés — torrents (qBittorrent, Transmission, Deluge) et Usenet
 // (SABnzbd, NZBGet) —, relue toutes les 5 s. En tête : réception, envoi,
 // espace libre et VPN (Gluetun, par qBittorrent). Filtres par client (avec
@@ -39,9 +44,22 @@ import EmptyState from '../../components/EmptyState.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import ServiceDot from '../../components/ds/ServiceDot.vue';
-import StatTile from '../../components/ds/StatTile.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import FilterPanel from '../../components/ds/FilterPanel.vue';
+import FilterPanelGroup from '../../components/ds/FilterPanelGroup.vue';
+import type { FilterChipOption } from '../../components/ds/types';
 import StatusDot from '../../components/ds/StatusDot.vue';
-import { msAdd, msMoreVert, msPauseFill, msPlayArrowFill, msSpeed } from '../../components/symbols';
+import {
+  msAdd,
+  msPauseFill,
+  msPlayArrowFill,
+  msShieldLock,
+  msSpeed,
+} from '../../components/symbols';
+import { useServiceFab } from '../../app/service-chrome';
+import DownloadRail from './DownloadRail.vue';
+import DownloadStatsCard from './DownloadStatsCard.vue';
+import DownloadStatsMeta from './DownloadStatsMeta.vue';
 import { apiErrorText } from '../../app/api/error-text';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import TorrentAddDialog from './TorrentAddDialog.vue';
@@ -57,6 +75,7 @@ import { useTorrentI18n } from './use-torrent-i18n';
 import {
   DOWNLOAD_STATES,
   DOWNLOAD_STATE_COLORS,
+  downloadTone,
   filterRows,
   stateFilterFromPreference,
   torrentRow,
@@ -72,7 +91,10 @@ const PER_CLIENT = 500;
 
 const { t, locale } = useI18n();
 const format = useFormat();
-const { mdAndUp } = useDisplay();
+const { mdAndUp, smAndDown, width } = useDisplay();
+// Panneau des filtres à gauche à partir de 1600 px (1920 × 1080 des planches) ;
+// en dessous, puces au-dessus de la liste, qui garde la largeur de ses colonnes.
+const panel = computed(() => width.value >= 1600);
 const session = useSessionStore();
 const notify = useNotifyStore();
 const theme = useHubarrTheme();
@@ -208,12 +230,13 @@ const addedTitle = (row: DownloadRow) =>
     : `${format.dateTime(row.addedAt * 1000) ?? ''} · ${relativeTime(row.addedAt * 1000, Date.now(), locale.value)}`;
 const clientLabel = (client: DownloadClient) => SERVICE_SETTINGS[client].label;
 const clientColor = (client: DownloadClient) => serviceColor(client, theme.dark.value);
-const clientOptions = computed(() => [
-  { value: 'all' as const, label: t('downloads.unified.all'), count: rows.value.length },
+const clientOptions = computed<FilterChipOption<DownloadClient | 'all'>[]>(() => [
+  { value: 'all', label: t('downloads.unified.all'), count: rows.value.length },
   ...clients.value.map((client) => ({
     value: client,
     label: clientLabel(client),
     count: rows.value.filter((row) => row.client === client).length,
+    dot: clientColor(client),
   })),
 ]);
 const stateItems = computed(() => [
@@ -230,6 +253,26 @@ const categoryItems = computed(() => [
     .sort()
     .map((category) => ({ value: category, title: category })),
 ]);
+/** Nombre d'éléments qu'afficherait un filtre, les autres filtres gardés. */
+const countWith = (change: Partial<DownloadFilters>) =>
+  filterRows(rows.value, { ...filters, ...change }).length;
+// Filtres en entrées de panneau (PC) et en puces (mobile), avec compteurs.
+const stateOptions = computed<FilterChipOption<string>[]>(() =>
+  stateItems.value.map((item) => ({
+    value: item.value,
+    label: item.title,
+    count: countWith({ state: item.value as DownloadFilters['state'] }),
+  })),
+);
+const categoryOptions = computed<FilterChipOption<string>[]>(() =>
+  categoryItems.value.map((item) => ({
+    value: item.value,
+    label: item.title,
+    count: countWith({ category: item.value }),
+  })),
+);
+const hasCategories = computed(() => categoryItems.value.length > 1);
+const setState = (value: string) => (filters.state = value as DownloadFilters['state']);
 // Tout mettre en pause / tout reprendre : le client filtré, sinon tous les clients.
 const bulkBusy = ref<'pause' | 'resume' | null>(null);
 async function bulkAll(verb: 'pause' | 'resume'): Promise<void> {
@@ -365,11 +408,6 @@ const addTargets = computed<DownloadClient[]>(() =>
     ? clients.value
     : clients.value.filter((client) => client === filters.client),
 );
-const kindTargets = (kind: 'add' | 'limits'): DownloadClient[] =>
-  kind === 'add' ? addTargets.value : targets.value;
-const kinds = computed(() =>
-  (['limits', 'add'] as const).filter((kind) => kindTargets(kind).length > 0),
-);
 const dialogClient = ref<TorrentClientId>('qbittorrent');
 const addOpen = ref(false);
 const limitsOpen = ref(false);
@@ -414,17 +452,53 @@ function rowMeta(row: DownloadRow): string {
   if (row.state === 'seeding' && row.up > 0) return `↑ ${speed(row.up)}`;
   return format.bytes(row.size);
 }
-// VPN : la ville en valeur (tuile étroite), le pays et l'IP publique en détail.
-const vpnPlace = computed(() => vpn.data.value?.city ?? vpn.data.value?.country ?? '—');
-const vpnDetail = computed(() => {
-  const data = vpn.data.value;
-  if (!data) return undefined;
-  return [data.city ? data.country : null, data.publicIp].filter(Boolean).join(' · ') || undefined;
+// VPN : fournisseur, IP publique et lieu.
+const vpnPlace = computed(() =>
+  [vpn.data.value?.country, vpn.data.value?.city].filter(Boolean).join(' · '),
+);
+// Point de connexion : tous les clients joignables, sinon averti.
+const connection = computed(() => (unreachable.value.length === 0 ? 'success' : 'warning'));
+const connectionLabel = computed(() =>
+  t('downloads.unified.connected', { count: connected.value, total: clients.value.length }),
+);
+
+// Mobile : ajout en bouton d'action flottant au-dessus du dock, en speed-dial
+// pour choisir le client s'il y en a plusieurs (décision du test du lot 4).
+useServiceFab(() => {
+  if (!smAndDown.value || !session.isAdmin || addTargets.value.length === 0) return null;
+  const [only] = addTargets.value;
+  if (addTargets.value.length === 1 && only !== undefined)
+    return {
+      icon: msAdd,
+      label: actionLabel('add'),
+      testId: 'downloads-add',
+      onClick: () => {
+        openFor('add', only);
+      },
+    };
+  return {
+    icon: msAdd,
+    label: actionLabel('add'),
+    testId: 'downloads-add',
+    actions: addTargets.value.map((client) => ({
+      icon: msAdd,
+      label: clientLabel(client),
+      testId: `downloads-add-${client}`,
+      onClick: () => {
+        openFor('add', client);
+      },
+    })),
+  };
 });
 </script>
 
 <template>
-  <v-container fluid class="downloads py-4" data-test="downloads-page">
+  <v-container
+    fluid
+    class="downloads hb-page"
+    :class="{ 'hb-page--fab': smAndDown && session.isAdmin }"
+    data-test="downloads-page"
+  >
     <PageHeader
       :title="t('qbittorrent.page_title')"
       :subtitle="
@@ -433,8 +507,45 @@ const vpnDetail = computed(() => {
           : null
       "
     >
-      <!-- Grand écran : pause et reprise générales, limite de débit, ajout. -->
-      <template v-if="session.isAdmin && mdAndUp" #default>
+      <template v-if="session.isAdmin && clients.length > 0" #default>
+        <!-- Ajout : bouton primaire sur PC (menu des clients s'il y en a
+             plusieurs) ; bouton flottant sur mobile (`useServiceFab`). -->
+        <template v-if="mdAndUp && addTargets.length > 0">
+          <v-btn
+            v-if="addTargets.length === 1"
+            :prepend-icon="msAdd"
+            color="primary"
+            variant="flat"
+            data-test="downloads-add"
+            @click="openFor('add', addTargets[0] ?? 'qbittorrent')"
+            >{{ actionLabel('add') }}</v-btn
+          >
+          <v-menu v-else location="bottom end">
+            <template #activator="{ props: activator }">
+              <v-btn
+                v-bind="activator"
+                :prepend-icon="msAdd"
+                color="primary"
+                variant="flat"
+                data-test="downloads-add"
+                >{{ actionLabel('add') }}</v-btn
+              >
+            </template>
+            <v-list density="compact" nav :aria-label="actionLabel('add')">
+              <v-list-item
+                v-for="client in addTargets"
+                :key="client"
+                :title="clientLabel(client)"
+                :data-test="`downloads-add-${client}`"
+                @click="openFor('add', client)"
+              >
+                <template #prepend>
+                  <ServiceDot :color="clientColor(client)" class="me-3" />
+                </template>
+              </v-list-item>
+            </v-list>
+          </v-menu>
+        </template>
         <v-btn
           v-for="verb in ['pause', 'resume'] as const"
           :key="verb"
@@ -446,104 +557,6 @@ const vpnDetail = computed(() => {
           :data-test="`downloads-${verb}-all`"
           @click="bulkAll(verb)"
         />
-        <template v-for="kind in kinds" :key="kind">
-          <v-btn
-            v-if="kindTargets(kind).length === 1"
-            :prepend-icon="kind === 'add' ? msAdd : msSpeed"
-            :color="kind === 'add' ? 'primary' : undefined"
-            :variant="kind === 'add' ? 'flat' : 'outlined'"
-            :data-test="`downloads-${kind}`"
-            @click="openFor(kind, kindTargets(kind)[0] ?? 'qbittorrent')"
-            >{{ actionLabel(kind) }}</v-btn
-          >
-          <v-menu v-else location="bottom end">
-            <template #activator="{ props: activator }">
-              <v-btn
-                v-bind="activator"
-                :prepend-icon="kind === 'add' ? msAdd : msSpeed"
-                :color="kind === 'add' ? 'primary' : undefined"
-                :variant="kind === 'add' ? 'flat' : 'outlined'"
-                :data-test="`downloads-${kind}`"
-                >{{ actionLabel(kind) }}</v-btn
-              >
-            </template>
-            <v-list density="compact" nav :aria-label="actionLabel(kind)">
-              <v-list-item
-                v-for="client in kindTargets(kind)"
-                :key="client"
-                :title="clientLabel(client)"
-                :data-test="`downloads-${kind}-${client}`"
-                @click="openFor(kind, client)"
-              >
-                <template #prepend>
-                  <ServiceDot :color="clientColor(client)" class="me-3" />
-                </template>
-              </v-list-item>
-            </v-list>
-          </v-menu>
-        </template>
-      </template>
-      <!-- Mobile : l'ajout en bouton, le reste dans le menu « ⋮ » (le titre garde sa place). -->
-      <template v-else-if="session.isAdmin" #default>
-        <v-menu v-if="addTargets.length > 0" location="bottom end">
-          <template #activator="{ props: activator }">
-            <v-btn
-              v-bind="addTargets.length > 1 ? activator : {}"
-              :icon="msAdd"
-              color="primary"
-              variant="flat"
-              :aria-label="actionLabel('add')"
-              data-test="downloads-add"
-              @click="addTargets.length === 1 && openFor('add', addTargets[0] ?? 'qbittorrent')"
-            />
-          </template>
-          <v-list density="compact" nav :aria-label="actionLabel('add')">
-            <v-list-item
-              v-for="client in addTargets"
-              :key="client"
-              :title="clientLabel(client)"
-              :data-test="`downloads-add-${client}`"
-              @click="openFor('add', client)"
-            >
-              <template #prepend>
-                <ServiceDot :color="clientColor(client)" class="me-3" />
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <v-menu location="bottom end">
-          <template #activator="{ props: activator }">
-            <v-btn
-              v-bind="activator"
-              :icon="msMoreVert"
-              variant="text"
-              :aria-label="t('common.action.more_actions')"
-              data-test="downloads-more"
-            />
-          </template>
-          <v-list density="compact" nav>
-            <v-list-item
-              v-for="verb in ['pause', 'resume'] as const"
-              :key="verb"
-              :prepend-icon="verb === 'pause' ? msPauseFill : msPlayArrowFill"
-              :title="bulkLabel(verb)"
-              :data-test="`downloads-${verb}-all`"
-              @click="bulkAll(verb)"
-            />
-            <v-list-item
-              v-for="client in targets"
-              :key="client"
-              :prepend-icon="msSpeed"
-              :title="
-                targets.length > 1
-                  ? `${actionLabel('limits')} · ${clientLabel(client)}`
-                  : actionLabel('limits')
-              "
-              :data-test="targets.length > 1 ? `downloads-limits-${client}` : 'downloads-limits'"
-              @click="openFor('limits', client)"
-            />
-          </v-list>
-        </v-menu>
       </template>
     </PageHeader>
     <EmptyState
@@ -552,234 +565,343 @@ const vpnDetail = computed(() => {
       data-test="downloads-empty"
     />
     <template v-else>
-      <!-- Indicateurs -->
-      <section class="downloads__stats mb-5" :aria-label="t('dashboard.home.stats_label')">
-        <StatTile
-          :label="t('downloads.unified.receive')"
-          :value="speed(stats.down)"
-          data-test="downloads-receive"
-        />
-        <StatTile
-          :label="t('downloads.unified.send')"
-          :value="speed(stats.up)"
-          :detail="
-            stats.ratio === null
-              ? undefined
-              : t('downloads.unified.ratio', { ratio: stats.ratio.toFixed(2) })
-          "
-          data-test="downloads-send"
-        />
-        <StatTile
-          v-if="stats.free !== null"
-          :label="t('downloads.unified.free')"
-          :value="format.bytes(stats.free)"
-          :color="gauge && gauge.used >= 90 ? 'warning' : undefined"
-          data-test="downloads-free"
-        >
-          <template v-if="gauge" #detail>
-            <span class="disk-gauge" :title="gauge.path">
+      <!-- Carte de statistiques : débits, espace libre et disque, ratio, VPN, limite. -->
+      <DownloadStatsCard
+        :down="stats.down"
+        :up="torrentClients.length > 0 ? stats.up : null"
+        :connection="connection"
+        :connection-label="connectionLabel"
+        data-test="downloads-stats"
+      >
+        <template v-if="session.isAdmin && targets.length > 0" #actions>
+          <template v-if="targets.length === 1">
+            <v-btn
+              v-if="mdAndUp"
+              :prepend-icon="msSpeed"
+              variant="outlined"
+              data-test="downloads-limits"
+              @click="openFor('limits', targets[0] ?? 'qbittorrent')"
+              >{{ actionLabel('limits') }}</v-btn
+            >
+            <v-btn
+              v-else
+              :icon="msSpeed"
+              variant="outlined"
+              :aria-label="actionLabel('limits')"
+              :title="actionLabel('limits')"
+              data-test="downloads-limits"
+              @click="openFor('limits', targets[0] ?? 'qbittorrent')"
+            />
+          </template>
+          <v-menu v-else location="bottom end">
+            <template #activator="{ props: activator }">
+              <v-btn
+                v-if="mdAndUp"
+                v-bind="activator"
+                :prepend-icon="msSpeed"
+                variant="outlined"
+                data-test="downloads-limits"
+                >{{ actionLabel('limits') }}</v-btn
+              >
+              <v-btn
+                v-else
+                v-bind="activator"
+                :icon="msSpeed"
+                variant="outlined"
+                :aria-label="actionLabel('limits')"
+                :title="actionLabel('limits')"
+                data-test="downloads-limits"
+              />
+            </template>
+            <v-list density="compact" nav :aria-label="actionLabel('limits')">
+              <v-list-item
+                v-for="client in targets"
+                :key="client"
+                :title="clientLabel(client)"
+                :data-test="`downloads-limits-${client}`"
+                @click="openFor('limits', client)"
+              >
+                <template #prepend>
+                  <ServiceDot :color="clientColor(client)" class="me-3" />
+                </template>
+              </v-list-item>
+            </v-list>
+          </v-menu>
+        </template>
+        <DownloadStatsMeta>
+          <span v-if="stats.free !== null" class="downloads-free" data-test="downloads-free"
+            >{{ t('downloads.unified.free') }} <strong>{{ format.bytes(stats.free) }}</strong>
+            <template v-if="gauge">
+              <span class="num" :title="gauge.path">{{
+                t('downloads.unified.disk_of', { total: format.bytes(gauge.total) })
+              }}</span>
               <span
-                class="disk-gauge__bar"
+                class="disk-gauge"
+                :class="{ 'disk-gauge--warn': gauge.used >= 90 }"
                 role="meter"
                 :aria-valuenow="gauge.used"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 :aria-label="t('downloads.unified.disk_used', { percent: gauge.used })"
+                :title="t('downloads.unified.disk_used', { percent: gauge.used })"
                 ><span :style="{ width: `${gauge.used}%` }"
               /></span>
-              <span class="disk-gauge__text">{{
-                t('downloads.unified.disk_of', { total: format.bytes(gauge.total) })
-              }}</span>
+            </template>
+          </span>
+          <span v-if="stats.ratio !== null" data-test="downloads-ratio"
+            >{{ t('downloads.unified.ratio_label') }}
+            <strong>{{ stats.ratio.toFixed(2) }}</strong></span
+          >
+        </DownloadStatsMeta>
+        <template v-if="vpn.data.value" #vpn>
+          <DownloadStatsMeta data-test="downloads-vpn">
+            <span>
+              <v-icon
+                :icon="msShieldLock"
+                size="16"
+                :color="vpn.data.value.ok ? 'success' : 'error'"
+              />
+              <strong>{{ t('downloads.unified.vpn') }}</strong>
+              {{ vpn.data.value.organization ?? '' }}
             </span>
-          </template>
-        </StatTile>
-        <StatTile
-          v-if="vpn.data.value"
-          :label="t('downloads.unified.vpn')"
-          :value="vpnPlace"
-          :detail="vpnDetail"
-          :color="vpn.data.value.ok ? 'success' : 'error'"
-          data-test="downloads-vpn"
-        />
-      </section>
+            <span v-if="vpn.data.value.publicIp">{{ vpn.data.value.publicIp }}</span>
+            <span v-if="vpnPlace">{{ vpnPlace }}</span>
+            <StatusChip
+              :label="
+                t(vpn.data.value.ok ? 'downloads.unified.vpn_ok' : 'downloads.unified.vpn_ko')
+              "
+              :color="vpn.data.value.ok ? 'success' : 'error'"
+            />
+          </DownloadStatsMeta>
+        </template>
+      </DownloadStatsCard>
 
-      <!-- Filtres : client (avec compteur), état, catégorie -->
-      <div class="downloads__filters mb-3">
-        <FilterChips
-          v-if="!singleClient"
-          v-model="filters.client"
-          :options="clientOptions"
-          :label="t('downloads.unified.client')"
-          test-prefix="downloads-client"
-          class="downloads__clients"
-        />
-        <div class="downloads__selects">
-          <v-select
-            v-model="filters.state"
-            :items="stateItems"
+      <div class="downloads-layout" :class="{ 'downloads-layout--panel': panel }">
+        <!-- Panneau des filtres (PC) : client, état, catégorie -->
+        <FilterPanel v-if="panel" :label="t('downloads.unified.filters')">
+          <FilterPanelGroup
+            v-if="!singleClient"
+            v-model="filters.client"
+            :label="t('downloads.unified.client')"
+            :options="clientOptions"
+            test-prefix="downloads-client"
+          />
+          <FilterPanelGroup
+            :model-value="filters.state"
             :label="t('downloads.unified.state')"
-            hide-details
-            class="downloads__select"
-            data-test="downloads-state"
+            :options="stateOptions"
+            test-prefix="downloads-state"
+            @update:model-value="setState"
           />
-          <v-select
+          <FilterPanelGroup
+            v-if="hasCategories"
             v-model="filters.category"
-            :items="categoryItems"
             :label="t('downloads.unified.category')"
-            hide-details
-            class="downloads__select"
-            data-test="downloads-category"
+            :options="categoryOptions"
+            test-prefix="downloads-category"
           />
-          <v-select
-            v-model="sort"
-            :items="sortItems"
-            :label="t('downloads.unified.sort')"
-            hide-details
-            class="downloads__select"
-            data-test="downloads-sort"
-          />
-        </div>
-      </div>
-      <v-alert
-        v-for="client in unreachable"
-        :key="client"
-        type="warning"
-        variant="tonal"
-        density="compact"
-        class="mb-2"
-        data-test="downloads-unreachable"
-        >{{ t('sidebar.health.incident', { name: clientLabel(client) }) }}</v-alert
-      >
-      <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-2" />
+        </FilterPanel>
 
-      <p v-if="!loading && visible.length === 0" class="text-body-medium text-muted py-4">
-        {{ t('downloads.unified.empty') }}
-      </p>
-      <!-- Grand écran : tableau, défilement horizontal sous 880 px -->
-      <div v-else-if="mdAndUp" class="downloads__table-wrap">
-        <table class="downloads__table" data-test="downloads-table">
-          <thead>
-            <tr>
-              <th>{{ t('downloads.unified.columns.name') }}</th>
-              <th v-if="!singleClient" class="downloads__col-client">
-                {{ t('downloads.unified.columns.client') }}
-              </th>
-              <th class="downloads__progress-col">{{ t('downloads.unified.columns.progress') }}</th>
-              <th class="text-end downloads__col-size">
-                {{ t('downloads.unified.columns.size') }}
-              </th>
-              <th
-                class="text-end downloads__col-speed"
-                :aria-label="t('downloads.unified.receive')"
-              >
-                ↓
-              </th>
-              <th class="text-end downloads__col-speed" :aria-label="t('downloads.unified.send')">
-                ↑
-              </th>
-              <th class="text-end downloads__col-eta">{{ t('downloads.unified.columns.eta') }}</th>
-              <th class="text-end downloads__col-added">
-                {{ t('downloads.unified.columns.added') }}
-              </th>
-              <th class="downloads__col-actions">
-                <span class="d-sr-only">{{ t('qbittorrent.table.actions') }}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in visible" :key="row.key" data-test="download-row">
-              <td class="downloads__name">
+        <div class="downloads-main">
+          <!-- Sans panneau : filtres en puces défilantes -->
+          <template v-if="!panel">
+            <FilterChips
+              v-if="!singleClient"
+              v-model="filters.client"
+              :options="clientOptions"
+              :label="t('downloads.unified.client')"
+              test-prefix="downloads-client"
+              class="downloads-chips"
+            />
+            <FilterChips
+              :model-value="filters.state"
+              :options="stateOptions"
+              :label="t('downloads.unified.state')"
+              test-prefix="downloads-state"
+              class="downloads-chips"
+              @update:model-value="setState"
+            />
+            <FilterChips
+              v-if="hasCategories"
+              v-model="filters.category"
+              :options="categoryOptions"
+              :label="t('downloads.unified.category')"
+              test-prefix="downloads-category"
+              class="downloads-chips"
+            />
+          </template>
+          <div class="downloads-toolbar">
+            <v-select
+              v-model="sort"
+              :items="sortItems"
+              :label="t('downloads.unified.sort')"
+              hide-details
+              class="downloads-toolbar__sort"
+              data-test="downloads-sort"
+            />
+          </div>
+          <v-alert
+            v-for="client in unreachable"
+            :key="client"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-3"
+            data-test="downloads-unreachable"
+            >{{ t('sidebar.health.incident', { name: clientLabel(client) }) }}</v-alert
+          >
+          <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-2" />
+
+          <p v-if="!loading && visible.length === 0" class="downloads-empty text-muted">
+            {{ t('downloads.unified.empty') }}
+          </p>
+          <!-- Grand écran : tableau, défilement horizontal sous 880 px -->
+          <div v-else-if="mdAndUp" class="downloads__table-wrap">
+            <table class="downloads__table" data-test="downloads-table">
+              <thead>
+                <tr>
+                  <th>{{ t('downloads.unified.columns.name') }}</th>
+                  <th v-if="!singleClient" class="downloads__col-client">
+                    {{ t('downloads.unified.columns.client') }}
+                  </th>
+                  <th class="downloads__progress-col">
+                    {{ t('downloads.unified.columns.progress') }}
+                  </th>
+                  <th class="text-end downloads__col-size">
+                    {{ t('downloads.unified.columns.size') }}
+                  </th>
+                  <th
+                    class="text-end downloads__col-speed"
+                    :aria-label="t('downloads.unified.receive')"
+                  >
+                    ↓
+                  </th>
+                  <th
+                    class="text-end downloads__col-speed"
+                    :aria-label="t('downloads.unified.send')"
+                  >
+                    ↑
+                  </th>
+                  <th class="text-end downloads__col-eta">
+                    {{ t('downloads.unified.columns.eta') }}
+                  </th>
+                  <th class="text-end downloads__col-added">
+                    {{ t('downloads.unified.columns.added') }}
+                  </th>
+                  <th class="downloads__col-actions">
+                    <span class="d-sr-only">{{ t('qbittorrent.table.actions') }}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in visible" :key="row.key" data-test="download-row">
+                  <td class="downloads__name">
+                    <button
+                      type="button"
+                      class="downloads__open text-truncate"
+                      :title="row.name"
+                      data-test="download-open"
+                      @click="open(row)"
+                    >
+                      {{ row.name }}
+                    </button>
+                    <span class="downloads__sub">
+                      <StatusDot
+                        :color="DOWNLOAD_STATE_COLORS[row.state]"
+                        :label="t(row.labelKey)"
+                      />
+                      <span v-if="row.category" class="text-muted">· {{ row.category }}</span>
+                    </span>
+                  </td>
+                  <td v-if="!singleClient">
+                    <span class="downloads__client">
+                      <ServiceDot :color="clientColor(row.client)" />{{ clientLabel(row.client) }}
+                    </span>
+                  </td>
+                  <td>
+                    <DownloadRail
+                      :value="row.progress"
+                      :tone="downloadTone(row.state, row.progress)"
+                      :label="row.name"
+                    />
+                  </td>
+                  <td class="num text-end">{{ format.bytes(row.size) }}</td>
+                  <td class="num text-end">{{ speed(row.down) }}</td>
+                  <td class="num text-end">{{ speed(row.up) }}</td>
+                  <td class="num text-end">{{ eta(row) }}</td>
+                  <td class="num text-end" :title="addedTitle(row)" data-test="download-added">
+                    {{ added(row) }}
+                  </td>
+                  <td class="text-end">
+                    <v-btn
+                      v-if="session.isAdmin"
+                      :icon="row.paused ? msPlayArrowFill : msPauseFill"
+                      variant="text"
+                      :aria-label="
+                        t(row.paused ? 'downloads.unified.resume' : 'downloads.unified.pause')
+                      "
+                      :title="
+                        t(row.paused ? 'downloads.unified.resume' : 'downloads.unified.pause')
+                      "
+                      data-test="download-toggle"
+                      @click="toggle(row)"
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- Mobile : une carte par téléchargement -->
+          <ul v-else class="downloads__list" data-test="downloads-list">
+            <li
+              v-for="row in visible"
+              :key="row.key"
+              class="downloads__item"
+              data-test="download-row"
+            >
+              <div class="downloads__item-head">
                 <button
                   type="button"
-                  class="downloads__open mono text-truncate"
+                  class="downloads__open downloads__item-name text-truncate"
                   :title="row.name"
                   data-test="download-open"
                   @click="open(row)"
                 >
                   {{ row.name }}
                 </button>
-                <span class="downloads__sub">
-                  <StatusDot :color="DOWNLOAD_STATE_COLORS[row.state]" :label="t(row.labelKey)" />
-                  <span v-if="row.category" class="text-muted">· {{ row.category }}</span>
-                </span>
-              </td>
-              <td v-if="!singleClient">
-                <span class="downloads__client">
+                <span v-if="!singleClient" class="downloads__client downloads__item-client">
                   <ServiceDot :color="clientColor(row.client)" />{{ clientLabel(row.client) }}
                 </span>
-              </td>
-              <td>
-                <span class="downloads__progress">
-                  <span class="downloads__bar" aria-hidden="true">
-                    <span
-                      :class="`bg-${DOWNLOAD_STATE_COLORS[row.state]}`"
-                      :style="{ width: `${row.progress}%` }"
-                    />
-                  </span>
-                  <span class="mono">{{ Math.round(row.progress) }} %</span>
-                </span>
-              </td>
-              <td class="mono text-end">{{ format.bytes(row.size) }}</td>
-              <td class="mono text-end">{{ speed(row.down) }}</td>
-              <td class="mono text-end">{{ speed(row.up) }}</td>
-              <td class="mono text-end">{{ eta(row) }}</td>
-              <td class="mono text-end" :title="addedTitle(row)" data-test="download-added">
-                {{ added(row) }}
-              </td>
-              <td class="text-end">
+              </div>
+              <span class="downloads__item-meta">
+                <StatusDot :color="DOWNLOAD_STATE_COLORS[row.state]" :label="t(row.labelKey)" />
+                <span class="num text-muted">{{ rowMeta(row) }}</span>
+              </span>
+              <div class="downloads__item-foot">
+                <DownloadRail
+                  :value="row.progress"
+                  :tone="downloadTone(row.state, row.progress)"
+                  :label="row.name"
+                  class="flex-grow-1"
+                />
                 <v-btn
                   v-if="session.isAdmin"
                   :icon="row.paused ? msPlayArrowFill : msPauseFill"
-                  variant="text"
-                  size="small"
+                  variant="outlined"
                   :aria-label="
                     t(row.paused ? 'downloads.unified.resume' : 'downloads.unified.pause')
                   "
-                  :title="t(row.paused ? 'downloads.unified.resume' : 'downloads.unified.pause')"
                   data-test="download-toggle"
                   @click="toggle(row)"
                 />
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </div>
+            </li>
+          </ul>
+          <p v-if="truncated" class="text-body-small text-muted mt-2">
+            {{ t('downloads.unified.truncated', { count: PER_CLIENT }) }}
+          </p>
+        </div>
       </div>
-      <!-- Mobile : liste compacte -->
-      <ul v-else class="downloads__list" data-test="downloads-list">
-        <li v-for="row in visible" :key="row.key" class="downloads__item" data-test="download-row">
-          <button
-            type="button"
-            class="downloads__open downloads__item-name mono text-truncate"
-            :title="row.name"
-            data-test="download-open"
-            @click="open(row)"
-          >
-            {{ row.name }}
-          </button>
-          <span class="downloads__bar downloads__bar--full" aria-hidden="true">
-            <span
-              :class="`bg-${DOWNLOAD_STATE_COLORS[row.state]}`"
-              :style="{ width: `${row.progress}%` }"
-            />
-          </span>
-          <span class="downloads__item-meta">
-            <StatusDot :color="DOWNLOAD_STATE_COLORS[row.state]" :label="t(row.labelKey)" />
-            <span class="mono text-muted">{{ rowMeta(row) }}</span>
-            <v-btn
-              v-if="session.isAdmin"
-              :icon="row.paused ? msPlayArrowFill : msPauseFill"
-              variant="text"
-              size="small"
-              :aria-label="t(row.paused ? 'downloads.unified.resume' : 'downloads.unified.pause')"
-              data-test="download-toggle"
-              @click="toggle(row)"
-            />
-          </span>
-        </li>
-      </ul>
-      <p v-if="truncated" class="text-body-small text-muted mt-2">
-        {{ t('downloads.unified.truncated', { count: PER_CLIENT }) }}
-      </p>
     </template>
     <UsenetDetailDialog
       :client="usenetDetail?.client ?? 'sabnzbd'"
@@ -839,71 +961,64 @@ const vpnDetail = computed(() => {
 </template>
 
 <style scoped>
-.disk-gauge {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* Corps en grille 260 px | 1fr, gap 16 (gabarit `PC-Telechargements`). */
+.downloads-layout--panel {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.downloads-main {
   min-width: 0;
 }
-.disk-gauge__bar {
-  display: block;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgb(var(--v-theme-surface-alt));
+/* Puces défilantes de bord à bord (mobile). */
+.downloads-chips {
+  margin: 0 calc(-1 * var(--hb-page-margin)) 8px;
+  padding-inline: var(--hb-page-margin);
 }
-.disk-gauge__bar span {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--stat-color, rgb(var(--v-theme-primary)));
-}
-.disk-gauge__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.downloads__stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-}
-@media (max-width: 599px) {
-  .downloads__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.downloads__filters {
+.downloads-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
+  justify-content: flex-end;
+  margin-bottom: 16px;
 }
-.downloads__clients {
-  flex: 1 1 auto;
-}
-.downloads__selects {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-.downloads__select {
-  width: 180px;
+.downloads-toolbar__sort {
+  flex: 0 1 260px;
 }
 @media (max-width: 959px) {
-  .downloads__clients {
-    flex-basis: 100%;
+  .downloads-toolbar {
+    margin-top: 4px;
   }
-  .downloads__selects {
-    flex: 1 1 100%;
-    margin-left: 0;
-  }
-  .downloads__select {
-    flex: 1 1 0;
-    width: auto;
+  .downloads-toolbar__sort {
+    flex: 1 1 auto;
   }
 }
-/* Tableau : en carte, défilement horizontal sous 880 px. */
+.downloads-free {
+  flex-wrap: wrap;
+}
+/* Jauge du disque : rail de 6 px `track`, warning à 90 % et plus. */
+.disk-gauge {
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(var(--v-theme-track));
+}
+.disk-gauge > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: rgb(var(--v-theme-primary));
+}
+.disk-gauge--warn > span {
+  background: rgb(var(--v-theme-warning));
+}
+.downloads-empty {
+  padding: 24px 0;
+  font-size: 0.875rem;
+}
+/* Tableau : carte sans padding, en-tête de 44 px, lignes de 60 px ;
+   défilement horizontal sous 880 px. */
 .downloads__table-wrap {
   overflow-x: auto;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
@@ -918,12 +1033,13 @@ const vpnDetail = computed(() => {
   font-size: 0.8125rem;
 }
 .downloads__table th {
-  padding: 12px 16px;
+  height: 44px;
+  padding: 0 16px;
   vertical-align: middle;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 700;
   text-align: start;
   white-space: nowrap;
 }
@@ -932,7 +1048,8 @@ const vpnDetail = computed(() => {
   text-align: end;
 }
 .downloads__table td {
-  padding: 10px 16px;
+  height: 60px;
+  padding: 6px 16px;
   vertical-align: middle;
   border-top: 1px solid rgb(var(--v-theme-divider));
   white-space: nowrap;
@@ -943,10 +1060,7 @@ const vpnDetail = computed(() => {
 .downloads__name {
   overflow: hidden;
 }
-.downloads__name > .mono {
-  display: block;
-}
-/* Nom d'un torrent : bouton qui ouvre sa fiche. */
+/* Nom d'un téléchargement : bouton qui ouvre sa fiche. */
 .downloads__open {
   display: block;
   max-width: 100%;
@@ -954,8 +1068,8 @@ const vpnDetail = computed(() => {
   border: 0;
   background: none;
   color: inherit;
-  /* Taille héritée, police mono gardée (classe `mono`). */
-  font-size: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
   line-height: inherit;
   text-align: start;
   cursor: pointer;
@@ -977,13 +1091,12 @@ const vpnDetail = computed(() => {
   align-items: center;
   gap: 8px;
 }
-/* Progression : la barre prend toute la place de sa colonne. */
 /*
  * Largeurs fixes : colonnes de valeurs à leur taille, progression sur un cinquième
  * de la largeur, le nom (tronqué) prend le reste.
  */
 .downloads__progress-col {
-  width: 20%;
+  width: 18%;
 }
 .downloads__col-client {
   width: 130px;
@@ -1001,62 +1114,48 @@ const vpnDetail = computed(() => {
   width: 110px;
 }
 .downloads__col-actions {
-  width: 60px;
+  width: 76px;
 }
-.downloads__progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-.downloads__progress > .downloads__bar {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 80px;
-}
-.downloads__bar {
-  display: block;
-  width: 140px;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgb(var(--v-theme-control));
-}
-.downloads__bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-}
-.downloads__bar--full {
-  width: 100%;
-}
+/* Mobile : une carte au rayon 24 par téléchargement. */
 .downloads__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: var(--hb-radius-card);
-  background: rgb(var(--v-theme-surface));
   list-style: none;
 }
 .downloads__item {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px 6px;
+  padding: var(--hb-card-padding);
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-card);
+  background: rgb(var(--v-theme-surface));
 }
-.downloads__item + .downloads__item {
-  border-top: 1px solid rgb(var(--v-theme-divider));
-}
-.downloads__item-name {
-  font-size: 0.8125rem;
-}
-.downloads__item-meta {
+.downloads__item-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
+  min-width: 0;
+}
+.downloads__item-client {
+  flex: none;
+  color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
+}
+.downloads__item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.75rem;
+}
+.downloads__item-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 </style>

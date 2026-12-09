@@ -11,8 +11,11 @@ import { useI18n } from 'vue-i18n';
 import { apiErrorText } from '../../app/api/error-text';
 import { useNotifyStore } from '../../app/stores/notify';
 import StatusDot from '../../components/ds/StatusDot.vue';
-import { msLan } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msGroup, msHistory, msLan, msSubtitles } from '../../components/symbols';
 import { settingsLocation } from '../settings/sections';
+import SettingsSectionHead from '../settings/SettingsSectionHead.vue';
 import { trackText, usePlexLanguages, usePlexLanguagesSave } from './plex-languages-api';
 
 const { t, locale } = useI18n();
@@ -92,19 +95,28 @@ function submit(): void {
 
 <template>
   <section id="section-plex-languages" data-section="plex-languages">
-    <h2 class="text-title-large mb-1">{{ t('admin.plex_languages.title') }}</h2>
-    <p class="text-body-medium text-muted mb-2">{{ t('admin.plex_languages.description') }}</p>
+    <SettingsSectionHead
+      :title="t('admin.plex_languages.title')"
+      :description="t('admin.plex_languages.description')"
+    >
+      <template v-if="query.data.value?.configured" #actions>
+        <StatusDot
+          :label="listener.label"
+          :color="listener.color"
+          data-test="plex-languages-listener"
+        />
+      </template>
+    </SettingsSectionHead>
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="query.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <template v-else-if="query.data.value">
+    <div v-else-if="query.data.value" class="hb-stack">
       <v-alert
         v-if="!query.data.value.configured"
         type="info"
         variant="tonal"
-        class="mb-4"
         data-test="plex-languages-unconfigured"
       >
         {{ t('admin.plex_languages.plex_missing') }}
@@ -114,168 +126,177 @@ function submit(): void {
           }}</v-btn>
         </template>
       </v-alert>
-      <div v-else class="mb-4">
-        <StatusDot
-          :label="listener.label"
-          :color="listener.color"
-          data-test="plex-languages-listener"
-        />
-      </div>
 
-      <v-form @submit.prevent="submit">
-        <v-card variant="outlined" class="mb-4">
-          <v-card-text class="d-flex flex-column ga-4">
+      <v-form class="hb-stack" @submit.prevent="submit">
+        <SettingsCard :title="t('admin.plex_languages.rules_title')" :icon="msSubtitles">
+          <SettingRow v-slot="{ labelId }" :title="t('admin.plex_languages.enabled')" inline>
             <v-switch
               v-model="form.enabled"
-              color="primary"
-              inset
-              hide-details
+              :aria-labelledby="labelId"
               :disabled="!query.data.value.configured"
-              :label="t('admin.plex_languages.enabled')"
+              hide-details
               data-test="plex-languages-enabled"
+              data-setting="plex-languages-enabled"
             />
-            <template v-if="form.enabled">
+          </SettingRow>
+          <template v-if="form.enabled">
+            <SettingRow v-slot="{ labelId }" :title="t('admin.plex_languages.scope')">
               <v-select
                 v-model="form.scope"
                 :items="scopes"
-                class="plex-languages__field"
-                :label="t('admin.plex_languages.scope')"
+                :aria-labelledby="labelId"
                 hide-details
                 data-test="plex-languages-scope"
               />
+            </SettingRow>
+            <SettingRow
+              v-slot="{ labelId, helpId }"
+              :title="t('admin.plex_languages.subtitles')"
+              :help="t('admin.plex_languages.subtitles_hint')"
+              inline
+            >
               <v-switch
                 v-model="form.subtitles"
-                color="primary"
-                inset
-                :label="t('admin.plex_languages.subtitles')"
-                :hint="t('admin.plex_languages.subtitles_hint')"
-                persistent-hint
+                :aria-labelledby="labelId"
+                :aria-describedby="helpId"
+                hide-details
                 data-test="plex-languages-subtitles"
+                data-setting="plex-languages-subtitles"
               />
+            </SettingRow>
+            <SettingRow
+              v-slot="{ labelId, helpId }"
+              :title="t('admin.plex_languages.new_episodes')"
+              :help="t('admin.plex_languages.new_episodes_hint')"
+              inline
+            >
               <v-switch
                 v-model="form.newEpisodes"
-                color="primary"
-                inset
-                :label="t('admin.plex_languages.new_episodes')"
-                :hint="t('admin.plex_languages.new_episodes_hint')"
-                persistent-hint
+                :aria-labelledby="labelId"
+                :aria-describedby="helpId"
+                hide-details
                 data-test="plex-languages-new-episodes"
+                data-setting="plex-languages-new-episodes"
               />
+            </SettingRow>
+            <SettingRow
+              v-slot="{ labelId, helpId }"
+              :title="t('admin.plex_languages.notify')"
+              :help="t('admin.plex_languages.notify_hint')"
+              inline
+            >
               <v-switch
                 v-model="form.notify"
-                color="primary"
-                inset
-                :label="t('admin.plex_languages.notify')"
-                :hint="t('admin.plex_languages.notify_hint')"
-                persistent-hint
+                :aria-labelledby="labelId"
+                :aria-describedby="helpId"
+                hide-details
                 data-test="plex-languages-notify"
+                data-setting="plex-languages-notify"
               />
-            </template>
-          </v-card-text>
-        </v-card>
+            </SettingRow>
+          </template>
+        </SettingsCard>
 
-        <v-card
+        <SettingsCard
           v-if="form.enabled && query.data.value.configured"
-          variant="outlined"
-          class="mb-4"
+          :title="t('admin.plex_languages.users.title')"
+          :icon="msGroup"
+          :description="t('admin.plex_languages.users.hint')"
           data-test="plex-languages-users"
         >
-          <v-card-item>
-            <v-card-title class="text-title-medium">{{
-              t('admin.plex_languages.users.title')
-            }}</v-card-title>
-            <v-card-subtitle class="text-wrap">{{
-              t('admin.plex_languages.users.hint')
-            }}</v-card-subtitle>
-          </v-card-item>
-          <v-card-text v-if="query.data.value.users === null" class="text-body-medium text-muted">{{
-            t('admin.plex_languages.users.unavailable')
-          }}</v-card-text>
-          <v-list v-else density="compact" class="py-0">
-            <v-list-item
+          <p v-if="query.data.value.users === null" class="plex-languages__note">
+            {{ t('admin.plex_languages.users.unavailable') }}
+          </p>
+          <ul v-else class="hb-list-card hb-list-card--flush">
+            <li
               v-for="user in query.data.value.users"
               :key="user.id"
-              :title="user.name"
-              :subtitle="user.owner ? t('admin.plex_languages.users.owner') : ''"
+              class="hb-list-card__row"
               data-test="plex-languages-user"
             >
-              <template #append>
-                <v-switch
-                  :model-value="userEnabled(user.id)"
-                  color="primary"
-                  inset
-                  hide-details
-                  density="compact"
-                  :aria-label="user.name"
-                  @update:model-value="(value: boolean | null) => setUser(user.id, value)"
-                />
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-card>
+              <div class="hb-list-card__main">
+                <div class="hb-list-card__title">{{ user.name }}</div>
+                <div v-if="user.owner" class="hb-list-card__meta">
+                  {{ t('admin.plex_languages.users.owner') }}
+                </div>
+              </div>
+              <v-switch
+                :model-value="userEnabled(user.id)"
+                hide-details
+                class="flex-grow-0"
+                :aria-label="user.name"
+                @update:model-value="(value: boolean | null) => setUser(user.id, value)"
+              />
+            </li>
+          </ul>
+        </SettingsCard>
 
-        <div class="d-flex ga-2 mb-6">
+        <div class="d-flex justify-end ga-2">
+          <v-btn v-if="dirty" variant="text" @click="reset">{{ t('common.action.cancel') }}</v-btn>
           <v-btn
             type="submit"
             color="primary"
+            variant="flat"
             :disabled="!dirty"
             :loading="save.isPending.value"
             data-test="plex-languages-save"
             >{{ t('common.action.save') }}</v-btn
           >
-          <v-btn v-if="dirty" variant="text" @click="reset">{{ t('common.action.cancel') }}</v-btn>
         </div>
       </v-form>
 
-      <v-card variant="outlined" data-test="plex-languages-history">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{
-            t('admin.plex_languages.history.title')
-          }}</v-card-title>
-        </v-card-item>
-        <v-card-text
-          v-if="query.data.value.history.length === 0"
-          class="text-body-medium text-muted"
-          >{{ t('admin.plex_languages.history.empty') }}</v-card-text
-        >
-        <v-list v-else lines="three" class="py-0">
-          <v-list-item
+      <SettingsCard
+        :title="t('admin.plex_languages.history.title')"
+        :icon="msHistory"
+        data-test="plex-languages-history"
+      >
+        <p v-if="query.data.value.history.length === 0" class="plex-languages__note">
+          {{ t('admin.plex_languages.history.empty') }}
+        </p>
+        <ul v-else class="hb-list-card hb-list-card--flush">
+          <li
             v-for="entry in query.data.value.history"
             :key="`${entry.at}:${entry.userId}:${entry.show}`"
+            class="hb-list-card__row"
             data-test="plex-languages-change"
           >
-            <v-list-item-title>{{ entry.show }} · {{ entry.userName }}</v-list-item-title>
-            <v-list-item-subtitle>
-              {{
-                [
-                  t('admin.plex_languages.history.audio', { track: trackText(entry.audio) }),
-                  entry.subtitle
-                    ? t('admin.plex_languages.history.subtitle', {
-                        track: trackText(entry.subtitle),
-                      })
-                    : t('admin.plex_languages.history.no_subtitle'),
-                ].join(' · ')
-              }}
-            </v-list-item-subtitle>
-            <v-list-item-subtitle>
-              {{
-                [
-                  dateFormat.format(new Date(entry.at)),
-                  t(`admin.plex_languages.history.trigger_${entry.trigger}`),
-                  t('admin.plex_languages.history.reference', { episode: entry.reference }),
-                  t('admin.plex_languages.history.episodes', { count: entry.episodes }),
-                ].join(' · ')
-              }}
-            </v-list-item-subtitle>
-          </v-list-item>
-        </v-list>
-      </v-card>
-    </template>
+            <div class="hb-list-card__main">
+              <div class="hb-list-card__title">{{ entry.show }} · {{ entry.userName }}</div>
+              <div class="hb-list-card__meta">
+                {{
+                  [
+                    t('admin.plex_languages.history.audio', { track: trackText(entry.audio) }),
+                    entry.subtitle
+                      ? t('admin.plex_languages.history.subtitle', {
+                          track: trackText(entry.subtitle),
+                        })
+                      : t('admin.plex_languages.history.no_subtitle'),
+                  ].join(' · ')
+                }}
+              </div>
+              <div class="hb-list-card__meta">
+                {{
+                  [
+                    dateFormat.format(new Date(entry.at)),
+                    t(`admin.plex_languages.history.trigger_${entry.trigger}`),
+                    t('admin.plex_languages.history.reference', { episode: entry.reference }),
+                    t('admin.plex_languages.history.episodes', { count: entry.episodes }),
+                  ].join(' · ')
+                }}
+              </div>
+            </div>
+          </li>
+        </ul>
+      </SettingsCard>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.plex-languages__field {
-  max-width: 320px;
+.plex-languages__note {
+  margin: 0;
+  padding: 4px 0 14px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
 }
 </style>

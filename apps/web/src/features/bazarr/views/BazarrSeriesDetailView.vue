@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import BazarrPage from '../BazarrPage.vue';
 import SubtitleSearchDialog from '../SubtitleSearchDialog.vue';
 import { bazarrApi, bazarrKeys } from '../bazarr-api';
@@ -31,22 +32,25 @@ const title = computed(
 <template>
   <BazarrPage :title="title" :loading="detail.isPending.value" :error="detail.isError.value">
     <template #actions>
-      <v-btn
-        variant="text"
-        size="small"
-        :prepend-icon="msArrowBack"
-        :to="{ name: 'bazarr-series' }"
-        >{{ t('bazarr.series_detail.back') }}</v-btn
-      >
+      <v-btn variant="outlined" :prepend-icon="msArrowBack" :to="{ name: 'bazarr-series' }">{{
+        t('bazarr.series_detail.back')
+      }}</v-btn>
     </template>
-    <v-card v-if="detail.data.value" variant="flat" border>
-      <v-card-title class="text-title-medium">{{ t('bazarr.series_detail.title') }}</v-card-title>
+    <!-- Tableau en carte titré (design/cinema/DESIGN.md §4 bis) : sur mobile,
+         une ligne par épisode (titre et action, puis saison, épisode, langue). -->
+    <v-card v-if="detail.data.value" variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div class="hb-table-card__head">
+        <h2 class="hb-table-card__title">{{ t('bazarr.series_detail.title') }}</h2>
+        <span v-if="detail.data.value.episodes.length > 0" class="hb-count num">{{
+          detail.data.value.episodes.length
+        }}</span>
+      </div>
       <EmptyState
         v-if="detail.data.value.episodes.length === 0"
         inline
         :title="t('bazarr.series_detail.empty')"
       />
-      <v-table v-else density="compact">
+      <v-table v-else>
         <thead>
           <tr>
             <th>{{ t('bazarr.series_detail.column_season') }}</th>
@@ -62,18 +66,23 @@ const title = computed(
             :key="episode.episodeId ?? `e${index}`"
             data-test="bazarr-episode"
           >
-            <td>{{ episode.season ?? '—' }}</td>
-            <td>{{ episode.episode ?? '—' }}</td>
-            <td>{{ episode.title ?? '—' }}</td>
-            <td class="text-muted">{{ episode.audioLanguages.join(', ') || '—' }}</td>
-            <td>
+            <td class="hb-cell-meta num" :data-label="t('bazarr.series_detail.column_season')">
+              {{ episode.season ?? '—' }}
+            </td>
+            <td class="num" :data-label="t('bazarr.series_detail.column_episode')">
+              {{ episode.episode ?? '—' }}
+            </td>
+            <td class="hb-cell-title font-weight-bold">{{ episode.title ?? '—' }}</td>
+            <td class="text-muted" :data-label="t('bazarr.series_detail.column_language')">
+              {{ episode.audioLanguages.join(', ') || '—' }}
+            </td>
+            <td class="hb-cell-actions">
               <template v-if="episode.missing > 0">
                 <v-btn
                   v-if="episode.episodeId !== null"
                   v-write
                   size="small"
-                  variant="tonal"
-                  color="service-text"
+                  variant="outlined"
                   :prepend-icon="msSearch"
                   data-test="bazarr-episode-search"
                   @click="Object.assign(search, { open: true, id: episode.episodeId })"
@@ -81,16 +90,15 @@ const title = computed(
                 >
                 <span v-else class="text-muted">—</span>
               </template>
-              <span v-else-if="detail.data.value.tracked === false" class="text-muted">{{
-                t('bazarr.series.not_tracked')
-              }}</span>
-              <v-chip
+              <StatusChip
+                v-else-if="detail.data.value.tracked === false"
+                :label="t('bazarr.series.not_tracked')"
+              />
+              <StatusChip
                 v-else-if="episode.present > 0"
-                size="x-small"
                 color="success"
-                variant="tonal"
-                >{{ t('bazarr.series_detail.complete') }}</v-chip
-              >
+                :label="t('bazarr.series_detail.complete')"
+              />
               <span v-else class="text-muted">—</span>
             </td>
           </tr>

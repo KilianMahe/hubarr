@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thème unique « Salle de contrôle » : valeurs du brief (design/refonte),
+// Thème unique « Cinéma » : valeurs du handoff (design/cinema/DESIGN.md §2),
 // contrastes WCAG des deux variantes, couleurs de repère des services.
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,7 +13,9 @@ import {
   instanceColor,
   SERVICE_IDS,
   contrastRatio,
+  THEME_MODES,
   paletteFor,
+  resolveThemeMode,
   readableOn,
   type ThemePalette,
 } from '../src';
@@ -44,21 +46,46 @@ describe('contraste', () => {
 });
 
 describe('palette', () => {
-  it('reprend les valeurs du brief (variante sombre)', () => {
+  it('reprend les valeurs du handoff (variante sombre)', () => {
     expect(DARK_PALETTE).toMatchObject({
       dark: true,
-      background: '#0b0c0e',
-      sidebar: '#0e0f12',
-      surface: '#131417',
-      surfaceAlt: '#1a1b20',
-      surfaceActive: '#1e1f29',
-      control: '#26282e',
-      text: '#ecedef',
-      textMuted: '#9a9da5',
-      primary: '#8b8cf8',
-      onPrimary: '#0b0c0e',
-      warning: '#f5b544',
-      info: '#60a5fa',
+      background: '#0d0f13',
+      surface: '#171a21',
+      sidebar: '#171a21',
+      control: '#171a21',
+      surfaceAlt: '#0d0f13',
+      surfaceActive: '#222b52',
+      border: '#262a33',
+      borderOpacity: 1,
+      text: '#f2f4f8',
+      textMuted: '#a3abba',
+      primary: '#7c97ff',
+      onPrimary: '#0b1020',
+      track: '#2a3263',
+      bar2: '#4a5da8',
+      pill: '#f2f4f8',
+      onPill: '#0d0f13',
+      shadow: '#000000',
+      shadowOpacity: 0.55,
+    });
+  });
+
+  it('reprend les valeurs du handoff (variante claire), `textFaint` foncé', () => {
+    expect(LIGHT_PALETTE).toMatchObject({
+      dark: false,
+      background: '#f3f4f7',
+      surface: '#ffffff',
+      border: '#e3e6ec',
+      text: '#101319',
+      textMuted: '#5b6270',
+      // #6b7280 (handoff) ne fait que 4,40:1 sur le fond.
+      textFaint: '#646b78',
+      primary: '#2b50f0',
+      success: '#097350',
+      pill: '#101319',
+      onPill: '#ffffff',
+      shadow: '#101319',
+      shadowOpacity: 0.14,
     });
   });
 
@@ -69,10 +96,18 @@ describe('palette', () => {
     expect(LIGHT_PALETTE.dark).toBe(false);
   });
 
-  it('des couleurs #rrggbb en minuscules et des opacités entre 0 et 1', () => {
+  it('le mode Auto suit la préférence du système', () => {
+    expect(THEME_MODES).toEqual(['dark', 'light', 'auto']);
+    expect(resolveThemeMode('auto', true)).toBe('dark');
+    expect(resolveThemeMode('auto', false)).toBe('light');
+    expect(resolveThemeMode('dark', false)).toBe('dark');
+    expect(resolveThemeMode('light', true)).toBe('light');
+  });
+
+  it('des couleurs #rrggbb en minuscules et des opacités dans ]0, 1]', () => {
     for (const palette of [DARK_PALETTE, LIGHT_PALETTE]) {
       for (const [role, value] of colors(palette)) expect(value, role).toMatch(HEX);
-      for (const value of [palette.borderOpacity, palette.topbarOpacity]) {
+      for (const value of [palette.borderOpacity, palette.shadowOpacity]) {
         expect(value).toBeGreaterThan(0);
         expect(value).toBeLessThanOrEqual(1);
       }
@@ -82,7 +117,7 @@ describe('palette', () => {
   it.each([
     ['sombre', DARK_PALETTE],
     ['clair', LIGHT_PALETTE],
-  ])('%s : texte et états à 4,5:1 sur le fond, les cartes et les menus', (_, palette) => {
+  ])('%s : texte et états à 4,5:1 sur le fond, les cartes et les zones creuses', (_, palette) => {
     for (const role of [...TEXT_ROLES, ...STATE_ROLES]) {
       for (const ground of ['background', 'surface', 'surfaceAlt'] as const) {
         const ratio = contrastRatio(palette[role], palette[ground]);
@@ -94,18 +129,30 @@ describe('palette', () => {
   it.each([
     ['sombre', DARK_PALETTE],
     ['clair', LIGHT_PALETTE],
-  ])('%s : accent lisible, texte posé sur l’accent et sur son fond teinté', (_, palette) => {
-    expect(contrastRatio(palette.primary, palette.surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(palette.onPrimary, palette.primary)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(palette.onAccentSoft, palette.accentSoft)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(palette.text, palette.surfaceActive)).toBeGreaterThanOrEqual(4.5);
+  ])(
+    '%s : accent lisible, texte posé sur l’accent, sur son fond teinté et sur une pilule',
+    (_, palette) => {
+      expect(contrastRatio(palette.primary, palette.surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.onPrimary, palette.primary)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.onAccentSoft, palette.accentSoft)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.text, palette.surfaceActive)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.onPill, palette.pill)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it.each([
+    ['sombre', DARK_PALETTE],
+    ['clair', LIGHT_PALETTE],
+  ])('%s : remplissage des jauges visible à 3:1 sur leur rail (WCAG 1.4.11)', (_, palette) => {
+    // `bar` et `bar2` sont des repères décoratifs des graphiques : exempts.
+    expect(contrastRatio(palette.primary, palette.track)).toBeGreaterThanOrEqual(3);
   });
 
   it.each([
     ['sombre', DARK_PALETTE],
     ['clair', LIGHT_PALETTE],
   ])('%s : chaque état reste lisible sur son fond teinté', (_, palette) => {
-    for (const role of STATE_ROLES) {
+    for (const role of [...STATE_ROLES, 'neutral'] as const) {
       const ratio = contrastRatio(palette[role], palette[`${role}Soft`]);
       expect(ratio, role).toBeGreaterThanOrEqual(4.5);
     }

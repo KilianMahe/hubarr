@@ -42,8 +42,8 @@ async function launch(task: SystemTask): Promise<void> {
     :loading="query.isPending.value"
     :error="error"
   >
-    <v-card variant="flat" border>
-      <v-card-title class="text-title-medium">{{ t(ctx.key('card_title')) }}</v-card-title>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <h3 class="hb-table-card__head hb-table-card__title">{{ t(ctx.key('card_title')) }}</h3>
       <v-table density="compact">
         <thead>
           <tr>
@@ -57,14 +57,16 @@ async function launch(task: SystemTask): Promise<void> {
         <tbody>
           <tr v-for="task in query.data.value" :key="task.id" data-test="task-row">
             <td class="font-weight-medium">{{ task.name }}</td>
-            <td class="text-muted">{{ formatInterval(task.interval, locale) }}</td>
-            <td class="text-muted text-no-wrap">
+            <td class="text-muted" :data-label="t(ctx.key('col_interval'))">
+              {{ formatInterval(task.interval, locale) }}
+            </td>
+            <td class="text-muted text-no-wrap" :data-label="t(ctx.key('col_last'))">
               {{ task.lastExecution === null ? '—' : (format.dateTime(task.lastExecution) ?? '—') }}
             </td>
-            <td class="text-muted text-no-wrap">
+            <td class="text-muted text-no-wrap" :data-label="t(ctx.key('col_next'))">
               {{ task.nextExecution === null ? '—' : (format.dateTime(task.nextExecution) ?? '—') }}
             </td>
-            <td class="text-end">
+            <td class="text-end hb-cell-actions">
               <v-btn
                 :icon="msPlayArrowFill"
                 variant="text"

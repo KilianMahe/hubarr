@@ -47,25 +47,25 @@ const failText = computed(() => {
         </tr>
         <tr>
           <th>{{ t('usenet.modal_detail.size') }}</th>
-          <td class="mono">{{ format.bytes(item.size) }}</td>
+          <td class="num">{{ format.bytes(item.size) }}</td>
         </tr>
         <tr>
           <th>{{ t('usenet.modal_detail.remaining') }}</th>
-          <td class="mono">{{ format.bytes(item.remaining) }}</td>
+          <td class="num">{{ format.bytes(item.remaining) }}</td>
         </tr>
         <tr>
           <th>{{ t('usenet.modal_detail.progress') }}</th>
-          <td class="mono">{{ item.percentage.toFixed(1) }}%</td>
+          <td class="num">{{ item.percentage.toFixed(1) }}%</td>
         </tr>
         <tr>
           <th>{{ t('usenet.modal_detail.speed') }}</th>
-          <td class="mono">
+          <td class="num">
             {{ item.speed > 0 ? format.speed(item.speed) : t('usenet.modal_detail.none') }}
           </td>
         </tr>
         <tr>
           <th>{{ t('usenet.modal_detail.eta') }}</th>
-          <td class="mono">{{ formatEta(item.eta) }}</td>
+          <td class="num">{{ formatEta(item.eta) }}</td>
         </tr>
         <tr>
           <th>{{ t('usenet.modal_detail.id') }}</th>

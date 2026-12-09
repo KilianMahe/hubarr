@@ -1,20 +1,25 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Bandeau de l'accueil, en tête de page sur toute la largeur et hors de la
-// grille des widgets (ni déplaçable ni retirable) : jour, date et heure
-// (fuseau d'affichage, relus toutes les 30 s), salutation (titre de la page),
-// actions de la page (slot `actions` : disposition, cloche sur mobile), titre
-// mis en avant (film de la bibliothèque avec fanart, sinon tendance TMDB) sur
-// son image de fond, puis les compteurs de la bibliothèque (films, séries,
-// sorties sous 7 jours). Sans titre à mettre en avant, le bandeau garde la
-// salutation et les compteurs, sur le fond de la carte.
-import {
-  DARK_PALETTE,
-  TORRENT_CLIENTS,
-  USENET_CLIENTS,
-  dayInZone,
-  hourInZone,
-} from '@hubarr/shared';
+// Zone de salutation de l'accueil (design/cinema/DESIGN.md §4, planches
+// `PC-Accueil` et `B2-Home`) : en tête de page, hors de la grille des widgets
+// (ni déplaçable ni retirable), sur le dégradé fixe de la zone, identique en
+// clair et en sombre. Jour, date et heure (fuseau d'affichage, relus toutes
+// les 30 s), salutation (titre de la page), boutons ronds translucides (slot
+// `actions` : recherche et cloche sur mobile, disposition), chiffres clés (films, séries,
+// sorties sous 7 jours, débit, files, lectures ; les trois premiers disponibles
+// sur mobile).
+//
+// PC : image du titre mis en avant (film de la bibliothèque avec fanart, sinon
+// tendance TMDB) dans un calque à droite, en fondu vers la gauche, et carte
+// « Dans votre bibliothèque » en bas à droite. Mobile (lot 5B, #320) : la même
+// image en fond de toute la zone, voilée et en fondu vers le bas, et une seule
+// ligne « Titre · année › » en pied, qui ouvre la fiche. Sans titre à mettre
+// en avant, le dégradé seul.
+//
+// Mode édition de l'accueil (`editing`, lot 6) : badge « Zone fixe » (la zone
+// n'est ni déplaçable ni retirable), à côté de la date sur PC, dans la ligne
+// de pied sur mobile.
+import { TORRENT_CLIENTS, USENET_CLIENTS, dayInZone, hourInZone } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -25,16 +30,17 @@ import { openQuickLook } from '../../app/overlays';
 import { usePageHeader } from '../../app/page-header';
 import { isConfigured } from '../../app/services';
 import { useStreamCount } from '../../app/streams';
-import { themeName } from '../../app/theme/vuetify-theme';
 import { useSessionStore } from '../../app/stores/session';
 import {
   msCalendarMonth,
+  msChevronRight,
   msDownload,
   msMovie,
+  msPlayArrowFill,
   msPlayCircle,
-  msStarFill,
   msTv,
   msViewList,
+  msLock,
 } from '../../components/symbols';
 import {
   LIVE_POLL_MS,
@@ -45,7 +51,11 @@ import {
 } from './dashboard-api';
 import { useDashboardQueue } from './use-dashboard-queue';
 
-const { t } = useI18n();
+defineProps<{
+  /** Mode édition de l'accueil : badge « Zone fixe ». */
+  editing?: boolean;
+}>();
+const { t, locale } = useI18n();
 const format = useFormat();
 const session = useSessionStore();
 const { smAndDown } = useDisplay();
@@ -62,6 +72,13 @@ const greeting = computed(
     `${t(greetingKey(hourInZone(now.value, tz.value) ?? 12))}, ${session.user?.displayName ?? ''}`,
 );
 const weekday = computed(() => t(weekdayKey(dayInZone(now.value, tz.value) ?? '2026-01-05')));
+/** Date en capitales espacées : courte sur mobile (jour et heure). */
+const clockText = computed(() =>
+  (smAndDown.value
+    ? [weekday.value, format.time(now.value)]
+    : [weekday.value, format.date(now.value), format.time(now.value)]
+  ).join(' · '),
+);
 usePageHeader(() => ({ title: greeting.value, subtitle: null }));
 
 // Mise en avant tirée au hasard par le serveur : relue à chaque visite du
@@ -74,12 +91,17 @@ const hero = useQuery({
   refetchOnWindowFocus: false,
   retry: false,
 });
+/** Titre mis en avant : image et carte sur PC, image et ligne de pied sur mobile. */
 const spot = computed(() => hero.data.value?.spotlight ?? null);
-// Sur l'image (assombrie), la note prend le jaune du thème sombre dans les deux thèmes.
-const ratingColor = DARK_PALETTE.warning;
-// Point « à traiter » : sur l'image, le jaune-orange du thème sombre ; sinon celui du thème.
-const warnColor = computed(() =>
-  spot.value ? DARK_PALETTE.warning : 'rgb(var(--v-theme-warning))',
+const ctaKey = computed(() =>
+  spot.value?.source === 'library'
+    ? 'dashboard.hero_badge.cta_view'
+    : 'dashboard.hero_badge.cta_discover',
+);
+const rating = computed(() =>
+  spot.value?.rating
+    ? new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(spot.value.rating)
+    : null,
 );
 
 // Activité en direct : débit des clients de téléchargement lisibles (même lecture
@@ -100,143 +122,124 @@ const throughput = useQuery({
 const queue = useDashboardQueue();
 const streams = useStreamCount();
 
+type StatKey = 'films' | 'series' | 'upcoming' | 'speed' | 'queue' | 'streams';
 interface Stat {
-  key: string;
-  icon: string;
+  key: StatKey;
   value: string;
-  /** Précision au survol (débit montant). */
+  /** Nombre pour l'accord du libellé (pluriel). */
+  count: number;
+  /** Précision au survol (débit montant, éléments à traiter). */
   title?: string;
-  /** Point orange : éléments à traiter. */
+  /** Point orange : éléments à traiter (texte lu par les lecteurs d'écran). */
   warn?: boolean;
 }
 
-/** Compteurs : un service absent ou illisible n'a pas de compteur. */
-const stats = computed<Stat[]>(() => {
+/** Ordre de priorité sur mobile, où seuls les trois premiers disponibles s'affichent. */
+/** Icône de chaque chiffre (décorative : le libellé dit ce qu'il compte). */
+const STAT_ICONS: Record<StatKey, string> = {
+  films: msMovie,
+  series: msTv,
+  upcoming: msCalendarMonth,
+  speed: msDownload,
+  queue: msViewList,
+  streams: msPlayCircle,
+};
+
+const MOBILE_ORDER: readonly StatKey[] = [
+  'films',
+  'series',
+  'speed',
+  'queue',
+  'streams',
+  'upcoming',
+];
+
+/** Chiffres, dans l'ordre PC : un service absent ou illisible n'a pas de chiffre. */
+const allStats = computed<Stat[]>(() => {
   const list: Stat[] = [];
   const data = hero.data.value;
+  const counted = (key: StatKey, count: number): Stat => ({ key, value: String(count), count });
   if (data !== undefined) {
-    if (data.stats.films !== null)
-      list.push({ key: 'films', icon: msMovie, value: String(data.stats.films) });
-    if (data.stats.series !== null)
-      list.push({ key: 'series', icon: msTv, value: String(data.stats.series) });
+    if (data.stats.films !== null) list.push(counted('films', data.stats.films));
+    if (data.stats.series !== null) list.push(counted('series', data.stats.series));
     if (data.stats.films !== null || data.stats.series !== null)
-      list.push({ key: 'upcoming', icon: msCalendarMonth, value: String(data.upcomingCount) });
+      list.push(counted('upcoming', data.upcomingCount));
   }
   const clients = throughput.data.value?.clients ?? [];
   if (downloads.value && (throughput.isPending.value || clients.length > 0)) {
     const total = throughputTotals(clients);
     list.push({
       key: 'speed',
-      icon: msDownload,
-      // Mobile : sans flèche, la valeur tient dans un tiers de largeur.
-      value: throughput.data.value
-        ? `${smAndDown.value ? '' : '↓ '}${format.speed(total.down)}`
-        : '…',
+      // L'icône de téléchargement tient lieu de flèche descendante.
+      value: throughput.data.value ? format.speed(total.down) : '…',
+      count: 0,
       title: `↑ ${format.speed(total.up)}`,
     });
   }
   if (queue.instances.value.length > 0) {
+    const problems = queue.problems.value.length;
     list.push({
       key: 'queue',
-      icon: msViewList,
       value: queue.loading.value ? '…' : String(queue.rows.value.length),
-      warn: queue.problems.value.length > 0,
-      ...(queue.problems.value.length > 0
-        ? { title: t('dashboard.home.queues_blocked', { count: queue.problems.value.length }) }
-        : {}),
+      count: queue.rows.value.length,
+      warn: problems > 0,
+      ...(problems > 0 ? { title: t('dashboard.home.queues_blocked', { count: problems }) } : {}),
     });
   }
   if (streams.source.value !== null) {
     list.push({
       key: 'streams',
-      icon: msPlayCircle,
       value: streams.loading.value ? '…' : String(streams.streamCount.value),
+      count: streams.streamCount.value,
     });
   }
   return list;
 });
+const stats = computed<Stat[]>(() =>
+  smAndDown.value
+    ? [...allStats.value]
+        .sort((a, b) => MOBILE_ORDER.indexOf(a.key) - MOBILE_ORDER.indexOf(b.key))
+        .slice(0, 3)
+    : allStats.value,
+);
 </script>
 
 <template>
-  <v-card
+  <section
     class="home-hero"
-    :class="{ 'home-hero--image': spot, 'home-hero--mobile': smAndDown }"
+    :class="{ 'home-hero--mobile': smAndDown }"
+    aria-labelledby="home-hero-title"
     data-test="dashboard-hero"
   >
-    <v-img
-      v-if="spot"
-      :src="spot.url"
-      cover
-      class="home-hero__bg"
-      :gradient="
-        smAndDown
-          ? 'to bottom, rgba(0,0,0,.55), rgba(0,0,0,.85)'
-          : 'to right, rgba(0,0,0,.85) 0%, rgba(0,0,0,.55) 50%, rgba(0,0,0,.2) 100%'
-      "
-      aria-hidden="true"
-    />
-    <div class="home-hero__content">
-      <div class="home-hero__head">
-        <div class="home-hero__heading">
-          <div class="home-hero__overline" data-test="dashboard-clock">
-            {{ weekday }} · {{ format.date(now) }} · {{ format.time(now) }}
-          </div>
-          <h1 class="home-hero__greeting">
-            <span data-test="page-title">{{ greeting }}</span>
-          </h1>
-        </div>
-        <!-- Sur l'image : boutons du thème sombre, lisibles dans les deux thèmes. -->
-        <div v-if="$slots.actions" class="home-hero__actions">
-          <v-theme-provider :theme="spot ? themeName('dark') : undefined">
-            <slot name="actions" />
-          </v-theme-provider>
-        </div>
-      </div>
+    <!-- Image du titre mis en avant : décorative (le titre est dans la carte). -->
+    <div v-if="spot" class="home-hero__image" aria-hidden="true" data-test="hero-image">
+      <v-img
+        :src="spot.url"
+        cover
+        :position="smAndDown ? 'center 30%' : undefined"
+        class="home-hero__img"
+        alt=""
+      />
+    </div>
 
-      <div v-if="spot" class="home-hero__spot">
-        <v-chip size="small" variant="flat" color="primary" class="home-hero__badge" label>{{
-          t(`dashboard.hero_badge.${spot.badge}`)
-        }}</v-chip>
-        <h2 class="home-hero__title">{{ spot.title }}</h2>
-        <div class="home-hero__meta text-body-small">
-          <span v-if="spot.rating" class="home-hero__rating" :style="{ color: ratingColor }"
-            ><v-icon :icon="msStarFill" size="14" />
-            {{ Math.round(spot.rating * 10) / 10 }}/10</span
-          >
-          <span v-if="spot.year">{{ spot.year }}</span>
-          <span v-if="spot.runtime">{{
-            t('dashboard.quicklook.runtime', { min: spot.runtime })
-          }}</span>
-          <v-chip v-if="spot.quality" size="x-small" variant="outlined" label>{{
-            spot.quality
-          }}</v-chip>
-          <v-chip v-for="g in spot.genres" :key="g" size="x-small" variant="outlined" label>{{
-            g
-          }}</v-chip>
-        </div>
-        <p v-if="spot.overview" class="home-hero__overview text-body-medium">
-          {{ spot.overview }}
-        </p>
-        <v-btn
-          v-if="spot.ref"
-          variant="flat"
-          color="white"
-          class="home-hero__cta"
-          data-test="hero-cta"
-          @click="openQuickLook(spot.ref)"
-          >{{
-            t(
-              spot.source === 'library'
-                ? 'dashboard.hero_badge.cta_view'
-                : 'dashboard.hero_badge.cta_discover',
-            )
-          }}</v-btn
+    <div class="home-hero__top">
+      <div class="home-hero__overline">
+        <span data-test="dashboard-clock">{{ clockText }}</span>
+        <span v-if="editing && !smAndDown" class="home-hero__fixed" data-test="hero-fixed"
+          ><v-icon :icon="msLock" size="12" />{{ t('dashboard.layout.fixed_zone') }}</span
         >
       </div>
+      <div v-if="$slots.actions" class="home-hero__actions hb-on-image">
+        <slot name="actions" />
+      </div>
+    </div>
 
-      <template v-if="stats.length > 0">
-        <div class="home-hero__divider" role="presentation" />
-        <dl class="home-hero__stats">
+    <div class="home-hero__body">
+      <div class="home-hero__main">
+        <h1 id="home-hero-title" class="home-hero__greeting">
+          <span data-test="page-title">{{ greeting }}</span>
+        </h1>
+        <dl v-if="stats.length > 0" class="home-hero__stats">
           <div
             v-for="s in stats"
             :key="s.key"
@@ -246,145 +249,264 @@ const stats = computed<Stat[]>(() => {
             data-test="hero-stat"
           >
             <span class="home-hero__stat-icon" aria-hidden="true"
-              ><v-icon :icon="s.icon" size="20"
+              ><v-icon :icon="STAT_ICONS[s.key]" :size="smAndDown ? 16 : 20"
             /></span>
-            <dt class="home-hero__stat-label">
-              {{ t(`dashboard.hero.stats.${s.key}`) }}
-              <!-- Éléments à traiter : texte sur grand écran, point (et texte lu) sur mobile. -->
-              <span v-if="s.warn" class="home-hero__warn" :style="{ color: warnColor }">
-                <template v-if="!smAndDown">· {{ s.title }}</template>
-                <template v-else
-                  ><span aria-hidden="true">●</span>
-                  <span class="d-sr-only">{{ s.title }}</span></template
-                >
-              </span>
+            <dt
+              class="home-hero__stat-label"
+              :class="{ 'd-sr-only': smAndDown && s.key === 'speed' }"
+            >
+              {{ t(`dashboard.hero.stats.${s.key}`, { count: s.count }) }}
+              <template v-if="s.warn">
+                <span class="home-hero__warn" aria-hidden="true" data-test="hero-stat-warn" />
+                <span class="d-sr-only">{{ s.title }}</span>
+              </template>
             </dt>
-            <dd class="home-hero__stat-value mono" data-test="hero-stat-value">{{ s.value }}</dd>
+            <dd class="home-hero__stat-value num" data-test="hero-stat-value">{{ s.value }}</dd>
           </div>
         </dl>
-      </template>
+      </div>
+
+      <article v-if="spot && !smAndDown" class="home-hero__spot" data-test="hero-spot">
+        <span class="home-hero__badge">{{ t(`dashboard.hero_badge.${spot.badge}`) }}</span>
+        <h2 class="home-hero__title">{{ spot.title }}</h2>
+        <div class="home-hero__meta num">
+          <span v-if="rating">★ {{ rating }}/10</span>
+          <span v-if="spot.year">{{ spot.year }}</span>
+          <span v-if="spot.runtime">{{
+            t('dashboard.quicklook.runtime', { min: spot.runtime })
+          }}</span>
+        </div>
+        <div v-if="spot.quality || spot.genres.length > 0" class="home-hero__tags">
+          <span v-if="spot.quality" class="home-hero__tag">{{ spot.quality }}</span>
+          <span v-for="g in spot.genres" :key="g" class="home-hero__tag">{{ g }}</span>
+        </div>
+        <p v-if="spot.overview" class="home-hero__overview">{{ spot.overview }}</p>
+        <v-btn
+          v-if="spot.ref"
+          :prepend-icon="msPlayArrowFill"
+          variant="flat"
+          class="home-hero__cta"
+          data-test="hero-cta"
+          @click="openQuickLook(spot.ref)"
+          >{{ t(ctaKey) }}</v-btn
+        >
+      </article>
     </div>
-  </v-card>
+
+    <!-- Mobile : ligne de pied, titre mis en avant (ouvre la fiche) et badge
+         « Zone fixe » du mode édition. -->
+    <div v-if="smAndDown && (spot || editing)" class="home-hero__foot">
+      <component
+        :is="spot.ref ? 'button' : 'div'"
+        v-if="spot"
+        :type="spot.ref ? 'button' : undefined"
+        class="home-hero__spot-line"
+        data-test="hero-spot-line"
+        @click="spot.ref && openQuickLook(spot.ref)"
+      >
+        <span class="home-hero__spot-title">{{ spot.title }}</span>
+        <span v-if="spot.year" class="home-hero__spot-year num">· {{ spot.year }}</span>
+        <span v-if="spot.ref" class="d-sr-only">, {{ t(ctaKey) }}</span>
+        <v-icon v-if="spot.ref" :icon="msChevronRight" size="18" aria-hidden="true" />
+      </component>
+      <span v-if="editing" class="home-hero__fixed home-hero__fixed--foot" data-test="hero-fixed"
+        ><v-icon :icon="msLock" size="12" />{{ t('dashboard.layout.fixed_zone') }}</span
+      >
+    </div>
+  </section>
 </template>
 
 <style scoped>
+/* Mesures des planches `PC-Accueil` (480 px minimum à la demande de
+   l'utilisateur, 420 sur la planche, rayon 32, padding
+   24 28 28 36) et `B2-Home` (rayon 28, padding 12 12 16 20). */
 .home-hero {
-  position: relative;
-  overflow: hidden;
-  margin-bottom: 20px;
-}
-.home-hero__bg {
-  position: absolute;
-  inset: 0;
-}
-/* Texte sur l'image : blanc dans les deux thèmes (le dégradé assombrit le fond). */
-.home-hero--image {
-  color: #fff;
-}
-.home-hero__content {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 32px 40px 24px;
+  min-height: 480px;
+  margin-bottom: var(--hb-grid-gap);
+  padding: 24px 28px 28px 36px;
+  overflow: hidden;
+  border-radius: var(--hb-radius-hero);
+  background: var(--hb-hero-gradient);
+  color: var(--hb-hero-text);
 }
-.home-hero--mobile .home-hero__content {
-  gap: 12px;
-  padding: 20px 16px 16px;
+.home-hero--mobile {
+  gap: 0;
+  min-height: 232px;
+  padding: 12px 12px 16px 20px;
+  background: var(--hb-hero-gradient-mobile);
 }
-.home-hero__head {
+
+/* Calque image : 62 % de la largeur à droite, fondu vers la gauche, voilé
+   pour garder le texte blanc lisible. */
+.home-hero__image {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 62%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 38%);
+  mask-image: linear-gradient(to right, transparent, #000 38%);
+}
+.home-hero__img {
+  height: 100%;
+}
+.home-hero__image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--hb-hero-image-veil);
+}
+/* Mobile : l'image couvre toute la zone, en fondu vers le bas (les chiffres
+   et la ligne de pied restent sur le dégradé), sous le voile indigo et la
+   lueur orangée de la zone. */
+.home-hero--mobile .home-hero__image {
+  width: 100%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 92%);
+}
+.home-hero--mobile .home-hero__image::after {
+  background: var(--hb-hero-image-veil-mobile);
+}
+
+.home-hero__top,
+.home-hero__body {
+  position: relative;
   display: flex;
+  gap: 24px;
+}
+.home-hero__top {
   align-items: flex-start;
+  justify-content: space-between;
+}
+.home-hero--mobile .home-hero__top {
+  align-items: center;
   gap: 12px;
 }
-.home-hero__heading {
-  flex: 1 1 auto;
+.home-hero__overline {
   min-width: 0;
+  padding-top: 12px;
+  color: var(--hb-hero-text-soft);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+.home-hero--mobile .home-hero__overline {
+  padding-top: 0;
+  font-size: var(--hb-text-micro);
+  letter-spacing: var(--hb-tracking-micro);
+}
+/* Badge « Zone fixe » : 26 px, blanc à .18, 11 px 700. */
+.home-hero__fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin-left: 12px;
+  padding: 0 10px;
+  border-radius: var(--hb-radius-pill);
+  background: var(--hb-hero-fixed);
+  color: var(--hb-hero-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: middle;
+}
+.home-hero__fixed--foot {
+  flex: none;
+  margin: 0 0 0 auto;
+}
+
+/* Ligne de pied mobile : « Titre · année › » sur une ligne (points de
+   suspension), cible tactile de 44 px. */
+.home-hero__foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+}
+.home-hero__spot-line {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hb-hero-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+}
+button.home-hero__spot-line {
+  cursor: pointer;
+}
+.home-hero__spot-line:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--hb-hero-text);
+  outline-offset: 2px;
+}
+.home-hero__spot-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-hero__spot-year {
+  flex: none;
+  color: var(--hb-hero-text-soft);
+  font-weight: 500;
 }
 .home-hero__actions {
   display: flex;
   flex: none;
   align-items: center;
+  gap: 8px;
+}
+.home-hero--mobile .home-hero__actions {
   gap: 4px;
 }
-.home-hero__overline {
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.75;
+
+.home-hero__body {
+  flex: 1 1 auto;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.home-hero__main {
+  min-width: 0;
 }
 .home-hero__greeting {
-  margin: 6px 0 0;
-  font-size: 2.5rem;
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: 40px;
   font-weight: 700;
+  letter-spacing: -1px;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 .home-hero--mobile .home-hero__greeting {
-  font-size: 1.5rem;
-}
-.home-hero__spot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  max-width: 640px;
-}
-.home-hero__badge {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 600;
-}
-.home-hero__title {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.home-hero--mobile .home-hero__title {
-  font-size: 1.25rem;
-}
-.home-hero__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-.home-hero__overview {
-  display: -webkit-box;
-  margin: 0;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  opacity: 0.9;
-}
-.home-hero--mobile .home-hero__overview {
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-.home-hero__cta {
   margin-top: 4px;
-  color: #000;
+  font-size: 28px;
+  letter-spacing: -0.5px;
 }
-.home-hero__divider {
-  height: 1px;
-  background: currentColor;
-  opacity: 0.15;
-}
+
+/* Chiffres : icône dans une pastille translucide, valeur 20 px au-dessus du
+   libellé sur PC ; « 16 films » en ligne derrière une petite icône sur
+   mobile (13 px). */
 .home-hero__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 32px;
-  margin: 0;
+  gap: 12px 28px;
+  margin: 20px 0 0;
+  font-size: 14px;
 }
-.home-hero--mobile .home-hero__stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-/* Icône à gauche, valeur au-dessus du libellé. */
 .home-hero__stat {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -398,40 +520,145 @@ const stats = computed<Stat[]>(() => {
   display: grid;
   grid-area: icon;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: rgba(var(--v-theme-on-surface), 0.08);
-}
-.home-hero--image .home-hero__stat-icon {
-  background: rgba(255, 255, 255, 0.12);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--hb-hero-card);
 }
 .home-hero__stat-value {
   grid-area: value;
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.home-hero__stat-label {
+  display: flex;
+  grid-area: label;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.9);
+}
+/* PC moyen (barre latérale + carte de mise en avant) : six chiffres en deux
+   rangées régulières de trois plutôt qu'un retour à la ligne quelconque. */
+@media (max-width: 1599px) {
+  .home-hero__stats {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    column-gap: 28px;
+  }
+}
+.home-hero--mobile .home-hero__stats {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 14px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.home-hero--mobile .home-hero__stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+/* Mobile : le libellé suit la valeur, l'icône les précède. */
+.home-hero--mobile .home-hero__stat-icon {
+  order: -2;
+  width: auto;
+  height: auto;
+  background: none;
+}
+.home-hero--mobile .home-hero__stat-value {
+  order: -1;
+  font-size: 13px;
+  line-height: inherit;
+}
+.home-hero__warn {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hb-hero-warn);
+}
+
+/* Carte « Dans votre bibliothèque » : 380 px, padding 16 18, rayon 22. */
+.home-hero__spot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 380px;
+  max-width: 45%;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--hb-hero-card);
+}
+.home-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--hb-radius-badge);
+  background: var(--hb-hero-badge);
+  color: var(--hb-hero-on-badge);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.home-hero__title {
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
 }
-.home-hero__stat-label {
-  grid-area: label;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  opacity: 0.75;
+.home-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  color: var(--hb-hero-text-soft);
+  font-size: 13px;
 }
-/* Mobile : trois compteurs par ligne, sans icône ; valeur et libellé sur une ligne. */
-.home-hero--mobile .home-hero__stat-icon {
-  display: none;
+.home-hero__meta > span + span::before {
+  content: '·';
+  margin-inline-end: 6px;
 }
-.home-hero--mobile .home-hero__stat-value {
-  font-size: 1rem;
+.home-hero__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.home-hero--mobile .home-hero__stat-value,
-.home-hero--mobile .home-hero__stat-label {
+.home-hero__tag {
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: var(--hb-radius-badge);
+  font-size: 11px;
+  font-weight: 600;
+}
+.home-hero__overview {
+  display: -webkit-box;
+  margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--hb-hero-text-soft);
+  font-size: 13px;
+}
+.home-hero__cta {
+  margin-top: 4px;
+  background: var(--hb-hero-badge);
+  color: var(--hb-hero-on-cta);
+}
+.home-hero__cta:focus-visible {
+  outline-color: var(--hb-hero-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero__image :deep(*) {
+    transition: none;
+  }
 }
 </style>

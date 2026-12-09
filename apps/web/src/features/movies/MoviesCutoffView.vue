@@ -8,6 +8,7 @@ import { computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../app/format';
 import ArrPager from '../../components/ArrPager.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import RadarrNav from './RadarrNav.vue';
 import { posterUrl } from './movie-display';
@@ -53,15 +54,10 @@ async function upgrade(movie: CutoffMovie): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid class="radarr-page">
+  <v-container fluid class="radarr-page hb-page">
     <ServiceDownBanner service="radarr" :instance="slug" />
     <RadarrNav />
-    <div class="d-flex align-center ga-2 mb-3">
-      <h2 class="text-title-medium">{{ t('media.films_cutoff.title') }}</h2>
-      <v-chip v-if="cutoff.data.value" size="small" color="info" variant="tonal">{{
-        cutoff.data.value.totalRecords
-      }}</v-chip>
-    </div>
+    <SubPageHead :title="t('media.films_cutoff.title')" :count="cutoff.data.value?.totalRecords" />
     <CutoffFilters
       v-model:search="search"
       :profiles="profiles"

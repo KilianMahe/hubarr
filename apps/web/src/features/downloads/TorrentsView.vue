@@ -8,6 +8,14 @@
 // (suspendue quand l'onglet est caché, comme l'original) ; préférences
 // (vue, taille de page, tri) mémorisées par client ; statistiques et VPN en
 // tête ; sélection et actions groupées ; fiche, ajout, suppression, limites.
+//
+// Gabarit Cinéma (design/cinema/DESIGN.md §4 Téléchargements,
+// `PC-Telechargements`, `B2-Telechargements`), repris par la page
+// Téléchargements et les clients Usenet : en-tête (Ajouter, tout mettre en
+// pause et tout reprendre en ronds), carte de statistiques, puis sur PC une
+// grille 260 px | 1fr (panneau des filtres : état, catégorie, étiquette ;
+// recherche de 48 px et « Mode sélection ») ; sur mobile, puces d'état
+// défilantes, recherche dans l'en-tête et une carte par torrent.
 import {
   TORRENT_CAPABILITIES,
   TORRENT_FILTERS,
@@ -20,7 +28,9 @@ import {
   msArrowDownwardAlt,
   msArrowUpwardAlt,
   msBolt,
+  msCheckBox,
   msCheckCircle,
+  msClose,
   msDelete,
   msDoneAll,
   msError,
@@ -43,10 +53,12 @@ import { useDisplay } from 'vuetify';
 import { useRouter } from 'vue-router';
 import { apiErrorText } from '../../app/api/error-text';
 import { useSessionStore } from '../../app/stores/session';
-import { useFabQueryAction } from '../../app/service-chrome';
+import { useFabQueryAction, useTopBarSearch } from '../../app/service-chrome';
 import EmptyState from '../../components/EmptyState.vue';
 import BulkActionBar from '../../components/ds/BulkActionBar.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
+import FilterPanel from '../../components/ds/FilterPanel.vue';
+import FilterPanelGroup from '../../components/ds/FilterPanelGroup.vue';
 import PullToRefresh from '../../components/ds/PullToRefresh.vue';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import ViewModeMenu from '../../components/ds/ViewModeMenu.vue';
@@ -81,7 +93,10 @@ const { t, tk, tl, say } = useTorrentI18n(() => props.client);
 const caps = computed(() => TORRENT_CAPABILITIES[props.client]);
 const api = computed(() => torrentsApi(props.client));
 
-const { mdAndUp } = useDisplay();
+const { mdAndUp, smAndDown, width } = useDisplay();
+// Panneau des filtres à gauche à partir de 1600 px (1920 × 1080 des planches) ;
+// en dessous, puces au-dessus de la liste, qui garde la largeur de ses colonnes.
+const panel = computed(() => width.value >= 1600);
 // Nombre par page et tri mémorisés par appareil ; mode d'affichage et filtre
 // repris des préférences du compte à chaque ouverture, le temps de la visite.
 const prefs = reactive(loadPrefs(props.client, localStorage));
@@ -157,8 +172,32 @@ watch(
   },
 );
 
-// Sélection : réduite aux torrents affichés à chaque rafraîchissement.
+// Sur mobile, la recherche est dans l'en-tête, derrière un bouton rond (E4).
+useTopBarSearch(() =>
+  smAndDown.value
+    ? {
+        value: searchInput.value,
+        placeholder: tk('filters.search_placeholder'),
+        onInput: (value: string) => (searchInput.value = value),
+      }
+    : null,
+);
+
+// Sélection : réduite aux torrents affichés à chaque rafraîchissement. Le mode
+// sélection (bouton, ou appui long sur mobile) affiche la barre d'actions et,
+// sur mobile, les cases.
 const selected = ref(new Set<string>());
+const selectMode = ref(false);
+const selecting = computed(() => selectMode.value || selected.value.size > 0);
+function toggleSelectMode(): void {
+  if (selecting.value) clearSelection();
+  else selectMode.value = true;
+}
+function clearSelection(): void {
+  selectMode.value = false;
+  selected.value = new Set();
+  anchor = null;
+}
 let anchor: string | null = null;
 watch(torrents, (rows) => {
   selected.value = keepSelection(
@@ -177,11 +216,9 @@ function toggle(hash: string, range: boolean): void {
   anchor = hash;
   selected.value = next;
 }
-const allSelected = computed(
-  () => torrents.value.length > 0 && torrents.value.every((row) => selected.value.has(row.hash)),
-);
-function toggleAll(): void {
-  selected.value = allSelected.value ? new Set() : new Set(torrents.value.map((row) => row.hash));
+function selectAll(): void {
+  selectMode.value = true;
+  selected.value = new Set(torrents.value.map((row) => row.hash));
 }
 
 const filters = computed(() =>
@@ -259,11 +296,21 @@ function sortBy(sort: TorrentSort): void {
     prefs.desc = sort !== 'name';
   }
 }
-const viewOptions = computed<ViewModeOption<TorrentView>[]>(() => [
-  { value: 'list', icon: msFormatListBulleted, label: tk('view.list_title') },
-  { value: 'table', icon: msTable, label: tk('view.table_title') },
-  { value: 'compact', icon: msViewHeadline, label: tk('view.compact_title') },
-]);
+const viewOptions = computed<ViewModeOption<TorrentView>[]>(() =>
+  [
+    { value: 'list' as const, icon: msFormatListBulleted, label: tk('view.list_title') },
+    { value: 'table' as const, icon: msTable, label: tk('view.table_title') },
+    { value: 'compact' as const, icon: msViewHeadline, label: tk('view.compact_title') },
+  ].filter((option) => mdAndUp.value || option.value !== 'table'),
+);
+// Mobile (`B2-Telechargements`) : une carte par torrent ; le tableau est réservé au PC.
+const shownView = computed<TorrentView>(() =>
+  !mdAndUp.value && view.value === 'table' ? 'list' : view.value,
+);
+const shownViewModel = computed({
+  get: () => shownView.value,
+  set: (value: TorrentView) => (view.value = value),
+});
 
 const refresh = () => queryClient.invalidateQueries({ queryKey: torrentKeys.all(props.client) });
 
@@ -407,17 +454,29 @@ const tagOptions = computed(() => [
   { value: '', title: tk('filters.tag_all') },
   ...tags.value.map((c) => ({ value: c, title: c })),
 ]);
+// Panneau de gauche (PC) : mêmes choix, avec icône.
+const categoryPanel = computed<FilterChipOption<string>[]>(() =>
+  categoryOptions.value.map((c) => ({ value: c.value, label: c.title, icon: msFolder })),
+);
+const tagPanel = computed<FilterChipOption<string>[]>(() =>
+  tagOptions.value.map((c) => ({ value: c.value, label: c.title, icon: msSell })),
+);
 </script>
 
 <template>
-  <v-container fluid :data-test="`torrents-${client}`">
+  <v-container
+    fluid
+    class="torrents hb-page"
+    :class="{ 'hb-page--fab': smAndDown }"
+    :data-test="`torrents-${client}`"
+  >
     <ServiceDownBanner :service="client" />
     <PageHeader :service="client" :title="title" :subtitle="subtitle">
       <v-btn
         v-if="mdAndUp"
         v-write
         :prepend-icon="msAdd"
-        color="service"
+        color="primary"
         variant="flat"
         data-test="torrent-add-open"
         @click="addOpen = true"
@@ -426,8 +485,7 @@ const tagOptions = computed(() => [
       <v-btn
         v-write
         :icon="msPauseFill"
-        variant="tonal"
-        size="small"
+        variant="outlined"
         :title="tk('toolbar.pause_all_title')"
         :aria-label="tk('toolbar.pause_all_title')"
         data-test="torrent-pause-all"
@@ -436,8 +494,7 @@ const tagOptions = computed(() => [
       <v-btn
         v-write
         :icon="msPlayArrowFill"
-        variant="tonal"
-        size="small"
+        variant="outlined"
         :title="tk('toolbar.resume_all_title')"
         :aria-label="tk('toolbar.resume_all_title')"
         data-test="torrent-resume-all"
@@ -457,7 +514,7 @@ const tagOptions = computed(() => [
     <v-progress-linear
       v-else-if="list.isPending.value"
       indeterminate
-      color="service"
+      color="primary"
       class="mb-3"
     />
 
@@ -471,106 +528,61 @@ const tagOptions = computed(() => [
         @limits="limitsOpen = true"
       />
 
-      <div class="torrents-layout" :class="{ 'torrents-layout--panel': mdAndUp }">
-        <!-- Panneau de filtres (desktop, D132) : états avec compteurs, catégories, étiquettes -->
-        <aside v-if="mdAndUp" class="torrents-panel" data-test="torrent-panel">
-          <v-list
-            density="compact"
-            nav
-            class="py-0 bg-transparent"
-            :selected="[state.filter]"
-            color="service-text"
-            mandatory
-            @update:selected="(value: unknown[]) => setFilter(String(value[0] ?? 'all'))"
-          >
-            <v-list-item
-              v-for="option in filterOptions"
-              :key="option.value"
-              :value="option.value"
-              :prepend-icon="option.icon"
-              :title="option.label"
-              :data-test="`torrent-filter-${option.value}`"
-            >
-              <template v-if="option.count !== null" #append>
-                <span class="text-caption">{{ option.count }}</span>
-              </template>
-            </v-list-item>
-          </v-list>
-          <template v-if="categories.length > 0">
-            <div class="torrents-panel__title">{{ tk('filters.category_label') }}</div>
-            <v-list
-              density="compact"
-              nav
-              class="py-0 bg-transparent"
-              :selected="[state.category]"
-              color="service-text"
-              mandatory
-              @update:selected="(value: unknown[]) => setCategory(String(value[0] ?? ''))"
-            >
-              <v-list-item
-                v-for="option in categoryOptions"
-                :key="option.value"
-                :value="option.value"
-                :prepend-icon="msFolder"
-                :title="option.title"
-              />
-            </v-list>
-          </template>
-          <template v-if="caps.tags && tags.length > 0">
-            <div class="torrents-panel__title">{{ tk('filters.tag_label') }}</div>
-            <v-list
-              density="compact"
-              nav
-              class="py-0 bg-transparent"
-              :selected="[state.tag]"
-              color="service-text"
-              mandatory
-              @update:selected="(value: unknown[]) => setTag(String(value[0] ?? ''))"
-            >
-              <v-list-item
-                v-for="option in tagOptions"
-                :key="option.value"
-                :value="option.value"
-                :prepend-icon="msSell"
-                :title="option.title"
-              />
-            </v-list>
-          </template>
-        </aside>
+      <div class="torrents-layout" :class="{ 'torrents-layout--panel': panel }">
+        <!-- Panneau de filtres (PC) : états avec compteurs, catégories, étiquettes -->
+        <FilterPanel v-if="panel" :label="tk('filters.panel_label')" data-test="torrent-panel">
+          <FilterPanelGroup
+            :model-value="state.filter"
+            :label="tk('filters.state_label')"
+            :options="filterOptions"
+            test-prefix="torrent-filter"
+            show-unknown-count
+            @update:model-value="setFilter"
+          />
+          <FilterPanelGroup
+            v-if="categories.length > 0"
+            :model-value="state.category"
+            :label="tk('filters.category_label')"
+            :options="categoryPanel"
+            test-prefix="torrent-category-filter"
+            @update:model-value="setCategory"
+          />
+          <FilterPanelGroup
+            v-if="caps.tags && tags.length > 0"
+            :model-value="state.tag"
+            :label="tk('filters.tag_label')"
+            :options="tagPanel"
+            test-prefix="torrent-tag-filter"
+            @update:model-value="setTag"
+          />
+        </FilterPanel>
 
         <div class="torrents-main">
           <FilterChips
-            v-if="!mdAndUp"
+            v-if="!panel"
             :model-value="state.filter"
             :options="filterOptions"
+            :label="tk('filters.state_label')"
             test-prefix="torrent-filter"
-            class="mb-1"
+            class="torrents-chips"
             @update:model-value="setFilter"
           />
-          <div class="d-flex flex-wrap align-center ga-2 mb-2">
-            <v-checkbox-btn
-              v-write
-              :model-value="allSelected"
-              :indeterminate="selected.size > 0 && !allSelected"
-              density="compact"
-              class="flex-grow-0"
-              :aria-label="tk('filters.select_all')"
-              data-test="torrent-select-all"
-              @click="toggleAll"
-            />
+          <div class="torrents-toolbar">
             <v-filter-field
+              v-if="mdAndUp"
               v-model="searchInput"
               :prepend-inner-icon="msSearch"
               :placeholder="tk('filters.search_placeholder')"
               :aria-label="tk('filters.search_placeholder')"
               density="compact"
               variant="outlined"
+              rounded="pill"
               hide-details
               clearable
-              class="torrents-search"
+              class="torrents-toolbar__search"
               data-test="torrent-search"
             />
-            <template v-if="!mdAndUp">
+            <template v-if="!panel">
               <v-filter-select
                 v-if="categories.length > 0"
                 :model-value="state.category"
@@ -579,7 +591,7 @@ const tagOptions = computed(() => [
                 density="compact"
                 variant="outlined"
                 hide-details
-                class="torrents-select"
+                class="torrents-toolbar__select"
                 @update:model-value="setCategory"
               />
               <v-filter-select
@@ -590,62 +602,84 @@ const tagOptions = computed(() => [
                 density="compact"
                 variant="outlined"
                 hide-details
-                class="torrents-select"
+                class="torrents-toolbar__select"
                 @update:model-value="setTag"
               />
             </template>
             <v-filter-select
-              v-if="view !== 'table'"
+              v-if="shownView !== 'table'"
               v-model="sortValue"
               :items="sortItems"
               :label="tk('filters.sort_label')"
               density="compact"
               variant="outlined"
               hide-details
-              class="torrents-select torrents-select--sort"
+              class="torrents-toolbar__select torrents-toolbar__select--sort"
               data-test="torrent-sort"
             />
-            <v-spacer />
-            <!-- Même sélecteur que Radarr et Sonarr (P5d.6, V28) -->
-            <ViewModeMenu
-              v-model="view"
-              :options="viewOptions"
-              :label="t('common.view_mode')"
-              test-id="torrent-view"
-            />
+            <div class="torrents-toolbar__end">
+              <!-- Même sélecteur que Radarr et Sonarr (P5d.6, V28) -->
+              <ViewModeMenu
+                v-model="shownViewModel"
+                :options="viewOptions"
+                :label="t('common.view_mode')"
+                test-id="torrent-view"
+              />
+              <v-btn
+                v-if="mdAndUp"
+                v-write
+                :prepend-icon="selecting ? msClose : msCheckBox"
+                class="torrents-toolbar__tall"
+                :variant="selecting ? 'flat' : 'outlined'"
+                :color="selecting ? 'primary' : undefined"
+                :aria-pressed="selecting"
+                data-test="torrent-select-mode"
+                @click="toggleSelectMode"
+                >{{ selecting ? t('common.action.cancel') : tk('filters.select_mode') }}</v-btn
+              >
+              <v-btn
+                v-else
+                v-write
+                :icon="selecting ? msClose : msCheckBox"
+                :variant="selecting ? 'flat' : 'outlined'"
+                :color="selecting ? 'primary' : undefined"
+                :aria-pressed="selecting"
+                :aria-label="tk('filters.select_mode')"
+                :title="tk('filters.select_mode')"
+                data-test="torrent-select-mode"
+                @click="toggleSelectMode"
+              />
+            </div>
           </div>
 
-          <PullToRefresh :loading="pulling" @refresh="pullRefresh">
-            <v-card variant="flat" border>
+          <PullToRefresh :loading="pulling" :disabled="selecting" @refresh="pullRefresh">
+            <div v-if="torrents.length === 0" class="torrents-empty">
               <EmptyState
-                v-if="torrents.length === 0"
                 :icon="msSearchOff"
                 :title="tk('empty.no_match')"
                 data-test="torrents-empty"
               />
-              <TorrentRows
-                v-else
-                :client="client"
-                :torrents="torrents"
-                :view="view"
-                :selected="selected"
-                :sort="prefs.sort"
-                :desc="prefs.desc"
-                :resolving="resolving"
-                @open="detailHash = $event"
-                @toggle="toggle"
-                @action="rowAction"
-                @resolve="resolve"
-                @sort="sortBy"
-              />
-            </v-card>
+            </div>
+            <TorrentRows
+              v-else
+              :client="client"
+              :torrents="torrents"
+              :view="shownView"
+              :selected="selected"
+              :selecting="selecting"
+              :sort="prefs.sort"
+              :desc="prefs.desc"
+              :resolving="resolving"
+              @open="detailHash = $event"
+              @toggle="toggle"
+              @action="rowAction"
+              @resolve="resolve"
+              @sort="sortBy"
+            />
           </PullToRefresh>
 
-          <div
-            v-if="pagination && pagination.total > 0"
-            class="d-flex flex-wrap align-center ga-2 mt-2"
-          >
-            <span class="text-body-small text-muted">{{
+          <div v-if="pagination && pagination.total > 0" class="torrents-pagination">
+            <span class="text-body-small text-muted num">{{
               tl('pagination.info_tpl', {
                 FROM: (pagination.page - 1) * pagination.perPage + 1,
                 TO: Math.min(pagination.page * pagination.perPage, pagination.total),
@@ -660,7 +694,7 @@ const tagOptions = computed(() => [
               density="compact"
               variant="outlined"
               hide-details
-              style="max-width: 130px"
+              class="torrents-pagination__per-page"
               @update:model-value="state.page = 1"
             />
             <v-pagination
@@ -675,17 +709,20 @@ const tagOptions = computed(() => [
 
           <v-slide-y-reverse-transition>
             <BulkActionBar
-              v-if="selected.size > 0"
+              v-if="selecting"
               v-write
               :count="selected.size"
+              :select-all-label="tk('filters.select_all')"
               data-test="torrent-bulk"
-              @clear="selected = new Set()"
+              @clear="clearSelection"
+              @select-all="selectAll"
             >
               <v-btn
                 size="small"
                 variant="tonal"
                 color="success"
                 :prepend-icon="msPlayArrowFill"
+                :disabled="selected.size === 0"
                 data-test="bulk-resume"
                 @click="bulk('resume')"
                 >{{ tk('bulk.resume') }}</v-btn
@@ -695,6 +732,7 @@ const tagOptions = computed(() => [
                 variant="tonal"
                 color="warning"
                 :prepend-icon="msPauseFill"
+                :disabled="selected.size === 0"
                 data-test="bulk-pause"
                 @click="bulk('pause')"
                 >{{ tk('bulk.pause') }}</v-btn
@@ -703,6 +741,7 @@ const tagOptions = computed(() => [
                 size="small"
                 variant="tonal"
                 :prepend-icon="msRefresh"
+                :disabled="selected.size === 0"
                 @click="bulk('recheck')"
                 >{{ tk('bulk.recheck') }}</v-btn
               >
@@ -711,10 +750,11 @@ const tagOptions = computed(() => [
                 v-model="bulkCategory"
                 :items="categories"
                 :placeholder="tk('bulk.category_placeholder')"
+                :disabled="selected.size === 0"
                 density="compact"
                 variant="outlined"
                 hide-details
-                style="max-width: 180px"
+                class="torrents-bulk-category"
                 @update:model-value="applyBulkCategory"
               />
               <v-btn
@@ -722,6 +762,7 @@ const tagOptions = computed(() => [
                 variant="tonal"
                 color="error"
                 :prepend-icon="msDelete"
+                :disabled="selected.size === 0"
                 data-test="bulk-delete"
                 @click="askDelete([...selected])"
                 >{{ tk('bulk.delete') }}</v-btn
@@ -763,36 +804,72 @@ const tagOptions = computed(() => [
 </template>
 
 <style scoped>
+/* Corps en grille 260 px | 1fr, gap 16 (`PC-Telechargements`). */
 .torrents-layout--panel {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
-.torrents-panel {
-  position: sticky;
-  top: 80px;
+.torrents-main {
+  min-width: 0;
 }
-.torrents-panel__title {
-  padding: 12px 8px 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.7;
+/* Puces d'état défilantes de bord à bord (mobile). */
+.torrents-chips {
+  margin: 0 calc(-1 * var(--hb-page-margin)) 12px;
+  padding-inline: var(--hb-page-margin);
 }
-.torrents-search {
-  flex: 1 1 200px;
-  max-width: 320px;
+.torrents-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
 }
-.torrents-select {
-  flex: 0 1 180px;
+.torrents-toolbar__search {
+  flex: 1 1 260px;
 }
-.torrents-select--sort {
-  flex-basis: 220px;
+.torrents-toolbar__select {
+  flex: 1 1 140px;
+  max-width: 220px;
 }
-@media (max-width: 599px) {
-  .torrents-search {
+.torrents-toolbar__select--sort {
+  flex-basis: 200px;
+  max-width: 240px;
+}
+.torrents-toolbar__end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+/* Mode sélection : 48 px, à la hauteur de la recherche. */
+.torrents-toolbar__tall.v-btn {
+  --v-btn-height: var(--hb-filter-height);
+}
+.torrents-empty {
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-card);
+  background: rgb(var(--v-theme-surface));
+}
+.torrents-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.torrents-pagination__per-page {
+  max-width: 130px;
+}
+.torrents-bulk-category {
+  max-width: 180px;
+}
+@media (max-width: 959px) {
+  .torrents-toolbar {
+    gap: 8px;
+  }
+  .torrents-toolbar__select {
     max-width: none;
   }
 }

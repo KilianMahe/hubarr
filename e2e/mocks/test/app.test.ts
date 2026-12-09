@@ -9,6 +9,8 @@ import {
   PLEX_TOKEN,
   TAUTULLI_API_KEY,
   plexShareToken,
+  SERVER_NAME,
+  sharedPlayStart,
   TRACEARR_API_KEY,
 } from '../src/activity/routes';
 import { JELLYFIN_API_KEY } from '../src/activity/jellyfin';
@@ -437,12 +439,14 @@ describe('faux clients de téléchargement', () => {
       headers: cookie,
     });
     expect(list.json<unknown[]>()).toHaveLength(4);
-    await app.inject({
+    const added = await app.inject({
       method: 'POST',
       url: '/qbittorrent/api/v2/torrents/add',
       headers: { ...cookie, 'content-type': 'application/x-www-form-urlencoded' },
       payload: 'urls=magnet%3A%3Fxt%3Durn%3Abtih%3Aabc%26dn%3DNouveau.Film',
     });
+    // Réponse JSON des qBittorrent 5.x récents.
+    expect(added.json()).toMatchObject({ success_count: 1, failure_count: 0 });
     const after = await app.inject({
       method: 'GET',
       url: '/qbittorrent/api/v2/torrents/info',
@@ -509,6 +513,41 @@ describe('faux clients de téléchargement', () => {
     });
     expect(groups.json<{ result: unknown[] }>().result).toHaveLength(3);
   });
+
+  it('`__complete` : torrent à 100 %, NZB passé dans l’historique à date fixe (#356)', async () => {
+    const cookie = { cookie: 'SID=e2e-sid' };
+    const done = await app.inject({ method: 'POST', url: '/qbittorrent/__complete' });
+    const hash = done.json<{ completed: { hash: string } }>().completed.hash;
+    const list = await app.inject({
+      method: 'GET',
+      url: '/qbittorrent/api/v2/torrents/info',
+      headers: cookie,
+    });
+    expect(
+      list.json<{ hash: string; progress: number }[]>().find((t) => t.hash === hash)?.progress,
+    ).toBe(1);
+    await app.inject({ method: 'POST', url: '/qbittorrent/__reset' });
+
+    const history = async () =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/sabnzbd/api?mode=history&start=0&limit=2&apikey=${SABNZBD_API_KEY}`,
+        })
+      ).json<{ history: { slots: { nzo_id: string; completed: number }[] } }>().history.slots;
+    const before = await history();
+    // Date de fin fixe : deux lectures donnent la même.
+    expect((await history())[0]?.completed).toBe(before[0]?.completed);
+    const finished = await app.inject({ method: 'POST', url: '/sabnzbd/__complete' });
+    const id = finished.json<{ completed: { id: string } }>().completed.id;
+    expect((await history())[0]?.nzo_id).toBe(id);
+    const queue = await app.inject({
+      method: 'GET',
+      url: `/sabnzbd/api?mode=queue&apikey=${SABNZBD_API_KEY}`,
+    });
+    expect(queue.json<{ queue: { slots: unknown[] } }>().queue.slots).toHaveLength(2);
+    await app.inject({ method: 'POST', url: '/sabnzbd/__reset' });
+  });
 });
 
 describe('faux serveurs d’activité', () => {
@@ -530,6 +569,44 @@ describe('faux serveurs d’activité', () => {
       url: `/tautulli/api/v2?apikey=${TAUTULLI_API_KEY}&cmd=pms_image_proxy&img=/library/x`,
     });
     expect(image.headers['content-type']).toBe('image/png');
+  });
+
+  it('lecture commune : la même « Lecture 1 » chez Tracearr, Tautulli et Plex, même serveur', async () => {
+    const start = sharedPlayStart();
+    const tracearr = await app.inject({
+      method: 'GET',
+      url: '/tracearr/api/v2/public/history',
+      headers: { authorization: `Bearer ${TRACEARR_API_KEY}` },
+    });
+    const first = tracearr.json<{ data: { mediaTitle: string; startedAt: string }[] }>().data[0];
+    expect(first).toMatchObject({ mediaTitle: 'Lecture 1' });
+    expect(Date.parse(first?.startedAt ?? '') / 1000).toBe(start);
+    const tautulli = await app.inject({
+      method: 'GET',
+      url: `/tautulli/api/v2?apikey=${TAUTULLI_API_KEY}&cmd=get_history&start=0&length=1000`,
+    });
+    const rows = tautulli.json<{
+      response: { data: { data: { title: string; started?: number }[] } };
+    }>().response.data.data;
+    expect(rows[0]).toMatchObject({ title: 'Lecture 1', started: start });
+    const info = await app.inject({
+      method: 'GET',
+      url: `/tautulli/api/v2?apikey=${TAUTULLI_API_KEY}&cmd=get_server_info`,
+    });
+    expect(info.json<{ response: { data: { pms_name: string } } }>().response.data.pms_name).toBe(
+      SERVER_NAME,
+    );
+    const plex = await app.inject({
+      method: 'GET',
+      url: '/plex/status/sessions/history/all',
+      headers: { 'x-plex-token': PLEX_TOKEN },
+    });
+    const viewed = plex.json<{
+      MediaContainer: { Metadata: { title: string; viewedAt: number }[] };
+    }>().MediaContainer.Metadata[0];
+    expect(viewed).toEqual(
+      expect.objectContaining({ title: 'Lecture 1', viewedAt: start + 3_600 }),
+    );
   });
 
   it('Tracearr et Emby : jetons exigés', async () => {
@@ -714,6 +791,16 @@ describe('faux Seerr', () => {
     });
     const quota = await app.inject({ method: 'GET', url: '/seerr/api/v1/user/2/quota', headers });
     expect(quota.json<{ tv: { limit: number } }>().tv.limit).toBe(5);
+  });
+
+  it('`__request` : nouvelle demande d’un utilisateur, en tête de liste (#356)', async () => {
+    const headers = { 'x-api-key': SEERR_API_KEY };
+    const created = await app.inject({ method: 'POST', url: '/seerr/__request' });
+    expect(created.statusCode).toBe(201);
+    const id = created.json<{ id: number }>().id;
+    const list = await app.inject({ method: 'GET', url: '/seerr/api/v1/request', headers });
+    expect(list.json<{ results: { id: number }[] }>().results[0]?.id).toBe(id);
+    await app.inject({ method: 'POST', url: '/seerr/__reset' });
   });
 });
 

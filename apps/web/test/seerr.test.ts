@@ -10,7 +10,7 @@ import type {
   SeerrUserDetail,
 } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../src/app/plugins/i18n';
 import {
   defaultDestination,
@@ -81,6 +81,98 @@ describe('logique', () => {
       rootFolder: '/films-4k',
       userId: 2,
       seasons: [2],
+    });
+  });
+});
+
+describe('demandes, Cinéma (lot 8)', () => {
+  const list = (requests: SeerrRequest[], counts: Record<string, number>) => () => ({
+    body: {
+      requests,
+      pageInfo: { pages: 1, results: requests.length, page: 1 },
+      counts,
+      status: null,
+    },
+  });
+
+  it('PC : état en badge, tri en select, pas de bandeau à valider', async () => {
+    await mount('/jellyseerr?filter=all', {
+      'GET /api/jellyseerr': list(
+        [
+          request(1),
+          request(2),
+          request(3, { displayStatus: 'available' }),
+          request(4, { displayStatus: 'partially_available' }),
+        ],
+        { total: 4, pending: 2 },
+      ),
+      'GET /api/jellyseerr/service/radarr/servers': () => ({ body: { servers: SERVERS } }),
+    });
+    const badges = [...document.querySelectorAll('[data-test="seerr-request-status"]')];
+    expect(badges.map((b) => b.getAttribute('data-tone'))).toEqual(['success', 'warning']);
+    expect(document.querySelector('[data-test="seerr-sort"]')?.classList).toContain('v-select');
+    expect(document.querySelector('[data-test="seerr-pending-banner"]')).toBeNull();
+    expect(document.querySelector('[data-test="seerr-approve-all"]')?.textContent).toContain(
+      'Approve all (2)',
+    );
+  });
+
+  describe('mobile', () => {
+    const width = window.innerWidth;
+    const setWidth = (value: number) => {
+      const happy = (window as unknown as { happyDOM: { setViewport(size: object): void } })
+        .happyDOM;
+      happy.setViewport({ width: value, height: 844 });
+    };
+    beforeEach(() => {
+      setWidth(390);
+    });
+    afterEach(() => {
+      setWidth(width);
+    });
+
+    it('bandeau « N demandes à valider » et « Tout approuver » confirmé', async () => {
+      const { fetch } = await mount('/jellyseerr', {
+        'GET /api/jellyseerr': list([request(1), request(2)], { total: 2, pending: 2 }),
+        'GET /api/jellyseerr/service/radarr/servers': () => ({ body: { servers: SERVERS } }),
+        'POST /api/jellyseerr/request/1/approve': () => ({ body: { ok: true } }),
+        'POST /api/jellyseerr/request/2/approve': () => ({ body: { ok: true } }),
+      });
+      const banner = document.querySelector('[data-test="seerr-pending-banner"]');
+      expect(banner?.textContent).toContain('2 requests to review');
+      expect(banner?.querySelector('[data-test="seerr-approve-all"]')?.textContent).toContain(
+        'Approve all',
+      );
+      // Tri derrière un bouton rond, état en point + libellé.
+      expect(document.querySelector('[data-test="seerr-sort"]')?.classList).toContain(
+        'v-btn--icon',
+      );
+      click('[data-test="seerr-approve-all"]');
+      await settle();
+      expect(document.body.textContent).toContain('Approve the 2 pending requests?');
+      click('[data-test="confirm"]');
+      await settle();
+      for (const id of [1, 2])
+        expect(fetch.calls.some((c) => c.url === `/api/jellyseerr/request/${id}/approve`)).toBe(
+          true,
+        );
+    });
+
+    it('une seule demande en attente, ou lecture seule : pas de bandeau', async () => {
+      await mount('/jellyseerr', {
+        'GET /api/jellyseerr': list([request(1), request(3, { displayStatus: 'available' })], {
+          total: 2,
+          pending: 1,
+        }),
+        'GET /api/jellyseerr/service/radarr/servers': () => ({ body: { servers: SERVERS } }),
+      });
+      expect(document.querySelector('[data-test="seerr-pending-banner"]')).toBeNull();
+      expect(
+        document.querySelector('[data-test="seerr-request-status"]')?.getAttribute('data-test'),
+      ).toBe('seerr-request-status');
+      expect(
+        document.querySelector('[data-test="seerr-request-status"] .status-dot__point'),
+      ).not.toBeNull();
     });
   });
 });

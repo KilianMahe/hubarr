@@ -15,6 +15,8 @@ Hubarr pilote [Bazarr](https://www.bazarr.media) : sous-titres manquants des fil
 - **Épisodes d'une série** : saison, épisode, titre, langues audio et état ; **Rechercher** sur un épisode sans sous-titres.
 - **Historique** : sous-titres téléchargés pour les films et les épisodes.
 
+**Films** et **Séries** reprennent la bibliothèque Radarr : champ de recherche, filtres en puces, langue et tri à droite, affiches avec leur badge d'état (deux colonnes sur mobile). Les épisodes et l'historique sont des tableaux dans une carte arrondie sur ordinateur et une ligne par élément sur mobile. La **recherche de sous-titres** occupe tout l'écran sur mobile, un résultat par ligne.
+
 La **recherche de sous-titres** liste les résultats des fournisseurs (langue, malentendants, forcé, score, version, auteur) ; **Télécharger** installe celui choisi.
 
 ## Badges dans les bibliothèques

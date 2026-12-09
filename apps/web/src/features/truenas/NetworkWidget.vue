@@ -20,9 +20,9 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <v-card variant="flat" border class="widget" :data-interface="iface.name">
+  <v-card class="widget" :data-interface="iface.name">
     <div class="widget__head">
-      <h2 class="widget__title mono">{{ iface.name }}</h2>
+      <h2 class="widget__title">{{ iface.name }}</h2>
       <StatusDot
         v-if="iface.linkUp !== null"
         class="text-body-small ms-auto"

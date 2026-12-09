@@ -32,15 +32,21 @@ const dateOf = (value: string | null) =>
 <template>
   <BazarrPage :loading="history.isPending.value" :error="history.isError.value">
     <template v-if="history.data.value">
+      <!-- Tableaux en carte titrés (design/cinema/DESIGN.md §4 bis, sur
+           `PC-Indexeurs`) : une ligne par sous-titre sur mobile. -->
       <v-card
         v-for="[key, title, items] in sections(history.data.value)"
         :key="key"
-        variant="flat"
-        border
-        class="mb-4"
+        variant="outlined"
+        class="hb-table-card hb-table-card--stack mb-4"
         :data-test="`bazarr-history-${key}`"
       >
-        <v-card-title class="text-title-medium">{{ t(title) }}</v-card-title>
+        <div class="hb-table-card__head">
+          <h2 class="hb-table-card__title">{{ t(title) }}</h2>
+          <span v-if="items !== null && items.length > 0" class="hb-count num">{{
+            items.length
+          }}</span>
+        </div>
         <v-alert
           v-if="items === null"
           type="error"
@@ -50,7 +56,7 @@ const dateOf = (value: string | null) =>
           >{{ t('error.service_banner.title_unreachable', { service: 'Bazarr' }) }}</v-alert
         >
         <EmptyState v-else-if="items.length === 0" inline :title="t('bazarr.history.empty')" />
-        <v-table v-else density="compact">
+        <v-table v-else>
           <thead>
             <tr>
               <th>{{ t('bazarr.history.column_title') }}</th>
@@ -62,11 +68,11 @@ const dateOf = (value: string | null) =>
           </thead>
           <tbody>
             <tr v-for="(item, index) in items" :key="index" data-test="bazarr-history-row">
-              <td>{{ item.title }}</td>
+              <td class="font-weight-bold">{{ item.title }}</td>
               <td>{{ item.action ?? '—' }}</td>
               <td>{{ item.provider ?? '—' }}</td>
               <td>{{ item.language ?? '—' }}</td>
-              <td class="text-muted text-no-wrap">{{ dateOf(item.date) }}</td>
+              <td class="text-muted text-no-wrap num">{{ dateOf(item.date) }}</td>
             </tr>
           </tbody>
         </v-table>

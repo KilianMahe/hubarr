@@ -112,12 +112,12 @@ async function runRefresh(): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid class="monitoring py-4" data-test="monitoring-view">
+  <v-container fluid class="monitoring hb-page" data-test="monitoring-view">
     <PageHeader :title="t('monitoring.title')" :subtitle="smAndDown ? null : subtitle">
       <v-btn
         :icon="smAndDown"
         :prepend-icon="smAndDown ? undefined : msRefresh"
-        variant="tonal"
+        variant="outlined"
         :loading="refresh.isPending.value"
         :aria-label="t('common.action.refresh')"
         data-test="monitoring-refresh"
@@ -128,7 +128,7 @@ async function runRefresh(): Promise<void> {
       </v-btn>
       <v-btn
         :icon="msTune"
-        variant="text"
+        variant="outlined"
         :to="{ name: 'settings-monitoring' }"
         :aria-label="t('monitoring.settings.title')"
         :title="t('monitoring.settings.title')"
@@ -155,7 +155,7 @@ async function runRefresh(): Promise<void> {
       }}</v-btn>
     </EmptyState>
     <template v-else>
-      <div class="monitoring__stats" data-test="monitoring-stats">
+      <div class="hb-stat-row" data-test="monitoring-stats">
         <StatTile
           :label="t('monitoring.stats.online')"
           :value="`${online}/${probed.length}`"
@@ -174,8 +174,8 @@ async function runRefresh(): Promise<void> {
         />
       </div>
 
-      <div class="monitoring__toolbar">
-        <h2 class="text-title-medium">{{ t('monitoring.services') }}</h2>
+      <div class="hb-toolbar">
+        <h2 class="hb-section-title">{{ t('monitoring.services') }}</h2>
         <SegmentedControl
           v-model="range"
           :options="rangeOptions"
@@ -184,7 +184,7 @@ async function runRefresh(): Promise<void> {
         />
       </div>
 
-      <div class="monitoring__grid">
+      <div class="hb-card-grid">
         <MonitoringCard
           v-for="service in services"
           :key="service.key"
@@ -204,12 +204,12 @@ async function runRefresh(): Promise<void> {
         aria-labelledby="monitoring-storage-title"
         data-test="monitoring-storage"
       >
-        <div class="monitoring__toolbar">
+        <div class="hb-toolbar">
           <div>
-            <h2 id="monitoring-storage-title" class="text-title-medium">
+            <h2 id="monitoring-storage-title" class="hb-section-title">
               {{ t('monitoring.storage.title') }}
             </h2>
-            <p class="text-body-small text-muted mb-0">{{ t('monitoring.storage.subtitle') }}</p>
+            <p class="monitoring__description">{{ t('monitoring.storage.subtitle') }}</p>
           </div>
         </div>
         <p
@@ -219,7 +219,7 @@ async function runRefresh(): Promise<void> {
         >
           {{ t('monitoring.storage.empty') }}
         </p>
-        <div v-else class="monitoring__grid">
+        <div v-else class="hb-card-grid">
           <StorageCard
             v-for="volume in storage.data.value.volumes"
             :key="volume.key"
@@ -244,41 +244,12 @@ async function runRefresh(): Promise<void> {
 </template>
 
 <style scoped>
-.monitoring__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
-}
-.monitoring__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.monitoring__toolbar h2 {
-  margin: 0;
-}
 .monitoring__storage {
   margin-top: 32px;
 }
-.monitoring__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
-}
-@media (max-width: 959px) {
-  .monitoring__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .monitoring__toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .monitoring__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.monitoring__description {
+  margin: 2px 0 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
 }
 </style>

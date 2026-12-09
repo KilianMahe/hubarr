@@ -20,7 +20,7 @@ The setup wizard creates the first administrator. Hubarr always keeps at least o
 
 ## Plex accounts
 
-When [Plex](./plex.md) is configured, **Settings → Users** shows a **Plex** block.
+When [Plex](./plex.md) is configured, **Settings → Users** shows a **Plex** card under the list of accounts.
 
 ### Import from Plex
 
@@ -45,7 +45,7 @@ Hubarr does not keep the Plex token of the person who signs in: it only reads th
 
 ## Emby and Jellyfin accounts
 
-When [Emby](./emby.md) or [Jellyfin](./jellyfin.md) is configured, **Settings → Users** shows an **Emby** (or **Jellyfin**) block, which works like the Plex one.
+When [Emby](./emby.md) or [Jellyfin](./jellyfin.md) is configured, **Settings → Users** shows an **Emby** (or **Jellyfin**) card, which works like the Plex one.
 
 ### Import from Emby or Jellyfin
 
@@ -72,12 +72,12 @@ Turn on **Sign in with Emby** (**Sign in with Jellyfin**) to add the button to t
 
 ## Single sign-on (OpenID Connect)
 
-Hubarr can sign people in with an OpenID Connect provider: [Authentik](https://goauthentik.io/), [Authelia](https://www.authelia.com/), [Keycloak](https://www.keycloak.org/), [Pocket ID](https://pocket-id.org/) or any other. The **Single sign-on (OpenID Connect)** block of **Settings → Users** sets it up.
+Hubarr can sign people in with an OpenID Connect provider: [Authentik](https://goauthentik.io/), [Authelia](https://www.authelia.com/), [Keycloak](https://www.keycloak.org/), [Pocket ID](https://pocket-id.org/) or any other. The **Single sign-on (OpenID Connect)** card of **Settings → Users** sets it up.
 
 ### Set up the provider
 
 1. In the provider, create an OpenID Connect application (client) for Hubarr:
-   - **Redirect URI**: the **Redirect URI** shown in the Hubarr block (copy button), for example `https://hubarr.example.com/api/auth/oidc/callback`;
+   - **Redirect URI**: the **Redirect URI** shown in the Hubarr card (copy button), for example `https://hubarr.example.com/api/auth/oidc/callback`;
    - grant type **authorization code**, scopes `openid profile email`;
    - a **confidential** client with a secret (sent with `client_secret_basic`, or `client_secret_post` if the provider accepts only that one), or a **public** client without a secret: Hubarr always uses PKCE (S256);
    - ID tokens signed with an asymmetric key (RS256, PS256, ES256, EdDSA…): HS256 is not accepted.
@@ -108,7 +108,7 @@ When single sign-on is on, the **Single sign-on** card of the profile shows **Li
 
 ### Approve accounts
 
-An unknown person who signs in creates a request in **Pending approval**, at the top of the block, and administrators receive the **Account awaiting approval** [notification](./notifications.md#events) once. The row shows the name and e-mail address sent by the provider (**unverified address** when it is not verified) and the last attempt.
+An unknown person who signs in creates a request in **Pending approval**, at the top of the card, and administrators receive the **Account awaiting approval** [notification](./notifications.md#events) once. The row shows the name and e-mail address sent by the provider (**unverified address** when it is not verified) and the last attempt.
 
 - **Approve** opens the role and access of the account to create, as for an import. The account has **no local password**, the provider's e-mail address if no account uses it yet (otherwise `oidc-<id>@oidc.invalid`, which you can change), and the provider's name.
 - **Refuse** removes the request; a new sign-in attempt creates a new one.

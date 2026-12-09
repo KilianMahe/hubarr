@@ -2,10 +2,11 @@
 // Préférences d'affichage du compte (page Profil), en desktop et en mobile :
 // la bibliothèque Radarr et la liste qBittorrent s'ouvrent sur le mode et le
 // filtre choisis ; un changement fait sur la page ne survit pas à la visite ;
-// la cadence de rafraîchissement part avec le flux temps réel.
+// la cadence de rafraîchissement part avec le flux temps réel ; le dock mobile
+// suit les entrées épinglées (lot 4B).
 
 import { expect, test, type Page } from '@playwright/test';
-import { LIBRARY, MOCKS_URL } from './env';
+import { LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
 
 test.beforeEach(async ({ request }) => {
   for (const service of ['radarr', 'qbittorrent']) {
@@ -86,5 +87,64 @@ test('la cadence Rapide part avec le flux temps réel (lot 25)', async ({ page }
     await page.goto('/profil');
     await choose(page, 'pref-refresh-rate', 'Normal');
     await savePreferences(page);
+  }
+});
+
+test('dock mobile : entrées épinglées par le compte, réordonnées au clavier (lot 4B)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Dock propre au mobile');
+  await page.goto('/profil');
+  const setting = page.getByTestId('dock-setting');
+  await expect(setting.getByTestId('dock-summary')).toHaveText(
+    'Accueil · Films · Séries · Calendrier · Plus',
+  );
+  const dialog = page.getByTestId('dock-dialog');
+  try {
+    await setting.getByTestId('dock-edit').click();
+    await expect(dialog.getByTestId('dock-full')).toBeVisible();
+    await dialog.locator('[data-dock-pinned="series"]').getByTestId('dock-unpin').click();
+    await dialog.locator('[data-dock-available="downloads"]').getByTestId('dock-pin').click();
+    // Monter au clavier : Entrée sur le bouton, trois fois.
+    const up = dialog.locator('[data-dock-pinned="downloads"]').getByTestId('dock-move-up');
+    for (let i = 0; i < 3; i++) {
+      await up.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect
+      .poll(async () =>
+        Promise.all(
+          (await dialog.locator('[data-dock-pinned]').all()).map((row) =>
+            row.getAttribute('data-dock-pinned'),
+          ),
+        ),
+      )
+      .toEqual(['downloads', 'home', 'films', 'calendar', 'more']);
+    await dialog.getByTestId('dock-save').click();
+    await expect(page.getByText('Dock enregistré.')).toBeVisible();
+    await expect(dialog).toBeHidden();
+
+    const dock = page.getByTestId('mobile-nav');
+    await expect(dock.locator('a')).toHaveCount(5);
+    await expect(page.getByTestId('mobile-nav-series')).toHaveCount(0);
+    await page.getByTestId('mobile-nav-downloads').click();
+    await expect(page).toHaveURL(/\/telechargements$/);
+    // Page du dock : entrée active, pas de retour vers Plus.
+    await expect(page.getByTestId('mobile-nav-downloads')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('page-back')).toHaveCount(0);
+    // Séries, retirée du dock, devient une page de second niveau (retour, Plus actif).
+    await page.goto(SERIES_LIBRARY);
+    await expect(page.getByTestId('page-back')).toBeVisible();
+    await expect(page.getByTestId('mobile-nav-more')).toHaveAttribute('aria-current', 'page');
+  } finally {
+    await page.goto('/profil');
+    await page.getByTestId('dock-edit').click();
+    await dialog.getByTestId('dock-default').click();
+    await dialog.getByTestId('dock-save').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('dock-summary')).toHaveText(
+      'Accueil · Films · Séries · Calendrier · Plus',
+    );
   }
 });

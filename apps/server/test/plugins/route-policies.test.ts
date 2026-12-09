@@ -115,6 +115,11 @@ describe('toutes les routes de l’application', () => {
       .sort();
     expect(open).toMatchInlineSnapshot(`
       [
+        "GET /api/activite",
+        "GET /api/activite/en-cours",
+        "GET /api/activite/historique",
+        "GET /api/activite/resume",
+        "GET /api/activite/statistiques",
         "GET /api/calendrier",
         "GET /api/calendrier.ics",
         "GET /api/events",

@@ -29,7 +29,7 @@
 Une stack média compte vite une dizaine de services, chacun avec son interface, son mot de passe et sa logique, et la plupart se prêtent mal à un téléphone. Hubarr ne remplace aucun d'eux : il les **pilote par leurs API** et les réunit derrière **une seule interface et une seule connexion**.
 
 - **Tout au même endroit** : 20 services, la même navigation partout, une recherche globale (`Ctrl+K`) sur vos bibliothèques et TMDB.
-- **Pensé pour le mobile** : barre du bas, appui long pour sélectionner, tirer pour actualiser, installable comme une application (PWA).
+- **Pensé pour le mobile** : dock flottant, appui long pour sélectionner, tirer pour actualiser, installable comme une application (PWA).
 - **Vue d'ensemble** : tableau de bord personnalisable, calendrier de toutes vos instances (avec flux iCal), santé des services en continu.
 - **Administration complète** : profils de qualité, formats personnalisés, indexeurs, clients, notifications, tâches et journaux de Radarr, Sonarr, Prowlarr, Lidarr et Chaptarr, sans changer d'onglet.
 - **Temps réel** : téléchargements, files d'attente et lectures en cours mis à jour en direct, sans surcharger vos services.
@@ -57,9 +57,9 @@ Une stack média compte vite une dizaine de services, chacun avec son interface,
 - **Activité et statistiques** : lectures en cours de Plex, Emby, Jellyfin, Tautulli et Tracearr, synthèses de visionnage (spectateurs, titres et clients les plus actifs), reprise de lecture et épisodes suivants ; les choix d'audio et de sous-titres suivent chaque utilisateur Plex d'un épisode à l'autre. → [Plex](docs/fr/plex.md), [Langues automatiques](docs/fr/langues-automatiques.md)
 - **Entretien des bibliothèques** : suggestions de nettoyage (titres que personne ne regarde, ou que tout le monde a vus, triés par la place libérée) et fichiers orphelins sur le disque. → [Nettoyage](docs/fr/nettoyage.md), [Fichiers orphelins](docs/fr/fichiers-orphelins.md)
 - **Monitoring et notifications** : état, latence et disponibilité de chaque service, prévision du stockage, widgets TrueNAS, alertes de lecture, tâches planifiées (à intervalle ou chaque jour), alertes par ntfy, Discord, Pushover, webhook signé ou notifications du navigateur. → [Monitoring](docs/fr/monitoring.md), [Alertes de lecture](docs/fr/alertes-de-lecture.md), [Notifications](docs/fr/notifications.md)
-- **Accueil** : chaque compte dispose ses propres widgets (sorties, files d'attente, demandes, activité, débit, raccourcis…) sur une grille, sous une liste **À traiter** de ce qui demande votre attention. → [Tableau de bord](docs/fr/tableau-de-bord.md)
+- **Accueil** : chaque compte dispose ses propres widgets (sorties, files d'attente, demandes, activité, débit, raccourcis…) sur une grille de 12 colonnes (2 sur mobile), sous une liste **À traiter** de ce qui demande votre attention ; un mode édition déplace, redimensionne et ajoute les widgets, puis **Annuler** ou **Enregistrer**. → [Tableau de bord](docs/fr/tableau-de-bord.md)
 - **Utilisateurs et accès** : administrateurs et utilisateurs, accès personnel, en lecture, en demande ou en écriture par service et par instance, connexion unique (OpenID Connect), connexion avec Plex, Emby ou Jellyfin et import de leurs utilisateurs, journal d'activité. → [Utilisateurs et accès](docs/fr/utilisateurs.md)
-- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, barre du bas, appui long pour sélectionner, tirer pour actualiser ; thèmes sombre et clair, français et anglais. → [Application mobile](docs/fr/application-mobile.md)
+- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, dock flottant, appui long pour sélectionner, tirer pour actualiser ; thème sombre, clair ou automatique, français et anglais. → [Application mobile](docs/fr/application-mobile.md)
 
 Et par rapport aux projets proches ? Voir le [comparatif avec Prismarr et StreamForge](docs/fr/comparatif.md).
 
@@ -67,6 +67,8 @@ Et par rapport aux projets proches ? Voir le [comparatif avec Prismarr et Stream
 
 | | |
 | --- | --- |
+| ![Accueil, thème sombre](docs/public/screenshots/desktop-dashboard.png) | ![Accueil, thème clair](docs/public/screenshots/desktop-dashboard-light.png) |
+| **Accueil** : des widgets disposés à votre goût, en thème sombre… | … ou clair, au choix de chaque navigateur |
 | ![Bibliothèque de films](docs/public/screenshots/desktop-movies.png) | ![Fiche d'un film](docs/public/screenshots/desktop-movie.png) |
 | **Bibliothèques** : grille, liste ou tableau, filtres, actions groupées | **Fiches** : fichiers, historique, recherche interactive de releases |
 | ![Fiche d'une série](docs/public/screenshots/desktop-series.png) | ![Téléchargements](docs/public/screenshots/desktop-downloads.png) |
@@ -75,14 +77,17 @@ Et par rapport aux projets proches ? Voir le [comparatif avec Prismarr et Stream
 | **Calendrier** : sorties et diffusions de toutes les instances | **Découverte** : tendances TMDB, état dans vos bibliothèques |
 | ![Demandes Seerr](docs/public/screenshots/desktop-requests.png) | ![Activité Tautulli](docs/public/screenshots/desktop-activity.png) |
 | **Demandes** : approuver, refuser, gérer les utilisateurs | **Activité** : lectures en cours, statistiques, graphiques |
+| ![Indexeurs Prowlarr](docs/public/screenshots/desktop-indexers.png) | ![Paramètres](docs/public/screenshots/desktop-settings.png) |
+| **Indexeurs** : santé, statistiques, recherche | **Paramètres** : services, affichage, menu |
 
 ### Sur mobile
 
 <p align="center">
-  <img src="docs/public/screenshots/mobile-dashboard.png" width="23%" alt="Tableau de bord sur mobile" />
-  <img src="docs/public/screenshots/mobile-movies.png" width="23%" alt="Bibliothèque sur mobile" />
-  <img src="docs/public/screenshots/mobile-movie.png" width="23%" alt="Fiche d'un film sur mobile" />
-  <img src="docs/public/screenshots/mobile-drawer.png" width="23%" alt="Menu sur mobile" />
+  <img src="docs/public/screenshots/mobile-dashboard.png" width="18%" alt="Accueil sur mobile, thème sombre" />
+  <img src="docs/public/screenshots/mobile-dashboard-light.png" width="18%" alt="Accueil sur mobile, thème clair" />
+  <img src="docs/public/screenshots/mobile-movies.png" width="18%" alt="Bibliothèque sur mobile" />
+  <img src="docs/public/screenshots/mobile-movie.png" width="18%" alt="Fiche d'un film sur mobile" />
+  <img src="docs/public/screenshots/mobile-more.png" width="18%" alt="Page Plus (menu complet) sur mobile" />
 </p>
 
 ## Installation

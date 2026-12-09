@@ -15,7 +15,7 @@ import {
   dashboardAttentionSchema,
   homeLayoutSchema,
   okResponseSchema,
-  HEALTH_FLAT_SERVICES,
+  MONITORED_FLAT_SERVICES,
   SERVICE_SETTINGS,
   TORRENT_CLIENTS,
   USENET_CLIENTS,
@@ -378,8 +378,9 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
     '/api/tableau-de-bord/widget/requests',
     { config: { access: 'user' }, schema: { response: { 200: dashboardRequestsSchema } } },
     async (request) => {
-      if (!request.access.configured('seerr')) return { available: false, items: [] };
+      if (!request.access.configured('seerr')) return { available: false, total: 0, items: [] };
       const items: DashboardRequests['items'] = [];
+      let total = 0;
       try {
         const seerr = new SeerrClient(apiKeyServiceClient(instance, 'seerr'));
         // Niveau « Demande » seul : ses propres demandes en attente.
@@ -388,8 +389,10 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
         if (own === undefined) {
           const data = obj(await seerr.requests(MAX_REQUESTS, 0, 'pending', null));
           if (Array.isArray(data.results)) results = data.results;
+          total = Math.max(int(obj(data.pageInfo).results), results.length);
         } else if (own !== null) {
           results = (await seerrUserRequests(instance, own)).filter((r) => r.status === 1);
+          total = results.length;
         }
         const client = tmdb(request.access);
         for (const raw of results.slice(0, MAX_REQUESTS)) {
@@ -407,7 +410,7 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
       } catch (error) {
         request.log.warn({ err: error }, 'dashboard : demandes Seerr en échec');
       }
-      return { available: true, items };
+      return { available: true, total: Math.max(total, items.length), items };
     },
   );
 
@@ -470,7 +473,9 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
             chips.push({ id: type, name: row.name, status: s.status, latencyMs: s.latencyMs });
         });
       }
-      const services = HEALTH_FLAT_SERVICES.filter((service) => request.access.can(service, null));
+      const services = MONITORED_FLAT_SERVICES.filter((service) =>
+        request.access.can(service, null),
+      );
       const flat = await Promise.all(
         services.map((service) =>
           monitor.statusFor(service).catch(() => ({ status: null, latencyMs: null })),

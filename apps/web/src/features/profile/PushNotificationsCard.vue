@@ -16,9 +16,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
 import { api } from '../../app/api/client';
 import { useNotifyStore } from '../../app/stores/notify';
-import { msDelete, msNotificationsActive, msSend } from '../../components/symbols';
+import { msDelete, msNotificationsActive, msSend, msNotifications } from '../../components/symbols';
 import {
   PushPermissionError,
   currentEndpoint,
@@ -152,109 +153,110 @@ const dateOf = (iso: string) =>
 </script>
 
 <template>
-  <v-card rounded="xl" class="pa-2" data-test="profile-push">
-    <v-card-title class="text-title-medium">{{ t('profile.push.section') }}</v-card-title>
-    <v-card-text>
-      <p class="text-body-small text-muted mb-4">{{ t('profile.push.hint') }}</p>
-      <v-progress-linear v-if="query.isPending.value" indeterminate color="service" />
-      <v-alert v-else-if="query.isError.value" type="error" variant="tonal" density="compact">{{
-        t('error.generic.message')
-      }}</v-alert>
-      <template v-else-if="query.data.value">
-        <p v-if="events.length === 0" class="text-body-medium" data-test="profile-push-none">
-          {{ t('profile.push.no_events') }}
-        </p>
+  <SettingsCard
+    data-test="profile-push"
+    :title="t('profile.push.section')"
+    :icon="msNotifications"
+    :description="t('profile.push.hint')"
+  >
+    <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
+    <v-alert v-else-if="query.isError.value" type="error" variant="tonal" density="compact">{{
+      t('error.generic.message')
+    }}</v-alert>
+    <template v-else-if="query.data.value">
+      <p v-if="events.length === 0" class="text-body-medium" data-test="profile-push-none">
+        {{ t('profile.push.no_events') }}
+      </p>
+      <v-alert
+        v-else-if="support !== 'supported'"
+        type="info"
+        variant="tonal"
+        density="compact"
+        data-test="profile-push-unsupported"
+        >{{ t(`profile.push.support.${support}`) }}</v-alert
+      >
+      <template v-else>
         <v-alert
-          v-else-if="support !== 'supported'"
-          type="info"
+          v-if="permission === 'denied' && !thisDevice"
+          type="warning"
           variant="tonal"
           density="compact"
-          data-test="profile-push-unsupported"
-          >{{ t(`profile.push.support.${support}`) }}</v-alert
+          class="mb-4"
+          data-test="profile-push-blocked"
+          >{{ t('profile.push.blocked') }}</v-alert
         >
-        <template v-else>
-          <v-alert
-            v-if="permission === 'denied' && !thisDevice"
-            type="warning"
-            variant="tonal"
-            density="compact"
-            class="mb-4"
-            data-test="profile-push-blocked"
-            >{{ t('profile.push.blocked') }}</v-alert
-          >
-          <div v-if="thisDevice" data-test="profile-push-device">
-            <div class="d-flex flex-wrap align-center ga-2 mb-2">
-              <v-chip
-                color="success"
-                variant="tonal"
-                size="small"
-                :prepend-icon="msNotificationsActive"
-                >{{ t('profile.push.active_here') }}</v-chip
-              >
-              <span class="text-body-small text-muted">{{ thisDevice.label }}</span>
-            </div>
-            <div class="text-label-large mt-4 mb-1">{{ t('profile.push.events') }}</div>
-            <v-checkbox
-              v-for="event in events"
-              :key="event"
-              :model-value="thisDevice.events.includes(event)"
-              :label="t(`admin.notifications.events.${event}.label`)"
-              :hint="t(`admin.notifications.events.${event}.hint`)"
-              :disabled="edit.isPending.value"
-              persistent-hint
-              density="compact"
-              class="mb-2"
-              :data-event="event"
-              data-test="profile-push-event"
-              @update:model-value="(on: boolean | null) => toggle(event, on)"
-            />
-          </div>
-          <p v-else class="text-body-medium" data-test="profile-push-off">
-            {{ t('profile.push.off_here') }}
-          </p>
-        </template>
-
-        <template v-if="otherDevices.length">
-          <div class="text-label-large mt-4">{{ t('profile.push.other_devices') }}</div>
-          <v-list density="compact" bg-color="transparent" data-test="profile-push-others">
-            <v-list-item
-              v-for="device in otherDevices"
-              :key="device.id"
-              class="px-0"
-              data-test="profile-push-other"
+        <div v-if="thisDevice" data-test="profile-push-device">
+          <div class="d-flex flex-wrap align-center ga-2 mb-2">
+            <v-chip
+              color="success"
+              variant="tonal"
+              size="small"
+              :prepend-icon="msNotificationsActive"
+              >{{ t('profile.push.active_here') }}</v-chip
             >
-              <v-list-item-title>{{
-                device.label || t('profile.push.unknown_device')
-              }}</v-list-item-title>
-              <v-list-item-subtitle>{{
-                t('profile.push.since', { date: dateOf(device.createdAt) })
-              }}</v-list-item-subtitle>
-              <template #append>
-                <v-btn
-                  :icon="msDelete"
-                  :aria-label="t('profile.push.remove_device')"
-                  :title="t('profile.push.remove_device')"
-                  :loading="removing === device.id"
-                  variant="text"
-                  size="small"
-                  data-test="profile-push-other-delete"
-                  @click="remove.mutate(device)"
-                />
-              </template>
-            </v-list-item>
-          </v-list>
-        </template>
+            <span class="text-body-small text-muted">{{ thisDevice.label }}</span>
+          </div>
+          <div class="text-label-large mt-4 mb-1">{{ t('profile.push.events') }}</div>
+          <v-checkbox
+            v-for="event in events"
+            :key="event"
+            :model-value="thisDevice.events.includes(event)"
+            :label="t(`admin.notifications.events.${event}.label`)"
+            :hint="t(`admin.notifications.events.${event}.hint`)"
+            :disabled="edit.isPending.value"
+            persistent-hint
+            density="compact"
+            class="mb-2"
+            :data-event="event"
+            data-test="profile-push-event"
+            @update:model-value="(on: boolean | null) => toggle(event, on)"
+          />
+        </div>
+        <p v-else class="text-body-medium" data-test="profile-push-off">
+          {{ t('profile.push.off_here') }}
+        </p>
       </template>
-    </v-card-text>
-    <v-card-actions
+
+      <template v-if="otherDevices.length">
+        <div class="text-label-large mt-4">{{ t('profile.push.other_devices') }}</div>
+        <v-list density="compact" bg-color="transparent" data-test="profile-push-others">
+          <v-list-item
+            v-for="device in otherDevices"
+            :key="device.id"
+            class="px-0"
+            data-test="profile-push-other"
+          >
+            <v-list-item-title>{{
+              device.label || t('profile.push.unknown_device')
+            }}</v-list-item-title>
+            <v-list-item-subtitle>{{
+              t('profile.push.since', { date: dateOf(device.createdAt) })
+            }}</v-list-item-subtitle>
+            <template #append>
+              <v-btn
+                :icon="msDelete"
+                :aria-label="t('profile.push.remove_device')"
+                :title="t('profile.push.remove_device')"
+                :loading="removing === device.id"
+                variant="text"
+                size="small"
+                data-test="profile-push-other-delete"
+                @click="remove.mutate(device)"
+              />
+            </template>
+          </v-list-item>
+        </v-list>
+      </template>
+    </template>
+    <div
       v-if="query.data.value && events.length > 0 && support === 'supported'"
-      class="justify-end flex-wrap ga-2 px-4 pb-4"
+      class="hb-settings-card__footer"
     >
       <template v-if="thisDevice">
         <v-btn
           :prepend-icon="msSend"
           :loading="test.isPending.value"
-          color="service-text"
+          color="primary"
           variant="tonal"
           data-test="profile-push-test"
           @click="test.mutate(thisDevice)"
@@ -263,7 +265,7 @@ const dateOf = (iso: string) =>
         <v-btn
           :loading="removing === thisDevice.id"
           color="error"
-          variant="text"
+          variant="outlined"
           data-test="profile-push-disable"
           @click="remove.mutate(thisDevice)"
           >{{ t('profile.push.disable') }}</v-btn
@@ -274,12 +276,12 @@ const dateOf = (iso: string) =>
         :prepend-icon="msNotificationsActive"
         :loading="enable.isPending.value"
         :disabled="permission === 'denied'"
-        color="service"
+        color="primary"
         variant="flat"
         data-test="profile-push-enable"
         @click="enable.mutate()"
         >{{ t('profile.push.enable') }}</v-btn
       >
-    </v-card-actions>
-  </v-card>
+    </div>
+  </SettingsCard>
 </template>

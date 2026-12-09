@@ -2,7 +2,9 @@
 // Disposition de l'accueil de chaque compte (lot 9) : widgets, ordre et
 // tailles, dans `user_home_layout`. Sans disposition propre (ou illisible),
 // le compte a la disposition par défaut, tirée de celle des sections choisie
-// par l'admin (Réglages › Affichage). Raccourcis du widget « Raccourcis » (lot 9.3) dans
+// par l'admin (Réglages › Affichage). Une disposition de la version 1 est
+// convertie à la lecture (`normalizeHomeLayout`) et réécrite en version 2 au
+// prochain enregistrement, sans migration de la base. Raccourcis du widget « Raccourcis » (lot 9.3) dans
 // `user_home_shortcuts`.
 
 import {

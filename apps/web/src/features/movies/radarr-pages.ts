@@ -37,6 +37,9 @@ export const RADARR_BOTTOM_NAV: BottomNavItem[] = [
     if (page === undefined) throw new Error(name);
     return {
       labelKey: page.labelKey,
+      ...(page.labelKey === 'media.queue_page.title'
+        ? { shortLabelKey: 'media.queue_page.short' }
+        : {}),
       icon: page.icon,
       to: { name },
       // La fiche relève de la bibliothèque.

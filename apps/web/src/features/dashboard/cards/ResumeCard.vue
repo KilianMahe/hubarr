@@ -9,6 +9,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSessionStore } from '../../../app/stores/session';
 import { mediaServerApi, type MediaServerId } from '../../activity/activity-api';
+import { ACTIVITY_ROUTES } from '../../activity/activity-nav';
 import { openMediaServerItem } from '../../activity/quick-look';
 import { progressSubtitle, progressTitle } from '../../activity/watch-progress';
 import MediaRow from '../../discover/MediaRow.vue';
@@ -52,7 +53,7 @@ const title = (service: MediaServerId) =>
       v-for="row in rows"
       :key="row.service"
       :title="title(row.service)"
-      :to="{ name: row.service }"
+      :to="{ name: ACTIVITY_ROUTES[`mine-${row.service}`].name }"
       :link-label="t('dashboard.resume.cta')"
     >
       <PosterTile

@@ -21,7 +21,9 @@ import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PasswordField from '../../components/PasswordField.vue';
-import { msCheck, msClose, msContentCopy } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msCheck, msClose, msContentCopy, msShieldLock } from '../../components/symbols';
 import OidcApproveDialog from './OidcApproveDialog.vue';
 import { OIDC_REQUESTS_KEY, OIDC_SETTINGS_KEY, USERS_KEY, usersApi } from './users-api';
 
@@ -136,78 +138,85 @@ const refuse = useMutation({
 </script>
 
 <template>
-  <v-card variant="outlined" class="mb-4 pa-4" data-test="users-oidc">
-    <h3 class="text-title-medium">{{ t('users.oidc.title') }}</h3>
-    <p class="text-body-small text-muted mb-2">{{ t('users.oidc.description') }}</p>
-
+  <SettingsCard
+    :title="t('users.oidc.title')"
+    :icon="msShieldLock"
+    :description="t('users.oidc.description')"
+    data-test="users-oidc"
+  >
     <template v-if="pending.length > 0">
-      <h4 class="text-title-small">{{ t('users.oidc.pending.title') }}</h4>
-      <p class="text-body-small text-muted mb-2">{{ t('users.oidc.pending.description') }}</p>
-      <div data-test="users-oidc-pending">
-        <template v-for="(request, index) in pending" :key="request.id">
-          <v-divider v-if="index > 0" />
-          <div
-            class="d-flex flex-wrap align-center ga-2 py-2"
-            :data-test="`oidc-request-${request.id}`"
-          >
-            <div class="oidc-request__text">
-              <div class="text-body-large text-truncate">{{ request.name }}</div>
-              <div v-if="request.email" class="text-body-medium text-muted text-break">
-                {{ request.email
-                }}<template v-if="!request.emailVerified">
-                  · {{ t('users.oidc.pending.email_unverified') }}</template
-                >
-              </div>
-              <div class="text-body-medium text-muted">
-                {{
-                  t('users.oidc.pending.last_attempt', {
-                    date: format.dateTime(request.lastAttemptAt),
-                  })
-                }}
-              </div>
+      <h4 class="hb-micro-label mt-2">{{ t('users.oidc.pending.title') }}</h4>
+      <p class="oidc-pending__help">{{ t('users.oidc.pending.description') }}</p>
+      <ul class="hb-list-card mb-4" data-test="users-oidc-pending">
+        <li
+          v-for="request in pending"
+          :key="request.id"
+          class="hb-list-card__row oidc-request"
+          :data-test="`oidc-request-${request.id}`"
+        >
+          <div class="hb-list-card__main oidc-request__text">
+            <div class="hb-list-card__title">
+              <span class="text-truncate">{{ request.name }}</span>
             </div>
-            <div class="d-flex ga-1">
-              <v-btn
-                variant="tonal"
-                color="primary"
-                size="small"
-                :prepend-icon="msCheck"
-                :aria-label="t('users.oidc.pending.approve', { name: request.name })"
-                :data-test="`oidc-approve-${request.id}`"
-                @click="askApprove(request)"
-                >{{ t('users.oidc.action.approve') }}</v-btn
+            <div v-if="request.email" class="hb-list-card__meta text-break">
+              {{ request.email
+              }}<template v-if="!request.emailVerified">
+                · {{ t('users.oidc.pending.email_unverified') }}</template
               >
-              <v-btn
-                variant="text"
-                color="error"
-                size="small"
-                :prepend-icon="msClose"
-                :aria-label="t('users.oidc.pending.refuse', { name: request.name })"
-                :data-test="`oidc-refuse-${request.id}`"
-                @click="askRefuse(request)"
-                >{{ t('users.oidc.action.refuse') }}</v-btn
-              >
+            </div>
+            <div class="hb-list-card__meta">
+              {{
+                t('users.oidc.pending.last_attempt', {
+                  date: format.dateTime(request.lastAttemptAt),
+                })
+              }}
             </div>
           </div>
-        </template>
-      </div>
-      <v-divider class="mt-2 mb-4" />
+          <div class="hb-list-card__actions ga-1">
+            <v-btn
+              variant="tonal"
+              color="primary"
+              size="small"
+              :prepend-icon="msCheck"
+              :aria-label="t('users.oidc.pending.approve', { name: request.name })"
+              :data-test="`oidc-approve-${request.id}`"
+              @click="askApprove(request)"
+              >{{ t('users.oidc.action.approve') }}</v-btn
+            >
+            <v-btn
+              variant="text"
+              color="error"
+              size="small"
+              :prepend-icon="msClose"
+              :aria-label="t('users.oidc.pending.refuse', { name: request.name })"
+              :data-test="`oidc-refuse-${request.id}`"
+              @click="askRefuse(request)"
+              >{{ t('users.oidc.action.refuse') }}</v-btn
+            >
+          </div>
+        </li>
+      </ul>
     </template>
     <v-progress-linear v-if="settings.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="settings.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
     <v-form v-else @submit.prevent="save.mutate()">
-      <v-switch
-        v-model="form.enabled"
-        :label="t('users.oidc.enabled')"
-        :hint="t('users.oidc.enabled_hint')"
-        persistent-hint
-        color="primary"
-        class="mb-2"
-        data-test="users-oidc-enabled"
-      />
-      <v-row dense>
+      <SettingRow
+        v-slot="{ labelId, helpId }"
+        :title="t('users.oidc.enabled')"
+        :help="t('users.oidc.enabled_hint')"
+        inline
+      >
+        <v-switch
+          v-model="form.enabled"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          data-test="users-oidc-enabled"
+        />
+      </SettingRow>
+      <v-row dense class="oidc-fields">
         <v-col cols="12" md="6">
           <v-text-field
             v-model="form.providerName"
@@ -298,7 +307,7 @@ const refuse = useMutation({
         data-test="users-oidc-error"
         >{{ error }}</v-alert
       >
-      <div class="d-flex justify-end mt-3">
+      <div class="d-flex justify-end mt-3 mb-3">
         <v-btn
           type="submit"
           color="primary"
@@ -325,13 +334,24 @@ const refuse = useMutation({
       :confirm-label="t('users.oidc.action.refuse')"
       @confirm="refusing && refuse.mutate(refusing)"
     />
-  </v-card>
+  </SettingsCard>
 </template>
 
 <style scoped>
 /* Texte d'une demande : prend la ligne sur mobile, boutons renvoyés dessous. */
+.oidc-request {
+  flex-wrap: wrap;
+}
 .oidc-request__text {
   flex: 1 1 14rem;
-  min-width: 0;
+}
+.oidc-pending__help {
+  margin: 4px 0 8px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.oidc-fields {
+  padding-top: 8px;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 </style>

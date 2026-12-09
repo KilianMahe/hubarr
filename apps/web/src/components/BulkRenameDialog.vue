@@ -99,20 +99,20 @@ async function organise(): Promise<void> {
       }}</v-alert>
       <div class="bulk-rename__list" data-test="bulk-rename-changes">
         <div v-for="(change, index) in changes" :key="index" class="bulk-rename__item">
-          <div class="text-body-medium font-weight-medium mb-1">{{ change.title }}</div>
-          <div class="text-body-small text-error bulk-rename__name">
+          <div class="text-body-medium font-weight-bold mb-1">{{ change.title }}</div>
+          <div class="text-body-small text-error bulk-rename__name code">
             <v-icon :icon="msClose" size="12" /> {{ change.from }}
           </div>
-          <div class="text-body-small text-success bulk-rename__name">
+          <div class="text-body-small text-success bulk-rename__name code">
             <v-icon :icon="msCheck" size="12" /> {{ change.to }}
           </div>
         </div>
       </div>
     </template>
     <template #actions>
-      <v-btn variant="text" @click="open = false">{{ t(keys.cancel) }}</v-btn>
+      <v-btn variant="outlined" @click="open = false">{{ t(keys.cancel) }}</v-btn>
       <v-btn
-        color="service"
+        color="primary"
         variant="flat"
         :disabled="loading || changes.length === 0"
         :loading="running"
@@ -134,10 +134,10 @@ async function organise(): Promise<void> {
   overflow-y: auto;
 }
 .bulk-rename__item {
-  padding: 8px;
+  padding: 10px 14px;
   margin-bottom: 8px;
-  border-radius: 8px;
-  background: rgba(var(--v-theme-on-surface), 0.05);
+  border-radius: var(--hb-radius-tile);
+  background: rgb(var(--v-theme-surface-alt));
 }
 .bulk-rename__name {
   overflow-wrap: anywhere;

@@ -4,8 +4,8 @@
 // groupés par date locale de diffusion, avec la série (lien vers sa fiche),
 // l'épisode, l'heure et l'état (fichier présent, suivi). L'original rendait
 // cette page avec le gabarit des commandes.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { calendarEpisodeSchema } from '@hubarr/shared';
-import { msCheckCircleFill } from '../../../components/symbols';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
@@ -41,12 +41,13 @@ const pad = (value: number) => String(value).padStart(2, '0');
     <v-card
       v-for="day in days"
       :key="day.date"
-      variant="flat"
-      border
-      class="mb-3"
+      variant="outlined"
+      class="hb-table-card mb-3"
       data-test="calendar-day"
     >
-      <v-card-title class="text-title-small">{{ format.date(day.date) ?? day.date }}</v-card-title>
+      <h3 class="hb-table-card__head hb-table-card__title">
+        {{ format.date(day.date) ?? day.date }}
+      </h3>
       <v-list density="compact">
         <v-list-item
           v-for="episode in day.episodes"
@@ -61,18 +62,23 @@ const pad = (value: number) => String(value).padStart(2, '0');
           <v-list-item-title class="font-weight-medium">{{
             episode.seriesTitle
           }}</v-list-item-title>
-          <v-list-item-subtitle
+          <v-list-item-subtitle class="num"
             >S{{ pad(episode.season) }}E{{ pad(episode.episode) }} —
             {{ episode.title }}</v-list-item-subtitle
           >
           <template #append>
-            <span class="text-body-small text-muted me-2">{{
+            <span class="text-body-small text-muted num me-2">{{
               episode.airDateUtc === null ? '' : (format.time(episode.airDateUtc) ?? '')
             }}</span>
-            <v-icon v-if="episode.hasFile" :icon="msCheckCircleFill" color="success" size="small" />
-            <v-chip v-else-if="!episode.monitored" size="x-small" variant="tonal">{{
-              t('media.arr_admin.calendar.unmonitored')
-            }}</v-chip>
+            <StatusChip
+              v-if="episode.hasFile"
+              color="success"
+              :label="t('media.films.status.downloaded')"
+            />
+            <StatusChip
+              v-else-if="!episode.monitored"
+              :label="t('media.arr_admin.calendar.unmonitored')"
+            />
           </template>
         </v-list-item>
       </v-list>

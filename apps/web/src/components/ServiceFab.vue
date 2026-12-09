@@ -1,15 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Bouton d'action principal d'un service sur mobile (P5b.4, D131) : flottant
-// en bas à droite, au-dessus de la barre du bas (`aboveNav`). Avec des actions, il devient un speed-dial (fiches film et série,
-// D130) : les actions s'empilent au-dessus, libellées. `variant` explicite :
-// la barre basse impose sinon la variante texte à ses boutons.
+// Bouton d'action flottant de la page sur mobile (design/cinema/DESIGN.md §3,
+// `captures/B2-Indexeurs-*.png`) : rond de 56 px `primary`, à 20 px de la
+// droite, au-dessus du dock (`aboveNav`) ou à 20 px du bas sans dock. Avec des
+// actions, il devient un speed-dial (fiches film et série) : les actions
+// s'empilent au-dessus, libellées.
 import { msClose } from './symbols';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { FabAction, FabSpec } from '../app/service-chrome';
 
-const props = defineProps<{ fab: FabSpec; floating?: boolean; aboveNav?: boolean }>();
+const props = defineProps<{ fab: FabSpec; aboveNav?: boolean }>();
 const { t } = useI18n();
 const open = ref(false);
 
@@ -20,24 +21,20 @@ function run(action: FabAction): void {
 </script>
 
 <template>
-  <div
-    class="service-fab"
-    :class="{ 'service-fab--floating': floating, 'service-fab--above-nav': aboveNav }"
-  >
+  <div class="service-fab" :class="{ 'service-fab--above-nav': aboveNav }">
     <v-speed-dial
       v-if="props.fab.actions && props.fab.actions.length > 0"
       v-model="open"
-      :location="floating ? 'top end' : 'top center'"
+      location="top end"
       transition="slide-y-reverse-transition"
     >
       <template #activator="{ props: activator }">
         <v-btn
           v-bind="activator"
           :icon="open ? msClose : props.fab.icon"
-          color="service"
+          color="primary"
           variant="flat"
-          rounded="lg"
-          :class="floating ? 'service-fab__btn--floating' : 'service-fab__btn'"
+          class="service-fab__btn"
           :aria-label="open ? t('common.action.close') : props.fab.label"
           :aria-expanded="open"
           :data-test="props.fab.testId ?? 'service-fab'"
@@ -60,10 +57,9 @@ function run(action: FabAction): void {
     <v-btn
       v-else
       :icon="props.fab.icon"
-      color="service"
+      color="primary"
       variant="flat"
-      rounded="lg"
-      :class="floating ? 'service-fab__btn--floating' : 'service-fab__btn'"
+      class="service-fab__btn"
       :aria-label="props.fab.label"
       :title="props.fab.label"
       :data-test="props.fab.testId ?? 'service-fab'"
@@ -74,32 +70,23 @@ function run(action: FabAction): void {
 
 <style scoped>
 .service-fab {
+  position: fixed;
+  right: var(--hb-dock-inset);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 1004;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.service-fab--floating {
-  position: fixed;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 1004;
-}
+/* Au-dessus du dock : 98 px du bas (18 + 64 + 16), plus la zone sûre. */
 .service-fab--above-nav {
-  bottom: calc(80px + env(safe-area-inset-bottom));
+  bottom: var(--hb-dock-space);
 }
-.service-fab__btn {
-  width: 64px;
-  height: 40px;
-}
-/* Remplissage explicite : dans la barre basse, Vuetify neutralise la couleur des boutons. */
-.service-fab__btn,
-.service-fab__btn--floating {
-  background: rgb(var(--v-theme-service));
-  color: rgb(var(--v-theme-on-service));
-}
-.service-fab__btn--floating {
-  width: 56px;
-  height: 56px;
+.service-fab__btn.v-btn {
+  width: var(--hb-fab-size);
+  height: var(--hb-fab-size);
+  border-radius: 50%;
+  box-shadow: var(--hb-shadow-floating-small);
 }
 .service-fab__action {
   text-transform: none;

@@ -150,6 +150,8 @@ export type DashboardAttention = z.infer<typeof dashboardAttentionSchema>;
 
 export const dashboardRequestsSchema = z.object({
   available: z.boolean(),
+  /** Demandes en attente au total (`items` n'en garde que les premières). */
+  total: z.number(),
   items: z.array(
     z.object({
       id: z.number(),

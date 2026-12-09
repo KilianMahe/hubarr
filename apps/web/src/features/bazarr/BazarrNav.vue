@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Navigation de Bazarr (`bazarr/_nav.html.twig`) : recherchés, films, séries,
-// historique. Sur mobile, la barre basse la remplace (P5b.4).
+// historique. Sur mobile, la barre basse la remplace (P5b.4). Onglets
+// soulignés Cinéma (design/cinema/DESIGN.md §5).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -21,19 +22,21 @@ const active = computed(
   <v-tabs
     v-if="!smAndDown"
     :model-value="active"
-    color="service-text"
-    density="compact"
+    slider-color="primary"
     show-arrows
-    class="mb-3"
+    class="bazarr-nav"
     data-test="bazarr-nav"
   >
-    <v-tab
-      v-for="tab in BAZARR_TABS"
-      :key="tab.to.name"
-      :value="tab.to.name"
-      :to="tab.to"
-      :prepend-icon="tab.icon"
-      >{{ t(tab.labelKey) }}</v-tab
-    >
+    <v-tab v-for="tab in BAZARR_TABS" :key="tab.to.name" :value="tab.to.name" :to="tab.to">{{
+      t(tab.labelKey)
+    }}</v-tab>
   </v-tabs>
 </template>
+
+<style scoped>
+/* Onglets soulignés sans icône, sur un filet (comme `ArrNav`). */
+.bazarr-nav {
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+</style>

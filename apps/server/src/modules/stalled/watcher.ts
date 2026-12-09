@@ -10,6 +10,7 @@
 // - action automatique facultative, `autoActionMinutes` après le seuil, pour
 //   un téléchargement suivi par une file *arr : suppression du client, liste
 //   noire et nouvelle recherche, journalisée et notifiée (`auto_action`).
+// Les torrents lus servent aussi aux fins de téléchargement (`app.downloadsDone`).
 //
 // Actions manuelles (« À traiter ») : relancer (reannounce, puis le seuil
 // repart de zéro), supprimer + liste noire + rechercher, ignorer (jusqu'à ce
@@ -305,6 +306,13 @@ export class StalledWatcher {
     // Imports bloqués : signal à l'import automatique (lot 12, Lidarr lot 35d,
     // Chaptarr lot 36d) des instances activées.
     app.autoImport.nudge(queueSources);
+    // Fins de téléchargement (#356) : mêmes torrents, plus l'historique Usenet ;
+    // une panne n'empêche pas la détection des blocages.
+    try {
+      await app.downloadsDone.observe(torrentSources);
+    } catch (error) {
+      app.log.warn({ err: error }, 'fins de téléchargement : passage en échec');
+    }
     return { candidates: detectStalled(torrentSources, queueSources), failed };
   }
 

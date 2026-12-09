@@ -1,101 +1,113 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Parcours d'activité (P3e.4), en desktop et en mobile, contre les faux
-// Tautulli et Tracearr : lecture en cours avec affiche proxifiée,
-// statistiques, graphiques, historique (« Charger plus »), métadonnées ;
-// page et proxy d'images d'Emby ; « Vu » via Tracearr (lot 7) ; page Plex et
-// « Ouvrir dans Plex » (lot 6 des évolutions 1.5) ; suivi de lecture de Plex
-// et d'Emby (lot 8.2) ; « Vu » depuis le serveur média relié (lot 30).
+// Parcours d'activité (P3e.4 ; page unique, lot 9 de la refonte Cinéma), en
+// desktop et en mobile, contre les faux Tracearr, Tautulli, Plex, Emby et
+// Jellyfin : une seule page Activité aux onglets communs fusionnés (une
+// lecture vue par trois sources n'y figure qu'une fois), filtre par serveur,
+// arrêt d'une lecture par Tracearr, statistiques et historique fusionnés,
+// onglets propres (Mon Plex / Mon Emby / Mon Jellyfin, Utilisateurs,
+// Comparaison, Tautulli) ; proxy d'images ; « Vu » via Tracearr (lot 7) ;
+// « Ouvrir dans Plex » (lot 6 des évolutions 1.5) ; suivi de lecture de Plex,
+// d'Emby et de Jellyfin (lot 8.2) ; « Vu » depuis le serveur média relié (lot 30).
 
-import { expect, test, type BrowserContextOptions } from '@playwright/test';
+import { expect, test, type BrowserContextOptions, type Page } from '@playwright/test';
 import { ADMIN, LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
 import { setTracearrLink } from './tracearr';
 
-test('Tautulli : résumé, statistiques, graphiques, historique et métadonnées', async ({
+/** Onglet de la page Activité : en haut sur desktop, rangée d'onglets sous le titre sur mobile. */
+async function goTab(page: Page, isMobile: boolean, label: string): Promise<void> {
+  if (isMobile) await page.getByTestId('route-tabs').getByRole('link', { name: label }).click();
+  else await page.getByTestId('activity-nav').getByRole('tab', { name: label }).click();
+}
+
+test('Activité : une seule page, une lecture vue par trois sources n’y figure qu’une fois', async ({
   page,
   isMobile,
 }) => {
-  await page.goto('/tautulli');
-  const card = page.getByTestId('session-card');
-  await expect(card).toContainText('Orbite Basse');
-  await expect(card.locator('img')).toHaveAttribute('src', /^api\/tautulli\/image\?img=/);
-  // Minutes de lecture (plan des écarts D2).
-  await expect(card.getByTestId('session-progress')).toHaveText('42 / 112 min');
-  // Résumé du visionnage (lot 8.1) : indicateurs et classements de la période.
-  const summary = page.getByTestId('watch-summary');
-  await expect(summary.locator('[data-tile="viewers"]')).toContainText('1');
-  await expect(summary.locator('[data-tile="transcoded"]')).toContainText('%');
-  await expect(page.getByTestId('watch-summary-movies')).toContainText('Orbite Basse');
-  await expect(page.getByTestId('watch-summary-clients')).toContainText('Android');
-  await page.getByTestId('watch-summary-range').getByRole('button', { name: '90 j' }).click();
-  await expect(page.getByTestId('watch-summary-users')).toContainText('alice');
-  await card.click();
-  await expect(page.getByTestId('tautulli-metadata')).toContainText('signal');
-  await page.keyboard.press('Escape');
+  await page.goto('/activite');
+  await expect(page.getByTestId('activity-page')).toHaveAttribute('data-section', 'summary');
+  // Une seule entrée « Activité » dans le menu (ordinateur), plus une par source.
+  if (!isMobile) {
+    await expect(page.locator('[data-drawer-item="activity"]')).toBeVisible();
+    for (const id of ['tracearr', 'tautulli', 'plex', 'emby', 'jellyfin'])
+      await expect(page.locator(`[data-drawer-item="${id}"]`)).toHaveCount(0);
+    await expect(page.getByTestId('activity-nav').getByRole('tab')).toHaveText([
+      'Résumé',
+      'En cours',
+      'Statistiques',
+      'Historique',
+      'Mon Plex',
+      'Mon Emby',
+      'Mon Jellyfin',
+      'Utilisateurs',
+      'Comparaison',
+      'Tautulli',
+    ]);
+  }
+  // Filtre par serveur : un serveur par nom, le même derrière Tracearr, Tautulli et Plex.
+  const servers = page.getByTestId('activity-server').first();
+  for (const name of ['Tous', 'Plex E2E', 'Emby E2E', 'Jellyfin E2E'])
+    await expect(servers.getByRole('button', { name })).toBeVisible();
+  await expect(page.getByTestId('activity-summary-tiles').locator('[data-tile]')).toHaveCount(6);
 
-  // Onglet Statistiques : en haut sur desktop, dans la barre basse sur mobile.
-  if (isMobile)
-    await page.getByTestId('route-tabs').getByRole('link', { name: 'Statistiques' }).click();
-  else await page.getByTestId('tautulli-nav').getByRole('tab', { name: 'Statistiques' }).click();
-  await expect(page).toHaveURL(/\/tautulli\/statistiques$/);
-  await expect(page.locator('[data-tile="peak"]')).toContainText(/\d{2}:\d{2}/);
-  await expect(page.getByTestId('tautulli-stats')).toContainText('Les Veilleurs');
-  await expect(page.getByTestId('bar-chart').first()).toBeVisible();
-  const rows = page.getByTestId('tautulli-history-row');
-  await expect(rows).toHaveCount(25);
-  await page.getByTestId('tautulli-history-more').click();
-  await expect(rows).toHaveCount(40);
-  await rows.first().click();
-  await expect(page.getByTestId('tautulli-metadata')).toBeVisible();
+  // « Lecture 1 » : Tracearr, Tautulli et Plex la rapportent, une seule ligne.
+  const shared = page
+    .getByTestId('activity-recent')
+    .getByTestId('play-row')
+    .filter({ hasText: 'Lecture 1' });
+  await expect(shared).toHaveCount(1);
+  await expect(shared).toHaveAttribute('data-sources', 'tracearr,tautulli,plex');
+  await expect(shared).toContainText('3 sources');
+  await shared.click();
+  const detail = page.getByTestId('play-detail');
+  for (const name of ['Tracearr', 'Tautulli', 'Plex'])
+    await expect(detail.getByTestId('play-detail-sources')).toContainText(name);
+  await expect(detail.getByTestId('play-detail-player')).toContainText('Firefox');
+  await page.getByTestId('dialog-close').click();
+  await expect(detail).toBeHidden();
 
-  // Tableau de bord (source Tautulli) : la même fenêtre que la page.
-  await page.goto('/tableau-de-bord');
-  await page.getByTestId('card-activity').getByTestId('activity-row').first().click();
-  await expect(page.getByTestId('tautulli-metadata')).toContainText('signal');
+  // Anciennes adresses : l'onglet équivalent.
+  await page.goto('/tracearr/historique');
+  await expect(page).toHaveURL(/\/activite\/historique$/);
+  await page.goto('/plex/moi');
+  await expect(page).toHaveURL(/\/activite\/mon-plex$/);
+  // Aucune adresse d'un serveur dans la page.
+  expect(await page.content()).not.toContain(MOCKS_URL);
 });
 
-test('Tracearr : onglets (résumé, en cours, statistiques, historique, utilisateurs, comparaison) et détail d’une lecture', async ({
+test('Activité : en cours, filtre par serveur, arrêt d’une lecture, statistiques et historique', async ({
   page,
   isMobile,
 }) => {
-  // Onglets en haut sur desktop, onglets sous le titre sur mobile (P5c.7, V9) ;
-  // sur mobile, « Utilisateurs » ouvre un menu (liste, comparaison).
-  const bottomNav = page.getByTestId('route-tabs');
-  const go = async (label: string) => {
-    if (!isMobile) {
-      await page.getByTestId('tracearr-nav').getByRole('tab', { name: label }).click();
-    } else if (label === 'Utilisateurs' || label === 'Comparaison') {
-      await bottomNav.getByRole('button', { name: 'Utilisateurs' }).click();
-      await page
-        .getByTestId(label === 'Utilisateurs' ? 'tracearr-menu-users' : 'tracearr-menu-compare')
-        .click();
-    } else {
-      await bottomNav.getByRole('link', { name: label }).click();
-    }
-  };
-  await page.goto('/tracearr');
-  await expect(page.getByTestId('tracearr-stats')).toContainText('87');
-  await expect(page.getByTestId('tracearr-history-row')).toHaveCount(5);
-  // Résumé du visionnage (lot 8.1), calculé sur l'historique ; un spectateur mène à sa fiche.
-  await page.getByTestId('watch-summary-range').getByRole('button', { name: '90 j' }).click();
-  await expect(page.getByTestId('watch-summary').locator('[data-tile="plays"]')).toContainText(
-    '28',
-  );
-  await expect(page.getByTestId('watch-summary-shows')).toContainText('Les Veilleurs');
-  await expect(page.getByTestId('watch-summary-clients')).toContainText('Plex Web');
-  await page.getByTestId('watch-summary-users').getByRole('link', { name: 'alice' }).click();
-  await expect(page).toHaveURL(/\/tracearr\/utilisateurs\/[A-Za-z0-9_-]{22}$/);
-  await page.goBack();
+  await page.goto('/activite/en-cours');
+  const cards = page.getByTestId('session-card');
+  await expect(cards.filter({ hasText: 'Les Veilleurs — S01E03 · Le Guet' })).toHaveCount(1);
+  await expect(cards.filter({ hasText: 'Le Phare des Brumes' })).toHaveCount(1);
+  await expect(cards.filter({ hasText: 'Les Lanternes' })).toHaveCount(1);
+  // Affiches proxifiées par Hubarr.
+  await expect(cards.first().locator('img')).toHaveAttribute('src', /^api\//);
+  // Derniers ajouts de chaque serveur ; bibliothèques de Plex (l'album est écarté).
+  await expect(page.getByTestId('plex-latest-item')).toHaveCount(2);
+  await expect(page.getByTestId('emby-latest-item')).toHaveCount(2);
+  await expect(page.getByTestId('jellyfin-latest-item')).toHaveCount(2);
+  const libraries = page.getByTestId('plex-libraries');
+  await expect(libraries.getByTestId('library-row')).toHaveCount(3);
+  await expect(libraries).toContainText('18 épisodes');
 
-  await go('En cours');
-  await expect(page).toHaveURL(/\/tracearr\/en-cours$/);
-  const card = page.getByTestId('session-card');
-  await expect(card).toContainText('Les Veilleurs — S01E03 · Le Guet');
-  // Détail d'une lecture (V19), bottom sheet sur mobile.
-  await card.click();
+  // Serveur Emby : ses lectures et ses derniers ajouts seulement.
+  const servers = page.getByTestId('activity-server').first();
+  await servers.getByRole('button', { name: 'Emby E2E' }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Le Phare des Brumes');
+  await expect(cards.getByTestId('session-progress')).toHaveText('20 / 100 min');
+  await expect(page.getByTestId('plex-latest')).toHaveCount(0);
+  await expect(page.getByTestId('emby-latest')).toContainText('Marées Hautes');
+  await servers.getByRole('button', { name: 'Tous' }).click();
+
+  // Lecture vue par Tracearr : détail (bottom sheet sur mobile), puis arrêt.
+  const episode = cards.filter({ hasText: 'Les Veilleurs — S01E03 · Le Guet' });
+  await episode.click();
   await expect(page.getByTestId('session-detail')).toBeVisible();
-  await page.keyboard.press('Escape');
-  // Arrêt d'une lecture (admin) : confirmation avec message, puis fermeture du détail.
-  await card.click();
+  await expect(page.getByTestId('session-detail-server')).toHaveText('Plex E2E');
   await page.getByTestId('session-detail-terminate').click();
   await expect(page.getByTestId('session-terminate-message')).toContainText('Les Veilleurs');
   await page.getByTestId('session-terminate-reason').locator('input').fill('Pause dîner');
@@ -103,46 +115,98 @@ test('Tracearr : onglets (résumé, en cours, statistiques, historique, utilisat
   await expect(page.getByTestId('session-detail')).toBeHidden();
   await expect(page.getByText('Lecture arrêtée')).toBeVisible();
 
-  await go('Statistiques');
-  await expect(page.getByTestId('tracearr-quality')).toBeVisible();
-  await page.getByTestId('tracearr-period').getByRole('button').first().click();
+  // Statistiques recalculées sur l'historique fusionné.
+  await goTab(page, isMobile, 'Statistiques');
+  await expect(page).toHaveURL(/\/activite\/statistiques$/);
+  const tiles = page.getByTestId('activity-stats-tiles');
+  await expect(tiles.locator('[data-tile="plays"]')).toContainText(/\d/);
+  await expect(page.getByTestId('activity-stats-quality')).toBeVisible();
+  await expect(page.getByTestId('activity-stats-top-shows')).toContainText('Les Veilleurs');
+  await expect(page.getByTestId('bar-chart').first()).toBeVisible();
+  await page.getByTestId('activity-stats-period').getByRole('button', { name: 'Année' }).click();
+  await expect(page.getByTestId('activity-stats-daily')).toContainText('Lectures par semaine');
 
-  await go('Historique');
-  const rows = page.getByTestId('tracearr-history-row');
-  await expect(rows).toHaveCount(24);
-  await page.getByTestId('tracearr-history-more').click();
-  await expect(rows).toHaveCount(28);
-  // Fiche d'une lecture de l'historique.
-  await rows.first().click();
-  const sheet = page.getByTestId('tracearr-history-detail');
-  await expect(sheet).toContainText('Lecture 1');
-  await expect(sheet.getByTestId('tracearr-history-detail-quality')).toHaveText('1080p');
-  await expect(sheet.getByTestId('tracearr-history-detail-player')).toContainText('Firefox');
+  // Historique fusionné : 25 par page, puis la suite.
+  await goTab(page, isMobile, 'Historique');
+  await expect(page).toHaveURL(/\/activite\/historique$/);
+  const rows = page.getByTestId('activity-history').getByTestId('play-row');
+  await expect(rows).toHaveCount(25);
+  await page.getByTestId('activity-history-more').click();
+  await expect(rows).toHaveCount(32);
+  await expect(page.getByTestId('activity-history-more')).toHaveCount(0);
+  await rows.filter({ hasText: 'Le Phare des Brumes' }).first().click();
+  await expect(page.getByTestId('play-detail-sources')).toContainText('Plex');
   await page.getByTestId('dialog-close').click();
-  await expect(sheet).toBeHidden();
+});
 
-  await go('Utilisateurs');
+test('Activité : onglet Tautulli (statistiques détaillées, historique, métadonnées)', async ({
+  page,
+}) => {
+  await page.goto('/tautulli');
+  await expect(page).toHaveURL(/\/activite\/tautulli$/);
+  await expect(page.locator('[data-tile="peak"]')).toContainText(/\d{2}:\d{2}/);
+  await expect(page.getByTestId('tautulli-stats')).toContainText('Les Veilleurs');
+  await expect(page.getByTestId('bar-chart').first()).toBeVisible();
+  const rows = page.getByTestId('tautulli-history-row');
+  await expect(rows).toHaveCount(25);
+  await page.getByTestId('tautulli-history-more').click();
+  // 40 lectures anciennes et la lecture commune de la page Activité.
+  await expect(rows).toHaveCount(41);
+  await rows.nth(1).click();
+  await expect(page.getByTestId('tautulli-metadata')).toBeVisible();
+
+  // Tableau de bord (source Tautulli) : la fenêtre des métadonnées.
+  await page.goto('/tableau-de-bord');
+  await page.getByTestId('card-activity').getByTestId('activity-row').first().click();
+  await expect(page.getByTestId('tautulli-metadata')).toContainText('signal');
+});
+
+test('Activité : utilisateurs (fiches Tracearr, suivi de Plex) et comparaison', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/tracearr/utilisateurs');
+  await expect(page).toHaveURL(/\/activite\/utilisateurs$/);
   await expect(page.getByTestId('tracearr-users')).toContainText('alice');
 
-  // Fiche d'un utilisateur (P5d.2, V23) : historique et statistiques.
+  // Fiche d'un utilisateur Tracearr (P5d.2, V23) : historique et statistiques.
   await expect(page.getByTestId('tracearr-user-card')).toHaveCount(2);
   await page.getByTestId('tracearr-user-card').filter({ hasText: 'bob' }).click();
-  await expect(page).toHaveURL(/\/tracearr\/utilisateurs\/[A-Za-z0-9_-]{22}$/);
+  await expect(page).toHaveURL(/\/activite\/utilisateurs\/tracearr\/[A-Za-z0-9_-]{22}$/);
   await expect(page.getByTestId('tracearr-user-name')).toContainText('bob');
   // 9 épisodes de « Les Veilleurs » sur Android TV dans l'historique simulé.
   await expect(page.getByTestId('tracearr-user-stats')).toContainText('9');
   await expect(page.getByTestId('tracearr-user-top')).toContainText('Les Veilleurs');
   await expect(page.getByTestId('tracearr-user-platforms')).toContainText('Android TV');
-  await expect(page.getByTestId('tracearr-user-history-row')).toHaveCount(9);
+  await expect(page.getByTestId('tracearr-user-history').getByTestId('play-row')).toHaveCount(9);
   if (isMobile)
-    await expect(bottomNav.getByRole('button', { name: 'Utilisateurs' })).toHaveClass(/active/);
+    await expect(
+      page.getByTestId('route-tabs').getByRole('link', { name: 'Utilisateurs' }),
+    ).toHaveClass(/active/);
   await page.getByTestId('tracearr-user-back').click();
-  await expect(page).toHaveURL(/\/tracearr\/utilisateurs$/);
+  await expect(page).toHaveURL(/\/activite\/utilisateurs$/);
+
+  // Suivi de lecture de Plex (admin) : la fiche de Carol, lue avec son jeton.
+  const plex = page.getByTestId('plex-progress-users');
+  const carol = plex.getByTestId('progress-user-card').filter({ hasText: 'carol' });
+  await expect(carol.getByTestId('progress-user-activity')).toContainText('Dernière activité');
+  await carol.click();
+  await expect(page).toHaveURL(/\/activite\/utilisateurs\/plex\/101$/);
+  await expect(page.getByTestId('progress-user-name')).toHaveText('carol');
+  await expect(
+    page.getByTestId('progress-user-stats').locator('[data-tile="plays"]'),
+  ).toContainText('2');
+  await expect(page.getByTestId('plex-progress-next_up')).toContainText('Les Veilleurs');
+  await expect(page.getByTestId('plex-progress-paused')).toHaveCount(0);
+  await page.getByTestId('progress-user-back').click();
+  await expect(page).toHaveURL(/\/activite\/utilisateurs$/);
+  // Aucun jeton dans la page.
+  expect(await page.content()).not.toContain('e2e-plex-share');
 
   // Comparaison des utilisateurs : depuis le début, alice (19 films) devant bob
   // (9 épisodes) ; par durée, même ordre ; la fiche s'ouvre depuis le nom.
-  await go('Comparaison');
-  await expect(page).toHaveURL(/\/tracearr\/comparaison$/);
+  await goTab(page, isMobile, 'Comparaison');
+  await expect(page).toHaveURL(/\/activite\/comparaison$/);
   const compare = page.getByTestId('tracearr-compare');
   await compare
     .getByTestId('tracearr-compare-period')
@@ -160,8 +224,6 @@ test('Tracearr : onglets (résumé, en cours, statistiques, historique, utilisat
     .getByRole('button', { name: 'Durée' })
     .click();
   await expect(compareRows.first().getByTestId('tracearr-compare-value')).toHaveText('19h 00m');
-  if (isMobile)
-    await expect(bottomNav.getByRole('button', { name: 'Utilisateurs' })).toHaveClass(/active/);
   await compareRows.nth(1).getByTestId('tracearr-compare-name').click();
   await expect(page.getByTestId('tracearr-user-name')).toContainText('bob');
 });
@@ -227,38 +289,7 @@ test('Emby : activité et proxy d’images', async ({ request }) => {
   expect(image.headers()['content-type']).toBe('image/png');
 });
 
-test('Emby : page de la source (lectures en cours, derniers ajouts)', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/emby');
-  // Entrée du menu, sous Activité (ordinateur).
-  if (!isMobile) await expect(page.locator('[data-drawer-item="emby"]')).toBeVisible();
-  await expect(page.getByTestId('activity-source-emby')).toHaveAttribute('aria-pressed', 'true');
-  const card = page.getByTestId('session-card');
-  await expect(card).toContainText('Le Phare des Brumes');
-  await expect(card.getByTestId('session-progress')).toHaveText('20 / 100 min');
-  await expect(page.getByTestId('emby-latest-item')).toHaveCount(2);
-  await expect(page.getByTestId('emby-latest')).toContainText('Marées Hautes');
-});
-
-test('Jellyfin : jeton MediaBrowser, page de la source (lectures, derniers ajouts)', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/jellyfin');
-  if (!isMobile) await expect(page.locator('[data-drawer-item="jellyfin"]')).toBeVisible();
-  await expect(page.getByTestId('activity-source-jellyfin')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  const card = page.getByTestId('session-card');
-  await expect(card).toContainText('Les Lanternes');
-  await expect(card.getByTestId('session-progress')).toHaveText('60 / 120 min');
-  await expect(page.getByTestId('jellyfin-latest-item')).toHaveCount(2);
-  await expect(page.getByTestId('jellyfin-latest')).toContainText('Cimes');
-  // Affiches proxifiées par Hubarr, jamais l'adresse du serveur.
-  expect(await page.content()).not.toContain(MOCKS_URL);
+test('Jellyfin : jeton MediaBrowser et proxy d’images', async ({ page }) => {
   const image = await page.request.get('api/jellyfin/image?item=4a0000000000000000000000000000a1');
   expect(image.headers()['content-type']).toBe('image/png');
 });
@@ -278,7 +309,7 @@ test('Jellyfin : « Reprendre », « À suivre » et séries en pause après le 
   };
   await link(/^carol$/);
   try {
-    await page.goto('/jellyfin/moi');
+    await page.goto('/activite/mon-jellyfin');
     await expect(page.getByTestId('jellyfin-progress-resume')).toContainText('Les Lanternes');
     const next = page.getByTestId('jellyfin-progress-next_up');
     await expect(next).toContainText('Cimes');
@@ -286,118 +317,21 @@ test('Jellyfin : « Reprendre », « À suivre » et séries en pause après le 
     const paused = page.getByTestId('jellyfin-progress-paused').getByTestId('progress-grid-item');
     await expect(paused).toHaveCount(1);
     await expect(paused).toContainText('Vents Contraires');
-    await page.goto('/jellyfin/utilisateurs');
-    const users = page.getByTestId('progress-user-card');
+    await page.goto('/activite/utilisateurs');
+    const users = page.getByTestId('jellyfin-progress-users').getByTestId('progress-user-card');
     await expect(users).toHaveCount(2);
     await expect(users.first()).toContainText('carol');
     await expect(users.first()).toContainText('Compte Hubarr');
   } finally {
     await link(/^Aucun$/);
   }
-  await page.goto('/jellyfin/moi');
+  await page.goto('/activite/mon-jellyfin');
   await expect(page.getByTestId('jellyfin-mine-unlinked')).toBeVisible();
 });
 
-test('Plex : page de la source (lectures, derniers ajouts, bibliothèques)', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/plex/en-cours');
-  if (!isMobile) await expect(page.locator('[data-drawer-item="plex"]')).toBeVisible();
-  await expect(page.getByTestId('activity-source-plex')).toHaveAttribute('aria-pressed', 'true');
-  const card = page.getByTestId('session-card');
-  await expect(card).toContainText('Orbite Basse');
-  await expect(card.getByTestId('session-progress')).toHaveText('30 / 100 min');
-  // Le film et la saison ; l'album est écarté.
-  await expect(page.getByTestId('plex-latest-item')).toHaveCount(2);
-  await expect(page.getByTestId('plex-latest')).toContainText('Les Veilleurs');
-  const libraries = page.getByTestId('plex-libraries');
-  await expect(libraries.getByTestId('library-row')).toHaveCount(3);
-  await expect(libraries).toContainText('18 épisodes');
-  // Affiche proxifiée : aucune adresse du serveur Plex dans la page.
+test('Plex : proxy d’images', async ({ page }) => {
   const poster = await page.request.get('/api/plex/image?item=5001');
   expect(poster.headers()['content-type']).toBe('image/png');
-  expect(await page.content()).not.toContain(MOCKS_URL);
-});
-
-test('Plex : suivi de lecture de tous les utilisateurs (onglet de l’admin)', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/plex');
-  // Onglets en haut sur desktop, barre basse sur mobile.
-  if (isMobile)
-    await page.getByTestId('route-tabs').getByRole('link', { name: 'Utilisateurs' }).click();
-  else await page.getByRole('tab', { name: 'Utilisateurs' }).click();
-  await expect(page).toHaveURL(/\/plex\/utilisateurs$/);
-  // Historique de 30 jours : deux lectures de Carol, une du propriétaire.
-  await expect(page.locator('[data-tile="plays"]')).toContainText('3');
-  await expect(page.locator('[data-tile="viewers"]')).toContainText('2');
-  const cards = page.getByTestId('progress-user-card');
-  await expect(cards).toHaveCount(3);
-  await expect(cards.first()).toContainText('carol');
-  // Liste légère (lot 26.1) : dernière activité tirée de l'historique.
-  await expect(cards.first().getByTestId('progress-user-activity')).toContainText(
-    'Dernière activité',
-  );
-  await cards.first().click();
-  // Page de Carol, lue avec son jeton (lu sur plex.tv) : « Les Veilleurs » à suivre,
-  // donc pas en pause.
-  await expect(page).toHaveURL(/\/plex\/utilisateurs\/101$/);
-  await expect(page.getByTestId('progress-user-name')).toHaveText('carol');
-  await expect(
-    page.getByTestId('progress-user-stats').locator('[data-tile="plays"]'),
-  ).toContainText('2');
-  await expect(page.getByTestId('plex-progress-next_up')).toContainText('Les Veilleurs');
-  await expect(page.getByTestId('plex-progress-paused')).toHaveCount(0);
-  await page.getByTestId('progress-user-back').click();
-  await expect(page).toHaveURL(/\/plex\/utilisateurs$/);
-  // Aucun jeton dans la page.
-  expect(await page.content()).not.toContain('e2e-plex-share');
-});
-
-test('Plex : résumé, statistiques et historique tirés de l’historique de Plex (lot 26.2)', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/plex');
-  await expect(page.getByTestId('plex-page')).toHaveAttribute('data-section', 'summary');
-  // Résumé sur 30 jours : deux lectures de Carol, une du propriétaire ; durée estimée.
-  const summary = page.getByTestId('watch-summary');
-  await expect(summary.locator('[data-tile="plays"]')).toContainText('3');
-  await expect(summary.locator('[data-tile="viewers"]')).toContainText('2');
-  await expect(summary.locator('[data-tile="transcoded"]')).toHaveCount(0);
-  await expect(page.getByTestId('watch-summary-movies')).toContainText('Orbite Basse');
-  await expect(page.getByTestId('watch-summary-users')).toContainText('carol');
-  await expect(page.getByTestId('plex-summary-note')).toBeVisible();
-  // Dernières lectures, puis l'onglet Historique.
-  await expect(page.getByTestId('plex-history-row')).toHaveCount(4);
-  await page.getByTestId('plex-see-history').click();
-  await expect(page).toHaveURL(/\/plex\/historique$/);
-  await expect(page.getByTestId('plex-history-row').first()).toContainText('Le Phare des Brumes');
-  await expect(page.getByTestId('plex-history-row').last()).toContainText(
-    'Les Veilleurs — S01E06 Le Guet',
-  );
-  // Filtre par utilisateur : les lectures de Carol seulement.
-  await page.getByTestId('plex-history-user').locator('.v-field').click();
-  await page.getByRole('option', { name: 'carol' }).click();
-  await expect(page.getByTestId('plex-history-row')).toHaveCount(3);
-
-  // Statistiques : tuiles et graphiques (onglets en haut, ou barre de la route sur mobile).
-  if (isMobile)
-    await page.getByTestId('route-tabs').getByRole('link', { name: 'Statistiques' }).click();
-  else await page.getByRole('tab', { name: 'Statistiques' }).click();
-  await expect(page).toHaveURL(/\/plex\/statistiques$/);
-  const tiles = page.getByTestId('plex-stats-tiles');
-  await expect(tiles.locator('[data-tile="movie"]')).toContainText('Orbite Basse');
-  await expect(tiles.locator('[data-tile="user"]')).toContainText('carol');
-  await expect(page.getByTestId('plex-stats-weekdays')).toBeVisible();
-  await expect(page.getByTestId('plex-stats-byUser')).toBeVisible();
-  // Sur 90 jours, l'épisode de Carol compte : série la plus vue.
-  await page.getByTestId('plex-stats-range').getByRole('button', { name: '90 j' }).click();
-  await expect(tiles.locator('[data-tile="show"]')).toContainText('Les Veilleurs');
-  // Aucune adresse du serveur Plex dans la page.
-  expect(await page.content()).not.toContain(MOCKS_URL);
 });
 
 test('Emby : « Reprendre » et « À suivre » après le lien choisi dans Utilisateurs', async ({
@@ -416,7 +350,7 @@ test('Emby : « Reprendre » et « À suivre » après le lien choisi dans Utili
   await link(/^alice$/);
   try {
     // Le suivi du compte a son onglet, « Mon Emby » (lot 26.3).
-    await page.goto('/emby/moi');
+    await page.goto('/activite/mon-emby');
     const resume = page.getByTestId('emby-progress-resume');
     await expect(resume).toContainText('Le Phare des Brumes');
     await expect(resume.getByTestId('poster-progress')).toBeVisible();
@@ -429,8 +363,8 @@ test('Emby : « Reprendre » et « À suivre » après le lien choisi dans Utili
     await expect(paused).toContainText('Brumes du Nord');
     // Suivi de tous : sa propre page ; alice reliée au compte admin, l'utilisateur
     // désactivé écarté.
-    await page.goto('/emby/utilisateurs');
-    const users = page.getByTestId('progress-user-card');
+    await page.goto('/activite/utilisateurs');
+    const users = page.getByTestId('emby-progress-users').getByTestId('progress-user-card');
     await expect(users).toHaveCount(2);
     await expect(users.first()).toContainText('alice');
     await expect(users.first()).toContainText('Compte Hubarr');
@@ -443,7 +377,7 @@ test('Emby : « Reprendre » et « À suivre » après le lien choisi dans Utili
   } finally {
     await link(/^Aucun$/);
   }
-  await page.goto('/emby/moi');
+  await page.goto('/activite/mon-emby');
   await expect(page.getByTestId('emby-mine-unlinked')).toBeVisible();
   await expect(page.getByTestId('emby-progress-resume')).toHaveCount(0);
 });
@@ -495,7 +429,7 @@ test('« Vu » depuis Emby : bibliothèque, fiche série et calendrier', async (
   }
 });
 
-test('niveau personnel : « Mon Emby » seul, sans rien d’autre du serveur', async ({
+test('niveau personnel : « Mon Plex » et « Mon Emby » seuls, sans rien d’autre des serveurs', async ({
   page,
   browser,
 }, info) => {
@@ -545,22 +479,32 @@ test('niveau personnel : « Mon Emby » seul, sans rien d’autre du serveur', a
     await user.getByTestId('login-submit').click();
     await expect(user).not.toHaveURL(/\/login$/);
 
-    // La page Emby s'ouvre sur « Mon Emby », seul onglet : ni onglets, ni
-    // lectures en cours, ni derniers ajouts.
-    await user.goto('/emby');
-    await expect(user).toHaveURL(/\/emby\/moi$/);
+    // « Mon Emby » et « Mon Plex », seuls onglets de la page Activité : ni
+    // lectures en cours, ni derniers ajouts, ni filtre par serveur.
+    await user.goto('/emby/moi');
+    await expect(user).toHaveURL(/\/activite\/mon-emby$/);
     await expect(user.getByTestId('emby-progress-resume')).toContainText('Le Phare des Brumes');
     await expect(user.getByTestId('emby-progress-next_up')).toContainText('Marées Hautes');
-    await expect(user.getByTestId('emby-nav')).toHaveCount(0);
-    await expect(user.getByTestId('route-tabs')).toHaveCount(0);
+    if (info.project.use.isMobile)
+      await expect(user.getByTestId('route-tabs').getByRole('link')).toHaveText([
+        'Mon Plex',
+        'Mon Emby',
+      ]);
+    else
+      await expect(user.getByTestId('activity-nav').getByRole('tab')).toHaveText([
+        'Mon Plex',
+        'Mon Emby',
+      ]);
+    await expect(user.getByTestId('activity-server')).toHaveCount(0);
     await expect(user.getByTestId('session-card')).toHaveCount(0);
     await expect(user.getByTestId('emby-latest')).toHaveCount(0);
-    // Un autre onglet ramène à « Mon Emby » ; l'API refuse le reste.
-    await user.goto('/plex/historique');
-    await expect(user).toHaveURL(/\/plex\/moi$/);
+    // Un onglet fermé ramène au premier ouvert ; l'API ne donne rien d'autre.
+    await user.goto('/activite/historique');
+    await expect(user).toHaveURL(/\/activite\/mon-plex$/);
     await expect(user.getByTestId('plex-mine-unlinked')).toBeVisible();
     expect((await user.request.get('/api/emby/activity')).status()).toBe(403);
-    expect((await user.request.get('/api/plex/history')).status()).toBe(403);
+    const history = await user.request.get('/api/activite/historique');
+    expect(((await history.json()) as { rows: unknown[] }).rows).toEqual([]);
     await context.close();
   } finally {
     await linkEmby(/^Aucun$/);

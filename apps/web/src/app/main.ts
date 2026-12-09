@@ -4,9 +4,11 @@
 // et montage.
 
 import 'vuetify/styles';
-// Polices auto-hébergées (OFL-1.1, NOTICE.md) : Inter (variable, graisses
-// 100 à 900) pour l'interface, JetBrains Mono 400 et 500 pour les données.
-import '@fontsource-variable/inter/wght.css';
+// Polices auto-hébergées (OFL-1.1, NOTICE.md) : Sora (variable) pour les
+// titres, DM Sans (variable, graisses 100 à 1000) pour le texte et les
+// chiffres, JetBrains Mono 400 et 500 pour le vrai code (journaux, chemins).
+import '@fontsource-variable/sora/wght.css';
+import '@fontsource-variable/dm-sans/wght.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
 import './theme/theme.css';

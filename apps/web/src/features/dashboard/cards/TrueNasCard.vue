@@ -7,7 +7,9 @@
 // libre, topologie et disques en erreur). Chaque tuile suit le même schéma :
 // le visuel, puis une liste au format de la légende du donut. Les tuiles se
 // rangent selon la largeur du widget. Même lecture que la page (relue toutes
-// les 10 s) ; le détail reste sur la page TrueNAS.
+// les 10 s) ; le détail reste sur la page TrueNAS. Case compacte
+// (design/cinema/DESIGN.md §4, `useWidgetSize`) : rails de 6 px de
+// l'utilisation du processeur et de la mémoire.
 import type { TrueNasPool } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -24,6 +26,7 @@ import {
   poolUsedPercent,
   useTrueNasOverview,
 } from '../../truenas/truenas-api';
+import { isCompact, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 
 const i18n = useI18n();
@@ -45,6 +48,26 @@ const memory = computed<DonutSegment[]>(() => {
       color: 'warning',
     },
   ].map((segment) => ({ ...segment, text: format.bytes(segment.value) }));
+});
+
+const size = useWidgetSize();
+const compact = computed(() => isCompact(size.value));
+/** Rails de la case compacte : processeur et mémoire utilisée (%). */
+const rails = computed(() => {
+  const value = data.value;
+  if (!value) return [];
+  const { used, total } = value.memory;
+  return [
+    { key: 'cpu', label: t('dashboard.truenas.cpu'), percent: value.cpu.usage },
+    {
+      key: 'ram',
+      label: t('dashboard.truenas.ram'),
+      percent: used === null || total === null || total === 0 ? null : (used / total) * 100,
+    },
+  ].map((rail) => ({
+    ...rail,
+    percent: rail.percent === null ? null : Math.round(Math.min(100, Math.max(0, rail.percent))),
+  }));
 });
 
 interface Fact {
@@ -128,6 +151,29 @@ function statusText(status: string): string {
     <p v-if="data && data.error !== null" class="dash-card__empty text-body-medium text-muted">
       {{ t('dashboard.truenas.unreachable') }}
     </p>
+    <ul v-else-if="data && compact" class="nas-rails" data-test="truenas-mini">
+      <li v-for="rail in rails" :key="rail.key" :data-test="`truenas-rail-${rail.key}`">
+        <span class="nas-rails__label">{{ rail.label }}</span>
+        <span
+          class="nas-rails__track"
+          v-bind="
+            rail.percent === null
+              ? {}
+              : {
+                  role: 'meter',
+                  'aria-valuemin': 0,
+                  'aria-valuemax': 100,
+                  'aria-valuenow': rail.percent,
+                }
+          "
+          :aria-label="rail.label"
+          ><span :style="{ width: `${rail.percent ?? 0}%` }"
+        /></span>
+        <span class="nas-rails__value num">{{
+          rail.percent === null ? '—' : `${rail.percent} %`
+        }}</span>
+      </li>
+    </ul>
     <div v-else-if="data" class="nas-tiles">
       <section class="nas-tile" data-test="truenas-cpu">
         <h3 class="nas-tile__title">{{ t('truenas.cpu.title') }}</h3>
@@ -146,7 +192,7 @@ function statusText(status: string): string {
           <dl class="nas-facts" data-test="truenas-cpu-facts">
             <div v-for="fact in cpuFacts" :key="fact.key">
               <dt class="text-muted">{{ fact.label }}</dt>
-              <dd class="mono" :title="fact.value">{{ fact.value }}</dd>
+              <dd class="num" :title="fact.value">{{ fact.value }}</dd>
             </div>
           </dl>
         </div>
@@ -155,7 +201,7 @@ function statusText(status: string): string {
       <section class="nas-tile" data-test="truenas-memory">
         <h3 class="nas-tile__title">{{ t('truenas.memory.title') }}</h3>
         <p class="nas-tile__subtitle text-muted text-truncate">
-          <span class="mono">{{
+          <span class="num">{{
             data.memory.total === null ? '—' : format.bytes(data.memory.total)
           }}</span>
           {{ t('truenas.memory.total') }}
@@ -195,7 +241,7 @@ function statusText(status: string): string {
           <dl class="nas-facts" data-test="truenas-pool-facts">
             <div v-for="fact in poolFacts(pool)" :key="fact.key">
               <dt class="text-muted">{{ fact.label }}</dt>
-              <dd class="mono" :class="{ 'text-warning': fact.warn }" :title="fact.value">
+              <dd class="num" :class="{ 'text-warning': fact.warn }" :title="fact.value">
                 {{ fact.value }}
               </dd>
             </div>
@@ -207,6 +253,46 @@ function statusText(status: string): string {
 </template>
 
 <style scoped>
+.nas-rails {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nas-rails li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.nas-rails__label {
+  flex: none;
+  width: 30px;
+  color: rgb(var(--v-theme-muted));
+}
+.nas-rails__track {
+  flex: 1 1 auto;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-track));
+}
+.nas-rails__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--v-theme-primary));
+}
+.nas-rails__value {
+  flex: none;
+  min-width: 36px;
+  font-weight: 600;
+  text-align: right;
+}
 /* Tuiles bordées comme les indicateurs ; autant par ligne que la largeur le permet. */
 .nas-tiles {
   display: grid;

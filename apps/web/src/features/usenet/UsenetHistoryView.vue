@@ -29,7 +29,7 @@ const go = (target: number) => router.push({ query: { ...route.query, page: Stri
 </script>
 
 <template>
-  <v-container fluid data-test="usenet-history-page">
+  <v-container fluid class="hb-page" data-test="usenet-history-page">
     <ServiceDownBanner :service="client" />
     <PageHeader
       :service="client"

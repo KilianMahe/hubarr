@@ -51,9 +51,9 @@ const blocks = computed(() => parseReleaseNotes(props.markdown));
   font-size: 0.9em;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgba(var(--v-theme-on-surface), 0.08);
+  background: rgb(var(--v-theme-surface));
 }
 .release-notes :deep(a) {
-  color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-link));
 }
 </style>

@@ -193,6 +193,17 @@ describe('notifications', () => {
   });
 });
 
+describe('étapes isolées (#356)', () => {
+  it('une étape en échec n’empêche ni TrueNAS ni le stockage', async () => {
+    vi.spyOn(app.serviceHealth, 'statusFor').mockRejectedValue(new Error('base'));
+    const truenas = vi.spyOn(app.truenas, 'tick').mockRejectedValue(new Error('truenas'));
+    const storage = vi.spyOn(app.storage, 'tick').mockResolvedValue();
+    await expect(app.monitoring.tick()).resolves.toBeUndefined();
+    expect(truenas).toHaveBeenCalledOnce();
+    expect(storage).toHaveBeenCalledOnce();
+  });
+});
+
 describe('cumul et historique', () => {
   it('cumule par heure au-delà de 48 h, purge au-delà de 90 jours', () => {
     const db = database.db;

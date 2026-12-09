@@ -56,7 +56,7 @@ const text = computed(() => (props.value === null ? '—' : `${String(Math.round
       />
     </svg>
     <span class="ring__center">
-      <span class="ring__value mono">{{ text }}</span>
+      <span class="ring__value num">{{ text }}</span>
       <span v-if="caption" class="ring__caption text-muted">{{ caption }}</span>
     </span>
   </div>
@@ -78,7 +78,7 @@ const text = computed(() => (props.value === null ? '—' : `${String(Math.round
   stroke-width: 9;
 }
 .ring__track {
-  stroke: rgb(var(--v-theme-surface-alt));
+  stroke: rgb(var(--v-theme-track));
 }
 .ring__arc {
   stroke-linecap: round;

@@ -22,25 +22,19 @@ import {
   PROWLARR_SUBPAGES,
 } from '../../features/prowlarr/prowlarr-pages';
 import { basePath } from '../base-path';
+import { installScrollReset } from './scroll';
 import { SETTINGS_SERVICES_LOCATION } from '../service-admin';
 import { BAZARR_TABS } from '../../features/bazarr/bazarr-nav';
 import {
-  TRACEARR_ROUTES,
-  TRACEARR_SECTIONS,
-  TRACEARR_TABS,
+  ACTIVITY_ROUTES,
+  ACTIVITY_SECTIONS,
+  ACTIVITY_SOURCE_IDS,
+  ACTIVITY_TABS,
+  SERVER_USER_ROUTE,
   TRACEARR_USER_ROUTE,
-} from '../../features/activity/tracearr-nav';
-import {
-  TAUTULLI_ROUTES,
-  TAUTULLI_SECTIONS,
-  TAUTULLI_TABS,
-} from '../../features/activity/tautulli-nav';
-import {
-  mediaServerRoutes,
-  mediaServerSectionLabelKey,
-  mediaServerSections,
-  mediaServerTabs,
-} from '../../features/activity/media-server-nav';
+  sectionLabelKey,
+} from '../../features/activity/activity-nav';
+import { ACTIVITY_REDIRECTS } from '../../features/activity/activity-redirects';
 import { MAINTENANCE_TABS } from '../../features/maintenance/maintenance-nav';
 import { SEERR_BOTTOM_NAV } from '../../features/seerr/seerr-nav';
 import {
@@ -205,22 +199,42 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true, guestOnly: true, titleKey: 'login.title' },
   },
   {
+    // Assistant de premier démarrage : Bienvenue et Compte tant qu'aucun admin
+    // n'existe (publics), puis Services, Préférences et Terminé pour l'admin
+    // connecté (pages d'administration ordinaires, rouvrables ensuite).
     path: '/setup',
     component: () => import('../../layouts/SetupLayout.vue'),
-    meta: { public: true, setup: true },
     children: [
       { path: '', redirect: { name: 'setup-welcome' } },
       {
         path: 'welcome',
         name: 'setup-welcome',
         component: () => import('../../features/setup/SetupWelcome.vue'),
-        meta: { titleKey: 'setup.step.welcome.title' },
+        meta: { public: true, setup: true, titleKey: 'setup.step.welcome.title' },
       },
       {
         path: 'admin',
         name: 'setup-admin',
         component: () => import('../../features/setup/SetupAdmin.vue'),
-        meta: { titleKey: 'setup.stepper.admin' },
+        meta: { public: true, setup: true, titleKey: 'setup.stepper.admin' },
+      },
+      {
+        path: 'services',
+        name: 'setup-services',
+        component: () => import('../../features/setup/SetupServices.vue'),
+        meta: { requiresAdmin: true, titleKey: 'setup.stepper.services' },
+      },
+      {
+        path: 'preferences',
+        name: 'setup-preferences',
+        component: () => import('../../features/setup/SetupPreferences.vue'),
+        meta: { requiresAdmin: true, titleKey: 'setup.stepper.preferences' },
+      },
+      {
+        path: 'fin',
+        name: 'setup-done',
+        component: () => import('../../features/setup/SetupDone.vue'),
+        meta: { requiresAdmin: true, titleKey: 'setup.stepper.done' },
       },
     ],
   },
@@ -864,19 +878,6 @@ export const routes: RouteRecordRaw[] = [
       },
       // Ancienne adresse de la page agrégée (route n° 231) : la page unifiée.
       { path: 'medias/:slug/telechargements', redirect: { name: 'downloads' } },
-      // Tautulli et Tracearr (P3e) : ouverts à tous les utilisateurs, comme l'original.
-      // Un onglet par partie (lot 8.1) : résumé et statistiques.
-      ...TAUTULLI_SECTIONS.map((section): RouteRecordRaw => ({
-        path: TAUTULLI_ROUTES[section].path,
-        name: TAUTULLI_ROUTES[section].name,
-        component: () => import('../../features/activity/TautulliView.vue'),
-        meta: {
-          ...(section === 'summary' ? { serviceIndex: true } : {}),
-          service: 'tautulli',
-          titleKey: section === 'summary' ? 'tautulli.title' : `tautulli.nav.${section}`,
-          bottomNav: TAUTULLI_TABS,
-        },
-      })),
       // Bazarr (P3c.4), aux URL de l'original.
       {
         path: 'bazarr',
@@ -929,81 +930,43 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('../../features/truenas/TrueNasView.vue'),
         meta: { serviceIndex: true, service: 'truenas', titleKey: 'truenas.title' },
       },
-      // Emby (plan des écarts D2), Jellyfin (lot 28) et Plex (lot 6) : une page
-      // à onglets sur le modèle de Tracearr (lot 26.2) ; résumé, statistiques
-      // et historique pour Plex seulement (Emby et Jellyfin n'ont pas
-      // d'historique), suivi de tous les
-      // utilisateurs (lot 8.2) pour les admins, « Mon Plex » (lot 26.3), seul
-      // onglet d'un compte au niveau `personal`. L'ancien `/<service>/suivi`
-      // mène à « Utilisateurs ».
-      ...(['emby', 'jellyfin', 'plex'] as const).flatMap((service): RouteRecordRaw[] => {
-        const routes = mediaServerRoutes(service);
-        const bottomNav = mediaServerTabs(service);
-        const sections = mediaServerSections(service, { isAdmin: true, canRead: true }).filter(
-          (section) => section !== 'users',
-        );
-        const usersMeta = {
-          service,
-          requiresAdmin: true,
-          titleKey: 'media_server.nav.users',
-          bottomNav,
-        };
-        return [
-          ...sections.map((section): RouteRecordRaw => ({
-            path: routes[section].path,
-            name: routes[section].name,
-            component: () => import('../../features/activity/MediaServerView.vue'),
-            props: { service },
-            meta: {
-              ...(routes[section].name === service ? { serviceIndex: true } : {}),
-              service,
-              titleKey:
-                routes[section].name === service
-                  ? `activity.${service}.title`
-                  : mediaServerSectionLabelKey(service, section),
-              bottomNav,
-            },
-          })),
-          {
-            path: routes.users.path,
-            name: routes.users.name,
-            component: () => import('../../features/activity/WatchProgressUsersView.vue'),
-            props: { service },
-            meta: usersMeta,
-          },
-          {
-            path: routes.user.path,
-            name: routes.user.name,
-            component: () => import('../../features/activity/WatchProgressUserView.vue'),
-            props: (to) => ({ service, user: String(to.params.user) }),
-            meta: usersMeta,
-          },
-          { path: `${service}/suivi`, redirect: { name: routes.users.name } },
-          {
-            path: `${service}/suivi/:user`,
-            redirect: (to) => ({ name: routes.user.name, params: { user: to.params.user } }),
-          },
-        ];
-      }),
-      // Tracearr (P3e) : ouvert à tous ; un onglet par partie (P5c.7, V9, D143).
-      ...TRACEARR_SECTIONS.map((section): RouteRecordRaw => ({
-        path: TRACEARR_ROUTES[section].path,
-        name: TRACEARR_ROUTES[section].name,
-        component: () => import('../../features/activity/TracearrView.vue'),
+      // Activité (lot 9 de la refonte Cinéma) : une seule page à onglets pour
+      // Tracearr, Tautulli, Plex, Emby et Jellyfin (`activity-nav.ts`) ; la
+      // vue ramène un onglet fermé au compte au premier qu'il peut voir.
+      ...ACTIVITY_SECTIONS.map((section): RouteRecordRaw => ({
+        path: ACTIVITY_ROUTES[section].path,
+        name: ACTIVITY_ROUTES[section].name,
+        component: () => import('../../features/activity/ActivityView.vue'),
         meta: {
-          ...(section === 'summary' ? { serviceIndex: true } : {}),
-          service: 'tracearr',
-          titleKey: section === 'summary' ? 'tracearr.title' : `tracearr.nav.${section}`,
-          bottomNav: TRACEARR_TABS,
+          titleKey: section === 'summary' ? 'activity.title' : sectionLabelKey(section),
+          requiresAnyService: [...ACTIVITY_SOURCE_IDS],
+          bottomNav: ACTIVITY_TABS,
         },
       })),
-      // Fiche d'un utilisateur (P5d.2, V23), sous l'onglet Utilisateurs.
+      // Fiche d'un utilisateur Tracearr (P5d.2, V23), sous l'onglet Utilisateurs.
       {
         path: TRACEARR_USER_ROUTE.path,
         name: TRACEARR_USER_ROUTE.name,
         component: () => import('../../features/activity/TracearrUserView.vue'),
-        meta: { service: 'tracearr', titleKey: 'tracearr.user.title', bottomNav: TRACEARR_TABS },
+        meta: { service: 'tracearr', titleKey: 'tracearr.user.title', bottomNav: ACTIVITY_TABS },
       },
+      // Suivi d'un utilisateur de Plex, d'Emby ou de Jellyfin (lot 8.2, admins).
+      {
+        path: SERVER_USER_ROUTE.path,
+        name: SERVER_USER_ROUTE.name,
+        component: () => import('../../features/activity/WatchProgressUserView.vue'),
+        props: (to) => ({ service: String(to.params.service), user: String(to.params.user) }),
+        meta: {
+          requiresAdmin: true,
+          titleKey: 'media_server.nav.users',
+          requiresAnyService: ['plex', 'emby', 'jellyfin'],
+          bottomNav: ACTIVITY_TABS,
+        },
+      },
+      // Anciennes adresses de Tracearr, de Tautulli, de Plex, d'Emby et de
+      // Jellyfin : l'onglet équivalent de la page Activité (leurs noms de
+      // route restent valables pour les liens enregistrés).
+      ...ACTIVITY_REDIRECTS,
       {
         path: ':pathMatch(.*)*',
         name: 'not-found',
@@ -1021,5 +984,6 @@ export function createHubarrRouter(
 ) {
   const router = createRouter({ history, routes });
   installGuards(router, pinia, options);
+  installScrollReset(router);
   return router;
 }

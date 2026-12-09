@@ -148,24 +148,21 @@ function remove(row: ServiceInstance): void {
     });
   });
 }
-
-function dotColor(row: ServiceInstance): string {
-  if (!row.enabled) return 'muted';
-  const state = props.health[row.slug];
-  if (state === 'up') return 'success';
-  if (state === 'down') return 'error';
-  return 'muted';
-}
 </script>
 
 <template>
-  <v-expansion-panel :value="type" :data-service-card="type" elevation="0">
+  <v-expansion-panel
+    :value="type"
+    :data-service-card="type"
+    :data-setting="`service-${type}`"
+    elevation="0"
+  >
     <v-expansion-panel-title>
       <div class="d-flex align-center ga-3 flex-grow-1 min-w-0">
-        <ServiceLogo :service="type" />
+        <ServiceLogo :service="type" :size="mdAndUp ? 38 : 40" />
         <div class="min-w-0 flex-grow-1">
-          <div class="text-title-medium">{{ label }}</div>
-          <div class="text-body-small text-muted text-truncate">
+          <div class="inst-panel__name">{{ label }}</div>
+          <div class="inst-panel__subtitle text-truncate">
             {{
               instances.length > 0
                 ? t('admin.services.instances_count', { count: instances.length })
@@ -183,8 +180,9 @@ function dotColor(row: ServiceInstance): string {
     </v-expansion-panel-title>
 
     <v-expansion-panel-text>
-      <!-- Grand écran : une ligne par instance (refonte §4 Réglages) : repère de
-           couleur, nom, « Par défaut », URL en mono, état, test, activation, actions. -->
+      <!-- Grand écran : une ligne par instance (design/cinema/DESIGN.md §4
+           Paramètres, `PC-Parametres-Services`) : point de couleur, nom,
+           « Défaut », URL, état, « Dans le menu », activation, Tester, Modifier. -->
       <div v-if="instances.length > 0 && mdAndUp" class="inst-rows">
         <div
           v-for="row in instances"
@@ -201,7 +199,7 @@ function dotColor(row: ServiceInstance): string {
                 t('admin.instances.badge.default')
               }}</span>
             </div>
-            <div class="inst-row__url mono text-truncate" :title="row.url">{{ row.url }}</div>
+            <div class="inst-row__url text-truncate" :title="row.url">{{ row.url }}</div>
           </div>
           <span
             v-if="results[row.id]"
@@ -254,31 +252,45 @@ function dotColor(row: ServiceInstance): string {
           />
         </div>
       </div>
-      <v-list v-else-if="instances.length > 0" density="comfortable" class="bg-transparent py-0">
-        <v-list-item
+      <!-- Mobile (`B2-Parametres-Services`) : point, nom, « Défaut », état, URL,
+           puis « Dans le menu » et Modifier ; le reste dans le menu de l'instance. -->
+      <div v-else-if="instances.length > 0" class="inst-cards">
+        <div
           v-for="row in instances"
           :key="row.id"
-          :class="{ 'opacity-60': !row.enabled }"
+          class="inst-card"
+          :class="{ 'inst-row--off': !row.enabled }"
           :data-instance-row="row.id"
-          class="px-0"
         >
-          <template #prepend>
-            <v-badge dot inline :color="dotColor(row)" class="me-3" />
-          </template>
-          <v-list-item-title class="d-flex align-center ga-2">
-            <span>{{ row.name }}</span>
-            <v-chip v-if="row.isDefault" size="x-small" color="primary" variant="tonal" label>
-              {{ t('admin.instances.badge.default') }}
-            </v-chip>
-            <v-chip v-if="!row.enabled" size="x-small" variant="tonal" label>
-              {{ t('admin.services.state.disabled') }}
-            </v-chip>
-          </v-list-item-title>
-          <v-list-item-subtitle class="text-truncate">{{ row.url }}</v-list-item-subtitle>
+          <div class="inst-card__head">
+            <span
+              class="inst-card__mark"
+              :style="{ background: colorOf(row) }"
+              aria-hidden="true"
+            />
+            <span class="inst-row__name text-truncate">{{ row.name }}</span>
+            <span v-if="row.isDefault" class="inst-row__badge">{{
+              t('admin.instances.badge.default')
+            }}</span>
+            <span v-if="!row.enabled" class="inst-row__badge inst-row__badge--neutral">{{
+              t('admin.services.state.disabled')
+            }}</span>
+            <v-spacer />
+            <ServiceStatusChip
+              v-if="row.enabled"
+              saved
+              :disabled="false"
+              probe
+              :health="health[row.slug] ?? 'checking'"
+              :latency="latency?.[row.slug]"
+            />
+          </div>
+          <div class="inst-row__url text-truncate" :title="row.url">{{ row.url }}</div>
           <div
             v-if="results[row.id]"
             class="text-body-small mt-1"
             :class="results[row.id]?.ok ? 'text-success' : 'text-error'"
+            data-test="instance-test-result"
           >
             {{
               t(`admin.test.category.${results[row.id]?.category}`, {
@@ -286,23 +298,30 @@ function dotColor(row: ServiceInstance): string {
               })
             }}
           </div>
-
-          <template #append>
+          <div class="inst-card__actions">
+            <v-switch
+              :model-value="row.inMenu !== false"
+              :label="t('admin.instances.in_menu')"
+              hide-details
+              class="flex-grow-0"
+              data-test="instance-in-menu"
+              @update:model-value="(value) => setMenu(row, value === true)"
+            />
+            <v-spacer />
             <InstanceRowActions
               :row="row"
               :testing="test.isPending.value && test.variables.value?.id === row.id"
               :settings-to="settingsTo(row)"
               show-toggle
-              @menu="setMenu(row, row.inMenu === false)"
               @test="test.mutate(row)"
               @set-default="setDefault(row)"
               @toggle="toggle(row)"
               @edit="openDialog(row)"
               @remove="remove(row)"
             />
-          </template>
-        </v-list-item>
-      </v-list>
+          </div>
+        </div>
+      </div>
       <p v-else class="text-body-medium text-muted mb-2">
         {{ t('admin.instances.empty.subtitle', { service: label }) }}
       </p>
@@ -349,15 +368,23 @@ function dotColor(row: ServiceInstance): string {
 </template>
 
 <style scoped>
+.inst-panel__name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.inst-panel__subtitle {
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+}
 .inst-rows {
-  margin: 0 -24px;
+  margin: 0 -20px;
   border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .inst-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 24px;
+  padding: 12px 20px;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .inst-row--off {
@@ -365,32 +392,76 @@ function dotColor(row: ServiceInstance): string {
 }
 .inst-row__mark {
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
 }
 .inst-row__text {
   flex: 1 1 auto;
   min-width: 0;
 }
 .inst-row__name {
-  font-weight: 500;
+  font-weight: 700;
 }
+/* Badge « Défaut » : pilule `info`. */
 .inst-row__badge {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgb(var(--v-theme-accent-soft));
-  color: rgb(var(--v-theme-on-accent-soft));
-  font-size: 0.6875rem;
-  font-weight: 500;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--hb-radius-badge);
+  background: rgb(var(--v-theme-info-soft));
+  color: rgb(var(--v-theme-info));
+  font-size: 11px;
+  font-weight: 700;
+}
+.inst-row__badge--neutral {
+  background: rgb(var(--v-theme-neutral-soft));
+  color: rgb(var(--v-theme-muted));
 }
 .inst-row__url {
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
 }
 .inst-row__menu :deep(.v-label) {
-  font-size: 0.8125rem;
+  font-size: 13px;
+  font-weight: 700;
   white-space: nowrap;
+  opacity: 1;
+}
+/* Mobile : une carte par instance, séparées par `line`. */
+.inst-cards {
+  margin: 0 -16px;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.inst-card {
+  padding: 12px 16px 4px;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.inst-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.inst-card__mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.inst-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+.inst-card__actions :deep(.v-label) {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 1;
 }
 .inst-row__result {
   flex: none;

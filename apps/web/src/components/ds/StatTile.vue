@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Tuile de statistique (design/refonte/DESIGN.md §5) : libellé discret,
-// valeur en police mono, ligne de détail facultative (`detail` ou slot).
+// Tuile de statistique (design/cinema/DESIGN.md §5) : libellé discret,
+// valeur en chiffres tabulaires (DM Sans 800), ligne de détail facultative (`detail` ou slot).
 // `color` (couleur du thème) pose un point d'état devant le libellé et teinte
 // la ligne de détail : la valeur reste neutre. Cliquable (filtre) avec
 // `clickable` ; `active` la met en avant (`aria-pressed`).
 defineProps<{
   value: string | number;
   label: string;
+  /** Libellé sur deux lignes au plus au lieu d'être tronqué (tuiles étroites). */
+  wrap?: boolean;
   unit?: string | undefined;
   detail?: string | undefined;
   color?: string | undefined;
@@ -40,9 +42,9 @@ defineEmits<{ click: [] }>();
     <span class="stat-tile__label text-muted">
       <span v-if="color" class="stat-tile__dot" aria-hidden="true" />
       <v-icon v-if="icon" :icon="icon" size="16" />
-      <span class="text-truncate">{{ label }}</span>
+      <span :class="wrap ? 'stat-tile__text--wrap' : 'text-truncate'">{{ label }}</span>
     </span>
-    <span class="stat-tile__value mono">
+    <span class="stat-tile__value num">
       {{ value }}<small v-if="unit" class="stat-tile__unit text-muted">{{ unit }}</small>
     </span>
     <span
@@ -78,7 +80,9 @@ defineEmits<{ click: [] }>();
 }
 .stat-tile--dense {
   gap: 4px;
+  min-height: 70px;
   padding: 10px 12px;
+  border-radius: var(--hb-radius-tile);
 }
 .stat-tile--clickable {
   cursor: pointer;
@@ -87,8 +91,8 @@ defineEmits<{ click: [] }>();
   background: rgb(var(--v-theme-surface-alt));
 }
 .stat-tile--clickable:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
 }
 .stat-tile--active,
 .stat-tile--active:hover {
@@ -103,6 +107,14 @@ defineEmits<{ click: [] }>();
   font-size: 0.75rem;
   line-height: 1.3;
 }
+.stat-tile__text--wrap {
+  display: -webkit-box;
+  min-height: 2.6em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
 .stat-tile__dot {
   flex: none;
   width: 7px;
@@ -116,13 +128,17 @@ defineEmits<{ click: [] }>();
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 1.5rem;
-  font-weight: 500;
+  font-size: 1.625rem;
+  font-weight: 800;
   line-height: 1.15;
   white-space: nowrap;
 }
+.stat-tile--dense .stat-tile__label {
+  font-size: 11px;
+  font-weight: 600;
+}
 .stat-tile--dense .stat-tile__value {
-  font-size: 1.125rem;
+  font-size: 1.375rem;
 }
 .stat-tile__unit {
   margin-left: 4px;

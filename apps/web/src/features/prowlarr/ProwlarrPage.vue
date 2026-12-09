@@ -2,8 +2,9 @@
 <script setup lang="ts">
 // Mise en page des pages de Prowlarr (P3c.3) : bannière « injoignable »,
 // navigation, titre et actions, bilan de la dernière action, alerte de
-// chargement, contenu.
+// chargement, contenu. En-tête de sous-page Cinéma (`SubPageHead`).
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import type { AdminFeedback } from '../arr-admin/admin-api';
 import ProwlarrNav from './ProwlarrNav.vue';
 
@@ -18,17 +19,12 @@ const feedback = defineModel<AdminFeedback | null>('feedback', { default: null }
 </script>
 
 <template>
-  <v-container fluid class="prowlarr-page" data-test="prowlarr-page">
+  <v-container fluid class="prowlarr-page hb-page" data-test="prowlarr-page">
     <ServiceDownBanner service="prowlarr" />
     <ProwlarrNav />
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <h2 class="text-title-medium" data-test="prowlarr-page-title">{{ title }}</h2>
-      <v-chip v-if="count !== undefined && count !== null" size="small" variant="tonal">{{
-        count
-      }}</v-chip>
-      <v-spacer />
-      <slot name="actions" />
-    </div>
+    <SubPageHead :title="title" :count="count" title-test="prowlarr-page-title">
+      <template v-if="$slots.actions" #default><slot name="actions" /></template>
+    </SubPageHead>
     <v-alert
       v-if="feedback"
       :type="feedback.type"

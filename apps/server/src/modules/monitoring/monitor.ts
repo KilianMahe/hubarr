@@ -18,8 +18,8 @@
 // - Relevé horaire de l'occupation des volumes (`app.storage`, lot 38).
 
 import {
-  HEALTH_FLAT_SERVICES,
   INSTANCE_TYPES,
+  MONITORED_FLAT_SERVICES,
   SERVICE_RELEASE_SOURCES,
   SERVICE_SETTINGS,
   type MonitoredService,
@@ -48,12 +48,11 @@ export const MONITORING_PATH = '/monitoring';
 
 /**
  * Cibles suivies, dans l'ordre d'affichage : instances Radarr/Sonarr, puis les
- * autres services. TMDB (API publique externe, pas un service de la stack)
- * n'est pas suivi ; Gluetun n'a pas de sonde.
+ * autres services (`MONITORED_FLAT_SERVICES` : ni TMDB, ni Gluetun sans sonde).
  */
 export function monitoredTargets(app: FastifyInstance): MonitoredTarget[] {
   const targets: MonitoredTarget[] = [];
-  const flat = (id: (typeof HEALTH_FLAT_SERVICES)[number]) => {
+  const flat = (id: (typeof MONITORED_FLAT_SERVICES)[number]) => {
     if (isServiceConfigured(app.db, id))
       targets.push({ key: id, service: id, instance: null, name: SERVICE_SETTINGS[id].label });
   };
@@ -67,7 +66,7 @@ export function monitoredTargets(app: FastifyInstance): MonitoredTarget[] {
       });
     }
   }
-  for (const id of HEALTH_FLAT_SERVICES) if (id !== 'tmdb') flat(id);
+  for (const id of MONITORED_FLAT_SERVICES) flat(id);
   return targets;
 }
 
@@ -216,19 +215,64 @@ export class ServiceMonitor {
     return state;
   }
 
+  /**
+   * Étape d'un passage, isolée : son échec est journalisé et n'empêche pas les
+   * suivantes (#356 : TrueNAS et le stockage, en fin de passage, étaient
+   * sautés par une erreur plus tôt).
+   */
+  async #step(name: string, task: () => void | Promise<void>): Promise<void> {
+    try {
+      await task();
+    } catch (error) {
+      this.#app.log.warn({ err: error, step: name }, 'monitoring : étape en échec');
+    }
+  }
+
   async #tick(): Promise<void> {
     const app = this.#app;
     const settings = readMonitoringSettings(app.db);
     const targets = monitoredTargets(app);
+    const now = this.#now();
+    const recovered: MonitoredTarget[] = [];
+    await this.#step('probes', () =>
+      this.#probe(targets, settings.downAfterMinutes, now, recovered),
+    );
+    await this.#step('versions', () => this.#refreshVersions(targets, recovered, now));
+    if (
+      this.#updatesRequested ||
+      this.#updatesCheckedAt === null ||
+      now - this.#updatesCheckedAt >= UPDATE_CHECK_MS
+    ) {
+      this.#updatesRequested = false;
+      await this.#step('updates', () => this.#checkUpdates(targets, settings.githubUpdates, now));
+    }
+    if (now - this.#lastRollup >= ROLLUP_INTERVAL_MS) {
+      this.#lastRollup = now;
+      await this.#step('rollup', () => {
+        rollupSamples(app.db, now);
+      });
+    }
+    // Mesures et alertes de TrueNAS (lot 5), au même rythme que les sondes.
+    await this.#step('truenas', () => app.truenas.tick());
+    // Relevé horaire des volumes et prévision du stockage (lot 38).
+    await this.#step('storage', () => app.storage.tick());
+  }
+
+  /** Sondes : état de chaque cible, incidents notifiés, échantillons enregistrés. */
+  async #probe(
+    targets: MonitoredTarget[],
+    downAfterMinutes: number,
+    now: number,
+    recovered: MonitoredTarget[],
+  ): Promise<void> {
+    const app = this.#app;
     const results = await Promise.all(
       targets.map(async (target) => ({
         target,
         result: await app.serviceHealth.statusFor(target.service, target.instance ?? undefined),
       })),
     );
-    const now = this.#now();
     const samples: Sample[] = [];
-    const recovered: MonitoredTarget[] = [];
     for (const { target, result } of results) {
       if (result.status === null) continue;
       const state = this.#state(target.key);
@@ -241,7 +285,7 @@ export class ServiceMonitor {
       if (!ok) {
         state.downSince ??= now;
         const minutes = Math.floor((now - state.downSince) / MINUTE);
-        if (!state.notifiedDown && now - state.downSince >= settings.downAfterMinutes * MINUTE) {
+        if (!state.notifiedDown && now - state.downSince >= downAfterMinutes * MINUTE) {
           state.notifiedDown = true;
           void app.notifications.emit('service_down', {
             key: `${target.key}:${String(state.downSince)}`,
@@ -263,24 +307,6 @@ export class ServiceMonitor {
       }
     }
     recordSamples(app.db, samples);
-
-    await this.#refreshVersions(targets, recovered, now);
-    if (
-      this.#updatesRequested ||
-      this.#updatesCheckedAt === null ||
-      now - this.#updatesCheckedAt >= UPDATE_CHECK_MS
-    ) {
-      this.#updatesRequested = false;
-      await this.#checkUpdates(targets, settings.githubUpdates, now);
-    }
-    if (now - this.#lastRollup >= ROLLUP_INTERVAL_MS) {
-      this.#lastRollup = now;
-      rollupSamples(app.db, now);
-    }
-    // Mesures et alertes de TrueNAS (lot 5), au même rythme que les sondes.
-    await app.truenas.tick();
-    // Relevé horaire des volumes et prévision du stockage (lot 38).
-    await app.storage.tick();
   }
 
   /** Relit la version des cibles joignables : absente, de plus d'une heure, ou service rétabli. */

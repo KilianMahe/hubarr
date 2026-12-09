@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Indicateurs de l'accueil (design/refonte/DESIGN.md §4) : débit actuel des
+// Indicateurs de l'accueil (design/cinema/DESIGN.md §4) : débit actuel des
 // clients torrent (↓/↑, torrents actifs), files d'attente (problèmes à
 // traiter en orange), sorties sous 7 jours (prochaine sortie), lectures en
 // cours. Chaque tuile n'apparaît que si son service est utilisable ; les

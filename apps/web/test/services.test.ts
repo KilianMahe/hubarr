@@ -5,15 +5,23 @@
 
 import type { BootstrapServices, ServicesHealthResponse } from '@hubarr/shared';
 import { INSTANCE_PALETTE, instanceColor } from '@hubarr/shared';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDrawerSections, healthColor } from '../src/app/drawer';
-import { compactSpeed, downloadSpeeds } from '../src/app/download-speed';
+import { compactSpeed, downloadSpeeds, speedParts } from '../src/app/download-speed';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { resolveServiceAccess } from '../src/app/router/guards';
 import { routes } from '../src/app/router';
 import { useNotifyStore } from '../src/app/stores/notify';
 import { createRouter, createMemoryHistory } from 'vue-router';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
+import {
+  ADMIN,
+  bootstrapOf,
+  fakeFetch,
+  mountApp,
+  setViewportWidth,
+  settle,
+  WIDE_DESKTOP_WIDTH,
+} from './helpers';
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
 
@@ -148,23 +156,31 @@ describe('tiroir', () => {
     // Téléchargements : la page unifiée ; groupe d'une seule ligne : lien direct.
     expect(sections[2]?.items.map((item) => [item.key, item.labelKey])).toEqual([
       ['downloads', 'sidebar.nav.downloads'],
-      ['tautulli', 'sidebar.nav.activity'],
+      ['activity', 'sidebar.nav.activity'],
     ]);
     expect(sections[2]?.items[0]?.to).toEqual({ name: 'downloads' });
   });
 
-  it('Activité : Emby et Plex sont des sources avec leur page', () => {
+  it('Activité : une seule entrée pour toutes les sources, active sur toute la page', () => {
     const services = servicesOf();
     services.states.emby = { configured: true, disabled: false };
     services.states.plex = { configured: true, disabled: false };
     const activity = buildDrawerSections(services)[2]?.items.find(
       (item) => item.key === 'activity',
     );
-    expect(activity?.children?.map((child) => [child.key, child.to])).toEqual([
-      ['tautulli', { name: 'tautulli' }],
-      ['emby', { name: 'emby' }],
-      ['plex', { name: 'plex' }],
-    ]);
+    expect(activity).toMatchObject({ to: { name: 'activity' }, badge: 'streams' });
+    expect(activity?.children).toBeUndefined();
+    expect(activity?.activeRoutes?.has('activity-mine-plex')).toBe(true);
+    expect(activity?.activeRoutes?.has('activity-tracearr-user')).toBe(true);
+    // Source masquée du menu : l'entrée reste tant qu'une autre est affichée.
+    services.sidebar = { tautulli: false, emby: false };
+    expect(buildDrawerSections(services)[2]?.items.some((item) => item.key === 'activity')).toBe(
+      true,
+    );
+    services.sidebar = { tautulli: false, emby: false, plex: false };
+    expect(buildDrawerSections(services)[2]?.items.some((item) => item.key === 'activity')).toBe(
+      false,
+    );
   });
 
   it('une seule instance : lien direct « Films » ; Seerr : entrée Demandes avec compteur', () => {
@@ -212,7 +228,7 @@ describe('tiroir', () => {
       section.items.map((item) => item.key),
     );
     // Résumé de la semaine : Tautulli en est une source.
-    expect(keys).toEqual(['sidebar.nav.home', 'weekly-digest', 'tautulli']);
+    expect(keys).toEqual(['sidebar.nav.home', 'weekly-digest', 'activity']);
   });
 
   it('pastille de santé par service et par instance', () => {
@@ -226,6 +242,14 @@ describe('tiroir', () => {
 });
 
 describe('shell : santé et gardes', () => {
+  const defaultWidth = window.innerWidth;
+  beforeEach(() => {
+    setViewportWidth(WIDE_DESKTOP_WIDTH);
+  });
+  afterEach(() => {
+    setViewportWidth(defaultWidth);
+  });
+
   it('entrée Services (admins) : compteur des services qui répondent, lien vers Monitoring (V2)', async () => {
     fakeFetch({ 'GET /api/health/services': () => ({ body: HEALTH }) });
     const { wrapper } = await mountApp(
@@ -236,11 +260,12 @@ describe('shell : santé et gardes', () => {
     const entry = wrapper.get('[data-drawer-item="monitoring"]');
     expect(entry.attributes('href')).toBe('/monitoring');
     expect(entry.text()).toContain(t('sidebar.nav.services'));
-    // Une ligne par instance, services configurés seuls ; couleur d'alerte au premier incident.
+    // Une ligne par instance, services configurés seuls, sans TMDB (même périmètre que le
+    // Monitoring, #309) ; couleur d'alerte au premier incident.
     const count = entry.get('[data-test="drawer-health-count"]');
-    expect(count.text()).toBe('2/4');
-    expect(count.classes()).toContain('sidebar__health--down');
-    expect(count.attributes('aria-label')).toBe(t('sidebar.health.count', { ok: 2, total: 4 }));
+    expect(count.text()).toBe('1/3');
+    expect(count.classes()).toContain('hb-nav-badge--error');
+    expect(count.attributes('aria-label')).toBe(t('sidebar.health.count', { ok: 1, total: 3 }));
     expect(wrapper.find('.health-card').exists()).toBe(false);
   });
 
@@ -266,8 +291,10 @@ describe('shell : santé et gardes', () => {
     expect(drawer.text()).toContain(t('sidebar.section.pipeline'));
   });
 
-  it('débit en direct : somme des clients poussée par le flux, format compact', async () => {
+  it('débit en direct : somme des clients poussée par le flux, pastille « ↓ 4.0 MB/s »', async () => {
     expect(compactSpeed(4 * 1024 ** 2, 'en')).toBe('4.0M');
+    expect(speedParts(22 * 1024 ** 2)).toEqual({ value: 22, digits: 0, unit: 'M' });
+    expect(speedParts(900)).toEqual({ value: 900, digits: 0, unit: '' });
     expect(compactSpeed(512 * 1024, 'fr')).toBe('512K');
     expect(compactSpeed(12.4 * 1024 ** 2, 'en')).toBe('12M');
     expect(compactSpeed(900, 'en')).toBe('900');
@@ -281,7 +308,10 @@ describe('shell : santé et gardes', () => {
     expect(drawer.find('[data-test="drawer-speed"]').exists()).toBe(false);
     downloadSpeeds.qbittorrent = 4 * 1024 ** 2;
     await settle();
-    expect(drawer.get('[data-test="drawer-speed"]').text()).toBe('4.0M');
+    const speed = drawer.get('[data-test="drawer-speed"]');
+    expect(speed.text()).toBe('↓ 4.0 MB/s');
+    expect(speed.classes()).toContain('hb-nav-badge');
+    expect(speed.attributes('aria-label')).toBe('Download speed: 4.0 MB/s');
     downloadSpeeds.qbittorrent = 0;
   });
 
@@ -374,7 +404,10 @@ describe('shell : santé et gardes', () => {
     });
     const services = servicesOf();
     services.states.plex = { configured: true, disabled: false };
-    const { wrapper } = await mountApp('/plex', bootstrapOf({ user: ADMIN, services }));
+    const { wrapper } = await mountApp(
+      '/activite/mon-plex',
+      bootstrapOf({ user: ADMIN, services }),
+    );
     await settle();
     const banner = wrapper.get('[data-test="service-down-banner"]');
     expect(banner.text()).toContain(t('error.service_banner.cta_plex_reconnect'));

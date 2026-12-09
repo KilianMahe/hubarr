@@ -64,6 +64,7 @@ const DIGEST: WeeklyDigest = {
       ],
       topShows: [],
       topClients: [],
+      daily: [],
       truncated: false,
     },
   },

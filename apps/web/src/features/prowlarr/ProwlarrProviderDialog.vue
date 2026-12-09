@@ -30,6 +30,7 @@ import {
   type ProviderFormState,
   type ProwlarrProviderFamily,
 } from './providers';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import EmptyState from '../../components/EmptyState.vue';
 
 const props = defineProps<{ family: ProwlarrProviderFamily; itemId: number | null }>();
@@ -227,17 +228,14 @@ async function save(): Promise<void> {
           @click="select(template)"
         >
           <v-card-text class="d-flex align-center ga-2">
-            <span class="font-weight-medium flex-grow-1">{{
+            <span class="font-weight-bold flex-grow-1">{{
               template.name || template.implementationName || '—'
             }}</span>
-            <v-chip
+            <StatusChip
               v-if="family.showProtocol"
-              size="x-small"
-              label
-              variant="tonal"
-              :color="template.protocol === 'usenet' ? 'info' : 'primary'"
-              >{{ template.protocol === 'usenet' ? 'Usenet' : 'Torrent' }}</v-chip
-            >
+              :label="template.protocol === 'usenet' ? 'Usenet' : 'Torrent'"
+              color="info"
+            />
           </v-card-text>
         </v-card>
       </div>

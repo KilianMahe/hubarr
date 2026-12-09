@@ -54,10 +54,10 @@ function uptimeMeter(period: string, value: number | null) {
 </script>
 
 <template>
-  <v-card variant="flat" border class="monitor-card" :data-monitor="service.key">
+  <v-card class="monitor-card" :data-monitor="service.key">
     <div class="monitor-card__head">
       <ServiceDot :service="service.service" />
-      <h3 class="monitor-card__name text-title-small text-truncate">{{ service.name }}</h3>
+      <h3 class="monitor-card__name text-truncate">{{ service.name }}</h3>
       <StatusDot
         class="text-body-small ms-auto"
         :color="statusColor(service.status)"
@@ -69,7 +69,7 @@ function uptimeMeter(period: string, value: number | null) {
     <dl class="monitor-card__facts text-body-small">
       <div>
         <dt class="text-muted">{{ t('monitoring.latency') }}</dt>
-        <dd class="mono" data-test="monitor-latency">
+        <dd class="num" data-test="monitor-latency">
           {{
             service.latencyMs === null ? '—' : t('monitoring.latency_ms', { ms: service.latencyMs })
           }}
@@ -77,7 +77,7 @@ function uptimeMeter(period: string, value: number | null) {
       </div>
       <div>
         <dt class="text-muted">{{ t('monitoring.version') }}</dt>
-        <dd class="mono text-truncate" data-test="monitor-version">{{ service.version ?? '—' }}</dd>
+        <dd class="num text-truncate" data-test="monitor-version">{{ service.version ?? '—' }}</dd>
       </div>
     </dl>
 
@@ -103,7 +103,14 @@ function uptimeMeter(period: string, value: number | null) {
         v-bind="uptimeMeter(item.label, item.value)"
       >
         <span class="text-label-small text-muted">{{ item.label }}</span>
-        <span class="mono text-body-medium">{{ formatUptime(item.value, locale) }}</span>
+        <span class="num text-body-medium">{{ formatUptime(item.value, locale) }}</span>
+        <span class="monitor-card__gauge" aria-hidden="true">
+          <span
+            v-if="item.value !== null"
+            class="monitor-card__gauge-fill"
+            :style="{ width: `${Math.max(0, Math.min(1, item.value)) * 100}%` }"
+          />
+        </span>
       </div>
     </div>
 
@@ -147,9 +154,13 @@ function uptimeMeter(period: string, value: number | null) {
   gap: 8px;
   min-width: 0;
 }
+/* Nom du service : Sora 16 600, comme les titres des cartes de l'Accueil. */
 .monitor-card__name {
   margin: 0;
   min-width: 0;
+  font-family: var(--hb-font-heading);
+  font-size: 16px;
+  font-weight: 600;
 }
 .monitor-card__facts {
   display: grid;
@@ -179,6 +190,21 @@ function uptimeMeter(period: string, value: number | null) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+/* Jauge de disponibilité : rail `track`, remplissage `primary` (§5). */
+.monitor-card__gauge {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(var(--v-theme-track));
+}
+.monitor-card__gauge-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--v-theme-primary));
 }
 .monitor-card__foot {
   display: flex;

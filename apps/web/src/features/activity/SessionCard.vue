@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Carte d'une lecture en cours (refonte « Salle de contrôle », DESIGN.md §4
-// Activité), commune à Tautulli et Tracearr : affiche (proxy de Hubarr),
+// Carte d'une lecture en cours (refonte Cinéma, design/cinema/DESIGN.md §4
+// Activité ; rayon 24, affiche 46 × 69, pastille de 24 px, rail de 5 px),
+// commune à toutes les sources : affiche (proxy de Hubarr),
 // titre, utilisateur · lecteur · serveur ; mode de lecture en pastille teintée
 // (Direct play vert, Direct stream bleu, Transcodage orange) puis détails
-// techniques en mono (codecs, qualité, débit, LAN/WAN) ; progression en
+// techniques en chiffres tabulaires (codecs, qualité, débit, LAN/WAN) ; progression en
 // accent avec les minutes (« 42 / 112 min ») ou le pourcentage, pause signalée. Un clic ouvre le détail.
 import type { ActivitySession } from '@hubarr/shared';
 import { computed } from 'vue';
@@ -62,13 +63,13 @@ const progress = computed(() =>
         <span v-if="paused" class="session-card__mode session-card__mode--neutral">
           <v-icon :icon="msPauseFill" size="12" />{{ t('dashboard.plex.state.paused') }}
         </span>
-        <span v-if="tech" class="session-card__specs mono text-truncate">{{ tech }}</span>
+        <span v-if="tech" class="session-card__specs num text-truncate">{{ tech }}</span>
       </div>
       <div class="session-card__progress">
         <div class="session-card__bar" aria-hidden="true">
           <span :style="{ width: `${Math.min(100, Math.max(0, session.progressPercent))}%` }" />
         </div>
-        <span class="mono" data-test="session-progress">{{ progress }}</span>
+        <span class="num" data-test="session-progress">{{ progress }}</span>
       </div>
     </div>
   </button>
@@ -82,7 +83,7 @@ const progress = computed(() =>
   height: 100%;
   padding: 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 16px;
+  border-radius: 24px;
   background: rgb(var(--v-theme-surface));
   color: inherit;
   text-align: start;
@@ -97,11 +98,11 @@ const progress = computed(() =>
 }
 .session-card__poster {
   flex: none;
-  width: 64px;
-  aspect-ratio: 2 / 3;
+  width: 46px;
+  height: 69px;
   align-self: flex-start;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 10px;
   background: rgb(var(--v-theme-surface-alt));
 }
 .session-card__poster img {
@@ -139,11 +140,12 @@ const progress = computed(() =>
   flex: none;
   align-items: center;
   gap: 4px;
-  padding: 1px 8px;
-  border-radius: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
   font-size: 0.75rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 24px;
 }
 .session-card__mode--success {
   background: rgb(var(--v-theme-success-soft));
@@ -176,15 +178,15 @@ const progress = computed(() =>
 }
 .session-card__bar {
   flex: 1 1 auto;
-  height: 4px;
+  height: 5px;
   overflow: hidden;
-  border-radius: 2px;
-  background: rgb(var(--v-theme-surface-alt));
+  border-radius: 3px;
+  background: rgb(var(--v-theme-track));
 }
 .session-card__bar span {
   display: block;
   height: 100%;
-  border-radius: 2px;
-  background: rgb(var(--v-theme-primary));
+  border-radius: 3px;
+  background: rgb(var(--v-theme-bar));
 }
 </style>

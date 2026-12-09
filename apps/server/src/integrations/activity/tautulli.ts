@@ -23,6 +23,7 @@ import {
   clampPercent,
   emptyActivity,
   emptyWatchSummary,
+  lastDays,
   resolutionLabel,
   episodeCode,
   float,
@@ -217,6 +218,70 @@ export function normalizeTautulliHistory(data: unknown): TautulliHistoryItem[] {
   });
 }
 
+/**
+ * Lecture de l'historique complet (activité fusionnée) : dates de début et de
+ * fin, durée vue, client et mode de lecture, en plus de la ligne affichée.
+ */
+export interface TautulliPlay {
+  /** Ligne de l'historique (`row_id`), `null` si absente (lecture en cours). */
+  historyId: string | null;
+  ratingKey: string | null;
+  mediaType: string | null;
+  title: string | null;
+  showTitle: string | null;
+  episodeCode: string | null;
+  year: string | null;
+  poster: string | null;
+  userName: string | null;
+  /** Secondes Unix. */
+  startedAt: number;
+  stoppedAt: number | null;
+  /** Durée vue, pauses exclues (ms). */
+  watchedMs: number;
+  percentComplete: number | null;
+  platform: string | null;
+  product: string | null;
+  player: string | null;
+  /** `direct play`, `copy` ou `transcode`. */
+  transcodeDecision: string | null;
+}
+
+export function normalizeTautulliPlays(data: unknown): TautulliPlay[] {
+  return rows(record(data).data).flatMap((r) => {
+    const startedAt = int(r.started) || int(r.date);
+    if (startedAt <= 0) return [];
+    const mediaType = text(r.media_type);
+    const episode = mediaType === 'episode';
+    const stopped = int(r.stopped);
+    const seconds = isNumeric(r.play_duration) ? int(r.play_duration) : int(r.duration);
+    return [
+      {
+        historyId: text(r.row_id) ?? text(r.id),
+        ratingKey: text(r.rating_key),
+        mediaType,
+        // L'épisode lui-même, sans la série (`title`), pas `full_title`.
+        title: text(r.title) ?? text(r.full_title),
+        showTitle: episode ? text(r.grandparent_title) : null,
+        episodeCode: episodeCode(mediaType, r.parent_media_index, r.media_index),
+        year: text(r.year),
+        poster: tautulliPoster(pickPoster(r, mediaType)),
+        userName: text(r.friendly_name) ?? text(r.user),
+        startedAt,
+        stoppedAt: stopped > 0 ? stopped : null,
+        watchedMs: Math.max(0, seconds) * 1000,
+        percentComplete: isNumeric(r.percent_complete) ? int(r.percent_complete) : null,
+        platform: text(r.platform),
+        product: text(r.product),
+        player: text(r.player),
+        transcodeDecision: text(r.transcode_decision),
+      },
+    ];
+  });
+}
+
+/** Lectures lues par page dans l'historique complet. */
+export const TAUTULLI_SCAN_PAGE = 1_000;
+
 export function normalizeTautulliMetadata(
   data: Record<string, unknown>,
 ): NonNullable<TautulliMetadata['metadata']> {
@@ -291,6 +356,7 @@ export function tautulliSummary(
   plays: Chart,
   durations: Chart,
   streams: Chart,
+  nowMs = Date.now(),
 ): WatchSummary {
   const byType = new Map(
     streams.series.map((serie) => [
@@ -299,6 +365,13 @@ export function tautulliSummary(
     ]),
   );
   const streamTotal = chartTotal(streams);
+  // Lectures par jour : catégories `AAAA-MM-JJ` du graphique des lectures.
+  const perDay = new Map(
+    plays.categories.map((day, i) => [
+      day,
+      plays.series.reduce((sum, serie) => sum + (serie.data[i] ?? 0), 0),
+    ]),
+  );
   const media = (list: TautulliStats['topMovies'], kind: string) =>
     list.flatMap((m, i) =>
       m.title === null
@@ -336,6 +409,7 @@ export function tautulliSummary(
           : [rankItem(`client:${i}`, p.platform, p.plays, p.duration * 1000)],
       ),
     ),
+    daily: lastDays(nowMs).map((date) => ({ date, plays: perDay.get(date) ?? 0 })),
     truncated: false,
   };
 }
@@ -433,6 +507,40 @@ export class TautulliClient {
     return data === null ? [] : normalizeTautulliHistory(data);
   }
 
+  /**
+   * Historique depuis `sinceUnix`, le plus récent d'abord, au plus `max`
+   * lectures (`truncated` au-delà) ; `null` si Tautulli ne répond pas.
+   */
+  async scan(
+    sinceUnix: number,
+    max: number,
+  ): Promise<{ plays: TautulliPlay[]; truncated: boolean } | null> {
+    const plays: TautulliPlay[] = [];
+    for (let start = 0; start < max; start += TAUTULLI_SCAN_PAGE) {
+      const data = await this.#data({
+        cmd: 'get_history',
+        length: String(TAUTULLI_SCAN_PAGE),
+        start: String(start),
+        order_column: 'date',
+        order_dir: 'desc',
+      });
+      if (data === null) return start === 0 ? null : { plays, truncated: true };
+      const raw = rows(record(data).data);
+      for (const play of normalizeTautulliPlays(data)) {
+        if (play.startedAt < sinceUnix) return { plays, truncated: false };
+        plays.push(play);
+      }
+      if (raw.length < TAUTULLI_SCAN_PAGE) return { plays, truncated: false };
+    }
+    return { plays: plays.slice(0, max), truncated: true };
+  }
+
+  /** Nom du serveur Plex suivi ; `null` si Tautulli ne répond pas. */
+  async serverName(): Promise<string | null> {
+    const data = await this.#data({ cmd: 'get_server_info' });
+    return data === null || Array.isArray(data) ? null : text(data.pms_name);
+  }
+
   async homeStats(days: number, metric: string, user: string): Promise<TautulliStats> {
     const data = await this.#data({
       cmd: 'get_home_stats',
@@ -445,7 +553,7 @@ export class TautulliClient {
   }
 
   /** Résumé du visionnage des `range` derniers jours ; vide si Tautulli ne répond pas. */
-  async summary(range: WatchSummaryRange): Promise<WatchSummary> {
+  async summary(range: WatchSummaryRange, nowMs = Date.now()): Promise<WatchSummary> {
     const days = String(range);
     const [stats, users, plays, durations, streams] = await Promise.all([
       this.#data({
@@ -473,6 +581,7 @@ export class TautulliClient {
       normalizeTautulliChart(plays),
       normalizeTautulliChart(durations ?? {}),
       normalizeTautulliChart(streams ?? {}),
+      nowMs,
     );
   }
 

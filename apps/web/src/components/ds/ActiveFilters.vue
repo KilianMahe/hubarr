@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Filtres actifs d'une bibliothèque (design/refonte/DESIGN.md §4, plan des
-// écarts C3) : une puce supprimable par filtre (« Qualité : 1080p »), puis
+// Filtres actifs d'une bibliothèque (design/cinema/DESIGN.md §4
+// Films) : une puce supprimable par filtre (« Qualité : 1080p »), puis
 // « Tout effacer ». Rien n'est affiché sans filtre.
 import { useI18n } from 'vue-i18n';
 
@@ -17,6 +17,7 @@ const { t } = useI18n();
       :key="chip.key"
       size="small"
       variant="tonal"
+      color="primary"
       closable
       :close-label="t('media.library.remove_filter', { filter: chip.label })"
       :data-test="`active-filter-${chip.key}`"

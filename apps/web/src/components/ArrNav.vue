@@ -8,10 +8,13 @@
 // de configuration et de système s'ouvrent depuis les paramètres de Hubarr
 // (P5c.4, D140) : sur ces pages, retour aux paramètres et onglets des
 // paramètres du service (groupes, puis pages, P5d.3) remplacent
-// onglets et menu. Refonte §4 : fil d'Ariane « Films / ● Instance ▾ », titre =
-// instance, point d'état dans le sous-titre ; sur mobile, titre « Films » ou
-// « Séries », sélecteur segmenté sous le titre, pages en onglets (`PageHeader`)
-// et onglet « Serveur ».
+// onglets et menu. Cinéma (design/cinema/DESIGN.md §4, `PC-Films`) :
+// vignette du service, surtitre de la famille (et sélecteur d'instance),
+// titre = instance, méta « 16 films · 64,0 Go · v5.14 · /movies · 500 Go
+// libres · En ligne » (état en toutes lettres, `success` ou `error`), actions
+// en boutons de 44 px, onglets soulignés sans icône. Sur mobile (`B2-Films`) :
+// titre « Films » ou « Séries » et compteur (`count`), sélecteur segmenté
+// sous le titre, pages en segmenté (Radarr, Sonarr) ou en onglets.
 import {
   ARR_KINDS,
   SERVICE_SETTINGS,
@@ -35,7 +38,6 @@ import { instancesOf } from '../app/services';
 import { useSessionStore } from '../app/stores/session';
 import { adminMenu } from '../features/arr-admin/admin-pages';
 import PageHeader from './ds/PageHeader.vue';
-import StatusDot from './ds/StatusDot.vue';
 import InstanceSwitcher from './InstanceSwitcher.vue';
 import ServiceSettingsNav from './ServiceSettingsNav.vue';
 
@@ -44,6 +46,8 @@ const props = defineProps<{
   kind?: InstanceType;
   /** Complément du sous-titre (total de la bibliothèque…), après l'instance. */
   subtitle?: string | null | undefined;
+  /** Compteur de la bibliothèque (pastille du titre sur mobile). */
+  count?: number | null | undefined;
 }>();
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -131,8 +135,8 @@ const activeTab = computed(() =>
 
 <template>
   <div>
-    <PageHeader v-if="kind" :service="smAndDown ? undefined : kind" :title="headerTitle">
-      <!-- Fil d'Ariane : famille, puis sélecteur d'instance (grand écran). -->
+    <PageHeader v-if="kind" :service="kind" :title="headerTitle" :count="count">
+      <!-- Surtitre : famille, puis sélecteur d'instance (grand écran). -->
       <template #breadcrumb>
         <span>{{ familyLabel }}</span>
         <template v-if="instances.length > 1">
@@ -141,22 +145,27 @@ const activeTab = computed(() =>
         </template>
       </template>
       <template v-if="subtitle || health || infoParts.length > 0" #subtitle>
-        <span v-if="subtitle">{{ subtitle }}</span>
-        <span
-          v-if="infoParts.length > 0 && !smAndDown"
-          class="arr-nav__info mono"
-          :title="info.data.value?.rootFolders.map((folder) => folder.path).join('\n')"
-          data-test="arr-library-info"
-          >{{ infoParts.join(' · ') }}</span
-        >
-        <StatusDot
-          v-if="health && !smAndDown"
-          :color="health === 'success' ? 'success' : 'error'"
-          :label="
-            health === 'success' ? t('topbar.health.status.ok') : t('topbar.health.status.down')
-          "
-          data-test="arr-instance-health"
-        />
+        <span v-if="subtitle" class="num">{{ subtitle }}</span>
+        <template v-if="infoParts.length > 0 && !smAndDown">
+          <span v-if="subtitle" aria-hidden="true">·</span>
+          <span
+            class="num"
+            :title="info.data.value?.rootFolders.map((folder) => folder.path).join('\n')"
+            data-test="arr-library-info"
+            >{{ infoParts.join(' · ') }}</span
+          >
+        </template>
+        <template v-if="health && !smAndDown">
+          <span aria-hidden="true">·</span>
+          <span
+            class="arr-nav__health"
+            :class="health === 'success' ? 'text-success' : 'text-error'"
+            data-test="arr-instance-health"
+            >{{
+              health === 'success' ? t('topbar.health.status.ok') : t('topbar.health.status.down')
+            }}</span
+          >
+        </template>
       </template>
       <template v-if="$slots.default || settingsEntry" #default>
         <slot />
@@ -166,8 +175,7 @@ const activeTab = computed(() =>
               v-bind="tooltip"
               :to="settingsEntry"
               :icon="msSettings"
-              size="small"
-              variant="text"
+              variant="outlined"
               :aria-label="settingsLabel"
               data-test="arr-settings"
             />
@@ -179,20 +187,13 @@ const activeTab = computed(() =>
       </template>
     </PageHeader>
     <ServiceSettingsNav v-if="settingsPage" />
-    <div v-else-if="!smAndDown" class="arr-nav d-flex align-center mb-3">
-      <v-tabs
-        :model-value="activeTab"
-        color="service-text"
-        density="compact"
-        show-arrows
-        class="arr-nav__tabs"
-      >
+    <div v-else-if="!smAndDown" class="arr-nav d-flex align-center">
+      <v-tabs :model-value="activeTab" slider-color="primary" show-arrows class="arr-nav__tabs">
         <v-tab
           v-for="page in pages"
           :key="page.name"
           :value="page.name"
           :to="{ name: page.name, params: { slug } }"
-          :prepend-icon="page.icon"
           >{{ t(page.labelKey) }}</v-tab
         >
       </v-tabs>
@@ -203,7 +204,7 @@ const activeTab = computed(() =>
             :prepend-icon="msPending"
             :append-icon="msKeyboardArrowDown"
             :variant="adminActive ? 'tonal' : 'text'"
-            :color="adminActive ? 'service-text' : undefined"
+            :color="adminActive ? 'primary' : undefined"
             size="small"
             class="ms-1 flex-shrink-0"
             data-test="arr-admin-menu"
@@ -221,7 +222,7 @@ const activeTab = computed(() =>
               :prepend-icon="item.icon"
               :title="t(item.labelKey)"
               :active="route.name === item.name"
-              color="service-text"
+              color="primary"
               :data-test="`arr-admin-link-${item.name}`"
             />
           </template>
@@ -232,10 +233,11 @@ const activeTab = computed(() =>
 </template>
 
 <style scoped>
-.arr-nav__info {
-  font-size: 0.75rem;
+.arr-nav__health {
+  font-weight: 700;
 }
 .arr-nav {
+  margin-bottom: 20px;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .arr-nav__tabs {

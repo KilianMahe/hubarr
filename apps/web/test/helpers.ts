@@ -14,7 +14,7 @@ import {
   type SettingsResponse,
 } from '@hubarr/shared';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
@@ -129,6 +129,28 @@ export async function settle(): Promise<void> {
 export function setViewportWidth(width: number): void {
   const happy = (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM;
   happy.setViewport({ width, height: 900 });
+}
+
+/** Grand écran (≥ 1280 px) : barre latérale dépliée, sans repli automatique en rail. */
+export const WIDE_DESKTOP_WIDTH = 1440;
+
+/**
+ * Entrée du menu du compte de la barre latérale (Mon profil, À propos, repli
+ * en rail, déconnexion) : ouvre le menu par le profil s'il est fermé. Le menu
+ * est rendu hors du tiroir (`document.body`).
+ */
+export async function accountMenuItem(
+  wrapper: VueWrapper,
+  testId: string,
+): Promise<DOMWrapper<HTMLElement>> {
+  const find = () => document.querySelector<HTMLElement>(`[data-test="${testId}"]`);
+  if (find() === null) {
+    await wrapper.get('[data-test="nav-drawer"] [data-test="drawer-profile"]').trigger('click');
+    await settle();
+  }
+  const element = find();
+  if (element === null) throw new Error(`Entrée ${testId} absente du menu du compte`);
+  return new DOMWrapper(element);
 }
 
 const EMPTY_SERVICE: FlatServiceState = {

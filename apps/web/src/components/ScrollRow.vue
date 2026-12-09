@@ -15,8 +15,8 @@ defineOptions({ inheritAttrs: false });
 const props = withDefaults(
   defineProps<{
     /** Largeur d'une colonne (`120px`), sinon celle de chaque élément. */
-    itemWidth?: string;
-    gap?: number;
+    itemWidth?: string | undefined;
+    gap?: number | undefined;
   }>(),
   { itemWidth: 'max-content', gap: 12 },
 );

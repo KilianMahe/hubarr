@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Carte « Préférences d'affichage » du profil : mode d'ouverture des
 // bibliothèques Radarr et Sonarr, mode et filtre de la liste des torrents, tri
-// de la page Téléchargements, cadence de rafraîchissement (lot 25).
+// de la page Téléchargements, cadence de rafraîchissement (lot 25), entrées du
+// dock mobile (lot 4B, enregistrées par leur propre fenêtre).
 // Préférences du compte, appliquées à chaque ouverture de la page ; seules les
 // lignes des services configurés sont proposées (le rafraîchissement l'est
 // toujours).
@@ -24,6 +25,10 @@ import { api } from '../../app/api/client';
 import { isConfigured } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
+import DockSetting from './DockSetting.vue';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msTune } from '../../components/symbols';
 
 const { t } = useI18n();
 const session = useSessionStore();
@@ -71,7 +76,13 @@ const refreshRateItems = computed(() =>
 );
 
 const save = useMutation({
-  mutationFn: () => api.post('/api/profil/preferences', { ...form }, userPreferencesSchema),
+  // Le dock s'enregistre par sa fenêtre : la valeur du compte est renvoyée telle quelle.
+  mutationFn: () =>
+    api.post(
+      '/api/profil/preferences',
+      { ...form, dock: session.userPreferences.dock },
+      userPreferencesSchema,
+    ),
   onSuccess: (next) => {
     session.setUserPreferences(next);
     notify.success('flash.profile.preferences_updated');
@@ -83,80 +94,113 @@ const save = useMutation({
 </script>
 
 <template>
-  <v-card rounded="xl" class="pa-2" data-test="profile-preferences">
+  <SettingsCard
+    :title="t('profile.preferences.section')"
+    :icon="msTune"
+    :description="t('profile.preferences.hint')"
+    data-test="profile-preferences"
+  >
+    <div class="hb-setting-row">
+      <DockSetting class="flex-grow-1" />
+    </div>
     <v-form @submit.prevent="save.mutate()">
-      <v-card-title class="text-title-medium">{{ t('profile.preferences.section') }}</v-card-title>
-      <v-card-text>
-        <p class="text-body-small text-muted mb-4">{{ t('profile.preferences.hint') }}</p>
-        <v-row density="compact">
-          <v-col v-if="radarr" cols="12" sm="6">
-            <v-select
-              v-model="form.moviesView"
-              :items="libraryItems('films')"
-              :label="t('profile.preferences.movies_view')"
-              data-test="pref-movies-view"
-            />
-          </v-col>
-          <v-col v-if="sonarr" cols="12" sm="6">
-            <v-select
-              v-model="form.seriesView"
-              :items="libraryItems('series')"
-              :label="t('profile.preferences.series_view')"
-              data-test="pref-series-view"
-            />
-          </v-col>
-          <template v-if="torrents">
-            <v-col cols="12" sm="6">
-              <v-select
-                v-model="form.torrentsView"
-                :items="torrentViewItems"
-                :label="t('profile.preferences.torrents_view')"
-                data-test="pref-torrents-view"
-              />
-            </v-col>
-            <v-col cols="12" sm="6">
-              <v-select
-                v-model="form.torrentsFilter"
-                :items="torrentFilterItems"
-                :label="t('profile.preferences.torrents_filter')"
-                :hint="
-                  form.torrentsFilter === 'stalled' ? t('profile.preferences.stalled_hint') : ''
-                "
-                persistent-hint
-                data-test="pref-torrents-filter"
-              />
-            </v-col>
-          </template>
-          <v-col v-if="downloads" cols="12" sm="6">
-            <v-select
-              v-model="form.downloadsSort"
-              :items="downloadSortItems"
-              :label="t('profile.preferences.downloads_sort')"
-              data-test="pref-downloads-sort"
-            />
-          </v-col>
-          <v-col cols="12" sm="6">
-            <v-select
-              v-model="form.refreshRate"
-              :items="refreshRateItems"
-              :label="t('profile.preferences.refresh_rate')"
-              :hint="t(`profile.preferences.refresh_rate_hints.${form.refreshRate}`)"
-              persistent-hint
-              data-test="pref-refresh-rate"
-            />
-          </v-col>
-        </v-row>
-      </v-card-text>
-      <v-card-actions class="justify-end px-4 pb-4">
+      <SettingRow
+        v-if="radarr"
+        v-slot="{ labelId, helpId }"
+        :title="t('profile.preferences.movies_view')"
+      >
+        <v-select
+          v-model="form.moviesView"
+          :items="libraryItems('films')"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          data-test="pref-movies-view"
+        />
+      </SettingRow>
+      <SettingRow
+        v-if="sonarr"
+        v-slot="{ labelId, helpId }"
+        :title="t('profile.preferences.series_view')"
+      >
+        <v-select
+          v-model="form.seriesView"
+          :items="libraryItems('series')"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          data-test="pref-series-view"
+        />
+      </SettingRow>
+      <SettingRow
+        v-if="torrents"
+        v-slot="{ labelId, helpId }"
+        :title="t('profile.preferences.torrents_view')"
+      >
+        <v-select
+          v-model="form.torrentsView"
+          :items="torrentViewItems"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          data-test="pref-torrents-view"
+        />
+      </SettingRow>
+      <SettingRow
+        v-if="torrents"
+        v-slot="{ labelId, helpId }"
+        :title="t('profile.preferences.torrents_filter')"
+        :help="
+          form.torrentsFilter === 'stalled' ? t('profile.preferences.stalled_hint') : undefined
+        "
+      >
+        <v-select
+          v-model="form.torrentsFilter"
+          :items="torrentFilterItems"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          data-test="pref-torrents-filter"
+        />
+      </SettingRow>
+      <SettingRow
+        v-if="downloads"
+        v-slot="{ labelId, helpId }"
+        :title="t('profile.preferences.downloads_sort')"
+      >
+        <v-select
+          v-model="form.downloadsSort"
+          :items="downloadSortItems"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          data-test="pref-downloads-sort"
+        />
+      </SettingRow>
+      <SettingRow
+        v-slot="{ labelId, helpId }"
+        :title="t('profile.preferences.refresh_rate')"
+        :help="t(`profile.preferences.refresh_rate_hints.${form.refreshRate}`)"
+      >
+        <v-select
+          v-model="form.refreshRate"
+          :items="refreshRateItems"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          data-test="pref-refresh-rate"
+        />
+      </SettingRow>
+      <div class="hb-settings-card__footer">
         <v-btn
           type="submit"
-          color="service"
+          color="primary"
           variant="flat"
           :loading="save.isPending.value"
           data-test="profile-preferences-save"
           >{{ t('common.action.save') }}</v-btn
         >
-      </v-card-actions>
+      </div>
     </v-form>
-  </v-card>
+  </SettingsCard>
 </template>

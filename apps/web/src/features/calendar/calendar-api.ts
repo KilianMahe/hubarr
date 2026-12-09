@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Calendrier (`/api/calendrier`) : appel et logique d'affichage testée hors
-// composants (refonte « Salle de contrôle », design/refonte/DESIGN.md §4
+// composants (design/cinema/DESIGN.md §4
 // Calendrier) : filtres (type, statuts, instances, non suivis, sous-types de
 // sortie) mémorisés dans le navigateur, grille du mois, résumé d'un jour
 // (points films / épisodes / albums / livres, nouvelle saison) et ordre de la liste du jour.

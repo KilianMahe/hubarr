@@ -4,6 +4,8 @@
 // avec la croix de fermeture commune (sans titre). `focusCancel` place le
 // focus sur « Annuler » à l'ouverture (action destructive : schéma « alert
 // dialog » de Radix, une validation au clavier par mégarde ne détruit rien).
+// Habillage Cinéma (design/cinema/DESIGN.md §5) : Annuler en secondaire,
+// confirmation pleine (`primary`, ou `error` pour une action destructive).
 import { nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
@@ -46,16 +48,13 @@ function confirm(): void {
   <component :is="smAndDown ? VBottomSheet : VDialog" v-model="open" max-width="420">
     <v-card>
       <DialogTitle @close="open = false" />
-      <v-card-text class="text-body-large pt-0" style="white-space: pre-line">{{
-        message
-      }}</v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn ref="cancel" variant="text" data-test="confirm-cancel" @click="open = false">{{
+      <v-card-text class="confirm-dialog__message pt-0">{{ message }}</v-card-text>
+      <v-card-actions class="confirm-dialog__actions">
+        <v-btn ref="cancel" variant="outlined" data-test="confirm-cancel" @click="open = false">{{
           t('common.action.cancel')
         }}</v-btn>
         <v-btn
-          :color="danger ? 'error' : 'service'"
+          :color="danger ? 'error' : 'primary'"
           variant="flat"
           data-test="confirm"
           @click="confirm"
@@ -65,3 +64,16 @@ function confirm(): void {
     </v-card>
   </component>
 </template>
+
+<style scoped>
+.confirm-dialog__message {
+  font-size: 15px;
+  white-space: pre-line;
+}
+.confirm-dialog__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 24px 20px;
+}
+</style>

@@ -11,13 +11,15 @@ La page **Paramètres** (`/admin/settings`, menu du compte ou bas du menu latér
 | **Notifications**   | [Notifications](#notifications)                                                                                                                                                                                                                                            | `/admin/settings/notifications`                                                                                                    |
 | **Système**         | [Sauvegarde](#sauvegarde), [Journal d'activité](#journal-d-activite), [Journaux](#journaux)                                                                                                                                                                                | `/admin/settings/system/backup`, `…/audit`, `…/logs`                                                                               |
 
-Sur ordinateur, les groupes et leurs sections sont listés à gauche et `/admin/settings` ouvre **Services externes**. Sur mobile, `/admin/settings` liste les sections ; chacune s'ouvre en page, titrée par son nom, avec un bouton retour vers la liste. Les anciennes adresses (`/admin/settings#section-users`…) mènent toujours à leur section.
+Sur ordinateur, les six groupes sont des onglets sous le titre de la page, et un groupe de plusieurs sections les montre en puces sous les onglets ; `/admin/settings` ouvre **Services externes**. Le contenu fait 1000 px de large au plus, les réglages se présentent en lignes (titre et aide à gauche, contrôle à droite). Sur mobile, `/admin/settings` liste les sections en cartes groupées par famille ; chacune s'ouvre en page, titrée par son nom avec son groupe en sous-titre, avec un bouton retour vers la liste. Les anciennes adresses (`/admin/settings#section-users`…) mènent toujours à leur section.
+
+**Rechercher un réglage** retrouve un réglage par son nom ou son texte d'aide, dans la langue de l'interface, sans tenir compte des majuscules ni des accents : le champ est à droite du titre sur ordinateur, au-dessus de la liste des sections sur mobile. Les résultats sont groupés par section, les plus pertinents d'abord, et comprennent les sections et les services par leur nom ; les réglages d'un service non configuré sont écartés. Utilisez les flèches et **Entrée**, ou cliquez sur un résultat : sa section s'ouvre, la page défile jusqu'au réglage, l'encadre un instant et y place le curseur. **Échap** ferme la liste, puis vide le champ.
 
 ## Services externes
 
 Les services sont regroupés par catégorie : médias (TMDb, Radarr, Sonarr), indexeurs et demandes (Prowlarr, Seerr), téléchargements (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) et supervision (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr). Les services déjà connectés apparaissent en premier, ouverts.
 
-La section **Services externes** indique combien de services sont connectés à côté de son titre, avec un champ de recherche à droite. Les services sont regroupés par famille ; chacun montre son état par un point (**En ligne**, **Injoignable**, **Non configuré**…). Pour Radarr et Sonarr, chaque instance est une ligne : son repère de couleur, son nom et le badge **Défaut**, son URL, son état (ou le résultat du dernier test), l'interrupteur d'activation, **Tester**, **Modifier** et un menu (définir par défaut, supprimer) ; **+ Ajouter une instance Radarr** est dessous.
+La section **Services externes** indique combien de services sont connectés à côté de son titre, avec un champ de recherche à droite. Les services sont regroupés par famille, une carte par famille, chaque service étant une ligne qui se déplie (chevron) ; chacun montre son état par un point (**En ligne**, **Injoignable**, **Non configuré**…). Pour Radarr et Sonarr, chaque instance est une ligne : son repère de couleur, son nom et le badge **Défaut**, son URL, son état (ou le résultat du dernier test), **Dans le menu**, l'interrupteur d'activation, **Tester**, **Modifier** et un menu (définir par défaut, supprimer) ; sur mobile, **Dans le menu** est un interrupteur à côté de **Modifier**, et l'activation passe dans le menu de l'instance. **+ Ajouter une instance Radarr** est dessous.
 
 Pour chaque service :
 
@@ -32,7 +34,7 @@ Les URL `file://`, `gopher://`… et les adresses de lien local (`169.254.x.x`, 
 
 ### Administration des services
 
-Les cartes de Prowlarr et Seerr ont un bouton **Paramètres** à côté de **Enregistrer** ; pour Radarr et Sonarr, c'est l'icône en forme de roue dentée à côté du test de chaque instance activée. Il ouvre une page dédiée aux réglages du service dans Hubarr, avec deux rangées d'onglets : les **groupes** (configuration, système…), puis les **pages** du groupe (profils, indexeurs, clients, notifications, général, état, tâches, journaux, sauvegardes, mises à jour…). Chaque page garde son adresse et propose un bouton **Retour aux paramètres**. Sur mobile, les groupes sont dans la barre du bas (un appui sur un groupe liste ses pages) et la barre du haut nomme le service et la page (« Sonarr · Tâches »).
+Les cartes de Prowlarr et Seerr ont un bouton **Paramètres** à côté de **Enregistrer** ; pour Radarr et Sonarr, c'est l'icône en forme de roue dentée à côté du test de chaque instance activée. Il ouvre une page dédiée aux réglages du service dans Hubarr, avec deux rangées d'onglets : les **groupes** (configuration, système…), puis les **pages** du groupe (profils, indexeurs, clients, notifications, général, état, tâches, journaux, sauvegardes, mises à jour…). Chaque page garde son adresse et propose un bouton **Retour aux paramètres**. Sur mobile, les groupes sont les onglets sous le titre (un appui sur un groupe liste ses pages) et le titre nomme le service et la page (« Sonarr · Tâches »).
 
 ### Plusieurs instances Radarr ou Sonarr
 
@@ -58,12 +60,15 @@ Comptes qui peuvent se connecter à Hubarr, leur rôle et leur accès à chaque 
 
 ## Affichage
 
+Sur ordinateur, les préférences sont rangées en cartes (**Général**, **Date et heure**, **Données en direct**) : choix courts en segmentés, longues listes en menus déroulants, oui/non en interrupteurs ; les formats de date et d'heure montrent un aperçu (**Aperçu : 21/04/2026**). Sur mobile, ce sont des champs dans une carte **Préférences**. Chaque changement de cette page est enregistré et appliqué tout de suite, sans bouton d'enregistrement (**Enregistré** s'affiche à côté du titre) ; si l'enregistrement échoue, la valeur précédente revient.
+
+- **Thème** : **Clair**, **Sombre** ou **Auto**, propre à ce navigateur. **Auto** suit le réglage clair ou sombre du système, et change avec lui. Le bouton clair/sombre du menu latéral force le thème inverse de celui affiché.
 - **Page d'accueil** : tableau de bord, recherche (TMDb), films, séries, qBittorrent ou dernière page visitée. Si la page choisie n'est pas disponible, Hubarr ouvre le premier service configuré.
 - **Toasts** : désactivés, seules les erreurs affichent encore un toast ; les confirmations de vos actions vont alors dans le [centre de notifications](./tableau-de-bord.md#centre-de-notifications).
 - **Fuseau horaire**, **formats de date et d'heure** ; par défaut, le fuseau du système (`TZ`).
-- **Rafraîchissement** de qBittorrent, Deluge et Transmission, **source de l'activité en direct** et **éléments par page**.
+- **Rafraîchissement** de qBittorrent, Transmission et Deluge (seulement pour les clients configurés), **source de l'activité en direct** et **éléments par page**.
 - **Badges de sous-titres dans les bibliothèques** : badge Bazarr (« Manquant n », « Sous-titres ») sur les affiches Radarr et Sonarr ; les fiches montrent toujours les langues ([Bazarr](./bazarr.md#sous-titres-dans-les-fiches)).
-- **Visibilité dans le menu latéral** de chaque service et du calendrier ; la découverte (avec l'explorateur et la watchlist) et le calendrier sont des onglets de l'**Accueil**, masqués avec leur entrée.
+- **Menu latéral** : sur ordinateur, une puce cochée par service et pour le calendrier, rangées par famille, avec le nombre d'entrées visibles, **Tout masquer** et **Tout afficher**, et un **Aperçu du menu** qui barre les entrées décochées ; sur mobile, une ligne par service au nom de son entrée de menu (**Films** · Radarr), un service non activé grisé ; la découverte (avec l'explorateur et la watchlist) et le calendrier sont des onglets de l'**Accueil**, masqués avec leur entrée. En dessous, **Dans le dock** règle les entrées de votre propre dock mobile (préférence de votre compte, aussi dans votre profil : voir [Premier démarrage](./premier-demarrage.md#sur-mobile)).
 - **Disposition par défaut de l'accueil** : ordre (glisser une section par sa poignée, ou boutons Monter/Descendre) et sections affichées, pour les comptes qui n'ont pas arrangé leur propre accueil ([disposition](./tableau-de-bord.md#disposition-widgets)).
 
 ::: tip Rafraîchissement et temps réel
@@ -74,7 +79,7 @@ Le rafraîchissement d'un client torrent règle la surveillance globale sur les 
 
 ## Langues
 
-Langue de l'interface de Hubarr et langue des métadonnées TMDb, puis langue de l'interface de chaque service connecté : Radarr (interface et informations des films, par instance), Sonarr (interface, par instance), Prowlarr et Seerr. Un service injoignable est signalé ; les autres sont enregistrés quand même.
+Langue de l'interface de Hubarr et langue des métadonnées TMDb, puis langue de l'interface de chaque service connecté : Radarr (interface et informations des films, par instance), Sonarr (interface, par instance), Prowlarr et Seerr. Chaque langue est nommée dans la langue de l'interface, quel que soit le service. Un service injoignable est signalé ; les autres sont enregistrés quand même.
 
 ## Tâches planifiées
 
@@ -96,7 +101,7 @@ Envoi des événements de Hubarr à des canaux (ntfy, Discord, Pushover, webhook
 
 ## Téléchargements bloqués
 
-Délai avant qu'un téléchargement qui ne progresse plus soit signalé dans **À traiter**, et remplacement automatique facultatif (suppression, liste noire et nouvelle recherche). Voir [Téléchargements bloqués](./telechargements-bloques.md).
+Délai avant qu'un téléchargement qui ne progresse plus soit signalé dans **À faire**, et remplacement automatique facultatif (suppression, liste noire et nouvelle recherche). Voir [Téléchargements bloqués](./telechargements-bloques.md).
 
 ## Alertes de lecture
 

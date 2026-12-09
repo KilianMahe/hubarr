@@ -7,6 +7,7 @@
 // filtrée se télécharge en `.jsonl`. L'ancienne adresse `admin/logs` y mène.
 import { LOG_LEVEL_NAMES, type LogEntry, type LogLevelName, type LogsFilter } from '@hubarr/shared';
 import { msDownload, msFindInPage, msRefresh, msSearch } from '../../components/symbols';
+import SettingsSectionHead from '../settings/SettingsSectionHead.vue';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -109,67 +110,61 @@ function resetFilters(): void {
 
 <template>
   <section id="section-logs" data-section="logs">
-    <div class="logs-head mb-4">
-      <div class="logs-head__text">
-        <h2 class="text-title-large mb-1">{{ t('admin.logs.title') }}</h2>
-        <p v-if="subtitle" class="text-body-medium text-muted" data-test="logs-subtitle">
-          {{ subtitle }}
-        </p>
-      </div>
-      <v-btn
-        :icon="msRefresh"
-        :aria-label="t('common.action.refresh')"
-        :loading="logs.isFetching.value"
-        variant="text"
-        data-test="logs-refresh"
-        @click="logs.refetch()"
-      />
-      <v-btn
-        :icon="msDownload"
-        :aria-label="t('admin.logs.download')"
-        :href="exportHref"
-        download
-        variant="text"
-        data-test="logs-download"
-      />
-    </div>
+    <SettingsSectionHead :title="t('admin.logs.title')">
+      <template v-if="subtitle" #description>
+        <span data-test="logs-subtitle">{{ subtitle }}</span>
+      </template>
+      <template #actions>
+        <v-btn
+          :icon="msRefresh"
+          :aria-label="t('common.action.refresh')"
+          :loading="logs.isFetching.value"
+          variant="outlined"
+          data-test="logs-refresh"
+          @click="logs.refetch()"
+        />
+        <v-btn
+          :icon="msDownload"
+          :aria-label="t('admin.logs.download')"
+          :href="exportHref"
+          download
+          variant="outlined"
+          data-test="logs-download"
+        />
+      </template>
+    </SettingsSectionHead>
 
     <div class="logs-filters">
-      <v-select
+      <v-filter-select
         v-model="level"
+        variant="outlined"
         :items="levelItems"
         :label="t('admin.logs.filter.level')"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         data-test="logs-level"
       />
-      <v-select
+      <v-filter-select
         v-model="service"
+        variant="outlined"
         :items="serviceItems"
         :label="t('admin.logs.filter.service')"
         :no-data-text="t('admin.logs.filter.no_service')"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         data-test="logs-service"
       />
-      <v-text-field
+      <v-filter-field
         v-model="search"
+        variant="outlined"
         :label="t('admin.logs.filter.search')"
         :prepend-inner-icon="msSearch"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         class="logs-filters__search"
         data-test="logs-search"
       />
       <v-switch
         v-model="autoRefresh"
         :label="t('admin.logs.auto_refresh')"
+        data-setting="logs-auto-refresh"
         color="primary"
         density="compact"
         hide-details
@@ -194,32 +189,38 @@ function resetFilters(): void {
       }}</v-btn>
     </EmptyState>
     <template v-else>
-      <v-list lines="two" density="compact" class="bg-transparent pa-0" data-test="logs-list">
-        <v-list-item
+      <ul class="hb-list-card" data-test="logs-list">
+        <!-- Toute la ligne ouvre le détail à la souris ; le message est le
+             bouton du clavier et des lecteurs d'écran. -->
+        <li
           v-for="entry in entries"
           :key="entry.id"
-          rounded="lg"
-          class="log-row"
+          class="hb-list-card__row hb-list-card__row--clickable log-row"
           :data-test="`log-${entry.id}`"
           @click="selected = entry"
         >
-          <template #prepend>
-            <v-chip
-              :color="levelColor(entry.level)"
-              size="x-small"
-              variant="tonal"
-              label
-              class="log-row__level me-3"
-              >{{ t(`admin.logs.level.${entry.level}`) }}</v-chip
+          <v-chip
+            :color="levelColor(entry.level)"
+            size="x-small"
+            variant="tonal"
+            class="log-row__level"
+            >{{ t(`admin.logs.level.${entry.level}`) }}</v-chip
+          >
+          <div class="hb-list-card__main">
+            <button
+              type="button"
+              class="hb-list-card__open code log-row__msg"
+              @click.stop="selected = entry"
             >
-          </template>
-          <v-list-item-title class="log-row__msg">{{ entry.msg || '—' }}</v-list-item-title>
-          <v-list-item-subtitle>
-            {{ format.dateTime(entry.time, true)
-            }}<template v-if="entry.service"> · {{ logServiceLabel(entry.service) }}</template>
-          </v-list-item-subtitle>
-        </v-list-item>
-      </v-list>
+              {{ entry.msg || '—' }}
+            </button>
+            <div class="hb-list-card__meta num">
+              {{ format.dateTime(entry.time, true)
+              }}<template v-if="entry.service"> · {{ logServiceLabel(entry.service) }}</template>
+            </div>
+          </div>
+        </li>
+      </ul>
       <div v-if="logs.hasNextPage.value" class="d-flex justify-center my-4">
         <v-btn
           variant="tonal"
@@ -236,15 +237,7 @@ function resetFilters(): void {
 </template>
 
 <style scoped>
-.logs-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-.logs-head__text {
-  flex: 1;
-  min-width: 0;
-}
+/* Filtres en pilules ; l'actualisation automatique à leur suite. */
 .logs-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -252,19 +245,24 @@ function resetFilters(): void {
   align-items: center;
   margin-bottom: 16px;
 }
+.log-row {
+  align-items: flex-start;
+}
+/* Message en mono (vrai journal), deux lignes au plus. */
 .log-row__msg {
-  font-family: var(--hb-font-mono);
-  font-size: 0.85rem;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
   white-space: normal;
   word-break: break-word;
-  display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .log-row__level {
+  flex: none;
   min-width: 64px;
   justify-content: center;
+  margin-top: 2px;
 }
 </style>

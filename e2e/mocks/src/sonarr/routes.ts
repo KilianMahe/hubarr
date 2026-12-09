@@ -475,17 +475,67 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
   });
 
   // ── Calendrier, manquants, cutoff ─────────────────────────────────────────
+  // Épisodes propres au calendrier, datés par rapport au jour de l'exécution
+  // (hors de la bibliothèque : ni manquants, ni fichiers) : aujourd'hui, une
+  // première de saison à venir et un épisode téléchargé ; demain, trois
+  // épisodes d'une même série (groupe dépliable), dont une première de saison.
+  const calendarExtras = (): MockEpisode[] => {
+    const at = (days: number, hour: number) => {
+      const date = new Date(now() + days * 86_400_000);
+      date.setUTCHours(hour, 0, 0, 0);
+      return date.toISOString();
+    };
+    // Première de saison toujours à venir et toujours datée d'aujourd'hui (UTC),
+    // quelle que soit l'heure de l'exécution : une heure plus tard, au plus
+    // tard à 23:59. Une heure fixe (12:00) la rendait déjà diffusée, donc
+    // manquante, l'après-midi.
+    const upcomingToday = () => {
+      const end = new Date(now());
+      end.setUTCHours(23, 59, 0, 0);
+      return new Date(Math.min(now() + 3_600_000, end.getTime())).toISOString();
+    };
+    const byTitle = (title: string) => state.series.find((entry) => entry.title === title);
+    const rows: [title: string, season: number, number: number, air: string, file: boolean][] = [
+      ['Les Veilleurs', 3, 1, upcomingToday(), false],
+      ['Brume', 4, 2, at(0, 6), true],
+      ['Relais 19', 2, 1, at(1, 12), false],
+      ['Relais 19', 2, 2, at(1, 13), false],
+      ['Relais 19', 2, 3, at(1, 14), false],
+    ];
+    return rows.flatMap(([title, season, number, air, file], index) => {
+      const series = byTitle(title);
+      if (series === undefined) return [];
+      return [
+        {
+          id: 990_000 + index,
+          seriesId: series.id,
+          tvdbId: 990_000 + index,
+          seasonNumber: season,
+          episodeNumber: number,
+          title: `Épisode ${number}`,
+          overview: '',
+          airDate: air.slice(0, 10),
+          airDateUtc: air,
+          hasFile: file,
+          monitored: true,
+          episodeFileId: 0,
+          runtime: 45,
+        },
+      ];
+    });
+  };
   app.get('/api/v3/calendar', async () => {
     const end = now() + 14 * 86_400_000;
-    return state.episodes
-      .filter((episode) => {
+    return [
+      ...state.episodes.filter((episode) => {
         const time = Date.parse(episode.airDateUtc);
         return time >= now() - 86_400_000 && time <= end;
-      })
-      .map((episode) => {
-        const series = findSeries(episode.seriesId);
-        return { ...episode, series: series === undefined ? undefined : withStats(series) };
-      });
+      }),
+      ...calendarExtras(),
+    ].map((episode) => {
+      const series = findSeries(episode.seriesId);
+      return { ...episode, series: series === undefined ? undefined : withStats(series) };
+    });
   });
   const withSeries = (episode: MockEpisode) => {
     const series = findSeries(episode.seriesId);

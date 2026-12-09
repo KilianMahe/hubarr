@@ -17,7 +17,10 @@ import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
 import { apiErrorText } from '../../app/api/error-text';
 import { useNotifyStore } from '../../app/stores/notify';
-import { msRefresh } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msHourglassTop, msRefresh } from '../../components/symbols';
+import SettingsSectionHead from './SettingsSectionHead.vue';
 
 const STALLED_KEY = ['admin', 'settings', 'stalled'] as const;
 const URL = '/api/admin/settings/stalled';
@@ -90,83 +93,91 @@ const check = useMutation({
 
 <template>
   <section id="section-stalled" data-section="stalled">
-    <h2 class="text-title-large mb-1">{{ t('admin.stalled.title') }}</h2>
-    <p class="text-body-medium text-muted mb-4">{{ t('admin.stalled.description') }}</p>
+    <SettingsSectionHead
+      :title="t('admin.stalled.title')"
+      :description="t('admin.stalled.description')"
+    />
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="query.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <v-form v-else @submit.prevent="valid && save.mutate()">
-      <v-card variant="outlined" class="mb-4">
-        <v-card-text class="stalled-grid">
+    <v-form v-else class="hb-stack" @submit.prevent="valid && save.mutate()">
+      <SettingsCard :title="t('admin.stalled.rules_title')" :icon="msHourglassTop">
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.stalled.threshold')"
+          :help="t('admin.stalled.threshold_hint')"
+        >
           <v-text-field
             v-model.number="form.thresholdMinutes"
             type="number"
             :min="1"
             :max="1440"
-            :label="t('admin.stalled.threshold')"
-            :hint="t('admin.stalled.threshold_hint')"
-            persistent-hint
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
             :suffix="t('admin.stalled.minutes')"
             :rules="[between(1, 1440)]"
+            density="compact"
             data-test="stalled-threshold"
+            data-setting="stalled-threshold"
           />
-          <div class="stalled-grid__full">
-            <v-switch
-              v-model="form.autoAction"
-              color="primary"
-              :label="t('admin.stalled.auto_action')"
-              :hint="t('admin.stalled.auto_action_hint')"
-              persistent-hint
-              inset
-              data-test="stalled-auto"
-            />
-          </div>
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.stalled.auto_action')"
+          :help="t('admin.stalled.auto_action_hint')"
+          inline
+        >
+          <v-switch
+            v-model="form.autoAction"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            hide-details
+            data-test="stalled-auto"
+            data-setting="stalled-auto"
+          />
+        </SettingRow>
+        <SettingRow
+          v-if="form.autoAction"
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.stalled.auto_action_minutes')"
+          :help="t('admin.stalled.auto_action_minutes_hint')"
+        >
           <v-text-field
-            v-if="form.autoAction"
             v-model.number="form.autoActionMinutes"
             type="number"
             :min="15"
             :max="1440"
-            :label="t('admin.stalled.auto_action_minutes')"
-            :hint="t('admin.stalled.auto_action_minutes_hint')"
-            persistent-hint
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
             :suffix="t('admin.stalled.minutes')"
             :rules="[between(15, 1440)]"
+            density="compact"
             data-test="stalled-auto-minutes"
           />
-        </v-card-text>
-      </v-card>
-      <div class="d-flex flex-wrap ga-2">
-        <v-btn
-          type="submit"
-          color="primary"
-          :disabled="!dirty || !valid"
-          :loading="save.isPending.value"
-          data-test="stalled-save"
-          >{{ t('common.action.save') }}</v-btn
-        >
+        </SettingRow>
+      </SettingsCard>
+      <div class="d-flex flex-wrap justify-end ga-2">
         <v-btn
           variant="tonal"
+          color="primary"
           :prepend-icon="msRefresh"
           :loading="check.isPending.value"
           data-test="stalled-check"
           @click="check.mutate()"
           >{{ t('admin.stalled.check') }}</v-btn
         >
+        <v-btn
+          type="submit"
+          color="primary"
+          variant="flat"
+          :disabled="!dirty || !valid"
+          :loading="save.isPending.value"
+          data-test="stalled-save"
+          >{{ t('common.action.save') }}</v-btn
+        >
       </div>
     </v-form>
   </section>
 </template>
-
-<style scoped>
-.stalled-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px 16px;
-}
-.stalled-grid__full {
-  grid-column: 1 / -1;
-}
-</style>

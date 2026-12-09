@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Calendrier (refonte « Salle de contrôle », design/refonte/DESIGN.md §4
-// Calendrier et §4 bis) : sorties Radarr, épisodes Sonarr et sorties d'albums
-// Lidarr (lot 35c) de toutes les instances, dédoublonnés par le serveur. Carte mois à points (aucun titre
-// dans la grille, conçue pour 1 000+ sorties) et liste du jour choisi, à
-// droite sur grand écran, dessous sur mobile. En-tête : type (segmenté),
-// Filtres (statuts, instances, non suivis, sous-types ; mémorisés dans le
-// navigateur), iCal. `?date=AAAA-MM-JJ` choisit le jour à l'ouverture.
+// Calendrier (design/cinema/DESIGN.md §4 Calendrier, `PC-Calendrier`,
+// `B2-Agenda`) : sorties Radarr, épisodes Sonarr, albums Lidarr et livres
+// Chaptarr de toutes les instances, dédoublonnés par le serveur. Carte du mois
+// à points (aucun titre dans la grille, conçue pour 1 000+ sorties, 640 px au
+// plus) et liste du jour choisi, à droite sur grand écran, dessous sinon.
+// En-tête PC : type en puces, « Filtres · N » (statuts, instances, non suivis,
+// sous-types ; mémorisés dans le navigateur), iCal. Mobile : un bouton rond
+// Filtres à pastille de compteur, qui ouvre une feuille du bas (type et iCal
+// compris). `?date=AAAA-MM-JJ` choisit le jour à l'ouverture.
 // Bannières « injoignable » par service ; une sortie ouvre l'aperçu rapide
 // (film, série) ou la fiche de l'album.
 import { CHAPTARR_CALENDAR_SLUG, dayInZone, type CalendarEvent } from '@hubarr/shared';
@@ -18,9 +20,9 @@ import { useDisplay } from 'vuetify';
 import { VBottomSheet } from 'vuetify/components';
 import DialogTitle from '../../components/DialogTitle.vue';
 import PageHeader from '../../components/ds/PageHeader.vue';
-import SegmentedControl from '../../components/ds/SegmentedControl.vue';
-import type { SegmentedOption } from '../../components/ds/types';
-import { msContentCopy, msFilterList } from '../../components/symbols';
+import FilterChips from '../../components/ds/FilterChips.vue';
+import type { FilterChipOption } from '../../components/ds/types';
+import { msCalendarMonth, msContentCopy, msFilterList } from '../../components/symbols';
 import { absoluteAppUrl } from '../../app/base-path';
 import { openQuickLook } from '../../app/overlays';
 import { useNotifyStore } from '../../app/stores/notify';
@@ -102,45 +104,41 @@ const colors = computed(() => ({
   album: serviceColor('lidarr', theme.dark.value),
   book: serviceColor('chaptarr', theme.dark.value),
 }));
+/** Films et épisodes proposés quand Radarr, ou Sonarr, est lisible. */
+const showFilms = computed(() => query.data.value?.radarrConfigured !== false);
+const showEpisodes = computed(() => query.data.value?.sonarrConfigured !== false);
 /** Albums proposés quand une instance Lidarr est lisible (lot 35c). */
 const showAlbums = computed(() => query.data.value?.lidarrConfigured === true);
 /** Livres proposés quand Chaptarr est lisible (lot 36c). */
 const showBooks = computed(() => query.data.value?.chaptarrConfigured === true);
-const kindOptions = computed<SegmentedOption<KindFilter>[]>(() => [
-  { value: 'all', label: t('calendar.filter.all'), dataTest: 'calendar-kind-all' },
-  {
-    value: 'film',
-    label: t('calendar.legend.film'),
-    dot: colors.value.film,
-    dataTest: 'calendar-kind-film',
-  },
-  {
-    value: 'episode',
-    label: t('calendar.legend.episode'),
-    dot: colors.value.episode,
-    dataTest: 'calendar-kind-episode',
-  },
-  ...(showAlbums.value
+/** Puces de type (`calendar-kind-*`), point de couleur du service en repère. */
+const kindOptions = computed<FilterChipOption<KindFilter>[]>(() => [
+  { value: 'all', label: t('calendar.filter.all') },
+  ...(showFilms.value
+    ? [{ value: 'film' as const, label: t('calendar.legend.film'), dot: colors.value.film }]
+    : []),
+  ...(showEpisodes.value
     ? [
         {
-          value: 'album' as const,
-          label: t('calendar.legend.album'),
-          dot: colors.value.album,
-          dataTest: 'calendar-kind-album',
+          value: 'episode' as const,
+          label: t('calendar.legend.episode'),
+          dot: colors.value.episode,
         },
       ]
+    : []),
+  ...(showAlbums.value
+    ? [{ value: 'album' as const, label: t('calendar.legend.album'), dot: colors.value.album }]
     : []),
   ...(showBooks.value
-    ? [
-        {
-          value: 'book' as const,
-          label: t('calendar.legend.book'),
-          dot: colors.value.book,
-          dataTest: 'calendar-kind-book',
-        },
-      ]
+    ? [{ value: 'book' as const, label: t('calendar.legend.book'), dot: colors.value.book }]
     : []),
 ]);
+const kind = computed({
+  get: () => filters.value.kind,
+  set: (value: KindFilter) => {
+    patchFilters({ kind: value });
+  },
+});
 
 /**
  * Instances lisibles, avec leur couleur de repère (filtre et liste du jour) ;
@@ -232,33 +230,32 @@ async function copyIcal(): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid class="calendar-page py-4" data-test="calendar-view">
+  <v-container fluid class="calendar-page hb-page" data-test="calendar-view">
     <PageHeader
       :title="t('sidebar.nav.calendar')"
       :subtitle="smAndDown ? null : t('calendar.subtitle')"
     >
-      <!-- Mobile : un bouton Filtres (type et iCal compris) dans l'en-tête. -->
-      <v-badge
-        v-if="smAndDown"
-        :content="filterCount"
-        :model-value="filterCount > 0"
-        color="primary"
-      >
+      <!-- Mobile : un bouton rond Filtres (type et iCal compris), pastille du
+           nombre de filtres actifs. -->
+      <span v-if="smAndDown" class="calendar-page__filters-btn">
         <v-btn
           :icon="msFilterList"
           variant="outlined"
-          :aria-label="t('calendar.filter.open')"
+          :aria-label="t('calendar.filter.open_label', { count: filterCount })"
           :title="t('calendar.filter.open')"
           data-test="calendar-filters-open"
           @click="filtersOpen = true"
         />
-      </v-badge>
+        <span v-if="filterCount > 0" class="calendar-page__badge num" aria-hidden="true">{{
+          filterCount
+        }}</span>
+      </span>
       <template v-else>
-        <SegmentedControl
-          :model-value="filters.kind"
+        <FilterChips
+          v-model="kind"
           :options="kindOptions"
-          :aria-label="t('calendar.filter.kind')"
-          @update:model-value="(kind: KindFilter) => patchFilters({ kind })"
+          :label="t('calendar.filter.kind')"
+          test-prefix="calendar-kind"
         />
         <v-menu v-model="filtersOpen" :close-on-content-click="false" location="bottom end">
           <template #activator="{ props }">
@@ -266,14 +263,14 @@ async function copyIcal(): Promise<void> {
               v-bind="props"
               :prepend-icon="msFilterList"
               variant="outlined"
+              :aria-label="t('calendar.filter.open_label', { count: filterCount })"
               data-test="calendar-filters-open"
-              >{{ t('calendar.filter.open') }}
-              <span v-if="filterCount > 0" class="calendar-page__count mono">{{
-                filterCount
+              ><span class="num">{{
+                t('calendar.filter.open_count', { count: filterCount })
               }}</span></v-btn
             >
           </template>
-          <v-card width="320" class="pa-4">
+          <v-card width="340" class="pa-4">
             <CalendarFiltersPanel
               :filters="filters"
               :instances="instances"
@@ -286,25 +283,26 @@ async function copyIcal(): Promise<void> {
           <template #activator="{ props }">
             <v-btn
               v-bind="props"
+              :prepend-icon="msCalendarMonth"
               variant="outlined"
               :title="t('calendar.nav.ical_title')"
               data-test="calendar-ical"
               >{{ t('calendar.nav.ical') }}</v-btn
             >
           </template>
-          <v-card max-width="420" class="pa-3">
-            <div class="text-body-small mb-2">{{ t('calendar.nav.ical_title') }}</div>
+          <v-card max-width="420" class="pa-4">
+            <div class="text-body-small mb-3">{{ t('calendar.nav.ical_title') }}</div>
             <v-text-field
               :model-value="icalUrl"
               readonly
               hide-details
-              class="mono"
+              density="compact"
               :aria-label="t('calendar.nav.ical_title')"
             >
               <template #append-inner>
                 <v-btn
                   :icon="msContentCopy"
-                  size="x-small"
+                  size="small"
                   variant="text"
                   :aria-label="t('common.labels.copy')"
                   @click="copyIcal"
@@ -349,6 +347,8 @@ async function copyIcal(): Promise<void> {
         :today="today"
         :days="days"
         :colors="colors"
+        :show-films="showFilms"
+        :show-episodes="showEpisodes"
         :show-albums="showAlbums"
         :show-books="showBooks"
         class="calendar-page__month"
@@ -385,7 +385,7 @@ async function copyIcal(): Promise<void> {
                 :model-value="icalUrl"
                 readonly
                 hide-details
-                class="mono"
+                density="compact"
                 :aria-label="t('calendar.nav.ical_title')"
               >
                 <template #append-inner>
@@ -406,6 +406,8 @@ async function copyIcal(): Promise<void> {
 </template>
 
 <style scoped>
+/* Carte du mois (640 px au plus) et liste du jour côte à côte dès que les
+   deux tiennent ; dessous sinon. */
 .calendar-page__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -413,40 +415,52 @@ async function copyIcal(): Promise<void> {
   align-items: start;
 }
 .calendar-page__month {
+  width: 100%;
   max-width: 640px;
 }
-/* Grand écran : carte mois (40 %) et liste du jour (60 %), la carte grandit
-   avec la largeur (cases proportionnelles). */
 @media (min-width: 1280px) {
-  .calendar-page__month {
-    max-width: none;
-  }
   .calendar-page__layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 28px;
+    grid-template-columns: minmax(0, 640px) minmax(0, 1fr);
   }
 }
 @media (max-width: 959px) {
   .calendar-page__layout {
-    gap: 20px;
+    gap: 16px;
   }
   .calendar-page__month {
     max-width: none;
   }
 }
-.calendar-page__count {
-  margin-left: 8px;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgb(var(--v-theme-accent-soft));
-  color: rgb(var(--v-theme-on-accent-soft));
-  font-size: 0.6875rem;
+/* Bouton rond Filtres (mobile) : pastille de compteur de 20 px `primary`,
+   décalée de 5 px vers l'extérieur. */
+.calendar-page__filters-btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.calendar-page__badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
 }
 .calendar-page__label {
   margin: 0 0 4px;
-  color: rgb(var(--v-theme-faint));
+  color: rgb(var(--v-theme-muted));
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }

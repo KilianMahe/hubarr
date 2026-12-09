@@ -4,7 +4,8 @@
 // recherche, filtres en puces et tri (dans l'URL), grille d'artistes aux
 // affiches carrées, pagination côté serveur, ajout d'un artiste (bouton sur
 // grand écran, FAB `?action=add` sur mobile). Une carte ouvre la fiche
-// (`/medias/:slug/musique/:id`).
+// (`/medias/:slug/musique/:id`). Gabarit de la bibliothèque Films
+// (design/cinema/DESIGN.md §4 bis).
 import { MUSIC_SORTS, type MusicFilter, type MusicSort } from '@hubarr/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -148,16 +149,15 @@ function onAdded(id: number): void {
 </script>
 
 <template>
-  <v-container fluid class="music-view" data-test="lidarr-page">
+  <v-container fluid class="music-view hb-page" data-test="lidarr-page">
     <ServiceDownBanner service="lidarr" :instance="slug" />
     <LidarrNav :subtitle="subtitle">
       <v-btn
         v-if="mdAndUp"
         v-write
         :prepend-icon="msAdd"
-        color="service"
+        color="primary"
         variant="flat"
-        size="small"
         data-test="music-add"
         @click="addOpen = true"
         >{{ t('music.add.title') }}</v-btn
@@ -172,37 +172,35 @@ function onAdded(id: number): void {
     </EmptyState>
 
     <template v-if="data !== undefined">
-      <FilterChips
-        :model-value="query.filter"
-        :options="filterOptions"
-        :variant="mdAndUp ? 'tabs' : 'chips'"
-        :label="t('music.filters.label')"
-        test-prefix="music-filter"
-        class="mb-3"
-        @update:model-value="(filter: MusicFilter) => navigate({ filter })"
-      />
-      <div class="music-toolbar mb-2">
-        <v-text-field
+      <!-- Barre d'outils (design/cinema/DESIGN.md §4 bis, sur `PC-Films`) :
+           recherche, filtres en puces avec compteurs, tri à droite ; sur
+           mobile, la recherche est dans la barre du haut. -->
+      <div class="music-toolbar mb-4">
+        <v-filter-field
           v-if="mdAndUp"
           :model-value="search"
           :prepend-inner-icon="msSearch"
           :placeholder="t('music.library.search')"
           :aria-label="t('music.library.search')"
-          density="compact"
           variant="outlined"
-          hide-details
           clearable
           class="music-toolbar__search"
           data-test="music-search"
           @update:model-value="onSearch"
         />
-        <v-select
+        <FilterChips
+          :model-value="query.filter"
+          :options="filterOptions"
+          :label="t('music.filters.label')"
+          test-prefix="music-filter"
+          class="music-toolbar__filters"
+          @update:model-value="(filter: MusicFilter) => navigate({ filter })"
+        />
+        <v-filter-select
           :model-value="query.sort"
           :items="sortItems"
           :label="t('music.sort.label')"
-          density="compact"
           variant="outlined"
-          hide-details
           class="music-toolbar__sort"
           data-test="music-sort"
           @update:model-value="(sort: MusicSort) => navigate({ sort })"
@@ -254,7 +252,7 @@ function onAdded(id: number): void {
       />
     </template>
     <div v-else-if="library.isPending.value" class="d-flex justify-center pa-8">
-      <v-progress-circular indeterminate color="service" />
+      <v-progress-circular indeterminate color="primary" />
     </div>
 
     <MusicAddDialog v-model="addOpen" :slug="slug" @added="onAdded" @show="openArtist" />
@@ -265,12 +263,16 @@ function onAdded(id: number): void {
 .music-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
+  gap: 12px;
 }
 .music-toolbar__search {
   flex: 1 1 260px;
   max-width: 420px;
+}
+.music-toolbar__filters {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .music-toolbar__sort {
   flex: 0 0 200px;
@@ -278,20 +280,26 @@ function onAdded(id: number): void {
 }
 .music-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 20px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px 18px;
   transition: opacity 0.15s;
 }
 .music-grid--loading {
   opacity: 0.6;
 }
-@media (max-width: 599px) {
-  .music-grid {
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 12px 10px;
+@media (max-width: 959px) {
+  .music-toolbar__filters {
+    flex: 1 1 100%;
   }
   .music-toolbar__sort {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
+  }
+}
+/* Mobile : deux colonnes (comme `B2-Films`). */
+@media (max-width: 599px) {
+  .music-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
   }
 }
 </style>

@@ -5,6 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { LIBRARY, MOCKS_URL } from './env';
+import { largeOnMobile, resetHome } from './home';
 
 /**
  * Éléments interactifs visibles sans nom accessible (texte, aria-label, title,
@@ -61,25 +62,31 @@ test('lien d’évitement : premier arrêt du clavier, focus sur le contenu', as
 for (const [name, path, ready] of [
   ['tableau de bord', '/tableau-de-bord', 'dashboard-view'],
   ['films', LIBRARY, 'movies-content'],
+  // Bibliothèques et fiches Cinéma (lot 7).
+  ['fiche d’un film', `${LIBRARY}/5`, 'movie-title'],
+  ['séries', '/medias/series/series', 'series-content'],
+  ['fiche d’une série', '/medias/series/series/1', 'series-title'],
   ['découverte', '/decouverte', 'discover-view'],
   ['recommandé pour vous', '/decouverte/recommandations', 'recommendations-view'],
   ['calendrier', '/calendrier', 'calendar-view'],
   ['qBittorrent', '/qbittorrent', 'torrents-qbittorrent'],
+  // Indexeurs Cinéma (lot 11).
+  ['indexeurs', '/prowlarr', 'prowlarr-indexer-row'],
   // Écrans ajoutés ou retouchés en P5c.
   ['historique Radarr', `${LIBRARY}/historique`, 'history-search'],
   ['file d’attente Radarr', '/medias/films/films/file-attente', 'radarr-queue-page'],
   ['prochains épisodes', '/medias/series/series/prochains', 'sonarr-upcoming-page'],
   ['file d’attente Sonarr', '/medias/series/series/file-attente', 'sonarr-queue-page'],
-  ['Tracearr', '/tracearr', 'tracearr-page'],
+  ['Activité', '/activite', 'activity-recent'],
   ['paramètres', '/admin/settings', 'tab-services'],
   ['journal d’activité', '/admin/settings/system/audit', 'audit-list'],
   ['utilisateurs et authentification unique', '/admin/settings/users', 'users-oidc'],
   // Écrans ajoutés ou retouchés en P5d.
-  ['utilisateurs Tracearr', '/tracearr/utilisateurs', 'tracearr-users'],
-  ['statistiques Tracearr', '/tracearr/statistiques', 'tracearr-quality'],
-  ['comparaison Tracearr', '/tracearr/comparaison', 'tracearr-compare-row'],
-  // Lot 8.1 : résumé du visionnage.
-  ['résumé Tautulli', '/tautulli', 'watch-summary-movies'],
+  ['utilisateurs Activité', '/activite/utilisateurs', 'tracearr-users'],
+  ['statistiques Activité', '/activite/statistiques', 'activity-stats-quality'],
+  ['comparaison Activité', '/activite/comparaison', 'tracearr-compare-row'],
+  // Lot 8.1 : statistiques détaillées de Tautulli.
+  ['Tautulli', '/activite/tautulli', 'tautulli-stats'],
   ['paramètres d’un service', '/medias/films/radarr/tags', 'service-settings-nav'],
   ['Transmission', '/transmission', 'torrents-transmission'],
   ['SABnzbd', '/usenet/sabnzbd', 'usenet-row'],
@@ -89,17 +96,25 @@ for (const [name, path, ready] of [
   ['monitoring', '/monitoring', 'monitoring-stats'],
   // Lot 5.
   ['TrueNAS', '/truenas', 'truenas-widgets'],
+  // Refonte Cinéma, lot 14B.
+  ['résumé de la semaine', '/resume-semaine', 'weekly-digest-totals'],
+  // Refonte Cinéma, lot 14C.
+  ['historique Prowlarr', '/prowlarr/historique', 'history-row'],
+  ['applications Prowlarr', '/prowlarr/applications', 'app-profile-row'],
+  ['liste de blocage Sonarr', '/medias/series/series/blocklist', 'blocklist-row'],
+  // Refonte Cinéma, lot 14C-2.
+  ['système Radarr', '/medias/films/radarr/systeme', 'system-status'],
+  ['onglet Serveur Radarr', '/medias/films/radarr/serveur', 'server-panel'],
+  ['exclusions Radarr', '/medias/films/radarr/exclusions', 'exclusion-row'],
+  ['journaux Radarr', '/medias/films/radarr/logs', 'log-row'],
   // Lot 6.
-  ['Plex', '/plex/en-cours', 'plex-libraries'],
+  ['lectures en cours', '/activite/en-cours', 'plex-libraries'],
   // Lot 8.2.
-  ['suivi de lecture Plex', '/plex/utilisateurs', 'progress-user-card'],
-  ['suivi d’un utilisateur Plex', '/plex/utilisateurs/101', 'progress-user-stats'],
-  // Lot 26.2.
-  ['résumé Plex', '/plex', 'watch-summary-movies'],
+  ['suivi d’un utilisateur Plex', '/activite/utilisateurs/plex/101', 'progress-user-stats'],
   // Lot 26.3 : suivi du compte connecté.
-  ['Mon Plex', '/plex/moi', 'plex-mine'],
-  ['statistiques Plex', '/plex/statistiques', 'plex-stats-weekdays'],
-  ['historique Plex', '/plex/historique', 'plex-history-row'],
+  ['Mon Plex', '/activite/mon-plex', 'plex-mine'],
+  // Lot 9 de la refonte Cinéma : historique fusionné.
+  ['historique Activité', '/activite/historique', 'play-row'],
   // Lot 15.
   ['nettoyage', '/nettoyage', 'cleanup-view'],
   ['réglages du nettoyage', '/admin/settings/automation/cleanup', 'cleanup-exclusions'],
@@ -132,6 +147,18 @@ for (const [name, path, ready] of [
   ['auteurs', '/livres/auteurs', 'author-card'],
   ['sorties Chaptarr', '/livres/sorties', 'books-release'],
   ['file d’attente Chaptarr', '/livres/file-attente', 'books-queue-item'],
+  // Refonte Cinéma, lot 14C-3 : historique de Bazarr (sans préchauffage de l'index).
+  ['historique Bazarr', '/bazarr/history', 'bazarr-history-movies'],
+  // Lot 14C-4 de la refonte Cinéma : Seerr hors demandes et Découverte.
+  ['utilisateurs Seerr', '/jellyseerr/utilisateurs', 'seerr-user-row'],
+  ['services Seerr', '/jellyseerr/parametres/services', 'seerr-server'],
+  ['tâches et cache Seerr', '/jellyseerr/parametres/taches-cache', 'seerr-job'],
+  ['collections de Découvrir', '/decouverte/collections', 'collection-tile'],
+  ['watchlist', '/decouverte/watchlist', 'watchlist-view'],
+  // Lot 14D de la refonte Cinéma : profil (cartes de réglages).
+  ['profil', '/profil', 'profile-preferences'],
+  // Refonte Cinéma, lot 4 : page Plus du mobile (dock compris sur mobile).
+  ['plus', '/plus', 'more-view'],
 ] as const) {
   test(`noms accessibles : ${name}`, async ({ page }) => {
     await page.goto(path);
@@ -144,7 +171,7 @@ for (const [name, path, ready] of [
 
 test('noms accessibles : fiche d’un utilisateur Tracearr', async ({ page }) => {
   // Adresse à jeton (D148) : on passe par la liste des utilisateurs.
-  await page.goto('/tracearr/utilisateurs');
+  await page.goto('/activite/utilisateurs');
   await page.getByTestId('tracearr-user-card').first().click();
   await expect(page.getByTestId('tracearr-user-stats')).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -156,6 +183,8 @@ test('noms accessibles : gestion d’un import bloqué (tableau de bord)', async
   request,
 }) => {
   await request.post(`${MOCKS_URL}/sonarr/__reset`);
+  // « Files d'attente » en grand : en S sur mobile, ses lignes ne tiennent pas.
+  await largeOnMobile(page, ['queue']);
   await page.goto('/tableau-de-bord');
   const blocked = page.locator('[data-test="dashboard-queue-row"][data-manageable="true"]');
   await expect(blocked).toHaveCount(1, { timeout: 15_000 });
@@ -163,4 +192,35 @@ test('noms accessibles : gestion d’un import bloqué (tableau de bord)', async
   await expect(page.getByTestId('manual-file')).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(await unnamedControls(page)).toEqual([]);
+  await resetHome(page);
+});
+
+// Refonte Cinéma, lot 12 : centre de notifications ouvert (fenêtre sur
+// mobile, panneau sous la cloche sur PC), avec une entrée non lue.
+test('noms accessibles : centre de notifications ouvert', async ({ page }) => {
+  await page.goto('/plus');
+  await page.evaluate(async () => {
+    const response = await fetch('api/bootstrap');
+    const body = (await response.json()) as { user: { id: number } };
+    const entry = {
+      id: 'a11y-1',
+      key: 'downloads.toast.completed',
+      values: { name: 'Film.mkv', size: '1 Go' },
+      kind: 'success',
+      at: Date.now(),
+      read: false,
+    };
+    localStorage.setItem(`hubarr.notifications.${body.user.id}`, JSON.stringify([entry]));
+  });
+  await page.reload();
+  await page.getByTestId('notification-center').first().click();
+  await expect(page.getByTestId('notification-panel').locator('[data-notification]')).toHaveCount(
+    1,
+  );
+  expect(await unnamedControls(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('hubarr.notifications.')) localStorage.removeItem(key);
+  });
 });

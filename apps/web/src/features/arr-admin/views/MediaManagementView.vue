@@ -126,9 +126,7 @@ const exampleRows = computed(() =>
       <template #after-naming>
         <div class="d-flex flex-wrap ga-2 mb-3">
           <v-btn
-            variant="tonal"
-            color="service-text"
-            size="small"
+            variant="outlined"
             :loading="previewing"
             data-test="naming-preview"
             @click="preview"
@@ -137,7 +135,6 @@ const exampleRows = computed(() =>
           <v-spacer />
           <v-btn
             color="service"
-            size="small"
             :loading="savingNaming"
             data-test="naming-save"
             @click="saveNaming"
@@ -166,14 +163,9 @@ const exampleRows = computed(() =>
       <template #after-mm>
         <div class="d-flex">
           <v-spacer />
-          <v-btn
-            color="service"
-            size="small"
-            :loading="savingMm"
-            data-test="mm-save"
-            @click="saveMm"
-            >{{ t(ctx.kindKey('mm.save')) }}</v-btn
-          >
+          <v-btn color="service" :loading="savingMm" data-test="mm-save" @click="saveMm">{{
+            t(ctx.kindKey('mm.save'))
+          }}</v-btn>
         </div>
       </template>
     </ConfigForm>

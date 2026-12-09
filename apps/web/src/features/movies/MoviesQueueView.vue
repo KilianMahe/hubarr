@@ -21,7 +21,7 @@ function onImported(): void {
 </script>
 
 <template>
-  <v-container fluid class="radarr-page" data-test="radarr-queue-page">
+  <v-container fluid class="radarr-page hb-page" data-test="radarr-queue-page">
     <ServiceDownBanner service="radarr" :instance="slug" />
     <RadarrNav />
     <QueuePageHeader service="radarr" :slug="slug" />

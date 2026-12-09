@@ -198,12 +198,12 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
 </script>
 
 <template>
-  <v-container fluid class="cleanup py-4" data-test="cleanup-view">
+  <v-container fluid class="cleanup hb-page" data-test="cleanup-view">
     <PageHeader :title="t('maintenance.title')" :subtitle="smAndDown ? null : subtitle">
       <v-btn
         :icon="smAndDown"
         :prepend-icon="smAndDown ? undefined : msRefresh"
-        variant="tonal"
+        variant="outlined"
         :loading="refresh.isPending.value || data?.running === true"
         :aria-label="t('cleanup.refresh')"
         data-test="cleanup-refresh"
@@ -214,7 +214,7 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
       </v-btn>
       <v-btn
         :icon="msTune"
-        variant="text"
+        variant="outlined"
         :to="settingsLocation('cleanup')"
         :aria-label="t('cleanup.settings.title')"
         :title="t('cleanup.settings.title')"
@@ -287,7 +287,7 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
         }}</v-btn>
       </EmptyState>
       <template v-else>
-        <div class="cleanup__stats" data-test="cleanup-stats">
+        <div class="hb-stat-row" data-test="cleanup-stats">
           <StatTile :label="t('cleanup.stats.size')" :value="total.value" :unit="total.unit" />
           <StatTile :label="t('cleanup.stats.count')" :value="ofKind.length" />
           <StatTile
@@ -308,11 +308,11 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
           />
         </div>
 
-        <div class="cleanup__toolbar">
-          <h2 class="text-title-medium">
+        <div class="hb-toolbar">
+          <h2 class="hb-section-title">
             {{ t('cleanup.list_title', { count: shown.length }) }}
           </h2>
-          <div class="cleanup__filters">
+          <div class="hb-toolbar__controls">
             <SegmentedControl
               v-model="kind"
               :options="kindOptions"
@@ -351,8 +351,8 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
                   <span class="d-inline-flex align-center ga-1"
                     ><ServiceDot :service="item.service" />{{ item.instance }}</span
                   >
-                  <span v-if="item.year !== null" class="mono">{{ item.year }}</span>
-                  <span v-if="smAndDown" class="mono">{{
+                  <span v-if="item.year !== null" class="num">{{ item.year }}</span>
+                  <span v-if="smAndDown" class="num">{{
                     formatBytes(item.sizeBytes, locale)
                   }}</span>
                   <span v-if="item.lastWatchedAt">{{ lastWatched(item.lastWatchedAt) }}</span>
@@ -375,7 +375,7 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
                   />
                 </template>
                 <template #append>
-                  <span v-if="!smAndDown" class="mono text-body-medium cleanup__size">{{
+                  <span v-if="!smAndDown" class="num text-body-medium cleanup__size">{{
                     formatBytes(item.sizeBytes, locale)
                   }}</span>
                   <v-menu location="bottom end">
@@ -445,7 +445,7 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
       @clear="selected = new Set()"
       @select-all="selected = new Set(shown.map((item) => item.key))"
     >
-      <span v-if="!smAndDown" class="text-body-small text-muted mono me-2">{{ selectedSize }}</span>
+      <span v-if="!smAndDown" class="text-body-small text-muted num me-2">{{ selectedSize }}</span>
       <v-btn
         size="small"
         variant="tonal"
@@ -487,43 +487,12 @@ const lastWatched = (at: string) => t('cleanup.item.last_watched', { date: forma
 </template>
 
 <style scoped>
-.cleanup__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
-}
-.cleanup__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.cleanup__toolbar h2 {
-  margin: 0;
-}
-.cleanup__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .cleanup__size {
   margin-inline: 8px;
   white-space: nowrap;
 }
+/* Place de la barre de sélection flottante sous la liste. */
 .cleanup__results {
   margin-bottom: 96px;
-}
-@media (max-width: 959px) {
-  .cleanup__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .cleanup__toolbar,
-  .cleanup__filters {
-    flex-direction: column;
-    align-items: stretch;
-  }
 }
 </style>

@@ -15,7 +15,7 @@ import {
   summaryFields,
 } from '../src/features/prowlarr/providers';
 import { click, type } from './arr-admin-fixtures';
-import { settle } from './helpers';
+import { settle, setViewportWidth } from './helpers';
 import { cleanupProwlarr, mountProwlarr } from './prowlarr-fixtures';
 
 beforeAll(async () => {
@@ -326,6 +326,21 @@ describe('pages', () => {
     ).toBe(true);
     expect(fetch.calls.some((call) => call.url.startsWith('/api/prowlarr/history?'))).toBe(false);
     expect(document.querySelector('[data-test="history-row"]')?.textContent).toContain('120ms');
+    // Mobile : une ligne par évènement (requête, statut, type, source, temps).
+    const width = window.innerWidth;
+    setViewportWidth(390);
+    await settle();
+    try {
+      const item = document.querySelector('li.history-item[data-test="history-row"]');
+      expect(item?.querySelector('.history-item__query')?.textContent).toContain('movie');
+      expect(item?.querySelector('[data-test="status-chip"]')?.textContent).toContain('Grab');
+      expect(item?.querySelector('.history-item__source')?.textContent).toBe('Radarr');
+      expect(item?.querySelector('.history-item__details')?.textContent).toContain('120ms');
+      expect(document.querySelector('[data-test="history-since"] label')).not.toBeNull();
+    } finally {
+      setViewportWidth(width);
+      await settle();
+    }
 
     await router.push('/prowlarr/systeme');
     await settle();

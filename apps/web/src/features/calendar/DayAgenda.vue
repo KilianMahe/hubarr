@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Liste du jour choisi (design/refonte/DESIGN.md §4 Calendrier) : titre du
-// jour et résumé, puis une carte par sortie (barre de la couleur du type,
-// affiche, titre, sous-titre, heure en mono et instance, état). Films d'abord,
+// Liste du jour choisi (design/cinema/DESIGN.md §4 Calendrier, `PC-Calendrier`,
+// `B2-Agenda`) : titre du jour (Sora) et résumé, puis une carte par sortie
+// (barre de la couleur du type collée à gauche, affiche, titre, ligne de méta
+// « heure · code · titre de l'épisode » et instances, badge d'état avec son
+// fond). Films d'abord,
 // puis albums (lot 35c : titre de l'album, artiste en sous-titre), livres
 // (lot 36c : auteur et format en sous-titre), puis
 // épisodes par heure, toutes affichées. Les épisodes d'une même série
@@ -21,7 +23,8 @@ import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { msCheckCircleFill } from '../../components/symbols';
 import ServiceDot from '../../components/ds/ServiceDot.vue';
-import StatusDot from '../../components/ds/StatusDot.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import { STATUS_COLORS } from '../../components/ds/status';
 import { useFormat } from '../../app/format';
 import { useSessionStore } from '../../app/stores/session';
 import { episodeKey, showEpisodes, useWatched } from '../activity/watched';
@@ -130,20 +133,8 @@ const summary = computed(() => {
   return parts.join(' · ');
 });
 
-/** Texte et fond teinté de la pastille d'état (gris lisible pour « non suivi »). */
-const TONES: Record<CalendarDownloadStatus, [text: string, soft: string]> = {
-  downloaded: ['success', 'success-soft'],
-  downloading: ['primary', 'accent-soft'],
-  missing: ['warning', 'warning-soft'],
-  upcoming: ['info', 'info-soft'],
-  unmonitored: ['faint', 'surface-alt'],
-};
-function statusStyle(status: CalendarDownloadStatus): Record<string, string> {
-  const [text, soft] = TONES[status];
-  const style: Record<string, string> = { color: `rgb(var(--v-theme-${text}))` };
-  if (!smAndDown.value) style.background = `rgb(var(--v-theme-${soft}))`;
-  return style;
-}
+/** Badge d'état : téléchargé vert, en cours et à venir bleus, manquant orange, non suivi neutre. */
+const statusColor = (status: CalendarDownloadStatus) => STATUS_COLORS[status];
 
 const titleOf = (ev: CalendarEvent) => (ev.type === 'episode' ? (ev.seriesTitle ?? '') : ev.title);
 function subtitleOf(ev: CalendarEvent): string {
@@ -212,31 +203,30 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
                 >{{ t('calendar.event.season_premiere') }}</span
               >
             </span>
-            <span v-if="!smAndDown" class="agenda-item__subtitle">{{ rowSubtitle(row) }}</span>
+            <!-- Méta : heure · sous-titre, puis les instances (nom et repère
+                 sur ordinateur ; repères seuls sur mobile, s'il y en a
+                 plusieurs). -->
             <span class="agenda-item__meta">
-              <template v-if="smAndDown">
-                <span v-if="timeOf(row.event)" class="mono">{{ timeOf(row.event) }}</span>
-                <span v-if="timeOf(row.event)" aria-hidden="true">·</span>
-                <span class="text-truncate">{{ rowSubtitle(row) }}</span>
+              <span v-if="timeOf(row.event)" class="num">{{ timeOf(row.event) }}</span>
+              <span v-if="timeOf(row.event)" aria-hidden="true">·</span>
+              <span class="agenda-item__subtitle">{{ rowSubtitle(row) }}</span>
+              <span
+                v-if="smAndDown && rowInstances(row).length > 1"
+                class="agenda-item__instances"
+                data-test="calendar-event-instances"
+              >
                 <span
-                  v-if="rowInstances(row).length > 1"
-                  class="agenda-item__instances"
-                  data-test="calendar-event-instances"
+                  v-for="i in rowInstances(row)"
+                  :key="i.slug"
+                  class="agenda-item__instance"
+                  :title="instanceTitle(i)"
                 >
-                  <span
-                    v-for="i in rowInstances(row)"
-                    :key="i.slug"
-                    class="agenda-item__instance"
-                    :title="instanceTitle(i)"
-                  >
-                    <ServiceDot :color="instanceColors.get(i.slug)" />
-                    <span class="d-sr-only">{{ i.name }}</span>
-                  </span>
+                  <ServiceDot :color="instanceColors.get(i.slug)" />
+                  <span class="d-sr-only">{{ i.name }}</span>
                 </span>
-              </template>
-              <template v-else>
-                <span v-if="timeOf(row.event)" class="mono">{{ timeOf(row.event) }}</span>
-                <span v-if="timeOf(row.event)" aria-hidden="true">·</span>
+              </span>
+              <template v-else-if="!smAndDown">
+                <span aria-hidden="true">·</span>
                 <span class="agenda-item__instances" data-test="calendar-event-instances">
                   <span
                     v-for="i in rowInstances(row)"
@@ -254,23 +244,18 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
           </span>
           <span
             v-if="row.kind === 'group'"
-            class="agenda-item__count mono"
+            class="agenda-item__count num"
             :aria-label="t('calendar.day.group', { count: row.events.length })"
             data-test="calendar-event-count"
             >{{ row.events.length }}</span
           >
-          <span
+          <StatusChip
             v-else
             class="agenda-item__status"
-            :class="{ 'agenda-item__status--pill': !smAndDown }"
-            :style="statusStyle(row.event.downloadStatus)"
+            :color="statusColor(row.event.downloadStatus)"
+            :label="t(`calendar.status.${row.event.downloadStatus}`)"
             data-test="calendar-event-status"
-          >
-            <StatusDot
-              :status="row.event.downloadStatus"
-              :label="t(`calendar.status.${row.event.downloadStatus}`)"
-            />
-          </span>
+          />
         </button>
       </li>
     </ul>
@@ -282,17 +267,18 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
-  margin-bottom: 14px;
+  gap: 4px 10px;
+  margin-bottom: 12px;
 }
 .agenda__title {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--hb-font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
 }
 .agenda__summary {
-  font-size: 0.8125rem;
+  font-size: 13px;
 }
 .agenda__empty {
   padding: 24px 0;
@@ -301,7 +287,7 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
 .agenda__list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -309,14 +295,16 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
 .agenda__nested {
   margin-inline-start: 24px;
 }
+/* Carte de sortie : rayon 20, barre de type de 5 px collée à gauche. */
 .agenda-item {
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
-  padding: 12px 16px 12px 12px;
+  overflow: hidden;
+  padding: 12px 16px 12px 0;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 14px;
+  border-radius: 20px;
   background: rgb(var(--v-theme-surface));
   color: inherit;
   font: inherit;
@@ -330,7 +318,7 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
   cursor: default;
 }
 .agenda-item:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
+  outline: var(--hb-focus-ring);
   outline-offset: 2px;
 }
 .agenda-item--watched .agenda-item__poster,
@@ -345,15 +333,14 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
 .agenda-item__bar {
   flex: none;
   align-self: stretch;
-  width: 3px;
-  border-radius: 2px;
+  width: 5px;
 }
 .agenda-item__poster {
   flex: none;
-  width: 44px;
-  height: 66px;
+  width: 48px;
+  height: 72px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 10px;
   background: rgb(var(--v-theme-surface-alt));
 }
 .agenda-item__poster :deep(.v-img) {
@@ -368,30 +355,23 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
 }
 .agenda-item__heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
 .agenda-item__premiere {
   flex: none;
-  padding: 1px 6px;
-  border-radius: 6px;
+  padding: 1px 8px;
+  border-radius: var(--hb-radius-badge);
   background: rgb(var(--v-theme-info-soft));
   color: rgb(var(--v-theme-info));
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 .agenda-item__title {
   overflow: hidden;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.agenda-item__subtitle {
-  overflow: hidden;
-  color: rgb(var(--v-theme-subtle));
-  font-size: 0.8125rem;
+  font-size: 16px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -401,10 +381,16 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
   gap: 6px;
   min-width: 0;
   color: rgb(var(--v-theme-muted));
-  font-size: 0.75rem;
+  font-size: 13px;
+}
+.agenda-item__subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .agenda-item__instances {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 4px 10px;
   min-width: 0;
@@ -419,8 +405,6 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
 .agenda-item__status {
   flex: none;
   max-width: 45%;
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 .agenda-item__count {
   display: inline-flex;
@@ -433,26 +417,41 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
   border-radius: 50%;
   color: rgb(var(--v-theme-info));
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
 }
-.agenda-item__status--pill {
-  padding: 4px 10px;
-  border-radius: 8px;
-}
+/* Mobile : titre du jour Sora 17, carte au rayon 18, barre de 4 px, affiche
+   40 × 60. */
 @media (max-width: 959px) {
   .agenda__title {
-    font-size: 1rem;
+    font-size: 17px;
+  }
+  .agenda__summary {
+    font-size: 12px;
+  }
+  .agenda__list {
+    gap: 10px;
   }
   .agenda-item {
     gap: 12px;
-    padding: 10px 12px 10px 10px;
+    padding: 10px 14px 10px 0;
+    border-radius: 18px;
   }
   .agenda__nested {
     margin-inline-start: 16px;
   }
+  .agenda-item__bar {
+    width: 4px;
+  }
   .agenda-item__poster {
-    width: 36px;
-    height: 54px;
+    width: 40px;
+    height: 60px;
+    border-radius: 8px;
+  }
+  .agenda-item__title {
+    font-size: 15px;
+  }
+  .agenda-item__meta {
+    font-size: 12px;
   }
 }
 </style>

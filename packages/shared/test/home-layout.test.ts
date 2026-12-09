@@ -4,9 +4,12 @@ import {
   DASHBOARD_SECTIONS,
   HOME_GRID_COLUMNS,
   HOME_GRID_MAX_ROWS,
+  HOME_LAYOUT_VERSION,
   HOME_WIDGETS,
   HOME_WIDGET_SIZES,
+  clampMobileSize,
   clampWidgetSize,
+  convertV1Height,
   defaultHomeLayout,
   isShortcutUrl,
   normalizeHomeLayout,
@@ -26,9 +29,69 @@ describe('gabarits des widgets', () => {
     }
   });
 
+  it('taille mobile par défaut permise ; S réservé aux widgets compacts', () => {
+    const compact = new Set([
+      'throughput',
+      'queue',
+      'requests',
+      'truenas',
+      'transmission',
+      'search',
+      'stats',
+    ]);
+    for (const id of HOME_WIDGETS) {
+      const { m } = HOME_WIDGET_SIZES[id];
+      expect(m.allowed, id).toContain(m.default);
+      expect(m.allowed.includes('s'), id).toBe(compact.has(id));
+    }
+  });
+
   it('taille ramenée dans les bornes et arrondie', () => {
-    expect(clampWidgetSize('stats', 1, 9)).toEqual({ w: 6, h: 5 });
+    expect(clampWidgetSize('stats', 1, 9)).toEqual({ w: 6, h: 2 });
     expect(clampWidgetSize('queue', 7.4, 4.6)).toEqual({ w: 7, h: 5 });
+  });
+
+  it('taille mobile non permise : taille par défaut', () => {
+    expect(clampMobileSize('attention', 's')).toBe('l');
+    expect(clampMobileSize('attention', 'm')).toBe('m');
+    expect(clampMobileSize('throughput', 'x')).toBe('s');
+  });
+});
+
+describe('conversion de la version 1', () => {
+  it.each([
+    [1, 1],
+    [4, 1],
+    [5, 2],
+    [8, 2],
+    [9, 3],
+    [11, 3],
+    [12, 4],
+    [14, 4],
+    [15, 5],
+    [16, 5],
+  ])('hauteur %i (rangées de 32 px) → %i (rangées de 150 px)', (v1, v2) => {
+    expect(convertV1Height(v1)).toBe(v2);
+  });
+
+  it('convertit la disposition : hauteur bornée, taille mobile par défaut', () => {
+    expect(
+      normalizeHomeLayout({
+        version: 1,
+        widgets: [
+          { id: 'attention', w: 6, h: 8 },
+          { id: 'recent', w: 12, h: 6 },
+          { id: 'throughput', w: 4, h: 16 },
+        ],
+      }),
+    ).toEqual({
+      version: HOME_LAYOUT_VERSION,
+      widgets: [
+        { id: 'attention', w: 6, h: 2, m: 'l' },
+        { id: 'recent', w: 12, h: 2, m: 'm' },
+        { id: 'throughput', w: 4, h: 4, m: 's' },
+      ],
+    });
   });
 });
 
@@ -36,16 +99,28 @@ describe('normalizeHomeLayout', () => {
   it('ignore les widgets inconnus ou en double, complète les tailles absentes', () => {
     expect(
       normalizeHomeLayout({
-        version: 1,
-        widgets: [{ id: 'queue', w: 8 }, { id: 'queue', w: 4, h: 3 }, { id: 'nope' }, null],
+        version: 2,
+        widgets: [
+          { id: 'queue', w: 8, m: 'l' },
+          { id: 'queue', w: 4, h: 3 },
+          { id: 'nope' },
+          null,
+          { id: 'recent', w: 12, h: 3, m: 's' },
+        ],
       }),
-    ).toEqual({ version: 1, widgets: [{ id: 'queue', w: 8, h: 6 }] });
+    ).toEqual({
+      version: 2,
+      widgets: [
+        { id: 'queue', w: 8, h: 2, m: 'l' },
+        { id: 'recent', w: 12, h: 3, m: 'm' },
+      ],
+    });
   });
 
   it('refuse une disposition illisible ou d’une autre version', () => {
     expect(normalizeHomeLayout(null)).toBeNull();
-    expect(normalizeHomeLayout({ version: 2, widgets: [] })).toBeNull();
-    expect(normalizeHomeLayout({ version: 1, widgets: 'x' })).toBeNull();
+    expect(normalizeHomeLayout({ version: 99, widgets: [] })).toBeNull();
+    expect(normalizeHomeLayout({ version: 2, widgets: 'x' })).toBeNull();
   });
 });
 
@@ -57,7 +132,7 @@ describe('defaultHomeLayout', () => {
       { key: 'queue', visible: true },
     ]);
     expect(layout.widgets.map((w) => w.id)).toEqual(['attention', 'recent', 'queue']);
-    expect(layout.widgets[1]).toEqual({ id: 'recent', w: 12, h: 6 });
+    expect(layout.widgets[1]).toEqual({ id: 'recent', w: 12, h: 2, m: 'm' });
   });
 
   it('toutes les sections de l’accueil sont des widgets', () => {

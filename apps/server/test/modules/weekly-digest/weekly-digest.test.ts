@@ -112,6 +112,7 @@ describe('message de la notification', () => {
       topMovies: [rank('Dune', 2)],
       topShows: [rank('Severance', 5)],
       topClients: [],
+      daily: [],
       truncated: false,
     };
     const values = digestMessageValues(digest({ source: 'tracearr', summary }), t);

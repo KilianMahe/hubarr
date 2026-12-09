@@ -5,6 +5,7 @@
 // conditions en JSON ; ajout, modification, suppression confirmée. Écart : les
 // types proposés sont ceux des écrans de l'instance (l'original proposait
 // `movie` et `customFilter`, inconnus d'elle) ; un type libre reste possible.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { customFilterSchema, type CustomFilter } from '@hubarr/shared';
 import { msAdd, msDelete, msEdit } from '../../../components/symbols';
 import { computed, reactive, ref } from 'vue';
@@ -96,16 +97,11 @@ function askDelete(filter: CustomFilter): void {
     :error="error"
   >
     <template #actions>
-      <v-btn
-        color="service"
-        size="small"
-        :prepend-icon="msAdd"
-        data-test="filter-add"
-        @click="edit(null)"
-        >{{ t(ctx.key('btn_add')) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="filter-add" @click="edit(null)">{{
+        t(ctx.key('btn_add'))
+      }}</v-btn>
     </template>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -119,18 +115,17 @@ function askDelete(filter: CustomFilter): void {
           <tr v-for="filter in query.data.value" :key="filter.id" data-test="filter-row">
             <td class="font-weight-medium">{{ filter.label }}</td>
             <td>
-              <v-chip size="x-small" label variant="tonal">{{ filter.type }}</v-chip>
+              <StatusChip :label="filter.type ?? '—'" />
             </td>
             <td>
-              <v-chip
+              <StatusChip
                 v-for="(condition, index) in filter.filters ?? []"
                 :key="index"
-                size="x-small"
                 class="me-1 mb-1"
-                >{{ condition.key }} {{ condition.type }}</v-chip
-              >
+                :label="`${condition.key} ${condition.type}`"
+              />
             </td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

@@ -30,4 +30,4 @@ Le navigateur garde aussi, pendant 24 heures, ce que vous avez consulté en dern
 
 ## Gestes sur mobile
 
-Les gestes propres au mobile (barre du bas, appui long pour sélectionner, tirer pour actualiser…) sont décrits dans [Premier démarrage](./premier-demarrage.md#sur-mobile).
+Les gestes propres au mobile (dock, appui long pour sélectionner, tirer pour actualiser…) sont décrits dans [Premier démarrage](./premier-demarrage.md#sur-mobile).

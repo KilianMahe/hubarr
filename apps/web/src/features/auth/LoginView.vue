@@ -10,17 +10,18 @@
 // « Se connecter avec <fournisseur> » (lot 40) : authentification unique
 // OpenID Connect dans l'onglet courant ; au retour (`login?oidc=1`), l'écran
 // termine la connexion, ou explique l'attente de validation par un admin.
+// Habillage Cinéma (`AuthScreen`) : carte centrée sur le dégradé, messages
+// d'erreur dans la carte (lisibles dans les deux thèmes).
 import { MEDIA_AUTH_SERVICES, type LoginResponse, type MediaAuthService } from '@hubarr/shared';
 import { msError, msInfo, msOpenInNew, msShieldLock } from '../../components/symbols';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { useInitialFocus, type Focusable } from '../../app/initial-focus';
 import { serviceLabel } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
-import AuthFooter from '../../components/AuthFooter.vue';
-import HubarrLogo from '../../components/HubarrLogo.vue';
+import AuthScreen from '../../components/AuthScreen.vue';
 import PasswordField from '../../components/PasswordField.vue';
-import ThemeToggle from '../../components/ThemeToggle.vue';
 import { loginErrorKey } from './login-error';
 import MediaLoginForm from './MediaLoginForm.vue';
 import { OIDC_RETURN_QUERY, useOidcLogin } from './oidc-login';
@@ -34,6 +35,8 @@ const session = useSessionStore();
 const form = reactive({ email: '', password: '', remember: true });
 const error = ref<string | null>(session.serverReachable ? null : 'error.503.message');
 const submitting = ref(false);
+// Focus initial sur l'e-mail, sans le reprendre à un champ déjà choisi (#311).
+useInitialFocus(useTemplateRef<Focusable>('emailField'));
 
 async function signedIn(response: LoginResponse): Promise<void> {
   await session.signedIn(response);
@@ -101,172 +104,165 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <v-main class="bg-background">
-    <div class="d-flex justify-end pa-3">
-      <ThemeToggle />
-    </div>
-    <v-container class="d-flex flex-column align-center py-4" style="max-width: 440px">
-      <HubarrLogo :size="56" class="mb-6" />
-      <v-alert
-        v-if="error && mode === 'local'"
-        type="error"
-        variant="tonal"
-        :icon="msError"
-        class="mb-4 w-100"
-        role="alert"
-        data-test="login-error"
-        >{{ t(error) }}</v-alert
-      >
-      <v-alert
-        v-else-if="methodError && mode === 'local'"
-        type="error"
-        variant="tonal"
-        :icon="msError"
-        class="mb-4 w-100"
-        role="alert"
-        :data-test="plex.error.value ? 'login-plex-error' : 'login-oidc-error'"
-        >{{ t(methodError) }}</v-alert
-      >
-      <v-alert
-        v-else-if="oidc.pending.value && mode === 'local'"
-        type="info"
-        variant="tonal"
-        :icon="msInfo"
-        class="mb-4 w-100"
-        role="status"
-        data-test="login-oidc-pending"
-        >{{ t('login.oidc.error.pending') }}</v-alert
-      >
-      <div
-        v-else-if="oidc.state.value === 'completing'"
-        class="mb-4 w-100 text-body-medium text-muted"
-        role="status"
-        data-test="login-oidc-completing"
-      >
-        <v-progress-linear indeterminate color="primary" class="mb-2" />
-        {{ t('login.oidc.completing') }}
-      </div>
-      <v-card rounded="xl" class="w-100 pa-2 pa-sm-4">
-        <MediaLoginForm
-          v-if="mode !== 'local'"
-          :key="mode"
-          v-model:remember="form.remember"
-          :service="mode"
-          @back="mode = 'local'"
-          @signed-in="signedIn"
-        />
-        <template v-else>
-          <v-card-item>
-            <v-card-title class="text-headline-small">{{ t('login.title') }}</v-card-title>
-            <v-card-subtitle>{{ t('login.subtitle') }}</v-card-subtitle>
-          </v-card-item>
-          <v-form @submit.prevent="submit">
-            <v-card-text>
-              <v-text-field
-                v-model="form.email"
-                :label="t('login.email')"
-                :placeholder="t('login.email_placeholder')"
-                type="email"
-                autocomplete="username"
-                autofocus
-                required
-                data-test="login-email"
-              />
-              <PasswordField
-                v-model="form.password"
-                :label="t('login.password')"
-                autocomplete="current-password"
-                required
-                data-test="login-password"
-              />
-              <v-checkbox
-                v-model="form.remember"
-                :label="t('login.remember')"
-                color="service"
-                density="compact"
-                hide-details
-              />
-              <v-btn
-                type="submit"
-                color="service"
-                variant="flat"
-                size="large"
-                block
-                class="mt-4"
-                :loading="submitting"
-                data-test="login-submit"
-                >{{ t('login.submit') }}</v-btn
-              >
-              <div v-if="otherMethods" class="d-flex align-center ga-3 my-4" aria-hidden="true">
-                <v-divider />
-                <span class="text-label-medium text-muted">{{ t('login.plex.or') }}</span>
-                <v-divider />
-              </div>
-              <template v-if="session.plexLogin">
-                <v-btn
-                  variant="flat"
-                  color="plex"
-                  size="large"
-                  block
-                  :append-icon="msOpenInNew"
-                  :loading="plex.state.value !== 'idle'"
-                  data-test="login-plex"
-                  @click="signInWithPlex"
-                  >{{ t('login.plex.submit') }}</v-btn
-                >
-                <div
-                  v-if="plex.state.value === 'waiting'"
-                  class="text-body-small text-muted mt-2 d-flex flex-wrap align-center ga-2"
-                  role="status"
-                  data-test="login-plex-waiting"
-                >
-                  <span class="flex-grow-1">{{ t('login.plex.waiting') }}</span>
-                  <a
-                    v-if="plex.authUrl.value"
-                    :href="plex.authUrl.value"
-                    target="_blank"
-                    rel="noopener"
-                    data-test="login-plex-open"
-                    >{{ t('login.plex.open') }}</a
-                  >
-                  <v-btn
-                    size="small"
-                    variant="text"
-                    data-test="login-plex-cancel"
-                    @click="plex.cancel()"
-                    >{{ t('common.action.cancel') }}</v-btn
-                  >
-                </div>
-              </template>
-              <v-btn
-                v-if="session.oidcLogin !== null"
-                variant="outlined"
-                size="large"
-                block
-                :prepend-icon="msShieldLock"
-                :class="{ 'mt-3': session.plexLogin }"
-                :loading="oidc.state.value !== 'idle'"
-                data-test="login-oidc"
-                @click="signInWithOidc"
-                >{{ t('login.oidc.submit', { provider: session.oidcLogin }) }}</v-btn
+  <AuthScreen>
+    <MediaLoginForm
+      v-if="mode !== 'local'"
+      :key="mode"
+      v-model:remember="form.remember"
+      :service="mode"
+      @back="mode = 'local'"
+      @signed-in="signedIn"
+    />
+    <template v-else>
+      <v-card-item>
+        <v-card-title class="text-headline-small font-weight-bold text-wrap">{{
+          t('login.title')
+        }}</v-card-title>
+        <v-card-subtitle class="text-wrap">{{ t('login.subtitle') }}</v-card-subtitle>
+      </v-card-item>
+      <v-form @submit.prevent="submit">
+        <v-card-text>
+          <v-alert
+            v-if="error"
+            type="error"
+            variant="tonal"
+            :icon="msError"
+            class="mb-4"
+            role="alert"
+            data-test="login-error"
+            >{{ t(error) }}</v-alert
+          >
+          <v-alert
+            v-else-if="methodError"
+            type="error"
+            variant="tonal"
+            :icon="msError"
+            class="mb-4"
+            role="alert"
+            :data-test="plex.error.value ? 'login-plex-error' : 'login-oidc-error'"
+            >{{ t(methodError) }}</v-alert
+          >
+          <v-alert
+            v-else-if="oidc.pending.value"
+            type="info"
+            variant="tonal"
+            :icon="msInfo"
+            class="mb-4"
+            role="status"
+            data-test="login-oidc-pending"
+            >{{ t('login.oidc.error.pending') }}</v-alert
+          >
+          <div
+            v-else-if="oidc.state.value === 'completing'"
+            class="mb-4 text-body-medium text-muted"
+            role="status"
+            data-test="login-oidc-completing"
+          >
+            <v-progress-linear indeterminate class="mb-2" />
+            {{ t('login.oidc.completing') }}
+          </div>
+          <v-text-field
+            ref="emailField"
+            v-model="form.email"
+            :label="t('login.email')"
+            :placeholder="t('login.email_placeholder')"
+            type="email"
+            autocomplete="username"
+            required
+            data-test="login-email"
+          />
+          <PasswordField
+            v-model="form.password"
+            :label="t('login.password')"
+            autocomplete="current-password"
+            required
+            data-test="login-password"
+          />
+          <v-checkbox
+            v-model="form.remember"
+            :label="t('login.remember')"
+            density="compact"
+            hide-details
+          />
+          <v-btn
+            type="submit"
+            color="primary"
+            variant="flat"
+            size="large"
+            block
+            class="mt-4"
+            :loading="submitting"
+            data-test="login-submit"
+            >{{ t('login.submit') }}</v-btn
+          >
+          <div v-if="otherMethods" class="d-flex align-center ga-3 my-4" aria-hidden="true">
+            <v-divider />
+            <span class="text-label-medium text-muted">{{ t('login.plex.or') }}</span>
+            <v-divider />
+          </div>
+          <template v-if="session.plexLogin">
+            <v-btn
+              variant="flat"
+              color="plex"
+              size="large"
+              block
+              :append-icon="msOpenInNew"
+              :loading="plex.state.value !== 'idle'"
+              data-test="login-plex"
+              @click="signInWithPlex"
+            >
+              {{ t('login.plex.submit') }}
+            </v-btn>
+            <div
+              v-if="plex.state.value === 'waiting'"
+              class="text-body-small text-muted mt-2 d-flex flex-wrap align-center ga-2"
+              role="status"
+              data-test="login-plex-waiting"
+            >
+              <span class="flex-grow-1">{{ t('login.plex.waiting') }}</span>
+              <a
+                v-if="plex.authUrl.value"
+                :href="plex.authUrl.value"
+                target="_blank"
+                rel="noopener"
+                data-test="login-plex-open"
+                >{{ t('login.plex.open') }}</a
               >
               <v-btn
-                v-for="(service, index) in mediaServices"
-                :key="service"
-                variant="outlined"
-                size="large"
-                block
-                :class="{ 'mt-3': session.plexLogin || session.oidcLogin !== null || index > 0 }"
-                :data-test="`login-${service}`"
-                @click="useMediaServer(service)"
-                >{{ t('login.media.submit', { service: serviceLabel(service) }) }}</v-btn
+                size="small"
+                variant="text"
+                data-test="login-plex-cancel"
+                @click="plex.cancel()"
+                >{{ t('common.action.cancel') }}</v-btn
               >
-              <p class="text-body-small text-muted mt-4 mb-0">{{ t('login.forgot_hint') }}</p>
-            </v-card-text>
-          </v-form>
-        </template>
-      </v-card>
-      <AuthFooter />
-    </v-container>
-  </v-main>
+            </div>
+          </template>
+          <v-btn
+            v-if="session.oidcLogin !== null"
+            variant="outlined"
+            size="large"
+            block
+            :prepend-icon="msShieldLock"
+            :class="{ 'mt-3': session.plexLogin }"
+            :loading="oidc.state.value !== 'idle'"
+            data-test="login-oidc"
+            @click="signInWithOidc"
+            >{{ t('login.oidc.submit', { provider: session.oidcLogin }) }}</v-btn
+          >
+          <v-btn
+            v-for="(service, index) in mediaServices"
+            :key="service"
+            variant="outlined"
+            size="large"
+            block
+            :class="{ 'mt-3': session.plexLogin || session.oidcLogin !== null || index > 0 }"
+            :data-test="`login-${service}`"
+            @click="useMediaServer(service)"
+            >{{ t('login.media.submit', { service: serviceLabel(service) }) }}</v-btn
+          >
+          <p class="text-body-small text-muted mt-4 mb-0">{{ t('login.forgot_hint') }}</p>
+        </v-card-text>
+      </v-form>
+    </template>
+  </AuthScreen>
 </template>

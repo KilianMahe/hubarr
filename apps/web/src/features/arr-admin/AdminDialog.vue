@@ -3,6 +3,10 @@
 // Dialogue d'édition des pages d'administration (P3b) : plein écran sur
 // mobile, contenu défilant, message d'erreur en tête, actions en pied
 // (Annuler et Enregistrer, plus les actions propres au formulaire).
+// Cinéma (design/cinema/DESIGN.md §4 Indexeurs, `B2-Indexeur-Edit`) : titre
+// en Sora 20 et Fermer rond ; fenêtre de 720 px sur PC, plein écran sur
+// `surface` sur mobile avec un pied fixe de 84 px ; Enregistrer en primaire
+// pour tous les services (un seul accent).
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import DialogTitle from '../../components/DialogTitle.vue';
@@ -32,9 +36,9 @@ const { smAndDown } = useDisplay();
     :max-width="smAndDown ? undefined : maxWidth"
     scrollable
   >
-    <v-card data-test="arr-admin-dialog">
-      <DialogTitle :title="title" @close="open = false" />
-      <v-card-text>
+    <v-card class="admin-dialog" data-test="arr-admin-dialog">
+      <DialogTitle :title="title" large @close="open = false" />
+      <v-card-text class="admin-dialog__body">
         <v-alert
           v-if="error"
           type="error"
@@ -47,7 +51,10 @@ const { smAndDown } = useDisplay();
         <slot />
       </v-card-text>
       <v-divider />
-      <v-card-actions class="flex-wrap">
+      <v-card-actions
+        class="admin-dialog__actions"
+        :class="{ 'admin-dialog__actions--mobile': smAndDown }"
+      >
         <slot name="extra" />
         <v-spacer />
         <v-btn variant="text" data-test="arr-admin-dialog-cancel" @click="open = false">{{
@@ -55,7 +62,7 @@ const { smAndDown } = useDisplay();
         }}</v-btn>
         <v-btn
           v-if="!hideSave"
-          color="service"
+          color="primary"
           variant="flat"
           :loading="saving"
           data-test="arr-admin-dialog-save"
@@ -66,3 +73,23 @@ const { smAndDown } = useDisplay();
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+.admin-dialog__body {
+  padding: 12px 20px 20px;
+}
+.admin-dialog__actions {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px;
+}
+/* Pied fixe de 84 px (mobile) : boutons de 48 px. */
+.admin-dialog__actions--mobile {
+  flex-wrap: nowrap;
+  min-height: 84px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.admin-dialog__actions > :deep(.v-btn) {
+  margin-inline-start: 0;
+}
+</style>

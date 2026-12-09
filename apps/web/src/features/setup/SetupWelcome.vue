@@ -1,26 +1,36 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Étape 1 de l'assistant (`setup/welcome.html.twig`) : langue de l'instance,
-// présentation, puis le compte administrateur.
+// présentation de ce qu'offre Hubarr (ticket #331), puis le compte
+// administrateur.
 import { SUPPORTED_LOCALES, isLocale, type Locale } from '@hubarr/shared';
-import { msDownload, msMovie, msSearch, msWandStars } from '../../components/symbols';
+import {
+  msDownload,
+  msExplore,
+  msLiveTv,
+  msMonitorHeart,
+  msPermMedia,
+  msSubtitles,
+} from '../../components/symbols';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
 import { setLocale } from '../../app/plugins/i18n';
 import { useNotifyStore } from '../../app/stores/notify';
-import HubarrLogo from '../../components/HubarrLogo.vue';
 
 const { t, locale } = useI18n();
 const notify = useNotifyStore();
 const saving = ref(false);
 
+/** Grandes familles de Hubarr : titre et services concernés. */
 const FEATURES = [
-  { icon: msMovie, key: 'setup.step.welcome.features.media' },
-  { icon: msSearch, key: 'setup.step.welcome.features.indexers' },
-  { icon: msDownload, key: 'setup.step.welcome.features.downloads' },
-  { icon: msWandStars, key: 'setup.step.welcome.features.discovery' },
-];
+  { icon: msPermMedia, key: 'libraries' },
+  { icon: msExplore, key: 'discovery' },
+  { icon: msDownload, key: 'downloads' },
+  { icon: msSubtitles, key: 'indexers' },
+  { icon: msLiveTv, key: 'activity' },
+  { icon: msMonitorHeart, key: 'monitoring' },
+] as const;
 const languages = SUPPORTED_LOCALES.map((code) => ({
   value: code,
   title: t(`setup.step.welcome.language.${code}`),
@@ -53,23 +63,33 @@ async function changeLocale(value: string): Promise<void> {
         density="compact"
         hide-details
         variant="outlined"
-        style="max-width: 180px"
+        class="hb-setup-locale"
         data-test="setup-locale"
         @update:model-value="changeLocale"
       />
     </div>
     <div class="text-center py-6">
-      <HubarrLogo :size="72" :with-name="false" />
-      <h1 class="text-headline-medium mt-4 mb-2">{{ t('setup.step.welcome.title') }}</h1>
-      <p class="text-body-large text-muted mx-auto" style="max-width: 460px">
+      <h1 class="text-headline-medium mb-2">{{ t('setup.step.welcome.title') }}</h1>
+      <p class="hb-setup-lead text-body-large text-muted mx-auto">
         {{ t('setup.step.welcome.subtitle') }}
       </p>
     </div>
     <v-row density="compact">
-      <v-col v-for="feature in FEATURES" :key="feature.key" cols="6" sm="3">
-        <v-sheet color="surface-alt" rounded="lg" class="pa-3 text-center h-100">
-          <v-icon :icon="feature.icon" color="service" class="mb-2" />
-          <div class="text-label-large">{{ t(feature.key) }}</div>
+      <v-col v-for="feature in FEATURES" :key="feature.key" cols="12" sm="6" md="4">
+        <v-sheet
+          color="surface-alt"
+          class="hb-setup-feature d-flex ga-3 pa-3 h-100"
+          :data-test="`setup-feature-${feature.key}`"
+        >
+          <v-icon :icon="feature.icon" color="primary" class="mt-1" />
+          <div>
+            <div class="text-label-large">
+              {{ t(`setup.step.welcome.features.${feature.key}.title`) }}
+            </div>
+            <div class="text-body-small text-muted">
+              {{ t(`setup.step.welcome.features.${feature.key}.text`) }}
+            </div>
+          </div>
         </v-sheet>
       </v-col>
     </v-row>
@@ -78,7 +98,7 @@ async function changeLocale(value: string): Promise<void> {
   <v-card-actions class="justify-end pa-4">
     <v-btn
       :to="{ name: 'setup-admin' }"
-      color="service"
+      color="primary"
       variant="flat"
       size="large"
       data-test="setup-start"
@@ -86,3 +106,15 @@ async function changeLocale(value: string): Promise<void> {
     >
   </v-card-actions>
 </template>
+
+<style scoped>
+.hb-setup-locale {
+  max-width: 180px;
+}
+.hb-setup-lead {
+  max-width: 460px;
+}
+.hb-setup-feature {
+  border-radius: var(--hb-radius-tile);
+}
+</style>

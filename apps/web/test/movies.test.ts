@@ -22,6 +22,7 @@ import {
   pageRange,
   paginationLinks,
   initialViewMode,
+  posterSubtitle,
   routeQueryOf,
   searchedTitle,
   shelvesOf,
@@ -78,6 +79,18 @@ describe('logique de la bibliothèque', () => {
     expect(paginationLinks(6, 12)).toEqual([1, 'gap', 4, 5, 6, 7, 8, 'gap', 12]);
     expect(paginationLinks(1, 12)).toEqual([1, 2, 3, 'gap', 12]);
     expect(paginationLinks(3, 5)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('sous-titre d’affiche : année sur grand écran ; qualité ou état en plus sur mobile', () => {
+    const downloaded = { year: 2019, hasFile: true, quality: 'Bluray-1080p' };
+    expect(posterSubtitle(downloaded, false, 'Downloaded')).toBe('2019');
+    expect(posterSubtitle(downloaded, true, 'Downloaded')).toBe('2019 · Bluray-1080p');
+    expect(posterSubtitle({ year: 2021, hasFile: false, quality: null }, true, 'Missing')).toBe(
+      '2021 · Missing',
+    );
+    expect(posterSubtitle({ year: null, hasFile: true, quality: null }, true, 'Downloaded')).toBe(
+      null,
+    );
   });
 
   it('plage affichée', () => {
@@ -656,10 +669,14 @@ describe('Fiche film', () => {
       'Suggestion 604',
     );
     expect(wrapper.find('[data-test="suggestions-similar"]').text()).toContain('Suggestion 605');
-    await wrapper.find('[data-test="media-card-movie-605"] .media-card__open').trigger('click');
+    await wrapper
+      .find('[data-test="media-card-movie-605"] [data-test="media-card-open"]')
+      .trigger('click');
     await settle();
     expect(fetch.calls.some((c) => c.url === '/api/decouverte/detail/movie/605')).toBe(true);
-    await wrapper.find('[data-test="media-card-movie-604"] .media-card__open').trigger('click');
+    await wrapper
+      .find('[data-test="media-card-movie-604"] [data-test="media-card-open"]')
+      .trigger('click');
     await settle();
     expect(router.currentRoute.value.name).toBe('radarr-movie');
     expect(router.currentRoute.value.params.id).toBe('2');
@@ -683,6 +700,26 @@ describe('Fiche sur mobile', () => {
   });
   afterEach(() => {
     setWidth(width);
+  });
+
+  it('bibliothèque : compteur du titre, onglets en segmenté, recherche repliée, « Filtrer · Trier »', async () => {
+    await mountMovies();
+    expect(document.querySelector('[data-test="page-count"]')?.textContent).toBe('3');
+    // Onglets du service : libellé court et nom accessible complet.
+    const tabs = document.querySelector('[data-test="route-tabs"]');
+    const queue = [...(tabs?.querySelectorAll('a') ?? [])].find(
+      (link) => link.textContent.trim() === t('media.queue_page.short'),
+    );
+    expect(queue?.getAttribute('aria-label')).toBe(t('media.queue_page.title'));
+    // Recherche derrière son bouton rond.
+    expect(document.querySelector('[data-test="page-search"]')).toBeNull();
+    clickIn('[data-test="page-search-toggle"]');
+    await settle();
+    expect(document.querySelector('[data-test="page-search"]')).not.toBeNull();
+    // Filtres et tri : bouton flottant étendu qui ouvre la feuille des filtres.
+    clickIn('[data-test="movies-filters-open"]');
+    await settle();
+    expect(document.querySelector('[data-test="movies-filters-apply"]')).not.toBeNull();
   });
 
   it('barre d’actions fixe : recherche, interactive, suivi ; actualisation et édition dans « Plus »', async () => {

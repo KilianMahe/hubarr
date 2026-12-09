@@ -7,6 +7,12 @@
 // le front l'utilise pour construire une URL propre (valeurs par défaut retirées).
 
 import { z } from 'zod';
+import {
+  DEFAULT_MISSING_TRACK,
+  MISSING_TRACKS,
+  isTrackLanguage,
+  type MissingTrack,
+} from '../constants/track-languages';
 import { movieSchema } from './movies';
 import {
   firstQueryValue as first,
@@ -48,6 +54,10 @@ export interface MovieLibraryQuery {
   quality: string;
   genre: string;
   language: string;
+  /** Langue (ISO 639-1) absente des pistes du fichier ; `''` : pas de filtre (#324). */
+  missingLang: string;
+  /** Pistes où la langue manque (seulement avec `missingLang`). */
+  missingTrack: MissingTrack;
   sort: MovieLibrarySort;
   page: number;
   perPage: number;
@@ -61,6 +71,8 @@ export const DEFAULT_MOVIE_LIBRARY_QUERY: MovieLibraryQuery = {
   quality: '',
   genre: '',
   language: '',
+  missingLang: '',
+  missingTrack: DEFAULT_MISSING_TRACK,
   sort: 'title-asc',
   page: 1,
   perPage: DEFAULT_LIBRARY_PER_PAGE,
@@ -98,6 +110,7 @@ export function parseMovieLibraryQuery(
     quality: (first(raw.quality) ?? '').trim(),
     genre: (first(raw.genre) ?? '').trim(),
     language: (first(raw.language) ?? '').trim(),
+    ...parseMissingLanguage(raw),
     sort: oneOf(MOVIE_LIBRARY_SORTS, first(raw.sort)) ?? 'title-asc',
     page: Math.max(1, toInt(first(raw.page) ?? '1')),
     perPage: isLibraryPerPage(perPage) ? perPage : fallbackPerPage,
@@ -105,10 +118,40 @@ export function parseMovieLibraryQuery(
   };
 }
 
+/**
+ * Critères « Langue manquante » d'une chaîne de requête (films et séries) : une
+ * langue hors liste est ignorée, un critère de piste inconnu retombe sur « les deux ».
+ */
+export function parseMissingLanguage(raw: Record<string, RawValue>): {
+  missingLang: string;
+  missingTrack: MissingTrack;
+} {
+  const lang = (first(raw.missing_lang) ?? '').trim().toLowerCase();
+  return {
+    missingLang: isTrackLanguage(lang) ? lang : '',
+    missingTrack: oneOf(MISSING_TRACKS, first(raw.missing_track)) ?? DEFAULT_MISSING_TRACK,
+  };
+}
+
+/** Paramètres d'URL « Langue manquante », sans les valeurs par défaut. */
+export function missingLanguageParams(query: {
+  missingLang: string;
+  missingTrack: MissingTrack;
+}): Record<string, string> {
+  if (query.missingLang === '') return {};
+  return query.missingTrack === DEFAULT_MISSING_TRACK
+    ? { missing_lang: query.missingLang }
+    : { missing_lang: query.missingLang, missing_track: query.missingTrack };
+}
+
 /** Filtre actif au-delà d'un tri ou d'une recherche : affiche les actions « filtrées ». */
 export function hasActiveLibraryFilter(query: MovieLibraryQuery): boolean {
   return (
-    query.status !== 'all' || query.quality !== '' || query.genre !== '' || query.language !== ''
+    query.status !== 'all' ||
+    query.quality !== '' ||
+    query.genre !== '' ||
+    query.language !== '' ||
+    query.missingLang !== ''
   );
 }
 
@@ -120,6 +163,7 @@ export function libraryFilterCount(query: MovieLibraryQuery): number {
     query.quality !== '',
     query.genre !== '',
     query.language !== '',
+    query.missingLang !== '',
     query.sort !== 'title-asc',
   ].filter(Boolean).length;
 }
@@ -144,6 +188,7 @@ export function movieLibraryQueryParams(
   if (query.quality !== '') out.quality = query.quality;
   if (query.genre !== '') out.genre = query.genre;
   if (query.language !== '') out.language = query.language;
+  Object.assign(out, missingLanguageParams(query));
   if (query.sort !== 'title-asc') out.sort = query.sort;
   if (query.perPage !== defaultPerPage) out.per_page = String(query.perPage);
   return out;
@@ -183,11 +228,25 @@ export const movieLibraryQuerySchema = z.object({
   quality: z.string(),
   genre: z.string(),
   language: z.string(),
+  missingLang: z.string(),
+  missingTrack: z.enum(MISSING_TRACKS),
   sort: z.enum(MOVIE_LIBRARY_SORTS),
   page: z.number(),
   perPage: z.number(),
   unlimited: z.boolean(),
 });
+
+/**
+ * État du filtre « Langue manquante » (#324), présent quand il est actif :
+ * `pending` tant que l'analyse des fichiers n'est pas prête (séries) ;
+ * `externalSubtitles` faux quand seuls les sous-titres intégrés sont lus
+ * (Bazarr absent, injoignable, ou plusieurs instances).
+ */
+export const languageFilterStateSchema = z.object({
+  state: z.enum(['ready', 'pending']),
+  externalSubtitles: z.boolean(),
+});
+export type LanguageFilterState = z.infer<typeof languageFilterStateSchema>;
 
 export const movieLibraryResponseSchema = z.object({
   items: z.array(movieLibraryItemSchema),
@@ -215,6 +274,7 @@ export const movieLibraryResponseSchema = z.object({
   }),
   /** Critères appliqués (page recalculée par `open`, taille de page par défaut). */
   query: movieLibraryQuerySchema,
+  languageFilter: languageFilterStateSchema.nullable().optional(),
 });
 export type MovieLibraryResponse = z.infer<typeof movieLibraryResponseSchema>;
 

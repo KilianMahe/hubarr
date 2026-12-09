@@ -3,6 +3,7 @@
 // Renommage des fichiers d'un film (`radarr/rename.html.twig`, Radarr) : choix
 // du film, propositions (chemin actuel → nouveau), « Renommer tout » suivi
 // jusqu'à la fin, propositions relues ensuite.
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
 import { arrCommandStartedSchema, renamePageSchema, renameProposalSchema } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -76,11 +77,8 @@ async function renameAll(): Promise<void> {
     :loading="query.isPending.value"
     :error="error"
   >
-    <v-card variant="flat" border class="mb-4">
-      <v-card-title class="text-title-medium">{{
-        t(ctx.key('choose_movie_card_title'))
-      }}</v-card-title>
-      <v-card-text>
+    <SettingsCard :title="t(ctx.key('choose_movie_card_title'))" class="mb-4">
+      <div class="pb-3">
         <v-autocomplete
           v-model="movieId"
           :items="movieItems"
@@ -90,22 +88,21 @@ async function renameAll(): Promise<void> {
           hide-details
           data-test="rename-movie"
         />
-      </v-card-text>
-    </v-card>
-    <v-card variant="flat" border>
-      <v-card-title class="d-flex align-center text-title-medium">
-        {{ t(ctx.key('proposals_card_title')) }}
+      </div>
+    </SettingsCard>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div class="hb-table-card__head">
+        <h3 class="hb-table-card__title">{{ t(ctx.key('proposals_card_title')) }}</h3>
         <v-spacer />
         <v-btn
           v-if="list.length > 0"
           color="service"
-          size="small"
           :loading="renaming"
           data-test="rename-all"
           @click="renameAll"
           >{{ t(ctx.key('btn_rename_all')) }}</v-btn
         >
-      </v-card-title>
+      </div>
       <v-card-text v-if="movieId === null" class="text-muted">{{
         t(ctx.key('select_movie_hint'))
       }}</v-card-text>
@@ -125,8 +122,10 @@ async function renameAll(): Promise<void> {
         </thead>
         <tbody>
           <tr v-for="(proposal, index) in list" :key="index" data-test="rename-row">
-            <td class="font-monospace text-body-small text-muted">{{ proposal.existingPath }}</td>
-            <td class="font-monospace text-body-small">{{ proposal.newPath }}</td>
+            <td class="font-monospace text-body-small text-muted hb-cell-meta">
+              {{ proposal.existingPath }}
+            </td>
+            <td class="font-monospace text-body-small hb-cell-title">{{ proposal.newPath }}</td>
           </tr>
         </tbody>
       </v-table>

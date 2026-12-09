@@ -18,12 +18,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useDisplay } from 'vuetify';
-import { VBottomSheet, VDialog } from 'vuetify/components';
 import { ApiError, validationMessages } from '../../app/api/client';
 import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
-import DialogTitle from '../../components/DialogTitle.vue';
+import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import PasswordField from '../../components/PasswordField.vue';
 import { TRACEARR_LINK_KEY, WATCHED_KEY } from '../activity/watched';
 import PermissionEditor from './PermissionEditor.vue';
@@ -34,7 +32,6 @@ const props = defineProps<{ user: ManagedUser | null }>();
 const emit = defineEmits<{ saved: [user: ManagedUser] }>();
 
 const { t } = useI18n();
-const { smAndDown } = useDisplay();
 const session = useSessionStore();
 const queryClient = useQueryClient();
 
@@ -240,170 +237,167 @@ const submit = useMutation({
 </script>
 
 <template>
-  <component :is="smAndDown ? VBottomSheet : VDialog" v-model="open" max-width="640" scrollable>
-    <v-card data-test="user-dialog">
-      <DialogTitle
-        :title="
-          user === null
-            ? t('users.dialog.add_title')
-            : t('users.dialog.edit_title', { name: user.displayName })
-        "
-        @close="open = false"
+  <ResponsiveDialog
+    v-model="open"
+    :title="
+      user === null
+        ? t('users.dialog.add_title')
+        : t('users.dialog.edit_title', { name: user.displayName })
+    "
+    :max-width="640"
+    fullscreen
+    data-test="user-dialog"
+  >
+    <form id="user-form" autocomplete="off" @submit.prevent="submit.mutate()">
+      <v-alert
+        v-for="key in errors"
+        :key="key"
+        type="error"
+        variant="tonal"
+        density="compact"
+        class="mb-3"
+        data-test="user-error"
+      >
+        {{ t(key, { min: PASSWORD_MIN_LENGTH }) }}
+      </v-alert>
+      <v-text-field
+        v-model="form.email"
+        type="email"
+        :label="t('users.field.email')"
+        maxlength="180"
+        spellcheck="false"
+        autocomplete="off"
+        data-test="user-email"
+        class="mb-2"
       />
-      <v-card-text>
-        <form id="user-form" autocomplete="off" @submit.prevent="submit.mutate()">
+      <v-text-field
+        v-model="form.displayName"
+        :label="t('users.field.display_name')"
+        :hint="t('users.field.display_name_hint')"
+        persistent-hint
+        maxlength="100"
+        data-test="user-display-name"
+        class="mb-2"
+      />
+      <PasswordField
+        v-model="form.password"
+        :label="
+          user === null
+            ? t('users.field.password')
+            : user.hasPassword
+              ? t('users.field.password_reset')
+              : t('users.field.password_set')
+        "
+        :hint="
+          user === null
+            ? t('users.field.password_hint', { min: PASSWORD_MIN_LENGTH })
+            : user.hasPassword
+              ? t('users.field.password_reset_hint')
+              : t('users.field.password_set_hint', { min: PASSWORD_MIN_LENGTH })
+        "
+        persistent-hint
+        autocomplete="new-password"
+        data-test="user-password"
+        class="mb-2"
+      />
+      <v-select
+        v-model="form.role"
+        :items="roleItems"
+        :label="t('users.field.role')"
+        :disabled="self"
+        :hint="self ? t('users.field.role_self_hint') : undefined"
+        persistent-hint
+        data-test="user-role"
+      />
+
+      <div v-if="form.role === 'admin'" class="text-body-medium text-muted mt-4">
+        {{ t('users.permissions.admin_all') }}
+      </div>
+      <PermissionEditor v-else v-model="form.permissions" class="mt-4" />
+
+      <template v-if="user !== null && seerrConfigured">
+        <v-alert
+          v-if="seerrLinks.isError.value"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mt-4"
+          data-test="user-seerr-error"
+          >{{ t('users.seerr.error.load') }}</v-alert
+        >
+        <v-select
+          v-else
+          v-model="form.seerrUserId"
+          :items="seerrItems"
+          :loading="seerrLinks.isFetching.value"
+          :label="t('users.seerr.label')"
+          :hint="t('users.seerr.hint')"
+          persistent-hint
+          class="mt-4"
+          data-test="user-seerr"
+        />
+      </template>
+
+      <template v-for="link in serverLinks" :key="link.service">
+        <template v-if="user !== null && link.configured.value">
           <v-alert
-            v-for="key in errors"
-            :key="key"
-            type="error"
+            v-if="link.users.isError.value"
+            type="warning"
             variant="tonal"
             density="compact"
-            class="mb-3"
-            data-test="user-error"
+            class="mt-4"
+            :data-test="`user-${link.service}-error`"
+            >{{ t(`users.${link.service}.error.load`) }}</v-alert
           >
-            {{ t(key, { min: PASSWORD_MIN_LENGTH }) }}
-          </v-alert>
-          <v-text-field
-            v-model="form.email"
-            type="email"
-            :label="t('users.field.email')"
-            maxlength="180"
-            spellcheck="false"
-            autocomplete="off"
-            data-test="user-email"
-            class="mb-2"
-          />
-          <v-text-field
-            v-model="form.displayName"
-            :label="t('users.field.display_name')"
-            :hint="t('users.field.display_name_hint')"
-            persistent-hint
-            maxlength="100"
-            data-test="user-display-name"
-            class="mb-2"
-          />
-          <PasswordField
-            v-model="form.password"
-            :label="
-              user === null
-                ? t('users.field.password')
-                : user.hasPassword
-                  ? t('users.field.password_reset')
-                  : t('users.field.password_set')
-            "
-            :hint="
-              user === null
-                ? t('users.field.password_hint', { min: PASSWORD_MIN_LENGTH })
-                : user.hasPassword
-                  ? t('users.field.password_reset_hint')
-                  : t('users.field.password_set_hint', { min: PASSWORD_MIN_LENGTH })
-            "
-            persistent-hint
-            autocomplete="new-password"
-            data-test="user-password"
-            class="mb-2"
-          />
           <v-select
-            v-model="form.role"
-            :items="roleItems"
-            :label="t('users.field.role')"
-            :disabled="self"
-            :hint="self ? t('users.field.role_self_hint') : undefined"
+            v-else
+            v-model="form[link.field]"
+            :items="link.items.value"
+            :loading="link.users.isFetching.value"
+            :label="t(`users.${link.service}.label`)"
+            :hint="t(`users.${link.service}.hint`)"
             persistent-hint
-            data-test="user-role"
+            class="mt-4"
+            :data-test="`user-${link.service}`"
           />
+        </template>
+      </template>
 
-          <div v-if="form.role === 'admin'" class="text-body-medium text-muted mt-4">
-            {{ t('users.permissions.admin_all') }}
-          </div>
-          <PermissionEditor v-else v-model="form.permissions" class="mt-4" />
-
-          <template v-if="user !== null && seerrConfigured">
-            <v-alert
-              v-if="seerrLinks.isError.value"
-              type="warning"
-              variant="tonal"
-              density="compact"
-              class="mt-4"
-              data-test="user-seerr-error"
-              >{{ t('users.seerr.error.load') }}</v-alert
-            >
-            <v-select
-              v-else
-              v-model="form.seerrUserId"
-              :items="seerrItems"
-              :loading="seerrLinks.isFetching.value"
-              :label="t('users.seerr.label')"
-              :hint="t('users.seerr.hint')"
-              persistent-hint
-              class="mt-4"
-              data-test="user-seerr"
-            />
-          </template>
-
-          <template v-for="link in serverLinks" :key="link.service">
-            <template v-if="user !== null && link.configured.value">
-              <v-alert
-                v-if="link.users.isError.value"
-                type="warning"
-                variant="tonal"
-                density="compact"
-                class="mt-4"
-                :data-test="`user-${link.service}-error`"
-                >{{ t(`users.${link.service}.error.load`) }}</v-alert
-              >
-              <v-select
-                v-else
-                v-model="form[link.field]"
-                :items="link.items.value"
-                :loading="link.users.isFetching.value"
-                :label="t(`users.${link.service}.label`)"
-                :hint="t(`users.${link.service}.hint`)"
-                persistent-hint
-                class="mt-4"
-                :data-test="`user-${link.service}`"
-              />
-            </template>
-          </template>
-
-          <template v-if="user !== null && tracearrConfigured">
-            <v-alert
-              v-if="tracearr.isError.value || tracearr.data.value?.unavailable"
-              type="warning"
-              variant="tonal"
-              density="compact"
-              class="mt-4"
-              data-test="user-tracearr-error"
-              >{{ t('users.tracearr.error.load') }}</v-alert
-            >
-            <v-select
-              v-else
-              v-model="form.tracearrKey"
-              :items="tracearrItems"
-              :loading="tracearr.isFetching.value"
-              :label="t('users.tracearr.label')"
-              :hint="t('users.tracearr.hint')"
-              persistent-hint
-              class="mt-4"
-              data-test="user-tracearr"
-            />
-          </template>
-        </form>
-      </v-card-text>
-      <v-card-actions class="px-6 pb-4">
-        <v-spacer />
-        <v-btn variant="text" @click="open = false">{{ t('common.action.cancel') }}</v-btn>
-        <v-btn
-          type="submit"
-          form="user-form"
-          color="primary"
-          variant="flat"
-          :loading="submit.isPending.value"
-          data-test="user-submit"
+      <template v-if="user !== null && tracearrConfigured">
+        <v-alert
+          v-if="tracearr.isError.value || tracearr.data.value?.unavailable"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mt-4"
+          data-test="user-tracearr-error"
+          >{{ t('users.tracearr.error.load') }}</v-alert
         >
-          {{ user === null ? t('users.action.create') : t('users.action.save') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </component>
+        <v-select
+          v-else
+          v-model="form.tracearrKey"
+          :items="tracearrItems"
+          :loading="tracearr.isFetching.value"
+          :label="t('users.tracearr.label')"
+          :hint="t('users.tracearr.hint')"
+          persistent-hint
+          class="mt-4"
+          data-test="user-tracearr"
+        />
+      </template>
+    </form>
+    <template #actions>
+      <v-btn variant="text" @click="open = false">{{ t('common.action.cancel') }}</v-btn>
+      <v-btn
+        type="submit"
+        form="user-form"
+        color="primary"
+        variant="flat"
+        :loading="submit.isPending.value"
+        data-test="user-submit"
+      >
+        {{ user === null ? t('users.action.create') : t('users.action.save') }}
+      </v-btn>
+    </template>
+  </ResponsiveDialog>
 </template>

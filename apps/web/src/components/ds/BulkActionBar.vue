@@ -5,6 +5,7 @@
 // Sur mobile (P5b.4, E3), le compteur, la sortie et « tout sélectionner »
 // passent dans la barre du haut, qui devient la barre contextuelle de la
 // sélection (`useSelectionChrome`) ; la barre ne garde que les actions.
+// Cinéma (design/cinema/DESIGN.md §5) : pilule `surface` bordée, ombre des flottants.
 import { msClose } from '../symbols';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
@@ -34,13 +35,7 @@ useSelectionChrome(() => {
 </script>
 
 <template>
-  <v-sheet
-    class="bulk-bar"
-    :class="{ 'bulk-bar--mobile': smAndDown }"
-    elevation="8"
-    rounded="lg"
-    data-test="bulk-bar"
-  >
+  <v-sheet class="bulk-bar" :class="{ 'bulk-bar--mobile': smAndDown }" data-test="bulk-bar">
     <template v-if="!smAndDown">
       <v-btn
         :icon="msClose"
@@ -80,6 +75,10 @@ useSelectionChrome(() => {
   gap: 4px 8px;
   margin-top: 16px;
   padding: 6px 12px 6px 6px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 32px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: var(--hb-shadow-floating);
 }
 .bulk-bar--mobile {
   padding: 8px;

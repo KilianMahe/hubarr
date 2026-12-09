@@ -7,6 +7,9 @@
 // « Gérer l'import » (`QueueRowActions`) ; une ligne à problème (import
 // bloqué, avertissement, erreur) montre son motif. « Actualiser la liste »
 // demande aux instances de relire leurs clients puis relit les files.
+// Case compacte (design/cinema/DESIGN.md §4, `useWidgetSize`) : anneau de la
+// progression moyenne et nombre d'éléments en Sora 22 ; les lignes et leurs
+// actions reviennent dès que la case grandit.
 import { msDownload, msRefresh } from '../../../components/symbols';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -17,6 +20,7 @@ import { useDashboardQueue } from '../use-dashboard-queue';
 import QueueItemDialog from '../QueueItemDialog.vue';
 import QueueRowActions from '../QueueRowActions.vue';
 import { reloadQueues } from '../queue-reload';
+import { isCompact, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -25,6 +29,17 @@ const queryClient = useQueryClient();
 const MAX_SHOWN = 8;
 
 const { instances, loading, rows } = useDashboardQueue();
+const size = useWidgetSize();
+const compact = computed(() => isCompact(size.value));
+/** Progression moyenne des éléments (%), pour l'anneau de la case compacte. */
+const average = computed(() =>
+  rows.value.length === 0
+    ? 0
+    : Math.round(rows.value.reduce((sum, row) => sum + row.progress, 0) / rows.value.length),
+);
+// Anneau de 56 px : rayon 22, trait de 7 (viewBox 56).
+const RING_RADIUS = 22;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 const multiple = computed(() => instances.value.length > 1);
 
 // « Actualiser la liste » : les instances relisent leurs clients, puis les files.
@@ -67,7 +82,7 @@ function manage(row: DashboardQueueRow): void {
   >
     <template #append>
       <v-chip
-        v-if="rows.length > 0"
+        v-if="rows.length > 0 && !compact"
         size="small"
         color="service"
         variant="tonal"
@@ -91,6 +106,29 @@ function manage(row: DashboardQueueRow): void {
     >
       {{ t('dashboard.queue.empty') }}
     </p>
+    <div v-else-if="compact" class="queue-mini" data-test="queue-mini">
+      <svg
+        class="queue-mini__ring"
+        viewBox="0 0 56 56"
+        role="img"
+        :aria-label="t('dashboard.queue.average', { percent: average })"
+      >
+        <circle cx="28" cy="28" :r="RING_RADIUS" class="queue-mini__track" />
+        <circle
+          cx="28"
+          cy="28"
+          :r="RING_RADIUS"
+          class="queue-mini__arc"
+          :stroke-dasharray="`${(average / 100) * RING_LENGTH} ${RING_LENGTH}`"
+        />
+      </svg>
+      <p class="ma-0">
+        <span class="d-block hb-figure" data-test="queue-total">{{ rows.length }}</span>
+        <span class="queue-mini__caption">{{
+          t('dashboard.queue.in_progress', { count: rows.length })
+        }}</span>
+      </p>
+    </div>
     <v-list v-else density="compact" class="py-0 bg-transparent">
       <v-list-item
         v-for="row in rows.slice(0, MAX_SHOWN)"
@@ -142,10 +180,10 @@ function manage(row: DashboardQueueRow): void {
         </template>
       </v-list-item>
     </v-list>
-    <p v-if="rows.length > MAX_SHOWN" class="text-body-small text-muted mt-1">
+    <p v-if="rows.length > MAX_SHOWN && !compact" class="text-body-small text-muted mt-1">
       {{ t('dashboard.queue.more', { count: rows.length - MAX_SHOWN }) }}
     </p>
-    <div class="d-flex flex-wrap ga-1 mt-2">
+    <div v-if="!compact" class="d-flex flex-wrap ga-1 mt-2">
       <v-btn
         v-for="source in instances"
         :key="`${source.service}-${source.slug}`"
@@ -164,6 +202,34 @@ function manage(row: DashboardQueueRow): void {
 </template>
 
 <style scoped>
+.queue-mini {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  gap: 12px;
+}
+.queue-mini__ring {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  transform: rotate(-90deg);
+}
+.queue-mini__track,
+.queue-mini__arc {
+  fill: none;
+  stroke-width: 7;
+}
+.queue-mini__track {
+  stroke: rgb(var(--v-theme-track));
+}
+.queue-mini__arc {
+  stroke: rgb(var(--v-theme-primary));
+  stroke-linecap: round;
+}
+.queue-mini__caption {
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+}
 .queue-link {
   color: inherit;
   text-decoration: none;

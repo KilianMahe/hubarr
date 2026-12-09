@@ -93,8 +93,8 @@ const GRAB_ICONS: Record<GrabState | 'idle', string> = {
   failed: msClose,
 };
 const GRAB_COLORS: Record<GrabState | 'idle', string> = {
-  idle: 'service',
-  pending: 'service',
+  idle: 'primary',
+  pending: 'primary',
   done: 'success',
   failed: 'error',
 };
@@ -119,7 +119,7 @@ function grabState(release: ArrRelease): GrabState | 'idle' {
       <v-btn
         v-else
         size="small"
-        variant="text"
+        variant="outlined"
         data-test="release-sort-relevance"
         @click="sortKey = null"
         >{{ t('media.films.detail.sort_by_relevance') }}</v-btn
@@ -308,6 +308,10 @@ function grabState(release: ArrRelease): GrabState | 'idle' {
 </template>
 
 <style scoped>
+/* Chiffres tabulaires (taille, âge, sources, score : design/cinema/DESIGN.md §1.6). */
+.release-list {
+  font-variant-numeric: tabular-nums;
+}
 .release-list__table {
   font-size: 0.8rem;
 }

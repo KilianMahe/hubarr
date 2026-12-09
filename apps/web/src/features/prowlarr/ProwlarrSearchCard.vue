@@ -100,12 +100,10 @@ const COLUMNS = [
 </script>
 
 <template>
-  <v-card variant="flat" border class="mb-4" data-test="prowlarr-search">
-    <v-card-title class="text-title-medium">{{
-      t('prowlarr.index.search_card_title')
-    }}</v-card-title>
-    <v-card-text>
-      <form class="d-flex flex-wrap ga-2 mb-3" @submit.prevent="search">
+  <v-card variant="outlined" class="mb-4 prowlarr-search" data-test="prowlarr-search">
+    <div class="prowlarr-search__body">
+      <h2 class="hb-section-title mb-3">{{ t('prowlarr.index.search_card_title') }}</h2>
+      <form class="prowlarr-search__form mb-3" @submit.prevent="search">
         <v-filter-field
           v-model="query"
           :placeholder="t('prowlarr.index.search_placeholder')"
@@ -114,8 +112,7 @@ const COLUMNS = [
           density="compact"
           hide-details
           autocomplete="off"
-          class="flex-grow-1"
-          style="min-width: 220px"
+          class="prowlarr-search__query"
           data-test="prowlarr-search-input"
         />
         <v-filter-select
@@ -125,7 +122,7 @@ const COLUMNS = [
           variant="outlined"
           density="compact"
           hide-details
-          style="max-width: 220px; min-width: 160px"
+          class="prowlarr-search__indexer"
           data-test="prowlarr-search-indexer"
         />
         <v-btn
@@ -202,9 +199,7 @@ const COLUMNS = [
                     >
                     <span v-else>{{ release.title }}</span>
                   </td>
-                  <td>
-                    <v-chip size="x-small" label variant="tonal">{{ release.indexer }}</v-chip>
-                  </td>
+                  <td class="text-no-wrap">{{ release.indexer }}</td>
                   <td class="text-no-wrap text-muted">{{ size(release) }}</td>
                   <td :class="release.seeders !== null ? 'text-success' : 'text-muted'">
                     {{ release.seeders ?? '—' }}
@@ -214,8 +209,7 @@ const COLUMNS = [
                     <v-btn
                       v-write
                       size="small"
-                      variant="tonal"
-                      color="service-text"
+                      variant="outlined"
                       :prepend-icon="grabs.get(release.guid) === 'done' ? msCheck : msDownload"
                       :loading="grabs.get(release.guid) === 'pending'"
                       :disabled="grabs.has(release.guid) || release.indexerId === null"
@@ -227,33 +221,36 @@ const COLUMNS = [
                 </tr>
               </tbody>
             </v-table>
-            <v-list v-else density="compact" class="pa-0">
-              <v-list-item
+            <!-- Mobile : une ligne par release (titre, puis indexeur, taille,
+                 seeders et âge ; récupération à droite). -->
+            <ul v-else class="hb-list-card prowlarr-search__list">
+              <li
                 v-for="release in sorted"
                 :key="release.guid"
-                class="px-0"
+                class="hb-list-card__row"
                 data-test="prowlarr-release"
               >
-                <div class="text-body-medium prowlarr-search__mobile-title">
-                  <a
-                    v-if="release.infoUrl"
-                    :href="release.infoUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ release.title }}</a
-                  >
-                  <span v-else>{{ release.title }}</span>
+                <div class="hb-list-card__main">
+                  <div class="hb-list-card__title prowlarr-search__mobile-title">
+                    <a
+                      v-if="release.infoUrl"
+                      :href="release.infoUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ release.title }}</a
+                    >
+                    <span v-else>{{ release.title }}</span>
+                  </div>
+                  <div class="hb-list-card__meta num">
+                    {{ release.indexer }} · {{ size(release) }} ·
+                    {{ t('prowlarr.index.search_col_seeds') }} {{ release.seeders ?? '—' }} ·
+                    {{ age(release) }}
+                  </div>
                 </div>
-                <div class="text-body-small text-muted">
-                  {{ release.indexer }} · {{ size(release) }} ·
-                  {{ t('prowlarr.index.search_col_seeds') }} {{ release.seeders ?? '—' }} ·
-                  {{ age(release) }}
-                </div>
-                <template #append>
+                <div class="hb-list-card__actions">
                   <v-btn
                     v-write
                     :icon="grabs.get(release.guid) === 'done' ? msCheck : msDownload"
-                    size="small"
                     variant="text"
                     color="service-text"
                     :loading="grabs.get(release.guid) === 'pending'"
@@ -262,17 +259,43 @@ const COLUMNS = [
                     data-test="prowlarr-grab"
                     @click="grab(release)"
                   />
-                </template>
-              </v-list-item>
-            </v-list>
+                </div>
+              </li>
+            </ul>
           </div>
         </template>
       </template>
-    </v-card-text>
+    </div>
   </v-card>
 </template>
 
 <style scoped>
+.prowlarr-search__body {
+  padding: 16px 20px 20px;
+}
+.prowlarr-search__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prowlarr-search__query {
+  flex: 1 1 220px;
+  min-width: 220px;
+}
+.prowlarr-search__indexer {
+  flex: 0 1 220px;
+  min-width: 160px;
+}
+@media (max-width: 959px) {
+  .prowlarr-search__body {
+    padding: 16px;
+  }
+  .prowlarr-search__query,
+  .prowlarr-search__indexer {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}
 .prowlarr-search__results {
   max-height: 520px;
   overflow-y: auto;
@@ -288,6 +311,7 @@ const COLUMNS = [
   white-space: nowrap;
 }
 .prowlarr-search__mobile-title {
+  font-size: 0.875rem;
   word-break: break-word;
 }
 </style>

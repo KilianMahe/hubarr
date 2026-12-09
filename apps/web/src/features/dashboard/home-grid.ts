@@ -1,23 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Logique de la grille de l'accueil (lot 9), testée hors composants : ordre,
-// tailles, ajout et retrait des widgets, case visée par le pointeur.
+// Logique de la grille de l'accueil (lot 9 ; grille « Cinéma » du lot 6,
+// design/cinema/DESIGN.md §4), testée hors composants : ordre, tailles (PC et
+// mobile), ajout et retrait des widgets, case visée par le pointeur.
 //
 // La grille range les widgets dans l'ordre de la liste (flux dense) : déplacer
 // un widget, c'est changer sa place dans la liste.
 
 import {
   HOME_GRID_COLUMNS,
+  HOME_MOBILE_SPANS,
   HOME_WIDGETS,
+  HOME_WIDGET_SIZES,
+  clampMobileSize,
   clampWidgetSize,
   defaultWidget,
   type HomeLayoutItem,
+  type HomeMobileSize,
   type HomeWidgetId,
 } from '@hubarr/shared';
 import { moveItem } from '../../app/sortable';
 
-/** Hauteur d'une rangée de la grille (px) et écart entre les cases. */
-export const HOME_ROW_HEIGHT = 32;
-export const HOME_GRID_GAP = 20;
+/** Hauteur d'une rangée de la grille (px) et écart entre les cases, sur PC. */
+export const HOME_ROW_HEIGHT = 150;
+export const HOME_GRID_GAP = 16;
+/** Même chose sur mobile (2 colonnes). */
+export const HOME_MOBILE_ROW_HEIGHT = 140;
+export const HOME_MOBILE_GRID_GAP = 12;
 /** Sur un écran moyen, un widget occupe au moins la moitié de la largeur. */
 export const HOME_MEDIUM_MIN_SPAN = 6;
 
@@ -41,6 +49,35 @@ export function resizeTo(
   return list.map((item, i) =>
     i === index ? { ...item, ...clampWidgetSize(item.id, w, h) } : item,
   );
+}
+
+/** `list` avec la taille mobile du widget `index` changée (si son gabarit la permet). */
+export function resizeMobileTo(
+  list: readonly HomeLayoutItem[],
+  index: number,
+  m: HomeMobileSize,
+): HomeLayoutItem[] {
+  return list.map((item, i) => (i === index ? { ...item, m: clampMobileSize(item.id, m) } : item));
+}
+
+/** Tailles mobiles permises pour le widget `id`. */
+export function mobileSizes(id: HomeWidgetId): readonly HomeMobileSize[] {
+  return HOME_WIDGET_SIZES[id].m.allowed;
+}
+
+/**
+ * Taille mobile visée par la poignée de redimensionnement (ou les flèches) :
+ * cases occupées (1 ou 2 de large, 1 ou 2 de haut) vers S, M ou L ; une
+ * taille non permise garde la taille de départ.
+ */
+export function mobileSizeFromCells(
+  id: HomeWidgetId,
+  current: HomeMobileSize,
+  w: number,
+  h: number,
+): HomeMobileSize {
+  const wanted: HomeMobileSize = h >= 2 ? 'l' : w >= 2 ? 'm' : 's';
+  return mobileSizes(id).includes(wanted) ? wanted : current;
 }
 
 /** `list` sans le widget `index`. */
@@ -89,14 +126,25 @@ export function mergeShown(
 export function sameLayout(a: readonly HomeLayoutItem[], b: readonly HomeLayoutItem[]): boolean {
   return (
     a.length === b.length &&
-    a.every((item, i) => item.id === b[i]?.id && item.w === b[i].w && item.h === b[i].h)
+    a.every(
+      (item, i) =>
+        item.id === b[i]?.id && item.w === b[i].w && item.h === b[i].h && item.m === b[i].m,
+    )
   );
 }
 
-/** Largeur affichée : toute la ligne sur une colonne, au moins la moitié sur écran moyen. */
-export function displaySpan(w: number, columns: number, minSpan: number): number {
-  if (columns < HOME_GRID_COLUMNS) return columns;
-  return Math.min(columns, Math.max(w, minSpan));
+/**
+ * Cases occupées à l'écran : sur mobile (2 colonnes), celles de la taille
+ * mobile ; sinon la taille du widget, au moins `minSpan` colonnes (la moitié
+ * sur écran moyen).
+ */
+export function displaySpan(
+  item: Pick<HomeLayoutItem, 'w' | 'h' | 'm'>,
+  columns: number,
+  minSpan: number,
+): { w: number; h: number } {
+  if (columns < HOME_GRID_COLUMNS) return HOME_MOBILE_SPANS[item.m];
+  return { w: Math.min(columns, Math.max(item.w, minSpan)), h: item.h };
 }
 
 interface Box {
@@ -143,17 +191,21 @@ export function sizeFromDrag(
   dx: number,
   dy: number,
   columnWidth: number,
+  grid: { row: number; gap: number } = { row: HOME_ROW_HEIGHT, gap: HOME_GRID_GAP },
 ): { w: number; h: number } {
   return {
-    w: start.w + Math.round(dx / (columnWidth + HOME_GRID_GAP)),
-    h: start.h + Math.round(dy / (HOME_ROW_HEIGHT + HOME_GRID_GAP)),
+    w: start.w + Math.round(dx / (columnWidth + grid.gap)),
+    h: start.h + Math.round(dy / (grid.row + grid.gap)),
   };
 }
 
-/** Largeur de grille de référence de l'aperçu (fenêtre d'ajout) : un grand écran courant. */
-export const HOME_PREVIEW_GRID_WIDTH = 1180;
-/** Largeur d'un widget sur mobile (écran de 390 px, marges de 16 px) : référence de l'aperçu mobile. */
-export const HOME_PREVIEW_MOBILE_WIDTH = 358;
+/**
+ * Largeur de grille de référence de l'aperçu (fenêtre d'ajout) : écran de
+ * 1920 px, moins la barre latérale (288) et les marges de page (2 × 12).
+ */
+export const HOME_PREVIEW_GRID_WIDTH = 1608;
+/** Largeur de la grille sur mobile (écran de 390 px, marges de 8 px) : référence de l'aperçu mobile. */
+export const HOME_PREVIEW_MOBILE_WIDTH = 374;
 
 /** Taille en pixels d'un widget de `w` colonnes sur `h` rangées, sur une grille large de `gridWidth`. */
 export function widgetPixelSize(
@@ -165,6 +217,19 @@ export function widgetPixelSize(
   return {
     width: Math.round(w * column + (w - 1) * HOME_GRID_GAP),
     height: h * HOME_ROW_HEIGHT + (h - 1) * HOME_GRID_GAP,
+  };
+}
+
+/** Taille en pixels d'un widget de taille mobile `m`, sur une grille mobile large de `gridWidth`. */
+export function mobilePixelSize(
+  m: HomeMobileSize,
+  gridWidth = HOME_PREVIEW_MOBILE_WIDTH,
+): { width: number; height: number } {
+  const span = HOME_MOBILE_SPANS[m];
+  const column = (gridWidth - HOME_MOBILE_GRID_GAP) / 2;
+  return {
+    width: Math.round(span.w * column + (span.w - 1) * HOME_MOBILE_GRID_GAP),
+    height: span.h * HOME_MOBILE_ROW_HEIGHT + (span.h - 1) * HOME_MOBILE_GRID_GAP,
   };
 }
 

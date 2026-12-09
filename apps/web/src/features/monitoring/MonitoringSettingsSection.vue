@@ -10,6 +10,10 @@ import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { apiErrorText } from '../../app/api/error-text';
 import { useNotifyStore } from '../../app/stores/notify';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msMonitorHeart } from '../../components/symbols';
+import SettingsSectionHead from '../settings/SettingsSectionHead.vue';
 import { useMonitoringSettings, useMonitoringSettingsSave } from './monitoring-api';
 
 const { t } = useI18n();
@@ -71,84 +75,101 @@ async function submit(): Promise<void> {
 
 <template>
   <section id="section-monitoring" data-section="monitoring">
-    <h2 class="text-title-large mb-1">{{ t('monitoring.settings.title') }}</h2>
-    <p class="text-body-medium text-muted mb-4">{{ t('monitoring.settings.description') }}</p>
+    <SettingsSectionHead
+      :title="t('monitoring.settings.title')"
+      :description="t('monitoring.settings.description')"
+    />
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="query.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <v-form v-else @submit.prevent="submit">
-      <v-card variant="outlined" class="mb-4">
-        <v-card-text class="monitoring-settings-grid">
+    <v-form v-else class="hb-stack" @submit.prevent="submit">
+      <SettingsCard :title="t('monitoring.settings.checks_title')" :icon="msMonitorHeart">
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('monitoring.settings.interval')"
+          :help="t('monitoring.settings.interval_hint')"
+        >
           <v-text-field
             v-model.number="form.intervalSeconds"
             type="number"
             :min="30"
             :max="3600"
-            :label="t('monitoring.settings.interval')"
-            :hint="t('monitoring.settings.interval_hint')"
-            persistent-hint
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
             :suffix="t('monitoring.settings.seconds')"
             :rules="[between(30, 3600)]"
+            density="compact"
             data-test="monitoring-interval"
+            data-setting="monitoring-interval"
           />
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('monitoring.settings.down_after')"
+          :help="t('monitoring.settings.down_after_hint')"
+        >
           <v-text-field
             v-model.number="form.downAfterMinutes"
             type="number"
             :min="1"
             :max="240"
-            :label="t('monitoring.settings.down_after')"
-            :hint="t('monitoring.settings.down_after_hint')"
-            persistent-hint
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
             :suffix="t('monitoring.settings.minutes')"
             :rules="[between(1, 240)]"
+            density="compact"
             data-test="monitoring-down-after"
+            data-setting="monitoring-down-after"
           />
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('monitoring.settings.storage_alert')"
+          :help="t('monitoring.settings.storage_alert_hint')"
+        >
           <v-text-field
             v-model.number="form.storageAlertDays"
             type="number"
             :min="1"
             :max="365"
-            :label="t('monitoring.settings.storage_alert')"
-            :hint="t('monitoring.settings.storage_alert_hint')"
-            persistent-hint
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
             :suffix="t('monitoring.settings.days')"
             :rules="[between(1, 365)]"
+            density="compact"
             data-test="monitoring-storage-alert"
+            data-setting="monitoring-storage-alert"
           />
-          <div class="monitoring-settings-grid__full">
-            <v-switch
-              v-model="form.githubUpdates"
-              color="primary"
-              :label="t('monitoring.settings.github')"
-              :hint="t('monitoring.settings.github_hint')"
-              persistent-hint
-              inset
-              data-test="monitoring-github"
-            />
-          </div>
-        </v-card-text>
-      </v-card>
-      <v-btn
-        type="submit"
-        color="primary"
-        :disabled="!dirty || !valid"
-        :loading="save.isPending.value"
-        data-test="monitoring-settings-save"
-        >{{ t('common.action.save') }}</v-btn
-      >
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('monitoring.settings.github')"
+          :help="t('monitoring.settings.github_hint')"
+          inline
+        >
+          <v-switch
+            v-model="form.githubUpdates"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            hide-details
+            data-test="monitoring-github"
+            data-setting="monitoring-github"
+          />
+        </SettingRow>
+      </SettingsCard>
+      <div class="d-flex justify-end">
+        <v-btn
+          type="submit"
+          color="primary"
+          variant="flat"
+          :disabled="!dirty || !valid"
+          :loading="save.isPending.value"
+          data-test="monitoring-settings-save"
+          >{{ t('common.action.save') }}</v-btn
+        >
+      </div>
     </v-form>
   </section>
 </template>
-
-<style scoped>
-.monitoring-settings-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-}
-.monitoring-settings-grid__full {
-  grid-column: 1 / -1;
-}
-</style>

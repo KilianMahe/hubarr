@@ -26,6 +26,25 @@ test('demandes : en attente par défaut, destination préremplie, approbation', 
   await expect(page.getByTestId('seerr-request').first()).toContainText('Orbite Basse');
 });
 
+test('demandes : « Tout approuver » (bandeau sur mobile, en-tête sur PC)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/jellyseerr');
+  await expect(page.getByTestId('seerr-request')).toHaveCount(2);
+  const banner = page.getByTestId('seerr-pending-banner');
+  if (isMobile) {
+    await expect(banner).toContainText('2 demandes à valider');
+    await banner.getByTestId('seerr-approve-all').click();
+  } else {
+    await expect(banner).toHaveCount(0);
+    await page.getByTestId('seerr-approve-all').click();
+  }
+  await page.getByTestId('confirm').click();
+  await expect(page.getByTestId('seerr-request')).toHaveCount(0);
+  await expect(banner).toHaveCount(0);
+});
+
 test('modification : demandeurs proposés par leur nom (PT-GRIS-01)', async ({ page }) => {
   await page.goto('/jellyseerr');
   await page.getByTestId('seerr-more').first().click();

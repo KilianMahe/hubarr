@@ -12,6 +12,8 @@ import { useHubarrTheme } from '../../../app/theme/controller';
 import EmptyState from '../../../components/EmptyState.vue';
 import ServiceDownBanner from '../../../components/ServiceDownBanner.vue';
 import ServiceDot from '../../../components/ds/ServiceDot.vue';
+import StatusChip from '../../../components/ds/StatusChip.vue';
+import SubPageHead from '../../../components/ds/SubPageHead.vue';
 import AppProfilesCard from '../AppProfilesCard.vue';
 import ProwlarrNav from '../ProwlarrNav.vue';
 import { prowlarrApi, prowlarrKeys } from '../prowlarr-api';
@@ -36,7 +38,7 @@ function appColor(implementation: string | null): string {
 </script>
 
 <template>
-  <v-container fluid data-test="prowlarr-applications">
+  <v-container fluid class="hb-page" data-test="prowlarr-applications">
     <ServiceDownBanner service="prowlarr" />
     <ProwlarrNav>
       <template v-if="session.isAdmin" #actions>
@@ -59,7 +61,10 @@ function appColor(implementation: string | null): string {
     >
     <v-progress-linear v-else-if="overview.isPending.value" indeterminate color="service" />
     <section v-else class="mb-6" data-test="prowlarr-apps">
-      <h2 class="apps-section">{{ t('prowlarr.index.apps_title') }}</h2>
+      <SubPageHead
+        :title="t('prowlarr.index.apps_title')"
+        :count="overview.data.value?.applications.length"
+      />
       <EmptyState
         v-if="(overview.data.value?.applications ?? []).length === 0"
         inline
@@ -74,7 +79,7 @@ function appColor(implementation: string | null): string {
         >
           <ServiceDot :color="appColor(app.implementationName)" />
           <span class="apps-tile__name text-truncate" :title="app.name">{{ app.name }}</span>
-          <span class="apps-tile__state">{{ t('prowlarr.index.apps_synced') }}</span>
+          <StatusChip :label="t('prowlarr.index.apps_synced')" color="success" />
         </div>
       </div>
     </section>
@@ -83,14 +88,9 @@ function appColor(implementation: string | null): string {
 </template>
 
 <style scoped>
-.apps-section {
-  margin: 0 0 12px;
-  font-size: 1rem;
-  font-weight: 600;
-}
 .apps-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
 }
 .apps-tile {
@@ -98,18 +98,14 @@ function appColor(implementation: string | null): string {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  min-height: 64px;
   padding: 12px 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 12px;
+  border-radius: var(--hb-radius-tile);
   background: rgb(var(--v-theme-surface));
 }
 .apps-tile__name {
   flex: 1 1 auto;
-  font-weight: 500;
-}
-.apps-tile__state {
-  flex: none;
-  color: rgb(var(--v-theme-success));
-  font-size: 0.75rem;
+  font-weight: 700;
 }
 </style>

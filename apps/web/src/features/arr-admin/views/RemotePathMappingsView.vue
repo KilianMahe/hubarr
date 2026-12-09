@@ -78,16 +78,11 @@ function askDelete(mapping: RemotePathMapping): void {
     :error="error"
   >
     <template #actions>
-      <v-btn
-        color="service"
-        size="small"
-        :prepend-icon="msAdd"
-        data-test="mapping-add"
-        @click="edit(null)"
-        >{{ t(ctx.key('add')) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="mapping-add" @click="edit(null)">{{
+        t(ctx.key('add'))
+      }}</v-btn>
     </template>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -100,9 +95,9 @@ function askDelete(mapping: RemotePathMapping): void {
         <tbody>
           <tr v-for="mapping in query.data.value" :key="mapping.id" data-test="mapping-row">
             <td class="font-weight-medium">{{ mapping.host }}</td>
-            <td class="font-monospace text-body-small">{{ mapping.remotePath }}</td>
-            <td class="font-monospace text-body-small">{{ mapping.localPath }}</td>
-            <td class="text-end text-no-wrap">
+            <td class="text-body-small">{{ mapping.remotePath }}</td>
+            <td class="text-body-small">{{ mapping.localPath }}</td>
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

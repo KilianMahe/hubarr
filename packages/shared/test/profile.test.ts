@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { AVATAR_MAX_BYTES, AVATAR_MIME_TYPES, profileUpdateRequestSchema } from '../src';
+import {
+  AVATAR_MAX_BYTES,
+  AVATAR_MIME_TYPES,
+  DEFAULT_USER_PREFERENCES,
+  dockSchema,
+  parseUserPreferences,
+  profileUpdateRequestSchema,
+  userPreferencesRequestSchema,
+} from '../src';
 
 function messages(input: unknown): string[] {
   const result = profileUpdateRequestSchema.safeParse(input);
@@ -39,5 +47,40 @@ describe('contrats du profil', () => {
     expect(profileUpdateRequestSchema.safeParse({ displayName: 'a'.repeat(101) }).success).toBe(
       false,
     );
+  });
+});
+
+describe('dock du compte (lot 4B)', () => {
+  it('par défaut : le dock d’avant le réglage', () => {
+    expect(DEFAULT_USER_PREFERENCES.dock).toEqual(['home', 'films', 'series', 'calendar']);
+    expect(parseUserPreferences(null).dock).toEqual(['home', 'films', 'series', 'calendar']);
+  });
+
+  it('au plus quatre entrées connues, sans doublon ; vide permis (Plus seul)', () => {
+    expect(dockSchema.safeParse([]).success).toBe(true);
+    expect(dockSchema.safeParse(['downloads', 'home', 'activity', 'requests']).success).toBe(true);
+    expect(dockSchema.safeParse(['home', 'films', 'series', 'calendar', 'discover']).success).toBe(
+      false,
+    );
+    expect(dockSchema.safeParse(['home', 'home']).success).toBe(false);
+    expect(dockSchema.safeParse(['more']).success).toBe(false);
+  });
+
+  it('lecture tolérante : entrées inconnues et doublons écartés, quatre gardées', () => {
+    const read = (dock: unknown) => parseUserPreferences({ dock }).dock;
+    expect(read(['downloads', 'jukebox', 'downloads', 'home'])).toEqual(['downloads', 'home']);
+    expect(read(['home', 'films', 'series', 'calendar', 'discover'])).toEqual([
+      'home',
+      'films',
+      'series',
+      'calendar',
+    ]);
+    expect(read([])).toEqual([]);
+    expect(read('home')).toEqual(DEFAULT_USER_PREFERENCES.dock);
+  });
+
+  it('enregistrement : le dock est facultatif', () => {
+    const { dock: _dock, ...rest } = DEFAULT_USER_PREFERENCES;
+    expect(userPreferencesRequestSchema.safeParse(rest).success).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ Hubarr reprend les réglages de vos instances [Radarr](https://radarr.video) et 
 
 ## Accéder aux réglages
 
-Les pages de configuration et de système d'une instance s'ouvrent depuis **Paramètres → Services**, par l'icône **Paramètres** (roue dentée) de l'instance dans la carte Radarr ou Sonarr, ou, pour les administrateurs, par la roue dentée en haut des pages de l'instance (Films, Séries, file d'attente, historique…), qui ouvre les paramètres de l'instance affichée. Chaque page garde son adresse (`/medias/<slug>/radarr/qualite`…) et affiche un bouton **Retour aux paramètres** (**Retour à** suivi du nom de l'instance quand on vient d'une page de l'instance : il ramène à cette page, même après être passé d'une page de paramètres à l'autre), puis deux rangées d'onglets : les groupes ci-dessous, puis les pages du groupe. Sur mobile, les groupes sont dans la barre du bas, et un appui sur un groupe liste ses pages. Les pages d'usage (commandes, calendrier Sonarr, import de bibliothèque, suggestions, exclusions) restent dans la navigation de l'instance : menu **Plus** sur ordinateur, onglet **Serveur** sur mobile. Les pages sont groupées comme dans Radarr et Sonarr :
+Les pages de configuration et de système d'une instance s'ouvrent depuis **Paramètres → Services**, par l'icône **Paramètres** (roue dentée) de l'instance dans la carte Radarr ou Sonarr, ou, pour les administrateurs, par la roue dentée en haut des pages de l'instance (Films, Séries, file d'attente, historique…), qui ouvre les paramètres de l'instance affichée. Chaque page garde son adresse (`/medias/<slug>/radarr/qualite`…) et affiche un bouton **Retour aux paramètres** (**Retour à** suivi du nom de l'instance quand on vient d'une page de l'instance : il ramène à cette page, même après être passé d'une page de paramètres à l'autre), puis deux rangées d'onglets : les groupes ci-dessous, puis les pages du groupe. Sur mobile, les groupes sont les onglets sous le titre, et un appui sur un groupe liste ses pages. Les pages d'usage (commandes, calendrier Sonarr, import de bibliothèque, suggestions, exclusions) restent dans la navigation de l'instance : menu **Plus** sur ordinateur, onglet **Serveur** sur mobile. Les pages sont groupées comme dans Radarr et Sonarr :
 
 | Groupe       | Pages                                                                                                          |
 | ------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -19,6 +19,8 @@ Les pages de configuration et de système d'une instance s'ouvrent depuis **Para
 | Système      | Général (hôte), Tâches, Logs, Stats, Parser un titre, Sauvegardes, Mises à jour                                |
 
 Chaque page garde l'adresse de l'original : `/medias/<slug>/radarr/qualite`, `/medias/<slug>/sonarr/indexeurs`…
+
+Chaque page affiche son titre et son compteur, ses actions à droite (sous le titre sur mobile). Les listes (indexeurs, profils, étiquettes, journaux, tâches…) sont des tableaux dans une carte arrondie sur ordinateur ; sur mobile, elles présentent un élément par ligne (nom et actions, puis les détails), sans défilement horizontal, et une case **Tout sélectionner** remplace l'en-tête du tableau quand les lignes se cochent. L'onglet **Serveur** d'une instance présente les compteurs de la bibliothèque en tuiles, puis ses pages et ses commandes en cartes de lignes.
 
 ## Indexeurs, clients, listes, notifications, métadonnées
 

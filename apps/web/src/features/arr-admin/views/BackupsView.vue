@@ -4,6 +4,7 @@
 // taille, date), création suivie jusqu'à la fin, restauration confirmée
 // (l'instance redémarre), suppression confirmée. Écart : les sauvegardes ne se
 // téléchargent pas (leur lien est une URL de l'instance).
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { arrCommandStartedSchema, backupSchema, type Backup } from '@hubarr/shared';
 import { msAdd, msDelete, msSettingsBackupRestore } from '../../../components/symbols';
 import { ref } from 'vue';
@@ -89,7 +90,6 @@ function askDelete(backup: Backup): void {
     <template #actions>
       <v-btn
         color="service"
-        size="small"
         :prepend-icon="msAdd"
         :loading="creating"
         data-test="backup-create"
@@ -97,7 +97,7 @@ function askDelete(backup: Backup): void {
         >{{ t(ctx.key('create')) }}</v-btn
       >
     </template>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -110,26 +110,24 @@ function askDelete(backup: Backup): void {
         </thead>
         <tbody>
           <tr v-for="backup in query.data.value" :key="backup.id" data-test="backup-row">
-            <td class="font-monospace text-body-small">{{ backup.name }}</td>
+            <td class="text-body-small">{{ backup.name }}</td>
             <td>
-              <v-chip
-                size="x-small"
-                variant="tonal"
+              <StatusChip
                 :color="backup.type === 'manual' ? 'info' : undefined"
-                >{{
+                :label="
                   backup.type === 'manual'
                     ? t(ctx.key('type_manual'))
                     : backup.type === 'scheduled'
                       ? t(ctx.key('type_scheduled'))
                       : (backup.type ?? '—')
-                }}</v-chip
-              >
+                "
+              />
             </td>
             <td class="text-muted">{{ backup.size === null ? '—' : format.bytes(backup.size) }}</td>
             <td class="text-muted text-no-wrap">
               {{ backup.time === null ? '—' : (format.dateTime(backup.time) ?? '—') }}
             </td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msSettingsBackupRestore"
                 variant="text"

@@ -1,75 +1,97 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// En-tête des pages d'activité (refonte « Salle de contrôle », DESIGN.md §4
-// Activité) : « Activité », « Lectures en cours et statistiques », sélecteur
-// de source à droite (sous le titre sur mobile). Avec une seule source, son
-// nom passe dans le sous-titre. Sources : Tautulli, Tracearr, Emby (plan
-// des écarts D2), Jellyfin (lot 28) et Plex (lot 6).
-import {
-  ACTIVITY_SERVICES,
-  SERVICE_SETTINGS,
-  serviceColor,
-  type ActivityServiceId,
-} from '@hubarr/shared';
+// En-tête de la page « Activité » (design/cinema/DESIGN.md §4 Activité,
+// `B2-Activite`) : « Activité » (Sora 28 sur mobile), « Lectures en cours et
+// statistiques », puis, sur les onglets communs et dès que les sources
+// voient plusieurs serveurs, le **filtre par serveur** (l'ancien sélecteur
+// de source) : segmenté au rayon 26, actif en `background` / `text`, point de
+// 8 px de la couleur du serveur ; à droite du titre sur grand écran, pleine
+// largeur dessous sur mobile. Puis les onglets de la page (soulignés sur
+// grand écran ; en segmenté sous le titre sur mobile, `meta.bottomNav`).
+import { serviceColor, type ActivityServer } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
-import { isConfigured, isVisibleInSidebar } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import { useHubarrTheme } from '../../app/theme/controller';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
+import SectionTabs from './SectionTabs.vue';
+import {
+  ACTIVITY_ROUTES,
+  activitySections,
+  sectionLabelKey,
+  type ActivitySection,
+} from './activity-nav';
 
-const props = defineProps<{ current: ActivityServiceId }>();
+const props = defineProps<{
+  section: ActivitySection;
+  /** Serveurs du filtre ; sans filtre si absent ou s'il n'y en a qu'un. */
+  servers?: readonly ActivityServer[] | undefined;
+}>();
+/** Serveur filtré (`key`), `''` pour tous. */
+const server = defineModel<string>('server', { default: '' });
 const { t } = useI18n();
-const router = useRouter();
 const { smAndDown } = useDisplay();
 const session = useSessionStore();
 const theme = useHubarrTheme();
 
-const options = computed(() =>
-  ACTIVITY_SERVICES.filter(
-    (id) =>
-      id === props.current ||
-      (isConfigured(session.services, id) && isVisibleInSidebar(session.services, id)),
-  ).map((id) => ({
-    value: id,
-    label: SERVICE_SETTINGS[id].label,
-    dot: serviceColor(id, theme.dark.value),
-    dataTest: `activity-source-${id}`,
-  })),
+const sections = computed(() =>
+  activitySections({ services: session.services, isAdmin: session.isAdmin, can: session.can }),
 );
-const subtitle = computed(() =>
-  options.value.length > 1
-    ? t('activity.subtitle')
-    : `${SERVICE_SETTINGS[props.current].label} · ${t('activity.subtitle')}`,
-);
-function go(id: ActivityServiceId): void {
-  if (id !== props.current) void router.push({ name: id });
-}
+const options = computed(() => {
+  const list = props.servers ?? [];
+  if (list.length < 2) return [];
+  return [
+    { value: '', label: t('activity.servers.all'), dataTest: 'activity-server-all' },
+    ...list.map((item) => ({
+      value: item.key,
+      label: item.name,
+      ...(item.kind === null ? {} : { dot: serviceColor(item.kind, theme.dark.value) }),
+      dataTest: `activity-server-${item.key}`,
+    })),
+  ];
+});
 </script>
 
 <template>
-  <PageHeader :title="t('activity.title')" :subtitle="subtitle">
-    <template v-if="options.length > 1 && !smAndDown" #default>
+  <PageHeader :title="t('activity.title')" :subtitle="t('activity.subtitle')">
+    <template v-if="options.length > 0 && !smAndDown" #default>
       <SegmentedControl
-        :model-value="current"
+        v-model="server"
         :options="options"
-        :aria-label="t('activity.source')"
-        data-test="activity-source"
-        @update:model-value="go"
+        :aria-label="t('activity.servers.label')"
+        tone="background"
+        size="large"
+        data-test="activity-server"
       />
     </template>
-    <template v-if="options.length > 1 && smAndDown" #below>
+    <template v-if="options.length > 0 && smAndDown" #below>
       <SegmentedControl
-        :model-value="current"
+        v-model="server"
         :options="options"
-        :aria-label="t('activity.source')"
+        :aria-label="t('activity.servers.label')"
+        tone="background"
+        size="large"
         block
-        data-test="activity-source"
-        @update:model-value="go"
+        class="activity-header__servers"
+        data-test="activity-server"
       />
     </template>
   </PageHeader>
+  <SectionTabs
+    v-if="sections.length > 1"
+    :section="section"
+    :sections="sections"
+    :routes="ACTIVITY_ROUTES"
+    label-prefix="activity.nav"
+    :label-key="sectionLabelKey"
+    data-test="activity-nav"
+  />
 </template>
+
+<style scoped>
+.activity-header__servers {
+  margin-top: 12px;
+}
+</style>

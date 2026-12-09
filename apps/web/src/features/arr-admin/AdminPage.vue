@@ -3,8 +3,11 @@
 // Mise en page commune des pages d'administration Radarr/Sonarr (P3b), Lidarr
 // et Chaptarr (lots 35b, 36b) : bannière « injoignable », navigation du
 // service, titre et actions, alerte de chargement (`error_unreachable_<kind>`),
-// bilan de la dernière action.
+// bilan de la dernière action. Habillage Cinéma (design/cinema/DESIGN.md
+// §4 bis, modèle Indexeurs) : marges communes (`.hb-page`), en-tête
+// `SubPageHead` (titre, compteur en pilule, actions à droite).
 import type { ArrKind } from '@hubarr/shared';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ChaptarrNav from '../books/ChaptarrNav.vue';
 import RadarrNav from '../movies/RadarrNav.vue';
@@ -27,21 +30,16 @@ const feedback = defineModel<AdminFeedback | null>('feedback', { default: null }
 </script>
 
 <template>
-  <v-container fluid class="arr-admin-page" :data-test="`arr-admin-page-${kind}`">
+  <v-container fluid class="arr-admin-page hb-page" :data-test="`arr-admin-page-${kind}`">
     <ServiceDownBanner v-if="kind === 'chaptarr'" service="chaptarr" />
     <ServiceDownBanner v-else :service="kind" :instance="slug" />
     <RadarrNav v-if="kind === 'radarr'" />
     <SonarrNav v-else-if="kind === 'sonarr'" />
     <LidarrNav v-else-if="kind === 'lidarr'" />
     <ChaptarrNav v-else />
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <h2 class="text-title-medium" data-test="arr-admin-title">{{ title }}</h2>
-      <v-chip v-if="count !== undefined && count !== null" size="small" variant="tonal">{{
-        count
-      }}</v-chip>
-      <v-spacer />
-      <slot name="actions" />
-    </div>
+    <SubPageHead :title="title" :count="count" title-test="arr-admin-title">
+      <template v-if="$slots.actions" #default><slot name="actions" /></template>
+    </SubPageHead>
     <v-alert
       v-if="feedback"
       :type="feedback.type"

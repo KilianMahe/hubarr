@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import EmptyState from '../../components/EmptyState.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import RadarrNav from './RadarrNav.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
@@ -167,13 +168,13 @@ async function addMovie(movie: CollectionMovie): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid class="radarr-page">
+  <v-container fluid class="radarr-page hb-page">
     <ServiceDownBanner service="radarr" :instance="slug" />
     <RadarrNav />
-    <div class="d-flex align-center ga-2 mb-3">
-      <h2 class="text-title-medium">{{ t('media.films_collections.title') }}</h2>
-      <v-chip v-if="collections.data.value" size="small" variant="tonal">{{ list.length }}</v-chip>
-    </div>
+    <SubPageHead
+      :title="t('media.films_collections.title')"
+      :count="collections.data.value ? list.length : null"
+    />
     <v-progress-linear v-if="collections.isPending.value" indeterminate color="service" />
     <EmptyState
       v-else-if="collections.data.value && all.length === 0"

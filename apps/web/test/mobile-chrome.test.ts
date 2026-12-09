@@ -265,21 +265,24 @@ describe('bibliothèque de films sur mobile', () => {
     expect(labels).toEqual([
       t('media.nav.films'),
       t('media.item.missing'),
-      t('media.queue_page.title'),
+      t('media.queue_page.short'),
       t('server.tab'),
     ]);
     expect(
       tabs?.querySelector(`[data-test="bottom-nav-media.nav.films"]`)?.getAttribute('aria-current'),
     ).toBe('page');
     // Barre du bas globale : Films active ; le FAB flotte au-dessus.
-    expect($('[data-test="mobile-nav-films"]')?.classList).toContain('v-btn--active');
+    expect($('[data-test="mobile-nav-films"]')?.getAttribute('aria-current')).toBe('page');
     expect($('.service-fab--above-nav [data-test="movies-add"]')).not.toBeNull();
     // Titre de la page dans l'en-tête, plus de barre du haut.
     expect($('[data-test="page-title"]')?.textContent.trim()).toBe(t('sidebar.nav.films'));
     expect($('[data-test="topbar-title"]')).toBeNull();
 
-    // Recherche de la page sous le titre.
+    // Recherche de la page sous le titre, dépliée par son bouton rond.
     expect($('[data-test="movies-search"]')).toBeNull();
+    expect($('[data-test="page-search"]')).toBeNull();
+    $('[data-test="page-search-toggle"]')?.click();
+    await settle();
     const input = $('[data-test="page-search"] input') as HTMLInputElement;
     expect(input.placeholder).toBe(t('media.films.filters.search_placeholder'));
     input.value = 'matrix';
@@ -507,12 +510,12 @@ describe('calendrier sur mobile', () => {
     await settle();
     expect(cell?.getAttribute('aria-pressed')).toBe('true');
     expect($('[data-test="calendar-day"]')?.textContent).toContain('Matrix');
-    // Type et iCal dans la feuille du bas des filtres, pas dans l'en-tête.
-    expect($('[data-test="page-header"] [data-test="segmented-control"]')).toBeNull();
+    // Type (puces) et iCal dans la feuille du bas des filtres, pas dans l'en-tête.
+    expect($('[data-test="page-header"] [data-test="filter-chips"]')).toBeNull();
     $('[data-test="calendar-filters-open"]')?.click();
     await settle();
     expect(
-      $('.v-bottom-sheet [data-test="calendar-filters"] [data-test="segmented-control"]'),
+      $('.v-bottom-sheet [data-test="calendar-filters"] [data-test="filter-chips"]'),
     ).not.toBeNull();
   });
 });

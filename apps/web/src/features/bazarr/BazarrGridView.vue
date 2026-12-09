@@ -3,12 +3,17 @@
 // Grille des films ou des séries de Bazarr (`bazarr/_grid.html.twig`, routes
 // n° 16 et 17) : recherche, segments (tous, complet, manquant, non suivi),
 // langue manquante, tri, affichage par fenêtres de 60. Un film ouvre la
-// recherche de sous-titres ; une série mène à ses épisodes.
+// recherche de sous-titres ; une série mène à ses épisodes. Gabarit de la
+// bibliothèque Films (design/cinema/DESIGN.md §4 bis) : barre d'outils et
+// affiches `PosterCard`.
 import type { BazarrCard } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import SegmentedControl from '../../components/ds/SegmentedControl.vue';
+import FilterChips from '../../components/ds/FilterChips.vue';
+import PosterCard from '../../components/ds/PosterCard.vue';
+import type { FilterChipOption } from '../../components/ds/types';
+import { msSearch } from '../../components/symbols';
 import { useRouter } from 'vue-router';
 import { posterUrl } from '../movies/movie-display';
 import BazarrPage from './BazarrPage.vue';
@@ -36,6 +41,15 @@ const SEGMENTS: { value: GridSegment; key: string }[] = [
   { value: 'missing', key: 'status_missing' },
   { value: 'not-tracked', key: 'status_not_tracked' },
 ];
+const segmentOptions = computed((): FilterChipOption<GridSegment>[] =>
+  SEGMENTS.map((segment) => ({ value: segment.value, label: t(`bazarr.filter.${segment.key}`) })),
+);
+/** Couleur du badge d'état de l'affiche. */
+const SUBSTATE_COLORS: Record<BazarrCard['substate'], string> = {
+  complete: 'success',
+  missing: 'warning',
+  'not-tracked': 'neutral',
+};
 const languageItems = computed(() => [
   { value: '', title: t('bazarr.filter.all_languages') },
   ...(grid.data.value?.languages ?? []).map((code) => ({ value: code, title: code.toUpperCase() })),
@@ -70,95 +84,70 @@ const chip = (card: BazarrCard) =>
     :warming="grid.data.value?.state === 'warming'"
     @reload="grid.refetch()"
   >
-    <v-card v-if="grid.data.value" variant="flat" border>
+    <template v-if="grid.data.value">
       <EmptyState
         v-if="grid.data.value.cards.length === 0"
-        inline
         :title="t(kind === 'movie' ? 'bazarr.movies.empty' : 'bazarr.series.empty')"
       />
       <template v-else>
-        <v-card-text class="d-flex flex-wrap align-center ga-2">
+        <!-- Barre d'outils de bibliothèque (design/cinema/DESIGN.md §4 bis,
+             sur `PC-Films`) : recherche, états en puces, langue, tri. -->
+        <div class="bazarr-toolbar mb-4">
           <v-filter-field
             v-model="filters.q"
+            :prepend-inner-icon="msSearch"
             :placeholder="t('bazarr.filter.search_placeholder')"
+            :aria-label="t('bazarr.filter.search_placeholder')"
             type="search"
             variant="outlined"
-            density="compact"
-            hide-details
-            style="max-width: 240px"
+            class="bazarr-toolbar__search"
             data-test="bazarr-grid-search"
           />
-          <SegmentedControl
+          <FilterChips
             v-model="filters.segment"
-            :options="
-              SEGMENTS.map((segment) => ({
-                value: segment.value,
-                label: t(`bazarr.filter.${segment.key}`),
-                dataTest: `bazarr-segment-${segment.value}`,
-              }))
-            "
+            :options="segmentOptions"
+            :label="t('bazarr.filter.status_label')"
+            test-prefix="bazarr-segment"
+            class="bazarr-toolbar__chips"
           />
-          <v-filter-select
-            v-if="grid.data.value.languages.length > 0"
-            v-model="filters.lang"
-            :items="languageItems"
-            variant="outlined"
-            density="compact"
-            hide-details
-            style="max-width: 180px"
-          />
-          <v-filter-select
-            v-model="filters.sort"
-            :items="sortItems"
-            variant="outlined"
-            density="compact"
-            hide-details
-            style="max-width: 240px"
-          />
-        </v-card-text>
-        <v-divider />
-        <v-card-text>
-          <EmptyState
-            v-if="filtered.length === 0"
-            inline
-            :title="t('bazarr.grid.empty_filtered')"
-          />
-          <div class="bazarr-grid">
-            <button
-              v-for="(card, index) in visible"
-              :key="`${card.movieId ?? card.seriesId}-${index}`"
-              type="button"
-              class="bazarr-card"
-              :title="card.title"
-              data-test="bazarr-card"
-              @click="openCard(card)"
-            >
-              <div class="bazarr-card__poster">
-                <img
-                  v-if="posterUrl(card.poster, 'w185')"
-                  :src="posterUrl(card.poster, 'w185') ?? ''"
-                  :alt="card.title"
-                  loading="lazy"
-                />
-                <div v-else class="bazarr-card__no-poster text-body-small">{{ card.title }}</div>
-                <span class="bazarr-card__chip" :class="`bazarr-card__chip--${card.substate}`">{{
-                  chip(card)
-                }}</span>
-              </div>
-              <div class="text-body-medium font-weight-medium text-truncate mt-1">
-                {{ card.title }}
-              </div>
-              <div class="text-body-small text-muted">{{ card.year ?? '' }}</div>
-            </button>
+          <div class="bazarr-toolbar__selects">
+            <v-filter-select
+              v-if="grid.data.value.languages.length > 0"
+              v-model="filters.lang"
+              :items="languageItems"
+              :aria-label="t('bazarr.filter.language_label')"
+              variant="outlined"
+              class="bazarr-toolbar__lang"
+            />
+            <v-filter-select
+              v-model="filters.sort"
+              :items="sortItems"
+              :aria-label="t('bazarr.filter.sort_label')"
+              variant="outlined"
+              class="bazarr-toolbar__sort"
+            />
           </div>
-          <div v-if="shown < filtered.length" class="text-center mt-4">
-            <v-btn variant="tonal" data-test="bazarr-grid-more" @click="shown += GRID_WINDOW">{{
-              t('common.action.view_more')
-            }}</v-btn>
-          </div>
-        </v-card-text>
+        </div>
+        <EmptyState v-if="filtered.length === 0" :title="t('bazarr.grid.empty_filtered')" />
+        <div class="bazarr-grid">
+          <PosterCard
+            v-for="(card, index) in visible"
+            :key="`${card.movieId ?? card.seriesId}-${index}`"
+            :title="card.title"
+            :subtitle="card.year === null ? null : String(card.year)"
+            :image="posterUrl(card.poster, 'w185')"
+            :status="{ label: chip(card), color: SUBSTATE_COLORS[card.substate] }"
+            data-test="bazarr-card"
+            @open="openCard(card)"
+          />
+        </div>
+        <div v-if="shown < filtered.length" class="text-center mt-4">
+          <v-btn variant="outlined" data-test="bazarr-grid-more" @click="shown += GRID_WINDOW">{{
+            t('common.action.view_more')
+          }}</v-btn>
+        </div>
       </template>
-    </v-card>
+    </template>
     <SubtitleSearchDialog
       v-model="search.open"
       kind="movie"
@@ -169,56 +158,55 @@ const chip = (card: BazarrCard) =>
 </template>
 
 <style scoped>
-.bazarr-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+.bazarr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
 }
-.bazarr-card {
+.bazarr-toolbar__search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.bazarr-toolbar__chips {
+  flex: 0 1 auto;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
-.bazarr-card__poster {
-  position: relative;
-  aspect-ratio: 2 / 3;
-  border-radius: 12px;
-  overflow: hidden;
-  background: rgb(var(--v-theme-surface-alt));
-}
-.bazarr-card__poster img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.bazarr-card__no-poster {
+.bazarr-toolbar__selects {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 8px;
-  text-align: center;
+  gap: 12px;
+  margin-left: auto;
 }
-.bazarr-card__chip {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-  font-size: 0.6875rem;
-  font-weight: 600;
+.bazarr-toolbar__lang {
+  width: 180px;
 }
-.bazarr-card__chip--missing {
-  color: rgb(var(--v-theme-warning));
+.bazarr-toolbar__sort {
+  width: 220px;
 }
-.bazarr-card__chip--complete {
-  color: rgb(var(--v-theme-success));
+/* Grille de la bibliothèque Films : deux colonnes sur mobile. */
+.bazarr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px 18px;
+}
+@media (max-width: 959px) {
+  .bazarr-toolbar__search,
+  .bazarr-toolbar__chips,
+  .bazarr-toolbar__selects {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .bazarr-toolbar__lang,
+  .bazarr-toolbar__sort {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
+@media (max-width: 599px) {
+  .bazarr-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
 }
 </style>

@@ -24,10 +24,10 @@ const segments = computed<DonutSegment[]>(() => {
 </script>
 
 <template>
-  <v-card variant="flat" border class="widget" data-test="truenas-memory">
+  <v-card class="widget" data-test="truenas-memory">
     <h2 class="widget__title">{{ t('truenas.memory.title') }}</h2>
     <div class="memory__total">
-      <span class="memory__value mono" data-test="memory-total">{{
+      <span class="hb-figure" data-test="memory-total">{{
         memory.total === null ? '—' : format.bytes(memory.total)
       }}</span>
       <span class="text-body-small text-muted">{{ t('truenas.memory.total') }}</span>
@@ -42,10 +42,5 @@ const segments = computed<DonutSegment[]>(() => {
   display: flex;
   flex-direction: column;
   margin-bottom: 12px;
-}
-.memory__value {
-  font-size: 1.75rem;
-  font-weight: 500;
-  line-height: 1.2;
 }
 </style>

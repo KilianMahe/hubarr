@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Activité (P3e) : logique des graphiques et pages Tautulli et Tracearr
-// montées (lectures en cours, statistiques, graphiques, historique).
+// Activité (P3e ; page unique, lot 9 de la refonte Cinéma) : logique des
+// graphiques et page Activité montée (onglets communs fusionnés, Mon Plex,
+// Utilisateurs, Comparaison, Tautulli).
 
 import type { Chart, UserPermissions } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
@@ -142,8 +143,403 @@ async function mount(
   return { ...app, fetch };
 }
 
-describe('pages', () => {
-  it('Tautulli : onglets résumé et statistiques, graphique, historique et métadonnées', async () => {
+// Fixtures de la page Activité fusionnée (lot 9).
+const STATES = (...down: string[]) =>
+  (['tracearr', 'tautulli', 'plex', 'emby'] as const).map((service) => ({
+    service,
+    available: !down.includes(service),
+  }));
+const HUB = {
+  sources: ['tracearr', 'tautulli', 'plex', 'emby'],
+  servers: [
+    { key: 'plex e2e', name: 'Plex E2E', kind: 'plex' },
+    { key: 'emby e2e', name: 'Emby E2E', kind: 'emby' },
+  ],
+};
+const PLAY = {
+  id: 'p1',
+  sources: ['tracearr', 'tautulli', 'plex'],
+  serverKey: 'plex e2e',
+  serverName: 'Plex E2E',
+  mediaType: 'movie',
+  title: 'Lecture 1',
+  showTitle: null,
+  episodeCode: null,
+  year: '2024',
+  poster: null,
+  quickLook: null,
+  ratingKey: '5003',
+  ratingSource: 'plex',
+  userName: 'alice',
+  userKey: null,
+  startedAt: 1_795_000_000,
+  stoppedAt: 1_795_003_600,
+  watchedMs: 3_600_000,
+  totalDurationMs: 3_600_000,
+  percentComplete: 100,
+  platform: 'Firefox',
+  product: 'Plex Web',
+  player: 'Firefox',
+  device: null,
+  quality: '1080p',
+  transcodeDecision: 'transcode',
+  videoDecision: null,
+  audioDecision: null,
+  bitrateKbps: 8000,
+  watched: true,
+};
+const SESSION = {
+  ...ACTIVITY.sessions[0],
+  id: 's1',
+  sources: ['tracearr', 'plex'],
+  serverKey: 'plex e2e',
+  serverName: 'Plex E2E',
+  terminateId: null,
+  ratingSource: 'plex',
+};
+const hubNow = (sessions: object[], ...down: string[]) => ({
+  sources: STATES(...down),
+  streamCount: sessions.length,
+  directPlayCount: sessions.length,
+  directStreamCount: 0,
+  transcodeCount: 0,
+  bandwidthKbps: 8000,
+  sessions,
+});
+const RANK = {
+  id: 'user:alice',
+  label: 'alice',
+  poster: null,
+  userKey: null,
+  plays: 8,
+  watchTimeMs: 3_600_000,
+};
+const HUB_SUMMARY = {
+  range: 30,
+  period: 'month',
+  available: true,
+  totals: { plays: 12, watchTimeMs: 7_200_000, viewers: 2, transcodePercent: 25 },
+  topUsers: [RANK],
+  topMovies: [],
+  topShows: [],
+  topClients: [],
+  daily: [],
+  truncated: false,
+  sources: STATES(),
+  today: { plays: 2, watchTimeMs: 3_600_000, viewers: 1 },
+  month: { plays: 12, viewers: 2 },
+  alerts7d: 3,
+  recent: [PLAY],
+};
+const split = (categories: string[]) => ({
+  categories,
+  series: [
+    { name: 'movies', data: categories.map(() => 1) },
+    { name: 'episodes', data: categories.map(() => 2) },
+  ],
+});
+const HUB_STATS = {
+  period: 'month',
+  sources: STATES('tautulli'),
+  available: true,
+  truncated: false,
+  users: [{ id: 'user:alice', name: 'alice' }],
+  totals: {
+    plays: 12,
+    watchTimeMs: 7_200_000,
+    viewers: 2,
+    transcodePercent: 25,
+    peakConcurrent: 3,
+  },
+  topUsers: [RANK],
+  topMovies: [{ ...RANK, id: 'movie:lecture 1', label: 'Lecture 1' }],
+  topShows: [],
+  topClients: [],
+  busiestDay: { date: '2026-11-20', plays: 5 },
+  quality: { directPlay: 3, directStream: 1, transcode: 1 },
+  daily: split(['2026-11-19', '2026-11-20']),
+  weekdays: split(['1', '2', '3', '4', '5', '6', '7']),
+  hours: split(['0', '1']),
+  concurrent: { categories: ['2026-11-20'], series: [{ name: 'peak', data: [3] }] },
+  platforms: split(['Firefox']),
+  byUser: { categories: ['alice'], series: [{ name: 'plays', data: [8] }] },
+};
+const tabs = () =>
+  [...document.querySelectorAll('[data-test="activity-nav"] .v-tab')].map((tab) =>
+    tab.textContent.trim(),
+  );
+
+describe('page Activité', () => {
+  it('Résumé : en-tête unique, onglets selon les sources, tuiles, lecture vue par trois sources', async () => {
+    const { fetch } = await mount('/activite', {
+      'GET /api/activite': () => ({ body: HUB }),
+      'GET /api/activite/resume': () => ({ body: HUB_SUMMARY }),
+      'GET /api/activite/en-cours': () => ({ body: hubNow([SESSION]) }),
+      'GET /api/plex/quicklook/5003': () => ({ body: { type: 'movie', id: 603 } }),
+      'GET /api/tableau-de-bord/quicklook/tmdb/movie/603': () => ({ status: 404, body: {} }),
+    });
+    expect(document.querySelector('[data-test="page-title"]')?.textContent).toBe('Activity');
+    expect(
+      document.querySelector('[data-test="activity-page"]')?.getAttribute('data-section'),
+    ).toBe('summary');
+    // Une seule page : onglets communs, « Mon Plex » / « Mon Emby », puis ceux d'une application.
+    expect(tabs()).toEqual([
+      'Summary',
+      'Now playing',
+      'Statistics',
+      'History',
+      'My Plex',
+      'My Emby',
+      'Users',
+      'Comparison',
+      'Tautulli',
+    ]);
+    const tiles = document.querySelector('[data-test="activity-summary-tiles"]');
+    expect(tiles?.querySelectorAll('[data-tile]')).toHaveLength(6);
+    expect(tiles?.querySelector('[data-tile="today_plays"]')?.textContent).toContain('2');
+    expect(tiles?.querySelector('[data-tile="alerts"]')?.textContent).toContain('3');
+    expect(document.querySelector('[data-test="watch-summary-users"]')?.textContent).toContain(
+      'alice',
+    );
+    expect(document.querySelector('[data-test="session-card"]')?.textContent).toContain(
+      'Orbite Basse',
+    );
+    // Dernières lectures : une seule ligne pour la lecture vue par trois sources.
+    const rows = document.querySelectorAll('[data-test="activity-recent"] [data-test="play-row"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.getAttribute('data-sources')).toBe('tracearr,tautulli,plex');
+    expect(rows[0]?.textContent).toContain('3 sources');
+    (rows[0] as HTMLElement).click();
+    await settle();
+    const detail = document.querySelector('[data-test="play-detail"]');
+    expect(detail?.querySelector('[data-test="play-detail-title"]')?.textContent).toContain(
+      'Lecture 1',
+    );
+    const sources = detail?.querySelector('[data-test="play-detail-sources"]')?.textContent ?? '';
+    for (const name of ['Tracearr', 'Tautulli', 'Plex']) expect(sources).toContain(name);
+    expect(detail?.querySelector('[data-test="play-detail-quality"]')?.textContent).toBe('1080p');
+    // Sans fiche TMDB : la fiche est résolue par la source de l'élément.
+    click('[data-test="play-detail-open"]');
+    await settle();
+    expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/5003')).toBe(true);
+
+    // Filtre par serveur : relu pour ce serveur, gardé d'un onglet à l'autre.
+    click('[data-test="activity-server-plex e2e"]');
+    await settle();
+    expect(
+      fetch.calls.some(
+        (c) => c.url.startsWith('/api/activite/resume') && c.url.includes('server=plex'),
+      ),
+    ).toBe(true);
+    expect(
+      fetch.calls.some(
+        (c) => c.url.startsWith('/api/activite/en-cours') && c.url.includes('server=plex'),
+      ),
+    ).toBe(true);
+    click('[data-test="activity-server-all"]');
+    await settle();
+  });
+
+  it('Statistiques et Historique : source injoignable signalée, période, page suivante, détail', async () => {
+    let page = 0;
+    const { fetch, router } = await mount(
+      '/activite/statistiques',
+      {
+        'GET /api/activite': () => ({ body: HUB }),
+        'GET /api/activite/statistiques': () => ({ body: HUB_STATS }),
+        'GET /api/activite/historique': () => {
+          page += 1;
+          return {
+            body: {
+              sources: STATES(),
+              rows: [{ ...PLAY, id: `p${String(page)}`, title: `Lecture ${String(page)}` }],
+              nextCursor: page === 1 ? 25 : null,
+              truncated: false,
+            },
+          };
+        },
+      },
+      'admin',
+    );
+    expect(document.querySelector('[data-test="activity-sources-down"]')?.textContent).toContain(
+      'Tautulli',
+    );
+    const tiles = document.querySelector('[data-test="activity-stats-tiles"]');
+    expect(tiles?.querySelector('[data-tile="peak"]')?.textContent).toContain('3');
+    expect(tiles?.querySelector('[data-tile="transcoded"]')?.textContent).toContain('25 %');
+    expect(tiles?.querySelector('[data-tile="busiest_day"]')?.textContent).toContain('5 plays');
+    expect(document.querySelector('[data-test="activity-stats-quality"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-test="activity-stats-top-movies"]')?.textContent,
+    ).toContain('Lecture 1');
+    click('[data-test="activity-stats-period"] button:nth-child(3)');
+    await settle();
+    expect(fetch.calls.some((c) => c.url.includes('/api/activite/statistiques?period=year'))).toBe(
+      true,
+    );
+
+    await router.push({ name: 'activity-history' });
+    await settle();
+    const rows = () =>
+      document.querySelectorAll('[data-test="activity-history"] [data-test="play-row"]');
+    expect(rows()).toHaveLength(1);
+    click('[data-test="activity-history-more"]');
+    await settle();
+    expect(rows()).toHaveLength(2);
+    expect(fetch.calls.some((c) => c.url === '/api/activite/historique?cursor=25')).toBe(true);
+    expect(document.querySelector('[data-test="activity-history-more"]')).toBeNull();
+    (rows()[1] as HTMLElement).click();
+    await settle();
+    const detail = document.querySelector('[data-test="play-detail"]');
+    expect(detail?.querySelector('[data-test="play-detail-title"]')?.textContent).toContain(
+      'Lecture 2',
+    );
+    expect(detail?.querySelector('[data-test="play-detail-stream"]')?.textContent).toContain(
+      'Transcode',
+    );
+    expect(detail?.querySelector('[data-test="play-detail-watched"]')).not.toBeNull();
+  });
+
+  it('En cours : derniers ajouts par serveur, bibliothèques ; un admin arrête une lecture par Tracearr', async () => {
+    const KEY = '33333333-4444-5555-6666-777777777777';
+    const { fetch } = await mount(
+      '/activite/en-cours',
+      {
+        'GET /api/activite': () => ({ body: HUB }),
+        'GET /api/activite/en-cours': () => ({
+          body: hubNow([{ ...SESSION, sessionKey: 'plex-1', terminateId: KEY }]),
+        }),
+        'GET /api/plex/latest': () => ({
+          body: [
+            {
+              id: '5101',
+              title: 'Season 2',
+              seriesName: 'Les Veilleurs',
+              year: '2021',
+              mediaType: 'season',
+              poster: null,
+              addedAt: '2026-11-19T08:30:00Z',
+            },
+          ],
+        }),
+        'GET /api/plex/libraries': () => ({
+          body: [
+            { name: 'Films', type: 'movie', count: 2, childCount: null },
+            { name: 'Séries', type: 'show', count: 1, childCount: 18 },
+          ],
+        }),
+        'GET /api/emby/latest': () => ({
+          body: [
+            {
+              id: '3002',
+              title: 'La Relève',
+              seriesName: 'Marées Hautes',
+              year: '2026',
+              mediaType: 'episode',
+              poster: null,
+              addedAt: '2026-11-19T08:30:00Z',
+            },
+          ],
+        }),
+        'GET /api/plex/quicklook/5101': () => ({ body: { type: 'tv', id: 8101 } }),
+        'GET /api/tableau-de-bord/quicklook/tmdb/tv/8101': () => ({ status: 404, body: {} }),
+        [`POST /api/tracearr/streams/${KEY}/terminate`]: () => ({ body: { ok: true } }),
+      },
+      'admin',
+    );
+    expect(document.querySelector('[data-test="activity-summary"]')?.textContent).toContain(
+      '1 stream',
+    );
+    expect(document.querySelector('[data-test="plex-latest-item"]')?.textContent).toContain(
+      'Les Veilleurs',
+    );
+    expect(document.querySelector('[data-test="emby-latest-item"]')?.textContent).toContain(
+      'Marées Hautes',
+    );
+    const libraries = document.querySelector('[data-test="plex-libraries"]')?.textContent ?? '';
+    expect(libraries).toContain('2 items');
+    expect(libraries).toContain('1 item · 18 episodes');
+    click('[data-test="plex-latest-item"]');
+    await settle();
+    expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/5101')).toBe(true);
+    // Serveur Emby filtré : seuls ses derniers ajouts.
+    click('[data-test="activity-server-emby e2e"]');
+    await settle();
+    expect(document.querySelector('[data-test="plex-latest"]')).toBeNull();
+    expect(document.querySelector('[data-test="emby-latest"]')).not.toBeNull();
+    click('[data-test="activity-server-all"]');
+    await settle();
+
+    // Lecture vue par Tracearr : son détail, puis l'arrêt par Tracearr.
+    click('[data-test="session-card"]');
+    await settle();
+    expect(document.querySelector('[data-test="session-detail-server"]')?.textContent).toBe(
+      'Plex E2E',
+    );
+    expect(document.querySelector('[data-test="session-detail-open"]')).not.toBeNull();
+    click('[data-test="session-detail-terminate"]');
+    await settle();
+    click('[data-test="session-terminate-confirm"]');
+    await settle();
+    const call = fetch.calls.find((c) => c.method === 'POST');
+    expect(call?.url).toBe(`/api/tracearr/streams/${KEY}/terminate`);
+    expect(document.querySelector('[data-test="session-detail"]')).toBeNull();
+  });
+
+  it('lecture sans Tracearr : détail sans arrêt, même pour un admin', async () => {
+    await mount(
+      '/activite/en-cours',
+      {
+        'GET /api/activite': () => ({ body: HUB }),
+        'GET /api/activite/en-cours': () => ({
+          body: hubNow([
+            {
+              ...SESSION,
+              sources: ['plex'],
+              terminateId: null,
+              videoDecision: 'transcode',
+              videoCodec: 'hevc',
+              streamVideoCodec: 'h264',
+              quickLook: { type: 'movie', id: 603 },
+            },
+          ]),
+        }),
+        'GET /api/plex/latest': () => ({ body: [] }),
+        'GET /api/plex/libraries': () => ({ body: [] }),
+        'GET /api/emby/latest': () => ({ body: [] }),
+      },
+      'admin',
+    );
+    click('[data-test="session-card"]');
+    await settle();
+    const detail = document.querySelector('[data-test="session-detail"]');
+    expect(detail?.querySelector('[data-test="session-detail-title"]')?.textContent).toBe(
+      'Orbite Basse',
+    );
+    expect(detail?.querySelector('[data-test="session-detail-video"]')?.textContent).toBe(
+      `${t('dashboard.plex.decision.transcode')} · hevc → h264`,
+    );
+    expect(detail?.querySelector('[data-test="session-detail-location"]')?.textContent).toBe(
+      t('dashboard.plex.bandwidth.lan'),
+    );
+    expect(document.querySelector('[data-test="session-detail-open"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="session-detail-terminate"]')).toBeNull();
+  });
+
+  it('anciennes adresses : l’onglet équivalent de la page', async () => {
+    const { router } = await mount('/tracearr/historique', {
+      'GET /api/activite': () => ({ body: HUB }),
+      'GET /api/activite/historique': () => ({
+        body: { sources: STATES(), rows: [], nextCursor: null, truncated: false },
+      }),
+    });
+    expect(router.currentRoute.value.fullPath).toBe('/activite/historique');
+    expect(document.querySelector('[data-test="activity-history"]')?.textContent).toContain(
+      t('activity.hub.history_empty'),
+    );
+  });
+
+  it('Tautulli : statistiques détaillées, graphique, historique et métadonnées', async () => {
     const chartRoutes = Object.fromEntries(
       [
         'plays',
@@ -156,7 +552,7 @@ describe('pages', () => {
         'concurrent',
       ].map((p) => [`GET /api/tautulli/${p}`, () => ({ body: CHART })]),
     );
-    const { fetch, router } = await mount('/tautulli', {
+    const { fetch } = await mount('/activite/tautulli', {
       'GET /api/tautulli/now-playing': () => ({ body: ACTIVITY }),
       'GET /api/tautulli/summary': () => ({
         body: {
@@ -176,6 +572,7 @@ describe('pages', () => {
           topMovies: [],
           topShows: [],
           topClients: [],
+          daily: [],
           truncated: false,
         },
       }),
@@ -234,41 +631,12 @@ describe('pages', () => {
       }),
       ...chartRoutes,
     });
-    expect(document.querySelector('[data-test="session-card"]')?.textContent).toContain(
-      'Orbite Basse',
-    );
-    // En-tête « Activité » et source : Tautulli · Tracearr.
-    expect(document.querySelector('[data-test="page-title"]')?.textContent).toBe('Activity');
     expect(
-      document
-        .querySelector('[data-test="activity-source-tautulli"]')
-        ?.getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(document.querySelector('[data-test="activity-source-tracearr"]')).not.toBeNull();
-    expect(document.querySelector('[data-test="activity-summary"]')?.textContent).toContain(
-      '1 stream · 1 direct play · 8 Mbps (LAN 8 · WAN 0)',
-    );
-    expect(document.querySelector('[data-test="session-mode"]')?.textContent).toBe('Direct Play');
-    // Progression en minutes quand la durée est connue (plan des écarts D2).
-    expect(document.querySelector('[data-test="session-progress"]')?.textContent).toBe(
-      '40 / 100 min',
-    );
-    // Onglet Résumé (lot 8.1) : résumé du visionnage, classements vides signalés.
-    const summary = document.querySelector('[data-test="watch-summary"]');
-    expect(summary?.querySelector('[data-tile="watch_time"]')?.textContent).toContain('2h 00m');
-    expect(summary?.querySelector('[data-tile="transcoded"]')?.textContent).toContain('25 %');
-    expect(document.querySelector('[data-test="watch-summary-users"]')?.textContent).toContain(
-      'alice',
-    );
-    expect(document.querySelector('[data-test="watch-summary-movies"]')?.textContent).toContain(
-      'No plays in this period',
-    );
-    expect(document.querySelector('[data-test="activity-tiles"]')).toBeNull();
-    expect(fetch.calls.some((c) => c.url.startsWith('/api/tautulli/stats'))).toBe(false);
-
-    // Onglet Statistiques : la page détaillée.
-    await router.push({ name: 'tautulli-stats' });
-    await settle();
+      document.querySelector('[data-test="activity-page"]')?.getAttribute('data-section'),
+    ).toBe('tautulli');
+    // Ni lectures en cours ni résumé : ils sont dans les onglets communs.
+    expect(document.querySelector('[data-test="session-card"]')).toBeNull();
+    expect(fetch.calls.some((c) => c.url.startsWith('/api/tautulli/summary'))).toBe(false);
     // Tuiles : film le plus vu, valeurs absentes en tiret ; graphique par jour.
     const tiles = document.querySelector('[data-test="activity-tiles"]');
     expect(tiles?.querySelector('[data-tile="movie"]')?.textContent).toContain('Brume');
@@ -295,95 +663,6 @@ describe('pages', () => {
     ).toBe(true);
   });
 
-  it('Emby : source du sélecteur, lectures en cours, derniers ajouts', async () => {
-    const { fetch } = await mount('/emby', {
-      'GET /api/emby/activity': () => ({ body: ACTIVITY }),
-      'GET /api/emby/latest': () => ({
-        body: [
-          {
-            id: '3002',
-            title: 'La Relève',
-            seriesName: 'Marées Hautes',
-            year: '2026',
-            mediaType: 'episode',
-            poster: null,
-            addedAt: '2026-11-19T08:30:00Z',
-          },
-        ],
-      }),
-      'GET /api/emby/quicklook/3002': () => ({ body: { type: 'tv', id: 77 } }),
-      'GET /api/tableau-de-bord/quicklook/tmdb/tv/77': () => ({ status: 404, body: {} }),
-    });
-    expect(
-      document.querySelector('[data-test="activity-source-emby"]')?.getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(document.querySelector('[data-test="session-card"]')?.textContent).toContain(
-      'Orbite Basse',
-    );
-    const latest = document.querySelectorAll('[data-test="emby-latest-item"]');
-    expect(latest).toHaveLength(1);
-    expect(latest[0]?.textContent).toContain('Marées Hautes');
-    expect(latest[0]?.textContent).toContain('La Relève');
-    (latest[0] as HTMLElement).click();
-    await settle();
-    expect(fetch.calls.some((c) => c.url === '/api/emby/quicklook/3002')).toBe(true);
-    click('[data-test="session-card"]');
-    await settle();
-    expect(document.body.textContent).toContain('40 / 100 min');
-  });
-
-  it('Plex : lectures, derniers ajouts (saison), bibliothèques ; bascule vers Emby', async () => {
-    const { fetch, router } = await mount('/plex/en-cours', {
-      'GET /api/plex/activity': () => ({ body: ACTIVITY }),
-      'GET /api/plex/latest': () => ({
-        body: [
-          {
-            id: '5101',
-            title: 'Season 2',
-            seriesName: 'Les Veilleurs',
-            year: '2021',
-            mediaType: 'season',
-            poster: null,
-            addedAt: '2026-11-19T08:30:00Z',
-          },
-        ],
-      }),
-      'GET /api/plex/libraries': () => ({
-        body: [
-          { name: 'Films', type: 'movie', count: 2, childCount: null },
-          { name: 'Séries', type: 'show', count: 1, childCount: 18 },
-        ],
-      }),
-      'GET /api/plex/quicklook/5101': () => ({ body: { type: 'tv', id: 8101 } }),
-      'GET /api/tableau-de-bord/quicklook/tmdb/tv/8101': () => ({ status: 404, body: {} }),
-      'GET /api/emby/activity': () => ({ body: { ...ACTIVITY, sessions: [], streamCount: 0 } }),
-      'GET /api/emby/latest': () => ({ body: [] }),
-    });
-    expect(
-      document.querySelector('[data-test="activity-source-plex"]')?.getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(document.querySelector('[data-test="session-card"]')?.textContent).toContain(
-      'Orbite Basse',
-    );
-    const latest = document.querySelectorAll('[data-test="plex-latest-item"]');
-    expect(latest).toHaveLength(1);
-    expect(latest[0]?.textContent).toContain('Les Veilleurs');
-    (latest[0] as HTMLElement).click();
-    await settle();
-    expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/5101')).toBe(true);
-    const libraries = document.querySelector('[data-test="plex-libraries"]')?.textContent ?? '';
-    expect(libraries).toContain('Films');
-    expect(libraries).toContain('2 items');
-    expect(libraries).toContain('1 item · 18 episodes');
-    // Même vue pour Emby : la page suit la source (sans bibliothèques).
-    await router.push('/emby');
-    await settle();
-    expect(document.querySelector('[data-test="emby-page"]')).not.toBeNull();
-    expect(document.querySelector('[data-test="emby-libraries"]')).toBeNull();
-    expect(fetch.calls.some((c) => c.url === '/api/emby/activity')).toBe(true);
-    expect(fetch.calls.some((c) => c.url === '/api/emby/libraries')).toBe(false);
-  });
-
   it('Plex : niveau personnel — « Mon Plex » seul, sans onglets ni lecture du serveur', async () => {
     const { fetch, router } = await mount(
       '/plex/historique',
@@ -395,8 +674,8 @@ describe('pages', () => {
       'user',
       { plex: 'personal' },
     );
-    expect(router.currentRoute.value.fullPath).toBe('/plex/moi');
-    expect(document.querySelector('[data-test="plex-nav"]')).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/activite/mon-plex');
+    expect(document.querySelector('[data-test="activity-nav"]')).toBeNull();
     expect(document.querySelector('[data-test="plex-mine-unlinked"]')?.textContent).toContain(
       t('media_server.mine.unlinked', { service: 'Plex' }),
     );
@@ -410,7 +689,7 @@ describe('pages', () => {
     ['unavailable', false],
   ])('Plex : « Mon Plex » sans titre (%s) : un message', async (state, available) => {
     await mount(
-      '/plex/moi',
+      '/activite/mon-plex',
       {
         'GET /api/plex/progress/me': () => ({
           body: { linked: true, available, resume: [], nextUp: [], paused: [] },
@@ -419,7 +698,7 @@ describe('pages', () => {
       'user',
       { plex: 'read' },
     );
-    expect(document.querySelector('[data-test="plex-nav"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="activity-nav"]')).not.toBeNull();
     expect(document.querySelector(`[data-test="plex-mine-${state}"]`)).not.toBeNull();
   });
 
@@ -434,7 +713,7 @@ describe('pages', () => {
         percent: 40,
         lastViewedAt: null,
       });
-      await mount('/plex/moi', {
+      await mount('/activite/mon-plex', {
         'GET /api/plex/progress/me': () => ({
           body: {
             linked: true,
@@ -497,7 +776,7 @@ describe('pages', () => {
       watchTimeMs: 3_600_000,
     };
     const { fetch, router } = await mount(
-      '/plex/moi',
+      '/activite/mon-plex',
       {
         'GET /api/plex/progress/me': () => ({
           body: {
@@ -521,6 +800,10 @@ describe('pages', () => {
             days: 30,
             progress: { available: true, resume: [], nextUp: [episode], paused: [paused] },
           },
+        }),
+        'GET /api/tracearr/users': () => ({ body: [] }),
+        'GET /api/emby/progress/users': () => ({
+          body: { available: false, history: null, users: [] },
         }),
         'GET /api/plex/quicklook/31': () => ({ body: { type: 'tv', id: 8101 } }),
         'GET /api/tableau-de-bord/quicklook/tmdb/tv/8101': () => ({ status: 404, body: {} }),
@@ -548,9 +831,13 @@ describe('pages', () => {
     // Ancienne adresse de l'onglet : redirigée vers « Utilisateurs ».
     await router.push('/plex/suivi');
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/plex/utilisateurs');
-    expect(document.querySelector('[data-tile="plays"]')?.textContent).toContain('4');
-    expect(document.querySelector('[data-tile="watch_time"]')?.textContent).toContain('2h 40m');
+    expect(router.currentRoute.value.fullPath).toBe('/activite/utilisateurs');
+    const plexUsers = document.querySelector('[data-test="plex-progress-users"]');
+    expect(plexUsers?.querySelector('[data-tile="plays"]')?.textContent).toContain('4');
+    expect(plexUsers?.querySelector('[data-tile="watch_time"]')?.textContent).toContain('2h 40m');
+    // Un serveur par section : fiches Tracearr, Plex puis Emby.
+    expect(document.querySelector('[data-test="tracearr-users"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="emby-progress-users"]')).not.toBeNull();
     const card = document.querySelector<HTMLElement>('[data-test="progress-user-card"]');
     expect(card?.textContent).toContain('carol');
     expect(card?.textContent).toContain(t('watch_progress.users.account', { name: 'Carol' }));
@@ -562,7 +849,7 @@ describe('pages', () => {
     expect(fetch.calls.some((c) => c.url === '/api/plex/progress/users/101')).toBe(false);
     card?.click();
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/plex/utilisateurs/101');
+    expect(router.currentRoute.value.fullPath).toBe('/activite/utilisateurs/plex/101');
     expect(document.querySelector('[data-test="progress-user-name"]')?.textContent).toContain(
       'carol',
     );
@@ -581,354 +868,31 @@ describe('pages', () => {
     expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/31')).toBe(true);
   });
 
-  it('Plex : onglets (lot 26.2) — résumé, statistiques et historique tirés de l’historique', async () => {
-    const rank = (id: string, label: string, plays: number) => ({
-      id,
-      label,
-      poster: null,
-      userKey: null,
-      plays,
-      watchTimeMs: plays * 3_600_000,
-    });
-    const chart = (categories: string[]) => ({
-      categories,
-      series: [
-        { name: 'movies', data: categories.map(() => 1) },
-        { name: 'episodes', data: categories.map(() => 2) },
-      ],
-    });
-    const historyRow = (i: number) => ({
-      id: `h${String(i)}`,
-      ratingKey: i === 0 ? '5001' : null,
-      mediaType: i === 0 ? 'movie' : 'episode',
-      title: i === 0 ? 'Orbite Basse' : `Épisode ${String(i)}`,
-      seriesName: i === 0 ? null : 'Les Veilleurs',
-      episodeCode: i === 0 ? null : `S01E${String(i).padStart(2, '0')}`,
-      poster: null,
-      userName: 'carol',
-      viewedAt: 1_795_000_000 - i * 3_600,
-      durationMs: i === 0 ? 6_000_000 : null,
-    });
-    const { fetch, router } = await mount('/plex', {
-      'GET /api/plex/summary': () => ({
-        body: {
-          range: 30,
-          available: true,
-          totals: { plays: 12, watchTimeMs: 7_200_000, viewers: 2, transcodePercent: null },
-          topUsers: [rank('user:101', 'carol', 8)],
-          topMovies: [rank('movie:5001', 'Orbite Basse', 3)],
-          topShows: [],
-          topClients: [],
-          truncated: false,
-        },
-      }),
-      'GET /api/plex/history': (call) => {
-        const start = Number(new URL(call.url, 'http://x').searchParams.get('start') ?? '0');
-        return {
-          body: {
-            available: true,
-            rows:
-              start === 0 ? Array.from({ length: 6 }, (_, i) => historyRow(i)) : [historyRow(9)],
-            nextStart: start === 0 ? 25 : null,
-          },
-        };
-      },
-      'GET /api/plex/stats': () => ({
-        body: {
-          range: 30,
-          available: true,
-          truncated: false,
-          users: [
-            { id: '1', name: 'alex' },
-            { id: '101', name: 'carol' },
-          ],
-          totals: { plays: 12, watchTimeMs: 7_200_000 },
-          topMovie: rank('movie:5001', 'Orbite Basse', 3),
-          topShow: rank('show:5100', 'Les Veilleurs', 6),
-          topUser: rank('user:101', 'carol', 8),
-          busiestDay: { date: '2026-11-21', plays: 5 },
-          daily: chart(['2026-11-20', '2026-11-21']),
-          weekdays: chart(['1', '2', '3', '4', '5', '6', '7']),
-          hours: chart(['0', '1']),
-          byUser: { categories: ['carol'], series: [{ name: 'plays', data: [8] }] },
-        },
-      }),
-      'GET /api/plex/quicklook/5001': () => ({ body: { type: 'movie', id: 7001 } }),
-      'GET /api/tableau-de-bord/quicklook/tmdb/movie/7001': () => ({ status: 404, body: {} }),
-    });
-    // Résumé : page d'entrée, sans tuile transcodée ni classement des clients.
-    expect(document.querySelector('[data-test="plex-page"]')?.getAttribute('data-section')).toBe(
-      'summary',
-    );
-    const totals = document.querySelector('[data-test="watch-summary-totals"]');
-    expect(totals?.querySelector('[data-tile="plays"]')?.textContent).toContain('12');
-    expect(totals?.querySelector('[data-tile="transcoded"]')).toBeNull();
-    expect(document.querySelector('[data-test="watch-summary-clients"]')).toBeNull();
-    expect(document.querySelector('[data-test="watch-summary-users"]')?.textContent).toContain(
-      'carol',
-    );
-    // Dernières lectures : cinq, puis « Tout voir » ; pas de lecture en cours ici.
-    expect(document.querySelectorAll('[data-test="plex-history-row"]')).toHaveLength(5);
-    expect(fetch.calls.some((c) => c.url === '/api/plex/activity')).toBe(false);
-    const tabs = [...document.querySelectorAll('[data-test="plex-nav"] .v-tab')].map((tab) =>
-      tab.textContent.trim(),
-    );
-    expect(tabs).toEqual(['Summary', 'Now playing', 'My Plex', 'Statistics', 'History']);
-
-    // Statistiques : tuiles, jours traduits, filtre utilisateur.
-    await router.push('/plex/statistiques');
-    await settle();
-    const tiles = document.querySelector('[data-test="plex-stats-tiles"]');
-    expect(tiles?.querySelector('[data-tile="movie"]')?.textContent).toContain('Orbite Basse');
-    expect(tiles?.querySelector('[data-tile="show"]')?.textContent).toContain('Les Veilleurs');
-    expect(tiles?.querySelector('[data-tile="user"]')?.textContent).toContain('8 plays');
-    expect(tiles?.querySelector('[data-tile="day"]')?.textContent).toContain('5 plays');
-    expect(document.querySelector('[data-test="plex-stats-weekdays"]')?.textContent).toContain(
-      t('calendar.weekdays.short.0'),
-    );
-    expect(document.querySelector('[data-test="plex-stats-weekdays"]')?.textContent).toContain(
-      'Movies',
-    );
-    expect(fetch.calls.some((c) => c.url === '/api/plex/stats?range=30')).toBe(true);
-
-    // Historique : page suivante, ouverture d'une lecture encore sur le serveur.
-    await router.push('/plex/historique');
-    await settle();
-    expect(document.querySelectorAll('[data-test="plex-history-row"]')).toHaveLength(6);
-    document.querySelector<HTMLElement>('[data-test="plex-history-more"]')?.click();
-    await settle();
-    expect(fetch.calls.some((c) => c.url === '/api/plex/history?start=25')).toBe(true);
-    expect(document.querySelectorAll('[data-test="plex-history-row"]')).toHaveLength(7);
-    expect(document.querySelector('[data-test="plex-history-more"]')).toBeNull();
-    const first = document.querySelector<HTMLElement>('[data-test="plex-history-row"]');
-    expect(first?.textContent).toContain('Orbite Basse');
-    expect(first?.textContent).toContain('carol');
-    first?.click();
-    await settle();
-    expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/5001')).toBe(true);
-  });
-
-  it('Emby : compte non relié ou non admin → message dans « Mon Emby », ni page du suivi', async () => {
+  it('Emby : compte non relié ou non admin → message dans « Mon Emby », ni suivi des utilisateurs', async () => {
     const { fetch, router } = await mount('/emby', {
-      'GET /api/emby/activity': () => ({ body: ACTIVITY }),
-      'GET /api/emby/latest': () => ({ body: [] }),
+      'GET /api/activite': () => ({ body: HUB }),
+      'GET /api/activite/resume': () => ({ body: HUB_SUMMARY }),
+      'GET /api/activite/en-cours': () => ({ body: hubNow([]) }),
+      'GET /api/tracearr/users': () => ({ body: [] }),
       'GET /api/emby/progress/me': () => ({
         body: { linked: false, available: true, resume: [], nextUp: [], paused: [] },
       }),
     });
-    const tabs = [...document.querySelectorAll('[data-test="emby-nav"] .v-tab')].map((tab) =>
-      tab.textContent.trim(),
-    );
-    expect(tabs).toEqual(['Now playing', 'My Emby']);
+    expect(router.currentRoute.value.fullPath).toBe('/activite');
     // Le suivi du compte n'est lu que dans son onglet.
     expect(fetch.calls.some((c) => c.url === '/api/emby/progress/me')).toBe(false);
     await router.push('/emby/moi');
+    expect(router.currentRoute.value.fullPath).toBe('/activite/mon-emby');
     await settle();
     expect(document.querySelector('[data-test="emby-progress-resume"]')).toBeNull();
     expect(document.querySelector('[data-test="emby-mine-unlinked"]')).not.toBeNull();
     await router.push('/emby/utilisateurs');
     await settle();
-    expect(router.currentRoute.value.name).not.toBe('emby-users');
-    expect(fetch.calls.some((c) => c.url === '/api/emby/progress/users')).toBe(false);
-  });
-
-  it('Tracearr : onglets (V9) — résumé, statistiques, historique paginé', async () => {
-    let historyCalls = 0;
-    const { fetch, router } = await mount('/tracearr', {
-      'GET /api/tracearr/now-playing': () => ({
-        body: { ...ACTIVITY, connected: false, error: 'unreachable', sessions: [] },
-      }),
-      'GET /api/tracearr/stats': () => ({
-        body: {
-          activeStreams: 0,
-          totalUsers: 3,
-          plays30d: 40,
-          violations7d: 0,
-          todayPlays: 2,
-          watchTimeHours: 1.5,
-          activeUsersToday: 1,
-          alertsLast24h: 0,
-        },
-      }),
-      'GET /api/tracearr/charts': () => ({
-        body: {
-          plays: CHART,
-          concurrent: { categories: [], series: [] },
-          hour: { categories: ['00', '01'], series: [{ name: 'Plays', data: [52, 1] }] },
-          dow: CHART,
-          platforms: CHART,
-          quality: {
-            directPlay: 1,
-            directStream: 0,
-            transcode: 1,
-            total: 2,
-            directPlayPercent: 50,
-            directStreamPercent: 0,
-            transcodePercent: 50,
-          },
-        },
-      }),
-      'GET /api/tracearr/history': () => {
-        historyCalls += 1;
-        return {
-          body: {
-            rows: [
-              {
-                quickLook: null,
-                title: `F${historyCalls}`,
-                year: null,
-                mediaType: 'movie',
-                poster: null,
-                serverName: null,
-                userKey: null,
-                userDisplayName: 'bob',
-                showTitle: null,
-                platform: 'Web',
-                watchedAt: 1_763_700_000,
-                durationMs: 60_000,
-                watched: true,
-                percentComplete: 100,
-                stoppedAt: 1_763_703_600,
-                totalDurationMs: 120_000,
-                product: 'Plex Web',
-                player: 'Firefox',
-                device: null,
-                quality: '1080p',
-                transcodeDecision: 'transcode',
-                videoDecision: null,
-                audioDecision: null,
-                bitrateKbps: 8000,
-              },
-            ],
-            nextCursor: historyCalls === 1 ? 'abc' : null,
-          },
-        };
-      },
-      'GET /api/tracearr/users': () => ({ body: [] }),
-    });
-    // Résumé : erreur de l'activité, compteurs, aperçu de l'historique, rien des autres onglets.
-    expect(document.querySelector('[data-test="activity-error"]')).not.toBeNull();
-    expect(document.querySelector('[data-test="tracearr-stats"]')?.textContent).toContain('40');
-    expect(document.querySelectorAll('[data-test="tracearr-history-row"]')).toHaveLength(1);
-    expect(document.querySelector('[data-test="tracearr-history-more"]')).toBeNull();
-    expect(document.querySelector('[data-test="tracearr-users"]')).toBeNull();
-    expect(fetch.calls.some((c) => c.url.startsWith('/api/tracearr/charts'))).toBe(false);
-    expect(fetch.calls.some((c) => c.url === '/api/tracearr/users')).toBe(false);
-
-    await router.push({ name: 'tracearr-stats' });
-    await settle();
-    expect(document.querySelector('[data-test="tracearr-quality"]')).not.toBeNull();
-    // Infobulle des lectures par heure : « 00h » et ce qui est compté.
-    const hourSvg = document.querySelectorAll<SVGElement>('[data-test="bar-chart-svg"]')[1];
-    if (hourSvg === undefined) throw new Error('graphique par heure absent');
-    hourSvg.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
-    hourSvg.dispatchEvent(new MouseEvent('click', { clientX: 10, bubbles: true }));
-    await settle();
-    const hourTip = document.querySelector('[data-test="chart-tooltip"]');
-    expect(hourTip?.textContent).toContain('00h');
-    expect(hourTip?.textContent).toContain('52 plays');
-
-    await router.push({ name: 'tracearr-history' });
-    await settle();
-    click('[data-test="tracearr-history-more"]');
-    await settle();
-    expect(document.querySelectorAll('[data-test="tracearr-history-row"]')).toHaveLength(2);
-    expect(fetch.calls.some((c) => c.url === '/api/tracearr/history?cursor=abc')).toBe(true);
-    // Un clic sur une lecture ouvre sa fiche.
-    click('[data-test="tracearr-history-row"]');
-    await settle();
-    const sheet = document.querySelector('[data-test="tracearr-history-detail"]');
-    expect(sheet?.textContent).toContain('F1');
-    expect(sheet?.textContent).toContain('bob');
-    expect(
-      sheet?.querySelector('[data-test="tracearr-history-detail-quality"]')?.textContent,
-    ).toContain('1080p');
-    expect(
-      sheet?.querySelector('[data-test="tracearr-history-detail-stream"]')?.textContent,
-    ).toContain('Transcode');
-    expect(
-      sheet?.querySelector('[data-test="tracearr-history-detail-watch_time"]')?.textContent,
-    ).toContain('1m');
-    expect(sheet?.querySelector('[data-test="tracearr-history-detail-watched"]')).not.toBeNull();
-    click('[data-test="dialog-close"]');
-    await settle();
-
-    await router.push({ name: 'tracearr-users' });
-    await settle();
+    // Non admin : les fiches Tracearr, pas le suivi des utilisateurs d'Emby.
+    expect(router.currentRoute.value.name).toBe('activity-users');
     expect(document.querySelector('[data-test="tracearr-users"]')).not.toBeNull();
-    expect(router.currentRoute.value.path).toBe('/tracearr/utilisateurs');
-  });
-
-  it('Tracearr : une lecture en cours s’ouvre sur son détail (V19)', async () => {
-    await mount('/tracearr/en-cours', {
-      'GET /api/tracearr/now-playing': () => ({
-        body: {
-          ...ACTIVITY,
-          sessions: [
-            {
-              ...ACTIVITY.sessions[0],
-              serverName: 'Salon',
-              videoDecision: 'transcode',
-              videoCodec: 'hevc',
-              streamVideoCodec: 'h264',
-              quickLook: { type: 'movie', id: 603 },
-            },
-          ],
-        },
-      }),
-      'GET /api/tracearr/history': () => ({ body: { rows: [], nextCursor: null } }),
-    });
-    click('[data-test="session-card"]');
-    await settle();
-    const detail = document.querySelector('[data-test="session-detail"]');
-    expect(detail?.querySelector('[data-test="session-detail-title"]')?.textContent).toBe(
-      'Orbite Basse',
-    );
-    expect(detail?.querySelector('[data-test="session-detail-server"]')?.textContent).toBe('Salon');
-    expect(detail?.querySelector('[data-test="session-detail-video"]')?.textContent).toBe(
-      `${t('dashboard.plex.decision.transcode')} · hevc → h264`,
-    );
-    expect(detail?.querySelector('[data-test="session-detail-location"]')?.textContent).toBe(
-      t('dashboard.plex.bandwidth.lan'),
-    );
-    expect(document.querySelector('[data-test="session-detail-open"]')).not.toBeNull();
-    // Arrêter une lecture est réservé aux admins.
-    expect(document.querySelector('[data-test="session-detail-terminate"]')).toBeNull();
-  });
-
-  it('Tracearr : un admin arrête une lecture depuis son détail, avec un message', async () => {
-    const SESSION = '33333333-4444-5555-6666-777777777777';
-    const { fetch } = await mount(
-      '/tracearr/en-cours',
-      {
-        'GET /api/tracearr/now-playing': () => ({
-          body: { ...ACTIVITY, sessions: [{ ...ACTIVITY.sessions[0], sessionKey: SESSION }] },
-        }),
-        'GET /api/tracearr/history': () => ({ body: { rows: [], nextCursor: null } }),
-        [`POST /api/tracearr/streams/${SESSION}/terminate`]: () => ({ body: { ok: true } }),
-      },
-      'admin',
-    );
-    click('[data-test="session-card"]');
-    await settle();
-    click('[data-test="session-detail-terminate"]');
-    await settle();
-    expect(
-      document.querySelector('[data-test="session-terminate-message"]')?.textContent,
-    ).toContain('Orbite Basse');
-    const input = document.querySelector<HTMLInputElement>(
-      '[data-test="session-terminate-reason"] input',
-    );
-    if (input === null) throw new Error('champ du message absent');
-    input.value = '  Pause dîner ';
-    input.dispatchEvent(new Event('input'));
-    await settle();
-    click('[data-test="session-terminate-confirm"]');
-    await settle();
-    const call = fetch.calls.find((c) => c.method === 'POST');
-    expect(call?.url).toBe(`/api/tracearr/streams/${SESSION}/terminate`);
-    expect(call?.body).toEqual({ reason: 'Pause dîner' });
-    expect(document.querySelector('[data-test="session-detail"]')).toBeNull();
+    expect(document.querySelector('[data-test="emby-progress-users"]')).toBeNull();
+    expect(fetch.calls.some((c) => c.url === '/api/emby/progress/users')).toBe(false);
   });
 
   it('Tracearr : un clic sur un utilisateur ouvre sa fiche (V23)', async () => {
@@ -987,8 +951,8 @@ describe('pages', () => {
     ).toHaveLength(1);
     click('[data-test="tracearr-user-card"][data-linked="true"]');
     await settle();
-    expect(router.currentRoute.value.name).toBe('tracearr-user');
-    expect(router.currentRoute.value.path).toBe(`/tracearr/utilisateurs/${KEY}`);
+    expect(router.currentRoute.value.name).toBe('activity-tracearr-user');
+    expect(router.currentRoute.value.path).toBe(`/activite/utilisateurs/tracearr/${KEY}`);
     expect(fetch.calls.some((c) => c.url === `/api/tracearr/users/${KEY}`)).toBe(true);
     const stats = document.querySelector('[data-test="tracearr-user-stats"]')?.textContent ?? '';
     expect(stats).toContain('1.5');
@@ -998,12 +962,14 @@ describe('pages', () => {
     expect(document.querySelector('[data-test="tracearr-user-platforms"]')?.textContent).toContain(
       'Plex Web',
     );
-    expect(document.querySelectorAll('[data-test="tracearr-user-history-row"]')).toHaveLength(1);
+    expect(
+      document.querySelectorAll('[data-test="tracearr-user-history"] [data-test="play-row"]'),
+    ).toHaveLength(1);
     expect(document.querySelector('[data-test="tracearr-user-window"]')?.textContent).toContain(
       '500',
     );
 
-    await router.push('/tracearr/utilisateurs/inconnu');
+    await router.push('/activite/utilisateurs/tracearr/inconnu');
     await settle();
     expect(document.querySelector('[data-test="tracearr-user-not-found"]')).not.toBeNull();
   });
@@ -1046,7 +1012,7 @@ describe('comparaison Tracearr', () => {
   });
 
   it('classement par lectures ou par durée, plateformes, période, fenêtre atteinte signalée', async () => {
-    const { fetch } = await mount('/tracearr/comparaison', {
+    const { fetch } = await mount('/activite/comparaison', {
       'GET /api/tracearr/comparison': (call) => ({
         body: comparison(new URL(call.url, 'http://x').searchParams.get('period') ?? ''),
       }),
@@ -1062,7 +1028,7 @@ describe('comparaison Tracearr', () => {
     ).toContain('Plex Web: 4 plays');
     // Fiche de l'utilisateur quand Tracearr donne un jeton.
     expect(rows()[0]?.querySelector('a')?.getAttribute('href')).toBe(
-      `/tracearr/utilisateurs/${'A'.repeat(22)}`,
+      `/activite/utilisateurs/tracearr/${'A'.repeat(22)}`,
     );
     expect(rows()[1]?.querySelector('a')).toBeNull();
     expect(document.querySelector('[data-test="tracearr-compare-truncated"]')).toBeNull();

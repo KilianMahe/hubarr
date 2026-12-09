@@ -45,14 +45,14 @@ const chartHeight = computed(() =>
 
 <template>
   <div class="network" :class="{ 'network--fill': fill }">
-    <div class="network__address mono" data-test="interface-address">
+    <div class="network__address num" data-test="interface-address">
       {{ iface.address ?? '—' }}
     </div>
     <dl class="network__rates text-body-small">
       <dt class="text-muted">{{ t('truenas.network.in') }}</dt>
-      <dd class="mono" data-test="interface-in">{{ rate(iface.inRate) }}</dd>
+      <dd class="num" data-test="interface-in">{{ rate(iface.inRate) }}</dd>
       <dt class="text-muted">{{ t('truenas.network.out') }}</dt>
-      <dd class="mono" data-test="interface-out">{{ rate(iface.outRate) }}</dd>
+      <dd class="num" data-test="interface-out">{{ rate(iface.outRate) }}</dd>
     </dl>
     <div ref="zone" class="network__chart">
       <AreaChart

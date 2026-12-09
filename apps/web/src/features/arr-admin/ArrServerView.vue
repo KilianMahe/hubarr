@@ -190,7 +190,7 @@ const groups = computed<ServerGroup[]>(() => {
 </script>
 
 <template>
-  <v-container fluid :data-test="`${kind}-server`">
+  <v-container fluid class="hb-page" :data-test="`${kind}-server`">
     <ServiceDownBanner :service="kind" :instance="slug" />
     <RadarrNav v-if="kind === 'radarr'" />
     <SonarrNav v-else />

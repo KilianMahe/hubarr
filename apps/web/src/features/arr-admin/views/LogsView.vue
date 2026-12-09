@@ -3,6 +3,8 @@
 // Journaux de l'instance (`radarr/logs.html.twig`) : fichiers (noms), lignes
 // récentes (100 par page, page dans l'URL), filtre de niveau (transmis à
 // l'instance, dans l'URL) et recherche dans la page.
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { LOG_LEVELS, logsPageSchema } from '@hubarr/shared';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -58,21 +60,22 @@ const LEVEL_COLORS: Record<string, string> = {
     :loading="query.isPending.value"
     :error="error"
   >
-    <v-card v-if="(query.data.value?.files ?? []).length > 0" variant="flat" border class="mb-4">
-      <v-card-title class="text-title-medium">{{ t(ctx.key('files_title')) }}</v-card-title>
-      <v-card-text class="d-flex flex-wrap ga-1">
-        <v-chip
+    <SettingsCard
+      v-if="(query.data.value?.files ?? []).length > 0"
+      :title="t(ctx.key('files_title'))"
+      class="mb-4"
+    >
+      <div class="d-flex flex-wrap ga-1 pb-3">
+        <StatusChip
           v-for="file in query.data.value?.files ?? []"
           :key="file.filename"
-          size="small"
-          variant="tonal"
-          >{{ file.filename }}</v-chip
-        >
-      </v-card-text>
-    </v-card>
-    <v-card variant="flat" border>
-      <v-card-title class="d-flex flex-wrap align-center ga-2 text-title-medium">
-        {{ t(ctx.key('recent_title')) }}
+          :label="file.filename"
+        />
+      </div>
+    </SettingsCard>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div class="hb-table-card__head">
+        <h3 class="hb-table-card__title">{{ t(ctx.key('recent_title')) }}</h3>
         <v-spacer />
         <v-filter-field
           v-model="search"
@@ -81,7 +84,7 @@ const LEVEL_COLORS: Record<string, string> = {
           density="compact"
           hide-details
           clearable
-          style="max-width: 220px"
+          :aria-label="t(ctx.key('search_placeholder'))"
           data-test="logs-search"
         />
         <v-filter-select
@@ -90,32 +93,30 @@ const LEVEL_COLORS: Record<string, string> = {
           variant="outlined"
           density="compact"
           hide-details
-          style="max-width: 150px"
+          :aria-label="t(ctx.key('col_level'))"
           data-test="logs-level"
           @update:model-value="setLevel"
         />
-      </v-card-title>
+      </div>
       <v-table density="compact">
         <thead>
           <tr>
-            <th style="width: 150px">{{ t(ctx.key('col_date')) }}</th>
-            <th style="width: 90px">{{ t(ctx.key('col_level')) }}</th>
-            <th style="width: 160px">{{ t(ctx.key('col_logger')) }}</th>
+            <th class="logs-col-date">{{ t(ctx.key('col_date')) }}</th>
+            <th class="logs-col-level">{{ t(ctx.key('col_level')) }}</th>
+            <th class="logs-col-logger">{{ t(ctx.key('col_logger')) }}</th>
             <th>{{ t(ctx.key('col_message')) }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(log, index) in records" :key="index" data-test="log-row">
-            <td class="text-muted text-no-wrap text-body-small">
+            <td class="text-muted text-no-wrap text-body-small hb-cell-meta">
               {{ log.time === null ? '—' : (format.dateTime(log.time) ?? '—') }}
             </td>
             <td>
-              <v-chip size="x-small" variant="tonal" :color="LEVEL_COLORS[log.level]">{{
-                log.level
-              }}</v-chip>
+              <StatusChip :color="LEVEL_COLORS[log.level]" :label="log.level" />
             </td>
             <td class="text-muted text-body-small">{{ log.logger ?? '' }}</td>
-            <td class="text-body-small">
+            <td class="text-body-small hb-cell-title">
               {{ log.message ?? '' }}
               <pre v-if="log.exception" class="logs-exception">{{ log.exception }}</pre>
             </td>
@@ -139,6 +140,15 @@ const LEVEL_COLORS: Record<string, string> = {
 </template>
 
 <style scoped>
+.logs-col-date {
+  width: 150px;
+}
+.logs-col-level {
+  width: 90px;
+}
+.logs-col-logger {
+  width: 160px;
+}
 .logs-exception {
   white-space: pre-wrap;
   font-size: 0.72rem;

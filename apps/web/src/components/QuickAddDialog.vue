@@ -25,6 +25,7 @@ import { useNotifyStore } from '../app/stores/notify';
 import { discoverApi } from '../features/discover/discover-api';
 import { moviesApi } from '../features/movies/movies-api';
 import { seriesApi } from '../features/series/series-api';
+import StatusChip from './ds/StatusChip.vue';
 import ResponsiveDialog from './ResponsiveDialog.vue';
 
 const { t } = useI18n();
@@ -274,23 +275,21 @@ const translated = (key: string | null) => (key === null ? '' : key.includes('.'
             :src="media.poster"
             width="72"
             :aspect-ratio="2 / 3"
-            rounded="md"
-            class="flex-grow-0"
+            class="quick-add__poster flex-grow-0"
           />
           <div>
-            <div class="text-title-large">{{ media.title }}</div>
+            <div class="quick-add__title">{{ media.title }}</div>
             <div class="text-body-medium text-muted">
               {{ t(isFilm ? 'quickadd.toast.type_film' : 'quickadd.toast.type_series')
               }}<template v-if="media.year"> · {{ media.year }}</template>
             </div>
             <div v-if="media.instances.length" class="d-flex flex-wrap ga-1 mt-1">
-              <v-chip
+              <StatusChip
                 v-for="owner in media.instances"
                 :key="owner.slug"
-                size="x-small"
                 color="success"
-                >{{ owner.name }}</v-chip
-              >
+                :label="owner.name"
+              />
             </div>
           </div>
         </div>
@@ -390,7 +389,7 @@ const translated = (key: string | null) => (key === null ? '' : key.includes('.'
       </template>
     </div>
     <template #actions>
-      <v-btn variant="text" @click="open = false">{{ t('quickadd.close') }}</v-btn>
+      <v-btn variant="outlined" @click="open = false">{{ t('quickadd.close') }}</v-btn>
       <v-btn
         v-if="media && media.candidates.length"
         color="primary"
@@ -408,3 +407,15 @@ const translated = (key: string | null) => (key === null ? '' : key.includes('.'
     </template>
   </ResponsiveDialog>
 </template>
+
+<style scoped>
+.quick-add__poster {
+  border-radius: var(--hb-radius-tile);
+}
+.quick-add__title {
+  font-family: var(--hb-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+</style>

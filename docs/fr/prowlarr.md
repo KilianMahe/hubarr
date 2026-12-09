@@ -16,9 +16,9 @@ Hubarr interroge Prowlarr depuis son conteneur : `localhost` désigne Hubarr lui
 
 Les pages de Prowlarr forment quatre onglets : **Indexeurs**, **Recherche**, **Historique** et **Applications**.
 
-La page **Indexeurs** donne les compteurs sous son titre (indexeurs, actifs, applications synchronisées) et **Rechercher**, **Tester tout**, **Synchroniser les apps** et **Ajouter** à droite (dans un menu **⋯** sur mobile). Chaque problème signalé par Prowlarr est un bandeau teinté avec **Voir les journaux** (administrateurs) et **Tester**. Le tableau des indexeurs montre le nom avec sa confidentialité et sa définition, le protocole, les capacités (RSS · Search), la priorité, les requêtes, les grabs, les échecs (en rouge au-delà de zéro) et un point d'état ; les indexeurs désactivés sont estompés. Un filtre limite la liste aux indexeurs actifs, désactivés, torrent ou usenet.
+La page **Indexeurs** donne les compteurs sous son titre (indexeurs, actifs, applications synchronisées) et **Rechercher**, **Tester tout**, **Synchroniser les apps** et **Ajouter** à droite (dans un menu **⋯** sur mobile). Chaque problème signalé par Prowlarr est un bandeau teinté avec **Voir les journaux** (administrateurs) et **Tester**. Le tableau des indexeurs montre le nom avec sa confidentialité et sa définition, le protocole, les capacités (badges **RSS**, **Search**), la priorité, les requêtes, les grabs, les échecs (en rouge au-delà de zéro) et un point d'état ; les indexeurs désactivés sont estompés. Le champ **Filtre** limite la liste aux indexeurs actifs, désactivés, torrent ou usenet. Sur mobile, chaque indexeur est une carte avec ses badges de protocole et de confidentialité (public en vert, semi-privé en orange, privé en rouge), son état, ses compteurs, un interrupteur et les boutons **Modifier**, **Tester** et **Supprimer** ; **Ajouter** est le bouton rond au-dessus du dock.
 
-- **Ajouter** : choisissez une définition dans le catalogue (recherche sans accents, filtres par protocole, confidentialité, langue et catégorie), puis renseignez le nom, le profil d'application, la priorité, la redirection, les étiquettes (créées à la volée) et les champs propres à l'indexeur. **Tester** avant d'ajouter.
+- **Ajouter** : choisissez une définition dans le catalogue (recherche sans accents, filtres par protocole, confidentialité, langue et catégorie), puis renseignez le nom, le profil d'application, la priorité, la redirection, les étiquettes (**Nouveau** en crée une à la volée) et les champs propres à l'indexeur. **Tester** avant d'ajouter. Sur mobile, le formulaire occupe l'écran, avec **Tester**, **Annuler** et **Sauvegarder** fixés en bas.
 - **Ligne d'un indexeur** : le menu **⋯** la modifie, la teste, l'active ou la désactive, ou la supprime (interrupteur et boutons sur les cartes mobiles). Le nom ouvre sa **fiche** : description, capacités de recherche, catégories et historique récent.
 - **Tester tout** : chaque indexeur actif est testé ; ceux en échec sont nommés avec leur motif.
 - **Synchroniser les applications** : pousse les indexeurs vers Radarr, Sonarr… et suit la commande jusqu'à sa fin.
@@ -32,7 +32,7 @@ L'onglet **Recherche** interroge tous les indexeurs actifs (ou un seul) à parti
 
 ## Applications
 
-L'onglet **Applications** affiche une tuile par application vers laquelle Prowlarr synchronise ses indexeurs (Radarr, Sonarr…), puis les profils de synchronisation, en lecture seule. Un administrateur les gère par **Gérer**, qui ouvre les paramètres de Prowlarr décrits plus bas.
+L'onglet **Applications** affiche une tuile par application vers laquelle Prowlarr synchronise ses indexeurs (Radarr, Sonarr…), puis les profils de synchronisation, en lecture seule (un tableau sur ordinateur, un profil par ligne sur mobile). Un administrateur les gère par **Gérer**, qui ouvre les paramètres de Prowlarr décrits plus bas.
 
 ## Paramètres et système
 
@@ -47,7 +47,7 @@ Ces pages s'ouvrent depuis **Paramètres → Services → Prowlarr**, bouton **P
 | Général         | Hôte, sécurité, proxy, journalisation (la clé d'API n'est pas affichée)              |
 | Interface       | Formats de date et d'heure, thème, langue de l'interface de Prowlarr                 |
 
-Le groupe **Système** donne le statut et la santé, les tâches planifiées (lancement à la demande), les sauvegardes (création, suppression), les mises à jour (en conteneur, mettez à jour l'image) et les journaux (niveau, recherche). L'onglet **Historique** liste les requêtes, flux RSS et grabs, paginés ou depuis une date.
+Le groupe **Système** donne le statut et la santé, les tâches planifiées (lancement à la demande), les sauvegardes (création, suppression), les mises à jour (en conteneur, mettez à jour l'image) et les journaux (niveau, recherche) ; sur mobile, tâches, sauvegardes, étiquettes et journaux présentent un élément par ligne. L'onglet **Historique** liste les requêtes, flux RSS et grabs, paginés ou depuis une date (une ligne par évènement sur mobile).
 
 ## En cas de problème
 

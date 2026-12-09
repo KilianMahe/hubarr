@@ -249,9 +249,12 @@ describe('pages', () => {
       'GET /api/qbittorrent/vpn': () => ({ status: 503, body: { code: 'SERVICE_UNREACHABLE' } }),
       'POST /api/qbittorrent/bulk/delete': () => ({ body: { ok: true } }),
     });
-    click('[data-test="torrent-select-all"] input');
+    // « Mode sélection » puis « Tout sélectionner » de la barre d'actions.
+    click('[data-test="torrent-select-mode"]');
     await settle();
     expect(document.querySelector('[data-test="torrent-bulk"]')).not.toBeNull();
+    click('[data-test="bulk-select-all"]');
+    await settle();
     click('[data-test="bulk-delete"]');
     await settle();
     expect(document.querySelector('[data-test="torrent-delete-message"]')?.textContent).toContain(

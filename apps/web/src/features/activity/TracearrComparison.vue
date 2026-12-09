@@ -22,7 +22,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import StatTile from '../../components/ds/StatTile.vue';
 import { msBalance } from '../../components/symbols';
 import { SERIES_COLORS, durationLabel, tracearrApi } from './activity-api';
-import { TRACEARR_USER_ROUTE } from './tracearr-nav';
+import { TRACEARR_USER_ROUTE } from './activity-nav';
 
 type Metric = 'plays' | 'watchTime';
 type User = TracearrComparison['users'][number];

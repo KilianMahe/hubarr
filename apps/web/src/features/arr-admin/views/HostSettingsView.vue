@@ -62,7 +62,7 @@ function show(value: unknown, suffix = ''): string {
     :error="error"
   >
     <template #actions>
-      <v-btn color="service" size="small" :loading="saving" data-test="config-save" @click="save">{{
+      <v-btn color="service" :loading="saving" data-test="config-save" @click="save">{{
         t(ctx.key('save'))
       }}</v-btn>
     </template>
@@ -76,10 +76,10 @@ function show(value: unknown, suffix = ''): string {
     </ConfigForm>
     <v-row v-if="page" density="compact" class="mt-1">
       <v-col cols="12" md="4">
-        <v-card variant="flat" border class="h-100">
-          <v-card-title class="text-title-medium">{{
-            t(ctx.key('indexer_config.title'))
-          }}</v-card-title>
+        <v-card variant="outlined" class="hb-table-card h-100">
+          <h3 class="hb-table-card__head hb-table-card__title">
+            {{ t(ctx.key('indexer_config.title')) }}
+          </h3>
           <v-table density="compact">
             <tbody>
               <tr>
@@ -107,10 +107,10 @@ function show(value: unknown, suffix = ''): string {
         </v-card>
       </v-col>
       <v-col cols="12" md="4">
-        <v-card variant="flat" border class="h-100">
-          <v-card-title class="text-title-medium">{{
-            t(ctx.key('download_client_config.title'))
-          }}</v-card-title>
+        <v-card variant="outlined" class="hb-table-card h-100">
+          <h3 class="hb-table-card__head hb-table-card__title">
+            {{ t(ctx.key('download_client_config.title')) }}
+          </h3>
           <v-table density="compact">
             <tbody>
               <tr>
@@ -130,10 +130,10 @@ function show(value: unknown, suffix = ''): string {
         </v-card>
       </v-col>
       <v-col cols="12" md="4">
-        <v-card variant="flat" border class="h-100">
-          <v-card-title class="text-title-medium">{{
-            t(ctx.key('import_list_config.title'))
-          }}</v-card-title>
+        <v-card variant="outlined" class="hb-table-card h-100">
+          <h3 class="hb-table-card__head hb-table-card__title">
+            {{ t(ctx.key('import_list_config.title')) }}
+          </h3>
           <v-table density="compact">
             <tbody>
               <tr>

@@ -33,9 +33,8 @@ const searchOpen = ref(false);
     <span class="text-body-small text-muted me-1">{{ t('bazarr.detail.subtitles') }}</span>
     <SubtitleLangs :langs="subtitles.data.value" />
     <v-btn
-      size="x-small"
+      size="small"
       variant="text"
-      color="service-text"
       :prepend-icon="msSearch"
       data-test="movie-subtitles-search"
       @click="searchOpen = true"

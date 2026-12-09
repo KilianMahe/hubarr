@@ -1,32 +1,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Entrées de navigation (design/refonte/DESIGN.md §3) : sections, groupes
-// repliables (Films, Séries, Téléchargements, Activité) et compteurs (demandes
-// en attente, téléchargements actifs, lectures en cours, services qui
-// répondent sur l'entrée Services des admins). Partagées par la
-// barre latérale et la page Plus du mobile.
+// Entrées de la barre latérale (design/cinema/DESIGN.md §3) : sections en
+// micro-libellés, groupes repliables (Films, Séries, Téléchargements,
+// Activité) et compteurs en pilule (`.hb-nav-badge`, logique partagée avec
+// la page Plus du mobile dans `app/nav-badges.ts`).
+// Entrées de 44 px au rayon 14 ; l'entrée de la page courante porte
+// `aria-current="page"` sur `surfaceActive`.
 // En rail (barre repliée), icônes seules : libellé en infobulle, compteurs et
 // incidents en pastille sur l'icône, groupes ouverts en menu à droite.
-import { libraryCountsSchema, seerrPendingCountSchema, type LibraryCounts } from '@hubarr/shared';
-import { useQuery } from '@tanstack/vue-query';
 import { computed, mergeProps, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { healthColor, type DrawerServiceItem, type DrawerServiceSection } from '../app/drawer';
-import { downloadBadges } from '../app/download-watch';
-import { compactSpeed, useLiveDownloadSpeed } from '../app/download-speed';
-import { healthRows, useServicesHealth } from '../app/health';
-import { useLiveQuery } from '../app/live';
-import { isConfigured } from '../app/services';
-import { useStreamCount } from '../app/streams';
-import { useSessionStore } from '../app/stores/session';
+import type { DrawerServiceItem, DrawerServiceSection } from '../app/drawer';
+import { cappedCount, useNavBadges } from '../app/nav-badges';
 import { useHubarrTheme } from '../app/theme/controller';
-import { seerrApi } from '../features/seerr/seerr-api';
 import ServiceDot from './ds/ServiceDot.vue';
+import { msError } from './symbols';
 
 const props = defineProps<{ sections: DrawerServiceSection[]; rail?: boolean }>();
-const { t, n, locale } = useI18n();
-const session = useSessionStore();
+const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const theme = useHubarrTheme();
@@ -42,126 +34,57 @@ watch(
   { immediate: true },
 );
 
-const health = useServicesHealth();
+const badges = useNavBadges();
 const label = (item: DrawerServiceItem) => item.label ?? t(item.labelKey ?? '');
-// Seul un service injoignable est signalé dans la liste (l'entrée Services résume le reste).
-const down = (item: DrawerServiceItem) => healthColor(health.data.value, item) === 'error';
-// Entrée Services (admins) : services qui répondent sur services configurés.
-const healthSummary = computed(() => {
-  const rows = health.data.value ? healthRows(health.data.value) : [];
-  return { ok: rows.filter((row) => row.state).length, total: rows.length };
-});
-const healthIncident = computed(() => healthSummary.value.ok < healthSummary.value.total);
-const healthCount = (item: DrawerServiceItem): string | null =>
-  item.badge === 'health' && healthSummary.value.total > 0
-    ? `${healthSummary.value.ok}/${healthSummary.value.total}`
-    : null;
-const healthLabel = () =>
-  t('sidebar.health.count', { ok: healthSummary.value.ok, total: healthSummary.value.total });
+const sectionTitle = (section: DrawerServiceSection) =>
+  t(section.titleKey ?? '', { count: section.items.length });
 const markerColor = (item: DrawerServiceItem) =>
   item.color ? item.color[theme.dark.value ? 'dark' : 'light'] : undefined;
-// Entrée active sur plusieurs routes (Découvrir et ses onglets).
-const activeProps = (item: DrawerServiceItem) =>
-  item.activeRoutes ? { active: item.activeRoutes.has(String(route.name)) } : {};
 
-// Lectures en cours (entrée Activité), source d'activité choisie.
-const { streamCount } = useStreamCount();
-// Demandes Seerr en attente (badge de l'entrée Demandes).
-const seerrEnabled = computed(() => isConfigured(session.services, 'seerr'));
-const seerrPending = useQuery({
-  queryKey: ['drawer', 'seerr-pending'],
-  queryFn: ({ signal }) => seerrApi.pendingCount(signal),
-  enabled: seerrEnabled,
-  refetchInterval: useLiveQuery({
-    topic: () => (seerrEnabled.value ? 'seerr.pending' : null),
-    queryKey: ['drawer', 'seerr-pending'],
-    mode: 'set',
-    map: (data) => seerrPendingCountSchema.parse(data),
-    fallbackMs: 60_000,
-  }),
-  retry: false,
+// Entrée active : routes déclarées (Découvrir et ses onglets…), sinon la page
+// de l'entrée et ses sous-pages (fiche d'un film), Accueil à l'identique.
+const currentPath = computed(() => route.path.replace(/\/+$/, ''));
+function isActive(item: DrawerServiceItem): boolean {
+  if (item.activeRoutes) return item.activeRoutes.has(String(route.name));
+  if (item.to === undefined) return false;
+  const target = router.resolve(item.to).path.replace(/\/+$/, '');
+  if (item.key === 'sidebar.nav.home') return currentPath.value === target;
+  return currentPath.value === target || currentPath.value.startsWith(`${target}/`);
+}
+// Groupe actif en rail : la page courante est celle d'une de ses entrées.
+const groupActive = (item: DrawerServiceItem) => (item.children ?? []).some(isActive);
+const activeAttrs = (item: DrawerServiceItem) => ({
+  active: isActive(item),
+  'aria-current': isActive(item) ? ('page' as const) : undefined,
 });
 
-// Nombre de films/séries par instance (plan des écarts A4) : flux temps réel
-// seulement (`library.counts`, 5 min), aucune relecture HTTP périodique.
-const hasLibrary = computed(
-  () => isConfigured(session.services, 'radarr') || isConfigured(session.services, 'sonarr'),
-);
-const libraryCounts = useQuery<LibraryCounts | null>({
-  queryKey: ['drawer', 'library-counts'],
-  queryFn: () => null,
-  enabled: false,
-});
-useLiveQuery({
-  topic: () => (hasLibrary.value ? 'library.counts' : null),
-  queryKey: ['drawer', 'library-counts'],
-  mode: 'set',
-  map: (data) => libraryCountsSchema.parse(data),
-  // Requête désactivée : seul le flux la remplit.
-  fallbackMs: 0,
-});
-/** Nombre d'éléments de l'instance d'une entrée de bibliothèque, `null` s'il est inconnu. */
-function libraryCount(item: DrawerServiceItem): number | null {
-  const counts = libraryCounts.data.value;
-  if (item.badge !== 'library' || !counts || !item.instance) return null;
-  const service = item.service === 'sonarr' ? 'sonarr' : 'radarr';
-  return counts[service][item.instance] ?? null;
-}
-
-// Débit en direct de tous les clients (plan des écarts B2), sur l'entrée Téléchargements.
-const liveSpeed = useLiveDownloadSpeed();
-const speedOf = (item: DrawerServiceItem): string | null =>
-  item.key === 'downloads' && liveSpeed.value > 0
-    ? compactSpeed(liveSpeed.value, locale.value)
-    : null;
-
-function badgeOf(item: DrawerServiceItem): number {
-  if (item.badge === 'seerr') return seerrPending.data.value?.pending ?? 0;
-  if (item.badge === 'streams') return streamCount.value;
-  if (item.badge === 'download')
-    return item.key === 'downloads'
-      ? Object.values(downloadBadges).reduce((sum, count) => sum + count, 0)
-      : (downloadBadges[item.key] ?? 0);
-  return 0;
-}
-const capped = (count: number) => (count > 99 ? '99+' : String(count));
-function badgeLabel(item: DrawerServiceItem): string | undefined {
-  const count = badgeOf(item);
-  if (count === 0) return undefined;
-  if (item.badge === 'seerr') return t('sidebar.pending', { count });
-  if (item.badge === 'streams') return t('sidebar.streams', { count });
-  return undefined;
-}
+const { badgeFor, countLabel, speedText, healthLabel } = badges;
 
 // Rail : pastille de l'icône (incident d'abord, puis débit et compteurs) et
 // libellé complet de l'infobulle.
 function railBadge(item: DrawerServiceItem): string | null {
-  if (down(item) || (item.children ?? []).some(down)) return 'error';
-  if (item.badge === 'health') return healthIncident.value ? 'error' : null;
-  if (speedOf(item) !== null) return 'success';
-  if (badgeOf(item) === 0) return null;
+  if (badges.groupDown(item)) return 'error';
+  if (item.badge === 'health') return badges.healthIncident.value ? 'error' : null;
+  if (badges.speedOf(item) !== null) return 'success';
+  if (badges.badgeOf(item) === 0) return null;
   return item.badge === 'streams' ? 'success' : 'primary';
 }
 function railLabel(item: DrawerServiceItem): string {
-  const detail =
-    down(item) || (item.children ?? []).some(down)
-      ? t('topbar.health.status.down')
-      : speedOf(item) !== null
-        ? t('sidebar.download_speed', { speed: speedOf(item) })
-        : healthCount(item) !== null
-          ? healthLabel()
-          : (badgeLabel(item) ?? (badgeOf(item) > 0 ? capped(badgeOf(item)) : null));
+  const speed = badges.speedOf(item);
+  const count = badges.badgeOf(item);
+  const detail = badges.groupDown(item)
+    ? t('topbar.health.status.down')
+    : speed !== null
+      ? speedText(speed, 'sidebar.download_speed')
+      : badges.healthCount(item) !== null
+        ? healthLabel()
+        : (countLabel(item) ?? (count > 0 ? cappedCount(count) : null));
   return detail === null ? label(item) : `${label(item)} · ${detail}`;
 }
-// Groupe actif en rail : la page courante est celle d'une de ses entrées.
-const groupActive = (item: DrawerServiceItem) =>
-  (item.children ?? []).some(
-    (child) => child.to !== undefined && route.path.startsWith(router.resolve(child.to).path),
-  );
 </script>
 
 <template>
-  <v-list v-if="rail" nav density="compact" class="sidebar__list sidebar__list--rail">
+  <v-list v-if="rail" nav class="sidebar__list sidebar__list--rail">
     <template v-for="section in sections" :key="section.titleKey ?? 'head'">
       <v-divider v-if="section.titleKey" class="sidebar__rail-divider" />
       <template v-for="item in section.items" :key="item.key">
@@ -189,17 +112,13 @@ const groupActive = (item: DrawerServiceItem) =>
               </template>
             </v-tooltip>
           </template>
-          <v-list
-            nav
-            density="compact"
-            class="sidebar__list sidebar__menu"
-            :data-drawer-group="item.key"
-          >
+          <v-list nav class="sidebar__list sidebar__menu" :data-drawer-group="item.key">
             <v-list-subheader class="sidebar__section">{{ label(item) }}</v-list-subheader>
             <v-list-item
               v-for="child in item.children"
               :key="child.key"
               :to="child.to"
+              v-bind="activeAttrs(child)"
               class="sidebar__item"
               :data-drawer-item="child.key"
             >
@@ -211,19 +130,21 @@ const groupActive = (item: DrawerServiceItem) =>
                 />
               </template>
               <v-list-item-title>{{ label(child) }}</v-list-item-title>
-              <template #append>
+              <template v-if="badgeFor(child)" #append>
                 <span
-                  v-if="down(child)"
-                  class="sidebar__down"
-                  role="img"
-                  :aria-label="t('topbar.health.status.down')"
-                />
-                <span v-else-if="badgeOf(child) > 0" class="sidebar__count mono">{{
-                  capped(badgeOf(child))
-                }}</span>
-                <span v-else-if="libraryCount(child) !== null" class="sidebar__total mono">{{
-                  n(libraryCount(child) ?? 0)
-                }}</span>
+                  class="hb-nav-badge"
+                  :class="{
+                    'hb-nav-badge--error': badgeFor(child)?.error,
+                    'hb-nav-badge--live': badgeFor(child)?.live,
+                  }"
+                  :role="badgeFor(child)?.down ? 'img' : undefined"
+                  :aria-label="badgeFor(child)?.label"
+                  :title="badgeFor(child)?.down ? badgeFor(child)?.label : undefined"
+                  :data-test="badgeFor(child)?.test"
+                  ><v-icon v-if="badgeFor(child)?.down" :icon="msError" size="14" />{{
+                    badgeFor(child)?.text
+                  }}</span
+                >
               </template>
             </v-list-item>
           </v-list>
@@ -231,9 +152,8 @@ const groupActive = (item: DrawerServiceItem) =>
         <v-tooltip v-else location="end" :text="railLabel(item)">
           <template #activator="{ props: tip }">
             <v-list-item
-              v-bind="{ ...tip, ...activeProps(item) }"
+              v-bind="{ ...tip, ...activeAttrs(item) }"
               :to="item.to"
-              :exact="item.key === 'sidebar.nav.home'"
               :aria-label="railLabel(item)"
               class="sidebar__item"
               :data-drawer-item="item.key"
@@ -253,10 +173,10 @@ const groupActive = (item: DrawerServiceItem) =>
       </template>
     </template>
   </v-list>
-  <v-list v-else v-model:opened="opened" nav density="compact" class="sidebar__list">
+  <v-list v-else v-model:opened="opened" nav class="sidebar__list">
     <template v-for="section in sections" :key="section.titleKey ?? 'head'">
       <v-list-subheader v-if="section.titleKey" class="sidebar__section">{{
-        t(section.titleKey)
+        sectionTitle(section)
       }}</v-list-subheader>
       <template v-for="item in section.items" :key="item.key">
         <v-list-group v-if="item.children" :value="item.key">
@@ -268,13 +188,13 @@ const groupActive = (item: DrawerServiceItem) =>
               class="sidebar__item"
               :data-drawer-item="item.key"
             >
-              <template v-if="badgeOf(item) > 0" #append>
+              <template v-if="badgeFor(item, true)" #append>
                 <span
-                  class="sidebar__count mono"
-                  :class="{ 'sidebar__count--live': item.badge === 'streams' }"
-                  :aria-label="badgeLabel(item)"
-                  :data-test="`drawer-badge-${item.key}`"
-                  >{{ capped(badgeOf(item)) }}</span
+                  class="hb-nav-badge"
+                  :class="{ 'hb-nav-badge--live': badgeFor(item, true)?.live }"
+                  :aria-label="badgeFor(item, true)?.label"
+                  :data-test="badgeFor(item, true)?.test"
+                  >{{ badgeFor(item, true)?.text }}</span
                 >
               </template>
             </v-list-item>
@@ -283,6 +203,7 @@ const groupActive = (item: DrawerServiceItem) =>
             v-for="child in item.children"
             :key="child.key"
             :to="child.to"
+            v-bind="activeAttrs(child)"
             class="sidebar__item sidebar__item--child"
             :data-drawer-item="child.key"
           >
@@ -294,26 +215,20 @@ const groupActive = (item: DrawerServiceItem) =>
               />
             </template>
             <v-list-item-title>{{ label(child) }}</v-list-item-title>
-            <template #append>
+            <template v-if="badgeFor(child)" #append>
               <span
-                v-if="down(child)"
-                class="sidebar__down"
-                role="img"
-                :aria-label="t('topbar.health.status.down')"
-                :title="t('topbar.health.status.down')"
-              />
-              <span
-                v-else-if="badgeOf(child) > 0"
-                class="sidebar__count mono"
-                :data-test="`drawer-badge-${child.key}`"
-                >{{ capped(badgeOf(child)) }}</span
-              >
-              <span
-                v-else-if="libraryCount(child) !== null"
-                class="sidebar__total mono"
-                :aria-label="t('sidebar.library_count', { count: libraryCount(child) ?? 0 })"
-                :data-test="`drawer-count-${child.key}`"
-                >{{ n(libraryCount(child) ?? 0) }}</span
+                class="hb-nav-badge"
+                :class="{
+                  'hb-nav-badge--error': badgeFor(child)?.error,
+                  'hb-nav-badge--live': badgeFor(child)?.live,
+                }"
+                :role="badgeFor(child)?.down ? 'img' : undefined"
+                :aria-label="badgeFor(child)?.label"
+                :title="badgeFor(child)?.down ? badgeFor(child)?.label : undefined"
+                :data-test="badgeFor(child)?.test"
+                ><v-icon v-if="badgeFor(child)?.down" :icon="msError" size="14" />{{
+                  badgeFor(child)?.text
+                }}</span
               >
             </template>
           </v-list-item>
@@ -323,51 +238,24 @@ const groupActive = (item: DrawerServiceItem) =>
           :to="item.to"
           :prepend-icon="item.icon"
           :title="label(item)"
-          v-bind="activeProps(item)"
-          :exact="item.key === 'sidebar.nav.home'"
+          v-bind="activeAttrs(item)"
           class="sidebar__item"
           :data-drawer-item="item.key"
         >
-          <template #append>
+          <template v-if="badgeFor(item)" #append>
             <span
-              v-if="down(item)"
-              class="sidebar__down"
-              role="img"
-              :aria-label="t('topbar.health.status.down')"
-              :title="t('topbar.health.status.down')"
-            />
-            <span
-              v-else-if="healthCount(item) !== null"
-              class="sidebar__total mono"
-              :class="{ 'sidebar__health--down': healthIncident }"
-              :aria-label="healthLabel()"
-              data-test="drawer-health-count"
-              >{{ healthCount(item) }}</span
-            >
-            <span
-              v-else-if="speedOf(item)"
-              class="sidebar__speed mono"
-              :aria-label="t('sidebar.download_speed', { speed: speedOf(item) })"
-              data-test="drawer-speed"
-              >{{ speedOf(item) }}</span
-            >
-            <span
-              v-else-if="badgeOf(item) > 0"
-              class="sidebar__count mono"
+              class="hb-nav-badge"
               :class="{
-                'sidebar__count--accent': item.badge === 'seerr',
-                'sidebar__count--live': item.badge === 'streams',
+                'hb-nav-badge--error': badgeFor(item)?.error,
+                'hb-nav-badge--live': badgeFor(item)?.live,
               }"
-              :aria-label="badgeLabel(item)"
-              :data-test="`drawer-badge-${item.key}`"
-              >{{ capped(badgeOf(item)) }}</span
-            >
-            <span
-              v-else-if="libraryCount(item) !== null"
-              class="sidebar__total mono"
-              :aria-label="t('sidebar.library_count', { count: libraryCount(item) ?? 0 })"
-              :data-test="`drawer-count-${item.key}`"
-              >{{ n(libraryCount(item) ?? 0) }}</span
+              :role="badgeFor(item)?.down ? 'img' : undefined"
+              :aria-label="badgeFor(item)?.label"
+              :title="badgeFor(item)?.down ? badgeFor(item)?.label : undefined"
+              :data-test="badgeFor(item)?.test"
+              ><v-icon v-if="badgeFor(item)?.down" :icon="msError" size="14" />{{
+                badgeFor(item)?.text
+              }}</span
             >
           </template>
         </v-list-item>
@@ -377,60 +265,62 @@ const groupActive = (item: DrawerServiceItem) =>
 </template>
 
 <style scoped>
-.sidebar__speed {
-  color: rgb(var(--v-theme-success));
-  font-size: 0.75rem;
-}
-.sidebar__total {
-  color: rgb(var(--v-theme-faint));
-  font-size: 0.75rem;
-}
-.sidebar__total.sidebar__health--down {
-  color: rgb(var(--v-theme-error));
-}
 .sidebar__list {
-  padding: 4px 10px;
+  padding: 0;
   background: transparent;
 }
+/* Titres de section : micro-libellés 11 px 700 en capitales, `muted`. */
 .sidebar__section {
-  min-height: 32px;
-  padding-inline-start: 10px;
-  margin-top: 12px;
-  color: rgb(var(--v-theme-faint));
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  min-height: 0;
+  padding: 16px 12px 6px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-micro);
+  font-weight: 700;
+  letter-spacing: var(--hb-tracking-micro);
+  line-height: 1.2;
   text-transform: uppercase;
   opacity: 1;
 }
-/* Entrées : 38 px (34 pour une instance), rayon 9 ; active sur `surface-active`. */
+/* Entrées : 44 px, rayon 14, icône de 20 px, 15 px 500 ; active sur
+   `surface-active`, texte `on-accent-soft` en 700. */
 .sidebar__list :deep(.sidebar__item) {
   --v-list-prepend-gap: 12px;
-  min-height: 38px;
+  min-height: var(--hb-nav-item-height);
   margin-bottom: 2px;
-  padding-inline: 10px;
-  border-radius: 9px;
-  color: rgb(var(--v-theme-subtle));
-  font-size: 0.875rem;
+  padding: 0 10px 0 12px;
+  border-radius: var(--hb-radius-nav-item);
+  color: rgb(var(--v-theme-on-surface));
 }
 .sidebar__list :deep(.sidebar__item .v-list-item-title) {
-  font-size: 0.875rem;
+  font-size: var(--hb-text-body);
   font-weight: 500;
+  white-space: nowrap;
 }
-.sidebar__list :deep(.sidebar__item .v-list-item__prepend > .v-icon) {
+.sidebar__list :deep(.sidebar__item .v-list-item__prepend > .v-icon),
+.sidebar__list :deep(.sidebar__item .v-list-item__prepend > .v-badge .v-icon) {
   opacity: 1;
-  font-size: 18px;
+  font-size: 20px;
+}
+.sidebar__list :deep(.sidebar__item .v-list-item__append) {
+  padding-inline-start: 6px;
+}
+/* Pas d'écart Vuetify avant le compteur : « Téléchargements » et
+   « ↓ 22 Mo/s » tiennent ensemble dans les 264 px utiles. */
+.sidebar__list :deep(.sidebar__item .v-list-item__append > .v-list-item__spacer) {
+  display: none;
 }
 .sidebar__list :deep(.sidebar__item--child) {
-  min-height: 34px;
-  padding-inline-start: 40px;
+  padding-inline-start: 44px;
 }
 .sidebar__list :deep(.sidebar__item:hover > .v-list-item__overlay) {
   opacity: 0.04;
 }
 .sidebar__list :deep(.sidebar__item.v-list-item--active) {
   background: rgb(var(--v-theme-surface-active));
-  color: rgb(var(--v-theme-on-surface));
+  color: rgb(var(--v-theme-on-accent-soft));
+}
+.sidebar__list :deep(.sidebar__item.v-list-item--active .v-list-item-title) {
+  font-weight: 700;
 }
 .sidebar__list :deep(.sidebar__item.v-list-item--active > .v-list-item__overlay) {
   opacity: 0;
@@ -438,36 +328,10 @@ const groupActive = (item: DrawerServiceItem) =>
 .sidebar__dot {
   margin-inline-end: 12px;
 }
-.sidebar__count {
-  font-size: 0.75rem;
-  color: rgb(var(--v-theme-muted));
-}
-.sidebar__count--accent {
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: rgb(var(--v-theme-accent-soft));
-  color: rgb(var(--v-theme-on-accent-soft));
-}
-.sidebar__count--live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: rgb(var(--v-theme-success));
-}
-.sidebar__count--live::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
 /* Rail : entrées carrées centrées, sans libellé ni compteur (pastille sur l'icône). */
-.sidebar__list--rail {
-  padding-inline: 10px;
-}
 .sidebar__list--rail :deep(.sidebar__item) {
   justify-content: center;
-  padding-inline: 13px;
+  padding-inline: 12px;
 }
 .sidebar__list--rail :deep(.sidebar__item .v-list-item__prepend) {
   margin: 0;
@@ -475,24 +339,18 @@ const groupActive = (item: DrawerServiceItem) =>
 .sidebar__list--rail :deep(.sidebar__item .v-list-item__spacer) {
   display: none;
 }
-.sidebar__list--rail :deep(.sidebar__item .v-list-item__prepend > .v-badge .v-icon) {
-  font-size: 18px;
-}
 .sidebar__rail-divider {
   margin: 10px 6px;
 }
+/* Menu d'un groupe en rail : carte flottante, mêmes entrées. */
 .sidebar__menu {
-  min-width: 220px;
+  min-width: 240px;
   padding: 6px;
+  border-radius: var(--hb-radius-menu);
   background: rgb(var(--v-theme-surface));
+  box-shadow: var(--hb-shadow-floating);
 }
 .sidebar__menu .sidebar__section {
-  margin-top: 0;
-}
-.sidebar__down {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgb(var(--v-theme-error));
+  padding-top: 8px;
 }
 </style>

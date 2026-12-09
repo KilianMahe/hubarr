@@ -5,6 +5,8 @@
 // confirmation). Après un import, thème, préférences et services sont relus.
 import { IMPORT_MAX_BYTES, importResultSchema, type SettingsResponse } from '@hubarr/shared';
 import { msDownload, msUpload } from '../../components/symbols';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import SettingsSectionHead from './SettingsSectionHead.vue';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -70,59 +72,75 @@ function confirmImport(): void {
 
 <template>
   <section id="section-backup" data-section="backup">
-    <h2 class="text-title-large mb-1">{{ t('admin.backup.title') }}</h2>
-    <p class="text-body-medium text-muted mb-4">{{ t('admin.backup.description') }}</p>
+    <SettingsSectionHead
+      :title="t('admin.backup.title')"
+      :description="t('admin.backup.description')"
+    />
 
-    <v-card variant="outlined" class="mb-4">
-      <v-card-title class="text-title-medium">{{ t('admin.backup.export.title') }}</v-card-title>
-      <v-card-subtitle data-test="export-count">
-        {{
-          t('admin.backup.export.count', {
-            safe: settings.backup.exportable,
-            skipped: settings.backup.skipped,
-          })
-        }}
-      </v-card-subtitle>
-      <v-card-actions>
-        <v-btn
-          :prepend-icon="msDownload"
-          href="api/admin/settings/export"
-          download
-          variant="tonal"
-          data-test="export"
-        >
-          {{ t('admin.backup.export.cta') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
+    <div class="hb-stack">
+      <SettingsCard
+        :title="t('admin.backup.export.title')"
+        :icon="msDownload"
+        data-setting="backup-export"
+      >
+        <template #actions>
+          <v-btn
+            :prepend-icon="msDownload"
+            href="api/admin/settings/export"
+            download
+            variant="tonal"
+            color="primary"
+            data-test="export"
+          >
+            {{ t('admin.backup.export.cta') }}
+          </v-btn>
+        </template>
+        <p class="backup-text" data-test="export-count">
+          {{
+            t('admin.backup.export.count', {
+              safe: settings.backup.exportable,
+              skipped: settings.backup.skipped,
+            })
+          }}
+        </p>
+      </SettingsCard>
 
-    <v-card variant="outlined">
-      <v-card-title class="text-title-medium">{{ t('admin.backup.import.title') }}</v-card-title>
-      <v-card-subtitle class="text-wrap">{{ t('admin.backup.import.subtitle') }}</v-card-subtitle>
-      <v-card-text v-if="error" class="pb-0">
-        <v-alert type="error" variant="tonal" density="compact" data-test="import-error">{{
-          t(error)
-        }}</v-alert>
-      </v-card-text>
-      <v-card-actions>
-        <input
-          ref="input"
-          type="file"
-          accept="application/json,.json"
-          class="d-none"
-          data-test="import-file"
-          @change="choose"
-        />
-        <v-btn
-          :prepend-icon="msUpload"
+      <SettingsCard
+        :title="t('admin.backup.import.title')"
+        :icon="msUpload"
+        data-setting="backup-import"
+      >
+        <template #actions>
+          <input
+            ref="input"
+            type="file"
+            accept="application/json,.json"
+            class="d-none"
+            data-test="import-file"
+            @change="choose"
+          />
+          <v-btn
+            :prepend-icon="msUpload"
+            variant="tonal"
+            color="primary"
+            :loading="upload.isPending.value"
+            @click="input?.click()"
+          >
+            {{ t('admin.backup.import.cta') }}
+          </v-btn>
+        </template>
+        <p class="backup-text">{{ t('admin.backup.import.subtitle') }}</p>
+        <v-alert
+          v-if="error"
+          type="error"
           variant="tonal"
-          :loading="upload.isPending.value"
-          @click="input?.click()"
+          density="compact"
+          class="mb-4"
+          data-test="import-error"
+          >{{ t(error) }}</v-alert
         >
-          {{ t('admin.backup.import.cta') }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
+      </SettingsCard>
+    </div>
     <ConfirmDialog
       v-model="confirmOpen"
       :message="t('admin.backup.import.confirm')"
@@ -130,3 +148,12 @@ function confirmImport(): void {
     />
   </section>
 </template>
+
+<style scoped>
+.backup-text {
+  margin: 0;
+  padding: 0 0 14px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+</style>

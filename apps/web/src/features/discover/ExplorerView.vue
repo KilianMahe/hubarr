@@ -5,6 +5,11 @@
 // l'autre), tri, « Masquer ce que j'ai » (filtre immédiat des titres déjà en
 // bibliothèque), puis « Rechercher » et « Charger plus » ; recherche d'une collection ou d'un acteur, dont les
 // titres s'ouvrent dans une feuille. Fiche par `?detail=…`.
+// Cinéma (design/cinema/DESIGN.md §4, `B2-Explorer`) : une carte au rayon 24,
+// sections Sora 15 ; type en segmenté pleine largeur, genres, décennie et tri
+// en puces à cocher (`ToggleChips`), année en select de 48 px, « Rechercher »
+// primaire pleine largeur. Sur PC (sans maquette), la carte reste en colonne
+// à gauche des résultats.
 import { ANIME_GENRE_ID, type PersonHit, type TmdbCard, type TmdbMediaType } from '@hubarr/shared';
 import { msExplore } from '../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
@@ -12,6 +17,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import DiscoverHeader from './DiscoverHeader.vue';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
+import ToggleChips from '../../components/ds/ToggleChips.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import CollectionSheet from './CollectionSheet.vue';
@@ -157,6 +163,32 @@ const actors = useQuery({
   enabled: computed(() => debounced.actor.length >= 2),
   retry: false,
 });
+// Décennie (facultative) et tri (toujours un) en puces à cocher : un seul choix.
+const decadeChoice = computed<number[]>({
+  get: () => (filters.decade == null ? [] : [filters.decade]),
+  set: (value) => {
+    filters.decade = value.find((d) => d !== filters.decade) ?? null;
+  },
+});
+type SortKey = keyof typeof SORTS;
+const sortChoice = computed<SortKey[]>({
+  get: () => [filters.sort],
+  set: (value) => {
+    filters.sort = value.find((key) => key !== filters.sort) ?? filters.sort;
+  },
+});
+const genreOptions = computed(() => genreChips.value.map((g) => ({ value: g.id, label: g.name })));
+const decadeOptions = computed(() =>
+  DECADES.map((d) => ({ value: d, label: t('decouverte.explorer.decade_label', { decade: d }) })),
+);
+const sortOptions = computed(() =>
+  (Object.keys(SORTS) as SortKey[]).map((key) => ({
+    value: key,
+    label: t(`decouverte.explorer.sort_options.${key}`),
+    dataTest: `explorer-sort-${key}`,
+  })),
+);
+
 const collectionId = ref<number | null>(null);
 const actor = ref<PersonHit | null>(null);
 const actorId = computed({
@@ -168,7 +200,7 @@ const actorId = computed({
 </script>
 
 <template>
-  <v-container fluid class="py-4" data-test="explorer-view">
+  <v-container fluid class="hb-page" data-test="explorer-view">
     <DiscoverHeader
       :title="t('decouverte.explorer.title')"
       :subtitle="t('decouverte.explorer.subtitle')"
@@ -177,141 +209,157 @@ const actorId = computed({
 
     <v-row>
       <v-col cols="12" md="4" lg="3">
-        <v-card variant="tonal" class="pa-3">
-          <div class="text-label-large mb-1">{{ t('decouverte.explorer.section.type') }}</div>
-          <SegmentedControl
-            v-model="filters.type"
-            :options="[
-              { value: 'movie', label: t('decouverte.filters.movies') },
-              { value: 'tv', label: t('decouverte.filters.series') },
-              {
-                value: 'anime',
-                label: t('decouverte.filters.anime'),
-                dataTest: 'explorer-type-anime',
-              },
-            ]"
-            class="mb-3"
-          />
-          <template v-if="filters.type === 'anime'">
-            <div class="text-label-large mb-1">
+        <v-card class="explorer-card" data-test="explorer-filters">
+          <section class="explorer-card__section">
+            <h2 class="explorer-card__title">{{ t('decouverte.explorer.section.type') }}</h2>
+            <SegmentedControl
+              v-model="filters.type"
+              block
+              size="large"
+              :aria-label="t('decouverte.explorer.section.type')"
+              :options="[
+                { value: 'movie', label: t('decouverte.filters.movies') },
+                { value: 'tv', label: t('decouverte.filters.series') },
+                {
+                  value: 'anime',
+                  label: t('decouverte.filters.anime'),
+                  dataTest: 'explorer-type-anime',
+                },
+              ]"
+            />
+          </section>
+          <section v-if="filters.type === 'anime'" class="explorer-card__section">
+            <h2 class="explorer-card__title">
               {{ t('decouverte.explorer.section.anime_type') }}
-            </div>
+            </h2>
             <SegmentedControl
               v-model="filters.animeType"
+              block
+              :aria-label="t('decouverte.explorer.section.anime_type')"
               :options="[
                 { value: 'tv', label: t('decouverte.filters.series') },
                 { value: 'movie', label: t('decouverte.filters.movies') },
               ]"
-              class="mb-3"
               data-test="explorer-anime-type"
             />
-          </template>
+          </section>
 
-          <div class="text-label-large mb-1">{{ t('decouverte.explorer.section.genre') }}</div>
-          <v-chip-group v-model="filters.genres" multiple column class="mb-2">
-            <v-chip v-for="g in genreChips" :key="g.id" :value="g.id" filter size="small">{{
-              g.name
-            }}</v-chip>
-          </v-chip-group>
+          <section class="explorer-card__section">
+            <h2 class="explorer-card__title">{{ t('decouverte.explorer.section.genre') }}</h2>
+            <ToggleChips
+              v-model="filters.genres"
+              :options="genreOptions"
+              :label="t('decouverte.explorer.section.genre')"
+              data-test="explorer-genres"
+            />
+          </section>
 
-          <div class="text-label-large mb-1">{{ t('decouverte.explorer.section.decade') }}</div>
-          <v-chip-group v-model="filters.decade" column class="mb-2">
-            <v-chip v-for="d in DECADES" :key="d" :value="d" filter size="small">{{
-              t('decouverte.explorer.decade_label', { decade: d })
-            }}</v-chip>
-          </v-chip-group>
+          <section class="explorer-card__section">
+            <h2 class="explorer-card__title">{{ t('decouverte.explorer.section.decade') }}</h2>
+            <ToggleChips
+              v-model="decadeChoice"
+              :options="decadeOptions"
+              :label="t('decouverte.explorer.section.decade')"
+              data-test="explorer-decades"
+            />
+          </section>
 
-          <div class="text-label-large mb-1">{{ t('decouverte.explorer.section.year') }}</div>
-          <v-filter-select
-            v-model="filters.year"
-            :items="YEARS"
-            :label="t('decouverte.explorer.section.year')"
-            :placeholder="t('decouverte.explorer.any_year')"
-            density="compact"
-            hide-details
-            variant="outlined"
-            clearable
-            class="mb-3"
-            data-test="explorer-year"
-          />
+          <section class="explorer-card__section">
+            <h2 class="explorer-card__title">{{ t('decouverte.explorer.section.year') }}</h2>
+            <v-filter-select
+              v-model="filters.year"
+              variant="outlined"
+              :items="YEARS"
+              :label="t('decouverte.explorer.section.year')"
+              :placeholder="t('decouverte.explorer.any_year')"
+              persistent-placeholder
+              hide-details
+              clearable
+              data-test="explorer-year"
+            />
+          </section>
 
-          <div class="text-label-large mb-1">{{ t('decouverte.explorer.section.sort') }}</div>
-          <v-chip-group v-model="filters.sort" mandatory column class="mb-3">
-            <v-chip v-for="(_, key) in SORTS" :key="key" :value="key" filter size="small">{{
-              t(`decouverte.explorer.sort_options.${key}`)
-            }}</v-chip>
-          </v-chip-group>
+          <section class="explorer-card__section">
+            <h2 class="explorer-card__title">{{ t('decouverte.explorer.section.sort') }}</h2>
+            <ToggleChips
+              v-model="sortChoice"
+              :options="sortOptions"
+              :label="t('decouverte.explorer.section.sort')"
+              data-test="explorer-sorts"
+            />
+          </section>
           <v-switch
             v-model="hideOwned"
             :label="t('decouverte.srch.hide_owned')"
-            density="compact"
             hide-details
-            color="primary"
-            class="mb-2"
+            class="explorer-card__switch"
             data-test="explorer-hide-owned"
           />
           <v-btn
             block
             color="primary"
             :loading="loading"
+            class="explorer-card__submit"
             data-test="explorer-search"
             @click="run()"
             >{{ t('decouverte.explorer.search') }}</v-btn
           >
 
           <v-divider class="my-4" />
-          <div class="text-label-large mb-1">
-            {{ t('decouverte.explorer.section.collections') }}
-          </div>
-          <v-filter-field
-            v-model="collectionQuery"
-            :placeholder="t('decouverte.explorer.collection_search')"
-            density="compact"
-            hide-details
-            variant="outlined"
-            clearable
-          />
-          <v-list density="compact" class="bg-transparent">
-            <v-list-item
-              v-for="c in collections.data.value?.results ?? []"
-              :key="c.id"
-              :title="c.name"
-              @click="collectionId = c.id"
-            >
-              <template #prepend>
-                <v-avatar rounded="sm" size="32" color="surface-alt"
-                  ><v-img v-if="c.poster" :src="c.poster" cover
-                /></v-avatar>
-              </template>
-            </v-list-item>
-          </v-list>
+          <section class="explorer-card__section">
+            <h2 class="explorer-card__title">
+              {{ t('decouverte.explorer.section.collections') }}
+            </h2>
+            <v-filter-field
+              v-model="collectionQuery"
+              :placeholder="t('decouverte.explorer.collection_search')"
+              :aria-label="t('decouverte.explorer.collection_search')"
+              variant="outlined"
+              clearable
+            />
+            <v-list density="compact" class="bg-transparent">
+              <v-list-item
+                v-for="c in collections.data.value?.results ?? []"
+                :key="c.id"
+                :title="c.name"
+                @click="collectionId = c.id"
+              >
+                <template #prepend>
+                  <v-avatar rounded="sm" size="32" color="surface-alt"
+                    ><v-img v-if="c.poster" :src="c.poster" cover
+                  /></v-avatar>
+                </template>
+              </v-list-item>
+            </v-list>
+          </section>
 
-          <div class="text-label-large mb-1 mt-2">
-            {{ t('decouverte.explorer.section.by_actor') }}
-          </div>
-          <v-filter-field
-            v-model="actorQuery"
-            :placeholder="t('decouverte.explorer.actor_search')"
-            density="compact"
-            hide-details
-            variant="outlined"
-            clearable
-          />
-          <v-list density="compact" class="bg-transparent">
-            <v-list-item
-              v-for="p in actors.data.value?.results ?? []"
-              :key="p.id"
-              :title="p.name"
-              :subtitle="p.known"
-              @click="actor = p"
-            >
-              <template #prepend>
-                <v-avatar size="32" color="surface-alt"
-                  ><v-img v-if="p.profile" :src="p.profile" cover
-                /></v-avatar>
-              </template>
-            </v-list-item>
-          </v-list>
+          <section class="explorer-card__section">
+            <h2 class="explorer-card__title">
+              {{ t('decouverte.explorer.section.by_actor') }}
+            </h2>
+            <v-filter-field
+              v-model="actorQuery"
+              :placeholder="t('decouverte.explorer.actor_search')"
+              :aria-label="t('decouverte.explorer.actor_search')"
+              variant="outlined"
+              clearable
+            />
+            <v-list density="compact" class="bg-transparent">
+              <v-list-item
+                v-for="p in actors.data.value?.results ?? []"
+                :key="p.id"
+                :title="p.name"
+                :subtitle="p.known"
+                @click="actor = p"
+              >
+                <template #prepend>
+                  <v-avatar size="32" color="surface-alt"
+                    ><v-img v-if="p.profile" :src="p.profile" cover
+                  /></v-avatar>
+                </template>
+              </v-list-item>
+            </v-list>
+          </section>
         </v-card>
       </v-col>
 
@@ -324,7 +372,7 @@ const actorId = computed({
           <v-spacer />
           {{ t('decouverte.explorer.page', { current: page, total: totalPages }) }}
         </div>
-        <div class="media-grid" data-test="explorer-results">
+        <div class="explorer-grid" data-test="explorer-results">
           <MediaCard
             v-for="card in visible"
             :key="`${card.type}-${card.id}`"
@@ -358,9 +406,36 @@ const actorId = computed({
 </template>
 
 <style scoped>
-.media-grid {
+/* Carte des filtres (`B2-Explorer`) : padding 16, rayon 24, sections
+   espacées de 14 px, titres Sora 15. */
+.explorer-card {
+  padding: var(--hb-card-padding);
+}
+.explorer-card__section + .explorer-card__section,
+.explorer-card__section + .explorer-card__switch {
+  margin-top: 14px;
+}
+.explorer-card__title {
+  margin: 0 0 8px;
+  font-family: var(--hb-font-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+.explorer-card__submit {
+  margin-top: 12px;
+  --v-btn-height: var(--hb-filter-height);
+}
+/* Résultats : affiches d'au moins 150 px (la colonne des filtres prend un
+   quart de la largeur) ; 3 colonnes sur mobile. */
+.explorer-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 20px 16px;
+}
+@media (max-width: 599px) {
+  .explorer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
 }
 </style>

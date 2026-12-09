@@ -323,9 +323,13 @@ describe('gardes', () => {
         expect((await carol.get(`/api/${service}/${path}`)).statusCode).toBe(403);
       }
     }
-    for (const path of ['libraries', 'summary', 'stats', 'history', 'locate?title=x']) {
+    for (const path of ['libraries', 'summary', 'locate?title=x']) {
       expect((await carol.get(`/api/plex/${path}`)).statusCode).toBe(403);
     }
+    // Page Activité : aucune lecture du serveur pour un compte au niveau personnel.
+    const history = await carol.get('/api/activite/historique');
+    expect(history.statusCode).toBe(200);
+    expect(history.json<{ rows: unknown[] }>().rows).toEqual([]);
   });
 });
 

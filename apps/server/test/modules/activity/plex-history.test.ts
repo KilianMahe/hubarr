@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Historique de Plex (lot 26.2) : résumé et statistiques tirés de la lecture
-// partagée, période et troncature, routes `/api/plex/{summary,stats,history}`.
+// partagée, période et troncature, route `/api/plex/summary`.
 
-import type { PlexHistory, PlexStats, WatchSummary } from '@hubarr/shared';
+import type { WatchSummary } from '@hubarr/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PlexHistoryRow } from '../../../src/integrations/activity/plex-progress';
 import {
   localDay,
-  plexStats,
   plexWatchSummary,
   rowsSince,
   type PlexHistoryScan,
@@ -111,40 +110,9 @@ describe('calculs', () => {
       plays: 2,
     });
     expect(summary.topClients).toEqual([]);
-  });
-
-  it('statistiques : tuiles, jours, jours de la semaine, heures, utilisateurs', () => {
-    const stats = plexStats(scan, 7, undefined, NOW);
-    expect(stats.users).toEqual([
-      { id: '1', name: 'alex' },
-      { id: '101', name: 'carol' },
-    ]);
-    expect(stats.totals.plays).toBe(4);
-    expect(stats.topMovie?.label).toBe('Orbite Basse');
-    expect(stats.topShow?.label).toBe('Les Veilleurs');
-    expect(stats.topUser?.label).toBe('carol');
-    expect(stats.busiestDay).toEqual({ date: localDay(NOW), plays: 2 });
-    expect(stats.daily.categories).toHaveLength(7);
-    expect(stats.daily.categories.at(-1)).toBe(localDay(NOW));
-    expect(stats.daily.series.map((serie) => serie.name)).toEqual(['movies', 'episodes']);
-    expect(stats.daily.series[0]?.data.at(-1)).toBe(1);
-    expect(stats.daily.series[1]?.data.at(-1)).toBe(1);
-    // `1` = lundi : films mercredi et dimanche, épisodes mercredi et lundi.
-    expect(stats.weekdays.categories).toEqual(['1', '2', '3', '4', '5', '6', '7']);
-    expect(stats.weekdays.series[0]?.data).toEqual([0, 0, 1, 0, 0, 0, 1]);
-    expect(stats.weekdays.series[1]?.data).toEqual([1, 0, 1, 0, 0, 0, 0]);
-    expect(stats.hours.categories).toHaveLength(24);
-    expect(stats.byUser).toEqual({
-      categories: ['carol', 'alex'],
-      series: [{ name: 'plays', data: [3, 1] }],
-    });
-  });
-
-  it('statistiques d’un utilisateur : ses lectures seulement, liste complète des comptes', () => {
-    const stats = plexStats(scan, 7, '1', NOW);
-    expect(stats.totals.plays).toBe(1);
-    expect(stats.users).toHaveLength(2);
-    expect(stats.topShow).toBeNull();
+    // Lectures par jour (vidéos seules) : 2 aujourd'hui, 1 il y a 2 et 3 jours.
+    expect(summary.daily.map((d) => d.plays)).toEqual([0, 0, 0, 1, 1, 0, 2]);
+    expect(summary.daily.at(-1)?.date).toBe(localDay(NOW));
   });
 });
 
@@ -164,7 +132,7 @@ describe('routes', () => {
     return env;
   }
 
-  it('résumé et statistiques : une seule lecture de l’historique, partagée', async () => {
+  it('résumés de deux périodes : une seule lecture de l’historique, partagée', async () => {
     const current = await open();
     const pool = current.agent.get(PLEX);
     const now = Math.floor(Date.now() / 1000);
@@ -215,18 +183,12 @@ describe('routes', () => {
       available: true,
       totals: { plays: 2, watchTimeMs: 12_000_000, viewers: 2, transcodePercent: null },
     });
-    // Intercepteurs consommés : les statistiques viennent de la même lecture.
-    const stats = (
-      await current.browser.get('/api/plex/stats?range=30&user=101')
-    ).json<PlexStats>();
-    expect(stats).toMatchObject({ available: true, range: 30, totals: { plays: 1 } });
-    expect(stats.users.map((user) => user.name)).toEqual(['alex', 'carol']);
-    // Utilisateur invalide : ignoré (toutes les lectures).
-    const all = (await current.browser.get('/api/plex/stats?range=7&user=x')).json<PlexStats>();
-    expect(all.totals.plays).toBe(2);
+    // Intercepteurs consommés : la seconde période vient de la même lecture.
+    const month = (await current.browser.get('/api/plex/summary?range=30')).json<WatchSummary>();
+    expect(month).toMatchObject({ available: true, range: 30, totals: { plays: 2 } });
   });
 
-  it('Plex injoignable : résumé et statistiques vides, sans garder l’échec', async () => {
+  it('Plex injoignable : résumé vide, sans garder l’échec', async () => {
     const current = await open();
     const pool = current.agent.get(PLEX);
     pool
@@ -241,71 +203,8 @@ describe('routes', () => {
       .intercept({ path: (p) => p.startsWith('/status/sessions/history/all?'), method: 'GET' })
       .reply(200, container({ Metadata: [] }), json);
     pool.intercept({ path: '/accounts', method: 'GET' }).reply(200, container({}), json);
-    expect((await current.browser.get('/api/plex/stats')).json<PlexStats>().available).toBe(true);
-  });
-
-  it('historique : page avec durée et nom, musique écartée, page suivante, compte filtré', async () => {
-    const current = await open();
-    const pool = current.agent.get(PLEX);
-    const page = Array.from({ length: 26 }, (_, i) => ({
-      accountID: 101,
-      ratingKey: String(100 + i),
-      historyKey: `/status/sessions/history/${String(i)}`,
-      type: i === 1 ? 'track' : 'episode',
-      title: `Épisode ${String(i)}`,
-      grandparentTitle: 'Les Veilleurs',
-      grandparentKey: '/library/metadata/20',
-      parentIndex: 1,
-      index: i,
-      viewedAt: 1_000_000 - i,
-    }));
-    pool
-      .intercept({
-        path: (p) =>
-          p.startsWith('/status/sessions/history/all?') &&
-          p.includes('X-Plex-Container-Start=25') &&
-          p.includes('X-Plex-Container-Size=26') &&
-          p.includes('accountID=101'),
-        method: 'GET',
-      })
-      .reply(200, container({ Metadata: page }), json);
-    pool
-      .intercept({ path: '/accounts', method: 'GET' })
-      .reply(200, container({ Account: [{ id: 101, name: 'carol' }] }), json);
-    pool
-      .intercept({ path: (p) => p.startsWith('/library/metadata/100,'), method: 'GET' })
-      .reply(200, container({ Metadata: [{ ratingKey: '100', duration: 2_700_000 }] }), json);
-    const history = (
-      await current.browser.get('/api/plex/history?start=25&user=101')
-    ).json<PlexHistory>();
-    expect(history.available).toBe(true);
-    expect(history.nextStart).toBe(50);
-    expect(history.rows).toHaveLength(24);
-    expect(history.rows[0]).toEqual({
-      id: '/status/sessions/history/0',
-      ratingKey: '100',
-      mediaType: 'episode',
-      title: 'Épisode 0',
-      seriesName: 'Les Veilleurs',
-      episodeCode: 'S01E00',
-      poster: 'api/plex/image?item=20',
-      userName: 'carol',
-      viewedAt: 1_000_000,
-      durationMs: 2_700_000,
-    });
-    expect(history.rows[1]?.durationMs).toBeNull();
-  });
-
-  it('historique : Plex injoignable → indisponible, fin de liste', async () => {
-    const current = await open();
-    current.agent
-      .get(PLEX)
-      .intercept({ path: (p) => p.startsWith('/status/sessions/history/all?'), method: 'GET' })
-      .reply(500, 'boom');
-    expect((await current.browser.get('/api/plex/history')).json<PlexHistory>()).toEqual({
-      available: false,
-      rows: [],
-      nextStart: null,
-    });
+    expect((await current.browser.get('/api/plex/summary')).json<WatchSummary>().available).toBe(
+      true,
+    );
   });
 });

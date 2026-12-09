@@ -15,6 +15,8 @@ import { FolderSuggestions } from '../modules/discover/folders';
 import { tmdbClient } from '../modules/discover/tmdb';
 import { buildLibraryIndex, collectMovies, collectSeries } from '../modules/media/library';
 import { SearchVocabulary } from '../modules/search/vocabulary';
+import { EpisodeLanguageIndex } from '../modules/series/episode-languages';
+import { isServiceConfigured } from '../modules/services/config';
 import {
   apiKeyServiceClient,
   chaptarrClient,
@@ -26,6 +28,7 @@ import { MediaLibraryCache } from './library-cache';
 import { MemoryStore } from './memory-store';
 import { RefreshQueue } from './refresh-queue';
 import { BazarrIndexRefresher } from './refreshers/bazarr-index';
+import { EpisodeLanguagesRefresher } from './refreshers/episode-languages';
 import { FolderSuggestionsRefresher } from './refreshers/folder-suggestions';
 import { MediaLibraryRefresher } from './refreshers/media-library';
 import { SearchVocabularyRefresher } from './refreshers/search-vocabulary';
@@ -44,6 +47,8 @@ export interface AppCache {
   folders: FolderSuggestions;
   /** Livres et auteurs de Chaptarr (page Livres, recherche globale), gardés une minute. */
   books: BookLibraryStore;
+  /** Langues des fichiers d'épisode par instance Sonarr (filtre « Langue manquante »). */
+  episodeLanguages: EpisodeLanguageIndex;
 }
 
 export function createAppCache(
@@ -87,6 +92,27 @@ export function createAppCache(
       logger: app.log,
     }),
   );
+  queue.register(
+    new EpisodeLanguagesRefresher({
+      swr,
+      health: app.upstream.health,
+      sources: (slug) => {
+        const row = getInstanceBySlug(app.db, 'sonarr', slug);
+        if (!row?.enabled) return null;
+        const sonarr = sonarrClient(app, row);
+        // Bazarr ne connaît qu'une instance Sonarr : sinon, pistes intégrées seules.
+        const withBazarr =
+          isServiceConfigured(app.db, 'bazarr') &&
+          listEnabledInstances(app.db, 'sonarr').length === 1;
+        return {
+          seriesList: () => sonarr.seriesList(SERIES_LIBRARY_TIMEOUT_MS),
+          episodeFiles: (seriesId) => sonarr.episodeFiles(seriesId),
+          bazarrEpisodes: withBazarr ? (seriesId) => bazarrClient().episodes(seriesId) : null,
+        };
+      },
+      logger: app.log,
+    }),
+  );
   const vocabulary = new SearchVocabulary({
     swr,
     tmdb: () => {
@@ -126,6 +152,7 @@ export function createAppCache(
     vocabulary,
     folders,
     books,
+    episodeLanguages: new EpisodeLanguageIndex(swr),
   };
 }
 

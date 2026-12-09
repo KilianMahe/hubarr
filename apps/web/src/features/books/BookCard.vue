@@ -39,7 +39,7 @@ const monitorLabel = computed(() =>
     @open="emit('open')"
   >
     <template v-if="book.mediaType" #badges>
-      <MediaTypeChip :media-type="book.mediaType" class="book-card__media" />
+      <MediaTypeChip :media-type="book.mediaType" overlay />
     </template>
     <template #action>
       <component
@@ -52,14 +52,8 @@ const monitorLabel = computed(() =>
         data-test="book-card-monitor"
         @click="!pageReadOnly && emit('monitor')"
       >
-        <v-icon :icon="book.monitored ? msBookmarkFill : msBookmark" size="20" />
+        <v-icon :icon="book.monitored ? msBookmarkFill : msBookmark" size="16" />
       </component>
     </template>
   </PosterCard>
 </template>
-
-<style scoped>
-.book-card__media {
-  background: rgb(var(--v-theme-surface));
-}
-</style>

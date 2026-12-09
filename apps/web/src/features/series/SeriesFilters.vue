@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Menus de filtre (genre, chaîne) et de tri. Les choix viennent des facettes
+// Menus de filtre (genre, chaîne, langue manquante) et de tri. Les choix viennent des facettes
 // de toute la bibliothèque : un filtre ne vide jamais les menus.
 import {
   SERIES_LIBRARY_SORTS,
@@ -9,6 +9,7 @@ import {
 } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import MissingLanguageFields from '../../components/MissingLanguageFields.vue';
 
 const props = defineProps<{
   query: SeriesLibraryQuery;
@@ -52,6 +53,11 @@ const fieldProps = { density: 'compact', variant: 'outlined', hideDetails: true 
       data-test="filter-network"
       @update:model-value="(value: string) => emit('change', { network: value })"
     />
+    <MissingLanguageFields
+      :missing-lang="query.missingLang"
+      :missing-track="query.missingTrack"
+      @change="(change) => emit('change', change)"
+    />
     <v-filter-select
       v-bind="fieldProps"
       :model-value="query.sort"
@@ -66,7 +72,7 @@ const fieldProps = { density: 'compact', variant: 'outlined', hideDetails: true 
 <style scoped>
 .series-filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 8px;
 }
 .series-filters--stacked {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Onglets des pages d'un service sur mobile (design/refonte/DESIGN.md §3,
+// Onglets des pages d'un service sur mobile (design/cinema/DESIGN.md §3,
 // étape 3b) : ceux que la route déclare (`meta.bottomNav`, filtrés par leur
 // condition `visible`), ou les groupes des paramètres d'un service. Affichés
 // en rangée défilante sous le titre de la page (`PageHeader`, sinon le shell),

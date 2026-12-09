@@ -261,11 +261,14 @@ export function destinationEdit(
   };
 }
 
-/** Point d'état (`StatusDot`) d'une demande. */
+/**
+ * État d'une demande (badge sur PC, point sur mobile, `PC-Demandes`) :
+ * disponible en vert, en cours en bleu, partiellement disponible en orange.
+ */
 export const REQUEST_STATUS_KINDS: Record<string, StatusKind> = {
   declined: 'error',
   available: 'downloaded',
-  partially_available: 'downloading',
+  partially_available: 'missing',
   processing: 'downloading',
   approved: 'upcoming',
   pending: 'missing',

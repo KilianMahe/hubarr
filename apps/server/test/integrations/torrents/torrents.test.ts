@@ -27,6 +27,7 @@ import {
 } from '../../../src/integrations/torrents/gluetun';
 import {
   extractQbitSessionCookie,
+  isQbitAddFailure,
   normalizeQbitState,
   normalizeQbitTorrent,
 } from '../../../src/integrations/torrents/qbittorrent';
@@ -199,6 +200,30 @@ describe('qBittorrent', () => {
       }),
     ).toBe('QBT_SID_8112=Zm9vYmFy0=');
     expect(extractQbitSessionCookie({})).toBeNull();
+  });
+
+  it('réponse de l’ajout : texte 4.x et JSON 5.x', () => {
+    const json = (counts: Record<string, number>) =>
+      JSON.stringify({ added_torrent_ids: [], ...counts });
+    expect(isQbitAddFailure('Ok.')).toBe(false);
+    expect(isQbitAddFailure('Fails.')).toBe(true);
+    expect(isQbitAddFailure(' fails.\n')).toBe(true);
+    expect(isQbitAddFailure('')).toBe(false);
+    // Le JSON d'un succès contient `failure_count` : pas un échec.
+    expect(isQbitAddFailure(json({ failure_count: 0, pending_count: 0, success_count: 1 }))).toBe(
+      false,
+    );
+    expect(isQbitAddFailure(json({ failure_count: 0, pending_count: 1, success_count: 0 }))).toBe(
+      false,
+    );
+    expect(isQbitAddFailure(json({ failure_count: 1, pending_count: 0, success_count: 1 }))).toBe(
+      true,
+    );
+    expect(isQbitAddFailure(json({ failure_count: 0, pending_count: 0, success_count: 0 }))).toBe(
+      true,
+    );
+    expect(isQbitAddFailure('{not json')).toBe(false);
+    expect(isQbitAddFailure(undefined)).toBe(false);
   });
 
   it('états normalisés (4.x et 5.x)', () => {

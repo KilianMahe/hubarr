@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Tuiles « le plus vu » des statistiques (Tautulli, Plex) : libellé discret,
-// titre (film, série, utilisateur…) et détail en mono (« 12 lectures »).
+// titre (film, série, utilisateur…) et détail en chiffres tabulaires (« 12 lectures »).
 // Quatre sur une rangée sur grand écran, deux colonnes en dessous.
 defineProps<{
   tiles: { key: string; label: string; value: string | null; detail: string | null | undefined }[];
@@ -15,7 +15,7 @@ defineProps<{
       <div class="top-tile__value text-truncate" :title="tile.value ?? ''">
         {{ tile.value ?? '—' }}
       </div>
-      <div v-if="tile.detail" class="top-tile__detail mono text-truncate">
+      <div v-if="tile.detail" class="top-tile__detail num text-truncate">
         {{ tile.detail }}
       </div>
     </div>

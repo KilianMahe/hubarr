@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Captures de référence (P5b) des 6 écrans maquettés en P0 et du tiroir, en
-// desktop (1440 px) et en mobile, à comparer avec les maquettes de P0. Les images sont écrites dans `screenshots/<projet>/` et
-// versionnées : elles servent de référence visuelle, sans comparaison au pixel
-// (les données des faux services et l'heure varient).
+// Captures de référence des écrans maquettés de la refonte « Cinéma »
+// (design/cinema/captures : accueil, édition, ajout de widgets, films, fiche
+// film, séries, téléchargements, calendrier, découvrir, demandes, indexeurs,
+// paramètres, page Plus), plus quelques écrans voisins, à comparer avec les
+// planches. Desktop en 1440 × 900 (`screenshots/desktop/`) et en 1920 × 1080
+// (`screenshots/desktop-1920/`), mobile dans `screenshots/mobile/`. Les images
+// sont versionnées : elles servent de référence visuelle, sans comparaison au
+// pixel (les données des faux services et l'heure varient).
 
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
@@ -13,6 +17,21 @@ test.beforeEach(async ({ request }) => {
     await request.post(`${MOCKS_URL}/${service}/__reset`);
   }
 });
+
+/** Planches PC de la refonte (`PC-*`), en plus des 1440 × 900 du projet. */
+const WIDE = { width: 1920, height: 1080 };
+
+/** Capture à la taille du projet, puis en 1920 × 1080 pour le desktop. */
+async function snap(page: Page, info: TestInfo, name: string, fullPage = false): Promise<void> {
+  await page.screenshot({ path: `screenshots/${info.project.name}/${name}.png`, fullPage });
+  if (info.project.name !== 'desktop') return;
+  const size = page.viewportSize();
+  await page.setViewportSize(WIDE);
+  // Mise en page recalculée (grilles, colonnes d'affiches) et transitions.
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `screenshots/desktop-1920/${name}.png`, fullPage });
+  if (size !== null) await page.setViewportSize(size);
+}
 
 async function capture(
   page: Page,
@@ -25,7 +44,7 @@ async function capture(
   // Images proxifiées et transitions Vuetify.
   await page.waitForLoadState('load');
   await page.waitForTimeout(1_500);
-  await page.screenshot({ path: `screenshots/${info.project.name}/${name}.png`, fullPage });
+  await snap(page, info, name, fullPage);
 }
 
 test('tableau de bord', async ({ page }, info) => {
@@ -33,9 +52,29 @@ test('tableau de bord', async ({ page }, info) => {
   await capture(page, info, '1-dashboard', page.getByTestId('dashboard-view'), true);
 });
 
+test('accueil : mode édition', async ({ page }, info) => {
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await capture(page, info, '1b-dashboard-edit', page.getByTestId('layout-toolbar'));
+});
+
+test('accueil : ajout de widgets', async ({ page }, info) => {
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await page.getByTestId('layout-add').click();
+  await capture(page, info, '1c-dashboard-add', page.getByTestId('layout-catalog'));
+});
+
 test('liste des films', async ({ page }, info) => {
   await page.goto(LIBRARY);
   await capture(page, info, '2-films', page.getByTestId('movies-content'));
+});
+
+test('liste des séries', async ({ page }, info) => {
+  await page.goto(SERIES_LIBRARY);
+  await capture(page, info, '2b-series', page.getByTestId('series-content'));
 });
 
 test('fiche film', async ({ page }, info) => {
@@ -113,7 +152,8 @@ test('recherche globale depuis la barre latérale (desktop)', async ({ page, isM
   test.skip(isMobile, 'Bouton de la barre latérale propre au grand écran');
   await page.goto('/tableau-de-bord');
   await expect(page.getByTestId('dashboard-view')).toBeVisible();
-  await page.getByTestId('global-search-open').click();
+  // Loupe de l'en-tête de la barre latérale, à côté de la cloche (ticket #330).
+  await page.getByTestId('nav-drawer').getByTestId('global-search-open').click();
   await page.getByTestId('global-search').locator('input').fill('ma');
   const results = page.getByTestId('global-search-results');
   await expect(results).toBeVisible();
@@ -162,29 +202,23 @@ test('P5d paramètres d’un service, onglets groupes puis pages', async ({
   await openServiceAdmin(page, 'radarr', 'instance-settings-films', 'radarr-tags');
   if (isMobile) await expect(page.getByTestId('arr-admin-title')).toHaveText('Tags');
   else await expect(page.getByTestId('admin-link-radarr-tags')).toHaveClass(/v-tab--selected/);
-  await page.screenshot({
-    path: `screenshots/${info.project.name}/15-service-settings.png`,
-    fullPage: !isMobile,
-  });
+  await snap(page, info, '15-service-settings', !isMobile);
 });
 
-test('P5d Tracearr, utilisateurs puis statistiques', async ({ page }, info) => {
-  await page.goto('/tracearr/utilisateurs');
+test('P5d Activité, utilisateurs puis statistiques', async ({ page }, info) => {
+  await page.goto('/activite/utilisateurs');
   await expect(page.getByTestId('tracearr-user-card')).toHaveCount(2);
-  await page.screenshot({ path: `screenshots/${info.project.name}/16-tracearr-users.png` });
-  await page.goto('/tracearr/statistiques');
+  await snap(page, info, '16-tracearr-users');
+  await page.goto('/activite/statistiques');
   await expect(page.getByTestId('bar-chart').first()).toBeVisible();
-  await page.screenshot({
-    path: `screenshots/${info.project.name}/17-tracearr-stats.png`,
-    fullPage: true,
-  });
+  await snap(page, info, '17-tracearr-stats', true);
 });
 
-test('activité : source, lectures en cours, tuiles et lectures par jour', async ({
+test('activité : filtre par serveur, tuiles, lectures en cours et dernières lectures', async ({
   page,
 }, info) => {
-  await page.goto('/tautulli');
-  await expect(page.getByTestId('activity-source')).toBeVisible();
+  await page.goto('/activite');
+  await expect(page.getByTestId('activity-server').first()).toBeVisible();
   await expect(page.getByTestId('watch-summary-totals')).toBeVisible();
   await capture(page, info, '19-activity', page.getByTestId('session-card').first(), true);
 });

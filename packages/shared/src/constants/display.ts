@@ -141,7 +141,7 @@ export const LANGUAGES_SECTION_METADATA = ['fr-FR', 'en-US'] as const;
 
 /**
  * Sections du tableau de bord, dans l'ordre par défaut (`DashboardSections`) :
- * celui de l'accueil de la refonte (design/refonte/DESIGN.md §4) — files
+ * celui de l'accueil (design/cinema/DESIGN.md §4, Accueil) — files
  * d'attente, semaine, tendances et volume téléchargé d'abord. Une section
  * ajoutée se range à la fin des dispositions déjà enregistrées
  * (`readDashboardLayout`).

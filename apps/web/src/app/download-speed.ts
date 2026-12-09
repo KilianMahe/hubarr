@@ -21,9 +21,16 @@ const topicOf = (client: string) =>
     ? `downloads.${client}`
     : `downloads.usenet.${client}`;
 
-/** « 4,0M », « 512K », « 980 » : débit compact en octets/s, pour une pastille. */
-export function compactSpeed(bytesPerSecond: number, locale: string): string {
-  const units: [number, string][] = [
+/** Débit découpé en valeur et préfixe d'unité (`''` : octets). */
+export interface SpeedParts {
+  value: number;
+  /** Décimales à afficher : une sous 10, aucune au-delà. */
+  digits: 0 | 1;
+  unit: 'G' | 'M' | 'K' | '';
+}
+
+export function speedParts(bytesPerSecond: number): SpeedParts {
+  const units: [number, SpeedParts['unit']][] = [
     [1024 ** 3, 'G'],
     [1024 ** 2, 'M'],
     [1024, 'K'],
@@ -31,13 +38,23 @@ export function compactSpeed(bytesPerSecond: number, locale: string): string {
   for (const [size, unit] of units) {
     if (bytesPerSecond >= size) {
       const value = bytesPerSecond / size;
-      return `${value.toLocaleString(locale, {
-        minimumFractionDigits: value < 10 ? 1 : 0,
-        maximumFractionDigits: value < 10 ? 1 : 0,
-      })}${unit}`;
+      return { value, digits: value < 10 ? 1 : 0, unit };
     }
   }
-  return String(Math.round(bytesPerSecond));
+  return { value: Math.round(bytesPerSecond), digits: 0, unit: '' };
+}
+
+/** Valeur d'un débit découpé, formatée dans la langue de l'interface (« 4,0 », « 22 »). */
+export const formatSpeedValue = (parts: SpeedParts, locale: string): string =>
+  parts.value.toLocaleString(locale, {
+    minimumFractionDigits: parts.digits,
+    maximumFractionDigits: parts.digits,
+  });
+
+/** « 4,0M », « 512K », « 980 » : débit compact en octets/s, pour une pastille. */
+export function compactSpeed(bytesPerSecond: number, locale: string): string {
+  const parts = speedParts(bytesPerSecond);
+  return `${formatSpeedValue(parts, locale)}${parts.unit}`;
 }
 
 /** Somme des débits des clients suivis ; s'abonne tant que le composant vit. */

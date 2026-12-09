@@ -68,9 +68,11 @@ describe('prepareDatabase', () => {
     });
     database.close();
 
-    expect(report).toEqual({ applied: 21, backupFile: null });
+    expect(report).toEqual({ applied: 22, backupFile: null });
     expect(tableNames(join(dataDir, DATABASE_FILE))).toEqual([
       '__drizzle_migrations',
+      'activity_history',
+      'activity_history_sync',
       'audit_log',
       'notification_channel',
       'notification_log',

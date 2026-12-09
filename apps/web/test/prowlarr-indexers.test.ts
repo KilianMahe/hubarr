@@ -219,6 +219,36 @@ describe('page des indexeurs', () => {
     expect(document.querySelectorAll('[data-test="prowlarr-indexer-row"]')).toHaveLength(1);
   });
 
+  it('cartes : badges de protocole et de confidentialité, compteurs, pied d’actions', async () => {
+    await mountProwlarr('/prowlarr', {
+      'GET /api/prowlarr': () => ({
+        body: overview([
+          indexer(1, { privacy: 'private', counters: { queries: 5, grabs: 1, failures: 3 } }),
+          indexer(2, { enabled: false, privacy: 'semiPrivate', protocol: 'usenet' }),
+        ]),
+      }),
+    });
+    const cards = document.querySelectorAll('[data-test="prowlarr-indexer-row"]');
+    expect(cards).toHaveLength(2);
+    const protocol = cards[0]?.querySelector('[data-test="prowlarr-indexer-protocol"]');
+    expect(protocol?.classList.contains('idx-badge--info')).toBe(true);
+    expect(protocol?.textContent).toBe('Torrent');
+    const privacy = (index: number) =>
+      cards[index]?.querySelector('[data-test="prowlarr-indexer-privacy"]');
+    expect(privacy(0)?.classList.contains('idx-badge--error')).toBe(true);
+    expect(privacy(1)?.classList.contains('idx-badge--warning')).toBe(true);
+    expect(cards[0]?.querySelector('.text-error')?.textContent).toContain('3');
+    expect(cards[1]?.classList.contains('idx-card--off')).toBe(true);
+    for (const action of ['edit', 'test', 'delete']) {
+      expect(cards[0]?.querySelector(`[data-test="prowlarr-indexer-${action}"]`)).not.toBeNull();
+    }
+    expect(
+      cards[0]
+        ?.querySelector('[data-test="prowlarr-indexer-toggle"]')
+        ?.querySelector('.text-primary, .bg-primary'),
+    ).not.toBeNull();
+  });
+
   it('grand écran : tableau, état, menu ⋯, bandeau de santé, lien de recherche', async () => {
     const happy = (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM;
     const width = window.innerWidth;
@@ -237,7 +267,12 @@ describe('page des indexeurs', () => {
       });
       const rows = document.querySelectorAll('[data-test="prowlarr-indexer-row"]');
       expect(rows).toHaveLength(2);
-      expect(rows[0]?.textContent).toContain('RSS · Search');
+      // Capacités en badges neutres ; « Échecs » en `error` au-dessus de zéro.
+      expect(
+        [
+          ...(rows[0]?.querySelectorAll('[data-test="prowlarr-indexer-caps"] .idx-badge') ?? []),
+        ].map((badge) => badge.textContent),
+      ).toEqual(['RSS', 'Search']);
       expect(rows[0]?.querySelector('.text-error')?.textContent.trim()).toBe('2');
       expect(rows[1]?.classList.contains('idx-row--off')).toBe(true);
       expect(

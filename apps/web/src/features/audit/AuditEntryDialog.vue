@@ -70,10 +70,15 @@ const details = computed(() =>
 </script>
 
 <template>
-  <ResponsiveDialog v-model="open" :title="t('admin.audit.detail.title')" :max-width="640">
+  <ResponsiveDialog
+    v-model="open"
+    :title="t('admin.audit.detail.title')"
+    :max-width="640"
+    fullscreen
+  >
     <div v-if="entry" class="d-flex flex-column ga-3" data-test="audit-detail">
       <div class="d-flex flex-wrap align-center ga-3">
-        <span class="text-title-medium">{{ t(actionLabelKey(entry.action)) }}</span>
+        <span class="audit-action">{{ t(actionLabelKey(entry.action)) }}</span>
         <StatusDot
           :label="
             entry.result === 'failure'
@@ -85,49 +90,47 @@ const details = computed(() =>
       </div>
       <dl class="audit-facts">
         <template v-for="fact in facts" :key="fact.key">
-          <dt class="text-body-medium text-muted">{{ fact.label }}</dt>
-          <dd
-            class="text-body-medium"
-            :class="{ 'audit-facts__mono': fact.mono }"
-            :data-test="`audit-detail-${fact.key}`"
-          >
+          <dt>{{ fact.label }}</dt>
+          <dd :class="{ code: fact.mono }" :data-test="`audit-detail-${fact.key}`">
             {{ fact.value }}
           </dd>
         </template>
       </dl>
       <template v-if="details">
-        <div class="text-label-large">{{ t('admin.audit.detail.details') }}</div>
-        <pre class="audit-pre" data-test="audit-detail-details">{{ details }}</pre>
+        <h3 class="hb-micro-label">{{ t('admin.audit.detail.details') }}</h3>
+        <pre class="hb-code-block audit-pre" data-test="audit-detail-details">{{ details }}</pre>
       </template>
     </div>
+    <template #actions>
+      <v-btn variant="text" data-test="audit-detail-close" @click="open = false">{{
+        t('common.action.close')
+      }}</v-btn>
+    </template>
   </ResponsiveDialog>
 </template>
 
 <style scoped>
+/* Action en Sora 17 ; faits en grille libellé (13 px `muted`) / valeur. */
+.audit-action {
+  font-family: var(--hb-font-heading);
+  font-size: var(--hb-text-section-title);
+  font-weight: 700;
+}
 .audit-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 16px;
+  gap: 8px 16px;
   margin: 0;
+  font-size: 0.875rem;
+}
+.audit-facts dt {
+  color: rgb(var(--v-theme-muted));
 }
 .audit-facts dd {
   margin: 0;
   word-break: break-word;
 }
-.audit-facts__mono {
-  font-family: var(--hb-font-mono);
-  font-size: 0.85rem;
-}
 .audit-pre {
-  font-family: var(--hb-font-mono);
-  font-size: 0.8rem;
-  white-space: pre-wrap;
-  word-break: break-word;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  border-radius: 8px;
-  padding: 12px;
-  margin: 0;
   max-height: 40vh;
-  overflow: auto;
 }
 </style>

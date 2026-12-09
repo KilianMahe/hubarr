@@ -6,8 +6,9 @@
 // une application Jellyfin déjà connectée). « Autres méthodes » revient au
 // formulaire local.
 import type { LoginResponse, MediaAuthService } from '@hubarr/shared';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useInitialFocus, type Focusable } from '../../app/initial-focus';
 import { serviceLabel } from '../../app/services';
 import PasswordField from '../../components/PasswordField.vue';
 import { msArrowBack, msError } from '../../components/symbols';
@@ -21,6 +22,7 @@ const { t } = useI18n();
 
 const form = reactive({ username: '', password: '' });
 const submitting = ref(false);
+useInitialFocus(useTemplateRef<Focusable>('usernameField'));
 const error = ref<string | null>(null);
 const name = computed(() => serviceLabel(props.service));
 
@@ -58,7 +60,7 @@ async function startQuickConnect(): Promise<void> {
 
 <template>
   <v-card-item>
-    <v-card-title class="text-headline-small">{{
+    <v-card-title class="text-headline-small font-weight-bold">{{
       t('login.media.title', { service: name })
     }}</v-card-title>
     <v-card-subtitle class="text-wrap">{{
@@ -78,12 +80,12 @@ async function startQuickConnect(): Promise<void> {
         >{{ t(shownError, { service: name }) }}</v-alert
       >
       <v-text-field
+        ref="usernameField"
         v-model="form.username"
         :label="t('login.media.username')"
         autocomplete="username"
         autocapitalize="none"
         spellcheck="false"
-        autofocus
         required
         data-test="login-media-username"
       />
@@ -93,16 +95,10 @@ async function startQuickConnect(): Promise<void> {
         autocomplete="current-password"
         data-test="login-media-password"
       />
-      <v-checkbox
-        v-model="remember"
-        :label="t('login.remember')"
-        color="service"
-        density="compact"
-        hide-details
-      />
+      <v-checkbox v-model="remember" :label="t('login.remember')" density="compact" hide-details />
       <v-btn
         type="submit"
-        color="service"
+        color="primary"
         variant="flat"
         size="large"
         block

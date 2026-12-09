@@ -7,7 +7,9 @@ import {
   SERVICE_IDS,
   defaultDisplayValues,
   type BootstrapServices,
+  type DashboardSection,
   type LanguagesResponse,
+  type SettingsResponse,
 } from '@hubarr/shared';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +19,15 @@ import { routes } from '../src/app/router';
 import { useNotifyStore } from '../src/app/stores/notify';
 import { useSessionStore } from '../src/app/stores/session';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settingsOf, settle } from './helpers';
+import {
+  ADMIN,
+  bootstrapOf,
+  fakeFetch,
+  mountApp,
+  settingsOf,
+  settle,
+  type FakeCall,
+} from './helpers';
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
 
@@ -55,6 +65,12 @@ function visitor() {
     await router.push(path);
     rememberRoute(router.currentRoute.value);
   };
+}
+
+/** Réponse du faux serveur : la disposition envoyée, pour un enregistrement cohérent. */
+function echoLayout(call: FakeCall, base: SettingsResponse): { body: SettingsResponse } {
+  const order = (call.body as { dashboard: { order: DashboardSection[] } }).dashboard.order;
+  return { body: { ...base, dashboard: order.map((key) => ({ key, visible: true })) } };
 }
 
 describe('page d’accueil', () => {
@@ -148,7 +164,7 @@ describe('toasts', () => {
 });
 
 describe('section Affichage', () => {
-  it('enregistre préférences, menu et mise en page ; applique les préférences', async () => {
+  it('enregistre tout de suite la mise en page seule ; applique les préférences reçues', async () => {
     const saved = settingsOf({
       display: {
         ...defaultDisplayValues(),
@@ -159,7 +175,7 @@ describe('section Affichage', () => {
     const { calls } = fakeFetch({
       'GET /api/admin/settings': () => ({ body: settingsOf() }),
       'GET /api/health/services': () => ({ status: 404 }),
-      'POST /api/admin/settings': () => ({ body: saved }),
+      'POST /api/admin/settings': (call) => echoLayout(call, saved),
     });
     const { wrapper, session } = await mountApp(
       '/admin/settings#section-display',
@@ -169,18 +185,19 @@ describe('section Affichage', () => {
     // Remonter la dernière section (« recent ») d'un cran.
     const rows = wrapper.findAll('[data-dashboard-row]');
     await rows.at(-1)?.get('[data-test="move-up"]').trigger('click');
-    await wrapper.get('#section-display form').trigger('submit');
+    // Enregistrement immédiat, après une courte pause.
+    await new Promise((resolve) => setTimeout(resolve, 450));
     await settle();
     const call = calls.find((item) => item.method === 'POST' && item.url === '/api/admin/settings');
     const body = call?.body as {
-      display: Record<string, string>;
+      display?: Record<string, string>;
       dashboard: { order: string[] };
-      sidebar: Record<string, boolean>;
+      sidebar?: Record<string, boolean>;
     };
-    expect(body.display.display_home_page).toBe('dashboard');
-    expect(body.display).not.toHaveProperty('display_language');
+    // Envoi partiel : seule la mise en page a changé.
     expect(body.dashboard.order.slice(-2)).toEqual(['recent', 'watchlist']);
-    expect(body.sidebar.calendar).toBe(true);
+    expect(body.display).toBeUndefined();
+    expect(body.sidebar).toBeUndefined();
     // Plus de thème, d'accent ni de densité à choisir.
     for (const key of ['display_theme', 'display_theme_color', 'display_ui_density']) {
       expect(wrapper.find(`[data-display-option="${key}"]`).exists()).toBe(false);
@@ -189,6 +206,10 @@ describe('section Affichage', () => {
       display_date_format: 'iso',
       display_timezone: 'Europe/Paris',
     });
+    // La réponse du serveur fait foi : rien n'est renvoyé pour la contredire.
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    await settle();
+    expect(calls.filter((item) => item.method === 'POST')).toHaveLength(1);
   });
 });
 

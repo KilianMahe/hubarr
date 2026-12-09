@@ -19,25 +19,56 @@ test.beforeEach(async ({ request }) => {
   }
 });
 
-test('tableau de bord : salutation, indicateurs, À traiter, cartes, aperçu rapide d’un ajout récent', async ({
+test('tableau de bord : salutation, indicateurs, À faire, cartes, aperçu rapide d’un ajout récent', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/tableau-de-bord');
   await expect(page.getByTestId('page-title')).toContainText('Admin E2E');
   await expect(page.getByTestId('attention-card')).toBeVisible();
-  // Bandeau fixe en tête : date, salutation, disposition, mise en avant et compteurs.
+  // Zone de salutation fixe en tête : date, salutation, recherche et cloche
+  // (mobile ; sur PC, dans l'en-tête de la barre latérale, ticket #330),
+  // disposition, chiffres ; mise en avant en carte sur PC, en ligne de pied
+  // sur mobile (lot 5B).
   const hero = page.getByTestId('dashboard-hero');
   await expect(hero.getByTestId('page-title')).toBeVisible();
   await expect(hero.getByTestId('dashboard-clock')).toBeVisible();
   await expect(hero.getByTestId('layout-edit')).toBeVisible();
+  const tools = isMobile ? hero : page.getByTestId('nav-drawer');
+  await expect(tools.getByTestId('global-search-open')).toBeVisible();
+  await expect(tools.getByTestId('notification-center')).toBeVisible();
+  if (!isMobile) {
+    await expect(hero.getByTestId('global-search-open')).toHaveCount(0);
+    await expect(hero.getByTestId('notification-center')).toHaveCount(0);
+  }
   await expect(hero.getByTestId('hero-stat-value').first()).toHaveText(/^\d+$/);
-  // Activité en direct : débit, éléments en file et lectures en cours.
-  for (const stat of ['speed', 'queue', 'streams'])
-    await expect(hero.locator(`[data-stat="${stat}"]`)).toBeVisible();
+  if (isMobile) {
+    // Mobile : les trois premiers chiffres (films, séries, débit), sans mise en avant.
+    await expect(hero.getByTestId('hero-stat')).toHaveCount(3);
+    for (const stat of ['films', 'series', 'speed'])
+      await expect(hero.locator(`[data-stat="${stat}"]`)).toBeVisible();
+    await expect(hero.getByTestId('hero-spot')).toHaveCount(0);
+    // Image du titre mis en avant en fond, ligne « Titre · année › » vers la fiche.
+    await expect(hero.getByTestId('hero-image')).toBeAttached();
+    const line = hero.getByTestId('hero-spot-line');
+    await expect(line).toHaveAccessibleName(/Voir la fiche|Découvrir/);
+    await line.click();
+    await expect(page.getByTestId('quicklook')).toBeVisible();
+    await page.getByTestId('dialog-close').click();
+    await expect(page.getByTestId('quicklook')).toHaveCount(0);
+  } else {
+    await expect(hero.getByTestId('hero-spot')).toBeVisible();
+    // Activité en direct : débit, éléments en file et lectures en cours.
+    for (const stat of ['speed', 'queue', 'streams'])
+      await expect(hero.locator(`[data-stat="${stat}"]`)).toBeVisible();
+  }
   await expect(page.getByTestId('home-grid').locator('[data-widget="hero"]')).toHaveCount(0);
   await expect(page.getByTestId('card-health')).toContainText('Films');
   await expect(page.getByTestId('card-upcoming')).toContainText('Orbite Basse III');
-  await expect(page.getByTestId('card-requests')).toContainText('bob');
+  // Demandes, une rangée (S sur mobile) par défaut : nombre à valider, en accent.
+  await expect(page.getByTestId('card-requests').getByTestId('requests-total')).toHaveText(
+    /^[1-9]\d*$/,
+  );
   await expect(page.getByTestId('card-trending')).toContainText('Nébuleuse');
   await page.getByTestId('card-recent').locator('.v-card').first().click();
   await expect(page.getByTestId('quicklook')).toBeVisible();
@@ -102,6 +133,44 @@ test('calendrier : grille à points, liste du jour, filtres, flux iCal', async (
   const body = await ics.text();
   expect(body).toContain('BEGIN:VCALENDAR');
   expect(body).toContain('UID:radarr-tmdb-9003-digital@hubarr.local');
+});
+
+test('calendrier : nouvelle saison dans la grille, groupe d’épisodes, badge d’état', async ({
+  page,
+}) => {
+  // Faux Sonarr : première de saison des Veilleurs aujourd'hui (à venir),
+  // Brume téléchargé le même jour, trois épisodes de Relais 19 demain.
+  const today = new Date().toISOString().slice(0, 10);
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await page.goto(`/calendrier?date=${today}`);
+  const month = page.getByTestId('calendar-month');
+  // « Nouv. saison » visible sur toutes les tailles, sans chevaucher le numéro
+  // ni les points (#319).
+  const cell = month.locator(`[data-day="${today}"]`);
+  const premiere = cell.getByTestId('calendar-cell-premiere');
+  await expect(premiere).toBeVisible();
+  await expect(cell).toHaveAttribute('aria-label', /première d'une saison/);
+  const [label, number, dots] = await Promise.all([
+    premiere.boundingBox(),
+    cell.locator('.cal-cell__number').boundingBox(),
+    cell.locator('.cal-cell__dots').boundingBox(),
+  ]);
+  expect(label && number && label.y + label.height <= number.y + 1).toBe(true);
+  expect(number && dots && number.y + number.height <= dots.y + 1).toBe(true);
+  await expect(month.getByTestId('calendar-legend-premiere')).toBeVisible();
+  // Liste du jour : badge d'état avec son fond, au ton de l'état.
+  const day = page.getByTestId('calendar-day');
+  const watchers = day.getByTestId('calendar-event').filter({ hasText: 'Les Veilleurs' });
+  await expect(watchers.getByTestId('calendar-event-premiere')).toBeVisible();
+  await expect(watchers.getByTestId('calendar-event-status')).toHaveAttribute('data-tone', 'info');
+  const mist = day.getByTestId('calendar-event').filter({ hasText: 'Brume' });
+  await expect(mist.getByTestId('calendar-event-status')).toHaveAttribute('data-tone', 'success');
+  // Demain : une carte pour les trois épisodes, dépliable.
+  await month.locator(`[data-day="${tomorrow}"]`).click();
+  const group = day.getByTestId('calendar-event-group');
+  await expect(group.getByTestId('calendar-event-count')).toHaveText('3');
+  await group.click();
+  await expect(day.getByTestId('calendar-event')).toHaveCount(3);
 });
 
 test('calendrier : sortie suivie par deux instances affichée une fois, avec ses instances', async ({

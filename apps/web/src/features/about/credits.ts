@@ -39,10 +39,17 @@ export const CREDITS: readonly Credit[] = [
     roleKey: 'about.credits.role.icons',
   },
   {
-    name: 'Inter',
-    author: 'Rasmus Andersson',
+    name: 'Sora',
+    author: 'The Sora Project Authors',
     license: 'OFL-1.1',
-    url: 'https://github.com/rsms/inter',
+    url: 'https://github.com/sora-xor/sora-font',
+    roleKey: 'about.credits.role.font_heading',
+  },
+  {
+    name: 'DM Sans',
+    author: 'The DM Sans Project Authors',
+    license: 'OFL-1.1',
+    url: 'https://github.com/googlefonts/dm-fonts',
     roleKey: 'about.credits.role.font',
   },
   {

@@ -6,6 +6,7 @@
 // coffrets, séries secondaires). Liste avec résumé, ajout (depuis le modèle de
 // l'instance), modification, suppression confirmée. Le type d'un profil
 // existant ne change pas : Chaptarr le lie à ses dossiers racine.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import {
   BOOK_PROFILE_TYPES,
   bookMetadataProfileSchema,
@@ -166,7 +167,6 @@ function askDelete(profile: BookMetadataProfile & { id: number }): void {
     <template #actions>
       <v-btn
         color="service"
-        size="small"
         :prepend-icon="msAdd"
         :disabled="template === null"
         data-test="metadata-profile-add"
@@ -182,7 +182,7 @@ function askDelete(profile: BookMetadataProfile & { id: number }): void {
       class="mb-3"
       >{{ t(ctx.key('no_template')) }}</v-alert
     >
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -197,13 +197,11 @@ function askDelete(profile: BookMetadataProfile & { id: number }): void {
           <tr v-for="profile in profiles" :key="profile.id" data-test="metadata-profile-row">
             <td class="font-weight-medium">{{ profile.name }}</td>
             <td>
-              <v-chip size="x-small" label variant="tonal">{{
-                t(ctx.key(`type_${typeOf(profile)}`))
-              }}</v-chip>
+              <StatusChip :label="t(ctx.key(`type_${typeOf(profile)}`))" />
             </td>
             <td class="text-muted text-body-small">{{ minimums(profile) }}</td>
             <td class="text-muted text-body-small">{{ languages(profile) }}</td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

@@ -11,13 +11,15 @@ The **Settings** page (`/admin/settings`, from the account menu or the bottom of
 | **Notifications** | [Notifications](#notifications)                                                                                                                                                                                                     | `/admin/settings/notifications`                                                                                                    |
 | **System**        | [Backup](#backup), [Activity log](#activity-log), [Logs](#logs)                                                                                                                                                                     | `/admin/settings/system/backup`, `…/audit`, `…/logs`                                                                               |
 
-On a computer, the groups and their sections are listed on the left and `/admin/settings` opens **External services**. On mobile, `/admin/settings` lists the sections; each one opens as a page whose title names it, with a back button to the list. Former addresses (`/admin/settings#section-users`…) still lead to their section.
+On a computer, the six groups are tabs under the page title, and a group with several sections shows them as chips under the tabs; `/admin/settings` opens **External services**. Content is at most 1000 px wide, settings show as rows (title and help on the left, control on the right). On mobile, `/admin/settings` lists the sections in cards grouped by family; each one opens as a page whose title names it and whose subtitle names its group, with a back button to the list. Former addresses (`/admin/settings#section-users`…) still lead to their section.
+
+**Search settings** finds a setting by its name or its help text, in the interface language, ignoring case and accents: the field sits on the right of the title on a computer, and above the list of sections on mobile. Results are grouped by section, the best matches first, and include sections and services by name; settings of a service that is not configured are left out. Use the arrow keys and **Enter**, or click a result: its section opens, the page scrolls to the setting, outlines it for a moment and puts the cursor on it. **Escape** closes the list, then clears the field.
 
 ## External services
 
 Services are grouped by category: media (TMDb, Radarr, Sonarr), indexers and requests (Prowlarr, Seerr), downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) and monitoring (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr). Connected services come first, expanded.
 
-The **External services** section shows how many services are connected next to its title, with a search field on the right. Services are grouped by family; each one shows its state as a dot (**Online**, **Unreachable**, **Not configured**…). For Radarr and Sonarr, each instance is a line: its colour mark, name and **Default** badge, URL, state (or the result of the last test), the enable switch, **Test**, **Edit** and a menu (set as default, delete); **+ Add a Radarr instance** sits below.
+The **External services** section shows how many services are connected next to its title, with a search field on the right. Services are grouped by family, one card per family, each service a line you can expand (chevron); each one shows its state as a dot (**Online**, **Unreachable**, **Not configured**…). For Radarr and Sonarr, each instance is a line: its colour mark, name and **Default** badge, URL, state (or the result of the last test), **In the menu**, the enable switch, **Test**, **Edit** and a menu (set as default, delete); on mobile, **In the menu** is a switch next to **Edit**, and enabling the instance moves to its menu. **+ Add a Radarr instance** sits below.
 
 For each service:
 
@@ -32,7 +34,7 @@ For each service:
 
 ### Service administration
 
-The Prowlarr and Seerr cards have a **Settings** button next to **Save**; for Radarr and Sonarr, it is the cog icon next to each enabled instance's test button. It opens a page dedicated to the service's settings in Hubarr, with two rows of tabs: the **groups** (configuration, system…), then the group's **pages** (profiles, indexers, clients, notifications, general, status, tasks, logs, backups, updates…). Each page keeps its address and offers a **Back to settings** button. On mobile, the groups are in the bottom bar (a tap on a group lists its pages) and the top bar names the service and the page ("Sonarr · Tasks").
+The Prowlarr and Seerr cards have a **Settings** button next to **Save**; for Radarr and Sonarr, it is the cog icon next to each enabled instance's test button. It opens a page dedicated to the service's settings in Hubarr, with two rows of tabs: the **groups** (configuration, system…), then the group's **pages** (profiles, indexers, clients, notifications, general, status, tasks, logs, backups, updates…). Each page keeps its address and offers a **Back to settings** button. On mobile, the groups are the tabs under the title (a tap on a group lists its pages) and the title names the service and the page ("Sonarr · Tasks").
 
 ### Several Radarr or Sonarr instances
 
@@ -58,12 +60,15 @@ Accounts that can sign in to Hubarr, their role and their access to each service
 
 ## Display
 
+On a computer, preferences are grouped in cards (**General**, **Date and time**, **Live data**), with short choices as segmented controls, long lists as drop-downs and on/off settings as switches; date and time formats show a preview (**Preview: 21/04/2026**). On mobile, they are fields in a **Preferences** card. Every change on this page is saved and applied right away, without a save button (**Saved** shows next to the title); if saving fails, the previous value comes back.
+
+- **Theme**: **Light**, **Dark** or **Auto**, specific to this browser. **Auto** follows your system's light or dark setting, and switches when it changes. The light/dark button of the side menu forces the opposite of the theme shown.
 - **Home page**: dashboard, search (TMDb), movies, series, qBittorrent or last visited page. If the chosen page is unavailable, Hubarr opens the first configured service.
 - **Toasts**: when disabled, only errors still show a toast; confirmations of your actions then go to the [notification center](./dashboard.md#notification-center).
 - **Time zone**, **date and time formats**; the system time zone (`TZ`) by default.
-- **Refresh rate** of qBittorrent, Deluge and Transmission, **live activity source** and **items per page**.
+- **Refresh rate** of qBittorrent, Transmission and Deluge (shown only for the configured clients), **live activity source** and **items per page**.
 - **Subtitle badges in libraries**: the Bazarr badge ("Missing n", "Subtitles") on Radarr and Sonarr posters; detail pages always show the languages ([Bazarr](./bazarr.md#subtitles-on-detail-pages)).
-- **Side menu visibility** of each service and of the calendar; Discover (with Explorer and Watchlist) and the calendar are tabs of **Home**, hidden along with their entry.
+- **Side menu**: on a computer, one ticked chip per service and for the calendar, grouped by family, with the number of visible entries, **Hide all** and **Show all**, and a **Menu preview** that strikes through the entries you untick; on mobile, one line per service named after its menu entry (**Films** · Radarr), a service that is not enabled greyed out; Discover (with Explorer and Watchlist) and the calendar are tabs of **Home**, hidden along with their entry. Below it, **In the dock** sets the entries of your own mobile dock (a preference of your account, also in your profile: see [First start](./first-start.md#on-mobile)).
 - **Default home layout**: order (drag a section by its handle, or Move up/Move down buttons) and visible sections, for accounts that have not arranged their own home page ([layout](./dashboard.md#layout-widgets)).
 
 ::: tip Refresh rate and real time
@@ -74,7 +79,7 @@ A torrent client's refresh rate drives the global watch on media pages: number o
 
 ## Languages
 
-Hubarr's interface language and TMDb metadata language, then the interface language of each connected service: Radarr (interface and movie info, per instance), Sonarr (interface, per instance), Prowlarr and Seerr. An unreachable service is flagged; the others are saved anyway.
+Hubarr's interface language and TMDb metadata language, then the interface language of each connected service: Radarr (interface and movie info, per instance), Sonarr (interface, per instance), Prowlarr and Seerr. Every language is named in the interface language, whatever the service. An unreachable service is flagged; the others are saved anyway.
 
 ## Scheduled tasks
 

@@ -6,6 +6,9 @@ import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ArrPager from '../../components/ArrPager.vue';
+import EmptyState from '../../components/EmptyState.vue';
+import QualityChip from '../../components/ds/QualityChip.vue';
+import SubPageHead from '../../components/ds/SubPageHead.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import { useCutoffList } from '../movies/useArrList';
 import CutoffFilters from '../movies/CutoffFilters.vue';
@@ -39,15 +42,10 @@ const filtered = computed(() => query.value.q !== '' || query.value.profile > 0)
 </script>
 
 <template>
-  <v-container fluid class="sonarr-page">
+  <v-container fluid class="sonarr-page hb-page">
     <ServiceDownBanner service="sonarr" :instance="slug" />
     <SonarrNav />
-    <div class="d-flex flex-wrap align-center ga-2 mb-3">
-      <h2 class="text-title-medium">{{ t('media.series_cutoff.title') }}</h2>
-      <v-chip v-if="cutoff.data.value" size="small" variant="tonal" color="info">{{
-        cutoff.data.value.totalRecords
-      }}</v-chip>
-    </div>
+    <SubPageHead :title="t('media.series_cutoff.title')" :count="cutoff.data.value?.totalRecords" />
     <CutoffFilters
       v-model:search="search"
       :profiles="profiles"
@@ -56,67 +54,56 @@ const filtered = computed(() => query.value.q !== '' || query.value.profile > 0)
       @update:profile="setProfile"
     />
     <v-progress-linear v-if="cutoff.isPending.value" indeterminate color="service" />
-    <v-card v-else variant="flat" border>
-      <v-table density="compact">
-        <thead>
-          <tr>
-            <th>{{ t('media.series_cutoff.col_series') }}</th>
-            <th>{{ t('media.series_cutoff.col_episode') }}</th>
-            <th>{{ t('media.series_cutoff.col_title') }}</th>
-            <th>{{ t('media.series_cutoff.col_current_quality') }}</th>
-            <th>{{ t('media.series_cutoff.col_air_date') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="episode in records" :key="episode.id" data-test="cutoff-row">
-            <td class="font-weight-medium">
-              <!-- Affiche de la série, comme les listes de Radarr. -->
-              <div class="sonarr-series">
-                <img
-                  v-if="posterUrl(episode.poster ?? null, 'w92')"
-                  :src="posterUrl(episode.poster ?? null, 'w92') ?? ''"
-                  alt=""
-                  class="sonarr-poster"
-                  loading="lazy"
-                  data-test="series-poster"
-                />
-                <div v-else class="sonarr-poster" />
-                <router-link
-                  v-if="episode.seriesId !== null"
-                  :to="mediaDetailLocation('sonarr', slug, episode.seriesId)"
-                  class="sonarr-page__link"
-                  >{{ episode.seriesTitle }}</router-link
-                >
-                <template v-else>{{ episode.seriesTitle }}</template>
-              </div>
-            </td>
-            <td>
-              <v-chip size="x-small" label variant="tonal">{{
+    <template v-else>
+      <EmptyState
+        v-if="records.length === 0"
+        :title="
+          query.q
+            ? t('media.arr_lists.no_match', { q: query.q })
+            : filtered
+              ? t('media.arr_lists.no_match_filters')
+              : t('media.series_cutoff.empty')
+        "
+      />
+      <!-- Une ligne par épisode (Cinéma §4 bis) : affiche, série, puis code,
+           titre, date et qualité actuelle. -->
+      <ul v-else class="hb-list-card">
+        <li
+          v-for="episode in records"
+          :key="episode.id"
+          class="hb-list-card__row"
+          data-test="cutoff-row"
+        >
+          <img
+            v-if="posterUrl(episode.poster ?? null, 'w92')"
+            :src="posterUrl(episode.poster ?? null, 'w92') ?? ''"
+            alt=""
+            class="sonarr-poster"
+            loading="lazy"
+            data-test="series-poster"
+          />
+          <div v-else class="sonarr-poster" />
+          <div class="hb-list-card__main">
+            <div class="hb-list-card__title">
+              <router-link
+                v-if="episode.seriesId !== null"
+                :to="mediaDetailLocation('sonarr', slug, episode.seriesId)"
+                class="sonarr-page__link text-truncate"
+                >{{ episode.seriesTitle }}</router-link
+              >
+              <span v-else class="text-truncate">{{ episode.seriesTitle }}</span>
+            </div>
+            <div class="hb-list-card__line hb-list-card__line--wrap mt-1">
+              <span class="num font-weight-bold">{{
                 episodeCode(episode.seasonNumber, episode.episodeNumber)
-              }}</v-chip>
-            </td>
-            <td class="text-muted">{{ episode.title ?? '—' }}</td>
-            <td>
-              <v-chip v-if="episode.quality" size="x-small" label variant="tonal" color="info">{{
-                episode.quality
-              }}</v-chip>
-              <span v-else>—</span>
-            </td>
-            <td class="text-muted">{{ episode.airDate ?? '—' }}</td>
-          </tr>
-          <tr v-if="records.length === 0">
-            <td colspan="5" class="text-center text-muted py-6">
-              {{
-                query.q
-                  ? t('media.arr_lists.no_match', { q: query.q })
-                  : filtered
-                    ? t('media.arr_lists.no_match_filters')
-                    : t('media.series_cutoff.empty')
-              }}
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
+              }}</span>
+              <span v-if="episode.title" class="text-truncate">{{ episode.title }}</span>
+              <span class="num">{{ episode.airDate ?? '—' }}</span>
+              <QualityChip v-if="episode.quality" :quality="episode.quality" />
+            </div>
+          </div>
+        </li>
+      </ul>
       <ArrPager
         :page="query.page"
         :count="records.length"
@@ -126,26 +113,21 @@ const filtered = computed(() => query.value.q !== '' || query.value.profile > 0)
         pages-summary
         @update:page="setPage"
       />
-    </v-card>
+    </template>
   </v-container>
 </template>
 
 <style scoped>
-.sonarr-series {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 0;
-}
 .sonarr-poster {
   flex: none;
-  width: 32px;
-  height: 48px;
+  width: 36px;
+  height: 54px;
   border-radius: 4px;
   object-fit: cover;
-  background: rgba(var(--v-theme-on-surface), 0.06);
+  background: rgb(var(--v-theme-surface-alt));
 }
 .sonarr-page__link {
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }

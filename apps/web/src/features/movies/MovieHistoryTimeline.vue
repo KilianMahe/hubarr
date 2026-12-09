@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Historique d'un film (fiche) en frise (plan des écarts C2) : point coloré
-// par type d'évènement, date relative, qualité, indexeur et client en mono,
+// par type d'évènement, date relative, qualité, indexeur et client en chiffres tabulaires,
 // release ou chemin importé.
 import type { MovieHistoryItem } from '@hubarr/shared';
 import { computed } from 'vue';

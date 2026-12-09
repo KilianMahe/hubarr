@@ -8,12 +8,19 @@
 //
 // Écart : la bande-annonce s'ouvre sur YouTube au lieu d'être
 // intégrée (la CSP de Hubarr n'autorise aucun cadre tiers).
+//
+// Cinéma (design/cinema/DESIGN.md §4 bis, modèle fiche film `PC-Fiche-Film`) :
+// bandeau sombre avec badge d'état, titre en Sora et méta en ligne ; action
+// principale en pilule `primary`, secondaires en contour ; sections en
+// cartes de fiche (`DetailCard`), faits en liste `.hb-facts`, saisons et
+// critiques en liste ; similaires en rangée d'affiches de Découvrir.
 import type { TmdbCard, TmdbDetail } from '@hubarr/shared';
 import {
   msAdd,
   msClose,
   msOpenInNew,
   msPlayArrowFill,
+  msSend,
   msStar,
   msStarFill,
 } from '../../components/symbols';
@@ -22,6 +29,9 @@ import { useI18n } from 'vue-i18n';
 import { openQuickAdd } from '../../app/overlays';
 import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
+import DetailCard from '../../components/ds/DetailCard.vue';
+import MetaLine from '../../components/ds/MetaLine.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import { libStatusColor } from './discover-api';
 import MediaCard from './MediaCard.vue';
 import MediaRow from './MediaRow.vue';
@@ -113,10 +123,10 @@ function star(): void {
   <div>
     <v-img
       :src="d.backdrop ?? ''"
-      height="220"
+      height="240"
       cover
-      gradient="to bottom, rgba(0,0,0,.1), rgba(0,0,0,.85)"
-      class="align-end"
+      gradient="to bottom, rgba(0,0,0,.15), rgba(0,0,0,.88)"
+      class="align-end tmdb-hero"
     >
       <v-btn
         :icon="msClose"
@@ -127,63 +137,46 @@ function star(): void {
         data-test="dialog-close"
         @click="emit('close')"
       />
-      <div class="d-flex ga-4 pa-4 align-end">
+      <div class="d-flex ga-4 pa-4 pa-md-5 align-end">
         <v-img
           v-if="d.poster"
           :src="d.poster"
-          width="96"
+          width="104"
           :aspect-ratio="2 / 3"
-          rounded="lg"
-          class="flex-grow-0 d-none d-sm-block"
+          cover
+          class="tmdb-hero__poster flex-grow-0 d-none d-sm-block"
         />
-        <div class="text-white">
-          <div class="text-headline-small">
-            {{ d.title }} <span v-if="d.year" class="text-body-large">({{ d.year }})</span>
+        <div class="text-white tmdb-hero__text">
+          <StatusChip
+            v-if="d.inLibrary"
+            overlay
+            tinted
+            :color="libStatusColor(d.libStatus)"
+            :label="t(`decouverte.modal.status.${d.libStatus ?? 'downloaded'}`)"
+            class="mb-2"
+          />
+          <h2 class="tmdb-hero__title">
+            {{ d.title }} <span v-if="d.year" class="tmdb-hero__year num">({{ d.year }})</span>
+          </h2>
+          <div v-if="d.tagline" class="text-body-medium font-italic detail-soft">
+            {{ d.tagline }}
           </div>
-          <div v-if="d.tagline" class="text-body-medium font-italic">{{ d.tagline }}</div>
-          <div class="d-flex flex-wrap ga-1 mt-2">
-            <v-chip size="small" variant="flat" color="surface">{{
+          <MetaLine :muted="false" class="tmdb-hero__meta detail-soft">
+            <span>{{
               t(d.type === 'tv' ? 'decouverte.modal.type_series' : 'decouverte.modal.type_film')
-            }}</v-chip>
-            <v-chip
-              v-if="d.vote"
-              size="small"
-              variant="flat"
-              color="surface"
-              :prepend-icon="msStarFill"
-              >{{ d.vote }}</v-chip
+            }}</span>
+            <span v-if="d.vote" class="detail-rating num"
+              ><v-icon :icon="msStarFill" size="14" />{{ d.vote }}</span
             >
-            <v-chip
-              v-if="d.inLibrary"
-              size="small"
-              variant="flat"
-              :color="libStatusColor(d.libStatus)"
-              >{{ t(`decouverte.modal.status.${d.libStatus ?? 'downloaded'}`) }}</v-chip
-            >
-            <v-chip v-if="d.certification" size="small" variant="flat" color="surface">{{
-              d.certification
-            }}</v-chip>
-            <v-chip v-for="g in d.genres" :key="g" size="small" variant="outlined" color="white">{{
-              g
-            }}</v-chip>
-          </div>
+            <span v-if="d.certification">{{ d.certification }}</span>
+            <span v-if="d.genres.length">{{ d.genres.join(', ') }}</span>
+          </MetaLine>
         </div>
       </div>
     </v-img>
 
-    <v-card-text>
-      <div class="d-flex flex-wrap ga-2 mb-4">
-        <v-btn
-          v-if="watchlist.editable.value"
-          :prepend-icon="inWatchlist ? msStarFill : msStar"
-          :color="inWatchlist ? 'warning' : undefined"
-          variant="tonal"
-          data-test="detail-watchlist"
-          @click="star"
-          >{{
-            t(inWatchlist ? 'decouverte.modal.in_watchlist' : 'decouverte.modal.watchlist')
-          }}</v-btn
-        >
+    <div class="tmdb-body">
+      <div class="tmdb-actions">
         <v-btn
           v-if="canAdd"
           :prepend-icon="msAdd"
@@ -196,13 +189,14 @@ function star(): void {
         >
         <v-btn
           v-if="canRequest"
+          :prepend-icon="msSend"
           :color="canAdd ? undefined : 'primary'"
-          :variant="canAdd ? 'tonal' : 'flat'"
+          :variant="canAdd ? 'outlined' : 'flat'"
           data-test="detail-request"
           @click="requestOpen = true"
           >{{ t('decouverte.request.action') }}</v-btn
         >
-        <v-btn v-if="libraryLocation" :to="libraryLocation" variant="tonal">{{
+        <v-btn v-if="libraryLocation" :to="libraryLocation" color="primary">{{
           t('decouverte.modal.view_in', {
             section: t(
               d.type === 'tv' ? 'decouverte.modal.view_series' : 'decouverte.modal.view_movies',
@@ -210,13 +204,25 @@ function star(): void {
           })
         }}</v-btn>
         <v-btn
+          v-if="watchlist.editable.value"
+          :prepend-icon="inWatchlist ? msStarFill : msStar"
+          :color="inWatchlist ? 'warning' : undefined"
+          variant="outlined"
+          :aria-pressed="inWatchlist"
+          data-test="detail-watchlist"
+          @click="star"
+          >{{
+            t(inWatchlist ? 'decouverte.modal.in_watchlist' : 'decouverte.modal.watchlist')
+          }}</v-btn
+        >
+        <v-btn
           v-if="d.trailer"
           :href="youtube(d.trailer.key)"
           target="_blank"
           rel="noopener"
           :prepend-icon="msPlayArrowFill"
           :append-icon="msOpenInNew"
-          variant="tonal"
+          variant="outlined"
           >{{ t('decouverte.modal.trailer') }}</v-btn
         >
         <v-btn
@@ -230,160 +236,175 @@ function star(): void {
         >
       </div>
 
-      <div class="detail-grid">
-        <div>
-          <h3 class="text-title-medium mb-1">{{ t('decouverte.modal.synopsis') }}</h3>
-          <p class="text-body-medium mb-4">{{ d.overview || '—' }}</p>
+      <div class="tmdb-grid">
+        <div class="hb-stack">
+          <DetailCard :title="t('decouverte.modal.synopsis')">
+            <p class="detail-overview">{{ d.overview || '—' }}</p>
+            <dl v-if="d.nextEpisode || d.lastEpisode" class="hb-facts pb-0">
+              <template v-if="d.nextEpisode">
+                <dt>{{ t('decouverte.modal.next_episode') }}</dt>
+                <dd>
+                  <MetaLine tag="span" :muted="false">
+                    <span class="num">{{ sxe(d.nextEpisode.season, d.nextEpisode.episode) }}</span>
+                    <span>{{ d.nextEpisode.name }}</span>
+                    <span class="num">{{ d.nextEpisode.airDate }}</span>
+                  </MetaLine>
+                </dd>
+              </template>
+              <template v-if="d.lastEpisode">
+                <dt>{{ t('decouverte.modal.last_episode') }}</dt>
+                <dd>
+                  <MetaLine tag="span" :muted="false">
+                    <span class="num">{{ sxe(d.lastEpisode.season, d.lastEpisode.episode) }}</span>
+                    <span>{{ d.lastEpisode.name }}</span>
+                    <span class="num">{{ d.lastEpisode.airDate }}</span>
+                  </MetaLine>
+                </dd>
+              </template>
+            </dl>
+          </DetailCard>
 
-          <template v-if="d.nextEpisode || d.lastEpisode">
-            <div v-if="d.nextEpisode" class="text-body-medium mb-1">
-              <strong>{{ t('decouverte.modal.next_episode') }} :</strong>
-              {{ sxe(d.nextEpisode.season, d.nextEpisode.episode) }}
-              · {{ d.nextEpisode.name }} · {{ d.nextEpisode.airDate }}
-            </div>
-            <div v-if="d.lastEpisode" class="text-body-medium mb-4">
-              <strong>{{ t('decouverte.modal.last_episode') }} :</strong>
-              {{ sxe(d.lastEpisode.season, d.lastEpisode.episode) }}
-              · {{ d.lastEpisode.name }} · {{ d.lastEpisode.airDate }}
-            </div>
-          </template>
-
-          <template v-if="d.cast.length">
-            <h3 class="text-title-medium mb-2">{{ t('decouverte.modal.cast') }}</h3>
-            <div class="d-flex flex-wrap ga-3 mb-4">
-              <div v-for="c in d.cast" :key="c.name" class="text-center" style="width: 76px">
+          <DetailCard v-if="d.cast.length" :title="t('decouverte.modal.cast')">
+            <ul class="tmdb-cast">
+              <li v-for="c in d.cast" :key="c.name" class="tmdb-cast__item">
                 <v-avatar size="64" color="surface-alt">
                   <v-img v-if="c.profile" :src="c.profile" cover />
-                  <span v-else>{{ c.name.charAt(0) }}</span>
+                  <span v-else aria-hidden="true">{{ c.name.charAt(0) }}</span>
                 </v-avatar>
-                <div class="text-body-small text-truncate">{{ c.name }}</div>
-                <div class="text-label-small text-muted text-truncate">{{ c.character }}</div>
-              </div>
-            </div>
-          </template>
+                <div class="tmdb-cast__name text-truncate">{{ c.name }}</div>
+                <div class="tmdb-cast__role text-truncate">{{ c.character }}</div>
+              </li>
+            </ul>
+          </DetailCard>
 
-          <template v-if="infoRows.length">
-            <h3 class="text-title-medium mb-2">{{ t('decouverte.modal.info') }}</h3>
-            <v-table density="compact" class="mb-4">
-              <tbody>
-                <tr v-for="[key, value] in infoRows" :key="key">
-                  <th class="text-no-wrap">{{ t(key) }}</th>
-                  <td>{{ value }}</td>
-                </tr>
-              </tbody>
-            </v-table>
-          </template>
+          <DetailCard v-if="infoRows.length" :title="t('decouverte.modal.info')">
+            <dl class="hb-facts pb-0">
+              <template v-for="[key, value] in infoRows" :key="key">
+                <dt>{{ t(key) }}</dt>
+                <dd>{{ value }}</dd>
+              </template>
+            </dl>
+          </DetailCard>
 
-          <template v-if="d.seasonsList.length">
-            <h3 class="text-title-medium mb-2">{{ t('decouverte.modal.seasons') }}</h3>
-            <v-list density="compact" class="mb-4 bg-transparent">
-              <v-list-item
-                v-for="s in d.seasonsList"
-                :key="s.number"
-                :title="s.name || t('decouverte.modal.season_label', { n: s.number })"
-                :subtitle="`${s.episodeCount} ${t('decouverte.modal.episode_short')}${s.airDate ? ` · ${s.airDate.slice(0, 4)}` : ''}`"
+          <DetailCard v-if="d.seasonsList.length" :title="t('decouverte.modal.seasons')">
+            <ul class="hb-list-card hb-list-card--flush">
+              <li v-for="s in d.seasonsList" :key="s.number" class="hb-list-card__row">
+                <span class="hb-list-card__thumb hb-list-card__thumb--cover" aria-hidden="true">
+                  <v-img v-if="s.poster" :src="s.poster" cover />
+                </span>
+                <div class="hb-list-card__main">
+                  <div class="hb-list-card__title">
+                    {{ s.name || t('decouverte.modal.season_label', { n: s.number }) }}
+                  </div>
+                  <MetaLine class="hb-list-card__meta">
+                    <span class="num"
+                      >{{ s.episodeCount }} {{ t('decouverte.modal.episode_short') }}</span
+                    >
+                    <span v-if="s.airDate" class="num">{{ s.airDate.slice(0, 4) }}</span>
+                  </MetaLine>
+                </div>
+              </li>
+            </ul>
+          </DetailCard>
+
+          <DetailCard v-if="d.reviews.length" :title="t('decouverte.modal.reviews')">
+            <ul class="hb-list-card hb-list-card--flush">
+              <li
+                v-for="r in d.reviews"
+                :key="r.author + (r.date ?? '')"
+                class="hb-list-card__row hb-list-card__row--stacked"
               >
-                <template #prepend>
-                  <v-avatar rounded="sm" size="40" color="surface-alt">
-                    <v-img v-if="s.poster" :src="s.poster" cover />
-                  </v-avatar>
-                </template>
-              </v-list-item>
-            </v-list>
-          </template>
-
-          <template v-if="d.reviews.length">
-            <h3 class="text-title-medium mb-2">{{ t('decouverte.modal.reviews') }}</h3>
-            <v-card
-              v-for="r in d.reviews"
-              :key="r.author + (r.date ?? '')"
-              variant="tonal"
-              class="mb-2 pa-3"
-            >
-              <div class="text-body-medium font-weight-medium">
-                {{ r.author }}<span v-if="r.rating"> · {{ r.rating }}/10</span>
-              </div>
-              <p class="text-body-small review-text">{{ r.content }}</p>
-            </v-card>
-          </template>
+                <div class="hb-list-card__title">
+                  {{ r.author
+                  }}<span v-if="r.rating" class="text-muted num">· {{ r.rating }}/10</span>
+                </div>
+                <p class="text-body-small review-text">{{ r.content }}</p>
+              </li>
+            </ul>
+          </DetailCard>
         </div>
 
-        <div>
-          <h3 class="text-title-medium mb-2">{{ t('decouverte.modal.quick_info') }}</h3>
-          <v-table density="compact" class="mb-4">
-            <tbody>
-              <tr v-for="[key, value] in quickInfo" :key="key">
-                <th class="text-no-wrap">{{ t(key) }}</th>
-                <td>{{ value }}</td>
-              </tr>
-            </tbody>
-          </v-table>
-
-          <template v-if="d.providers">
-            <h3 class="text-title-medium mb-2">
-              {{ t('decouverte.modal.available_on') }} ({{ d.providers.country }})
-            </h3>
-            <div v-for="kind in ['flatrate', 'rent', 'buy'] as const" :key="kind" class="mb-2">
-              <template v-if="d.providers[kind].length">
-                <div class="text-label-medium text-muted">
-                  {{ t(`decouverte.modal.provider.${kind}`) }}
-                </div>
-                <div class="d-flex flex-wrap ga-1">
-                  <v-chip v-for="p in d.providers[kind]" :key="p.name" size="small">
-                    <template v-if="p.logo" #prepend>
-                      <v-avatar size="18" class="me-1"><v-img :src="p.logo" /></v-avatar>
-                    </template>
-                    {{ p.name }}
-                  </v-chip>
-                </div>
+        <div class="hb-stack">
+          <DetailCard :title="t('decouverte.modal.quick_info')">
+            <dl class="hb-facts pb-0">
+              <template v-for="[key, value] in quickInfo" :key="key">
+                <dt>{{ t(key) }}</dt>
+                <dd class="num">{{ value }}</dd>
               </template>
-            </div>
-          </template>
+            </dl>
+          </DetailCard>
 
-          <template v-if="d.collection">
-            <h3 class="text-title-medium mb-2">{{ t('decouverte.modal.part_of') }}</h3>
-            <v-card variant="tonal" class="mb-4 pa-2 d-flex ga-2 align-center">
-              <v-avatar rounded="sm" size="48"
-                ><v-img v-if="d.collection.poster" :src="d.collection.poster" cover
-              /></v-avatar>
-              <span class="text-body-medium">{{ d.collection.name }}</span>
-            </v-card>
-          </template>
+          <DetailCard
+            v-if="d.providers"
+            :title="`${t('decouverte.modal.available_on')} (${d.providers.country})`"
+          >
+            <template v-for="kind in ['flatrate', 'rent', 'buy'] as const" :key="kind">
+              <div v-if="d.providers[kind].length" class="mb-3">
+                <h4 class="hb-micro-label mb-1">
+                  {{ t(`decouverte.modal.provider.${kind}`) }}
+                </h4>
+                <ul class="tmdb-providers">
+                  <li v-for="p in d.providers[kind]" :key="p.name" class="tmdb-provider">
+                    <v-avatar v-if="p.logo" size="20" rounded="sm"
+                      ><v-img :src="p.logo" alt=""
+                    /></v-avatar>
+                    {{ p.name }}
+                  </li>
+                </ul>
+              </div>
+            </template>
+          </DetailCard>
 
-          <template v-if="d.altTitles.length">
-            <h3 class="text-title-medium mb-2">{{ t('decouverte.modal.alt_titles') }}</h3>
-            <div v-for="a in d.altTitles" :key="a.country + a.title" class="text-body-small">
-              <strong>{{ a.country }}</strong> · {{ a.title }}
+          <DetailCard v-if="d.collection" :title="t('decouverte.modal.part_of')">
+            <div class="d-flex align-center ga-3">
+              <span class="hb-list-card__thumb hb-list-card__thumb--cover" aria-hidden="true">
+                <v-img v-if="d.collection.poster" :src="d.collection.poster" cover />
+              </span>
+              <span class="font-weight-bold">{{ d.collection.name }}</span>
             </div>
-          </template>
+          </DetailCard>
+
+          <DetailCard v-if="d.altTitles.length" :title="t('decouverte.modal.alt_titles')">
+            <dl class="hb-facts pb-0">
+              <template v-for="a in d.altTitles" :key="a.country + a.title">
+                <dt>{{ a.country }}</dt>
+                <dd>{{ a.title }}</dd>
+              </template>
+            </dl>
+          </DetailCard>
         </div>
       </div>
 
-      <template v-if="d.backdrops.length">
-        <h3 class="text-title-medium mb-2 mt-2">{{ t('decouverte.modal.gallery') }}</h3>
-        <div class="d-flex ga-2 overflow-x-auto mb-4">
+      <section v-if="d.backdrops.length" class="mt-6">
+        <h3 class="hb-section-title mb-3">{{ t('decouverte.modal.gallery') }}</h3>
+        <div class="tmdb-gallery">
           <a
             v-for="img in d.backdrops"
             :key="img.thumb ?? ''"
             :href="img.full ?? undefined"
             target="_blank"
             rel="noopener"
+            class="tmdb-gallery__item"
           >
-            <v-img :src="img.thumb ?? ''" width="200" :aspect-ratio="16 / 9" rounded="md" cover />
+            <v-img :src="img.thumb ?? ''" width="200" :aspect-ratio="16 / 9" cover />
           </a>
         </div>
-      </template>
+      </section>
 
-      <MediaRow v-if="d.similar.length" :title="t('decouverte.modal.similar')">
+      <MediaRow
+        v-if="d.similar.length"
+        :title="t('decouverte.modal.similar')"
+        posters
+        class="hb-poster-cols--sheet mt-6"
+      >
         <MediaCard
           v-for="card in d.similar"
           :key="`${card.type}-${card.id}`"
           :card="card"
-          width="140"
           @open="emit('similar', $event)"
         />
       </MediaRow>
-    </v-card-text>
+    </div>
     <SeerrRequestDialog
       v-if="canRequest"
       :id="d.id"
@@ -395,13 +416,102 @@ function star(): void {
 </template>
 
 <style scoped>
-.detail-grid {
+.tmdb-hero__poster {
+  border-radius: 16px;
+}
+.tmdb-hero__text {
+  min-width: 0;
+}
+.tmdb-hero__title {
+  margin: 0;
+  font-family: var(--hb-font-heading);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.tmdb-hero__year {
+  font-size: 0.7em;
+  font-weight: 500;
+}
+.tmdb-hero__meta {
+  margin-top: 6px;
+}
+.tmdb-body {
+  padding: 16px;
+}
+.tmdb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.tmdb-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: 16px;
+}
+.tmdb-cast {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tmdb-cast__item {
+  min-width: 0;
+  text-align: center;
+}
+.tmdb-cast__name {
+  margin-top: 4px;
+  font-size: var(--hb-text-secondary);
+  font-weight: 600;
+}
+.tmdb-cast__role {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.tmdb-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tmdb-provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 999px;
+  background: rgb(var(--v-theme-surface-alt));
+  font-size: var(--hb-text-secondary);
+}
+.tmdb-gallery {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.tmdb-gallery__item {
+  flex: none;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.tmdb-gallery__item:focus-visible {
+  outline: var(--hb-focus-ring);
+  outline-offset: var(--hb-focus-offset);
 }
 @media (min-width: 960px) {
-  .detail-grid {
+  .tmdb-body {
+    padding: 20px 24px 24px;
+  }
+  .tmdb-hero__title {
+    font-size: 30px;
+  }
+  .tmdb-grid {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 }
@@ -412,6 +522,7 @@ function star(): void {
 }
 .review-text {
   display: -webkit-box;
+  margin: 0;
   -webkit-line-clamp: 4;
   line-clamp: 4;
   -webkit-box-orient: vertical;

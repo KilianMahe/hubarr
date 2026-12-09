@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Sélecteur d'instance Radarr, Sonarr ou Lidarr (design/refonte/DESIGN.md §5,
-// `InstanceSwitcher`) : sur grand écran, bouton « ● Nom · N instances ▾ » et
+// Sélecteur d'instance Radarr, Sonarr ou Lidarr (design/cinema/DESIGN.md §5) : sur grand écran, bouton « ● Nom · N instances ▾ » et
 // menu des instances de la même famille ; sur mobile, contrôle segmenté
 // pleine largeur (3 instances au plus) ou liste déroulante au-delà. Changer
 // d'instance garde la page affichée (bibliothèque, file d'attente…).
@@ -118,7 +117,7 @@ function go(target: string): void {
   gap: 8px;
   height: 30px;
   padding: 0 8px 0 10px;
-  border: 1px solid rgb(var(--v-theme-control));
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 8px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));

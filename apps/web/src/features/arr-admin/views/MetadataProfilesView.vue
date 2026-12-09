@@ -133,7 +133,6 @@ function askDelete(profile: MetadataProfile & { id: number }): void {
     <template #actions>
       <v-btn
         color="service"
-        size="small"
         :prepend-icon="msAdd"
         :disabled="template === null"
         data-test="metadata-profile-add"
@@ -149,7 +148,7 @@ function askDelete(profile: MetadataProfile & { id: number }): void {
       class="mb-3"
       >{{ t(ctx.key('no_template')) }}</v-alert
     >
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -164,7 +163,7 @@ function askDelete(profile: MetadataProfile & { id: number }): void {
             <td v-for="group in GROUPS" :key="group.field" class="text-muted text-body-small">
               {{ allowedSummary(profile, group.field) }}
             </td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

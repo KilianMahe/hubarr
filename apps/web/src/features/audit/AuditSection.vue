@@ -26,7 +26,10 @@ import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
 import { useNotifyStore } from '../../app/stores/notify';
 import EmptyState from '../../components/EmptyState.vue';
-import { msDownload, msHistory, msRefresh, msSearch } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msDownload, msHistory, msRefresh, msSchedule, msSearch } from '../../components/symbols';
+import SettingsSectionHead from '../settings/SettingsSectionHead.vue';
 import AuditEntryDialog from './AuditEntryDialog.vue';
 import AuditEntryRow from './AuditEntryRow.vue';
 import {
@@ -171,109 +174,106 @@ const saveSettings = useMutation({
 
 <template>
   <section id="section-audit" data-section="audit">
-    <div class="audit-head mb-4">
-      <div class="audit-head__text">
-        <h2 class="text-title-large mb-1">{{ t('admin.audit.title') }}</h2>
-        <p class="text-body-medium text-muted">{{ t('admin.audit.description') }}</p>
-        <p v-if="subtitle" class="text-body-medium text-muted" data-test="audit-subtitle">
-          {{ subtitle }}
-        </p>
-      </div>
-      <v-btn
-        :icon="msRefresh"
-        :aria-label="t('common.action.refresh')"
-        :loading="audit.isFetching.value"
-        variant="text"
-        data-test="audit-refresh"
-        @click="audit.refetch()"
-      />
-      <v-btn
-        :icon="msDownload"
-        :aria-label="t('admin.audit.download')"
-        :href="exportHref"
-        download
-        variant="text"
-        data-test="audit-download"
-      />
-    </div>
+    <SettingsSectionHead :title="t('admin.audit.title')">
+      <template #description>
+        {{ t('admin.audit.description') }}
+        <span v-if="subtitle" class="d-block" data-test="audit-subtitle">{{ subtitle }}</span>
+      </template>
+      <template #actions>
+        <v-btn
+          :icon="msRefresh"
+          :aria-label="t('common.action.refresh')"
+          :loading="audit.isFetching.value"
+          variant="outlined"
+          data-test="audit-refresh"
+          @click="audit.refetch()"
+        />
+        <v-btn
+          :icon="msDownload"
+          :aria-label="t('admin.audit.download')"
+          :href="exportHref"
+          download
+          variant="outlined"
+          data-test="audit-download"
+        />
+      </template>
+    </SettingsSectionHead>
 
-    <v-select
+    <SettingsCard
       v-if="settings.data.value"
-      :model-value="settings.data.value.settings.retentionDays"
-      :items="retentionItems"
-      :label="t('admin.audit.retention.label')"
-      :hint="t('admin.audit.retention.hint')"
-      :loading="saveSettings.isPending.value"
-      persistent-hint
-      density="compact"
-      variant="outlined"
-      class="audit-retention mb-6"
-      data-test="audit-retention"
-      @update:model-value="
-        (value: AuditSettings['retentionDays']) => saveSettings.mutate({ retentionDays: value })
-      "
-    />
+      :title="t('admin.audit.settings_title')"
+      :icon="msSchedule"
+      class="mb-4"
+    >
+      <SettingRow
+        v-slot="{ helpId }"
+        :title="t('admin.audit.retention.label')"
+        :help="t('admin.audit.retention.hint')"
+      >
+        <v-select
+          :model-value="settings.data.value.settings.retentionDays"
+          :items="retentionItems"
+          :aria-label="t('admin.audit.retention.label')"
+          :aria-describedby="helpId"
+          :loading="saveSettings.isPending.value"
+          hide-details
+          data-setting="audit-retention"
+          data-test="audit-retention"
+          @update:model-value="
+            (value: AuditSettings['retentionDays']) => saveSettings.mutate({ retentionDays: value })
+          "
+        />
+      </SettingRow>
+    </SettingsCard>
 
     <div class="audit-filters">
-      <v-select
+      <v-filter-select
         v-model="actor"
+        variant="outlined"
         :items="actorItems"
         :label="t('admin.audit.filter.actor')"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         data-test="audit-actor"
       />
-      <v-autocomplete
+      <v-filter-autocomplete
         v-model="action"
+        variant="outlined"
         :items="actionItems"
         :label="t('admin.audit.filter.action')"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         data-test="audit-action"
       />
-      <v-select
+      <v-filter-select
         v-model="service"
+        variant="outlined"
         :items="serviceItems"
         :label="t('admin.audit.filter.service')"
         :no-data-text="t('admin.audit.filter.no_service')"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         data-test="audit-service"
       />
-      <v-select
+      <v-filter-select
         v-model="result"
+        variant="outlined"
         :items="resultItems"
         :label="t('admin.audit.filter.result')"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         data-test="audit-result"
       />
-      <v-select
+      <v-filter-select
         v-model="period"
+        variant="outlined"
         :items="periodItems"
         :label="t('admin.audit.filter.period')"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         data-test="audit-period"
       />
-      <v-text-field
+      <v-filter-field
         v-model="search"
+        variant="outlined"
         :label="t('admin.audit.filter.search')"
         :prepend-inner-icon="msSearch"
         clearable
-        density="compact"
-        hide-details
-        variant="outlined"
         class="audit-filters__search"
         data-test="audit-search"
       />
@@ -295,7 +295,7 @@ const saveSettings = useMutation({
       }}</v-btn>
     </EmptyState>
     <template v-else>
-      <v-list lines="two" density="compact" class="bg-transparent pa-0" data-test="audit-list">
+      <ul class="hb-list-card" data-test="audit-list">
         <AuditEntryRow
           v-for="entry in entries"
           :key="entry.id"
@@ -303,7 +303,7 @@ const saveSettings = useMutation({
           show-actor
           @open="selected = entry"
         />
-      </v-list>
+      </ul>
       <div v-if="audit.hasNextPage.value" class="d-flex justify-center my-4">
         <v-btn
           variant="tonal"
@@ -320,19 +320,8 @@ const saveSettings = useMutation({
 </template>
 
 <style scoped>
-.audit-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-}
-.audit-head__text {
-  flex: 1;
-  min-width: 0;
-}
-.audit-retention {
-  max-width: 320px;
-}
-/* Deux colonnes au moins sur mobile ; la recherche occupe toute la largeur. */
+/* Filtres en pilules : deux colonnes au moins sur mobile ; la recherche
+   occupe toute la largeur. */
 .audit-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

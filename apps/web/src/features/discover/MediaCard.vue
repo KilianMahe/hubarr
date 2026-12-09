@@ -1,25 +1,32 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Carte d'un titre TMDB (refonte « Salle de contrôle », DESIGN.md §4
-// Découvrir) : affiche 2:3 avec l'état en bibliothèque en pastille (point +
-// libellé, « Absent » hors bibliothèque) et le compte à rebours avant la
-// sortie ; sous l'affiche, le titre puis l'année et la note en mono.
+// Carte d'un titre TMDB (design/cinema/DESIGN.md §4 Découvrir, `PC-Decouvrir`,
+// `B2-Decouvrir`) : affiche 2:3 au rayon 16 avec l'état en bibliothèque en
+// badge en bas à gauche (`StatusChip overlay tinted`, 24 px sur PC, 22 px sur
+// mobile) : teinté du ton de l'état (vert « En bibliothèque »), blanc
+// « Absent » hors bibliothèque et le compte à rebours avant la
+// sortie en haut à gauche ; sous l'affiche, le titre (14 px 700) puis l'année
+// et la note (12 px, chiffres tabulaires).
 // L'étoile de la watchlist et l'ajout (titre absent, droit d'écriture) sont
 // en haut à droite, au survol sur ordinateur ; sur écran tactile, ils restent
 // dans la fiche (l'affiche n'en porte qu'une étoile pleine si le titre est suivi).
 // Sans droit d'ajout, « Demander » (Seerr, niveau `request`) prend sa place.
 // Recommandation personnelle (lot 31) : « Parce que tu as regardé… » en
-// info-bulle de l'affiche. Un clic ouvre la fiche.
+// info-bulle de l'affiche. Un clic ouvre la fiche. Affiche, titre et méta :
+// `DiscoverPoster`, commun aux collections et à la watchlist.
 import type { TmdbCard } from '@hubarr/shared';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import StatusDot from '../../components/ds/StatusDot.vue';
+import { useDisplay } from 'vuetify';
+import StatusChip from '../../components/ds/StatusChip.vue';
+import { STATUS_COLORS } from '../../components/ds/status';
 import { msAdd, msMovie, msSend, msStar, msStarFill, msTv } from '../../components/symbols';
 import { openQuickAdd } from '../../app/overlays';
 import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import { cardStatus, countdownDays } from './discover-api';
 import { BECAUSE_SHOWN } from './recommendations';
+import DiscoverPoster from './DiscoverPoster.vue';
 import SeerrRequestDialog from './SeerrRequestDialog.vue';
 import { posterPathOf, useWatchlist } from './useWatchlist';
 
@@ -37,6 +44,7 @@ const watchlist = useWatchlist();
 const inWatchlist = computed(() => watchlist.has(props.card.type, props.card.id));
 const countdown = computed(() => countdownDays(props.card.release));
 const status = computed(() => cardStatus(props.card));
+const { smAndDown } = useDisplay();
 const reason = computed(() =>
   props.because?.length
     ? t('decouverte.card.because', {
@@ -85,40 +93,34 @@ function star(): void {
 </script>
 
 <template>
-  <div
-    class="media-card"
-    :style="width ? { width: `${width}px`, flex: 'none' } : undefined"
+  <DiscoverPoster
+    :title="card.title"
+    :image="card.poster"
+    :icon="card.type === 'tv' ? msTv : msMovie"
+    :meta="meta"
+    :reason="reason"
+    :width="width"
     :data-test="`media-card-${card.type}-${card.id}`"
+    @open="emit('open', card)"
   >
-    <div class="media-card__poster">
-      <button
-        type="button"
-        class="media-card__open"
-        :aria-label="card.title"
-        :aria-description="reason ?? undefined"
-        data-test="media-card-open"
-        @click="emit('open', card)"
-      >
-        <v-tooltip v-if="reason" activator="parent" location="bottom" :text="reason" />
-        <v-img :src="card.poster ?? ''" :aspect-ratio="2 / 3" cover class="bg-surface-alt">
-          <template #placeholder>
-            <div class="d-flex align-center justify-center fill-height">
-              <v-icon :icon="card.type === 'tv' ? msTv : msMovie" size="32" />
-            </div>
-          </template>
-          <template #error>
-            <div class="d-flex align-center justify-center fill-height">
-              <v-icon :icon="card.type === 'tv' ? msTv : msMovie" size="32" />
-            </div>
-          </template>
-        </v-img>
-      </button>
-      <span v-if="countdown !== null" class="media-card__chip media-card__countdown mono">{{
-        t('decouverte.card.countdown', { days: countdown })
-      }}</span>
-      <span class="media-card__chip media-card__status" data-test="lib-status">
-        <StatusDot :status="status.kind" :label="t(status.key)" />
-      </span>
+    <template #overlay>
+      <StatusChip
+        v-if="countdown !== null"
+        overlay
+        color="info"
+        :size="smAndDown ? 'small' : undefined"
+        :label="t('decouverte.card.countdown', { days: countdown })"
+        class="discover-poster__badge discover-poster__badge--top num"
+      />
+      <StatusChip
+        overlay
+        tinted
+        :color="STATUS_COLORS[status.kind]"
+        :size="smAndDown ? 'small' : undefined"
+        :label="t(status.key)"
+        class="discover-poster__badge"
+        data-test="lib-status"
+      />
       <div
         v-if="watchlist.editable.value || canAdd || canRequest"
         class="media-card__actions"
@@ -158,9 +160,7 @@ function star(): void {
           @click.stop="requestOpen = true"
         />
       </div>
-    </div>
-    <div class="media-card__title text-truncate" :title="card.title">{{ card.title }}</div>
-    <div v-if="meta" class="media-card__meta mono">{{ meta }}</div>
+    </template>
     <SeerrRequestDialog
       v-if="canRequest && requestOpen"
       :id="card.id"
@@ -168,52 +168,10 @@ function star(): void {
       :type="card.type"
       :title="card.title"
     />
-  </div>
+  </DiscoverPoster>
 </template>
 
 <style scoped>
-.media-card {
-  min-width: 0;
-}
-.media-card__poster {
-  position: relative;
-  overflow: hidden;
-  border-radius: 12px;
-}
-.media-card__open {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.media-card__open:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: -2px;
-  border-radius: 12px;
-}
-.media-card__chip {
-  position: absolute;
-  max-width: calc(100% - 16px);
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(11, 12, 14, 0.82);
-  color: #ecedef;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
-  pointer-events: none;
-}
-.media-card__status {
-  bottom: 8px;
-  left: 8px;
-}
-.media-card__countdown {
-  top: 8px;
-  left: 8px;
-  color: #f5b544;
-}
 .media-card__actions {
   position: absolute;
   top: 6px;
@@ -233,19 +191,9 @@ function star(): void {
     opacity: 0;
     transition: opacity 0.15s;
   }
-  .media-card__poster:hover .media-card__actions,
+  .discover-poster__poster:hover .media-card__actions,
   .media-card__actions:focus-within {
     opacity: 1;
   }
-}
-.media-card__title {
-  margin-top: 8px;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-.media-card__meta {
-  margin-top: 2px;
-  color: rgb(var(--v-theme-muted));
-  font-size: 0.75rem;
 }
 </style>

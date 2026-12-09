@@ -26,17 +26,14 @@ import {
   msBookmarkFill,
   msCheckCircle,
   msDelete,
-  msDownload,
   msEdit,
   msEditSquare,
   msError,
   msFileCopy,
-  msFolder,
   msHistory,
   msRefresh,
   msSearch,
   msTv,
-  msWarning,
 } from '../../components/symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
@@ -55,6 +52,7 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailFacts from '../../components/ds/DetailFacts.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
+import MetaLine from '../../components/ds/MetaLine.vue';
 import DetailState from '../../components/ds/DetailState.vue';
 import DetailTabs from '../../components/ds/DetailTabs.vue';
 import { useDetailTab } from '../../app/detail-tab';
@@ -715,49 +713,31 @@ useActionBar(() =>
         >{{ title }}<template v-if="year"> ({{ year }})</template></template
       >
       <template #meta>
-        <div v-if="series" class="d-flex flex-wrap ga-1 my-2" data-test="series-badges">
-          <v-chip
-            v-if="series.status === 'continuing'"
-            size="small"
-            variant="flat"
-            color="success"
-            >{{ t('media.series.status.continuing') }}</v-chip
-          >
-          <v-chip v-else-if="series.status === 'ended'" size="small" variant="flat">{{
-            t('media.series.status.ended')
-          }}</v-chip>
-          <v-chip
-            v-if="series.seriesType === 'anime'"
-            size="small"
-            variant="flat"
-            color="secondary"
-            >{{ t('media.series.status.anime') }}</v-chip
-          >
-          <v-chip size="small" variant="flat" color="surface">{{
-            t('media.series.status.season_tpl', { count: series.seasonCount })
-          }}</v-chip>
-          <WatchedBadge v-if="watched" :progress="watched" />
-        </div>
-        <div v-if="series" class="d-flex flex-wrap align-center ga-3 text-body-medium detail-soft">
+        <MetaLine v-if="series" :muted="false" class="series-page__meta">
           <span v-if="series.network">{{ series.network }}</span>
-          <span v-if="series.runtime">{{
+          <span v-if="series.runtime" class="num">{{
             t('dashboard.quicklook.runtime', { min: series.runtime })
           }}</span>
-          <v-chip v-if="series.certification" size="x-small" label variant="outlined">{{
-            series.certification
-          }}</v-chip>
+          <span v-if="series.certification">{{ series.certification }}</span>
+          <span v-for="genre in series.genres" :key="genre">{{ genre }}</span>
           <OpenInPlexLink
             type="show"
             :tvdb-id="series.tvdbId"
             :tmdb-id="series.tmdbId"
             :imdb-id="series.imdbId"
           />
-        </div>
-        <div v-if="series && series.genres.length > 0" class="d-flex flex-wrap ga-1">
-          <v-chip v-for="genre in series.genres" :key="genre" size="x-small" variant="tonal">{{
-            genre
-          }}</v-chip>
-        </div>
+        </MetaLine>
+        <MetaLine v-if="series" :muted="false" class="series-page__meta" data-test="series-badges">
+          <span v-if="series.status === 'continuing'">{{
+            t('media.series.status.continuing')
+          }}</span>
+          <span v-else-if="series.status === 'ended'">{{ t('media.series.status.ended') }}</span>
+          <span v-if="series.seriesType === 'anime'">{{ t('media.series.status.anime') }}</span>
+          <span class="num">{{
+            t('media.series.status.season_tpl', { count: series.seasonCount })
+          }}</span>
+          <WatchedBadge v-if="watched" :progress="watched" />
+        </MetaLine>
         <DetailFacts v-if="series" :facts="facts" />
       </template>
 
@@ -859,13 +839,14 @@ useActionBar(() =>
               v-if="(series.overview ?? '').length > 280"
               variant="text"
               size="small"
-              class="px-0"
+              class="detail-link-action"
               @click="overviewOpen = !overviewOpen"
               >{{ t(overviewOpen ? 'common.action.close' : 'common.action.view_more') }}</v-btn
             >
           </DetailCard>
 
-          <!-- Saisons : résumé (téléchargés, taille, manquants), puis saisons et épisodes -->
+          <!-- Résumé (téléchargés, taille, manquants ; `B2-Fiche-Serie`), puis les
+               saisons, une carte chacune. -->
           <DetailCard
             :title="t('media.series.detail.seasons')"
             :icon="msTv"
@@ -873,34 +854,33 @@ useActionBar(() =>
           >
             <div v-if="progress" class="series-summary" data-test="series-progress">
               <div class="series-summary__item">
-                <v-icon :icon="msDownload" size="18" color="service-text" />
-                <span class="text-caption text-muted">{{ t('media.films.stats.downloaded') }}</span>
-                <strong>{{ progress.files }}/{{ progress.total }}</strong>
+                <span class="series-summary__label">{{ t('media.films.stats.downloaded') }}</span>
+                <strong class="num">{{ progress.files }}/{{ progress.total }}</strong>
               </div>
               <div class="series-summary__item">
-                <v-icon :icon="msFolder" size="18" color="service-text" />
-                <span class="text-caption text-muted">{{
-                  t('media.series.stats.total_size')
-                }}</span>
-                <strong>{{ formatGb(series.sizeGb ?? 0) }}</strong>
+                <span class="series-summary__label">{{ t('media.series.stats.total_size') }}</span>
+                <strong class="num">{{ formatGb(series.sizeGb ?? 0) }}</strong>
               </div>
               <div class="series-summary__item">
-                <v-icon :icon="msWarning" size="18" color="error" />
-                <span class="text-caption text-muted">{{
+                <span class="series-summary__label">{{
                   t('media.films.filters.status.missing')
                 }}</span>
-                <strong :class="{ 'text-error': progress.total - progress.files > 0 }">{{
-                  Math.max(0, progress.total - progress.files)
-                }}</strong>
+                <strong
+                  class="num"
+                  :class="progress.total - progress.files > 0 ? 'text-error' : 'text-success'"
+                  >{{ Math.max(0, progress.total - progress.files) }}</strong
+                >
               </div>
               <v-progress-linear
                 :model-value="progress.percent"
-                :color="progress.percent === 100 ? 'success' : 'service'"
+                :color="progress.percent === 100 ? 'success' : 'primary'"
                 height="6"
                 rounded
                 class="series-summary__bar"
               />
             </div>
+          </DetailCard>
+          <div class="detail-page__wide">
             <v-progress-linear v-if="episodes.isPending.value" indeterminate color="service" />
             <SeriesSeasons
               v-else
@@ -936,7 +916,7 @@ useActionBar(() =>
               :series-id="id"
               @downloaded="subtitles.query.refetch()"
             />
-          </DetailCard>
+          </div>
 
           <!-- Suggestions TMDB : recommandations et similaires -->
           <DetailSuggestions type="tv" :tmdb-id="series.tmdbId" class="detail-page__wide" />
@@ -1100,22 +1080,39 @@ useActionBar(() =>
 </template>
 
 <style scoped>
+/* Résumé : 3 statistiques (libellé 12 px, valeur 16 px 700), barre de 6 px. */
 .series-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
-  padding-bottom: 12px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  gap: 12px 16px;
 }
 .series-summary__item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   text-align: center;
+}
+.series-summary__label {
+  color: rgb(var(--v-theme-muted));
+  font-size: 0.75rem;
+}
+.series-summary__item strong {
+  font-size: 1rem;
+  font-weight: 700;
 }
 .series-summary__bar {
   grid-column: 1 / -1;
+}
+/* Méta du bandeau : texte du bandeau, à sa taille. */
+.series-page__meta {
+  font-size: inherit !important;
+}
+.series-page__meta :deep(a) {
+  font-weight: 700;
+  text-decoration: none;
+}
+.series-page__meta :deep(a:hover) {
+  text-decoration: underline;
 }
 </style>

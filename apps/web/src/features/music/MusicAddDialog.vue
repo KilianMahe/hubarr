@@ -18,6 +18,7 @@ import { notifyError } from '../../app/api/error-toast';
 import { useNotifyStore } from '../../app/stores/notify';
 import EmptyState from '../../components/EmptyState.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import { msArrowBack, msCheck, msPerson, msSearch } from '../../components/symbols';
 import { musicApi, musicKeys } from './music-api';
 
@@ -132,7 +133,7 @@ async function add(): Promise<void> {
         class="mb-3"
         data-test="music-add-term"
       />
-      <v-progress-linear v-if="lookup.isFetching.value" indeterminate color="service" />
+      <v-progress-linear v-if="lookup.isFetching.value" indeterminate color="primary" />
       <p v-else-if="lookup.isError.value" class="text-error text-body-small">
         {{ apiErrorText(lookup.error.value, t, 'music.add.search_error') }}
       </p>
@@ -158,15 +159,12 @@ async function add(): Promise<void> {
             {{ [artist.artistType, ...artist.genres.slice(0, 3)].filter(Boolean).join(' · ') }}
           </v-list-item-subtitle>
           <template #append>
-            <v-chip
+            <StatusChip
               v-if="artist.libraryId !== null"
-              size="x-small"
-              label
-              variant="tonal"
+              :label="t('music.add.in_library')"
               color="success"
-              :prepend-icon="msCheck"
-              >{{ t('music.add.in_library') }}</v-chip
-            >
+              :icon="msCheck"
+            />
           </template>
         </v-list-item>
       </v-list>

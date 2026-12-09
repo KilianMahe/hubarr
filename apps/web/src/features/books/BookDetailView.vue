@@ -21,6 +21,7 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
+import MetaLine from '../../components/ds/MetaLine.vue';
 import {
   msBookmark,
   msBookmarkFill,
@@ -196,7 +197,7 @@ useActionBar(() =>
         />
       </template>
       <template v-if="book" #meta>
-        <div class="d-flex flex-wrap align-center ga-3 text-body-medium detail-soft my-2">
+        <MetaLine :muted="false" class="detail-meta detail-soft">
           <MediaTypeChip v-if="book.mediaType" :media-type="book.mediaType" />
           <router-link
             v-if="author && authorTo"
@@ -205,14 +206,10 @@ useActionBar(() =>
             data-test="book-author"
             >{{ author.name }}</router-link
           >
-          <span v-for="part in meta" :key="part">{{ part }}</span>
-          <span v-if="book.disambiguation" class="text-muted">{{ book.disambiguation }}</span>
-        </div>
-        <div v-if="book.genres.length > 0" class="d-flex flex-wrap ga-1">
-          <v-chip v-for="genre in book.genres" :key="genre" size="x-small" variant="tonal">{{
-            genre
-          }}</v-chip>
-        </div>
+          <span v-for="part in meta" :key="part" class="num">{{ part }}</span>
+          <span v-if="book.disambiguation">{{ book.disambiguation }}</span>
+          <span v-for="genre in book.genres" :key="genre">{{ genre }}</span>
+        </MetaLine>
       </template>
       <template v-if="book" #actions>
         <v-btn
@@ -256,7 +253,7 @@ useActionBar(() =>
         <v-btn variant="tonal" @click="detail.refetch()">{{ t('common.action.retry') }}</v-btn>
       </EmptyState>
       <div v-else-if="!book" class="d-flex justify-center pa-8">
-        <v-progress-circular indeterminate color="service" />
+        <v-progress-circular indeterminate color="primary" />
       </div>
       <div v-else class="detail-page__cards">
         <DetailCard
@@ -275,25 +272,22 @@ useActionBar(() =>
           data-test="book-files"
         >
           <EmptyState v-if="files.length === 0" inline :title="t('books.book.no_files')" />
-          <v-list v-else class="py-0 bg-transparent" lines="two">
-            <v-list-item v-for="file in files" :key="file.id" class="px-1" data-test="book-file">
-              <v-list-item-title class="mono text-body-small book-file__path">{{
-                file.path ?? '—'
-              }}</v-list-item-title>
-              <v-list-item-subtitle>
-                {{
-                  [
-                    file.quality,
-                    format.bytes(file.size),
-                    file.narrator,
-                    file.dateAdded ? format.date(file.dateAdded) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                }}
-              </v-list-item-subtitle>
-            </v-list-item>
-          </v-list>
+          <ul v-else class="hb-list-card hb-list-card--flush">
+            <li
+              v-for="file in files"
+              :key="file.id"
+              class="hb-list-card__row hb-list-card__row--stacked"
+              data-test="book-file"
+            >
+              <code class="book-file__path">{{ file.path ?? '—' }}</code>
+              <MetaLine>
+                <span v-if="file.quality">{{ file.quality }}</span>
+                <span class="num">{{ format.bytes(file.size) }}</span>
+                <span v-if="file.narrator">{{ file.narrator }}</span>
+                <span v-if="file.dateAdded" class="num">{{ format.date(file.dateAdded) }}</span>
+              </MetaLine>
+            </li>
+          </ul>
         </DetailCard>
       </div>
     </DetailLayout>
@@ -310,7 +304,8 @@ useActionBar(() =>
 
 <style scoped>
 .book-file__path {
-  white-space: normal;
+  font-family: var(--hb-font-mono);
+  font-size: var(--hb-text-secondary);
   overflow-wrap: anywhere;
 }
 </style>

@@ -240,12 +240,12 @@ async function recompute(): Promise<void> {
 </script>
 
 <template>
-  <v-container fluid class="orphans py-4" data-test="orphans-view">
+  <v-container fluid class="orphans hb-page" data-test="orphans-view">
     <PageHeader :title="t('maintenance.title')" :subtitle="smAndDown ? null : subtitle">
       <v-btn
         :icon="smAndDown"
         :prepend-icon="smAndDown ? undefined : msRefresh"
-        variant="tonal"
+        variant="outlined"
         :loading="refresh.isPending.value || data?.running === true"
         :aria-label="t('orphans.refresh')"
         data-test="orphans-refresh"
@@ -256,7 +256,7 @@ async function recompute(): Promise<void> {
       </v-btn>
       <v-btn
         :icon="msTune"
-        variant="text"
+        variant="outlined"
         :to="settingsLocation('orphans')"
         :aria-label="t('orphans.settings.title')"
         :title="t('orphans.settings.title')"
@@ -327,7 +327,7 @@ async function recompute(): Promise<void> {
         >
       </EmptyState>
       <template v-else>
-        <div class="orphans__stats" data-test="orphans-stats">
+        <div class="hb-stat-row" data-test="orphans-stats">
           <StatTile :label="t('orphans.stats.size')" :value="total.value" :unit="total.unit" />
           <StatTile
             :label="t('orphans.stats.untracked')"
@@ -357,11 +357,11 @@ async function recompute(): Promise<void> {
           />
         </div>
 
-        <div class="orphans__toolbar">
-          <h2 class="text-title-medium">
+        <div class="hb-toolbar">
+          <h2 class="hb-section-title">
             {{ t('orphans.list_title', { count: shown.length }) }}
           </h2>
-          <div class="orphans__filters">
+          <div class="hb-toolbar__controls">
             <v-switch
               v-model="hideUntracked"
               color="primary"
@@ -396,89 +396,88 @@ async function recompute(): Promise<void> {
           :text="t('orphans.empty.text')"
         />
         <div v-else class="orphans__results">
-          <v-card class="orphans__list" data-test="orphans-list">
-            <template v-for="(item, index) in paged" :key="item.key">
-              <v-divider v-if="index > 0" />
-              <div class="orphans__item" :data-orphan-key="item.key" data-test="orphans-item">
-                <v-icon
-                  :icon="item.folder ? msFolder : msDescription"
-                  color="muted"
-                  class="orphans__icon"
-                />
-                <div class="orphans__body">
-                  <div class="text-body-large font-weight-medium orphans__name" :title="item.path">
-                    {{ item.name }}
-                  </div>
-                  <div class="orphans__meta text-body-small text-muted">
-                    <span class="d-inline-flex align-center ga-1"
-                      ><ServiceDot :service="item.service" />{{ item.instance }}</span
-                    >
-                    <span v-if="item.title">{{ item.title }}</span>
-                    <span v-if="item.folder && item.fileCount > 0">{{
-                      t('orphans.item.files', { count: item.fileCount })
-                    }}</span>
-                    <span v-if="smAndDown && item.sizeBytes > 0" class="mono">{{
-                      formatBytes(item.sizeBytes, locale)
-                    }}</span>
-                    <span v-if="item.modifiedAt">{{
-                      t('orphans.item.modified', { date: format.date(item.modifiedAt) })
-                    }}</span>
-                    <span v-if="presence(item)">{{ presence(item) }}</span>
-                  </div>
-                  <div class="orphans__chips">
-                    <StatusChip
-                      size="x-small"
-                      :color="kindColor(item.kind)"
-                      :label="t(`orphans.kind.${item.kind}`)"
-                    />
-                  </div>
+          <ul class="hb-list-card" data-test="orphans-list">
+            <li
+              v-for="item in paged"
+              :key="item.key"
+              class="hb-list-card__row"
+              :data-orphan-key="item.key"
+              data-test="orphans-item"
+            >
+              <span class="orphans__icon">
+                <v-icon :icon="item.folder ? msFolder : msDescription" size="20" />
+              </span>
+              <div class="hb-list-card__main">
+                <div class="hb-list-card__title">
+                  <span class="orphans__name" :title="item.path">{{ item.name }}</span>
+                  <StatusChip
+                    size="x-small"
+                    :color="kindColor(item.kind)"
+                    :label="t(`orphans.kind.${item.kind}`)"
+                  />
                 </div>
-                <span v-if="!smAndDown && item.sizeBytes > 0" class="mono orphans__size">{{
-                  formatBytes(item.sizeBytes, locale)
-                }}</span>
-                <v-menu location="bottom end">
-                  <template #activator="{ props: menuProps }">
-                    <v-btn
-                      v-bind="menuProps"
-                      :icon="msMoreVert"
-                      variant="text"
-                      :loading="busy === item.key"
-                      :aria-label="t('orphans.item.actions', { name: item.name })"
-                      data-test="orphans-item-menu"
-                    />
-                  </template>
-                  <v-list density="compact">
-                    <v-list-item
-                      :prepend-icon="msContentCopy"
-                      :title="t('orphans.action.copy')"
-                      data-test="orphans-item-copy"
-                      @click="copyPath(item)"
-                    />
-                    <v-list-item
-                      v-if="entryActions(item).import"
-                      :prepend-icon="msDownload"
-                      :title="t('orphans.action.import')"
-                      data-test="orphans-item-import"
-                      @click="importing = item"
-                    />
-                    <v-list-item
-                      v-if="entryActions(item).refreshMedia"
-                      :prepend-icon="msSync"
-                      :title="t('orphans.action.refresh_media')"
-                      data-test="orphans-item-refresh-media"
-                      @click="refreshMedia(item)"
-                    />
-                    <v-list-item
-                      :prepend-icon="msBlock"
-                      :title="t('orphans.action.ignore')"
-                      data-test="orphans-item-ignore"
-                      @click="ignore(item)"
-                    />
-                  </v-list>
-                </v-menu>
+                <div class="hb-list-card__meta orphans__meta">
+                  <span class="d-inline-flex align-center ga-1"
+                    ><ServiceDot :service="item.service" />{{ item.instance }}</span
+                  >
+                  <span v-if="item.title">{{ item.title }}</span>
+                  <span v-if="item.folder && item.fileCount > 0">{{
+                    t('orphans.item.files', { count: item.fileCount })
+                  }}</span>
+                  <span v-if="smAndDown && item.sizeBytes > 0" class="num">{{
+                    formatBytes(item.sizeBytes, locale)
+                  }}</span>
+                  <span v-if="item.modifiedAt">{{
+                    t('orphans.item.modified', { date: format.date(item.modifiedAt) })
+                  }}</span>
+                  <span v-if="presence(item)">{{ presence(item) }}</span>
+                </div>
               </div>
-            </template>
-          </v-card>
+              <span v-if="!smAndDown && item.sizeBytes > 0" class="num orphans__size">{{
+                formatBytes(item.sizeBytes, locale)
+              }}</span>
+              <v-menu location="bottom end">
+                <template #activator="{ props: menuProps }">
+                  <v-btn
+                    v-bind="menuProps"
+                    :icon="msMoreVert"
+                    variant="text"
+                    :loading="busy === item.key"
+                    :aria-label="t('orphans.item.actions', { name: item.name })"
+                    data-test="orphans-item-menu"
+                  />
+                </template>
+                <v-list density="compact">
+                  <v-list-item
+                    :prepend-icon="msContentCopy"
+                    :title="t('orphans.action.copy')"
+                    data-test="orphans-item-copy"
+                    @click="copyPath(item)"
+                  />
+                  <v-list-item
+                    v-if="entryActions(item).import"
+                    :prepend-icon="msDownload"
+                    :title="t('orphans.action.import')"
+                    data-test="orphans-item-import"
+                    @click="importing = item"
+                  />
+                  <v-list-item
+                    v-if="entryActions(item).refreshMedia"
+                    :prepend-icon="msSync"
+                    :title="t('orphans.action.refresh_media')"
+                    data-test="orphans-item-refresh-media"
+                    @click="refreshMedia(item)"
+                  />
+                  <v-list-item
+                    :prepend-icon="msBlock"
+                    :title="t('orphans.action.ignore')"
+                    data-test="orphans-item-ignore"
+                    @click="ignore(item)"
+                  />
+                </v-list>
+              </v-menu>
+            </li>
+          </ul>
           <LibraryPagination
             v-if="totalPages > 1"
             class="mt-4"
@@ -516,43 +515,20 @@ async function recompute(): Promise<void> {
 </template>
 
 <style scoped>
-.orphans__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
-}
-.orphans__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.orphans__toolbar h2 {
-  margin: 0;
-}
-.orphans__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-.orphans__item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 8px 10px 16px;
-}
+/* Vignette du type d'entrée (dossier, fichier) : 40 px, rayon 12, `surfaceAlt`. */
 .orphans__icon {
+  display: inline-flex;
   flex: none;
-}
-.orphans__body {
-  flex: 1;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface-alt));
+  color: rgb(var(--v-theme-muted));
 }
 .orphans__name {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .orphans__meta {
@@ -561,26 +537,10 @@ async function recompute(): Promise<void> {
   column-gap: 12px;
   row-gap: 2px;
 }
-.orphans__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
-}
 .orphans__size {
   white-space: nowrap;
 }
 .orphans__results {
   margin-bottom: 32px;
-}
-@media (max-width: 959px) {
-  .orphans__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .orphans__toolbar,
-  .orphans__filters {
-    flex-direction: column;
-    align-items: stretch;
-  }
 }
 </style>

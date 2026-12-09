@@ -154,7 +154,8 @@ build: ## Construit l'image de prod hubarr:local (binaires natifs vérifiés pen
 	  --build-arg HUBARR_VERSION=$(VERSION) -t $(IMAGE) .
 	@docker image ls $(IMAGE)
 
-# À garder aligné sur TRIVY_VERSION dans .forgejo/workflows/check.yml.
+# Version figée pour l'analyse locale ; la CI prend toujours la dernière publiée
+# (.forgejo/scripts/trivy-install.sh).
 TRIVY_VERSION ?= 0.76.2
 TRIVY := docker run --rm -v "$(CURDIR)":/src:ro -w /src -v hubarr-trivy-cache:/root/.cache \
          -e TRIVY_NO_PROGRESS=true aquasec/trivy:$(TRIVY_VERSION)

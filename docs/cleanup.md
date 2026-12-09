@@ -33,7 +33,7 @@ The computation runs in the background as the **Cleanup suggestions** scheduled 
 - Header: when the result was computed, **Recompute**, and a button to the rules.
 - Indicators: reclaimable space, number of suggestions, never watched, watched by everyone (the last two filter the list). Two filters: **All / Movies / Series** (seasons count as series; the indicators follow it) and **All / Never watched / Watched by everyone**. The list shows 50 titles per page.
 - One line per title (or season): poster, instance, year, last play and who watched it, the reason, **Unmonitored** when the title is no longer monitored, and its size. Tap a line to select it; the menu of a line opens the title's page or starts an action.
-- With a selection, the bottom bar shows the selected size and applies **Delete**, **Unmonitor** or **Exclude** to all selected titles, one after the other.
+- With a selection, the floating selection bar shows the selected size and applies **Delete**, **Unmonitor** or **Exclude** to all selected titles, one after the other.
 
 ## Actions
 

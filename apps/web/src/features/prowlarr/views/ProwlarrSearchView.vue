@@ -20,7 +20,7 @@ const overview = useQuery({
 </script>
 
 <template>
-  <v-container fluid data-test="prowlarr-search-page">
+  <v-container fluid class="hb-page" data-test="prowlarr-search-page">
     <ServiceDownBanner service="prowlarr" />
     <ProwlarrNav />
     <v-alert

@@ -21,6 +21,8 @@ export const movieMediaInfoSchema = z.object({
   audioCodec: nullableString,
   audioBitrate: nullableNumber,
   audioChannels: nullableNumber,
+  /** Langues des pistes audio (`eng/fre`) ; absent des réponses antérieures au #324. */
+  audioLanguages: nullableString.optional(),
   subtitles: nullableString,
 });
 export type MovieMediaInfo = z.infer<typeof movieMediaInfoSchema>;

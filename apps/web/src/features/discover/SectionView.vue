@@ -49,7 +49,7 @@ const cards = computed(() => {
 </script>
 
 <template>
-  <v-container fluid class="py-4" data-test="section-view">
+  <v-container fluid class="hb-page" data-test="section-view">
     <DiscoverHeader :title="t(SECTION_TITLES[section])" />
     <ServiceDownBanner service="tmdb" />
     <v-progress-linear v-if="pages.isPending.value" indeterminate color="primary" />
@@ -58,7 +58,7 @@ const cards = computed(() => {
       :icon="msExplore"
       :title="t('decouverte.explorer.no_results')"
     />
-    <div class="section-grid" data-test="section-grid">
+    <div class="hb-poster-grid hb-poster-cols" data-test="section-grid">
       <MediaCard
         v-for="card in cards"
         :key="`${card.type}-${card.id}`"
@@ -78,11 +78,3 @@ const cards = computed(() => {
     <TmdbDetailDialog v-model="detail" />
   </v-container>
 </template>
-
-<style scoped>
-.section-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 16px;
-}
-</style>

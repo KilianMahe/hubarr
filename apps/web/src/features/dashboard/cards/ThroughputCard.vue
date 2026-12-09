@@ -4,6 +4,9 @@
 // clients de téléchargement lisibles par le compte, courbe des 5 dernières
 // minutes (relevés gardés en mémoire de l'onglet), détail par client et état
 // du VPN Gluetun (IP publique, lieu, port transféré). Relu toutes les 10 s.
+// Case compacte (design/cinema/DESIGN.md §4, `useWidgetSize`) : histogramme
+// des 7 derniers relevés descendants et débit descendant total en Sora 22 ;
+// le détail (clients, VPN, courbe) revient dès que la case grandit.
 import { useQuery } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -23,6 +26,8 @@ import {
   vpnConnected,
   type ThroughputSample,
 } from '../dashboard-api';
+import MiniBars from '../../../components/ds/MiniBars.vue';
+import { isCompact, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -47,6 +52,18 @@ watch(
   },
   { immediate: true },
 );
+const size = useWidgetSize();
+const compact = computed(() => isCompact(size.value));
+const MINI_BARS = 7;
+const recent = computed(() => history.value.slice(-MINI_BARS).map((point) => point.down));
+/** Valeur et unité du débit descendant (« 21,8 » et « Mo/s »). */
+const downParts = computed(() => {
+  const text = format.speed(totals.value.down);
+  const cut = text.lastIndexOf(' ');
+  return cut < 0
+    ? { value: text, unit: '' }
+    : { value: text.slice(0, cut), unit: text.slice(cut + 1) };
+});
 const rate = (value: number | null) => (value === null ? '—' : format.speed(value));
 const labels = computed(() => history.value.map((point) => format.time(point.at, true) ?? ''));
 
@@ -98,6 +115,22 @@ const vpnFacts = computed(() => {
     >
       {{ t('dashboard.throughput.none') }}
     </p>
+    <div
+      v-else-if="data && compact && data.clients.length > 0"
+      class="throughput-mini"
+      data-test="throughput-mini"
+    >
+      <MiniBars
+        v-if="recent.length > 1"
+        class="throughput-mini__bars"
+        :values="recent"
+        :label="t('dashboard.throughput.chart')"
+      />
+      <p class="throughput-mini__value ma-0" data-test="throughput-total">
+        <span class="hb-figure num">{{ downParts.value }}</span>
+        <span class="throughput-mini__unit">{{ downParts.unit }}</span>
+      </p>
+    </div>
     <div v-else-if="data" class="throughput">
       <template v-if="data.clients.length > 0">
         <div class="throughput__totals">
@@ -105,7 +138,7 @@ const vpnFacts = computed(() => {
             :down="totals.down"
             :up="totals.up"
             large
-            class="mono"
+            class="num"
             data-test="throughput-total"
           />
           <span class="text-body-small text-muted">{{
@@ -145,7 +178,7 @@ const vpnFacts = computed(() => {
               v-else
               :down="client.down"
               :up="client.id === 'sabnzbd' || client.id === 'nzbget' ? null : client.up"
-              class="text-body-small mono"
+              class="text-body-small num"
             />
           </li>
         </ul>
@@ -162,7 +195,7 @@ const vpnFacts = computed(() => {
             data-test="throughput-vpn-state"
           />
         </div>
-        <p class="text-body-small text-muted mono ma-0 mt-1" data-test="throughput-vpn-facts">
+        <p class="text-body-small text-muted num ma-0 mt-1" data-test="throughput-vpn-facts">
           {{ vpnFacts || '—' }}
         </p>
       </section>
@@ -171,6 +204,22 @@ const vpnFacts = computed(() => {
 </template>
 
 <style scoped>
+/* Case compacte : barres de 34 px puis la valeur, en bas de la carte. */
+.throughput-mini {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.throughput-mini__bars {
+  height: 34px;
+}
+.throughput-mini__unit {
+  margin-left: 4px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+}
 .throughput {
   display: flex;
   flex: 1 1 auto;

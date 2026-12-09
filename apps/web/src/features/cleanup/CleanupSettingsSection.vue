@@ -11,7 +11,16 @@ import { useI18n } from 'vue-i18n';
 import { apiErrorText } from '../../app/api/error-text';
 import { useNotifyStore } from '../../app/stores/notify';
 import EmptyState from '../../components/EmptyState.vue';
-import { msClose, msDeleteSweep, msSchedule } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import {
+  msBlock,
+  msClose,
+  msDeleteSweep,
+  msSchedule,
+  msShieldLock,
+} from '../../components/symbols';
+import SettingsSectionHead from '../settings/SettingsSectionHead.vue';
 import { settingsLocation } from '../settings/sections';
 import { useCleanupSettings, useCleanupSettingsSave } from './cleanup-api';
 
@@ -84,173 +93,197 @@ async function submit(): Promise<void> {
 
 <template>
   <section id="section-cleanup" data-section="cleanup">
-    <h2 class="text-title-large mb-1">{{ t('cleanup.settings.title') }}</h2>
-    <p class="text-body-medium text-muted mb-2">{{ t('cleanup.settings.description') }}</p>
-    <div class="d-flex flex-wrap ga-2 mb-4">
-      <v-btn
-        variant="tonal"
-        color="primary"
-        :prepend-icon="msDeleteSweep"
-        :to="{ name: 'cleanup' }"
-        data-test="cleanup-open"
-        >{{ t('cleanup.settings.open') }}</v-btn
-      >
-      <v-btn variant="text" :prepend-icon="msSchedule" :to="settingsLocation('tasks')">{{
-        t('cleanup.settings.task')
-      }}</v-btn>
-    </div>
+    <SettingsSectionHead
+      :title="t('cleanup.settings.title')"
+      :description="t('cleanup.settings.description')"
+    >
+      <template #actions>
+        <v-btn variant="text" :prepend-icon="msSchedule" :to="settingsLocation('tasks')">{{
+          t('cleanup.settings.task')
+        }}</v-btn>
+        <v-btn
+          variant="tonal"
+          color="primary"
+          :prepend-icon="msDeleteSweep"
+          :to="{ name: 'cleanup' }"
+          data-test="cleanup-open"
+          >{{ t('cleanup.settings.open') }}</v-btn
+        >
+      </template>
+    </SettingsSectionHead>
 
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="query.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <v-form v-else @submit.prevent="submit">
-      <v-card variant="outlined" class="mb-4">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{ t('cleanup.settings.rules') }}</v-card-title>
-        </v-card-item>
-        <v-card-text class="d-flex flex-column ga-4">
-          <div>
-            <v-switch
-              v-model="form.unwatchedEnabled"
-              color="primary"
-              inset
+    <v-form v-else class="hb-stack" @submit.prevent="submit">
+      <SettingsCard
+        :title="t('cleanup.settings.rules')"
+        :icon="msDeleteSweep"
+        data-setting="cleanup-rules"
+      >
+        <SettingRow v-slot="{ labelId }" :title="t('cleanup.settings.unwatched')" inline>
+          <v-switch
+            v-model="form.unwatchedEnabled"
+            :aria-labelledby="labelId"
+            hide-details
+            data-test="cleanup-unwatched"
+          />
+        </SettingRow>
+        <SettingRow
+          v-if="form.unwatchedEnabled"
+          v-slot="{ labelId, helpId }"
+          :title="t('cleanup.settings.months')"
+          :help="t('cleanup.settings.months_hint')"
+        >
+          <v-text-field
+            v-model.number="form.unwatchedMonths"
+            type="number"
+            :min="1"
+            :max="60"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            :suffix="t('cleanup.settings.months_suffix')"
+            :rules="[between(1, 60)]"
+            density="compact"
+            data-test="cleanup-months"
+          />
+        </SettingRow>
+        <SettingRow v-slot="{ labelId }" :title="t('cleanup.settings.watched_by_all')" inline>
+          <v-switch
+            v-model="form.watchedByAllEnabled"
+            :aria-labelledby="labelId"
+            hide-details
+            data-test="cleanup-watched-by-all"
+          />
+        </SettingRow>
+        <template v-if="form.watchedByAllEnabled">
+          <EmptyState
+            v-if="userItems.length === 0"
+            inline
+            :title="t('cleanup.settings.no_users')"
+            :text="t('cleanup.settings.no_users_hint')"
+          />
+          <SettingRow
+            v-else
+            v-slot="{ labelId, helpId }"
+            :title="t('cleanup.settings.users')"
+            :help="t('cleanup.settings.users_hint')"
+          >
+            <v-autocomplete
+              v-model="form.watchedByAllUserIds"
+              :items="userItems"
+              multiple
+              chips
+              closable-chips
+              :aria-labelledby="labelId"
+              :aria-describedby="helpId"
               hide-details
-              :label="t('cleanup.settings.unwatched')"
-              data-test="cleanup-unwatched"
-            />
-            <v-text-field
-              v-if="form.unwatchedEnabled"
-              v-model.number="form.unwatchedMonths"
-              type="number"
-              :min="1"
-              :max="60"
-              class="cleanup-settings__field mt-2"
-              :label="t('cleanup.settings.months')"
-              :suffix="t('cleanup.settings.months_suffix')"
-              :hint="t('cleanup.settings.months_hint')"
-              persistent-hint
-              :rules="[between(1, 60)]"
-              data-test="cleanup-months"
-            />
-          </div>
-          <v-divider />
-          <div>
-            <v-switch
-              v-model="form.watchedByAllEnabled"
-              color="primary"
-              inset
-              hide-details
-              :label="t('cleanup.settings.watched_by_all')"
-              data-test="cleanup-watched-by-all"
-            />
-            <template v-if="form.watchedByAllEnabled">
-              <EmptyState
-                v-if="userItems.length === 0"
-                inline
-                :title="t('cleanup.settings.no_users')"
-                :text="t('cleanup.settings.no_users_hint')"
-              />
-              <v-autocomplete
-                v-else
-                v-model="form.watchedByAllUserIds"
-                :items="userItems"
-                multiple
-                chips
-                closable-chips
-                class="mt-2"
-                :label="t('cleanup.settings.users')"
-                :hint="t('cleanup.settings.users_hint')"
-                persistent-hint
-                data-test="cleanup-users"
-              >
-                <template #item="{ props: itemProps, item }">
-                  <v-list-item v-bind="itemProps" :subtitle="item.subtitle" />
-                </template>
-              </v-autocomplete>
-            </template>
-          </div>
-        </v-card-text>
-      </v-card>
+              data-test="cleanup-users"
+            >
+              <template #item="{ props: itemProps, item }">
+                <v-list-item v-bind="itemProps" :subtitle="item.subtitle" />
+              </template>
+            </v-autocomplete>
+          </SettingRow>
+        </template>
+      </SettingsCard>
 
-      <v-card variant="outlined" class="mb-4">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{ t('cleanup.settings.protect') }}</v-card-title>
-        </v-card-item>
-        <v-card-text class="d-flex flex-column ga-4">
+      <SettingsCard
+        :title="t('cleanup.settings.protect')"
+        :icon="msShieldLock"
+        data-setting="cleanup-protect"
+      >
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('cleanup.settings.tags')"
+          :help="t('cleanup.settings.tags_hint')"
+        >
           <v-combobox
             v-model="form.excludeTags"
             multiple
             chips
             closable-chips
-            :label="t('cleanup.settings.tags')"
-            :hint="t('cleanup.settings.tags_hint')"
-            persistent-hint
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            hide-details
             data-test="cleanup-tags"
           />
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('cleanup.settings.requests')"
+          :help="t('cleanup.settings.requests_hint')"
+        >
           <v-text-field
             v-model.number="form.recentRequestDays"
             type="number"
             :min="0"
             :max="365"
-            class="cleanup-settings__field"
-            :label="t('cleanup.settings.requests')"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
             :suffix="t('cleanup.settings.days_suffix')"
-            :hint="t('cleanup.settings.requests_hint')"
-            persistent-hint
             :rules="[between(0, 365)]"
+            density="compact"
             data-test="cleanup-request-days"
           />
-        </v-card-text>
-      </v-card>
+        </SettingRow>
+      </SettingsCard>
 
-      <v-card variant="outlined" class="mb-4" data-test="cleanup-exclusions">
-        <v-card-item>
-          <v-card-title class="text-title-medium">{{
-            t('cleanup.settings.exclusions', { count: form.exclusions.length })
-          }}</v-card-title>
-        </v-card-item>
-        <v-card-text v-if="form.exclusions.length === 0" class="text-body-medium text-muted">
+      <SettingsCard
+        :title="t('cleanup.settings.exclusions', { count: form.exclusions.length })"
+        :icon="msBlock"
+        data-test="cleanup-exclusions"
+      >
+        <p v-if="form.exclusions.length === 0" class="cleanup-settings__note">
           {{ t('cleanup.settings.exclusions_empty') }}
-        </v-card-text>
-        <v-list v-else density="compact" class="py-0">
-          <v-list-item
+        </p>
+        <ul v-else class="hb-list-card hb-list-card--flush">
+          <li
             v-for="entry in form.exclusions"
             :key="entry.key"
-            :title="entry.title"
+            class="hb-list-card__row"
             data-test="cleanup-exclusion"
           >
-            <template #append>
-              <v-btn
-                :icon="msClose"
-                variant="text"
-                size="small"
-                :aria-label="t('cleanup.settings.exclusion_remove', { title: entry.title })"
-                :title="t('cleanup.settings.exclusion_remove', { title: entry.title })"
-                @click="removeExclusion(entry)"
-              />
-            </template>
-          </v-list-item>
-        </v-list>
-      </v-card>
+            <div class="hb-list-card__main">
+              <div class="hb-list-card__title">{{ entry.title }}</div>
+            </div>
+            <v-btn
+              :icon="msClose"
+              variant="text"
+              :aria-label="t('cleanup.settings.exclusion_remove', { title: entry.title })"
+              :title="t('cleanup.settings.exclusion_remove', { title: entry.title })"
+              @click="removeExclusion(entry)"
+            />
+          </li>
+        </ul>
+      </SettingsCard>
 
-      <div class="d-flex ga-2">
+      <div class="d-flex justify-end ga-2">
+        <v-btn v-if="dirty" variant="text" @click="reset">{{ t('common.action.cancel') }}</v-btn>
         <v-btn
           type="submit"
           color="primary"
+          variant="flat"
           :disabled="!dirty || !valid"
           :loading="save.isPending.value"
           data-test="cleanup-settings-save"
           >{{ t('common.action.save') }}</v-btn
         >
-        <v-btn v-if="dirty" variant="text" @click="reset">{{ t('common.action.cancel') }}</v-btn>
       </div>
     </v-form>
   </section>
 </template>
 
 <style scoped>
-.cleanup-settings__field {
-  max-width: 320px;
+.cleanup-settings__note {
+  margin: 0;
+  padding: 4px 0 14px;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.cleanup-settings__note + .hb-list-card,
+.hb-list-card--flush > .hb-list-card__row {
+  min-height: 52px;
 }
 </style>

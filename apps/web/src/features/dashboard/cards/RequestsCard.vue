@@ -1,13 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Demandes Seerr en attente (`_requests.html.twig`) : 5 au plus, titre et
-// affiche, demandeur et date relative ; lien vers la gestion (admins).
+// affiche, demandeur et date relative ; lien vers la gestion (admins). Case
+// compacte (design/cinema/DESIGN.md §4, `useWidgetSize`) : variante accent,
+// nombre de demandes à valider en Sora 40.
 import { msMoveToInbox } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { openQuickLook } from '../../../app/overlays';
 import { useSessionStore } from '../../../app/stores/session';
 import { dashboardApi, relativeDate } from '../dashboard-api';
+import { isCompact, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -18,6 +22,8 @@ const query = useQuery({
   staleTime: 45_000,
   retry: false,
 });
+const size = useWidgetSize();
+const compact = computed(() => isCompact(size.value));
 const ago = (iso: string | null) => {
   const rel = relativeDate(iso, new Date());
   return rel ? t(rel.key, rel.count === undefined ? {} : { count: rel.count }) : '';
@@ -32,10 +38,19 @@ const ago = (iso: string | null) => {
     :to="session.can('seerr', null, 'read') ? { name: 'seerr' } : undefined"
     :link-label="t('dashboard.requests.manage_cta')"
     :loading="query.isFetching.value"
+    :accent="compact"
     data-test="card-requests"
   >
+    <p v-if="compact && query.data.value" class="requests-mini" data-test="requests-mini">
+      <span class="d-block hb-figure hb-figure--xl" data-test="requests-total">{{
+        query.data.value.total
+      }}</span>
+      <span class="requests-mini__caption">{{
+        t('dashboard.requests.to_review', { count: query.data.value.total })
+      }}</span>
+    </p>
     <p
-      v-if="query.data.value && query.data.value.items.length === 0"
+      v-else-if="query.data.value && query.data.value.items.length === 0"
       class="dash-card__empty text-body-medium text-muted text-center py-4"
     >
       {{ t('dashboard.requests.empty') }}
@@ -63,3 +78,12 @@ const ago = (iso: string | null) => {
     </v-list>
   </DashCard>
 </template>
+
+<style scoped>
+.requests-mini {
+  margin: auto 0 0;
+}
+.requests-mini__caption {
+  font-size: 13px;
+}
+</style>

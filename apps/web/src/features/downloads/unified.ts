@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Téléchargements unifiés (design/refonte/DESIGN.md §4) : torrents (qBittorrent,
+// Téléchargements unifiés (design/cinema/DESIGN.md §4 bis) : torrents (qBittorrent,
 // Transmission, Deluge) et éléments Usenet (SABnzbd, NZBGet) ramenés à une
 // même ligne — état commun, progression, débits, fin estimée, date d'ajout —
 // pour une seule liste filtrable par client, état et catégorie, et triable.
 
+import type { ProgressTone } from '../../components/ds/progress';
 import type {
   DownloadSort,
   Torrent,
@@ -82,11 +83,27 @@ const USENET_STATE: Record<UsenetStatus, DownloadState> = {
 export const DOWNLOAD_STATE_COLORS: Record<DownloadState, string> = {
   downloading: 'primary',
   seeding: 'success',
-  paused: 'neutral',
+  paused: 'warning',
   queued: 'info',
   error: 'error',
   completed: 'success',
 };
+
+/**
+ * Couleur du rail d'avancement (design/cinema/DESIGN.md §4 Téléchargements) :
+ * `error` en erreur, `success` à 100 % ou en envoi, warning en pause,
+ * `primary` sinon (en cours, en attente).
+ */
+export function downloadTone(state: DownloadState, progress: number): ProgressTone {
+  if (state === 'error') return 'error';
+  if (progress >= 100 || state === 'seeding' || state === 'completed') return 'done';
+  if (state === 'paused') return 'warning';
+  return 'active';
+}
+export const torrentTone = (torrent: Pick<Torrent, 'state' | 'progress'>): ProgressTone =>
+  downloadTone(TORRENT_STATE[torrent.state], torrent.progress);
+export const usenetTone = (item: Pick<UsenetDownload, 'status' | 'percentage'>): ProgressTone =>
+  downloadTone(USENET_STATE[item.status], item.percentage);
 
 export function torrentRow(client: TorrentClientId, torrent: Torrent): DownloadRow {
   return {

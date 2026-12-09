@@ -3,13 +3,16 @@
 // Réglages Jellyfin de Seerr (`settings/jellyfin.html.twig`, routes n° 86,
 // 113) : en lecture seule comme l'original (bibliothèques, adresse, TLS, URL
 // de base et externe, identifiant du serveur ; clé masquée par le serveur),
-// et analyse manuelle des bibliothèques.
+// et analyse manuelle des bibliothèques. Cinéma (design/cinema/DESIGN.md
+// §4 bis) : deux cartes de réglages, faits et bibliothèques en liste.
 import { msRefresh } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { apiErrorText } from '../../../app/api/error-text';
 import { useNotifyStore } from '../../../app/stores/notify';
+import SettingsCard from '../../../components/ds/SettingsCard.vue';
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import SeerrPage from '../SeerrPage.vue';
 import { field, seerrApi, text } from '../seerr-api';
 
@@ -62,63 +65,63 @@ async function sync(): Promise<void> {
     :loading="jellyfin.isPending.value"
     :error="jellyfin.isError.value"
   >
-    <v-row density="compact">
-      <v-col cols="12" md="6">
-        <v-card variant="flat" border data-test="seerr-jellyfin">
-          <v-card-title class="text-title-small">{{
-            t('jellyseerr.settings.jellyfin.settings_title')
-          }}</v-card-title>
-          <v-table density="compact">
-            <tbody>
-              <tr v-for="[key, value] in rows" :key="key">
-                <th>{{ t(`jellyseerr.settings.jellyfin.${key}`) }}</th>
-                <td>{{ value }}</td>
-              </tr>
-            </tbody>
-          </v-table>
-        </v-card>
-      </v-col>
-      <v-col cols="12" md="6">
-        <v-card variant="flat" border>
-          <v-card-title class="text-title-small">{{
-            t('jellyseerr.settings.jellyfin.libraries_title')
-          }}</v-card-title>
-          <p v-if="libraries.length === 0" class="text-muted px-4">
-            {{ t('jellyseerr.settings.jellyfin.no_library') }}
-          </p>
-          <v-list v-else density="compact">
-            <v-list-item
-              v-for="lib in libraries"
-              :key="text(lib.id)"
-              :title="text(lib.name)"
-              :subtitle="
+    <div class="hb-card-grid seerr-jellyfin">
+      <SettingsCard
+        :title="t('jellyseerr.settings.jellyfin.settings_title')"
+        data-test="seerr-jellyfin"
+      >
+        <dl class="hb-facts">
+          <template v-for="[key, value] in rows" :key="key">
+            <dt>{{ t(`jellyseerr.settings.jellyfin.${key}`) }}</dt>
+            <dd>{{ value }}</dd>
+          </template>
+        </dl>
+      </SettingsCard>
+      <SettingsCard
+        :title="t('jellyseerr.settings.jellyfin.libraries_title')"
+        :description="t('jellyseerr.settings.jellyfin.manual_scan_desc')"
+      >
+        <template #actions>
+          <v-btn
+            :prepend-icon="msRefresh"
+            variant="tonal"
+            color="primary"
+            :loading="syncing"
+            data-test="seerr-jellyfin-sync"
+            @click="sync"
+            >{{ t('jellyseerr.settings.jellyfin.run_scan') }}</v-btn
+          >
+        </template>
+        <ul class="hb-list-card hb-list-card--flush">
+          <li v-for="lib in libraries" :key="text(lib.id)" class="hb-list-card__row">
+            <div class="hb-list-card__main">
+              <div class="hb-list-card__title">{{ text(lib.name) }}</div>
+              <div class="hb-list-card__meta">
+                {{
+                  t(
+                    lib.type === 'show'
+                      ? 'jellyseerr.settings.jellyfin.lib_tv'
+                      : 'jellyseerr.settings.jellyfin.lib_movies',
+                  )
+                }}
+              </div>
+            </div>
+            <StatusChip
+              :color="lib.enabled ? 'success' : undefined"
+              :label="
                 t(
-                  lib.type === 'show'
-                    ? 'jellyseerr.settings.jellyfin.lib_tv'
-                    : 'jellyseerr.settings.jellyfin.lib_movies',
+                  lib.enabled
+                    ? 'jellyseerr.settings.jellyfin.lib_enabled'
+                    : 'jellyseerr.settings.jellyfin.lib_disabled',
                 )
               "
-            >
-              <template #append>
-                <v-icon :icon="lib.enabled ? '$checkboxOn' : '$checkboxOff'" />
-              </template>
-            </v-list-item>
-          </v-list>
-          <v-card-text>
-            <div class="text-body-small text-muted mb-2">
-              {{ t('jellyseerr.settings.jellyfin.manual_scan_desc') }}
-            </div>
-            <v-btn
-              :prepend-icon="msRefresh"
-              variant="tonal"
-              :loading="syncing"
-              data-test="seerr-jellyfin-sync"
-              @click="sync"
-              >{{ t('jellyseerr.settings.jellyfin.run_scan') }}</v-btn
-            >
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
+            />
+          </li>
+          <li v-if="libraries.length === 0" class="hb-list-card__empty">
+            {{ t('jellyseerr.settings.jellyfin.no_library') }}
+          </li>
+        </ul>
+      </SettingsCard>
+    </div>
   </SeerrPage>
 </template>

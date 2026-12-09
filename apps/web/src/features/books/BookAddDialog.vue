@@ -27,6 +27,8 @@ import { notifyError } from '../../app/api/error-toast';
 import { useNotifyStore } from '../../app/stores/notify';
 import EmptyState from '../../components/EmptyState.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import { msArrowBack, msCheck, msHeadphones, msMenuBook, msSearch } from '../../components/symbols';
 import { booksApi, booksKeys } from './books-api';
 import { yearOf } from './books';
@@ -188,6 +190,7 @@ const mediaToggle = computed(() =>
     value,
     label: t(`books.media.${value}`),
     icon: value === 'audiobook' ? msHeadphones : msMenuBook,
+    dataTest: `books-add-media-${value}`,
   })),
 );
 const dialogTitle = computed(() => {
@@ -199,27 +202,13 @@ const dialogTitle = computed(() => {
 <template>
   <ResponsiveDialog v-model="open" :title="dialogTitle" :max-width="640">
     <div v-if="chosen === null" data-test="books-add-search">
-      <v-btn-toggle
+      <SegmentedControl
         v-model="mediaType"
-        mandatory
-        density="compact"
-        variant="outlined"
-        divided
-        color="service-text"
+        :options="mediaToggle"
         :aria-label="t('books.add.media_label')"
         class="mb-3"
         data-test="books-add-media"
-      >
-        <v-btn
-          v-for="item in mediaToggle"
-          :key="item.value"
-          :value="item.value"
-          :prepend-icon="item.icon"
-          size="small"
-          :data-test="`books-add-media-${item.value}`"
-          >{{ item.label }}</v-btn
-        >
-      </v-btn-toggle>
+      />
       <v-text-field
         v-model="term"
         :prepend-inner-icon="msSearch"
@@ -233,7 +222,7 @@ const dialogTitle = computed(() => {
         class="mb-3"
         data-test="books-add-term"
       />
-      <v-progress-linear v-if="lookup.isFetching.value" indeterminate color="service" />
+      <v-progress-linear v-if="lookup.isFetching.value" indeterminate color="primary" />
       <v-alert
         v-else-if="lookup.isError.value"
         type="warning"
@@ -265,15 +254,12 @@ const dialogTitle = computed(() => {
           <template #append>
             <div class="d-flex align-center ga-1">
               <MediaTypeChip v-if="book.libraryId !== null" :media-type="book.mediaType" />
-              <v-chip
+              <StatusChip
                 v-if="inLibrary(book)"
-                size="x-small"
-                label
-                variant="tonal"
+                :label="t('books.add.in_library')"
                 color="success"
-                :prepend-icon="msCheck"
-                >{{ t('books.add.in_library') }}</v-chip
-              >
+                :icon="msCheck"
+              />
             </div>
           </template>
         </v-list-item>
@@ -304,14 +290,11 @@ const dialogTitle = computed(() => {
             }}
           </v-list-item-subtitle>
           <template #append>
-            <v-chip
+            <StatusChip
               v-if="candidate.hasFiles"
-              size="x-small"
-              label
-              variant="tonal"
+              :label="t('books.state.downloaded')"
               color="success"
-              >{{ t('books.state.downloaded') }}</v-chip
-            >
+            />
           </template>
         </v-list-item>
       </v-list>

@@ -30,4 +30,4 @@ The browser also keeps, for 24 hours, what you last viewed in the dashboard, Dis
 
 ## Mobile gestures
 
-Mobile-specific gestures (bottom bar, long press to select, pull to refresh…) are described in [First start](./first-start.md#on-mobile).
+Mobile-specific gestures (dock, long press to select, pull to refresh…) are described in [First start](./first-start.md#on-mobile).

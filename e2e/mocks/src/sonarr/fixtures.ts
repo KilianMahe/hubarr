@@ -85,6 +85,9 @@ interface Seed {
   seriesType?: MockSeries['seriesType'];
   /** Diffusion à venir (épisodes dans le futur). */
   future?: boolean;
+  /** Pistes des fichiers (`mediaInfo`) : audio français, sans sous-titre par défaut. */
+  audio?: string;
+  subtitles?: string;
 }
 
 const SEEDS: Seed[] = [
@@ -118,6 +121,9 @@ const SEEDS: Seed[] = [
     episodes: 8,
     files: 4,
     seriesType: 'anime',
+    // Filtre « Langue manquante » : japonais sous-titré en anglais.
+    audio: 'jpn',
+    subtitles: 'eng',
   },
   {
     title: 'Le Phare',
@@ -265,7 +271,8 @@ export function seedLibrary(now = Date.now()): {
               resolution: '1920x1080',
               audioCodec: 'EAC3',
               audioChannels: 5.1,
-              audioLanguages: 'fre',
+              audioLanguages: seed.audio ?? 'fre',
+              subtitles: seed.subtitles ?? '',
             },
           });
         }

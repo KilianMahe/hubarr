@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts" generic="T extends string | number">
-// Filtres exclusifs (design/refonte/DESIGN.md §4 et §4 bis), compteur
-// facultatif en mono. Deux formes :
-// - puces (par défaut) : rangée défilante sans barre visible, puce active
-//   pleine (texte sur fond clair), 34 px de haut (44 px de zone tactile) ;
+// Filtres exclusifs (design/cinema/DESIGN.md §5), compteur facultatif en
+// chiffres tabulaires collé au libellé (« Tous 16 »), icône ou point de
+// couleur (repère d'un service, décoratif) devant le libellé. Deux formes :
+// - puces (par défaut) : rangée défilante sans barre visible, puces de 40 px
+//   en pilule (44 px de zone tactile sous 960 px), active en `pill` ;
 // - onglets (`variant="tabs"`, statuts d'une bibliothèque sur grand écran) :
-//   libellés soulignés à l'accent sur la ligne de séparation.
-// Chaque filtre est un vrai bouton `aria-pressed`.
+//   onglets soulignés communs (48 px, soulignement 3 px à l'accent).
+// Chaque filtre est un vrai bouton `aria-pressed`. Choix multiple :
+// `ToggleChips`.
 import type { FilterChipOption } from './types';
 
 const model = defineModel<T>({ required: true });
@@ -43,12 +45,18 @@ withDefaults(
       @click="model = option.value"
     >
       <v-icon v-if="option.icon" :icon="option.icon" size="16" />
+      <span
+        v-else-if="option.dot"
+        class="filter-chips__dot"
+        :style="{ background: option.dot }"
+        aria-hidden="true"
+      />
       <span>{{ option.label }}</span>
       <span
         v-if="option.count !== undefined && option.count !== null"
-        class="filter-chips__count mono"
+        class="filter-chips__count num"
         :class="{ 'filter-chips__count--warn': option.value === warnValue && option.count > 0 }"
-        >{{ variant === 'chips' ? `· ${option.count}` : option.count }}</span
+        >{{ option.count }}</span
       >
     </button>
   </div>
@@ -66,63 +74,82 @@ withDefaults(
   display: none;
 }
 .filter-chips__item {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 6px;
   border: 0;
   background: transparent;
-  color: rgb(var(--v-theme-subtle));
+  color: rgb(var(--v-theme-muted));
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
 .filter-chips__item:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
+  outline: var(--hb-focus-ring);
   outline-offset: -2px;
 }
 /* Puces */
 .filter-chips--chips .filter-chips__item {
-  height: 34px;
-  margin-block: 5px;
-  padding: 0 14px;
-  border: 1px solid rgb(var(--v-theme-control));
-  border-radius: 17px;
+  height: var(--hb-chip-height);
+  /* Zone tactile de 44 px (marge de la rangée). */
+  margin-block: 2px;
+  padding: 0 16px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: var(--hb-radius-pill);
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 600;
+}
+.filter-chips--chips .filter-chips__item::before {
+  position: absolute;
+  inset: -2px 0;
+  content: '';
 }
 .filter-chips--chips .filter-chips__item--active {
-  border-color: rgb(var(--v-theme-on-surface));
-  background: rgb(var(--v-theme-on-surface));
-  color: rgb(var(--v-theme-surface));
+  border-color: rgb(var(--v-theme-pill));
+  background: rgb(var(--v-theme-pill));
+  color: rgb(var(--v-theme-on-pill));
+  font-weight: 700;
 }
-/* Onglets */
+/* Onglets : même forme que les onglets soulignés (design-system.css). */
 .filter-chips--tabs {
   gap: 4px;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .filter-chips--tabs .filter-chips__item {
-  min-height: 44px;
+  min-height: var(--hb-tab-height);
   margin-bottom: -1px;
-  padding: 0 14px;
-  border-bottom: 2px solid transparent;
+  padding: 0 16px;
+  border-bottom: var(--hb-tab-underline) solid transparent;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 .filter-chips--tabs .filter-chips__item--active {
   border-bottom-color: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-surface));
-  font-weight: 600;
+  font-weight: 700;
+}
+.filter-chips__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 .filter-chips__count {
-  color: rgb(var(--v-theme-faint));
-  font-size: 0.8125rem;
-  font-weight: 400;
+  color: inherit;
+  font-weight: inherit;
+}
+.filter-chips--tabs .filter-chips__count {
+  color: rgb(var(--v-theme-muted));
+}
+.filter-chips__count--warn,
+.filter-chips--tabs .filter-chips__count--warn {
+  color: rgb(var(--v-theme-warning));
 }
 .filter-chips--chips .filter-chips__item--active .filter-chips__count {
   color: inherit;
-}
-.filter-chips__count--warn {
-  color: rgb(var(--v-theme-warning));
 }
 </style>

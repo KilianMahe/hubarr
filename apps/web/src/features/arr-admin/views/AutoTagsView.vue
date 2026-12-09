@@ -6,6 +6,7 @@
 // se choisissent par leur nom et les conditions s'éditent avec les modèles de
 // l'instance (`/autotagging/schema`), comme celles des formats, au lieu d'ids
 // et d'un JSON brut.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { autoTagSchema, autoTagsPageSchema, type AutoTag } from '@hubarr/shared';
 import { msAdd, msDelete, msEdit } from '../../../components/symbols';
 import { computed, ref } from 'vue';
@@ -115,21 +116,15 @@ const labels = computed(() => ({
     <template #actions>
       <v-btn
         variant="text"
-        size="small"
         :to="{ name: `${ctx.kind.value}-tags`, params: { slug: ctx.slug.value } }"
         >{{ t(ctx.key('btn_tags')) }}</v-btn
       >
-      <v-btn
-        color="service"
-        size="small"
-        :prepend-icon="msAdd"
-        data-test="autotag-add"
-        @click="edit(null)"
-        >{{ t(ctx.key('btn_add')) }}</v-btn
-      >
+      <v-btn color="service" :prepend-icon="msAdd" data-test="autotag-add" @click="edit(null)">{{
+        t(ctx.key('btn_add'))
+      }}</v-btn>
     </template>
-    <v-card variant="flat" border>
-      <v-card-title class="text-title-medium">{{ t(ctx.key('rules_card_title')) }}</v-card-title>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
+      <h3 class="hb-table-card__head hb-table-card__title">{{ t(ctx.key('rules_card_title')) }}</h3>
       <v-table density="compact">
         <thead>
           <tr>
@@ -143,18 +138,23 @@ const labels = computed(() => ({
         <tbody>
           <tr v-for="rule in page?.rules ?? []" :key="rule.id" data-test="autotag-row">
             <td class="font-weight-medium">{{ rule.name }}</td>
-            <td>
+            <td :data-label="t(ctx.key('col_conditions'))">
               {{
                 t(ctx.key('conditions_count_tpl'), { count: (rule.specifications ?? []).length })
               }}
             </td>
             <td>
-              <v-chip v-for="tag in rule.tags ?? []" :key="tag" size="x-small" class="me-1">{{
-                tagLabel(tag)
-              }}</v-chip>
+              <StatusChip
+                v-for="tag in rule.tags ?? []"
+                :key="tag"
+                class="me-1"
+                :label="tagLabel(tag)"
+              />
             </td>
-            <td>{{ t(ctx.key(rule.removeTagsAutomatically ? 'yes' : 'no')) }}</td>
-            <td class="text-end text-no-wrap">
+            <td :data-label="t(ctx.key('col_remove_unmatched'))">
+              {{ t(ctx.key(rule.removeTagsAutomatically ? 'yes' : 'no')) }}
+            </td>
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 :icon="msEdit"
                 variant="text"

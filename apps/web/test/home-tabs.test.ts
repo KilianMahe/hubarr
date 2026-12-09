@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pages de l'accueil (lot 11, refonte §3) : Découverte, Explorateur et
 // Watchlist reliés par des onglets ; tableau de bord et calendrier dans la
-// navigation (barre latérale, barre du bas mobile) ; URL et page d'accueil inchangées.
+// navigation (barre latérale, dock mobile) ; URL et page d'accueil inchangées.
 import type { BootstrapServices } from '@hubarr/shared';
 import { defaultDisplayValues } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { useRoute } from 'vue-router';
 import { DISCOVER_TABS, visibleBottomNav } from '../src/app/home-tabs';
 import { bottomNavActive } from '../src/app/navigation';
-import { setLocale } from '../src/app/plugins/i18n';
+import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { RADARR_BOTTOM_NAV } from '../src/features/movies/radarr-pages';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, setViewportWidth, settle } from './helpers';
+import {
+  ADMIN,
+  bootstrapOf,
+  fakeFetch,
+  mountApp,
+  setViewportWidth,
+  settle,
+  WIDE_DESKTOP_WIDTH,
+} from './helpers';
 
 const desktopWidth = window.innerWidth;
+const t = (key: string) => i18n.global.t(key);
 
 beforeAll(async () => {
   await setLocale('en');
@@ -86,6 +95,7 @@ describe('onglets de Découvrir', () => {
 
 describe('shell', () => {
   it('grand écran : une entrée par page dans la barre latérale, onglets de Découvrir seuls', async () => {
+    setViewportWidth(WIDE_DESKTOP_WIDTH);
     fakeFetch({});
     const { wrapper, router } = await mountApp(
       '/calendrier',
@@ -97,6 +107,7 @@ describe('shell', () => {
     const calendar = wrapper.get('[data-drawer-item="calendar"]');
     expect(calendar.text()).toBe('Calendar');
     expect(calendar.classes()).toContain('v-list-item--active');
+    expect(calendar.attributes('aria-current')).toBe('page');
     expect(wrapper.get('[data-drawer-item="sidebar.nav.home"]').classes()).not.toContain(
       'v-list-item--active',
     );
@@ -140,13 +151,20 @@ describe('shell', () => {
     );
     await settle();
     const bar = wrapper.get('[data-test="mobile-nav"]');
-    expect(bar.findAll('.v-btn').map((item) => item.attributes('data-test'))).toEqual([
+    expect(bar.findAll('a').map((item) => item.attributes('data-test'))).toEqual([
       'mobile-nav-home',
       'mobile-nav-films',
       'mobile-nav-calendar',
       'mobile-nav-more',
     ]);
-    expect(bar.get('[data-test="mobile-nav-home"]').classes()).toContain('v-btn--active');
+    expect(bar.get('[data-test="mobile-nav-home"]').attributes('aria-current')).toBe('page');
+    // Seule l'entrée active porte son libellé ; les autres sont nommées par `aria-label`.
+    expect(bar.findAll('.hb-dock__label').map((label) => label.text())).toEqual([
+      t('sidebar.nav.home'),
+    ]);
+    expect(bar.get('[data-test="mobile-nav-films"]').attributes('aria-label')).toBe(
+      t('sidebar.nav.films'),
+    );
     expect(wrapper.find('[data-test="route-tabs"]').exists()).toBe(false);
     expect(wrapper.find('[data-test="nav-drawer"]').exists()).toBe(false);
 
@@ -160,13 +178,15 @@ describe('shell', () => {
       'home-tab-watchlist',
     ]);
     expect(tabs.get('[data-test="home-tab-explorer"]').attributes('aria-current')).toBe('page');
-    expect(wrapper.get('[data-test="mobile-nav-more"]').classes()).toContain('v-btn--active');
+    expect(wrapper.get('[data-test="mobile-nav-more"]').attributes('aria-current')).toBe('page');
     expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true);
 
     // Calendrier : entrée de la barre du bas (plus dans Plus) ; Téléchargements dans Plus.
     await router.push('/calendrier');
     await settle();
-    expect(wrapper.get('[data-test="mobile-nav-calendar"]').classes()).toContain('v-btn--active');
+    expect(wrapper.get('[data-test="mobile-nav-calendar"]').attributes('aria-current')).toBe(
+      'page',
+    );
     await router.push('/plus');
     await settle();
     const more = wrapper.get('[data-test="more-view"]');

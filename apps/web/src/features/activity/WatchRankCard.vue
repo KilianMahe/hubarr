@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Classement numéroté du résumé du visionnage (spectateurs, films, séries,
-// clients) : affiche, libellé (lien facultatif) et détail en mono
+// clients) : affiche, libellé (lien facultatif) et détail en chiffres tabulaires
 // (« 12 lectures · 8 h »). Partagé par le résumé des serveurs média (lot 8.1)
 // et le résumé de la semaine (lot 39).
 import type { WatchRankItem } from '@hubarr/shared';
@@ -55,7 +55,7 @@ const detail = (item: WatchRankItem) =>
           <span v-else class="watch-rank__label text-body-medium text-truncate">{{
             item.label
           }}</span>
-          <span class="text-body-small text-muted mono">{{ detail(item) }}</span>
+          <span class="text-body-small text-muted num">{{ detail(item) }}</span>
         </div>
       </li>
     </ol>

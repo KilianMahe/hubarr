@@ -19,7 +19,7 @@ Hubarr calls Lidarr from its own container: `localhost` means Hubarr itself. Use
 
 The **Music** page header shows the instance name, the artist count, the library size and whether the instance responds; with several instances, the selector next to **Music** switches instance on the same page.
 
-- **Filters** (all, monitored, unmonitored, missing tracks, complete), as tabs on a computer and chips on mobile, with counts.
+- **Filters** (all, monitored, unmonitored, missing tracks, complete) as pill chips with counts, next to the search field on a computer.
 - **Search** by artist name, disambiguation or genre (accents ignored), and **sort** by name, date added, size, album count or track count. The criteria are kept in the page address.
 - **Square posters**: under each poster, the state dot and the tracks present out of the tracks expected (complete, partial, missing, unmonitored), and the album count; the bar shows track progress. The **bookmark** monitors or unmonitors the artist without opening it.
 - **Add an artist** (button on a computer, floating **+** button on mobile): search Lidarr's metadata server by name (two letters at least). An artist already in the library opens its page; another one opens the form: root folder, quality profile, metadata profile, albums to monitor (all, future, missing, existing, latest, first or none) and **Search for missing albums**. The new artist's page opens once added.
@@ -28,7 +28,7 @@ The **Music** page header shows the instance name, the artist count, the library
 
 Clicking an artist opens its page, at `/medias/<slug>/musique/<id>`: square poster, background art, track state, type, status, album count, size, genres and links (MusicBrainz, Discogs…), then the actions: **Search monitored albums**, **Monitor**, **Refresh and scan** and **Delete the artist** (with or without its files, and optionally added to the import exclusion list). On mobile, a bar fixed at the bottom carries these actions.
 
-The biography follows, then the albums grouped by type (**Albums**, **EPs**, **Singles**…), most recent first: cover, year, tracks present and state. Each album can be monitored or searched from its line; clicking it opens its page.
+The biography follows, then the albums grouped by type (**Albums**, **EPs**, **Singles**…), most recent first: cover, year, tracks present and state. Each album is one line in a rounded card; it can be monitored or searched from its line, and clicking it opens its page.
 
 ## Album page
 
@@ -36,8 +36,8 @@ The album page (`/medias/<slug>/musique/albums/<id>`) shows the cover, the artis
 
 ## Releases and queue
 
-- **Releases** (`/medias/<slug>/musique/sorties`): monitored albums released in the last 14 days or expected in the next 90, in two blocks (**Upcoming**, then **Recent**). An album opens its page.
-- **Queue** (`/medias/<slug>/musique/file-attente`): albums being downloaded or imported, with progress, time left, client, quality and Lidarr's messages, read again every 10 seconds. An album opens its page; the bin removes the download, optionally from the client and adding the release to the blocklist.
+- **Releases** (`/medias/<slug>/musique/sorties`): monitored albums released in the last 14 days or expected in the next 90, in two blocks (**Upcoming**, then **Recent**) with their count, one album per line (cover, title and state, then artist, type and date). An album opens its page.
+- **Queue** (`/medias/<slug>/musique/file-attente`): albums being downloaded or imported, with progress, time left, client, quality and Lidarr's messages, read again every 10 seconds, one album per line in a rounded card. An album opens its page; the bin removes the download, optionally from the client and adding the release to the blocklist.
 
 ## Administration
 

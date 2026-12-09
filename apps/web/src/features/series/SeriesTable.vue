@@ -85,6 +85,12 @@ function statusLabel(status: string): string {
             <span v-if="entry.year !== null" class="text-muted font-weight-regular">
               ({{ entry.year }})</span
             >
+            <div
+              v-if="entry.missingEpisodes !== undefined"
+              class="text-body-small text-muted font-weight-regular"
+            >
+              {{ t('media.library.missing_language.episodes', { count: entry.missingEpisodes }) }}
+            </div>
           </td>
           <td>
             <v-chip size="x-small" label variant="tonal">{{ entry.seasonCount }}</v-chip>

@@ -15,6 +15,8 @@ Hubarr drives [Bazarr](https://www.bazarr.media): missing subtitles for movies a
 - **Series episodes**: season, episode, title, audio languages and status; **Search** on an episode without subtitles.
 - **History**: subtitles downloaded for movies and episodes.
 
+**Movies** and **Series** look like the Radarr library: search field, filters as pill chips, language and sort on the right, posters with their state badge (two columns on mobile). Episodes and history are tables in a rounded card on a computer and one line per item on mobile. The **subtitle search** fills the screen on mobile, one result per line.
+
 The **subtitle search** lists provider results (language, hearing impaired, forced, score, release, uploader); **Download** installs the chosen one.
 
 ## Badges in the libraries

@@ -20,7 +20,7 @@ L'assistant d'installation crée le premier administrateur. Hubarr en garde touj
 
 ## Comptes Plex
 
-Quand [Plex](./plex.md) est configuré, **Paramètres → Utilisateurs** affiche un bloc **Plex**.
+Quand [Plex](./plex.md) est configuré, **Paramètres → Utilisateurs** affiche une carte **Plex** sous la liste des comptes.
 
 ### Importer depuis Plex
 
@@ -45,7 +45,7 @@ Hubarr ne garde pas le jeton Plex de la personne qui se connecte : il ne lit que
 
 ## Comptes Emby et Jellyfin
 
-Quand [Emby](./emby.md) ou [Jellyfin](./jellyfin.md) est configuré, **Paramètres → Utilisateurs** affiche un bloc **Emby** (ou **Jellyfin**), qui fonctionne comme celui de Plex.
+Quand [Emby](./emby.md) ou [Jellyfin](./jellyfin.md) est configuré, **Paramètres → Utilisateurs** affiche une carte **Emby** (ou **Jellyfin**), qui fonctionne comme celle de Plex.
 
 ### Importer depuis Emby ou Jellyfin
 
@@ -72,12 +72,12 @@ Activez **Connexion avec Emby** (**Connexion avec Jellyfin**) pour ajouter le bo
 
 ## Authentification unique (OpenID Connect)
 
-Hubarr peut connecter les utilisateurs par un fournisseur OpenID Connect : [Authentik](https://goauthentik.io/), [Authelia](https://www.authelia.com/), [Keycloak](https://www.keycloak.org/), [Pocket ID](https://pocket-id.org/) ou tout autre. Le bloc **Authentification unique (OpenID Connect)** de **Paramètres → Utilisateurs** la règle.
+Hubarr peut connecter les utilisateurs par un fournisseur OpenID Connect : [Authentik](https://goauthentik.io/), [Authelia](https://www.authelia.com/), [Keycloak](https://www.keycloak.org/), [Pocket ID](https://pocket-id.org/) ou tout autre. La carte **Authentification unique (OpenID Connect)** de **Paramètres → Utilisateurs** la règle.
 
 ### Régler le fournisseur
 
 1. Chez le fournisseur, créez une application (client) OpenID Connect pour Hubarr :
-   - **URL de retour** (redirect URI) : l'**URL de retour** affichée dans le bloc de Hubarr (bouton de copie), par exemple `https://hubarr.exemple.fr/api/auth/oidc/callback` ;
+   - **URL de retour** (redirect URI) : l'**URL de retour** affichée dans la carte de Hubarr (bouton de copie), par exemple `https://hubarr.exemple.fr/api/auth/oidc/callback` ;
    - type d'autorisation **authorization code**, scopes `openid profile email` ;
    - un client **confidentiel** avec un secret (envoyé en `client_secret_basic`, ou en `client_secret_post` si le fournisseur n'accepte que lui), ou un client **public** sans secret : Hubarr utilise toujours PKCE (S256) ;
    - des ID tokens signés par une clé asymétrique (RS256, PS256, ES256, EdDSA…) : HS256 n'est pas accepté.
@@ -108,7 +108,7 @@ Quand l'authentification unique est activée, la carte **Authentification unique
 
 ### Valider les comptes
 
-Une personne inconnue qui se connecte crée une demande dans **En attente de validation**, en tête du bloc, et les admins reçoivent une fois la [notification](./notifications.md#evenements) **Compte en attente de validation**. La ligne montre le nom et l'adresse transmis par le fournisseur (**adresse non vérifiée** si elle ne l'est pas) et la dernière tentative.
+Une personne inconnue qui se connecte crée une demande dans **En attente de validation**, en tête de la carte, et les admins reçoivent une fois la [notification](./notifications.md#evenements) **Compte en attente de validation**. La ligne montre le nom et l'adresse transmis par le fournisseur (**adresse non vérifiée** si elle ne l'est pas) et la dernière tentative.
 
 - **Valider** ouvre le rôle et les droits du compte à créer, comme pour un import. Le compte n'a **pas de mot de passe local**, l'adresse du fournisseur si aucun compte ne l'utilise déjà (sinon `oidc-<id>@oidc.invalid`, modifiable ensuite) et le nom transmis par le fournisseur.
 - **Refuser** supprime la demande ; une nouvelle tentative de connexion en crée une nouvelle.

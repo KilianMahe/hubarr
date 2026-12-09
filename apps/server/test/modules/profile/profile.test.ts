@@ -205,6 +205,7 @@ describe('POST /api/profil/preferences', () => {
     torrentsFilter: 'downloading',
     downloadsSort: 'added',
     refreshRate: 'eco',
+    dock: ['downloads', 'home'],
   } as const;
 
   it('enregistre les préférences du compte, relues par le bootstrap', async () => {
@@ -215,6 +216,24 @@ describe('POST /api/profil/preferences', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual(PREFS);
     expect(await bootstrap()).toEqual(PREFS);
+  });
+
+  it('dock : absent, il reste inchangé ; plus de quatre entrées ou un doublon sont refusés', async () => {
+    expect((await browser.post('/api/profil/preferences', PREFS)).statusCode).toBe(200);
+    const { dock: _dock, ...withoutDock } = PREFS;
+    const kept = await browser.post('/api/profil/preferences', {
+      ...withoutDock,
+      refreshRate: 'fast',
+    });
+    expect(kept.json()).toEqual({ ...PREFS, refreshRate: 'fast' });
+    const tooMany = ['home', 'films', 'series', 'calendar', 'discover'];
+    expect(
+      (await browser.post('/api/profil/preferences', { ...PREFS, dock: tooMany })).statusCode,
+    ).toBe(400);
+    const twice = ['home', 'home'];
+    expect(
+      (await browser.post('/api/profil/preferences', { ...PREFS, dock: twice })).statusCode,
+    ).toBe(400);
   });
 
   it('refuse une valeur inconnue et exige le jeton CSRF', async () => {

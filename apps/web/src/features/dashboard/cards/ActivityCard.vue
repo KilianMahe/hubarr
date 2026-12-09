@@ -17,7 +17,9 @@ import ActivityPanel from '../../activity/ActivityPanel.vue';
 import SessionDetailDialog from '../../activity/SessionDetailDialog.vue';
 import TautulliMetadataDialog from '../../activity/TautulliMetadataDialog.vue';
 import { LIVE_POLL_MS, dashboardApi, relativeDate } from '../dashboard-api';
+import { isOneRow, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
+import { ACTIVITY_ROUTES } from '../../activity/activity-nav';
 import { useLiveQuery } from '../../../app/live';
 import { isConfigured } from '../../../app/services';
 
@@ -40,6 +42,10 @@ const query = useQuery({
   }),
   retry: false,
 });
+// Case d’une rangée (PC, ou S et M sur mobile) : lectures en cours seules,
+// sans onglets ni ligne de résumé, affiche réduite.
+const size = useWidgetSize();
+const compact = computed(() => isOneRow(size.value));
 const tab = ref<'now' | 'recent' | null>(null);
 watch(
   () => query.data.value,
@@ -67,17 +73,18 @@ function openSession(item: ActivitySession): void {
     v-if="query.data.value?.available !== false"
     :title="t(source === 'tracearr' ? 'dashboard.plex.title_tracearr' : 'dashboard.plex.title')"
     :icon="msPlayCircleFill"
-    :to="{ name: source }"
+    :to="{ name: ACTIVITY_ROUTES.now.name }"
     :link-label="t('dashboard.plex.open_cta')"
     data-test="card-activity"
   >
-    <v-tabs v-model="tab" density="compact" class="mb-2">
+    <v-tabs v-if="!compact" v-model="tab" density="compact" class="mb-2">
       <v-tab value="now">{{ t('dashboard.plex.tab.now') }}</v-tab>
       <v-tab value="recent">{{ t('dashboard.plex.tab.recent') }}</v-tab>
     </v-tabs>
     <ActivityPanel
-      v-if="tab !== 'recent'"
+      v-if="tab !== 'recent' || compact"
       compact
+      :dense="compact"
       :activity="query.data.value?.activity ?? undefined"
       :service="source"
       empty-key="dashboard.plex.empty"

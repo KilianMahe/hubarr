@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Détail d'un torrent sur mobile (plan des écarts B5, maquette
-// `MobileDownloadDetail`) : écran plein, retour et client en tête, nom en
-// mono, progression en grand avec l'état, débits et fin estimée ; film ou
+// `MobileDownloadDetail`) : écran plein, retour et client en tête, nom,
+// progression en grand avec l'état, débits et fin estimée ; film ou
 // série lié (catégorie Radarr/Sonarr, lien vers sa fiche) ; infos (taille,
 // seeds · pairs, ratio, catégorie, ajout, dossier). Barre d'actions fixe :
 // Pause ou Reprise (50 px), Forcer (qBittorrent), Fichiers et pairs (fiche
@@ -122,11 +122,11 @@ function openLinked(): void {
       </header>
 
       <div class="dl-detail__body">
-        <h2 class="dl-detail__name mono">{{ torrent.name }}</h2>
+        <h2 class="dl-detail__name">{{ torrent.name }}</h2>
 
         <section class="dl-card dl-progress">
           <div class="dl-progress__head">
-            <span class="dl-progress__value mono"
+            <span class="dl-progress__value num"
               >{{ Math.floor(torrent.progress) }}<small>%</small></span
             >
             <StatusDot
@@ -142,15 +142,15 @@ function openLinked(): void {
           <dl class="dl-progress__stats">
             <div>
               <dt>{{ t('downloads.detail.receive') }}</dt>
-              <dd class="mono">{{ format.speed(torrent.dlSpeed) }}</dd>
+              <dd class="num">{{ format.speed(torrent.dlSpeed) }}</dd>
             </div>
             <div>
               <dt>{{ t('downloads.detail.send') }}</dt>
-              <dd class="mono">{{ format.speed(torrent.upSpeed) }}</dd>
+              <dd class="num">{{ format.speed(torrent.upSpeed) }}</dd>
             </div>
             <div>
               <dt>{{ t('downloads.detail.eta') }}</dt>
-              <dd class="mono">{{ torrent.eta === null ? '—' : duration(torrent.eta) }}</dd>
+              <dd class="num">{{ torrent.eta === null ? '—' : duration(torrent.eta) }}</dd>
             </div>
           </dl>
         </section>
@@ -175,7 +175,7 @@ function openLinked(): void {
         <dl class="dl-card dl-infos">
           <div v-for="[key, value] in infos" :key="key" class="dl-infos__row">
             <dt>{{ t(key) }}</dt>
-            <dd class="mono text-truncate" :title="value">{{ value }}</dd>
+            <dd class="num text-truncate" :title="value">{{ value }}</dd>
           </div>
         </dl>
       </div>

@@ -5,6 +5,7 @@
 // propres à la famille, ajout, modification, test, suppression confirmée ;
 // métadonnées : activer ou désactiver d'un clic (leurs réglages, n° 425-426,
 // n'ont pas d'écran dans l'original : API seule).
+import StatusChip from '../../components/ds/StatusChip.vue';
 import { providerListSchema, providerTestResponseSchema, type Provider } from '@hubarr/shared';
 import {
   msAdd,
@@ -188,21 +189,19 @@ const triggerLabel = (name: string) => {
           router.hasRoute('radarr-suggestions')
         "
         variant="text"
-        size="small"
         :to="{ name: 'radarr-suggestions', params: { slug: ctx.slug.value } }"
         >{{ t(ctx.key('suggestions')) }}</v-btn
       >
       <v-btn
         v-if="spec.canAdd"
         color="service"
-        size="small"
         :prepend-icon="msAdd"
         data-test="provider-add"
         @click="edit(null)"
         >{{ t(ctx.key('add')) }}</v-btn
       >
     </template>
-    <v-card variant="flat" border>
+    <v-card variant="outlined" class="hb-table-card hb-table-card--stack">
       <v-table density="compact">
         <thead>
           <tr>
@@ -232,20 +231,18 @@ const triggerLabel = (name: string) => {
           <tr v-for="item in items" :key="item.id" data-test="provider-row">
             <td class="font-weight-medium">{{ item.name ?? '—' }}</td>
             <td>
-              <v-chip size="x-small" label variant="tonal">{{
-                item.implementationName ?? item.implementation ?? '—'
-              }}</v-chip>
+              <StatusChip :label="item.implementationName ?? item.implementation ?? '—'" />
             </td>
             <template v-if="family === 'indexers'">
-              <td>{{ yesNo(item.enableRss === true) }}</td>
-              <td>
+              <td :data-label="t(ctx.key('col_rss'))">{{ yesNo(item.enableRss === true) }}</td>
+              <td :data-label="t(ctx.key('col_search'))">
                 {{
                   yesNo(
                     item.enableAutomaticSearch === true || item.enableInteractiveSearch === true,
                   )
                 }}
               </td>
-              <td>{{ text(item.priority) }}</td>
+              <td :data-label="t(ctx.key('col_priority'))">{{ text(item.priority) }}</td>
             </template>
             <template v-else-if="family === 'downloadClients'">
               <td class="text-muted">
@@ -254,32 +251,29 @@ const triggerLabel = (name: string) => {
                   >:{{ text(fieldValue(item, 'port')) }}</template
                 >
               </td>
-              <td>{{ yesNo(enabled(item)) }}</td>
-              <td>{{ text(item.priority) }}</td>
+              <td :data-label="t(ctx.key('col_enabled'))">{{ yesNo(enabled(item)) }}</td>
+              <td :data-label="t(ctx.key('col_priority'))">{{ text(item.priority) }}</td>
             </template>
             <template v-else-if="family === 'importLists'">
-              <td>{{ yesNo(enabled(item)) }}</td>
+              <td :data-label="t(ctx.key('col_enabled'))">{{ yesNo(enabled(item)) }}</td>
               <td class="text-muted">{{ lists.profileName(item.qualityProfileId) }}</td>
               <td class="text-muted">{{ text(item.rootFolderPath) }}</td>
             </template>
             <td v-else-if="family === 'notifications'">
-              <v-chip
+              <StatusChip
                 v-for="name in activeTriggers(item)"
                 :key="name"
-                size="x-small"
                 class="me-1 mb-1"
-                >{{ triggerLabel(name) }}</v-chip
-              >
+                :label="triggerLabel(name)"
+              />
             </td>
             <td v-else>
-              <v-chip
-                size="x-small"
+              <StatusChip
                 :color="enabled(item) ? 'success' : undefined"
-                variant="tonal"
-                >{{ yesNo(enabled(item)) }}</v-chip
-              >
+                :label="yesNo(enabled(item))"
+              />
             </td>
-            <td class="text-end text-no-wrap">
+            <td class="text-end text-no-wrap hb-cell-actions">
               <v-btn
                 v-if="family === 'metadata'"
                 :icon="enabled(item) ? msCancelFill : msCheckCircleFill"

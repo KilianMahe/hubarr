@@ -3,16 +3,17 @@
 // Carte d'affiche d'un film (vues grille et mur), sur `PosterCard` : puce de
 // statut en clair, qualité, titre et année (P5b.1 F3) ; badge de sous-titres
 // Bazarr et « Vu » (Tracearr, lot 7) en bas à gauche. Un clic ouvre la fiche ; le marque-page bascule le
-// suivi (`hover-monitor-btn-film`).
+// suivi (`hover-monitor-btn-film`). Sous-titre : année, plus qualité ou état sur mobile.
 import type { MovieLibraryItem } from '@hubarr/shared';
 import { msBookmark, msBookmarkFill } from '../../components/symbols';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
 import PosterCard from '../../components/ds/PosterCard.vue';
 import WatchedBadge from '../activity/WatchedBadge.vue';
 import SubtitleBadge from '../bazarr/SubtitleBadge.vue';
 import type { SubtitleBadgeStatus } from '../bazarr/bazarr-api';
-import { STATUS_COLORS, displayStatusOf, statusLabelKey } from './library';
+import { STATUS_COLORS, displayStatusOf, posterSubtitle, statusLabelKey } from './library';
 import { posterUrl, statusTitle } from './movie-display';
 import { pageReadOnly } from '../../app/access';
 
@@ -34,6 +35,7 @@ const emit = defineEmits<{
   subtitles: [];
 }>();
 const { t } = useI18n();
+const { smAndDown } = useDisplay();
 
 const status = computed(() => {
   const value = displayStatusOf(props.movie);
@@ -43,6 +45,10 @@ const status = computed(() => {
     title: statusTitle(t, props.movie),
   };
 });
+// Sous-titre : année, puis qualité ou état sur mobile (`B2-Films`).
+const subtitleText = computed(() =>
+  posterSubtitle(props.movie, smAndDown.value, status.value.label),
+);
 const poster = computed(() => posterUrl(props.movie.poster, props.compact ? 'w185' : 'w342'));
 const monitorLabel = computed(() =>
   t(props.movie.monitored ? 'media.films.detail.unfollow' : 'media.films.detail.follow'),
@@ -52,7 +58,7 @@ const monitorLabel = computed(() =>
 <template>
   <PosterCard
     :title="movie.title"
-    :subtitle="movie.year === null ? null : String(movie.year)"
+    :subtitle="subtitleText"
     :image="poster"
     :status="status"
     :quality="movie.quality"
@@ -83,7 +89,7 @@ const monitorLabel = computed(() =>
         data-test="movie-card-monitor"
         @click="!selectMode && !pageReadOnly && emit('monitor')"
       >
-        <v-icon :icon="movie.monitored ? msBookmarkFill : msBookmark" size="20" />
+        <v-icon :icon="movie.monitored ? msBookmarkFill : msBookmark" size="16" />
       </component>
     </template>
   </PosterCard>

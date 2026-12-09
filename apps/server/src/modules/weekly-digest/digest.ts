@@ -32,10 +32,10 @@ import type { FastifyInstance } from 'fastify';
 import { coverFile as chaptarrCover } from '../../integrations/chaptarr/normalize';
 import { coverFile as lidarrCover } from '../../integrations/lidarr/normalize';
 import { TautulliClient } from '../../integrations/activity/tautulli';
-import { TracearrClient } from '../../integrations/activity/tracearr';
 import { tmdbSized } from '../../integrations/tmdb/client';
 import { httpFor } from '../activity/routes';
 import { plexHistoryScan, plexWatchSummary } from '../activity/plex-history';
+import { storedTracearrSummary } from '../activity/tracearr-stored';
 import { listEnabledInstances, type InstanceRow } from '../instances/instances';
 import { collectMovies, collectSeries } from '../media/library';
 import { chaptarrClient, lidarrClient, radarrClient, sonarrClient } from '../services/clients';
@@ -313,10 +313,7 @@ async function watchSummary(
   nowMs: number,
 ): Promise<WatchSummary> {
   if (source === 'tracearr') {
-    return new TracearrClient(httpFor(app, 'tracearr'), app.cache.store).summary(
-      WEEKLY_DIGEST_DAYS,
-      nowMs,
-    );
+    return storedTracearrSummary(app, WEEKLY_DIGEST_DAYS, nowMs);
   }
   if (source === 'tautulli') {
     return new TautulliClient(httpFor(app, 'tautulli')).summary(WEEKLY_DIGEST_DAYS);
@@ -331,6 +328,7 @@ async function watchSummary(
       topMovies: [],
       topShows: [],
       topClients: [],
+      daily: [],
       truncated: false,
     };
   }

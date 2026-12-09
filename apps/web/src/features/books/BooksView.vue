@@ -28,6 +28,7 @@ import LibraryPagination from '../../components/LibraryPagination.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
 import PullToRefresh from '../../components/ds/PullToRefresh.vue';
+import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import type { FilterChipOption } from '../../components/ds/types';
 import { msAdd, msMenuBook, msSearch } from '../../components/symbols';
 import BookAddDialog from './BookAddDialog.vue';
@@ -100,7 +101,12 @@ const mediaItems = computed(() =>
           : value === 'ebook'
             ? stats.ebooks
             : stats.audiobooks;
-    return { value, label: t(`books.media_filter.${value}`), count };
+    const label = t(`books.media_filter.${value}`);
+    return {
+      value,
+      label: count === null ? label : `${label} · ${count}`,
+      dataTest: `books-media-${value}`,
+    };
   }),
 );
 const sortItems = computed(() =>
@@ -168,16 +174,15 @@ function onAdded(id: number | null): void {
 </script>
 
 <template>
-  <v-container fluid class="books-view" data-test="chaptarr-page">
+  <v-container fluid class="books-view hb-page" data-test="chaptarr-page">
     <ServiceDownBanner service="chaptarr" />
     <ChaptarrNav :subtitle="subtitle">
       <v-btn
         v-if="mdAndUp"
         v-write
         :prepend-icon="msAdd"
-        color="service"
+        color="primary"
         variant="flat"
-        size="small"
         data-test="books-add"
         @click="addOpen = true"
         >{{ t('books.add.title') }}</v-btn
@@ -192,61 +197,45 @@ function onAdded(id: number | null): void {
     </EmptyState>
 
     <template v-if="data !== undefined">
-      <FilterChips
-        :model-value="query.filter"
-        :options="filterOptions"
-        :variant="mdAndUp ? 'tabs' : 'chips'"
-        :label="t('books.filters.label')"
-        test-prefix="books-filter"
-        class="mb-3"
-        @update:model-value="(filter: BookFilter) => navigate({ filter })"
-      />
-      <div class="books-toolbar mb-2">
-        <v-btn-toggle
-          :model-value="query.media"
-          mandatory
-          density="compact"
-          variant="outlined"
-          divided
-          color="service-text"
-          :aria-label="t('books.media_filter.label')"
-          class="books-toolbar__media"
-          data-test="books-media"
-          @update:model-value="(media: BookMediaFilter) => navigate({ media })"
-        >
-          <v-btn
-            v-for="item in mediaItems"
-            :key="item.value"
-            :value="item.value"
-            size="small"
-            :data-test="`books-media-${item.value}`"
-            >{{ item.label
-            }}<span v-if="item.count !== null" class="books-toolbar__count mono">{{
-              item.count
-            }}</span></v-btn
-          >
-        </v-btn-toggle>
-        <v-text-field
+      <!-- Barre d'outils (design/cinema/DESIGN.md §4 bis, sur `PC-Films`) :
+           recherche, filtres en puces avec compteurs, type de média en
+           segmenté, tri à droite ; sur mobile, la recherche est dans la barre
+           du haut. -->
+      <div class="books-toolbar mb-4">
+        <v-filter-field
           v-if="mdAndUp"
           :model-value="search"
           :prepend-inner-icon="msSearch"
           :placeholder="t('books.library.search')"
           :aria-label="t('books.library.search')"
-          density="compact"
           variant="outlined"
-          hide-details
           clearable
           class="books-toolbar__search"
           data-test="books-search"
           @update:model-value="onSearch"
         />
-        <v-select
+        <FilterChips
+          :model-value="query.filter"
+          :options="filterOptions"
+          :label="t('books.filters.label')"
+          test-prefix="books-filter"
+          class="books-toolbar__filters"
+          @update:model-value="(filter: BookFilter) => navigate({ filter })"
+        />
+        <SegmentedControl
+          :model-value="query.media"
+          :options="mediaItems"
+          :aria-label="t('books.media_filter.label')"
+          :block="!mdAndUp"
+          class="books-toolbar__media"
+          data-test="books-media"
+          @update:model-value="(media: BookMediaFilter) => navigate({ media })"
+        />
+        <v-filter-select
           :model-value="query.sort"
           :items="sortItems"
           :label="t('books.sort.label')"
-          density="compact"
           variant="outlined"
-          hide-details
           class="books-toolbar__sort"
           data-test="books-sort"
           @update:model-value="(sort: BookSort) => navigate({ sort })"
@@ -298,7 +287,7 @@ function onAdded(id: number | null): void {
       />
     </template>
     <div v-else-if="library.isPending.value" class="d-flex justify-center pa-8">
-      <v-progress-circular indeterminate color="service" />
+      <v-progress-circular indeterminate color="primary" />
     </div>
 
     <BookAddDialog v-model="addOpen" @added="onAdded" @show="openBook" />
@@ -309,16 +298,16 @@ function onAdded(id: number | null): void {
 .books-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
-}
-.books-toolbar__count {
-  margin-inline-start: 6px;
-  opacity: 0.7;
+  gap: 12px;
 }
 .books-toolbar__search {
   flex: 1 1 260px;
   max-width: 420px;
+}
+.books-toolbar__filters {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .books-toolbar__sort {
   flex: 0 0 200px;
@@ -326,23 +315,33 @@ function onAdded(id: number | null): void {
 }
 .books-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 20px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px 18px;
   transition: opacity 0.15s;
 }
 .books-grid--loading {
   opacity: 0.6;
 }
-@media (max-width: 599px) {
-  .books-grid {
-    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-    gap: 12px 10px;
+/* Sous 1800 px, les puces passent sur leur propre rangée, sous la recherche,
+   le type de média et le tri (comme les Séries). */
+@media (max-width: 1799px) {
+  .books-toolbar__filters {
+    flex: 1 1 100%;
+    order: 1;
   }
-  .books-toolbar__media {
+}
+@media (max-width: 959px) {
+  .books-toolbar__filters,
+  .books-toolbar__media,
+  .books-toolbar__sort {
     flex: 1 1 100%;
   }
-  .books-toolbar__sort {
-    flex: 1 1 auto;
+}
+/* Mobile : deux colonnes (comme `B2-Films`). */
+@media (max-width: 599px) {
+  .books-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
   }
 }
 </style>

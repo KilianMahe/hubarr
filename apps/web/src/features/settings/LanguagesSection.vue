@@ -14,16 +14,21 @@ import {
   type LanguagesSaveRequest,
 } from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { reactive, watch } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
+import { arrLanguageName, languageNameFromCode } from '../../app/language-names';
 import { setLocale } from '../../app/plugins/i18n';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msLan, msTranslate } from '../../components/symbols';
 import { SETTINGS_KEY } from './settings-api';
+import SettingsSectionHead from './SettingsSectionHead.vue';
 
 const LANGUAGES_KEY = ['admin', 'settings', 'languages'] as const;
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const notify = useNotifyStore();
 const session = useSessionStore();
 const queryClient = useQueryClient();
@@ -122,24 +127,33 @@ const save = useMutation({
   },
 });
 
-const uiItems = [
-  { value: 'fr', title: 'Français' },
-  { value: 'en', title: 'English' },
-];
+// Noms de langue dans la langue de l'interface, quelle que soit leur source
+// (codes de Hubarr, Prowlarr et Seerr ; noms anglais de Radarr et Sonarr).
+const uiItems = computed(() =>
+  ['fr', 'en'].map((value) => ({
+    value,
+    title: languageNameFromCode(value, locale.value) ?? value,
+  })),
+);
 const metadataItems = LANGUAGES_SECTION_METADATA.map((value) => ({
   value,
   title: t(displayOptionLabelKey('display_metadata_language', value)),
 }));
 const idItems = (available: { id: number; name: string }[]) =>
-  available.map((row) => ({ value: row.id, title: row.name }));
+  available.map((row) => ({ value: row.id, title: arrLanguageName(row.name, locale.value, t) }));
 const codeItems = (available: Record<string, string>) =>
-  Object.entries(available).map(([value, title]) => ({ value, title }));
+  Object.entries(available).map(([value, title]) => ({
+    value,
+    title: languageNameFromCode(value, locale.value) ?? title,
+  }));
 </script>
 
 <template>
   <section id="section-languages" data-section="languages">
-    <h2 class="text-title-large mb-1">{{ t('admin.languages.tab_label') }}</h2>
-    <p class="text-body-medium text-muted mb-4">{{ t('admin.languages.description') }}</p>
+    <SettingsSectionHead
+      :title="t('admin.languages.tab_label')"
+      :description="t('admin.languages.description')"
+    />
 
     <v-progress-linear v-if="languages.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="languages.isError.value" type="error" variant="tonal">{{
@@ -147,173 +161,172 @@ const codeItems = (available: Record<string, string>) =>
     }}</v-alert>
     <form
       v-else-if="languages.data.value"
+      class="hb-stack"
       @submit.prevent="languages.data.value && save.mutate(languages.data.value)"
     >
-      <v-card variant="outlined" class="mb-4">
-        <v-card-title class="text-title-medium">{{
-          t('admin.languages.hubarr_section')
-        }}</v-card-title>
-        <v-card-text>
-          <v-row>
-            <v-col cols="12" md="6">
-              <v-select
-                v-model="form.hubarrUi"
-                :items="uiItems"
-                :label="t('admin.languages.hubarr_ui_label')"
-                :hint="t('admin.languages.hubarr_ui_help')"
-                persistent-hint
-                data-test="hubarr-ui"
-              />
-            </v-col>
-            <v-col cols="12" md="6">
-              <v-select
-                v-model="form.hubarrMetadata"
-                :items="metadataItems"
-                :label="t('admin.languages.hubarr_metadata_label')"
-                :hint="t('admin.languages.hubarr_metadata_help')"
-                persistent-hint
-              />
-            </v-col>
-          </v-row>
-        </v-card-text>
-      </v-card>
-
-      <v-card variant="outlined" class="mb-4">
-        <v-card-title class="text-title-medium">{{
-          t('admin.languages.services_section')
-        }}</v-card-title>
-        <v-card-text class="d-flex flex-column ga-4">
-          <div>
-            <div class="text-title-small mb-2">Radarr</div>
-            <p v-if="languages.data.value.radarr.length === 0" class="text-body-medium text-muted">
-              {{ t('admin.languages.not_configured') }}
-            </p>
-            <v-row
-              v-for="row in languages.data.value.radarr"
-              :key="row.slug"
-              :data-language-row="`radarr:${row.slug}`"
-              density="compact"
-            >
-              <v-col cols="12" md="4" class="d-flex align-center text-body-large">{{
-                row.name
-              }}</v-col>
-              <v-col v-if="row.error" cols="12" md="8" class="text-error">{{
-                t('admin.languages.unreachable')
-              }}</v-col>
-              <template v-else>
-                <v-col cols="12" md="4">
-                  <v-select
-                    :model-value="form.radarrUi[row.slug] ?? null"
-                    :items="idItems(row.available)"
-                    :label="t('admin.languages.radarr_ui_label')"
-                    @update:model-value="
-                      (value: number | null) => (form.radarrUi[row.slug] = value)
-                    "
-                  />
-                </v-col>
-                <v-col cols="12" md="4">
-                  <v-select
-                    :model-value="form.radarrInfo[row.slug] ?? null"
-                    :items="idItems(row.available)"
-                    :label="t('admin.languages.radarr_info_label')"
-                    @update:model-value="
-                      (value: number | null) => (form.radarrInfo[row.slug] = value)
-                    "
-                  />
-                </v-col>
-              </template>
-            </v-row>
-            <p v-if="languages.data.value.radarr.length > 0" class="text-body-small text-muted">
-              {{ t('admin.languages.radarr_info_help') }}
-            </p>
-          </div>
-
-          <div>
-            <div class="text-title-small mb-2">Sonarr</div>
-            <p v-if="languages.data.value.sonarr.length === 0" class="text-body-medium text-muted">
-              {{ t('admin.languages.not_configured') }}
-            </p>
-            <v-row
-              v-for="row in languages.data.value.sonarr"
-              :key="row.slug"
-              :data-language-row="`sonarr:${row.slug}`"
-              density="compact"
-            >
-              <v-col cols="12" md="4" class="d-flex align-center text-body-large">{{
-                row.name
-              }}</v-col>
-              <v-col v-if="row.error" cols="12" md="8" class="text-error">{{
-                t('admin.languages.unreachable')
-              }}</v-col>
-              <v-col v-else cols="12" md="4">
-                <v-select
-                  :model-value="form.sonarrUi[row.slug] ?? null"
-                  :items="idItems(row.available)"
-                  :label="t('admin.languages.sonarr_ui_label')"
-                  @update:model-value="(value: number | null) => (form.sonarrUi[row.slug] = value)"
-                />
-              </v-col>
-            </v-row>
-            <p v-if="languages.data.value.sonarr.length > 0" class="text-body-small text-muted">
-              {{ t('admin.languages.sonarr_info_unavailable') }}
-            </p>
-          </div>
-
-          <v-row
-            v-for="service in ['prowlarr', 'seerr'] as const"
-            :key="service"
+      <SettingsCard :title="t('admin.languages.hubarr_section')" :icon="msTranslate">
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.languages.hubarr_ui_label')"
+          :help="t('admin.languages.hubarr_ui_help')"
+        >
+          <v-select
+            v-model="form.hubarrUi"
+            :items="uiItems"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
             density="compact"
-            :data-language-row="service"
-          >
-            <v-col cols="12" md="4" class="d-flex align-center text-title-small">{{
-              service === 'prowlarr' ? 'Prowlarr' : 'Seerr'
-            }}</v-col>
-            <v-col
-              v-if="!languages.data.value[service].configured"
-              cols="12"
-              md="8"
-              class="text-muted"
-            >
-              {{ t('admin.languages.not_configured') }}
-            </v-col>
-            <v-col
-              v-else-if="languages.data.value[service].error"
-              cols="12"
-              md="8"
-              class="text-error"
-            >
-              {{ t('admin.languages.unreachable') }}
-            </v-col>
-            <v-col v-else cols="12" md="4">
-              <v-select
-                v-if="service === 'prowlarr'"
-                v-model="form.prowlarrUi"
-                :items="codeItems(languages.data.value.prowlarr.available)"
-                :label="t('admin.languages.prowlarr_ui_label')"
-              />
-              <v-select
-                v-else
-                v-model="form.seerrUi"
-                :items="codeItems(languages.data.value.seerr.available)"
-                :label="t('admin.languages.jellyseerr_ui_label')"
-                :hint="t('admin.languages.info_jellyseerr_global')"
-                persistent-hint
-              />
-            </v-col>
-          </v-row>
-          <p class="text-body-small text-muted">{{ t('admin.languages.info_existing_items') }}</p>
-        </v-card-text>
-      </v-card>
+            hide-details
+            data-test="hubarr-ui"
+            data-setting="hubarr-ui"
+          />
+        </SettingRow>
+        <SettingRow
+          v-slot="{ labelId, helpId }"
+          :title="t('admin.languages.hubarr_metadata_label')"
+          :help="t('admin.languages.hubarr_metadata_help')"
+        >
+          <v-select
+            v-model="form.hubarrMetadata"
+            :items="metadataItems"
+            :aria-labelledby="labelId"
+            :aria-describedby="helpId"
+            density="compact"
+            hide-details
+            data-setting="hubarr-metadata"
+          />
+        </SettingRow>
+      </SettingsCard>
 
-      <v-btn
-        type="submit"
-        color="primary"
-        variant="flat"
-        :loading="save.isPending.value"
-        data-test="languages-save"
+      <SettingsCard
+        :title="t('admin.languages.services_section')"
+        :icon="msLan"
+        :description="t('admin.languages.info_existing_items')"
+        data-setting="services-languages"
       >
-        {{ t('admin.languages.save_btn') }}
-      </v-btn>
+        <h4 class="hb-micro-label languages-family">Radarr</h4>
+        <p v-if="languages.data.value.radarr.length === 0" class="languages-note">
+          {{ t('admin.languages.not_configured') }}
+        </p>
+        <SettingRow
+          v-for="row in languages.data.value.radarr"
+          :key="row.slug"
+          :title="row.name"
+          :help="row.error ? undefined : t('admin.languages.radarr_info_help')"
+          :data-language-row="`radarr:${row.slug}`"
+        >
+          <span v-if="row.error" class="text-error">{{ t('admin.languages.unreachable') }}</span>
+          <div v-else class="languages-controls">
+            <v-select
+              :model-value="form.radarrUi[row.slug] ?? null"
+              :items="idItems(row.available)"
+              :label="t('admin.languages.radarr_ui_label')"
+              density="compact"
+              hide-details
+              @update:model-value="(value: number | null) => (form.radarrUi[row.slug] = value)"
+            />
+            <v-select
+              :model-value="form.radarrInfo[row.slug] ?? null"
+              :items="idItems(row.available)"
+              :label="t('admin.languages.radarr_info_label')"
+              density="compact"
+              hide-details
+              @update:model-value="(value: number | null) => (form.radarrInfo[row.slug] = value)"
+            />
+          </div>
+        </SettingRow>
+
+        <h4 class="hb-micro-label languages-family">Sonarr</h4>
+        <p v-if="languages.data.value.sonarr.length === 0" class="languages-note">
+          {{ t('admin.languages.not_configured') }}
+        </p>
+        <SettingRow
+          v-for="row in languages.data.value.sonarr"
+          :key="row.slug"
+          :title="row.name"
+          :help="row.error ? undefined : t('admin.languages.sonarr_info_unavailable')"
+          :data-language-row="`sonarr:${row.slug}`"
+        >
+          <span v-if="row.error" class="text-error">{{ t('admin.languages.unreachable') }}</span>
+          <v-select
+            v-else
+            :model-value="form.sonarrUi[row.slug] ?? null"
+            :items="idItems(row.available)"
+            :label="t('admin.languages.sonarr_ui_label')"
+            density="compact"
+            hide-details
+            @update:model-value="(value: number | null) => (form.sonarrUi[row.slug] = value)"
+          />
+        </SettingRow>
+
+        <h4 class="hb-micro-label languages-family">{{ t('admin.languages.other_services') }}</h4>
+        <SettingRow
+          v-for="service in ['prowlarr', 'seerr'] as const"
+          :key="service"
+          :title="service === 'prowlarr' ? 'Prowlarr' : 'Seerr'"
+          :help="
+            service === 'seerr' && languages.data.value.seerr.configured
+              ? t('admin.languages.info_jellyseerr_global')
+              : undefined
+          "
+          :data-language-row="service"
+        >
+          <span v-if="!languages.data.value[service].configured" class="text-muted">
+            {{ t('admin.languages.not_configured') }}
+          </span>
+          <span v-else-if="languages.data.value[service].error" class="text-error">
+            {{ t('admin.languages.unreachable') }}
+          </span>
+          <v-select
+            v-else-if="service === 'prowlarr'"
+            v-model="form.prowlarrUi"
+            :items="codeItems(languages.data.value.prowlarr.available)"
+            :label="t('admin.languages.prowlarr_ui_label')"
+            density="compact"
+            hide-details
+          />
+          <v-select
+            v-else
+            v-model="form.seerrUi"
+            :items="codeItems(languages.data.value.seerr.available)"
+            :label="t('admin.languages.jellyseerr_ui_label')"
+            density="compact"
+            hide-details
+          />
+        </SettingRow>
+      </SettingsCard>
+
+      <div class="d-flex justify-end">
+        <v-btn
+          type="submit"
+          color="primary"
+          variant="flat"
+          :loading="save.isPending.value"
+          data-test="languages-save"
+        >
+          {{ t('admin.languages.save_btn') }}
+        </v-btn>
+      </div>
     </form>
   </section>
 </template>
+
+<style scoped>
+/* Familles de services en micro-libellés ; deux listes empilées pour Radarr. */
+.languages-family {
+  margin-top: 16px;
+}
+.languages-family:first-child {
+  margin-top: 12px;
+}
+.languages-note {
+  margin: 8px 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: var(--hb-text-secondary);
+}
+.languages-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+</style>

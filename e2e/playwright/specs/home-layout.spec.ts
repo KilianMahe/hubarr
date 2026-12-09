@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Accueil en widgets (lot 9) : mode édition, déplacement au clavier et au
-// pointeur, redimensionnement, retrait, enregistrement relu après
-// rechargement ; une colonne sur mobile (ordre et présence seulement). La
-// disposition du compte est réinitialisée après chaque test.
+// Accueil en widgets (lot 9 ; grille « Cinéma » du lot 6) : mode édition,
+// déplacement au clavier et au pointeur, redimensionnement, retrait,
+// enregistrement relu après rechargement ; sur mobile, 2 colonnes, tailles
+// S/M/L et boutons avant/après de la barre flottante. La disposition du
+// compte est réinitialisée après chaque test.
 
 import { expect, test, type Page } from '@playwright/test';
+import { enlarge } from './home';
 
 /** Widgets affichés, dans l'ordre du document. */
 async function shown(page: Page): Promise<string[]> {
@@ -39,6 +41,8 @@ test('accueil en widgets : déplacer, redimensionner, retirer, enregistrer', asy
 
   await page.getByTestId('layout-edit').click();
   await expect(page.getByRole('toolbar', { name: "Disposition de l'accueil" })).toBeVisible();
+  await expect(page.getByTestId('layout-edit')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('hero-fixed')).toHaveText('Zone fixe');
 
   // Clavier : Espace saisit « Files d'attente », flèche gauche, Espace dépose.
   const handle = page.getByTestId('home-widget-handle-queue');
@@ -53,8 +57,12 @@ test('accueil en widgets : déplacer, redimensionner, retirer, enregistrer', asy
 
   // Pointeur : la poignée de « À traiter » glissée sur « Files d'attente ».
   const dragHandle = await page.getByTestId('home-widget-handle-attention').boundingBox();
+  const source = await grid.locator('[data-widget="attention"]').boundingBox();
   const target = await grid.locator('[data-widget="queue"]').boundingBox();
-  if (dragHandle === null || target === null) throw new Error('widgets sans dimensions');
+  if (dragHandle === null || source === null || target === null)
+    throw new Error('widgets sans dimensions');
+  // Point de saisie dans le widget (la poignée déborde du coin).
+  const grabX = dragHandle.x + 10 - source.x;
   // Le widget suit le pointeur ; l'emplacement réservé montre où il sera
   // déposé, la disposition ne change qu'au relâchement.
   const placeholder = page.getByTestId('home-grid-placeholder');
@@ -64,7 +72,7 @@ test('accueil en widgets : déplacer, redimensionner, retirer, enregistrer', asy
   await expect(placeholder).toBeVisible();
   await expect(grid.locator('[data-widget="attention"]')).toHaveAttribute('data-floating', '');
   const floating = await grid.locator('[data-widget="attention"]').boundingBox();
-  expect(Math.abs((floating?.x ?? 0) - (target.x + 30))).toBeLessThan(8);
+  expect(Math.abs((floating?.x ?? 0) - (target.x + 40 - grabX))).toBeLessThan(8);
   // Au relâchement, le widget se pose directement à la place réservée (aucune
   // case intermédiaire ni animation des voisins).
   // L'emplacement réservé glisse vers sa place (animation de déplacement) :
@@ -91,14 +99,17 @@ test('accueil en widgets : déplacer, redimensionner, retirer, enregistrer', asy
   await expect(placeholder).toHaveCount(0);
   expect((await shown(page)).slice(0, 2)).toEqual(['attention', 'queue']);
 
-  // Redimensionnement au clavier : « À traiter » passe à 8 colonnes et 9 rangées.
+  // Redimensionnement au clavier : « À traiter » passe à 8 colonnes et 3
+  // rangées ; la taille s'affiche tant que la poignée a le focus.
   const attention = grid.locator('[data-widget="attention"]');
-  await expect(attention.getByTestId('home-widget-size')).toHaveText('6 × 8');
   await page.getByTestId('home-widget-resize-attention').focus();
+  await expect(attention).toHaveClass(/home-widget--selected/);
+  await expect(attention.getByTestId('home-widget-size')).toHaveText('6 × 2');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
-  await expect(attention.getByTestId('home-widget-size')).toHaveText('8 × 9');
+  await expect(attention.getByTestId('home-widget-size')).toHaveText('8 × 3');
+  await expect(page.getByTestId('home-grid-live')).toContainText('8 colonnes sur 12, 3 rangées');
 
   // Retrait, puis retour par le catalogue (à la fin).
   await page.getByTestId('home-widget-remove-queue').click();
@@ -116,29 +127,64 @@ test('accueil en widgets : déplacer, redimensionner, retirer, enregistrer', asy
   const after = await shown(page);
   expect(after[0]).toBe('attention');
   expect(after.at(-1)).toBe('queue');
-  // 8 colonnes sur 12 (écart de 20 px compris) : plus large qu'une demi-grille.
-  const width = (await attention.boundingBox())?.width ?? 0;
+  // 8 colonnes sur 12 (écart de 16 px compris) : plus large qu'une demi-grille ;
+  // 3 rangées de 150 px.
+  const box = await attention.boundingBox();
   const full = (await grid.boundingBox())?.width ?? 0;
-  expect(width).toBeGreaterThan(full / 2 + 20);
+  expect(box?.width ?? 0).toBeGreaterThan(full / 2 + 16);
+  expect(Math.round(box?.height ?? 0)).toBe(3 * 150 + 2 * 16);
 });
 
-test('accueil en widgets sur mobile : une colonne, monter et descendre', async ({
+test('accueil en widgets sur mobile : deux colonnes, tailles S/M/L, avant/après, Annuler', async ({
   page,
   isMobile,
 }) => {
-  test.skip(!isMobile, 'Disposition à une colonne propre au mobile');
+  test.skip(!isMobile, 'Grille à deux colonnes propre au mobile');
   await page.goto('/tableau-de-bord');
-  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  const grid = page.getByTestId('home-grid');
+  await expect(grid.locator('[data-widget="attention"]')).toBeVisible();
+  const queue = grid.locator('[data-widget="queue"]');
+  const full = (await grid.boundingBox())?.width ?? 0;
+  // Files d'attente : taille S par défaut, une colonne sur deux.
+  expect((await queue.boundingBox())?.width ?? 0).toBeLessThan(full / 2);
+
+  // Mode édition : la barre flottante remplace le dock.
   await page.getByTestId('layout-edit').click();
-  // Ni taille ni poignée de redimensionnement sur une colonne.
-  await expect(page.getByTestId('home-widget-resize-attention')).toHaveCount(0);
-  await page.getByTestId('home-widget-down-attention').click();
+  await expect(page.getByTestId('layout-edit')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('layout-toolbar')).toBeVisible();
+  await expect(page.getByTestId('mobile-nav')).toBeHidden();
+
+  // Annuler (menu ⋯) restaure la disposition.
+  await queue.click();
+  await page.getByTestId('layout-move-before').click();
+  expect((await shown(page)).slice(0, 2)).toEqual(['queue', 'attention']);
+  await page.getByTestId('layout-more').click();
+  await page.getByTestId('layout-cancel').click();
+  await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+  expect((await shown(page)).slice(0, 2)).toEqual(['attention', 'queue']);
+
+  // Sélection, taille M, puis « À traiter » placé après « Files d'attente ».
+  await page.getByTestId('layout-edit').click();
+  await queue.click();
+  await expect(queue).toHaveClass(/home-widget--selected/);
+  await page.getByTestId('layout-size-m').click();
+  await expect(page.getByTestId('layout-size-m')).toHaveAttribute('aria-pressed', 'true');
+  await grid.locator('[data-widget="attention"]').click();
+  // S est réservé aux widgets compacts.
+  await expect(page.getByTestId('layout-size-s')).toBeDisabled();
+  await page.getByTestId('layout-move-after').click();
   expect((await shown(page)).slice(0, 2)).toEqual(['queue', 'attention']);
   await page.getByTestId('layout-save').click();
   await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+  await expect(page.getByTestId('mobile-nav')).toBeVisible();
+
   await page.reload();
-  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await expect(grid.locator('[data-widget="attention"]')).toBeVisible();
   expect((await shown(page)).slice(0, 2)).toEqual(['queue', 'attention']);
+  // Taille M : toute la largeur, une rangée de 140 px.
+  const box = await queue.boundingBox();
+  expect(Math.round(box?.width ?? 0)).toBe(Math.round(full));
+  expect(Math.round(box?.height ?? 0)).toBe(140);
 });
 
 test('nouveaux widgets (lot 9.2) : ajoutés depuis le catalogue, relus après rechargement', async ({
@@ -170,11 +216,16 @@ test('nouveaux widgets (lot 9.2) : ajoutés depuis le catalogue, relus après re
   const preview = catalog.getByTestId('layout-catalog-preview');
   const previewed = preview.getByTestId('layout-catalog-preview-widget');
   if (isMobile) {
-    await expect(preview.getByTestId('layout-catalog-preview-name')).toHaveText('Recherche rapide');
+    await expect(preview.getByTestId('layout-catalog-preview-name')).toContainText(
+      'Recherche rapide',
+    );
     await expect(previewed.getByTestId('global-search-open')).toBeAttached();
+    // Tailles mobiles de l'ajout : L n'est pas proposé pour la recherche.
+    await expect(preview.getByTestId('layout-catalog-size-l')).toBeDisabled();
   } else {
     await catalog.getByTestId('layout-catalog-truenas').hover();
     await expect(preview.getByTestId('layout-catalog-preview-name')).toHaveText('TrueNAS');
+    await expect(preview.getByTestId('layout-catalog-preview-size')).toHaveText('12 × 2');
     await expect(previewed.getByTestId('truenas-pool').first()).toBeAttached();
   }
   await expect(page.getByTestId('layout-catalog-confirm')).toHaveText('Ajouter 8 widgets');
@@ -183,6 +234,11 @@ test('nouveaux widgets (lot 9.2) : ajoutés depuis le catalogue, relus après re
   await page.getByTestId('layout-save').click();
   await expect(page.getByTestId('layout-toolbar')).toBeHidden();
 
+  // TrueNAS en S sur mobile : rendu compact (rails), détail une fois agrandi.
+  if (isMobile) {
+    await expect(page.getByTestId('truenas-mini')).toBeVisible();
+    await enlarge(page, ['truenas']);
+  }
   await page.reload();
   // Sorties du jour : liste ou « aucune sortie » selon le jour des fixtures.
   await expect(
@@ -221,8 +277,13 @@ test('widgets du lot 9.3 : débit et VPN, dernières notifications, raccourcis',
   await page.getByTestId('layout-save').click();
   await expect(page.getByTestId('layout-toolbar')).toBeHidden();
 
-  // Débit : une ligne par client de téléchargement, VPN Gluetun des fixtures.
+  // Débit, une rangée par défaut : rendu compact (barres et débit total).
   const throughput = page.getByTestId('card-throughput');
+  await expect(throughput.getByTestId('throughput-mini')).toBeVisible();
+  await expect(throughput.getByTestId('throughput-total')).toContainText('/s');
+  // Agrandi : une ligne par client de téléchargement, VPN Gluetun des fixtures.
+  await enlarge(page, ['throughput']);
+  await page.reload();
   await expect(throughput.locator('[data-client="qbittorrent"]')).toBeVisible();
   await expect(throughput.locator('[data-client="sabnzbd"]')).toBeVisible();
   await expect(throughput.getByTestId('throughput-vpn-facts')).toContainText('203.0.113.7');

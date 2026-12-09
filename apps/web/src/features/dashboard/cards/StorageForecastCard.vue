@@ -47,7 +47,7 @@ const rows = computed(() =>
             row.volume.name
           }}</span>
           <v-spacer />
-          <span class="mono text-body-small text-no-wrap">{{
+          <span class="num text-body-small text-no-wrap">{{
             t('monitoring.storage.percent', { percent: n(row.volume.usedPercent) })
           }}</span>
         </div>

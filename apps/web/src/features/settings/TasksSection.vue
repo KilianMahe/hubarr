@@ -22,8 +22,11 @@ import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
 import { useFormat } from '../../app/format';
 import { useNotifyStore } from '../../app/stores/notify';
-import { msPlayArrowFill } from '../../components/symbols';
+import SettingRow from '../../components/ds/SettingRow.vue';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msPlayArrowFill, msSchedule } from '../../components/symbols';
 import AutoImportInstances from './AutoImportInstances.vue';
+import SettingsSectionHead from './SettingsSectionHead.vue';
 
 const TASKS_KEY = ['admin', 'settings', 'tasks'] as const;
 const { t } = useI18n();
@@ -103,47 +106,43 @@ const isRunning = (task: ScheduledTask) =>
 
 <template>
   <section id="section-tasks" data-section="tasks">
-    <h2 class="text-title-large mb-1">{{ t('admin.tasks.title') }}</h2>
-    <p class="text-body-medium text-muted mb-4">{{ t('admin.tasks.description') }}</p>
+    <SettingsSectionHead
+      :title="t('admin.tasks.title')"
+      :description="t('admin.tasks.description')"
+    />
 
     <v-progress-linear v-if="tasks.isPending.value" indeterminate color="primary" />
     <v-alert v-else-if="tasks.isError.value" type="error" variant="tonal">{{
       t('error.generic.message')
     }}</v-alert>
-    <template v-else-if="tasks.data.value">
-      <v-card
+    <div v-else-if="tasks.data.value" class="hb-stack">
+      <SettingsCard
         v-for="task in tasks.data.value.tasks"
         :key="task.id"
-        variant="outlined"
-        class="mb-4"
+        :title="t(`admin.tasks.${task.id}.title`)"
+        :icon="msSchedule"
+        :description="t(`admin.tasks.${task.id}.description`)"
         :data-task="task.id"
       >
-        <v-card-item>
-          <v-card-title class="text-title-medium text-wrap">{{
-            t(`admin.tasks.${task.id}.title`)
-          }}</v-card-title>
-          <template #append>
-            <v-switch
-              :model-value="task.enabled"
-              :label="t('admin.tasks.enabled')"
-              :loading="isSaving(task.id)"
-              color="primary"
-              hide-details
-              inset
-              data-test="task-enabled"
-              @update:model-value="
-                (value) => save.mutate({ id: task.id, patch: { enabled: value === true } })
-              "
-            />
-          </template>
-        </v-card-item>
-        <v-card-text class="d-flex flex-column ga-4">
-          <p class="text-body-medium text-muted">{{ t(`admin.tasks.${task.id}.description`) }}</p>
+        <template #actions>
+          <v-switch
+            :model-value="task.enabled"
+            :label="t('admin.tasks.enabled')"
+            :loading="isSaving(task.id)"
+            hide-details
+            data-test="task-enabled"
+            @update:model-value="
+              (value) => save.mutate({ id: task.id, patch: { enabled: value === true } })
+            "
+          />
+        </template>
+        <SettingRow :title="t('admin.tasks.mode_label')">
           <div class="task-schedule">
             <v-select
               :model-value="task.mode"
               :items="modeItems"
-              :label="t('admin.tasks.mode_label')"
+              :aria-label="t('admin.tasks.mode_label')"
+              density="compact"
               hide-details
               data-test="task-mode"
               @update:model-value="
@@ -155,6 +154,7 @@ const isRunning = (task: ScheduledTask) =>
               :model-value="task.intervalMinutes"
               :items="intervalItems"
               :label="t('admin.tasks.interval_label')"
+              density="compact"
               hide-details
               data-test="task-interval"
               @update:model-value="
@@ -168,12 +168,15 @@ const isRunning = (task: ScheduledTask) =>
               :model-value="task.dailyTime"
               :label="t('admin.tasks.time_label')"
               type="time"
+              density="compact"
               hide-details
               data-test="task-time"
               @change="(event: Event) => saveTime(task, (event.target as HTMLInputElement).value)"
             />
           </div>
-          <div class="text-body-medium d-flex flex-column ga-1" data-test="task-status">
+        </SettingRow>
+        <div class="task-run">
+          <div class="task-run__status" data-test="task-status">
             <span v-if="isRunning(task)">{{ t('admin.tasks.running') }}</span>
             <span v-else-if="task.lastRun">
               {{ t('admin.tasks.last_run', { date: format.dateTime(task.lastRun.at) }) }} ·
@@ -183,14 +186,11 @@ const isRunning = (task: ScheduledTask) =>
             <span v-if="task.lastRun && task.lastRun.failed.length > 0" class="text-error">{{
               t('admin.tasks.failed', { names: task.lastRun.failed.join(', ') })
             }}</span>
-            <span v-if="task.nextRunAt">{{
+            <span v-if="task.nextRunAt" class="text-muted">{{
               t('admin.tasks.next_run', { date: format.dateTime(task.nextRunAt) })
             }}</span>
             <span v-else class="text-muted">{{ t('admin.tasks.not_scheduled') }}</span>
           </div>
-          <AutoImportInstances v-if="task.id === 'arr_auto_import'" />
-        </v-card-text>
-        <v-card-actions class="px-4 pb-4">
           <v-btn
             variant="tonal"
             color="primary"
@@ -200,17 +200,40 @@ const isRunning = (task: ScheduledTask) =>
             @click="run.mutate(task.id)"
             >{{ t('admin.tasks.run_now') }}</v-btn
           >
-        </v-card-actions>
-      </v-card>
-    </template>
+        </div>
+        <AutoImportInstances v-if="task.id === 'arr_auto_import'" class="mb-4" />
+      </SettingsCard>
+    </div>
   </section>
 </template>
 
 <style scoped>
-/* Planification et fréquence (ou heure) côte à côte, l'une sous l'autre sur mobile. */
+/* Planification puis fréquence (ou heure), empilées dans la colonne du contrôle. */
 .task-schedule {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 280px));
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* Dernier et prochain passage à gauche, « Lancer maintenant » à droite. */
+.task-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 0;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.task-run__status {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--hb-text-secondary);
+}
+@media (min-width: 960px) {
+  .task-run {
+    padding-inline: 4px;
+  }
 }
 </style>

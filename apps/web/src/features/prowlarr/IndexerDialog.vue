@@ -5,10 +5,12 @@
 // définitions filtrable, puis fiche ; modification : fiche de l'indexeur de
 // l'instance. Fiche : nom, profil d'application, priorité, activé,
 // redirection, étiquettes (création à la volée), champs du schéma ; test et
-// enregistrement.
+// enregistrement. Cinéma (design/cinema/DESIGN.md §4 Indexeurs,
+// `B2-Indexeur-Edit`) : champs empilés à 18 px, étiquettes en puces `info` de
+// 30 px et bouton « Nouveau » qui ouvre le champ de création, « Tester » tonal.
 import type { Provider } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
-import { msAdd, msArrowBack } from '../../components/symbols';
+import { msAdd, msArrowBack, msScience } from '../../components/symbols';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { apiErrorText } from '../../app/api/error-text';
@@ -104,6 +106,8 @@ const testResult = ref<{ ok: boolean; text: string } | null>(null);
 const saving = ref(false);
 const testing = ref(false);
 const newTag = ref('');
+// Champ de création d'une étiquette, ouvert par « Nouveau ».
+const newTagOpen = ref(false);
 const creatingTag = ref(false);
 
 const profileIds = computed(() => (profiles.data.value ?? []).map((profile) => profile.id));
@@ -171,6 +175,7 @@ async function createTag(): Promise<void> {
     );
     if (!form.tags.includes(tag.id)) form.tags = [...form.tags, tag.id];
     newTag.value = '';
+    newTagOpen.value = false;
   } catch (failure) {
     error.value = apiErrorText(failure, t, 'prowlarr.common.error');
   } finally {
@@ -257,7 +262,7 @@ const loadFailed = computed(() =>
     :saving="saving"
     :save-label="t(adding ? 'prowlarr.common.add' : 'prowlarr.common.save')"
     :hide-save="base === null"
-    :max-width="880"
+    :max-width="base ? 720 : 880"
     @save="save"
   >
     <template v-if="base" #extra>
@@ -271,7 +276,8 @@ const loadFailed = computed(() =>
       >
       <v-btn
         variant="tonal"
-        color="service-text"
+        color="primary"
+        :prepend-icon="msScience"
         :loading="testing"
         data-test="indexer-test"
         @click="test"
@@ -285,7 +291,7 @@ const loadFailed = computed(() =>
     <v-progress-linear
       v-else-if="loading && base === null && !adding"
       indeterminate
-      color="service"
+      color="primary"
     />
 
     <!-- Catalogue des définitions -->
@@ -344,7 +350,7 @@ const loadFailed = computed(() =>
           @click:clear="filters.category = ''"
         />
       </div>
-      <v-progress-linear v-if="definitions.isPending.value" indeterminate color="service" />
+      <v-progress-linear v-if="definitions.isPending.value" indeterminate color="primary" />
       <p
         v-else-if="catalog.length === 0"
         class="text-center text-muted py-4"
@@ -366,14 +372,12 @@ const loadFailed = computed(() =>
             <div class="d-flex flex-wrap ga-1 mb-2">
               <v-chip
                 size="x-small"
-                label
                 :color="definition.protocol === 'usenet' ? 'info' : 'primary'"
                 variant="tonal"
                 >{{ definition.protocol === 'usenet' ? 'Usenet' : 'Torrent' }}</v-chip
               >
               <v-chip
                 size="x-small"
-                label
                 variant="tonal"
                 :color="
                   definition.privacy === 'private'
@@ -392,7 +396,7 @@ const loadFailed = computed(() =>
                   )
                 }}</v-chip
               >
-              <v-chip v-if="definition.language" size="x-small" label variant="tonal">{{
+              <v-chip v-if="definition.language" size="x-small" variant="tonal">{{
                 definition.language
               }}</v-chip>
             </div>
@@ -418,12 +422,11 @@ const loadFailed = computed(() =>
         data-test="indexer-test-result"
         >{{ testResult.text }}</v-alert
       >
-      <div class="indexer-form__top mb-2">
+      <div class="indexer-form">
         <v-text-field
           v-model="form.name"
           :label="`${t('prowlarr.common.name')} *`"
-          variant="outlined"
-          density="compact"
+          hide-details="auto"
           data-test="indexer-name"
         />
         <v-select
@@ -431,8 +434,7 @@ const loadFailed = computed(() =>
           :items="profileItems"
           :loading="profiles.isPending.value"
           :label="t('prowlarr.index.field_app_profile')"
-          variant="outlined"
-          density="compact"
+          hide-details="auto"
           data-test="indexer-app-profile"
         />
         <v-text-field
@@ -441,17 +443,16 @@ const loadFailed = computed(() =>
           type="number"
           min="1"
           max="50"
-          variant="outlined"
-          density="compact"
+          hide-details="auto"
           data-test="indexer-priority"
           @update:model-value="form.priority = Number($event) || 25"
         />
-        <div class="d-flex flex-wrap ga-4">
+        <div class="indexer-form__switches">
           <v-switch
             v-model="form.enable"
             :label="t('prowlarr.common.enabled')"
-            color="service"
-            density="compact"
+            color="primary"
+            inset
             hide-details
             data-test="indexer-enable"
           />
@@ -459,41 +460,51 @@ const loadFailed = computed(() =>
             v-if="base.supportsRedirect !== false"
             v-model="form.redirect"
             :label="t('prowlarr.index.field_redirect')"
-            color="service"
-            density="compact"
+            color="primary"
+            inset
             hide-details
             data-test="indexer-redirect"
           />
         </div>
-      </div>
-      <div class="d-flex flex-wrap align-start ga-2 mb-2">
-        <v-select
-          v-model="form.tags"
-          :items="tagItems"
-          :label="t('prowlarr.index.field_tags')"
-          multiple
-          chips
-          closable-chips
-          variant="outlined"
-          density="compact"
-          class="flex-grow-1"
-          style="min-width: 220px"
-          data-test="indexer-tags"
-        />
+        <div class="indexer-form__tags">
+          <v-select
+            v-model="form.tags"
+            :items="tagItems"
+            :label="t('prowlarr.index.field_tags')"
+            multiple
+            chips
+            closable-chips
+            hide-details="auto"
+            class="flex-grow-1"
+            data-test="indexer-tags"
+          >
+            <template #chip="{ props: chip, item }">
+              <v-chip v-bind="chip" class="indexer-tag" :text="item.title" />
+            </template>
+          </v-select>
+          <v-btn
+            variant="outlined"
+            :prepend-icon="msAdd"
+            :aria-expanded="newTagOpen"
+            class="indexer-form__new"
+            data-test="indexer-new-tag-toggle"
+            @click="newTagOpen = !newTagOpen"
+            >{{ t('prowlarr.index.field_new_tag_btn') }}</v-btn
+          >
+        </div>
         <v-text-field
+          v-if="newTagOpen"
           v-model="newTag"
-          :placeholder="t('prowlarr.index.field_new_tag')"
-          variant="outlined"
-          density="compact"
+          :label="t('prowlarr.index.field_new_tag')"
+          autofocus
           hide-details
-          style="max-width: 200px"
           data-test="indexer-new-tag"
           @keydown.enter.prevent="createTag"
         >
           <template #append-inner>
             <v-btn
               :icon="msAdd"
-              size="x-small"
+              size="small"
               variant="text"
               :loading="creatingTag"
               :aria-label="t('prowlarr.index.field_create_tag_title')"
@@ -504,7 +515,7 @@ const loadFailed = computed(() =>
           </template>
         </v-text-field>
       </div>
-      <v-divider class="mb-4" />
+      <v-divider class="my-5" />
       <SchemaForm v-model="form.values" :fields="fields" test-prefix="indexer" />
     </template>
   </AdminDialog>
@@ -524,7 +535,7 @@ const loadFailed = computed(() =>
   overflow-y: auto;
 }
 .indexer-catalog__card:hover {
-  border-color: rgb(var(--v-theme-service));
+  border-color: rgb(var(--v-theme-primary));
 }
 .indexer-catalog__description {
   display: -webkit-box;
@@ -533,9 +544,36 @@ const loadFailed = computed(() =>
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.indexer-form__top {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0 12px;
+.indexer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.indexer-form__switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.indexer-form__switches > * {
+  flex: 0 0 auto;
+}
+.indexer-form__tags {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+/* « Nouveau » : bouton secondaire à la hauteur des champs. */
+.indexer-form__new {
+  flex: none;
+  --v-btn-height: var(--hb-field-height);
+}
+/* Étiquette : puce `info` de 30 px avec croix. */
+.indexer-tag {
+  --v-chip-height: 30px;
+  padding-inline: 12px;
+  background: rgb(var(--v-theme-info-soft));
+  color: rgb(var(--v-theme-info));
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 </style>

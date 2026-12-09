@@ -16,7 +16,12 @@ import {
   upcomingRef,
   resumeItems,
 } from '../src/features/dashboard/dashboard-api';
-import { HOME_WIDGET_DEFS, groupedCatalog } from '../src/features/dashboard/home-widgets';
+import {
+  HOME_WIDGET_DEFS,
+  groupServices,
+  groupedCatalog,
+  type HomeWidgetGroup,
+} from '../src/features/dashboard/home-widgets';
 
 const none: DashboardPage['configured'] = {
   radarr: false,
@@ -99,6 +104,16 @@ describe('widgets du lot 9.2', () => {
       { group: 'playback', ids: ['resume', 'plex'] },
       { group: 'monitoring', ids: ['truenas', 'status'] },
     ]);
+  });
+
+  it('intertitres du catalogue : services configurés du groupe, dans l’ordre', () => {
+    const configured = new Set(['sonarr', 'qbittorrent', 'gluetun', 'tautulli']);
+    const services = (group: HomeWidgetGroup) => groupServices(group, (id) => configured.has(id));
+    expect(services('general')).toEqual([]);
+    expect(services('libraries')).toEqual(['sonarr']);
+    expect(services('downloads')).toEqual(['qbittorrent', 'gluetun']);
+    expect(services('playback')).toEqual(['tautulli']);
+    expect(services('requests')).toEqual([]);
   });
 
   it('« Reprendre » : commencés puis à suivre, sans doublon, rien sans compte relié', () => {

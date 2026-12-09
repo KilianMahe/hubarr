@@ -28,8 +28,10 @@ const ALLOWED = new Set([
 const EXCEPTIONS = {
   lightningcss:
     'MPL-2.0, compatible AGPL (MPL §3.3) ; dépendance de build de Vite, absente du bundle livré (18/11/2026)',
-  '@fontsource-variable/inter':
-    'OFL-1.1 (police Inter) : licence libre des polices, compatible AGPL ; fichiers de police servis tels quels par l’interface, crédités dans NOTICE.md (27/11/2026)',
+  '@fontsource-variable/sora':
+    'OFL-1.1 (police Sora) : licence libre des polices, compatible AGPL ; fichiers de police servis tels quels par l’interface, crédités dans NOTICE.md (06/12/2026)',
+  '@fontsource-variable/dm-sans':
+    'OFL-1.1 (police DM Sans) : licence libre des polices, compatible AGPL ; fichiers de police servis tels quels par l’interface, crédités dans NOTICE.md (06/12/2026)',
   '@fontsource/jetbrains-mono':
     'OFL-1.1 (police JetBrains Mono) : licence libre des polices, compatible AGPL ; fichiers de police servis tels quels par l’interface, crédités dans NOTICE.md (27/11/2026)',
   argparse:

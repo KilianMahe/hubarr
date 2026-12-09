@@ -25,7 +25,7 @@ Chaque affiche porte son état en bibliothèque ; un titre demandé dans Seerr e
 
 Pendant une recherche, les résultats remplacent les chips.
 
-Les rangées n'ont pas de barre de défilement : des flèches à leurs bords les font défiler, sur ordinateur comme sur mobile, et chaque flèche disparaît en bout de rangée ; sur écran tactile, une rangée se fait aussi glisser au doigt.
+Sur ordinateur, les affiches suivent la même grille partout dans Découvrir (huit par ligne sur un écran de 1920 px, six à 1440 px) ; une rangée qui a **Tout voir →** s'arrête à une ligne, la suite étant sur sa page. Sur mobile, les rangées défilent de côté jusqu'aux bords de l'écran. Les rangées n'ont pas de barre de défilement : des flèches à leurs bords les font défiler, sur ordinateur comme sur mobile, et chaque flèche disparaît en bout de rangée ; sur écran tactile, une rangée se fait aussi glisser au doigt.
 
 - La **recherche** (touche `/` pour y aller) classe les résultats par pertinence : titre exact, titre qui commence par la requête, popularité ; une année tapée (« dune 1984 ») choisit la bonne version. Elle corrige les fautes de frappe (« interstelar » → _Interstellar_) et propose « Vouliez-vous dire… » quand elle trouve peu ; le lien **Chercher plutôt** revient à la requête exacte. Une personne connue prend la première place quand on tape son nom.
 - Filtres : type (tous, films, séries ou **Animés**), genre, note minimale et tri, à côté du champ de recherche ; sur mobile, le bouton de filtre les ouvre dans une feuille du bas, avec un badge qui compte ceux qui sont actifs. Sans texte, les filtres parcourent le catalogue (« Charger plus »).
@@ -33,7 +33,7 @@ Les rangées n'ont pas de barre de défilement : des flèches à leurs bords les
 
 ## Fiche d'un titre
 
-Une affiche ouvre la fiche : synopsis, distribution, équipe, saisons, plateformes de streaming, classification, critiques, galerie et titres similaires. Son adresse (`/decouverte?detail=movie/603`) se partage. La bande-annonce s'ouvre sur YouTube.
+Une affiche ouvre la fiche : synopsis, distribution, équipe, saisons, plateformes de streaming, classification, critiques, galerie et titres similaires. Son adresse (`/decouverte?detail=movie/603`) se partage. La bande-annonce s'ouvre sur YouTube. Comme la fiche d'un film, elle montre l'état en bibliothèque en badge sur son bandeau, le type, la note, la classification et les genres sur une ligne, l'action principale (**Ajouter à Radarr**, **Demander** ou **Voir dans Films**) en bouton plein et les autres en contour, ses sections en cartes arrondies et les titres similaires en rangée d'affiches.
 
 ## Recommandé pour vous
 
@@ -60,7 +60,7 @@ Quand [Seerr](./seerr.md) est configuré, un compte avec la **Demande** (ou l'**
 
 Sur ordinateur, l'affiche d'un tel titre propose aussi **Demander** au survol quand le compte ne peut pas l'ajouter lui-même à Radarr ou Sonarr.
 
-Les **Options** proposent ensuite le serveur Radarr ou Sonarr de Seerr (hors serveurs 4K ; celui par défaut est présélectionné, et le choix n'apparaît que si Seerr en a plusieurs), puis son profil de qualité, son dossier racine et ses étiquettes, préremplis avec les valeurs par défaut du serveur : choisir un autre serveur charge les siennes. Seerr ne retient ces choix que si l'utilisateur Seerr a la permission **Demandes avancées** (ou **Gérer les demandes**) : sinon, la fenêtre indique que Seerr applique ses réglages par défaut. Une demande envoyée avec la clé d'API de Seerr (sans utilisateur lié) peut toujours choisir.
+Les **Options** proposent ensuite le serveur Radarr ou Sonarr de Seerr (hors serveurs 4K ; celui par défaut est présélectionné, et le choix n'apparaît que si Seerr en a plusieurs), puis son profil de qualité, son dossier racine et ses étiquettes, préremplis avec les valeurs par défaut du serveur : choisir un autre serveur charge les siennes. Seerr ne retient ces choix que si l'utilisateur Seerr a la permission **Demandes avancées** (ou **Gérer les demandes**) : sinon, la fenêtre indique que Seerr applique ses réglages par défaut. Une demande envoyée avec la clé d'API de Seerr (sans utilisateur lié) peut toujours choisir. Une permission changée dans Seerr vaut dès la prochaine ouverture de la fenêtre.
 
 Seerr décide de la suite : la demande est approuvée aussitôt ou attend une approbation, selon les droits de l'utilisateur Seerr. Un quota atteint, un titre déjà demandé ou un droit Seerr manquant est expliqué dans la fenêtre. L'affiche indique ensuite **Demandé**.
 
@@ -68,18 +68,18 @@ Seerr décide de la suite : la demande est approuvée aussitôt ou attend une ap
 
 TMDB n'a pas de type « animé » : Hubarr considère comme animés les titres du genre Animation dont la langue originale est le japonais, comme lorsqu'il règle le type d'une série sur « anime » avant de l'ajouter à Sonarr.
 
-`/decouverte/explorer` (onglet **Explorer** de l'accueil) filtre TMDB par type (films, séries, ou **Animés** avec un choix séries / films), genres, décennie ou **année** précise (choisir l'une efface l'autre) et tri (populaires, mieux notés, plus récents, box-office) ; **Masquer ce que j'ai** retire aussitôt des résultats les titres déjà dans une bibliothèque. Il recherche aussi une **collection** ou un **acteur** pour afficher tous ses titres.
+`/decouverte/explorer` (onglet **Explorer** de l'accueil) filtre TMDB, depuis une carte de filtres (à gauche sur ordinateur), par type (films, séries, ou **Animés** avec un choix séries / films), genres, décennie ou **année** précise (choisir l'une efface l'autre) et tri (populaires, mieux notés, plus récents, box-office), en puces cochées quand elles sont choisies ; **Masquer ce que j'ai** retire aussitôt des résultats les titres déjà dans une bibliothèque. Il recherche aussi une **collection** ou un **acteur** pour afficher tous ses titres.
 
 ## Collections
 
-`/decouverte/collections` (onglet **Collections** de l'accueil) liste les collections TMDB (sagas) de vos films : **Vos collections**, celles qui comptent le plus de films de vos bibliothèques Radarr, puis **Collections tendance**, celles des films tendance de la semaine. Chaque tuile indique combien de ses films vous avez (**2 / 3 films**) ; un clic ouvre la collection, avec l'état en bibliothèque de chaque film et l'ajout rapide. La liste est relue au plus toutes les heures.
+`/decouverte/collections` (onglet **Collections** de l'accueil) liste les collections TMDB (sagas) de vos films : **Vos collections**, celles qui comptent le plus de films de vos bibliothèques Radarr, puis **Collections tendance**, celles des films tendance de la semaine. Chaque affiche indique combien de ses films vous avez, en badge (**2/3**, vert quand elle est complète) et sous son titre (**2 / 3 films**) ; un clic ouvre la collection, avec l'état en bibliothèque de chaque film et l'ajout rapide. La liste est relue au plus toutes les heures.
 
 ## Watchlist
 
-L'étoile d'une affiche (au survol de l'affiche sur ordinateur ; sur mobile, dans la fiche du titre) ajoute le titre à la **watchlist**, commune à tous les utilisateurs. La page `/decouverte/watchlist` (onglet **Watchlist** de l'accueil) la filtre (films, séries, texte), la trie, permet d'y noter un commentaire et d'en retirer un titre.
+L'étoile d'une affiche (au survol de l'affiche sur ordinateur ; sur mobile, dans la fiche du titre) ajoute le titre à la **watchlist**, commune à tous les utilisateurs. La page `/decouverte/watchlist` (onglet **Watchlist** de l'accueil) la filtre (films, séries, texte), la trie, permet d'y noter un commentaire et d'en retirer un titre. Ses affiches suivent celles de Découvrir : état en bibliothèque en badge, type, année et note sous le titre, puis le commentaire et les boutons **Note** et **Retirer**.
 
 ## Recherche globale
 
-Pour les administrateurs, **Rechercher…** dans le menu latéral (raccourci `Ctrl+K` ; sur mobile, la loupe du tableau de bord ou la page **Plus**, en plein écran) cherche dans toutes vos bibliothèques puis en ligne via Radarr et Sonarr, avec le statut des sous-titres quand Bazarr est relié. Un résultat ouvre son aperçu rapide ; un titre absent s'ajoute en deux clics. Les dernières recherches sont gardées dans le navigateur.
+Pour les administrateurs, la loupe en haut du menu latéral, à côté de la cloche (raccourci `Ctrl+K` ; sur mobile, la loupe du tableau de bord ou la page **Plus**, en plein écran) cherche dans toutes vos bibliothèques puis en ligne via Radarr et Sonarr, avec le statut des sous-titres quand Bazarr est relié. Un résultat ouvre son aperçu rapide ; un titre absent s'ajoute en deux clics. Les dernières recherches sont gardées dans le navigateur.
 
 La recherche dans les bibliothèques couvre les films (Radarr), les séries (Sonarr), les artistes (Lidarr) et les livres (Chaptarr, trouvés aussi par auteur ou par cycle). Elle ignore accents et casse, et tolère les fautes de frappe (« interstelar », « daft punck »), les mots dans le désordre et un mot en cours de frappe. Un titre qui correspond bien (titre identique, ou qui commence par la requête) s'affiche en tête dans une carte **Meilleur résultat**. Des puces sous le champ filtrent par **type** (Tout, Films, Séries, Musique, Livres : seulement les services que vous pouvez lire) et par **état** (**Disponibles** : fichiers présents ; **Manquants**). Une année en fin de requête (« dune 2021 ») filtre sur cette année et affiche une puce **Année** qui la retire ; si aucun titre de cette année ne correspond, l'année compte dans le titre (« blade runner 2049 »). Sans résultat, **Vouliez-vous dire…** propose le titre le plus proche de vos bibliothèques. Un artiste ou un livre ouvre sa fiche.

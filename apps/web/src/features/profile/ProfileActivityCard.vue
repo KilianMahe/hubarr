@@ -6,6 +6,8 @@ import type { AuditEntry } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SettingsCard from '../../components/ds/SettingsCard.vue';
+import { msHistory } from '../../components/symbols';
 import AuditEntryDialog from '../audit/AuditEntryDialog.vue';
 import AuditEntryRow from '../audit/AuditEntryRow.vue';
 import { PROFILE_AUDIT_KEY, fetchProfileAudit } from '../audit/audit-api';
@@ -27,30 +29,31 @@ const detailOpen = computed({
 </script>
 
 <template>
-  <v-card rounded="xl" class="pa-2" data-test="profile-activity">
-    <v-card-title class="text-title-medium">{{ t('profile.activity.title') }}</v-card-title>
-    <v-card-text>
-      <p class="text-body-small text-muted mb-2">{{ t('profile.activity.subtitle') }}</p>
-      <v-progress-linear v-if="activity.isPending.value" indeterminate color="primary" />
-      <v-alert v-else-if="activity.isError.value" type="error" variant="tonal">{{
-        t('error.generic.message')
-      }}</v-alert>
-      <p
-        v-else-if="entries.length === 0"
-        class="text-body-medium text-muted"
-        data-test="profile-activity-empty"
-      >
-        {{ t('profile.activity.empty') }}
-      </p>
-      <v-list v-else lines="two" density="compact" class="bg-transparent pa-0">
-        <AuditEntryRow
-          v-for="entry in entries"
-          :key="entry.id"
-          :entry="entry"
-          @open="selected = entry"
-        />
-      </v-list>
-    </v-card-text>
+  <SettingsCard
+    data-test="profile-activity"
+    :title="t('profile.activity.title')"
+    :icon="msHistory"
+    :description="t('profile.activity.subtitle')"
+  >
+    <v-progress-linear v-if="activity.isPending.value" indeterminate color="primary" />
+    <v-alert v-else-if="activity.isError.value" type="error" variant="tonal">{{
+      t('error.generic.message')
+    }}</v-alert>
+    <p
+      v-else-if="entries.length === 0"
+      class="text-body-medium text-muted"
+      data-test="profile-activity-empty"
+    >
+      {{ t('profile.activity.empty') }}
+    </p>
+    <ul v-else class="hb-list-card hb-list-card--flush">
+      <AuditEntryRow
+        v-for="entry in entries"
+        :key="entry.id"
+        :entry="entry"
+        @open="selected = entry"
+      />
+    </ul>
     <AuditEntryDialog v-model="detailOpen" :entry="selected" />
-  </v-card>
+  </SettingsCard>
 </template>

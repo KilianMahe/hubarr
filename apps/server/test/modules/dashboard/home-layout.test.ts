@@ -18,7 +18,7 @@ afterEach(async () => {
 const page = async (browser: TestBrowser) =>
   (await browser.get('/api/tableau-de-bord')).json<DashboardPage>().home;
 
-const layout = (widgets: HomeLayout['widgets']): HomeLayout => ({ version: 1, widgets });
+const layout = (widgets: HomeLayout['widgets']): HomeLayout => ({ version: 2, widgets });
 
 describe('disposition de l’accueil', () => {
   it('enregistrée pour le seul compte connecté, puis réinitialisée', async () => {
@@ -33,8 +33,8 @@ describe('disposition de l’accueil', () => {
     await other.login({ email: 'autre@example.com', password: 'motdepasse2' });
 
     const mine = layout([
-      { id: 'queue', w: 12, h: 6 },
-      { id: 'stats', w: 6, h: 2 },
+      { id: 'queue', w: 12, h: 2, m: 's' },
+      { id: 'stats', w: 6, h: 2, m: 'l' },
     ]);
     const saved = await env.browser.post('/api/tableau-de-bord/disposition', mine);
     expect(saved.statusCode).toBe(200);
@@ -57,26 +57,32 @@ describe('disposition de l’accueil', () => {
     await env.browser.post(
       '/api/tableau-de-bord/disposition',
       layout([
-        { id: 'stats', w: 1, h: 12 },
-        { id: 'stats', w: 12, h: 2 },
-        { id: 'disks', w: 3, h: 3 },
+        { id: 'stats', w: 1, h: 6, m: 'm' },
+        { id: 'stats', w: 12, h: 2, m: 'm' },
+        { id: 'disks', w: 3, h: 3, m: 'l' },
       ]),
     );
     expect((await page(env.browser)).layout.widgets).toEqual([
-      { id: 'stats', w: 6, h: 5 },
-      { id: 'disks', w: 3, h: 3 },
+      { id: 'stats', w: 6, h: 2, m: 'm' },
+      { id: 'disks', w: 3, h: 3, m: 'l' },
     ]);
   });
 
   it('widget inconnu, version inconnue ou requête anonyme refusés', async () => {
     env = await mediaEnv({ role: 'user' });
     const unknown = await env.browser.post('/api/tableau-de-bord/disposition', {
-      version: 1,
-      widgets: [{ id: 'nope', w: 6, h: 4 }],
+      version: 2,
+      widgets: [{ id: 'nope', w: 6, h: 4, m: 'l' }],
     });
     expect(unknown.statusCode).toBe(400);
+    // L'ancienne version n'est plus acceptée à l'enregistrement (seulement relue).
+    const v1 = await env.browser.post('/api/tableau-de-bord/disposition', {
+      version: 1,
+      widgets: [{ id: 'queue', w: 6, h: 4 }],
+    });
+    expect(v1.statusCode).toBe(400);
     const version = await env.browser.post('/api/tableau-de-bord/disposition', {
-      version: 2,
+      version: 3,
       widgets: [],
     });
     expect(version.statusCode).toBe(400);
@@ -100,6 +106,32 @@ describe('disposition de l’accueil', () => {
     const home = await page(env.browser);
     expect(home.custom).toBe(false);
     expect(home.layout).toEqual(home.default);
+  });
+
+  it('disposition de la version 1 en base : convertie à la lecture, réécrite en version 2', async () => {
+    env = await mediaEnv({ role: 'user' });
+    await env.browser.post('/api/tableau-de-bord/disposition', layout([]));
+    env.database.db
+      .update(userHomeLayouts)
+      .set({
+        layout: {
+          version: 1,
+          widgets: [
+            { id: 'attention', w: 6, h: 8 },
+            { id: 'recent', w: 12, h: 6 },
+          ],
+        },
+      })
+      .run();
+    const converted = layout([
+      { id: 'attention', w: 6, h: 2, m: 'l' },
+      { id: 'recent', w: 12, h: 2, m: 'm' },
+    ]);
+    expect(await page(env.browser)).toMatchObject({ custom: true, layout: converted });
+
+    await env.browser.post('/api/tableau-de-bord/disposition', converted);
+    const [row] = env.database.db.select().from(userHomeLayouts).all();
+    expect(row?.layout).toEqual(converted);
   });
 
   it('une disposition vide est une disposition propre (tous les widgets retirés)', async () => {

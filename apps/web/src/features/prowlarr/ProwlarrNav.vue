@@ -1,10 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // En-tête de service et navigation de Prowlarr (`_prowlarr_nav.html.twig`) : onglets (indexeurs,
-// historique). Les pages « Paramètres » et « Système » s'ouvrent depuis les
-// paramètres de Hubarr (P5c.4, D140) et affichent un lien de retour et les
-// onglets des paramètres du service (P5d.3). Sur
-// mobile (P5b.4, D138), la barre basse remplace les onglets.
+// recherche, historique, applications). Les pages « Paramètres » et « Système »
+// s'ouvrent depuis les paramètres de Hubarr (P5c.4, D140) et affichent un lien
+// de retour et les onglets des paramètres du service (P5d.3).
+// Cinéma (design/cinema/DESIGN.md §4 Indexeurs, `PC-Indexeurs`) : onglets
+// soulignés sans icônes sur PC, sur un filet `line` ; sur mobile, les onglets
+// segmentés de l'en-tête (`RouteTabs`) les remplacent.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -34,19 +36,13 @@ const title = computed(() =>
     <template v-if="$slots.actions" #default><slot name="actions" /></template>
   </PageHeader>
   <ServiceSettingsNav v-if="settingsPage" />
-  <div v-else-if="!smAndDown" class="d-flex align-center mb-3" data-test="prowlarr-nav">
-    <v-tabs
-      :model-value="active"
-      density="compact"
-      show-arrows
-      class="flex-grow-1 prowlarr-nav__tabs"
-    >
+  <div v-else-if="!smAndDown" class="prowlarr-nav" data-test="prowlarr-nav">
+    <v-tabs :model-value="active" slider-color="primary" show-arrows class="prowlarr-nav__tabs">
       <v-tab
         v-for="page in PROWLARR_PAGES"
         :key="page.name"
         :value="page.name"
         :to="{ name: page.name }"
-        :prepend-icon="page.icon"
         >{{ t(page.labelKey) }}</v-tab
       >
     </v-tabs>
@@ -54,6 +50,10 @@ const title = computed(() =>
 </template>
 
 <style scoped>
+.prowlarr-nav {
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
 .prowlarr-nav__tabs {
   min-width: 0;
 }

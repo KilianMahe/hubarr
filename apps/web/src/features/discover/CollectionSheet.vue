@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Films d'une collection TMDB (`/decouverte/collection/{id}`), avec leur état
-// en bibliothèque.
+// en bibliothèque, en grille d'affiches de Découvrir (`MediaCard`).
 import type { TmdbCard } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
@@ -34,7 +34,7 @@ const collection = useQuery({
     <v-alert v-if="collection.isError.value" type="error" variant="tonal">{{
       t('decouverte.error.collection_not_found')
     }}</v-alert>
-    <div v-if="collection.data.value" class="media-grid">
+    <div v-if="collection.data.value" class="hb-poster-grid hb-poster-cols--sheet">
       <MediaCard
         v-for="card in collection.data.value.results"
         :key="card.id"
@@ -44,11 +44,3 @@ const collection = useQuery({
     </div>
   </ResponsiveDialog>
 </template>
-
-<style scoped>
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 12px;
-}
-</style>

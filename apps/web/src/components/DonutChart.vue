@@ -67,7 +67,7 @@ const summary = computed(() =>
           aria-hidden="true"
         />
         <span class="text-muted">{{ segment.label }}</span>
-        <span class="mono ms-auto">{{ segment.text }}</span>
+        <span class="num ms-auto">{{ segment.text }}</span>
       </li>
     </ul>
   </div>

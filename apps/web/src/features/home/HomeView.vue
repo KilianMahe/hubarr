@@ -20,7 +20,7 @@ const CARDS = [
 </script>
 
 <template>
-  <v-container class="py-8" style="max-width: 1100px">
+  <v-container fluid class="hb-page home-welcome">
     <div class="text-center mb-8">
       <HubarrLogo :size="64" :with-name="false" />
       <h1 class="text-headline-medium mt-4 mb-2">{{ t('home.welcome.title') }}</h1>
@@ -46,3 +46,10 @@ const CARDS = [
     </v-row>
   </v-container>
 </template>
+
+<style scoped>
+/* Marges de page communes (`.hb-page`), contenu centré sur 1100 px. */
+.home-welcome {
+  max-width: 1100px;
+}
+</style>

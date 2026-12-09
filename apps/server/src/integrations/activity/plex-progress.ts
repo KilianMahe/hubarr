@@ -225,24 +225,6 @@ export class PlexProgressClient {
     return { rows: out, truncated: true };
   }
 
-  /**
-   * Une page de l'historique, la plus récente d'abord (`accountId` : un seul
-   * compte) ; `null` en cas de panne.
-   */
-  async historyPage(
-    start: number,
-    size: number,
-    accountId?: string,
-  ): Promise<PlexHistoryRow[] | null> {
-    const response = await safeGet(this.http, '/status/sessions/history/all', {
-      sort: 'viewedAt:desc',
-      'X-Plex-Container-Start': start,
-      'X-Plex-Container-Size': size,
-      ...(accountId === undefined ? {} : { accountID: accountId }),
-    });
-    return response?.ok ? plexHistoryRows(response.data) : null;
-  }
-
   /** Noms des comptes du serveur ; `null` en cas de panne. */
   async accountNames(): Promise<Map<string, string> | null> {
     const response = await safeGet(this.http, '/accounts');

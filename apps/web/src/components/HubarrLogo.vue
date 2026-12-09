@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Logo de Hubarr : un moyeu relié à quatre services, trait sombre sur un carré
-// arrondi lavande (même dessin et mêmes couleurs que public/favicon.svg, dans
-// les deux variantes du thème : c'est la marque, pas une couleur du thème).
+// Logo de Hubarr : un moyeu relié à quatre services (même dessin que
+// public/favicon.svg), sur un carré arrondi à l'accent du thème
+// (design/cinema/DESIGN.md §3).
 import { APP_NAME } from '@hubarr/shared';
 
 withDefaults(defineProps<{ size?: number; withName?: boolean }>(), { size: 32, withName: true });
@@ -43,7 +43,7 @@ withDefaults(defineProps<{ size?: number; withName?: boolean }>(), { size: 32, w
 <style scoped>
 .hubarr-logo__mark {
   flex: none;
-  background: #8b8cf8;
-  color: #0b0c0e;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
 }
 </style>

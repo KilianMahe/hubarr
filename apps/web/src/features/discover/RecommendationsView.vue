@@ -118,7 +118,7 @@ const subtitle = computed(() =>
 </script>
 
 <template>
-  <v-container fluid class="py-4" data-test="recommendations-view">
+  <v-container fluid class="hb-page" data-test="recommendations-view">
     <DiscoverHeader :title="t('decouverte.section.watched.title')" :subtitle="subtitle" />
     <ServiceDownBanner service="tmdb" />
     <v-progress-linear v-if="query.isPending.value" indeterminate color="primary" />
@@ -135,7 +135,7 @@ const subtitle = computed(() =>
       data-test="recommendations-empty"
     />
     <template v-else>
-      <div class="d-flex flex-wrap align-center ga-2 mb-4">
+      <div class="d-flex flex-wrap align-center ga-3 mb-4">
         <template v-if="!smAndDown">
           <DiscoverFilters
             v-model:genre="filters.genre"
@@ -153,18 +153,14 @@ const subtitle = computed(() =>
             <v-filter-select
               v-model="filters.year"
               :items="yearItems"
-              density="compact"
               variant="outlined"
-              hide-details
               :label="t('decouverte.explorer.section.year')"
               data-test="recommendations-year"
             />
             <v-filter-select
               v-model="filters.from"
               :items="fromItems"
-              density="compact"
               variant="outlined"
-              hide-details
               :label="t('decouverte.recommended.from')"
               data-test="recommendations-from"
             />
@@ -188,7 +184,7 @@ const subtitle = computed(() =>
           }}</v-btn>
         </template>
         <v-spacer />
-        <span class="text-body-small text-muted mono" data-test="recommendations-count">{{
+        <span class="text-body-small text-muted num" data-test="recommendations-count">{{
           t('decouverte.recommended.count', { count: cards.length })
         }}</span>
       </div>
@@ -199,7 +195,7 @@ const subtitle = computed(() =>
         :title="t('decouverte.search.no_filter_results')"
         data-test="recommendations-no-results"
       />
-      <div class="recommendations-grid" data-test="recommendations-grid">
+      <div class="hb-poster-grid hb-poster-cols" data-test="recommendations-grid">
         <MediaCard
           v-for="card in cards"
           :key="`${card.type}-${card.id}`"
@@ -230,18 +226,14 @@ const subtitle = computed(() =>
             <v-filter-select
               v-model="filters.year"
               :items="yearItems"
-              density="compact"
               variant="outlined"
-              hide-details
               :label="t('decouverte.explorer.section.year')"
               data-test="recommendations-year"
             />
             <v-filter-select
               v-model="filters.from"
               :items="fromItems"
-              density="compact"
               variant="outlined"
-              hide-details
               :label="t('decouverte.recommended.from')"
               data-test="recommendations-from"
             />
@@ -259,11 +251,3 @@ const subtitle = computed(() =>
     <TmdbDetailDialog v-model="detail" />
   </v-container>
 </template>
-
-<style scoped>
-.recommendations-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 16px;
-}
-</style>

@@ -6,8 +6,10 @@
 // engrenage, lot 23 : `admin-return.ts`), puis une rangée d'onglets par groupe (configuration,
 // système…) et une seconde avec les pages du groupe courant. Le service vient
 // de la route (`meta.service`), l'instance Radarr/Sonarr de son `slug`. Sur
-// mobile, la barre basse du shell porte les groupes et leurs pages : seul le
-// retour reste ici.
+// mobile, les onglets du shell sous le titre (`RouteTabs`, en segmenté)
+// portent les groupes et leurs pages : seul le retour reste ici. Habillage Cinéma (design/cinema/
+// DESIGN.md §4 Paramètres) : onglets soulignés de 48 px sur PC, filet
+// `line` sous chaque rangée.
 import { SERVICE_SETTINGS } from '@hubarr/shared';
 import { msArrowBack } from './symbols';
 import { computed } from 'vue';
@@ -59,19 +61,16 @@ const back = computed(() =>
     <v-btn
       :to="back.to"
       :prepend-icon="msArrowBack"
-      variant="tonal"
-      size="small"
-      rounded="pill"
-      class="mb-2"
+      variant="text"
+      class="service-settings-nav__back mb-2"
       data-test="settings-back"
       >{{ back.label }}</v-btn
     >
     <template v-if="groups.length > 0 && !smAndDown">
       <v-tabs
         :model-value="group?.labelKey"
-        color="service-text"
-        density="compact"
         show-arrows
+        class="service-settings-nav__groups"
         :aria-label="t('admin.service_admin.groups', { service: label })"
         data-test="service-settings-groups"
       >
@@ -87,8 +86,6 @@ const back = computed(() =>
       <v-tabs
         v-if="group"
         :model-value="route.name"
-        color="service-text"
-        density="compact"
         show-arrows
         class="service-settings-nav__pages"
         :aria-label="t(group.labelKey)"
@@ -100,7 +97,6 @@ const back = computed(() =>
           :value="item.id"
           :to="item.to"
           :prepend-icon="item.icon"
-          size="small"
           :data-test="`admin-link-${item.id}`"
           >{{ t(item.labelKey) }}</v-tab
         >
@@ -110,7 +106,11 @@ const back = computed(() =>
 </template>
 
 <style scoped>
+.service-settings-nav__back {
+  margin-inline-start: -12px;
+}
+.service-settings-nav__groups,
 .service-settings-nav__pages {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 </style>

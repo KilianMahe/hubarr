@@ -7,6 +7,8 @@
 // écran ; sur mobile, la barre basse les remplace. Administration (lot 36b) :
 // engrenage des paramètres de Chaptarr pour les admins (lot 23) ; sur ces
 // pages (`serviceSettings`), retour et onglets des paramètres à la place.
+// Cinéma : méta et état en toutes lettres, onglets soulignés sans icône,
+// comme `ArrNav` (design/cinema/DESIGN.md §4 bis).
 import { SERVICE_SETTINGS, formatBytes, libraryInfoSchema } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
@@ -21,7 +23,6 @@ import { useSessionStore } from '../../app/stores/session';
 import ServiceSettingsNav from '../../components/ServiceSettingsNav.vue';
 import { msSettings } from '../../components/symbols';
 import PageHeader from '../../components/ds/PageHeader.vue';
-import StatusDot from '../../components/ds/StatusDot.vue';
 import { CHAPTARR_PAGES } from './chaptarr-pages';
 
 defineProps<{
@@ -73,21 +74,26 @@ const activeTab = computed(() =>
   <div data-test="chaptarr-nav">
     <PageHeader :service="smAndDown ? undefined : 'chaptarr'" :title="t('sidebar.nav.books')">
       <template v-if="subtitle || health || infoParts.length > 0" #subtitle>
-        <span v-if="subtitle">{{ subtitle }}</span>
-        <span
-          v-if="infoParts.length > 0 && !smAndDown"
-          class="chaptarr-nav__info mono"
-          :title="info.data.value?.rootFolders.map((folder) => folder.path).join('\n')"
-          data-test="arr-library-info"
-          >{{ infoParts.join(' · ') }}</span
-        >
-        <StatusDot
-          v-if="health && !smAndDown"
-          :color="health === 'success' ? 'success' : 'error'"
-          :label="
-            health === 'success' ? t('topbar.health.status.ok') : t('topbar.health.status.down')
-          "
-        />
+        <span v-if="subtitle" class="num">{{ subtitle }}</span>
+        <template v-if="infoParts.length > 0 && !smAndDown">
+          <span v-if="subtitle" aria-hidden="true">·</span>
+          <span
+            class="num"
+            :title="info.data.value?.rootFolders.map((folder) => folder.path).join('\n')"
+            data-test="arr-library-info"
+            >{{ infoParts.join(' · ') }}</span
+          >
+        </template>
+        <template v-if="health && !smAndDown">
+          <span aria-hidden="true">·</span>
+          <span
+            class="chaptarr-nav__health"
+            :class="health === 'success' ? 'text-success' : 'text-error'"
+            >{{
+              health === 'success' ? t('topbar.health.status.ok') : t('topbar.health.status.down')
+            }}</span
+          >
+        </template>
       </template>
       <template v-if="$slots.default || settingsEntry" #default>
         <slot />
@@ -97,8 +103,7 @@ const activeTab = computed(() =>
               v-bind="tooltip"
               :to="settingsEntry"
               :icon="msSettings"
-              size="small"
-              variant="text"
+              variant="outlined"
               :aria-label="settingsLabel"
               data-test="arr-settings"
             />
@@ -107,20 +112,19 @@ const activeTab = computed(() =>
       </template>
     </PageHeader>
     <ServiceSettingsNav v-if="settingsPage" />
+    <!-- Onglets soulignés sans icône (comme `ArrNav`, design/cinema/DESIGN.md §5). -->
     <v-tabs
       v-else-if="!smAndDown"
       :model-value="activeTab"
-      color="service-text"
-      density="compact"
+      slider-color="primary"
       show-arrows
-      class="chaptarr-nav__tabs mb-3"
+      class="chaptarr-nav__tabs"
     >
       <v-tab
         v-for="page in CHAPTARR_PAGES"
         :key="page.name"
         :value="page.name"
         :to="{ name: page.name }"
-        :prepend-icon="page.icon"
         >{{ t(page.labelKey) }}</v-tab
       >
     </v-tabs>
@@ -128,10 +132,11 @@ const activeTab = computed(() =>
 </template>
 
 <style scoped>
-.chaptarr-nav__info {
-  font-size: 0.75rem;
+.chaptarr-nav__health {
+  font-weight: 700;
 }
 .chaptarr-nav__tabs {
+  margin-bottom: 20px;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 </style>

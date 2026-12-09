@@ -5,6 +5,7 @@
 // bibliothèque, recherche automatique par nom puis manuelle, options par ligne
 // (suivi, disponibilité ou type, dossiers de saison, profil) et communes à
 // toutes, import des lignes cochées avec leur état.
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { libraryImportPageSchema, libraryImportScanSchema } from '@hubarr/shared';
 import { msSearch } from '../../../components/symbols';
 import { computed, ref, watch } from 'vue';
@@ -206,39 +207,36 @@ const statusText = (row: ImportRow) =>
     :loading="query.isPending.value"
     :error="error"
   >
-    <v-card variant="flat" border class="mb-4">
-      <v-card-text>
-        <form class="d-flex flex-wrap ga-2 align-center" @submit.prevent="scan">
-          <v-combobox
-            v-model="folder"
-            :items="(query.data.value?.rootFolders ?? []).map((root) => root.path)"
-            :label="t(key('folder_label'))"
-            variant="outlined"
-            density="compact"
-            hide-details
-            style="min-width: 280px"
-            data-test="import-folder"
-          />
-          <v-btn
-            type="submit"
-            color="service"
-            :prepend-icon="msSearch"
-            :loading="scanning"
-            data-test="import-scan"
-            >{{ t(key('btn_scan')) }}</v-btn
-          >
-        </form>
-      </v-card-text>
-    </v-card>
+    <section class="hb-settings-card mb-4">
+      <form class="d-flex flex-wrap ga-2 align-center pb-3" @submit.prevent="scan">
+        <v-combobox
+          v-model="folder"
+          :items="(query.data.value?.rootFolders ?? []).map((root) => root.path)"
+          :label="t(key('folder_label'))"
+          variant="outlined"
+          density="compact"
+          hide-details
+          class="import-field import-field--folder"
+          data-test="import-folder"
+        />
+        <v-btn
+          type="submit"
+          color="service"
+          :prepend-icon="msSearch"
+          :loading="scanning"
+          data-test="import-scan"
+          >{{ t(key('btn_scan')) }}</v-btn
+        >
+      </form>
+    </section>
 
-    <v-card v-if="scanned" variant="flat" border>
-      <v-card-title class="d-flex flex-wrap align-center ga-2 text-title-medium">
-        {{ t(key('not_imported_title')) }}
-        <v-chip size="x-small" variant="tonal">{{ rows.length }}</v-chip>
+    <v-card v-if="scanned" variant="outlined" class="hb-table-card hb-table-card--stack">
+      <div class="hb-table-card__head">
+        <h3 class="hb-table-card__title">{{ t(key('not_imported_title')) }}</h3>
+        <span class="hb-count num">{{ rows.length }}</span>
         <v-spacer />
         <v-btn
           color="service"
-          size="small"
           :disabled="selected.length === 0"
           :loading="importing"
           data-test="import-run"
@@ -249,15 +247,12 @@ const statusText = (row: ImportRow) =>
               : t(key('btn_import_series_tpl'), { count: selected.length })
           }}</v-btn
         >
-      </v-card-title>
-      <v-card-text
-        v-if="rows.length === 0"
-        class="text-center text-muted"
-        data-test="import-all-done"
-        >{{ t(key('all_imported')) }}</v-card-text
-      >
+      </div>
+      <p v-if="rows.length === 0" class="hb-list-card__empty" data-test="import-all-done">
+        {{ t(key('all_imported')) }}
+      </p>
       <template v-else>
-        <div class="d-flex flex-wrap ga-2 px-4 pb-2">
+        <div class="import-defaults">
           <v-select
             :model-value="defaults.monitor"
             :items="monitorItems"
@@ -265,7 +260,7 @@ const statusText = (row: ImportRow) =>
             variant="outlined"
             density="compact"
             hide-details
-            style="max-width: 200px"
+            class="import-field"
             @update:model-value="applyAll('monitor', $event)"
           />
           <v-select
@@ -276,7 +271,7 @@ const statusText = (row: ImportRow) =>
             variant="outlined"
             density="compact"
             hide-details
-            style="max-width: 180px"
+            class="import-field"
             @update:model-value="applyAll('availability', $event)"
           />
           <v-select
@@ -287,7 +282,7 @@ const statusText = (row: ImportRow) =>
             variant="outlined"
             density="compact"
             hide-details
-            style="max-width: 180px"
+            class="import-field"
             @update:model-value="applyAll('seriesType', $event)"
           />
           <v-select
@@ -297,7 +292,7 @@ const statusText = (row: ImportRow) =>
             variant="outlined"
             density="compact"
             hide-details
-            style="max-width: 200px"
+            class="import-field"
             @update:model-value="applyAll('qualityProfileId', $event)"
           />
           <v-checkbox
@@ -310,14 +305,25 @@ const statusText = (row: ImportRow) =>
             @update:model-value="applyAll('seasonFolder', $event === true)"
           />
         </div>
+        <div class="hb-table-card__head hb-table-card__head--stack-only">
+          <v-checkbox
+            :model-value="allChecked"
+            :label="t(key('col_check_all_title'))"
+            color="service"
+            density="compact"
+            hide-details
+            @update:model-value="checkAll"
+          />
+        </div>
         <v-table density="compact">
           <thead>
             <tr>
-              <th style="width: 40px">
+              <th class="import-col-select">
                 <v-checkbox-btn
                   :model-value="allChecked"
                   color="service"
                   :title="t(key('col_check_all_title'))"
+                  :aria-label="t(key('col_check_all_title'))"
                   data-test="import-check-all"
                   @update:model-value="checkAll"
                 />
@@ -338,15 +344,18 @@ const statusText = (row: ImportRow) =>
               data-test="import-row"
               :class="{ 'text-disabled': row.status === 'imported' }"
             >
-              <td>
+              <td class="hb-cell-select">
                 <v-checkbox-btn
                   v-model="row.checked"
                   color="service"
                   :disabled="row.match === null || row.status === 'imported'"
+                  :aria-label="row.name"
                 />
               </td>
-              <td class="text-body-small font-weight-medium" :title="row.path">{{ row.name }}</td>
-              <td style="min-width: 240px">
+              <td class="text-body-small font-weight-medium hb-cell-title" :title="row.path">
+                {{ row.name }}
+              </td>
+              <td class="import-col-match hb-cell-wide">
                 <v-autocomplete
                   :model-value="row.match"
                   :items="row.candidates"
@@ -362,24 +371,30 @@ const statusText = (row: ImportRow) =>
                   variant="outlined"
                   density="compact"
                   hide-details
+                  :aria-label="t(key(isRadarr ? 'col_movie' : 'col_serie'))"
                   data-test="import-match"
                   @update:search="searchRow(row, $event)"
                   @update:model-value="choose(row, $event)"
                 />
               </td>
-              <td>
+              <td class="import-col-field" :data-label="t(key('col_monitor'))">
                 <v-select
                   v-model="row.monitor"
+                  :aria-label="t(key('col_monitor'))"
                   :items="monitorItems"
                   variant="plain"
                   density="compact"
                   hide-details
                 />
               </td>
-              <td>
+              <td
+                class="import-col-field"
+                :data-label="t(key(isRadarr ? 'col_availability' : 'col_series_type'))"
+              >
                 <v-select
                   v-if="isRadarr"
                   v-model="row.availability"
+                  :aria-label="t(key('col_availability'))"
                   :items="availabilityItems"
                   variant="plain"
                   density="compact"
@@ -388,18 +403,24 @@ const statusText = (row: ImportRow) =>
                 <v-select
                   v-else
                   v-model="row.seriesType"
+                  :aria-label="t(key('col_series_type'))"
                   :items="typeItems"
                   variant="plain"
                   density="compact"
                   hide-details
                 />
               </td>
-              <td v-if="!isRadarr">
-                <v-checkbox-btn v-model="row.seasonFolder" color="service" />
+              <td v-if="!isRadarr" :data-label="t(key('col_season_folder_short'))">
+                <v-checkbox-btn
+                  v-model="row.seasonFolder"
+                  color="service"
+                  :aria-label="t(key('col_season_folder_short'))"
+                />
               </td>
-              <td>
+              <td class="import-col-field" :data-label="t(key('col_quality_profile'))">
                 <v-select
                   v-model="row.qualityProfileId"
+                  :aria-label="t(key('col_quality_profile'))"
                   :items="profiles"
                   variant="plain"
                   density="compact"
@@ -407,10 +428,8 @@ const statusText = (row: ImportRow) =>
                 />
               </td>
               <td class="text-no-wrap">
-                <v-chip
+                <StatusChip
                   v-if="statusText(row)"
-                  size="x-small"
-                  variant="tonal"
                   :color="
                     row.status === 'imported'
                       ? 'success'
@@ -419,8 +438,8 @@ const statusText = (row: ImportRow) =>
                         : undefined
                   "
                   data-test="import-status"
-                  >{{ statusText(row) }}</v-chip
-                >
+                  :label="statusText(row)"
+                />
               </td>
             </tr>
           </tbody>
@@ -429,3 +448,38 @@ const statusText = (row: ImportRow) =>
     </v-card>
   </AdminPage>
 </template>
+
+<style scoped>
+.import-field {
+  flex: 0 1 200px;
+}
+.import-field--folder {
+  flex: 1 1 280px;
+}
+.import-defaults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 8px;
+}
+.import-col-select {
+  width: 40px;
+}
+.import-col-match {
+  min-width: 240px;
+}
+@media (max-width: 959px) {
+  .import-defaults {
+    padding-inline: 16px;
+  }
+  .import-field {
+    flex-basis: 100%;
+  }
+  .import-col-match {
+    min-width: 0;
+  }
+  .import-col-field {
+    flex: 1 1 140px;
+  }
+}
+</style>
