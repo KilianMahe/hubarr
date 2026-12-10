@@ -3,7 +3,7 @@
 // Demandes Seerr en attente (`_requests.html.twig`) : 5 au plus, titre et
 // affiche, demandeur et date relative ; lien vers la gestion (admins). Case
 // compacte (design/cinema/DESIGN.md §4, `useWidgetSize`) : variante accent,
-// nombre de demandes à valider en Sora 40.
+// nombre de demandes à valider en Sora 40 (`CardCount`).
 import { msMoveToInbox } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
@@ -12,6 +12,8 @@ import { openQuickLook } from '../../../app/overlays';
 import { useSessionStore } from '../../../app/stores/session';
 import { dashboardApi, relativeDate } from '../dashboard-api';
 import { isCompact, useWidgetSize } from '../widget-size';
+import { vFit } from '../../../app/fit';
+import CardCount from './CardCount.vue';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -41,21 +43,20 @@ const ago = (iso: string | null) => {
     :accent="compact"
     data-test="card-requests"
   >
-    <p v-if="compact && query.data.value" class="requests-mini" data-test="requests-mini">
-      <span class="d-block hb-figure hb-figure--xl" data-test="requests-total">{{
-        query.data.value.total
-      }}</span>
-      <span class="requests-mini__caption">{{
-        t('dashboard.requests.to_review', { count: query.data.value.total })
-      }}</span>
-    </p>
+    <CardCount
+      v-if="compact && query.data.value"
+      :count="query.data.value.total"
+      count-test="requests-total"
+      data-test="requests-mini"
+      >{{ t('dashboard.requests.to_review', { count: query.data.value.total }) }}</CardCount
+    >
     <p
       v-else-if="query.data.value && query.data.value.items.length === 0"
       class="dash-card__empty text-body-medium text-muted text-center py-4"
     >
       {{ t('dashboard.requests.empty') }}
     </p>
-    <v-list v-else density="compact" class="bg-transparent pa-0">
+    <v-list v-else v-fit.floor density="compact" class="bg-transparent pa-0">
       <v-list-item
         v-for="item in query.data.value?.items ?? []"
         :key="item.id"
@@ -78,12 +79,3 @@ const ago = (iso: string | null) => {
     </v-list>
   </DashCard>
 </template>
-
-<style scoped>
-.requests-mini {
-  margin: auto 0 0;
-}
-.requests-mini__caption {
-  font-size: 13px;
-}
-</style>

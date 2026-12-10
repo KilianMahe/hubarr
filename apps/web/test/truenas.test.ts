@@ -14,6 +14,7 @@ import {
   alertTone,
   diskTemperatureTone,
   diskTone,
+  fullestPool,
   meterTone,
   poolTone,
   uptimeParts,
@@ -158,6 +159,17 @@ describe('présentation', () => {
     expect(meterTone(85)).toBe('warning');
     expect(meterTone(null)).toBe('neutral');
     expect(uptimeParts(90_060)).toEqual({ days: 1, hours: 1, minutes: 1 });
+  });
+
+  it('pool le plus rempli : part la plus haute, pools sans taille ignorés', () => {
+    const pools = [
+      { name: 'tank', size: 100, allocated: 60 },
+      { name: 'fast', size: 10, allocated: 9 },
+      { name: 'new', size: null, allocated: null },
+    ];
+    expect(fullestPool(pools)).toEqual({ pool: pools[1], percent: 90 });
+    expect(fullestPool([{ size: 0, allocated: 0 }])).toBeNull();
+    expect(fullestPool([])).toBeNull();
   });
 
   it('menu : section Infrastructure quand TrueNAS est configuré', () => {

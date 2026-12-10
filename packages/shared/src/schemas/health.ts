@@ -35,6 +35,7 @@ export const HEALTH_FLAT_SERVICES = [
   'plex',
   'bazarr',
   'truenas',
+  'glances',
 ] as const satisfies readonly ServiceId[];
 
 /**

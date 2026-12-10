@@ -12,7 +12,7 @@ import { mediaServerApi, type MediaServerId } from '../../activity/activity-api'
 import { ACTIVITY_ROUTES } from '../../activity/activity-nav';
 import { openMediaServerItem } from '../../activity/quick-look';
 import { progressSubtitle, progressTitle } from '../../activity/watch-progress';
-import MediaRow from '../../discover/MediaRow.vue';
+import PosterRow from './PosterRow.vue';
 import { resumeItems } from '../dashboard-api';
 import PosterTile from './PosterTile.vue';
 
@@ -48,8 +48,8 @@ const title = (service: MediaServerId) =>
 
 <template>
   <div v-if="loading || rows.length > 0" class="resume-rows" data-test="card-resume">
-    <MediaRow v-if="rows.length === 0" :title="t('dashboard.resume.title')" loading />
-    <MediaRow
+    <PosterRow v-if="rows.length === 0" :title="t('dashboard.resume.title')" loading />
+    <PosterRow
       v-for="row in rows"
       :key="row.service"
       :title="title(row.service)"
@@ -67,7 +67,7 @@ const title = (service: MediaServerId) =>
         data-test="resume-item"
         @open="openMediaServerItem(row.service, item.id)"
       />
-    </MediaRow>
+    </PosterRow>
   </div>
 </template>
 

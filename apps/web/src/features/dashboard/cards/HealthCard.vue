@@ -11,6 +11,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSessionStore } from '../../../app/stores/session';
 import { HEALTH_POLL_MS, dashboardApi } from '../dashboard-api';
+import { vFit } from '../../../app/fit';
 import DashCard from './DashCard.vue';
 import { useLiveQuery } from '../../../app/live';
 
@@ -64,7 +65,7 @@ const chipLabel = (chip: (typeof chips.value)[number]) =>
     <p v-if="chips.length > 0" class="text-body-medium mb-2" data-test="health-summary">
       {{ t('dashboard.health.summary', { up: upCount, total: chips.length }) }}
     </p>
-    <div class="d-flex flex-wrap ga-1">
+    <div v-fit.floor class="d-flex flex-wrap ga-1">
       <v-chip
         v-for="chip in chips"
         :key="`${chip.id}-${chip.name}`"

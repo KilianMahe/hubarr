@@ -1,17 +1,33 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Cette semaine (design/cinema/DESIGN.md §4) : sorties des 7 prochains jours
-// en rangée d'affiches (2:3, rayon 14 ; 52 × 78 au rayon 10 sur mobile) qui
-// défile à l'horizontale, titre puis jour (aujourd'hui en couleur principale)
-// et détail (heure, épisode, type de sortie). Une affiche ouvre l'aperçu
+// Cette semaine : sorties des 7 prochains jours dans la rangée d'affiches
+// commune (`PosterRow`, ticket #375), aux mêmes tailles qu'Ajouts récents ;
+// sous l'affiche, le titre puis le jour (aujourd'hui en couleur principale)
+// et le détail (heure, épisode, type de sortie). Une affiche ouvre l'aperçu
 // rapide de sa bibliothèque ; le lien mène au calendrier.
-import type { UpcomingItem } from '@hubarr/shared';
-import { msCalendarToday, msMovie, msTv } from '../../../components/symbols';
-import { useQuery } from '@tanstack/vue-query';
+//
+// « Tout / Mes séries » (ticket #381) : préférence du compte, choisie dans
+// l'en-tête et proposée seulement si une source de lecture (Tracearr, Plex,
+// Emby, Jellyfin) est reliée ; « Mes séries » ne garde que les épisodes des
+// séries regardées par le compte. Sélecteur segmenté sur PC, bouton à menu
+// sur mobile.
+import {
+  UPCOMING_SCOPES,
+  userPreferencesSchema,
+  type UpcomingItem,
+  type UpcomingScope,
+} from '@hubarr/shared';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
+import { api } from '../../../app/api/client';
 import { useFormat } from '../../../app/format';
 import { openQuickLook } from '../../../app/overlays';
+import { useNotifyStore } from '../../../app/stores/notify';
+import { useSessionStore } from '../../../app/stores/session';
+import SegmentedControl from '../../../components/ds/SegmentedControl.vue';
+import { msArrowDropDown, msCheck } from '../../../components/symbols';
 import {
   dashboardApi,
   upcomingByDay,
@@ -19,33 +35,78 @@ import {
   upcomingRef,
   weekdayKey,
 } from '../dashboard-api';
-import DashCard from './DashCard.vue';
+import PosterRow from './PosterRow.vue';
+import PosterTile from './PosterTile.vue';
 
 const { t } = useI18n();
 const format = useFormat();
+const session = useSessionStore();
+const notify = useNotifyStore();
+const { smAndDown } = useDisplay();
+const scope = computed(() => session.userPreferences.upcomingScope);
 const query = useQuery({
-  queryKey: ['dashboard', 'upcoming'],
-  queryFn: ({ signal }) => dashboardApi.upcoming(signal),
+  // « Tout » garde la clé partagée avec Sorties du jour et les indicateurs.
+  queryKey: computed(() =>
+    scope.value === 'all' ? ['dashboard', 'upcoming'] : ['dashboard', 'upcoming', scope.value],
+  ),
+  queryFn: ({ signal }) => dashboardApi.upcoming(signal, scope.value),
   staleTime: 45_000,
   retry: false,
+  // Le choix reste affiché pendant la lecture de l'autre mode.
+  placeholderData: keepPreviousData,
 });
-/** Sorties dans l'ordre des jours, chacune avec l'étiquette de son jour. */
+const scopeOptions = computed(() =>
+  UPCOMING_SCOPES.map((value) => ({
+    value,
+    label: t(`dashboard.upcoming.scope_${value}`),
+    dataTest: `upcoming-scope-${value}`,
+  })),
+);
+const save = useMutation({
+  mutationFn: (next: UpcomingScope) =>
+    api.post(
+      '/api/profil/preferences',
+      { ...session.userPreferences, upcomingScope: next },
+      userPreferencesSchema,
+    ),
+  onMutate: (next) => {
+    const previous = session.userPreferences;
+    session.setUserPreferences({ ...previous, upcomingScope: next });
+    return previous;
+  },
+  onSuccess: (next) => {
+    session.setUserPreferences(next);
+  },
+  onError: (_error, _next, previous) => {
+    if (previous) session.setUserPreferences(previous);
+    notify.error('error.generic.message');
+  },
+});
+const meta = (item: UpcomingItem) => upcomingMeta(item, t, (iso) => format.time(iso));
+/** Sorties dans l'ordre des jours, chacune avec son jour et son détail. */
 const items = computed(() => {
   const data = query.data.value;
   if (!data) return [];
   return upcomingByDay(data.today, data.days, data.items).flatMap((day) =>
-    day.items.map((item) => ({
-      item,
-      key: `${item.type}-${item.id}-${item.episodeCode ?? ''}-${day.day}`,
-      day: t('dashboard.upcoming.day', {
+    day.items.map((item) => {
+      const label = t('dashboard.upcoming.day', {
         weekday: t(weekdayKey(day.day)).slice(0, 3),
         day: day.dayOfMonth,
-      }),
-      today: day.isToday,
-    })),
+      });
+      return {
+        item,
+        key: `${item.type}-${item.id}-${item.episodeCode ?? ''}-${day.day}`,
+        subtitle: [label, meta(item)].filter(Boolean).join(' · '),
+        today: day.isToday,
+      };
+    }),
   );
 });
-const meta = (item: UpcomingItem) => upcomingMeta(item, t, (iso) => format.time(iso));
+const empty = computed(() => {
+  const data = query.data.value;
+  if (data?.items.length !== 0) return null;
+  return t(data.scope === 'mine' ? 'dashboard.upcoming.empty_mine' : 'dashboard.upcoming.empty');
+});
 function open(item: UpcomingItem): void {
   const ref = upcomingRef(item);
   if (ref !== null) openQuickLook(ref);
@@ -53,144 +114,70 @@ function open(item: UpcomingItem): void {
 </script>
 
 <template>
-  <DashCard
+  <PosterRow
     v-if="query.data.value?.available !== false"
     :title="t('dashboard.upcoming.title')"
-    :icon="msCalendarToday"
     :to="{ name: 'calendar' }"
     :link-label="t('dashboard.upcoming.calendar_cta')"
-    :loading="query.isFetching.value"
+    :loading="query.isPending.value"
+    :empty="empty"
     data-test="card-upcoming"
   >
-    <p
-      v-if="query.data.value && query.data.value.items.length === 0"
-      class="dash-card__empty text-body-medium text-muted text-center py-4"
-    >
-      {{ t('dashboard.upcoming.empty') }}
-    </p>
-    <div v-else class="week">
-      <ul class="week__strip">
-        <li v-for="entry in items" :key="entry.key" class="week__item">
-          <button
-            type="button"
-            class="week__hit"
-            :title="[entry.item.title, entry.day, meta(entry.item)].filter(Boolean).join(' · ')"
-            :aria-label="
-              [entry.item.title, entry.day, meta(entry.item)].filter(Boolean).join(' · ')
-            "
-            data-test="upcoming-item"
-            @click="open(entry.item)"
+    <template v-if="query.data.value?.linked" #actions>
+      <!-- Mobile : un bouton à menu garde l'en-tête sur une ligne (case de 140 px). -->
+      <v-menu v-if="smAndDown" location="bottom end">
+        <template #activator="{ props: menu }">
+          <v-btn
+            v-bind="menu"
+            variant="text"
+            size="small"
+            :append-icon="msArrowDropDown"
+            :aria-label="`${t('dashboard.upcoming.scope')} : ${t(`dashboard.upcoming.scope_${scope}`)}`"
+            class="upcoming-scope-menu"
+            data-test="upcoming-scope"
+            >{{ t(`dashboard.upcoming.scope_${scope}`) }}</v-btn
           >
-            <span class="week__poster">
-              <img v-if="entry.item.poster" :src="entry.item.poster" alt="" loading="lazy" />
-              <v-icon
-                v-else
-                :icon="entry.item.type === 'movie' ? msMovie : msTv"
-                size="24"
-                aria-hidden="true"
-              />
-            </span>
-            <span class="week__title">{{ entry.item.title }}</span>
-            <span class="week__day" :class="{ 'week__day--today': entry.today }"
-              >{{ entry.day
-              }}<template v-if="meta(entry.item)"> · {{ meta(entry.item) }}</template></span
-            >
-          </button>
-        </li>
-      </ul>
-    </div>
-  </DashCard>
+        </template>
+        <v-list density="compact" :aria-label="t('dashboard.upcoming.scope')">
+          <v-list-item
+            v-for="option in scopeOptions"
+            :key="option.value"
+            :title="option.label"
+            :active="option.value === scope"
+            :append-icon="option.value === scope ? msCheck : undefined"
+            role="menuitemradio"
+            :aria-checked="option.value === scope"
+            :data-test="option.dataTest"
+            @click="option.value !== scope && save.mutate(option.value)"
+          />
+        </v-list>
+      </v-menu>
+      <SegmentedControl
+        v-else
+        :model-value="scope"
+        :options="scopeOptions"
+        :aria-label="t('dashboard.upcoming.scope')"
+        data-test="upcoming-scope"
+        @update:model-value="save.mutate"
+      />
+    </template>
+    <PosterTile
+      v-for="entry in items"
+      :key="entry.key"
+      :title="entry.item.title"
+      :subtitle="entry.subtitle"
+      :poster="entry.item.poster"
+      :tv="entry.item.type !== 'movie'"
+      :accent="entry.today"
+      data-test="upcoming-item"
+      @open="open(entry.item)"
+    />
+  </PosterRow>
 </template>
 
 <style scoped>
-/* La rangée prend la hauteur du corps de la carte : les affiches s'y
-   règlent (unités de conteneur), titre et jour en dessous. */
-.week {
-  flex: 1 1 auto;
-  min-height: 78px;
-  container-type: size;
-}
-.week__strip {
-  display: flex;
-  gap: 12px;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow-x: auto;
-  list-style: none;
-  scrollbar-width: thin;
-}
-.week__item {
-  --week-poster-h: clamp(78px, calc(100cqh - 40px), 420px);
-  flex: none;
-  width: calc(var(--week-poster-h) * 2 / 3);
-}
-.week__hit {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.week__hit:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-radius: 14px;
-}
-.week__poster {
-  display: grid;
-  height: var(--week-poster-h);
-  overflow: hidden;
-  place-items: center;
-  border-radius: 14px;
-  background: rgb(var(--v-theme-surface-alt));
-  color: rgb(var(--v-theme-muted));
-}
-.week__poster img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.week__title {
-  margin-top: 6px;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.week__day {
-  overflow: hidden;
-  color: rgb(var(--v-theme-muted));
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.week__day--today {
-  color: rgb(var(--v-theme-primary));
-  font-weight: 700;
-}
-/* Case trop basse pour le texte (M sur mobile) : affiches seules, le titre
-   restant dans le nom accessible et l'infobulle. */
-@container (max-height: 119px) {
-  .week__title,
-  .week__day {
-    display: none;
-  }
-}
-/* Mobile : affiches de 52 × 78 au rayon 10. */
-@media (max-width: 599px) {
-  .week__item {
-    --week-poster-h: 78px;
-  }
-  .week__poster {
-    border-radius: 10px;
-  }
+.v-btn.upcoming-scope-menu {
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 </style>

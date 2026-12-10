@@ -168,13 +168,24 @@ export const seerrMock: FastifyPluginAsync = async (app) => {
     state = initialState();
     return { ok: true };
   });
-  app.post('/__request', async (_request, reply) => {
+  // Corps facultatif (suivi des demandes, #380) : média, statut de la demande
+  // et du média ; sans corps, demande en attente du film 502.
+  app.post<{
+    Body: { tmdbId?: number; type?: 'movie' | 'tv'; status?: number; mediaStatus?: number } | null;
+  }>('/__request', async (request, reply) => {
+    const body = request.body ?? {};
     const user = state.users.find((u) => u.id !== 1) ?? state.users[0];
+    const type = body.type ?? 'movie';
     const created: Row = {
       id: state.nextRequest++,
-      status: 1,
-      type: 'movie',
-      media: { tmdbId: 502, status: 2, mediaType: 'movie' },
+      status: body.status ?? 1,
+      type,
+      media: {
+        tmdbId: body.tmdbId ?? 502,
+        status: body.mediaStatus ?? 2,
+        mediaType: type,
+        updatedAt: new Date().toISOString(),
+      },
       requestedBy: { id: user?.id ?? 1, displayName: user?.displayName ?? 'e2e' },
       createdAt: new Date().toISOString(),
     };

@@ -7,9 +7,12 @@
 // libre, topologie et disques en erreur). Chaque tuile suit le même schéma :
 // le visuel, puis une liste au format de la légende du donut. Les tuiles se
 // rangent selon la largeur du widget. Même lecture que la page (relue toutes
-// les 10 s) ; le détail reste sur la page TrueNAS. Case compacte
-// (design/cinema/DESIGN.md §4, `useWidgetSize`) : rails de 6 px de
-// l'utilisation du processeur et de la mémoire.
+// les 10 s) ; le détail reste sur la page TrueNAS. Case d'une rangée
+// (design/cinema/DESIGN.md §4, `useWidgetSize` ; S et M sur mobile) : rails de
+// 6 px de l'utilisation du processeur, de la mémoire et du pool le plus rempli
+// (orange puis rouge au-delà des seuils des jauges). Tuile assez large :
+// liste à droite du visuel. Les tuiles qui ne tiennent pas sont masquées
+// (`v-fit`).
 import type { TrueNasPool } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -18,6 +21,7 @@ import DonutChart, { type DonutSegment } from '../../../components/DonutChart.vu
 import RingGauge from '../../../components/RingGauge.vue';
 import StatusDot from '../../../components/ds/StatusDot.vue';
 import {
+  fullestPool,
   meterTone,
   peak,
   poolDisksWithErrors,
@@ -26,7 +30,8 @@ import {
   poolUsedPercent,
   useTrueNasOverview,
 } from '../../truenas/truenas-api';
-import { isCompact, useWidgetSize } from '../widget-size';
+import { vFit } from '../../../app/fit';
+import { isOneRow, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 
 const i18n = useI18n();
@@ -51,23 +56,50 @@ const memory = computed<DonutSegment[]>(() => {
 });
 
 const size = useWidgetSize();
-const compact = computed(() => isCompact(size.value));
-/** Rails de la case compacte : processeur et mémoire utilisée (%). */
+const compact = computed(() => isOneRow(size.value));
+interface Rail {
+  key: string;
+  label: string;
+  /** Nom accessible et infobulle, quand le libellé court ne suffit pas. */
+  title?: string;
+  percent: number | null;
+  /** Teinte d'alerte au-delà des seuils (`meterTone`) ; sinon la couleur principale. */
+  alert?: boolean;
+}
+
+/** Rails de la case compacte : processeur, mémoire utilisée et pool le plus rempli (%). */
 const rails = computed(() => {
   const value = data.value;
   if (!value) return [];
   const { used, total } = value.memory;
-  return [
+  const fullest = fullestPool(value.pools);
+  const list: Rail[] = [
     { key: 'cpu', label: t('dashboard.truenas.cpu'), percent: value.cpu.usage },
     {
       key: 'ram',
       label: t('dashboard.truenas.ram'),
       percent: used === null || total === null || total === 0 ? null : (used / total) * 100,
     },
-  ].map((rail) => ({
-    ...rail,
-    percent: rail.percent === null ? null : Math.round(Math.min(100, Math.max(0, rail.percent))),
-  }));
+  ];
+  if (value.pools.length > 0) {
+    list.push({
+      key: 'disk',
+      label: t('dashboard.truenas.disk'),
+      ...(fullest && { title: t('dashboard.truenas.disk_pool', { pool: fullest.pool.name }) }),
+      percent: fullest?.percent ?? null,
+      alert: true,
+    });
+  }
+  return list.map((rail) => {
+    const percent =
+      rail.percent === null ? null : Math.round(Math.min(100, Math.max(0, rail.percent)));
+    const tone = rail.alert ? meterTone(percent) : 'primary';
+    return {
+      ...rail,
+      percent,
+      color: tone === 'warning' || tone === 'error' ? tone : 'primary',
+    };
+  });
 });
 
 interface Fact {
@@ -152,7 +184,12 @@ function statusText(status: string): string {
       {{ t('dashboard.truenas.unreachable') }}
     </p>
     <ul v-else-if="data && compact" class="nas-rails" data-test="truenas-mini">
-      <li v-for="rail in rails" :key="rail.key" :data-test="`truenas-rail-${rail.key}`">
+      <li
+        v-for="rail in rails"
+        :key="rail.key"
+        :title="rail.title"
+        :data-test="`truenas-rail-${rail.key}`"
+      >
         <span class="nas-rails__label">{{ rail.label }}</span>
         <span
           class="nas-rails__track"
@@ -166,15 +203,18 @@ function statusText(status: string): string {
                   'aria-valuenow': rail.percent,
                 }
           "
-          :aria-label="rail.label"
-          ><span :style="{ width: `${rail.percent ?? 0}%` }"
+          :aria-label="rail.title ?? rail.label"
+          ><span
+            :class="`bg-${rail.color}`"
+            :data-tone="rail.color"
+            :style="{ width: `${rail.percent ?? 0}%` }"
         /></span>
         <span class="nas-rails__value num">{{
           rail.percent === null ? '—' : `${rail.percent} %`
         }}</span>
       </li>
     </ul>
-    <div v-else-if="data" class="nas-tiles">
+    <div v-else-if="data" v-fit class="nas-tiles">
       <section class="nas-tile" data-test="truenas-cpu">
         <h3 class="nas-tile__title">{{ t('truenas.cpu.title') }}</h3>
         <p v-if="data.system?.model" class="nas-tile__subtitle text-muted text-truncate">
@@ -271,7 +311,8 @@ function statusText(status: string): string {
 }
 .nas-rails__label {
   flex: none;
-  width: 30px;
+  /* « Disque » : le plus long des trois libellés. */
+  width: 40px;
   color: rgb(var(--v-theme-muted));
 }
 .nas-rails__track {
@@ -285,7 +326,6 @@ function statusText(status: string): string {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: rgb(var(--v-theme-primary));
 }
 .nas-rails__value {
   flex: none;
@@ -297,13 +337,14 @@ function statusText(status: string): string {
 .nas-tiles {
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 12px;
 }
 .nas-tile {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  container-type: inline-size;
   padding: 12px 16px 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 12px;
@@ -327,6 +368,24 @@ function statusText(status: string): string {
 }
 .nas-tile__gauge {
   align-self: center;
+}
+/* Tuile large : visuel à gauche, liste à droite (case de deux rangées). */
+@container (min-width: 230px) {
+  .nas-tile__visual {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+  .nas-tile__visual > .nas-facts {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .nas-tile__donut {
+    align-items: center;
+  }
+  .nas-tile__donut :deep(.donut__legend) {
+    flex: 1 1 auto;
+  }
 }
 /* Donut et légende empilés : la tuile est étroite. */
 .nas-tile__donut {

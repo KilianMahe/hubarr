@@ -17,6 +17,10 @@ Hubarr reads the import history of each instance (Radarr and Sonarr _download im
 
 Watch time, plays and the five most watched movies and series of the last seven days, from a single source so that a play is never counted twice: [Tracearr](./tracearr.md), otherwise [Tautulli](./tautulli.md), otherwise [Plex](./plex.md) (its own play history). The page names the source used. Viewers and clients are not shown here, since every account can open the page.
 
+## On the home page
+
+The **Week in review** widget (**Add a widget** on the [home page](./dashboard.md#extra-widgets)) sums the digest up: imports and hours watched, the tiles, then the posters of the week's imports, depending on its size.
+
 ## Weekly notification
 
 Administrators get the digest as a **Weekly digest** notification: tick it in the **Events** of a channel (off by default), or in **Profile → Notifications** for browser notifications. It sends the number of movies, episodes, albums and books imported and the most watched title, and opens the page on click.

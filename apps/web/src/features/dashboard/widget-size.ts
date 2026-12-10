@@ -44,3 +44,8 @@ export function isOneRow(size: WidgetSize | null): boolean {
   if (size === null) return false;
   return size.mobile ? size.m !== 'l' : size.h === 1;
 }
+
+/** Taille S sur mobile (case de 140 × 1 colonne) : la plus étroite. */
+export function isMobileSmall(size: WidgetSize | null): boolean {
+  return size !== null && size.mobile && size.m === 's';
+}

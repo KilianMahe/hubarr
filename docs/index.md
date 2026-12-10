@@ -16,7 +16,7 @@ hero:
       link: /overview
 features:
   - title: One interface
-    details: 20 services driven through their APIs, one login, the same navigation everywhere. Your services stay as they are.
+    details: 21 services driven through their APIs, one login, the same navigation everywhere. Your services stay as they are.
   - title: Built for mobile
     details: Floating dock, long press, pull to refresh, installable as an app (PWA).
   - title: The big picture

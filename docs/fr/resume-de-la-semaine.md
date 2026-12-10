@@ -17,6 +17,10 @@ Hubarr lit l'historique des imports de chaque instance (Radarr et Sonarr _downlo
 
 Temps de visionnage, lectures et les cinq films et séries les plus regardés des sept derniers jours, d'une seule source pour qu'une lecture ne compte jamais deux fois : [Tracearr](./tracearr.md), à défaut [Tautulli](./tautulli.md), à défaut [Plex](./plex.md) (son propre historique de lecture). La page nomme la source retenue. Ni spectateurs ni clients ici : tous les comptes peuvent ouvrir la page.
 
+## Sur l'accueil
+
+Le widget **Bilan de la semaine** (**Ajouter un widget** sur l'[accueil](./tableau-de-bord.md#widgets-supplementaires)) résume le résumé : imports et heures regardées, les tuiles, puis les affiches des imports de la semaine, selon sa taille.
+
 ## Notification hebdomadaire
 
 Les administrateurs reçoivent le résumé par la notification **Résumé de la semaine** : la cocher dans les **Événements** d'un canal (décochée par défaut), ou dans **Profil → Notifications** pour les notifications du navigateur. Elle donne le nombre de films, d'épisodes, d'albums et de livres importés et le titre le plus regardé, et ouvre la page au clic.

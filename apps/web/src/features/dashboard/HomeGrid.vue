@@ -592,39 +592,19 @@ function onResizeFocus(id: HomeWidgetId): void {
 .home-grid:not(.home-grid--editing) .home-widget:has(> .home-widget__body:empty) {
   display: none;
 }
-/* Le widget prend toute la hauteur de sa case ; son contenu défile s'il la dépasse. */
+/* Le widget prend toute la hauteur de sa case, sans jamais défiler : chaque
+   carte ajuste son contenu à la case (`v-fit`, ticket #372). */
 .home-widget__body {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
+  overflow: hidden;
 }
 .home-widget__body > :deep(*) {
   flex: 1 1 auto;
   min-height: 0;
 }
-/* Rangées d'affiches (tendances, ajouts, liste de suivi, reprendre) : les
-   affiches suivent la hauteur de la case au lieu de déborder (largeur tirée de
-   la hauteur de la rangée : image 2:3 plus deux lignes de texte, 52 px). */
-.home-widget__body :deep(.media-row) {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 0;
-}
-.home-widget__body :deep(.media-row .scroll-row) {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.home-widget__body :deep(.media-row .scroll-row__track) {
-  height: 100%;
-  container-type: size;
-}
-.home-widget__body :deep(.media-row .scroll-row__track > .v-card) {
-  width: clamp(52px, calc((100cqh - 56px) * 2 / 3), 220px) !important;
-}
-
 /* Mode édition : bordure de 2 px pointillée `bar-2` par-dessus celle de la
    carte (calque au-dessus du contenu, la carte peindrait sinon par-dessus un
    contour) ; widget sélectionné ou saisi : 2 px pleins `primary`. */

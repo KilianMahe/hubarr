@@ -5,12 +5,14 @@
 // courbe de la dernière heure qui prend la hauteur du widget. Interface
 // principale : la première non masquée dont le lien est actif, sinon la
 // première non masquée. Même lecture que la page (relue toutes les 10 s).
+// Case trop basse : la courbe, puis les débits, sont masqués (`v-fit`).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import StatusDot from '../../../components/ds/StatusDot.vue';
 import NetworkInterfaceDetails from '../../truenas/NetworkInterfaceDetails.vue';
 import { useTrueNasOverview } from '../../truenas/truenas-api';
 import { primaryInterface } from '../dashboard-api';
+import { vFit } from '../../../app/fit';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -47,6 +49,7 @@ const iface = computed(() => primaryInterface(data.value?.interfaces ?? []));
     </p>
     <NetworkInterfaceDetails
       v-else-if="iface"
+      v-fit
       :iface="iface"
       fill
       :data-interface="iface.name"

@@ -12,12 +12,14 @@ import type {
   DashboardPage,
   DashboardRecent,
   DashboardRequests,
+  DashboardRequestTracking,
   DashboardStatus,
   DashboardTransmission,
   DashboardUpcoming,
   QuickLookDetail,
 } from '@hubarr/shared';
 import { afterEach, describe, expect, it } from 'vitest';
+import { tracearrWatch, users } from '../../../src/db/schema';
 import { deleteInstance } from '../../../src/modules/instances/instances';
 import { applyServicePatch } from '../../../src/modules/services/config';
 import { saveDashboardLayout } from '../../../src/modules/settings/preferences';
@@ -62,6 +64,10 @@ describe('page', () => {
       seerr: false,
       emby: false,
       plex: false,
+      lidarr: false,
+      chaptarr: false,
+      bazarr: false,
+      prowlarr: false,
       truenas: false,
       gluetun: false,
     });
@@ -116,6 +122,60 @@ describe('cartes', () => {
         slug: env.radarr.slug,
       }),
     ]);
+  });
+
+  it('« Mes séries » (#381) : épisodes des séries regardées, sans film ; repli sans source reliée', async () => {
+    env = await mediaEnv();
+    env.up.radarr.on('GET /api/v3/calendar', {
+      body: [movie(1, { tmdbId: 603, digitalRelease: '2026-11-24T00:00:00Z' })],
+    });
+    env.up.sonarr.on('GET /api/v3/calendar', {
+      body: [
+        calendarEpisode(1),
+        calendarEpisode(2, {
+          seriesId: 2,
+          series: { id: 2, title: 'Autre', tvdbId: 2002, genres: [], images: [] },
+        }),
+      ],
+    });
+    const { browser } = env;
+    const read = async (query: string) =>
+      (await browser.get(`/api/tableau-de-bord/widget/upcoming${query}`)).json<DashboardUpcoming>();
+
+    // Aucune source de lecture reliée : « Mes séries » revient à toutes les sorties.
+    const unlinked = await read('?scope=mine');
+    expect(unlinked).toMatchObject({ scope: 'all', linked: false });
+    expect(unlinked.items).toHaveLength(3);
+
+    const db = env.database.db;
+    applyServicePatch(db, 'tracearr', { url: 'http://tracearr.test', apiKey: 'trr_pub_x' });
+    db.update(users).set({ tracearrUserId: 'u1' }).run();
+    db.insert(tracearrWatch)
+      .values({
+        tracearrUserId: 'u1',
+        recordId: 'r1',
+        mediaType: 'episode',
+        tmdbId: null,
+        tvdbId: 1001,
+        season: 1,
+        episode: 1,
+        watchedAt: new Date('2026-11-01T20:00:00Z'),
+        percent: 100,
+        watched: true,
+      })
+      .run();
+
+    const all = await read('');
+    expect(all).toMatchObject({ scope: 'all', linked: true });
+    expect(all.items).toHaveLength(3);
+    const mine = await read('?scope=mine');
+    expect(mine).toMatchObject({ available: true, scope: 'mine', linked: true });
+    expect(mine.items).toEqual([
+      expect.objectContaining({ type: 'episode', tvdbId: 1001, episodeCode: 'S01E01' }),
+    ]);
+    expect((await env.browser.get('/api/tableau-de-bord/widget/upcoming?scope=x')).statusCode).toBe(
+      400,
+    );
   });
 
   it('derniers ajouts : toutes instances, du plus récent au plus ancien', async () => {
@@ -451,6 +511,155 @@ describe('widgets du lot 9.2', () => {
       await env.browser.get('/api/tableau-de-bord/widget/my-requests')
     ).json<DashboardMyRequests>();
     expect(data).toEqual({ available: true, linked: false, items: [] });
+  });
+
+  it('suivi des demandes : admin, demandes de tous, étape réelle et blocages', async () => {
+    env = await mediaEnv();
+    applyServicePatch(env.database.db, 'seerr', { url: 'http://seerr.test', apiKey: 's' });
+    env.up.seerr.on('GET /api/v1/request', (call) => {
+      expect(call.query.get('sort')).toBe('modified');
+      expect(call.query.get('requestedBy')).toBeNull();
+      return {
+        body: {
+          results: [
+            {
+              id: 1,
+              status: 2,
+              media: { tmdbId: 501, mediaType: 'movie', status: 3 },
+              requestedBy: { id: 7, displayName: 'Bob', email: 'bob@x.test' },
+              createdAt: '2026-11-20T10:00:00Z',
+            },
+            {
+              id: 2,
+              status: 2,
+              media: { tmdbId: 502, mediaType: 'movie', status: 3 },
+              requestedBy: { id: 8, displayName: 'Carol' },
+              createdAt: '2026-11-19T10:00:00Z',
+            },
+            // Refusée : ignorée.
+            { id: 3, status: 3, media: { tmdbId: 503, mediaType: 'movie', status: 1 } },
+            // Disponible depuis longtemps : ignorée.
+            {
+              id: 4,
+              status: 2,
+              media: { tmdbId: 504, status: 5, updatedAt: '2026-10-01T00:00:00Z' },
+            },
+          ],
+        },
+      };
+    });
+    env.up.radarr.on('GET /api/v3/movie', { body: [movie(1), movie(2)] });
+    env.up.radarr.on('GET /api/v3/queue', {
+      body: {
+        totalRecords: 1,
+        records: [
+          {
+            id: 10,
+            movieId: 1,
+            title: 'Movie.1',
+            size: 200,
+            sizeleft: 50,
+            status: 'downloading',
+            trackedDownloadStatus: 'ok',
+            trackedDownloadState: 'downloading',
+            estimatedCompletionTime: '2026-11-22T13:00:00Z',
+            statusMessages: [],
+          },
+        ],
+      },
+    });
+    env.up.tmdb.on('GET /3/movie/501', { body: { title: 'Un', poster_path: null } });
+    env.up.tmdb.on('GET /3/movie/502', { body: { title: 'Deux', poster_path: null } });
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/request-tracking')
+    ).json<DashboardRequestTracking>();
+    expect(data).toMatchObject({ available: true, all: true, linked: true, total: 2, blocked: 1 });
+    // Bloquée d'abord : Movie 2, sorti, sans fichier ni téléchargement.
+    expect(data.items).toEqual([
+      expect.objectContaining({
+        id: 2,
+        title: 'Deux',
+        requestedBy: 'Carol',
+        stage: 'searching',
+        issue: 'no_release',
+        target: { service: 'radarr', slug: env.radarr.slug, id: 2 },
+      }),
+      expect.objectContaining({
+        id: 1,
+        title: 'Un',
+        requestedBy: 'Bob',
+        stage: 'downloading',
+        issue: null,
+        progress: 75,
+        eta: '2026-11-22T13:00:00Z',
+      }),
+    ]);
+  });
+
+  it('suivi des demandes : compte sans utilisateur Seerr relié', async () => {
+    env = await mediaEnv({
+      role: 'user',
+      permissions: ({ radarr }) => ({ seerr: 'read', [`radarr:${radarr.slug}`]: 'read' }),
+    });
+    applyServicePatch(env.database.db, 'seerr', { url: 'http://seerr.test', apiKey: 's' });
+    env.up.seerr.on('GET /api/v1/user', { body: { pageInfo: { pages: 1 }, results: [] } });
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/request-tracking')
+    ).json<DashboardRequestTracking>();
+    expect(data).toEqual({
+      available: true,
+      all: false,
+      linked: false,
+      total: 0,
+      blocked: 0,
+      items: [],
+    });
+  });
+
+  it('suivi des demandes : compte relié, ses demandes seulement, sans demandeur', async () => {
+    env = await mediaEnv({
+      role: 'user',
+      permissions: ({ radarr }) => ({ seerr: 'read', [`radarr:${radarr.slug}`]: 'read' }),
+    });
+    applyServicePatch(env.database.db, 'seerr', { url: 'http://seerr.test', apiKey: 's' });
+    env.up.seerr.on('GET /api/v1/user', {
+      body: {
+        pageInfo: { pages: 1 },
+        results: [{ id: 7, displayName: 'Moi', email: EMAIL, permissions: 32 }],
+      },
+    });
+    env.up.seerr.on('GET /api/v1/request', (call) => {
+      expect(call.query.get('requestedBy')).toBe('7');
+      return {
+        body: {
+          results: [
+            {
+              id: 5,
+              status: 1,
+              media: { tmdbId: 501, mediaType: 'movie', status: 2 },
+              requestedBy: { id: 7, displayName: 'Moi' },
+            },
+          ],
+        },
+      };
+    });
+    env.up.radarr.on('GET /api/v3/movie', { body: [] });
+    env.up.tmdb.on('GET /3/movie/501', { body: { title: 'Un', poster_path: null } });
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/request-tracking')
+    ).json<DashboardRequestTracking>();
+    expect(data).toMatchObject({ available: true, all: false, linked: true, total: 1 });
+    expect(data.items).toEqual([
+      expect.objectContaining({ id: 5, stage: 'requested', requestedBy: null }),
+    ]);
+  });
+
+  it('suivi des demandes : masqué sans Seerr', async () => {
+    env = await mediaEnv();
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/request-tracking')
+    ).json<DashboardRequestTracking>();
+    expect(data.available).toBe(false);
   });
 
   it('mes demandes : masqué sans Seerr', async () => {

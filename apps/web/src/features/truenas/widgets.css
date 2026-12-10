@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Widgets des pages TrueNAS et Hôte (cartes de `features/truenas`, conteneur
+   `.widget-page`) : carte en colonne et en-tête commun. */
+.widget-page .widget {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+.widget-page .widget__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.widget-page .widget__title {
+  margin: 0 0 8px;
+  font-family: var(--hb-font-heading);
+  font-size: 16px;
+  font-weight: 600;
+}
+.widget-page .widget__head .widget__title {
+  margin-bottom: 0;
+}
+.widget-page .widget__subtitle {
+  margin: -4px 0 12px;
+  font-size: 0.8125rem;
+}

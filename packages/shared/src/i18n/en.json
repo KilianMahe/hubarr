@@ -100,11 +100,13 @@
       "subtitles": "Subtitles",
       "activity": "Activity",
       "truenas": "TrueNAS",
+      "host": "Host",
       "services": "Services",
       "maintenance": "Maintenance",
       "music": "Music",
       "books": "Books",
-      "weekly_digest": "Weekly digest"
+      "weekly_digest": "Weekly digest",
+      "glances": "Glances"
     },
     "mobile": {
       "more": "More",
@@ -540,7 +542,11 @@
       "title": "This week",
       "empty": "No releases planned this week.",
       "calendar_cta": "Calendar →",
-      "day": "{weekday} {day}"
+      "day": "{weekday} {day}",
+      "scope": "Releases shown",
+      "scope_all": "All",
+      "scope_mine": "My shows",
+      "empty_mine": "No episodes of your shows this week."
     },
     "today": {
       "title": "Today's releases",
@@ -567,6 +573,38 @@
       "state_partial": "Partially available",
       "state_available": "Available"
     },
+    "request_tracking": {
+      "title": "Request tracking",
+      "in_progress": "{count, plural, =0 {no request in progress} one {request in progress} other {requests in progress}}",
+      "blocked": "{count, plural, other {# blocked}}",
+      "empty_all": "No request in progress.",
+      "empty_mine": "None of your requests is in progress.",
+      "stage_requested": "Requested",
+      "stage_approved": "Approved",
+      "stage_searching": "Searching",
+      "stage_downloading": "Downloading",
+      "stage_importing": "Importing",
+      "stage_available": "Available",
+      "issue_seerr_failed": "Sending failed",
+      "issue_not_monitored": "Not monitored",
+      "issue_no_release": "No release",
+      "issue_download_error": "Download error",
+      "issue_import_blocked": "Import blocked",
+      "reason_seerr_failed": "Seerr could not send it to Radarr or Sonarr.",
+      "reason_not_monitored": "The item is not monitored: nothing is searched.",
+      "reason_no_release": "No release found yet.",
+      "reason_download_error": "The download client reports a problem.",
+      "reason_import_blocked": "The download is complete but the import is blocked.",
+      "action_seerr_failed": "View requests",
+      "action_open": "Open",
+      "action_queue": "View queue",
+      "action_import": "Manage import",
+      "progress": "{value}%",
+      "eta": "ends {time}",
+      "episodes": "{have}/{total} episodes",
+      "by": "by {name}",
+      "steps_label": "Step {step} of {total}: {stage}"
+    },
     "resume": {
       "title": "Continue watching",
       "title_service": "Continue watching on {service}",
@@ -591,7 +629,9 @@
       "cta": "TrueNAS",
       "unreachable": "TrueNAS is unreachable.",
       "cpu": "CPU",
-      "ram": "RAM"
+      "ram": "RAM",
+      "disk": "Disk",
+      "disk_pool": "Disk (pool {pool})"
     },
     "truenas_network": {
       "title": "TrueNAS network",
@@ -870,7 +910,8 @@
           "throughput": "Live speeds of the download clients and VPN status.",
           "notifications": "Latest notifications sent.",
           "shortcuts": "Your links to Hubarr pages or external services.",
-          "storage_forecast": "Volumes closest to filling up, with their estimated date."
+          "storage_forecast": "Volumes closest to filling up, with their estimated date.",
+          "reclaimable": "Space that cleanup and orphaned files would free."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Preview"
@@ -970,6 +1011,7 @@
       },
       "reload": "Refresh the list",
       "average": "Average progress: {percent}%",
+      "percent": "{percent}%",
       "in_progress": "in progress"
     },
     "downloads": {
@@ -993,6 +1035,93 @@
     "storage_forecast": {
       "title": "Storage forecast",
       "empty": "No volume measured yet."
+    },
+    "reclaimable": {
+      "title": "Reclaimable space",
+      "cta": "Cleanup",
+      "caption": "reclaimable",
+      "part": {
+        "cleanup": "Cleanup",
+        "orphans": "Orphans"
+      },
+      "count": {
+        "cleanup": "{count, plural, =0 {no titles} one {# title} other {# titles}}",
+        "orphans": "{count, plural, =0 {no entries} one {# entry} other {# entries}}"
+      },
+      "computed": "{count}, {when}",
+      "never": "Never computed",
+      "never_text": "Cleanup and orphaned files have not been computed yet.",
+      "compute": "Compute",
+      "running": "Computing",
+      "failed": "Computation failed",
+      "empty": "Nothing to reclaim.",
+      "top": "Largest titles to clean up"
+    },
+    "weekly_digest": {
+      "title": "Week in review",
+      "cta": "Digest",
+      "added": "{count, plural, one {addition} other {additions}}",
+      "watched": "watched",
+      "hours_unit": "h",
+      "tiles": {
+        "additions": "Additions",
+        "movies": "Movies",
+        "episodes": "Episodes",
+        "albums": "Albums",
+        "books": "Books",
+        "watch": "Watch time"
+      },
+      "recent": "Added this week",
+      "empty": "None of the digest services is available to your account.",
+      "unavailable": "Weekly digest unavailable."
+    },
+    "subtitles": {
+      "title": "Missing subtitles",
+      "cta": "Bazarr",
+      "movies": "{count, plural, one {movie without subtitles} other {movies without subtitles}}",
+      "episodes": "{count, plural, one {episode without subtitles} other {episodes without subtitles}}",
+      "movies_short": "{count, plural, one {movie} other {movies}}",
+      "episodes_short": "{count, plural, one {episode} other {episodes}}",
+      "auto_label": "Automatic search: {title}",
+      "warming": "Loading Bazarr's subtitle index…",
+      "unavailable": "Bazarr is unreachable."
+    },
+    "indexer_stats": {
+      "title": "Indexer statistics",
+      "cta": "Indexers",
+      "queries_24h": "{count, plural, one {query in 24 h} other {queries in 24 h}}",
+      "queries_short": "{count, plural, one {query} other {queries}}",
+      "failure_rate": "failed",
+      "response": "Avg. response",
+      "response_short": "Response",
+      "ms": "{value} ms",
+      "indexer": "Indexer",
+      "list": "Activity per indexer over 24 h",
+      "row_label": "{name}: {queries, plural, one {# query} other {# queries}}, {grabs, plural, one {# grab} other {# grabs}}, {failures, plural, =0 {no failures} one {# failure} other {# failures}}",
+      "empty": "No indexer activity in the last 24 hours.",
+      "unavailable": "Prowlarr unreachable."
+    },
+    "server_load": {
+      "title": "Server load",
+      "cpu": "CPU",
+      "cpu_title": "TrueNAS processor",
+      "cpu_title_host": "Hubarr host processor",
+      "transcodes": "Transc.",
+      "transcodes_title": "Transcodes in progress",
+      "transcodes_of": "{transcodes, plural, =0 {No transcode} one {# transcode} other {# transcodes}} out of {streams, plural, =0 {no stream} one {# stream} other {# streams}}",
+      "down": "Download",
+      "down_title": "Download rate of the download clients, against the highest of the last minutes",
+      "net": "Network",
+      "net_title": "TrueNAS network, against the peak of the last hour",
+      "net_title_host": "Hubarr host network, against the peak of the last hour",
+      "playback_marks": "Streams",
+      "playback_marks_title": "Streams in progress, transcoded part in orange",
+      "chart": "Load over the last minutes. {values}",
+      "collecting": "Collecting readings…",
+      "host_cta": "Open the Host page",
+      "cpu_title_glances": "Processor of the machine read by Glances",
+      "net_title_glances": "Network of the machine read by Glances, against the peak of the last hour",
+      "glances_cta": "Open the Glances page"
     }
   },
   "tautulli": {
@@ -1427,7 +1556,8 @@
         "emby": "Emby now playing",
         "jellyfin": "Jellyfin now playing",
         "plex": "Now playing, libraries and recently added",
-        "truenas": "Storage and system (via TrueNAS SCALE)"
+        "truenas": "Storage and system (via TrueNAS SCALE)",
+        "glances": "System and containers (via Glances)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Show in sidebar",
@@ -1755,6 +1885,9 @@
       "insecure_url": "http address: the API key would travel in clear text, and TrueNAS revokes a key received without encryption. Use an https address (tick “Accept a self-signed certificate” if needed).",
       "plex": {
         "token": "Plex token (X-Plex-Token)"
+      },
+      "glances": {
+        "user": "Username (optional, “glances” by default)"
       }
     },
     "internal": {
@@ -1996,6 +2129,10 @@
         "truenas_alert": {
           "label": "TrueNAS alert",
           "hint": "Degraded pool, critical alert, CPU or memory above the threshold."
+        },
+        "host_alert": {
+          "label": "Host alert",
+          "hint": "CPU, memory or temperature above the threshold, volume nearly full (Host page)."
         },
         "seerr_request": {
           "label": "New Seerr request",
@@ -7529,6 +7666,10 @@
         "title": "TrueNAS alert",
         "message": "{message}"
       },
+      "host_alert": {
+        "title": "Host alert",
+        "message": "{message}"
+      },
       "seerr_request": {
         "title": "New request",
         "message": "{user} requested {title}."
@@ -7563,6 +7704,12 @@
       "pool": "Pool {pool}: {status}.",
       "cpu": "CPU at {value}% for {minutes} min (threshold {threshold}%).",
       "memory": "Memory at {value}% for {minutes} min (threshold {threshold}%)."
+    },
+    "host": {
+      "cpu": "Host CPU at {value}% for {minutes} min (threshold {threshold}%).",
+      "memory": "Host memory at {value}% for {minutes} min (threshold {threshold}%).",
+      "temperature": "Host CPU at {value} °C for {minutes} min (threshold {threshold} °C).",
+      "disk": "Volume {mount} is {value}% full (threshold {threshold}%)."
     },
     "playback": {
       "transcodes": "{count} simultaneous transcodes (limit: {max}).",
@@ -7803,6 +7950,73 @@
       "hidden": "{name} hidden (shown again from the TrueNAS settings)"
     },
     "uptime": "up for {days} d {hours} h {minutes} min"
+  },
+  "host": {
+    "title": "Host",
+    "kernel": "Kernel {version}",
+    "load": "Load",
+    "load_title": "Average number of running or waiting tasks over 1, 5 and 15 minutes",
+    "network_container": "Hubarr only sees its container's network: the rates shown are its own. To follow the machine's network, run the container with “network_mode: host”.",
+    "used_of": "{used} of {total}",
+    "range": {
+      "24h": "24 h",
+      "7d": "7 days",
+      "30d": "30 days"
+    },
+    "metric": {
+      "cpu": "CPU",
+      "memory": "Memory",
+      "temperature": "Temperature",
+      "network": "Network"
+    },
+    "series": {
+      "host": "Host",
+      "hubarr": "Hubarr"
+    },
+    "memory": {
+      "title": "Memory",
+      "total": "Total memory",
+      "used": "Programs",
+      "cache": "Cache and buffers",
+      "free": "Free",
+      "swap": "Swap",
+      "no_swap": "No swap",
+      "unavailable": "Memory unreadable."
+    },
+    "hubarr": {
+      "title": "Hubarr",
+      "subtitle": "Hubarr's container and process",
+      "cpu": "Container CPU (100% = one core)",
+      "memory": "Container memory",
+      "memory_of": "Container memory: {used} of {total}",
+      "rss": "Process memory",
+      "heap": "JavaScript heap",
+      "event_loop": "Event loop",
+      "p99": "99th percentile {value}",
+      "ms": "{value} ms",
+      "database": "SQLite database",
+      "uptime": "Uptime",
+      "duration": "{days} d {hours} h {minutes} min"
+    },
+    "volumes": {
+      "title": "Volumes",
+      "empty": "No volume mounted in the container.",
+      "free": "{free} free"
+    },
+    "sensors": {
+      "title": "Temperatures",
+      "value": "{value} °C"
+    },
+    "settings": {
+      "title": "Host settings",
+      "description": "A “Host alert” notification is sent when the CPU, memory or temperature stays above its threshold for the chosen duration, or when a volume goes over its fill threshold.",
+      "cpuPercent": "CPU",
+      "memoryPercent": "Memory",
+      "temperature": "CPU temperature",
+      "minutes": "Duration before the alert",
+      "diskPercent": "Volume full",
+      "saved": "Host settings saved"
+    }
   },
   "watch_summary": {
     "title": "Watching",
@@ -8503,6 +8717,133 @@
     "watched": {
       "title": "Most watched",
       "source": "Last seven days, according to {service}."
+    }
+  },
+  "glances": {
+    "title": "Glances",
+    "version": "Glances {version}",
+    "hidden": "{name} hidden (shown again from the Glances settings)",
+    "error": {
+      "title": "Glances cannot be read",
+      "network": "Glances does not answer: check its address and that it runs in web server mode (glances -w).",
+      "timeout": "Glances took too long to answer.",
+      "auth": "Glances refused the username or password.",
+      "version": "This Glances does not serve API v5: Glances 5.0 or later is required.",
+      "protocol": "Glances sent an unexpected answer."
+    },
+    "disks": {
+      "title": "Disks",
+      "empty": "No disk activity reported."
+    },
+    "gpu": {
+      "title": "Graphics cards",
+      "processor": "Load",
+      "memory": "Memory"
+    },
+    "containers": {
+      "title": "Containers",
+      "count": "{total, plural, =0 {No container} one {# container} other {# containers}} · {running} running",
+      "search": "Name or image",
+      "sort": "Sort by",
+      "asc": "Ascending order",
+      "desc": "Descending order",
+      "empty": "Glances reports no container. Give it access to Docker (or Podman) to list them.",
+      "no_match": "No container matches.",
+      "memory_of": "{used} of {total}",
+      "read": "R {value}",
+      "write": "W {value}",
+      "uptime_days": "{days} d {hours} h",
+      "uptime_hours": "{hours} h {minutes} min",
+      "uptime_minutes": "{minutes} min",
+      "column": {
+        "name": "Name",
+        "status": "State",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "network": "Network",
+        "disk": "Disk",
+        "uptime": "Uptime"
+      },
+      "status": {
+        "running": "Running",
+        "healthy": "Healthy",
+        "unhealthy": "Unhealthy",
+        "starting": "Starting",
+        "restarting": "Restarting",
+        "paused": "Paused",
+        "created": "Created",
+        "exited": "Stopped",
+        "dead": "Dead"
+      }
+    },
+    "settings": {
+      "title": "Glances settings",
+      "name": "Machine name",
+      "name_hint": "Shown on the page. Leave empty to use the name given by Glances (in a container, that is the container ID).",
+      "name_error": "64 characters at most.",
+      "saved": "Glances settings saved"
+    },
+    "tabs": {
+      "resources": "Resources",
+      "containers": "Containers",
+      "processes": "Processes",
+      "alerts": "Alerts"
+    },
+    "processes": {
+      "summary": "{total, plural, one {# process} other {# processes}} · {running, number} running · {sleeping, number} sleeping · {threads, plural, one {# thread} other {# threads}}",
+      "search": "Name, command, user or PID",
+      "empty": "No process.",
+      "limited": "First {shown, number} of {total, number}. Refine the search or change the sort to see the others.",
+      "pid": "PID {pid}",
+      "column": {
+        "pid": "PID",
+        "name": "Name",
+        "user": "User",
+        "status": "State",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "threads": "Threads",
+        "disk": "Disk"
+      },
+      "status": {
+        "r": "Running",
+        "s": "Sleeping",
+        "d": "Waiting for I/O",
+        "z": "Zombie",
+        "t": "Stopped",
+        "i": "Idle"
+      }
+    },
+    "alerts": {
+      "active": "Ongoing",
+      "none": "No ongoing alert.",
+      "history": "History",
+      "empty": "Glances has not recorded any alert yet.",
+      "since": "since {at}",
+      "top": "Processes: {names}",
+      "change": "{from} → {to}",
+      "level": {
+        "ok": "OK",
+        "careful": "Careful",
+        "warning": "Warning",
+        "critical": "Critical"
+      },
+      "metric": {
+        "cpu_total": "CPU",
+        "cpu_user": "CPU (user)",
+        "cpu_system": "CPU (system)",
+        "cpu_iowait": "CPU (I/O wait)",
+        "cpu_steal": "CPU (steal)",
+        "load_min1": "Load (1 min)",
+        "load_min5": "Load (5 min)",
+        "load_min15": "Load (15 min)",
+        "mem_percent": "Memory",
+        "memswap_percent": "Swap",
+        "sensors_value": "Sensor",
+        "fs_used": "Volume",
+        "fs_percent": "Volume",
+        "other": "{plugin} · {field}"
+      }
     }
   }
 }

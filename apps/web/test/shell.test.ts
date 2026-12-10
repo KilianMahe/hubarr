@@ -433,6 +433,7 @@ describe('profil', () => {
       downloadsSort: 'added',
       refreshRate: 'fast',
       dock: ['home', 'films', 'series', 'calendar'],
+      upcomingScope: 'all',
     };
     const { calls } = fakeFetch({
       'GET /api/profil': () => ({ body: profile }),

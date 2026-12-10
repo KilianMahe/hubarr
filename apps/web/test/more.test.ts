@@ -69,12 +69,12 @@ describe('contenu de la page Plus', () => {
     expect(keysOf(fullServices(), true)).toEqual([
       ['sidebar.section.library', ['radarr', 'sonarr', 'lidarr', 'chaptarr', 'maintenance']],
       ['sidebar.section.pipeline', ['downloads', 'prowlarr', 'bazarr', 'activity']],
-      ['sidebar.section.infrastructure', ['truenas', 'monitoring']],
+      ['sidebar.section.infrastructure', ['truenas', 'host', 'monitoring']],
       ['sidebar.section.explore', ['tmdb', 'seerr', 'weekly-digest']],
     ]);
   });
 
-  it('compte non admin : ni Maintenance ni Services', () => {
+  it('compte non admin : ni Maintenance, ni Hôte, ni Services', () => {
     expect(keysOf(fullServices(), false)).toEqual([
       ['sidebar.section.library', ['radarr', 'sonarr', 'lidarr', 'chaptarr']],
       ['sidebar.section.pipeline', ['downloads', 'prowlarr', 'bazarr', 'activity']],
@@ -150,7 +150,7 @@ describe('page Plus montée', () => {
     ).toEqual([
       'sidebar.section.library',
       'sidebar.section.pipeline',
-      // Services (Monitoring), réservé aux admins.
+      // Hôte et Services (Monitoring), réservés aux admins.
       'sidebar.section.infrastructure',
       'sidebar.section.explore',
     ]);

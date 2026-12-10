@@ -106,17 +106,6 @@ const ticks = computed(() =>
     bottom: (value / scale.value.max) * 100,
   })),
 );
-/**
- * Graduation la plus longue : les graduations sont placées en absolu, la
- * colonne de l'axe prend la largeur de celle-ci (repère invisible) pour
- * qu'aucune ne déborde à gauche.
- */
-const widestTick = computed(() =>
-  ticks.value.reduce(
-    (widest, tick) => (tick.label.length > widest.length ? tick.label : widest),
-    '',
-  ),
-);
 
 // Étiquettes de l'axe clairsemées selon la largeur réelle (comme `BarChart`).
 const plot = ref<HTMLElement | null>(null);
@@ -163,7 +152,13 @@ const active = computed(() => {
   <div class="area-chart" data-test="area-chart">
     <div class="area-chart__body">
       <div class="area-chart__yaxis" :style="{ height: `${height}px` }" aria-hidden="true">
-        <div class="area-chart__sizer">{{ widestTick }}</div>
+        <!-- Repère invisible : toutes les graduations, une par ligne ; la
+             colonne prend la largeur de la plus large (la police n'a pas de
+             chiffres tabulaires : « 28.6 » est plus large que « 19.1 »),
+             aucune ne déborde à gauche (ticket #376). -->
+        <div class="area-chart__sizer">
+          <div v-for="tick in ticks" :key="tick.value">{{ tick.label }}</div>
+        </div>
         <span
           v-for="tick in ticks"
           :key="tick.value"
@@ -288,7 +283,7 @@ const active = computed(() => {
   line-height: 1;
   opacity: 0.7;
 }
-/* Repère invisible : donne à la colonne la largeur de la plus longue graduation. */
+/* Repère invisible : donne à la colonne la largeur de la plus large graduation. */
 .area-chart__sizer {
   display: block;
   height: 0;

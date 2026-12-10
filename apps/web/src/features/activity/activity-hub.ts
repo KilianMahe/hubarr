@@ -42,6 +42,21 @@ export function useHubNow(enabled: MaybeRefOrGetter<boolean>) {
   });
 }
 
+/**
+ * Lectures en cours fusionnées de tous les serveurs, sans le filtre de la
+ * page : widget « Charge du serveur » de l'accueil (ticket #382). Même clé
+ * que la page sans filtre, donc une seule lecture quand les deux sont ouvertes.
+ */
+export function useAllServersNow(enabled: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: ['activity', 'now', ''],
+    queryFn: ({ signal }) => hubApi.now(undefined, signal),
+    enabled: computed(() => toValue(enabled)),
+    refetchInterval: NOW_PLAYING_POLL_MS,
+    retry: false,
+  });
+}
+
 /** Sources qui n'ont pas répondu. */
 export const downSources = (states: readonly ActivitySourceState[] | undefined) =>
   (states ?? []).filter((state) => !state.available).map((state) => state.service);

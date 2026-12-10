@@ -4,10 +4,12 @@
 // Stream, transcodages, bande passante), erreur du service, cartes ; en mode
 // `compact` (cartes de l'accueil, design/cinema/DESIGN.md §4 « En cours de
 // lecture »), une ligne de résumé puis, par lecture, l'affiche 64 × 96, le
-// titre, utilisateur · appareil · décision · débit et un rail de progression.
+// titre, utilisateur · appareil · décision · débit et un rail de progression,
+// autant de lectures que la case en contient (`v-fit`).
 import type { Activity, ActivityServiceId, ActivitySession } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { vFit } from '../../app/fit';
 import EmptyState from '../../components/EmptyState.vue';
 import MetaLine from '../../components/ds/MetaLine.vue';
 import SessionCard from './SessionCard.vue';
@@ -105,7 +107,7 @@ const titleOf = (session: ActivitySession) =>
       >
         {{ t(emptyKey) }}
       </p>
-      <div v-else class="now-rows" :class="{ 'now-rows--dense': dense }">
+      <div v-else v-fit.floor class="now-rows" :class="{ 'now-rows--dense': dense }">
         <div
           v-for="(session, i) in activity.sessions"
           :key="session.sessionKey ?? i"
@@ -160,6 +162,7 @@ const titleOf = (session: ActivitySession) =>
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
 }
 .activity-panel--compact .activity-panel__empty {
   margin-block: auto;

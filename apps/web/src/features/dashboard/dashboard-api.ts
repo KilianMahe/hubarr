@@ -11,7 +11,9 @@ import {
   dashboardMediaServerSchema,
   dashboardHealthSchema,
   dashboardMyRequestsSchema,
+  dashboardRequestTrackingSchema,
   dashboardNotificationsSchema,
+  dashboardReclaimableSchema,
   dashboardThroughputSchema,
   homeShortcutsSchema,
   dashboardStatusSchema,
@@ -26,6 +28,7 @@ import {
   okResponseSchema,
   quickLookDetailSchema,
   type DashboardDownloads,
+  type DashboardReclaimable,
   type DashboardRef,
   type DashboardThroughput,
   type HomeShortcuts,
@@ -35,6 +38,7 @@ import {
   type ProgressItem,
   type HomeLayout,
   type UpcomingItem,
+  type UpcomingScope,
 } from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
 import { api } from '../../app/api/client';
@@ -50,7 +54,13 @@ export const dashboardApi = {
   resetLayout: () =>
     api.post('/api/tableau-de-bord/disposition/reinitialiser', {}, okResponseSchema),
   hero: (signal?: AbortSignal) => api.get(widget('hero'), dashboardHeroSchema, signal),
-  upcoming: (signal?: AbortSignal) => api.get(widget('upcoming'), dashboardUpcomingSchema, signal),
+  /** Sorties de la semaine ; `mine` : épisodes des séries regardées (ticket #381). */
+  upcoming: (signal?: AbortSignal, scope: UpcomingScope = 'all') =>
+    api.get(
+      scope === 'all' ? widget('upcoming') : `${widget('upcoming')}?scope=${scope}`,
+      dashboardUpcomingSchema,
+      signal,
+    ),
   requests: (signal?: AbortSignal) => api.get(widget('requests'), dashboardRequestsSchema, signal),
   attention: (signal?: AbortSignal) =>
     api.get(widget('attention'), dashboardAttentionSchema, signal),
@@ -59,12 +69,18 @@ export const dashboardApi = {
   status: (signal?: AbortSignal) => api.get(widget('status'), dashboardStatusSchema, signal),
   myRequests: (signal?: AbortSignal) =>
     api.get(widget('my-requests'), dashboardMyRequestsSchema, signal),
+  /** Suivi des demandes (ticket #380). */
+  requestTracking: (signal?: AbortSignal) =>
+    api.get(widget('request-tracking'), dashboardRequestTrackingSchema, signal),
   /** Débit, dernières notifications et raccourcis (lot 9.3). */
   throughput: (signal?: AbortSignal) =>
     api.get(widget('throughput'), dashboardThroughputSchema, signal),
   notifications: (signal?: AbortSignal) =>
     api.get(widget('notifications'), dashboardNotificationsSchema, signal),
   shortcuts: (signal?: AbortSignal) => api.get(widget('shortcuts'), homeShortcutsSchema, signal),
+  /** Place récupérable (ticket #377, admins). */
+  reclaimable: (signal?: AbortSignal) =>
+    api.get(widget('reclaimable'), dashboardReclaimableSchema, signal),
   saveShortcuts: (value: HomeShortcuts) =>
     api.post('/api/tableau-de-bord/raccourcis', value, homeShortcutsSchema),
   activity: (signal?: AbortSignal) => api.get(widget('plex'), dashboardActivitySchema, signal),
@@ -88,6 +104,35 @@ export const dashboardApi = {
       signal,
     ),
 };
+
+export const RECLAIMABLE_KEY = ['dashboard', 'reclaimable'] as const;
+
+export interface ReclaimableState {
+  /** Espace récupérable total (nettoyage + orphelins), en octets. */
+  bytes: number;
+  /** Ni le nettoyage ni les orphelins n'ont jamais été calculés (ni tentés en vain). */
+  never: boolean;
+  /** Un calcul est en cours. */
+  running: boolean;
+  /** Calculs faits, sans échec, et rien à récupérer. */
+  empty: boolean;
+}
+
+/** État du widget « Place récupérable » (ticket #377). */
+export function reclaimableState(data: DashboardReclaimable): ReclaimableState {
+  const parts = [data.cleanup, data.orphans];
+  const bytes = parts.reduce((total, part) => total + part.bytes, 0);
+  const never = parts.every((part) => part.computedAt === null && part.error === null);
+  return {
+    bytes,
+    never,
+    running: parts.some((part) => part.running),
+    empty:
+      !never &&
+      bytes === 0 &&
+      parts.every((part) => part.computedAt !== null && part.error === null && !part.running),
+  };
+}
 
 /** Relectures (`setInterval` de la page d'origine) : santé 30 s, activité et Transmission 10 s. */
 export const HEALTH_POLL_MS = 30_000;

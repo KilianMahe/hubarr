@@ -1688,3 +1688,10 @@ button.hb-nav-card__row:focus-visible {
     background-color: rgba(var(--v-theme-primary), 0.12);
   }
 }
+
+/* Enfant d'un conteneur `v-fit` (widgets de l'accueil) qui ne tient pas dans
+   sa case : gardé dans la mise en page pour la mesure, mais invisible. */
+[data-fit-hidden],
+[data-fit-hidden] * {
+  visibility: hidden !important;
+}

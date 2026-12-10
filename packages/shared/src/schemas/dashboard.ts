@@ -10,6 +10,7 @@ import { activitySchema, quickLookSchema } from './activity';
 import { homeLayoutResponseSchema } from './home-layout';
 import { MONITORED_STATUSES } from './monitoring';
 import { notificationLogEntrySchema } from './notifications';
+import { UPCOMING_SCOPES } from './profile';
 import { TORRENT_CLIENTS, torrentSchema, torrentStatsSchema } from './torrents';
 import { USENET_CLIENTS } from './usenet';
 import { stalledDownloadSchema } from './stalled';
@@ -49,12 +50,21 @@ export const dashboardPageSchema = z.object({
     emby: z.boolean(),
     jellyfin: z.boolean(),
     plex: z.boolean(),
+    /** Lidarr et Chaptarr : services du widget « Bilan de la semaine » (#378). */
+    lidarr: z.boolean(),
+    chaptarr: z.boolean(),
+    /** Bazarr : widget « Sous-titres manquants » (#379). */
+    bazarr: z.boolean(),
+    /** Prowlarr : widget « Statistiques des indexeurs » (#383, admins). */
+    prowlarr: z.boolean(),
     /**
      * Suivi de lecture du compte sur Plex, Emby ou Jellyfin (widget « Reprendre ») :
      * il suffit du niveau `personal` (lot 26.3).
      */
     resume: z.boolean(),
     truenas: z.boolean(),
+    /** Glances (ticket #398) : machine du widget « Charge du serveur » sans TrueNAS. */
+    glances: z.boolean().optional(),
     /** Gluetun (VPN), lisible par le compte. */
     gluetun: z.boolean(),
     /** Au moins un client de téléchargement (torrent ou Usenet) configuré. */
@@ -103,6 +113,9 @@ export const upcomingItemSchema = z.object({
   type: z.enum(['movie', 'episode']),
   /** Id du film ou de la série dans l'instance. */
   id: nullableNumber,
+  /** Ids externes du film, ou de la série d'un épisode (« Mes séries », ticket #381). */
+  tmdbId: nullableNumber,
+  tvdbId: nullableNumber,
   title: z.string(),
   year: nullableNumber,
   episodeCode: nullableString,
@@ -121,6 +134,14 @@ export type UpcomingItem = z.infer<typeof upcomingItemSchema>;
 
 export const dashboardUpcomingSchema = z.object({
   available: z.boolean(),
+  /**
+   * Sorties montrées (ticket #381) : `mine` ne garde que les épisodes des
+   * séries regardées par le compte ; demandé sans source de lecture reliée,
+   * il revient à `all`.
+   */
+  scope: z.enum(UPCOMING_SCOPES),
+  /** Le compte a une source de lecture reliée (Tracearr, Plex, Emby, Jellyfin). */
+  linked: z.boolean(),
   /** Premier jour de la fenêtre de 7 jours (fuseau d'affichage). */
   today: z.string(),
   days: z.number(),
@@ -230,6 +251,77 @@ export const dashboardMyRequestsSchema = z.object({
   ),
 });
 export type DashboardMyRequests = z.infer<typeof dashboardMyRequestsSchema>;
+
+/**
+ * Suivi des demandes (#380) : étape réelle d'une demande Seerr, de la demande
+ * à la disponibilité sur le serveur média, d'après Seerr, la fiche Radarr ou
+ * Sonarr et sa file d'attente. « importing » couvre aussi un fichier importé
+ * que le serveur média n'a pas encore vu.
+ */
+export const REQUEST_TRACK_STAGES = [
+  'requested',
+  'approved',
+  'searching',
+  'downloading',
+  'importing',
+  'available',
+] as const;
+export type RequestTrackStage = (typeof REQUEST_TRACK_STAGES)[number];
+
+/**
+ * Blocages d'une demande : envoi de Seerr en échec, fiche non surveillée,
+ * aucune release trouvée (titre sorti), téléchargement en erreur, import bloqué.
+ */
+export const REQUEST_TRACK_ISSUES = [
+  'seerr_failed',
+  'not_monitored',
+  'no_release',
+  'download_error',
+  'import_blocked',
+] as const;
+export type RequestTrackIssue = (typeof REQUEST_TRACK_ISSUES)[number];
+
+/** Demandes détaillées au plus par le widget (le compteur porte sur toutes). */
+export const REQUEST_TRACK_MAX_ITEMS = 12;
+
+export const requestTrackItemSchema = z.object({
+  id: z.number(),
+  type: z.enum(['movie', 'tv']),
+  tmdbId: z.number(),
+  title: z.string(),
+  poster: nullableString,
+  /** Demandeur, seulement quand le compte voit les demandes de tous. */
+  requestedBy: nullableString,
+  requestedAt: nullableString,
+  stage: z.enum(REQUEST_TRACK_STAGES),
+  issue: z.enum(REQUEST_TRACK_ISSUES).nullable(),
+  /** Progression du téléchargement (0 à 100), pendant le téléchargement. */
+  progress: nullableNumber,
+  /** Fin estimée du téléchargement (ISO 8601). */
+  eta: nullableString,
+  /** Série : épisodes présents sur le nombre attendu. */
+  episodes: z.object({ have: z.number(), total: z.number() }).nullable(),
+  /** Fiche Radarr ou Sonarr de la demande (instance, id de la fiche). */
+  target: z
+    .object({ service: z.enum(['radarr', 'sonarr']), slug: z.string(), id: z.number() })
+    .nullable(),
+});
+export type RequestTrackItem = z.infer<typeof requestTrackItemSchema>;
+
+export const dashboardRequestTrackingSchema = z.object({
+  available: z.boolean(),
+  /** Le compte voit les demandes de tous (admin) plutôt que les siennes. */
+  all: z.boolean(),
+  /** `false` : compte sans utilisateur Seerr relié, donc sans demande. */
+  linked: z.boolean(),
+  /** Demandes en cours (ni refusées, ni disponibles). */
+  total: z.number(),
+  /** Demandes en cours bloquées. */
+  blocked: z.number(),
+  /** En cours (bloquées d'abord), puis celles devenues disponibles récemment. */
+  items: z.array(requestTrackItemSchema),
+});
+export type DashboardRequestTracking = z.infer<typeof dashboardRequestTrackingSchema>;
 
 export const activityHistoryItemSchema = z.object({
   title: nullableString,
@@ -459,6 +551,53 @@ export const dashboardNotificationsSchema = z.object({
   items: z.array(notificationLogEntrySchema).max(DASHBOARD_NOTIFICATIONS_LIMIT),
 });
 export type DashboardNotifications = z.infer<typeof dashboardNotificationsSchema>;
+
+/** Plus gros titres du widget « Place récupérable » (ticket #377). */
+export const DASHBOARD_RECLAIMABLE_TOP = 10;
+
+/** Dernier calcul du Nettoyage ou des Fichiers orphelins, résumé. */
+export const reclaimablePartSchema = z.object({
+  /** Date du dernier résultat (`null` : jamais calculé). */
+  computedAt: z.iso.datetime().nullable(),
+  /** Calcul en cours. */
+  running: z.boolean(),
+  /** Code d'erreur du dernier calcul (`null` : réussi). */
+  error: z.string().nullable(),
+  /** Titres (Nettoyage) ou entrées (orphelins) du dernier résultat. */
+  count: z.number().int().nonnegative(),
+  /** Espace qu'ils occupent, en octets. */
+  bytes: z.number().nonnegative(),
+});
+export type ReclaimablePart = z.infer<typeof reclaimablePartSchema>;
+
+/**
+ * Widget « Place récupérable » (ticket #377, admins) : synthèse des derniers
+ * résultats du Nettoyage (lot 15) et des Fichiers orphelins (lot 16), sans
+ * nouveau calcul, et les plus gros titres du Nettoyage.
+ */
+export const dashboardReclaimableSchema = z.object({
+  cleanup: reclaimablePartSchema,
+  orphans: reclaimablePartSchema,
+  /** Titres du Nettoyage les plus gros, du plus gros au plus petit. */
+  top: z
+    .array(
+      z.object({
+        key: z.string(),
+        service: z.enum(['radarr', 'sonarr']),
+        slug: z.string(),
+        id: z.number().int(),
+        season: z.number().int().nullable(),
+        title: z.string(),
+        year: z.number().int().nullable(),
+        /** URL distante de l'affiche (TMDB…), jamais une URL de l'instance. */
+        poster: z.string().nullable(),
+        sizeBytes: z.number().nonnegative(),
+        reasons: z.array(z.enum(['unwatched', 'watched_by_all'])),
+      }),
+    )
+    .max(DASHBOARD_RECLAIMABLE_TOP),
+});
+export type DashboardReclaimable = z.infer<typeof dashboardReclaimableSchema>;
 
 /** Raccourcis du compte (lot 9.3). */
 export const HOME_SHORTCUTS_MAX = 12;

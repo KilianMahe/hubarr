@@ -84,6 +84,8 @@ describe('pages', () => {
       ['series', 5, 3],
       ['movie', 1, 1],
     ]);
+    // Langues manquantes de chaque titre (widget « Sous-titres manquants », #379).
+    expect(page.mostMissing.find((item) => item.kind === 'movie')?.missingLangs).toEqual(['fr']);
   });
 
   it('grilles des films et des séries', async () => {

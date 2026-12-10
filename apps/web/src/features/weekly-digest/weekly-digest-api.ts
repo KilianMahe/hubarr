@@ -50,3 +50,37 @@ export function digestTarget(section: WeeklyDigestSection, item: WeeklyDigestIte
 export function visibleSections(digest: WeeklyDigest): WeeklyDigestSection[] {
   return WEEKLY_DIGEST_SECTIONS.filter((section) => digest.additions[section].available);
 }
+
+/** Ajout de la semaine, avec sa section (rangée d'affiches du widget de l'accueil). */
+export interface DigestAddition {
+  section: WeeklyDigestSection;
+  item: WeeklyDigestItem;
+}
+
+/** Chiffres du widget « Bilan de la semaine » de l'accueil (ticket #378). */
+export interface DigestSummary {
+  /** Sections lisibles par le compte, dans l'ordre de la page. */
+  sections: WeeklyDigestSection[];
+  /** Ajouts de la semaine, toutes sections lisibles. */
+  additions: number;
+  /** Temps de visionnage (secondes) ; `null` sans source ou source sans réponse. */
+  watchSeconds: number | null;
+  /** Ajouts de toutes les sections, du plus récent au plus ancien. */
+  recent: DigestAddition[];
+}
+
+export function digestSummary(digest: WeeklyDigest): DigestSummary {
+  const sections = visibleSections(digest);
+  const watched = digest.watched;
+  return {
+    sections,
+    additions: sections.reduce((sum, section) => sum + digest.additions[section].total, 0),
+    watchSeconds:
+      watched?.summary.available === true
+        ? Math.round(watched.summary.totals.watchTimeMs / 1000)
+        : null,
+    recent: sections
+      .flatMap((section) => digest.additions[section].items.map((item) => ({ section, item })))
+      .sort((a, b) => Date.parse(b.item.importedAt) - Date.parse(a.item.importedAt)),
+  };
+}

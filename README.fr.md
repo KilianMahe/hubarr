@@ -28,7 +28,7 @@
 
 Une stack média compte vite une dizaine de services, chacun avec son interface, son mot de passe et sa logique, et la plupart se prêtent mal à un téléphone. Hubarr ne remplace aucun d'eux : il les **pilote par leurs API** et les réunit derrière **une seule interface et une seule connexion**.
 
-- **Tout au même endroit** : 20 services, la même navigation partout, une recherche globale (`Ctrl+K`) sur vos bibliothèques et TMDB.
+- **Tout au même endroit** : 21 services, la même navigation partout, une recherche globale (`Ctrl+K`) sur vos bibliothèques et TMDB.
 - **Pensé pour le mobile** : dock flottant, appui long pour sélectionner, tirer pour actualiser, installable comme une application (PWA).
 - **Vue d'ensemble** : tableau de bord personnalisable, calendrier de toutes vos instances (avec flux iCal), santé des services en continu.
 - **Administration complète** : profils de qualité, formats personnalisés, indexeurs, clients, notifications, tâches et journaux de Radarr, Sonarr, Prowlarr, Lidarr et Chaptarr, sans changer d'onglet.
@@ -46,7 +46,7 @@ Une stack média compte vite une dizaine de services, chacun avec son interface,
 | Demandes | **Seerr** (Jellyseerr, Overseerr) |
 | Activité | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex** |
 | Découverte | **TMDB** (tendances, fiches, collections, watchlist) |
-| Infrastructure | **TrueNAS** (processeur, mémoire, réseau, pools ZFS) |
+| Infrastructure | **TrueNAS** (processeur, mémoire, réseau, pools ZFS), **Glances** (ressources et conteneurs d’une machine) |
 
 ## Fonctionnalités
 

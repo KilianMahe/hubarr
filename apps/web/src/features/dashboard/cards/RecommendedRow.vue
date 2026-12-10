@@ -3,7 +3,8 @@
 // « Recommandé pour vous » (lot 31) : recommandations TMDB d'après les derniers
 // titres regardés par le compte (Tracearr, Plex, Emby, Jellyfin), mêmes
 // données que la rangée de Découvrir (20 premières, « Tout voir » mène à la
-// page « Recommandé pour vous »). Ajout ou demande au survol de
+// page « Recommandé pour vous »), dans la rangée d'affiches commune
+// (`PosterRow`, ticket #375). Ajout ou demande au survol de
 // l'affiche selon les droits ; masqué sans source reliée ou sans résultat.
 import { useQuery } from '@tanstack/vue-query';
 import type { TmdbCard } from '@hubarr/shared';
@@ -12,7 +13,7 @@ import { useI18n } from 'vue-i18n';
 import { openQuickLook } from '../../../app/overlays';
 import { discoverApi } from '../../discover/discover-api';
 import MediaCard from '../../discover/MediaCard.vue';
-import MediaRow from '../../discover/MediaRow.vue';
+import PosterRow from './PosterRow.vue';
 import { RECOMMENDATIONS_ROW } from '../../discover/recommendations';
 
 const { t } = useI18n();
@@ -29,7 +30,7 @@ const open = (card: TmdbCard) => {
 </script>
 
 <template>
-  <MediaRow
+  <PosterRow
     v-if="query.isPending.value || query.data.value?.results.length"
     :title="t('dashboard.recommended.title')"
     :to="{ name: 'tmdb-recommendations' }"
@@ -45,5 +46,5 @@ const open = (card: TmdbCard) => {
       width="140"
       @open="open"
     />
-  </MediaRow>
+  </PosterRow>
 </template>

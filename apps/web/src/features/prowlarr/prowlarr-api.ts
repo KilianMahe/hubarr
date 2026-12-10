@@ -7,6 +7,7 @@ import {
   arrTagItemSchema,
   prowlarrAppProfileSchema,
   prowlarrIndexerHistorySchema,
+  prowlarrIndexerStatsSchema,
   prowlarrIndexerToggleSchema,
   prowlarrOverviewSchema,
   prowlarrReleaseSchema,
@@ -16,6 +17,7 @@ import {
   providerTestResponseSchema,
   type ProviderSaveRequest,
   type ProwlarrIndexerBulkRequest,
+  type ProwlarrStatsPeriod,
 } from '@hubarr/shared';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -35,6 +37,7 @@ export const prowlarrKeys = {
   history: (id: number) => ['prowlarr', 'indexer', id, 'history'] as const,
   appProfiles: ['prowlarr', 'app-profiles'] as const,
   tags: ['prowlarr', 'tags'] as const,
+  stats: (period: ProwlarrStatsPeriod) => ['prowlarr', 'stats', period] as const,
 };
 
 const commandStartedSchema = z.object({ ok: z.literal(true), cmdId: z.number().nullable() });
@@ -60,6 +63,9 @@ export const prowlarrApi = {
     api.post(`${PROWLARR_API}/indexer/bulk/update`, body, arrOkSchema),
   bulkDelete: (ids: number[]) =>
     api.post(`${PROWLARR_API}/indexer/bulk/delete`, { ids }, arrOkSchema),
+  /** Statistiques des indexeurs sur la période (widget de l'accueil, #383). */
+  stats: (period: ProwlarrStatsPeriod, signal?: AbortSignal) =>
+    api.get(`${PROWLARR_API}/indexer/stats?period=${period}`, prowlarrIndexerStatsSchema, signal),
   testAll: () => api.post(`${PROWLARR_API}/indexer/testall`, {}, prowlarrTestAllSchema),
   appProfiles: (signal?: AbortSignal) =>
     api.get(`${PROWLARR_API}/app-profiles`, z.array(prowlarrAppProfileSchema), signal),

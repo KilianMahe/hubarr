@@ -3,7 +3,12 @@
 // lot 6B) et case d'une rangée (widgets de liste réduits à l'essentiel).
 
 import { describe, expect, it } from 'vitest';
-import { isCompact, isOneRow, type WidgetSize } from '../src/features/dashboard/widget-size';
+import {
+  isCompact,
+  isMobileSmall,
+  isOneRow,
+  type WidgetSize,
+} from '../src/features/dashboard/widget-size';
 
 const pc = (h: number): WidgetSize => ({ w: 6, h, m: 'l', mobile: false });
 const mobile = (m: WidgetSize['m']): WidgetSize => ({ w: 6, h: 3, m, mobile: true });
@@ -24,5 +29,12 @@ describe('taille d’un widget', () => {
     expect(isOneRow(mobile('m'))).toBe(true);
     expect(isOneRow(mobile('l'))).toBe(false);
     expect(isOneRow(null)).toBe(false);
+  });
+
+  it('S sur mobile seulement', () => {
+    expect(isMobileSmall(mobile('s'))).toBe(true);
+    expect(isMobileSmall(mobile('m'))).toBe(false);
+    expect(isMobileSmall(pc(1))).toBe(false);
+    expect(isMobileSmall(null)).toBe(false);
   });
 });

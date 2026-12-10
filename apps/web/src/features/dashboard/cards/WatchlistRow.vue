@@ -5,7 +5,7 @@
 import type { DashboardPage } from '@hubarr/shared';
 import { useI18n } from 'vue-i18n';
 import { openQuickLook } from '../../../app/overlays';
-import MediaRow from '../../discover/MediaRow.vue';
+import PosterRow from './PosterRow.vue';
 import PosterTile from './PosterTile.vue';
 
 defineProps<{ items: DashboardPage['watchlist'] }>();
@@ -13,7 +13,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <MediaRow
+  <PosterRow
     v-if="items.length"
     :title="t('dashboard.watchlist.title')"
     :to="{ name: 'tmdb-watchlist' }"
@@ -30,5 +30,5 @@ const { t } = useI18n();
       :vote="w.vote"
       @open="openQuickLook({ kind: 'tmdb', type: w.mediaType, id: w.tmdbId })"
     />
-  </MediaRow>
+  </PosterRow>
 </template>

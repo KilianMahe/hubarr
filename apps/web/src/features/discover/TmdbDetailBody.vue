@@ -196,13 +196,19 @@ function star(): void {
           @click="requestOpen = true"
           >{{ t('decouverte.request.action') }}</v-btn
         >
-        <v-btn v-if="libraryLocation" :to="libraryLocation" color="primary">{{
-          t('decouverte.modal.view_in', {
-            section: t(
-              d.type === 'tv' ? 'decouverte.modal.view_series' : 'decouverte.modal.view_movies',
-            ),
-          })
-        }}</v-btn>
+        <v-btn
+          v-if="libraryLocation"
+          :to="libraryLocation"
+          color="primary"
+          data-test="detail-library"
+          >{{
+            t('decouverte.modal.view_in', {
+              section: t(
+                d.type === 'tv' ? 'decouverte.modal.view_series' : 'decouverte.modal.view_movies',
+              ),
+            })
+          }}</v-btn
+        >
         <v-btn
           v-if="watchlist.editable.value"
           :prepend-icon="inWatchlist ? msStarFill : msStar"

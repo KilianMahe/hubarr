@@ -16,6 +16,8 @@
 //   est vérifiée au même moment (`app.appUpdate`, lot 27).
 // - Cumul horaire et purge des échantillons chaque heure.
 // - Relevé horaire de l'occupation des volumes (`app.storage`, lot 38).
+// - Mesures de l'hôte et leurs alertes (`app.host`, ticket #397).
+// - Mesures de la machine lue par Glances (`app.glances`, ticket #398).
 
 import {
   INSTANCE_TYPES,
@@ -254,6 +256,10 @@ export class ServiceMonitor {
     }
     // Mesures et alertes de TrueNAS (lot 5), au même rythme que les sondes.
     await this.#step('truenas', () => app.truenas.tick());
+    // Mesures et alertes de la machine qui héberge Hubarr (ticket #397).
+    await this.#step('host', () => app.host.tick());
+    // Mesures de la machine lue par Glances (ticket #398).
+    await this.#step('glances', () => app.glances.tick());
     // Relevé horaire des volumes et prévision du stockage (lot 38).
     await this.#step('storage', () => app.storage.tick());
   }

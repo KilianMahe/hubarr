@@ -16,6 +16,7 @@ import {
   statusKey,
 } from '../../monitoring/monitoring-api';
 import { dashboardApi } from '../dashboard-api';
+import { vFit } from '../../../app/fit';
 import DashCard from './DashCard.vue';
 
 const { t, locale } = useI18n();
@@ -48,7 +49,7 @@ const upCount = computed(() => services.value.filter((s) => s.status === 'up').l
       <p class="text-body-medium mb-2" data-test="status-summary">
         {{ t('dashboard.health.summary', { up: upCount, total: services.length }) }}
       </p>
-      <ul class="status-list">
+      <ul v-fit.floor class="status-list">
         <li v-for="service in services" :key="service.key" data-test="status-row">
           <StatusDot
             :label="service.name"

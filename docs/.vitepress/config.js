@@ -53,6 +53,7 @@ export default defineConfig({
               { text: 'Settings', link: '/settings' },
               { text: 'Notifications', link: '/notifications' },
               { text: 'Monitoring', link: '/monitoring' },
+              { text: 'Host', link: '/host' },
               { text: 'Stalled downloads', link: '/stalled-downloads' },
               { text: 'Playback alerts', link: '/playback-alerts' },
               { text: 'Automatic import', link: '/auto-import' },
@@ -98,6 +99,7 @@ export default defineConfig({
               { text: 'Connect Plex', link: '/plex' },
               { text: 'Connect Seerr', link: '/seerr' },
               { text: 'Connect TrueNAS', link: '/truenas' },
+              { text: 'Connect Glances', link: '/glances' },
             ],
           },
           {
@@ -138,6 +140,7 @@ export default defineConfig({
               { text: 'Paramètres', link: '/fr/parametres' },
               { text: 'Notifications', link: '/fr/notifications' },
               { text: 'Monitoring', link: '/fr/monitoring' },
+              { text: 'Hôte', link: '/fr/hote' },
               { text: 'Téléchargements bloqués', link: '/fr/telechargements-bloques' },
               { text: 'Alertes de lecture', link: '/fr/alertes-de-lecture' },
               { text: 'Import automatique', link: '/fr/import-automatique' },
@@ -183,6 +186,7 @@ export default defineConfig({
               { text: 'Connecter Plex', link: '/fr/plex' },
               { text: 'Connecter Seerr', link: '/fr/seerr' },
               { text: 'Connecter TrueNAS', link: '/fr/truenas' },
+              { text: 'Connecter Glances', link: '/fr/glances' },
             ],
           },
           {

@@ -152,6 +152,7 @@ export function buildMovieDatasets(rows: readonly BazarrRow[]) {
         title: card.title || '—',
         year: card.year,
         missingCount: st.count,
+        missingLangs: card.missingLangs,
       });
     }
   }
@@ -186,6 +187,7 @@ export function buildSeriesDatasets(rows: readonly BazarrRow[]) {
         title: card.title || '—',
         year: card.year,
         missingCount: missing,
+        missingLangs: card.missingLangs,
       });
     }
   }

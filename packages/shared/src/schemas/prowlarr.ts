@@ -127,6 +127,16 @@ export const prowlarrStatsCountSchema = z.object({
   grabs: z.number(),
 });
 
+/**
+ * Période des statistiques (route n° 287, `?period=`) : 24 heures ou 7 jours
+ * glissants ; sans période, depuis toujours (page des indexeurs).
+ */
+export const PROWLARR_STATS_PERIODS = ['24h', '7d'] as const;
+export type ProwlarrStatsPeriod = (typeof PROWLARR_STATS_PERIODS)[number];
+export const prowlarrStatsQuerySchema = z.object({
+  period: z.enum(PROWLARR_STATS_PERIODS).optional(),
+});
+
 /** Statistiques des indexeurs (route n° 287). */
 export const prowlarrIndexerStatsSchema = z.object({
   indexers: z.array(prowlarrIndexerStatisticsSchema),

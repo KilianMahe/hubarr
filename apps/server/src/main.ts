@@ -64,6 +64,7 @@ const app = buildApp({
   database,
   dataDir: env.HUBARR_DATA_DIR,
   monitoring: true,
+  hostMetrics: true,
   stalledWatch: true,
   seerrWatch: true,
   playbackAlerts: true,

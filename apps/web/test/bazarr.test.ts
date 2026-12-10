@@ -96,7 +96,15 @@ describe('pages', () => {
           state: 'ready',
           counts: { movies: 4, episodes: 9, providers: 2 },
           mostMissing: [
-            { kind: 'series', id: 5, title: 'Show', year: 2019, missingCount: 3, poster: null },
+            {
+              kind: 'series',
+              id: 5,
+              title: 'Show',
+              year: 2019,
+              missingCount: 3,
+              missingLangs: ['fr'],
+              poster: null,
+            },
           ],
         },
       }),

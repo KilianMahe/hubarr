@@ -6,7 +6,7 @@
 // recommandations personnelles du lot 31), calendrier dédoublonné entre
 // instances (lot 32), recherche globale.
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, MOCKS_URL, RADARR_KEY } from './env';
 import { setTracearrLink } from './tracearr';
 
@@ -72,7 +72,8 @@ test('tableau de bord : salutation, indicateurs, À faire, cartes, aperçu rapid
   await expect(page.getByTestId('card-trending')).toContainText('Nébuleuse');
   await page.getByTestId('card-recent').locator('.v-card').first().click();
   await expect(page.getByTestId('quicklook')).toBeVisible();
-  await expect(page.getByTestId('quicklook-action')).toHaveAttribute(
+  // Fiche de Découvrir : « Voir dans » mène à l'instance exacte.
+  await expect(page.getByTestId('quicklook').getByTestId('detail-library')).toHaveAttribute(
     'href',
     /\/medias\/[^/]+\/(films|series)\/\d+$/,
   );
@@ -165,6 +166,16 @@ test('calendrier : nouvelle saison dans la grille, groupe d’épisodes, badge d
   await expect(watchers.getByTestId('calendar-event-status')).toHaveAttribute('data-tone', 'info');
   const mist = day.getByTestId('calendar-event').filter({ hasText: 'Brume' });
   await expect(mist.getByTestId('calendar-event-status')).toHaveAttribute('data-tone', 'success');
+  // Une série ouvre la même fiche que Découvrir, « Voir dans » vers son instance.
+  await watchers.click();
+  const sheet = page.getByTestId('quicklook');
+  await expect(page.getByTestId('tmdb-detail')).toBeVisible();
+  await expect(sheet.getByTestId('detail-library')).toHaveAttribute(
+    'href',
+    /\/medias\/[^/]+\/series\/\d+$/,
+  );
+  await sheet.getByTestId('dialog-close').click();
+  await expect(sheet).toHaveCount(0);
   // Demain : une carte pour les trois épisodes, dépliable.
   await month.locator(`[data-day="${tomorrow}"]`).click();
   const group = day.getByTestId('calendar-event-group');
@@ -313,27 +324,86 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
   }
 });
 
+/**
+ * Lien Emby du compte admin, posé par l'API : la fenêtre du compte lirait aussi
+ * les utilisateurs Seerr, gardés une minute, et fausserait les tests Seerr suivants.
+ */
+async function linkEmby(page: Page, embyUserId: string | null): Promise<void> {
+  const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as {
+    token: string;
+  };
+  const { users } = (await (await page.request.get('/api/admin/users')).json()) as {
+    users: { id: number; email: string }[];
+  };
+  const admin = users.find((user) => user.email === ADMIN.email);
+  expect(admin).toBeDefined();
+  const saved = await page.request.post(`/api/admin/users/${String(admin?.id)}/save`, {
+    headers: { 'x-csrf-token': token },
+    data: { embyUserId },
+  });
+  expect(saved.ok()).toBe(true);
+}
+
+test('cette semaine : « Mes séries » d’après Emby, choix gardé par le compte', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/tableau-de-bord');
+  const card = page.getByTestId('card-upcoming');
+  const scope = card.getByTestId('upcoming-scope');
+  // Sélecteur segmenté sur PC ; sur mobile, bouton à menu (en-tête sur une ligne).
+  const choose = async (value: 'all' | 'mine') => {
+    if (isMobile) {
+      await scope.click();
+      await page.getByTestId(`upcoming-scope-${value}`).click();
+    } else await card.getByTestId(`upcoming-scope-${value}`).click();
+  };
+  const expectChosen = async (value: 'all' | 'mine') => {
+    if (isMobile) await expect(scope).toHaveText(value === 'mine' ? 'Mes séries' : 'Tout');
+    else
+      await expect(card.getByTestId(`upcoming-scope-${value}`)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+  };
+  // Sans source de lecture reliée : pas de choix.
+  await expect(card).toContainText('Orbite Basse III');
+  await expect(scope).toHaveCount(0);
+  // alice a vu « Les Veilleurs » (TVDB 70001) sur le faux Emby.
+  await linkEmby(page, EMBY_ALICE);
+  try {
+    await page.reload();
+    await choose('mine');
+    await expectChosen('mine');
+    await expect(card).toContainText('Les Veilleurs');
+    await expect(card).not.toContainText('Orbite Basse III');
+    await expect(card).not.toContainText('Relais 19');
+    // Préférence du compte : retrouvée au rechargement.
+    await page.reload();
+    await expectChosen('mine');
+    await expect(card).not.toContainText('Orbite Basse III');
+    await choose('all');
+    await expect(card).toContainText('Orbite Basse III');
+  } finally {
+    const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as {
+      token: string;
+    };
+    const prefs = (await (await page.request.get('/api/bootstrap')).json()) as {
+      userPreferences: Record<string, unknown>;
+    };
+    await page.request.post('/api/profil/preferences', {
+      headers: { 'x-csrf-token': token },
+      data: { ...prefs.userPreferences, upcomingScope: 'all' },
+    });
+    await linkEmby(page, null);
+  }
+});
+
 test('recommandé pour vous : d’après Emby, en tête de « Pour vous » et en widget d’accueil', async ({
   page,
   isMobile,
 }) => {
-  // Lien Emby posé par l'API : la fenêtre du compte lirait aussi les
-  // utilisateurs Seerr, gardés une minute, et fausserait les tests Seerr suivants.
-  const link = async (embyUserId: string | null) => {
-    const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as {
-      token: string;
-    };
-    const { users } = (await (await page.request.get('/api/admin/users')).json()) as {
-      users: { id: number; email: string }[];
-    };
-    const admin = users.find((user) => user.email === ADMIN.email);
-    expect(admin).toBeDefined();
-    const saved = await page.request.post(`/api/admin/users/${String(admin?.id)}/save`, {
-      headers: { 'x-csrf-token': token },
-      data: { embyUserId },
-    });
-    expect(saved.ok()).toBe(true);
-  };
+  const link = (embyUserId: string | null) => linkEmby(page, embyUserId);
   // alice a vu Orbite Basse (TMDB 9001) sur le faux Emby : ses recommandations
   // TMDB (Le Grand Détour, Nébuleuse) sont proposées, sans Orbite Basse.
   await link(EMBY_ALICE);

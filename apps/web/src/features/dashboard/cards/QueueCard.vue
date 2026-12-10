@@ -7,9 +7,13 @@
 // « Gérer l'import » (`QueueRowActions`) ; une ligne à problème (import
 // bloqué, avertissement, erreur) montre son motif. « Actualiser la liste »
 // demande aux instances de relire leurs clients puis relit les files.
-// Case compacte (design/cinema/DESIGN.md §4, `useWidgetSize`) : anneau de la
-// progression moyenne et nombre d'éléments en Sora 22 ; les lignes et leurs
-// actions reviennent dès que la case grandit.
+// Case d'une rangée (design/cinema/DESIGN.md §4, `useWidgetSize` ; S et M sur
+// mobile) : anneau de la progression moyenne et nombre d'éléments en Sora 22 ;
+// les lignes et leurs actions reviennent dès que la case grandit, autant que la
+// case en contient (`v-fit`), le reste compté sous la liste. En S sur mobile
+// (#373), rendu de Demandes : variante accent, nombre d'éléments en Sora 40
+// (`CardCount`) avec la progression moyenne, et la flèche du titre vers la
+// file de l'instance du premier élément (problèmes d'abord).
 import { msDownload, msRefresh } from '../../../components/symbols';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -20,7 +24,9 @@ import { useDashboardQueue } from '../use-dashboard-queue';
 import QueueItemDialog from '../QueueItemDialog.vue';
 import QueueRowActions from '../QueueRowActions.vue';
 import { reloadQueues } from '../queue-reload';
-import { isCompact, useWidgetSize } from '../widget-size';
+import { vFit } from '../../../app/fit';
+import { isOneRow, useWidgetSize } from '../widget-size';
+import CardCount from './CardCount.vue';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -30,7 +36,22 @@ const MAX_SHOWN = 8;
 
 const { instances, loading, rows } = useDashboardQueue();
 const size = useWidgetSize();
-const compact = computed(() => isCompact(size.value));
+const compact = computed(() => isOneRow(size.value));
+/** Taille S sur mobile : compteur en variante accent, flèche vers la file. */
+const tile = computed(() => size.value?.mobile === true && size.value.m === 's');
+/** File d'attente du premier élément (problèmes d'abord), sinon de la première instance. */
+const target = computed(() => {
+  const source = rows.value[0] ?? instances.value[0];
+  if (source === undefined) return null;
+  const name = source.service === 'radarr' ? 'radarr-queue' : 'sonarr-queue';
+  return {
+    to: { name, params: { slug: source.slug } },
+    label: t('dashboard.queue.open', { instance: source.instance }),
+  };
+});
+/** Lignes masquées faute de place (`v-fit`). */
+const unfit = ref(0);
+const more = computed(() => Math.max(0, rows.value.length - MAX_SHOWN) + unfit.value);
 /** Progression moyenne des éléments (%), pour l'anneau de la case compacte. */
 const average = computed(() =>
   rows.value.length === 0
@@ -78,6 +99,9 @@ function manage(row: DashboardQueueRow): void {
     :title="t('dashboard.queue.title')"
     :icon="msDownload"
     :loading="loading"
+    :to="tile ? target?.to : undefined"
+    :link-label="tile ? target?.label : undefined"
+    :accent="tile"
     data-test="card-queue"
   >
     <template #append>
@@ -100,13 +124,27 @@ function manage(row: DashboardQueueRow): void {
         @click="reload"
       />
     </template>
+    <CardCount
+      v-if="tile && !loading"
+      :count="rows.length"
+      count-test="queue-total"
+      data-test="queue-tile"
+      >{{ t('dashboard.queue.in_progress', { count: rows.length })
+      }}<span
+        v-if="rows.length > 0"
+        :title="t('dashboard.queue.average', { percent: average })"
+        data-test="queue-average"
+      >
+        · {{ t('dashboard.queue.percent', { percent: average }) }}</span
+      ></CardCount
+    >
     <p
-      v-if="!loading && rows.length === 0"
+      v-else-if="!loading && rows.length === 0"
       class="dash-card__empty text-body-medium text-muted py-2"
     >
       {{ t('dashboard.queue.empty') }}
     </p>
-    <div v-else-if="compact" class="queue-mini" data-test="queue-mini">
+    <div v-else-if="compact && !tile" class="queue-mini" data-test="queue-mini">
       <svg
         class="queue-mini__ring"
         viewBox="0 0 56 56"
@@ -129,7 +167,12 @@ function manage(row: DashboardQueueRow): void {
         }}</span>
       </p>
     </div>
-    <v-list v-else density="compact" class="py-0 bg-transparent">
+    <v-list
+      v-else-if="!tile"
+      v-fit.floor="(hidden: number) => (unfit = hidden)"
+      density="compact"
+      class="py-0 bg-transparent"
+    >
       <v-list-item
         v-for="row in rows.slice(0, MAX_SHOWN)"
         :key="row.key"
@@ -180,8 +223,12 @@ function manage(row: DashboardQueueRow): void {
         </template>
       </v-list-item>
     </v-list>
-    <p v-if="rows.length > MAX_SHOWN && !compact" class="text-body-small text-muted mt-1">
-      {{ t('dashboard.queue.more', { count: rows.length - MAX_SHOWN }) }}
+    <p
+      v-if="more > 0 && !compact"
+      class="text-body-small text-muted mt-1"
+      data-test="dashboard-queue-more"
+    >
+      {{ t('dashboard.queue.more', { count: more }) }}
     </p>
     <div v-if="!compact" class="d-flex flex-wrap ga-1 mt-2">
       <v-btn

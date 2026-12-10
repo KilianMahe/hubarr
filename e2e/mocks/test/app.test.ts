@@ -25,6 +25,7 @@ import { BAZARR_API_KEY } from '../src/bazarr/routes';
 import { NTFY_TOKEN } from '../src/ntfy/routes';
 import { DISCORD_WEBHOOK_PATH, PUSHOVER_APP_TOKEN, PUSHOVER_USER_KEY } from '../src/notify/routes';
 import { TRUENAS_API_KEY } from '../src/truenas/routes';
+import { GLANCES_PASSWORD, GLANCES_USER } from '../src/glances/routes';
 import { OIDC_CLIENT_ID, OIDC_CLIENT_SECRET } from '../src/oidc/routes';
 import { PROWLARR_API_KEY } from '../src/prowlarr/routes';
 import {
@@ -85,6 +86,7 @@ describe('buildMocks', () => {
         'plextv',
         'oidc',
         'truenas',
+        'glances',
       ],
     });
   });
@@ -802,6 +804,20 @@ describe('faux Seerr', () => {
     expect(list.json<{ results: { id: number }[] }>().results[0]?.id).toBe(id);
     await app.inject({ method: 'POST', url: '/seerr/__reset' });
   });
+
+  it('`__request` : média et statuts choisis (suivi des demandes, #380)', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/seerr/__request',
+      payload: { tmdbId: 9005, status: 2, mediaStatus: 3 },
+    });
+    expect(created.json()).toMatchObject({
+      status: 2,
+      type: 'movie',
+      media: { tmdbId: 9005, status: 3, mediaType: 'movie' },
+    });
+    await app.inject({ method: 'POST', url: '/seerr/__reset' });
+  });
 });
 
 describe('faux TMDB', () => {
@@ -1054,5 +1070,32 @@ describe('faux fournisseur OpenID Connect', () => {
       payload: 'grant_type=authorization_code&code=x',
     });
     expect(wrong.statusCode).toBe(401);
+  });
+});
+
+describe('faux Glances (API v5)', () => {
+  const auth = `Basic ${Buffer.from(`${GLANCES_USER}:${GLANCES_PASSWORD}`).toString('base64')}`;
+  const get = (url: string, authorization?: string) =>
+    app.inject({
+      method: 'GET',
+      url,
+      headers: authorization === undefined ? {} : { authorization },
+    });
+
+  it('exige le mot de passe, sert les plugins en objet ou en liste', async () => {
+    expect((await get('/glances/api/5/version')).statusCode).toBe(401);
+    expect((await get('/glances/api/5/version', auth)).json()).toMatchObject({ version: '5.0.0' });
+    const containers = (await get('/glances/api/5/containers', auth)).json<{
+      data: { name: string; status: string }[];
+    }>();
+    expect(containers.data).toHaveLength(8);
+    expect(containers.data.find((item) => item.name === 'backup')?.status).toBe('exited');
+    expect((await get('/glances/api/5/nope', auth)).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/glances/__reset' })).statusCode).toBe(200);
+  });
+
+  it("Glances 4 : pas d'API v5", async () => {
+    expect((await get('/glances-v4/api/5/version')).statusCode).toBe(404);
+    expect((await get('/glances-v4/api/4/version')).statusCode).toBe(200);
   });
 });

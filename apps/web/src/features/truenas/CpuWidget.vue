@@ -3,7 +3,8 @@
 // Widget processeur : modèle, anneau de l'utilisation moyenne, cœurs et
 // threads, utilisation la plus haute (et combien de threads l'atteignent),
 // cœur le plus chaud ; histogramme par thread (utilisation) et par cœur
-// (température), sur une même échelle de 0 à 100.
+// (température), sur une même échelle de 0 à 100. Partagé avec la page Hôte
+// (ticket #397), qui ajoute la charge moyenne par l'emplacement `facts`.
 import type { TrueNasOverview } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -11,8 +12,8 @@ import RingGauge from '../../components/RingGauge.vue';
 import { meterTone, peak } from './truenas-api';
 
 const props = defineProps<{
-  cpu: TrueNasOverview['cpu'];
-  system: TrueNasOverview['system'];
+  cpu: Pick<TrueNasOverview['cpu'], 'usage' | 'threads' | 'temperatures'>;
+  system: Pick<NonNullable<TrueNasOverview['system']>, 'model' | 'cores' | 'physicalCores'> | null;
   /** Seuil d'alerte du processeur (%). */
   threshold: number;
 }>();
@@ -76,6 +77,7 @@ const chartLabel = computed(() =>
               : t('truenas.cpu.hottest_value', { value: hottest.value, count: hottest.count })
           }}
         </dd>
+        <slot name="facts" />
       </dl>
     </div>
     <div v-if="bars.length > 0" class="cpu__chart">

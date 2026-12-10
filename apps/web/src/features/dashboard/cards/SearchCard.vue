@@ -17,9 +17,25 @@ const { t } = useI18n();
 </template>
 
 <style scoped>
+.search-card__field {
+  container-type: inline-size;
+}
 .search-card__field :deep(.sidebar-search) {
   width: 100%;
   height: 44px;
   font-size: 0.875rem;
+}
+.search-card__field :deep(.sidebar-search__label) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Case étroite (S sur mobile) : le champ garde la loupe et le libellé, sans
+   l'indication du raccourci (ticket #376). */
+@container (max-width: 240px) {
+  .search-card__field :deep(.sidebar-search__kbd) {
+    display: none;
+  }
 }
 </style>

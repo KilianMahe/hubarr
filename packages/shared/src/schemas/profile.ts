@@ -93,6 +93,13 @@ export const dockSchema = z
   .refine((entries) => new Set(entries).size === entries.length, { message: 'duplicate' });
 
 /**
+ * Sorties du widget « Cette semaine » de l'accueil (ticket #381) : toutes
+ * celles du calendrier, ou les épisodes des séries regardées par le compte.
+ */
+export const UPCOMING_SCOPES = ['all', 'mine'] as const;
+export type UpcomingScope = (typeof UPCOMING_SCOPES)[number];
+
+/**
  * Préférences du compte : mode d'affichage par défaut des bibliothèques Radarr
  * et Sonarr (`auto` : grille sur grand écran, liste étendue sur mobile), mode et
  * filtre par défaut de la liste des torrents, tri de la page Téléchargements et
@@ -110,15 +117,19 @@ export const userPreferencesSchema = z.object({
   refreshRate: z.enum(REFRESH_RATES),
   /** Entrées épinglées du dock mobile, sur tous les appareils du compte (lot 4B). */
   dock: dockSchema,
+  /** Sorties du widget « Cette semaine » (ticket #381), choisies depuis le widget. */
+  upcomingScope: z.enum(UPCOMING_SCOPES),
 });
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
 /**
- * Enregistrement des préférences : toutes, sauf le dock, facultatif (un onglet
- * d'une version antérieure ne l'envoie pas) ; absent, il reste inchangé.
+ * Enregistrement des préférences : toutes, sauf le dock et les sorties de
+ * « Cette semaine », facultatifs (un onglet d'une version antérieure ne les
+ * envoie pas) ; absents, ils restent inchangés.
  */
 export const userPreferencesRequestSchema = userPreferencesSchema.extend({
   dock: dockSchema.optional(),
+  upcomingScope: z.enum(UPCOMING_SCOPES).optional(),
 });
 export type UserPreferencesRequest = z.infer<typeof userPreferencesRequestSchema>;
 
@@ -130,6 +141,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   downloadsSort: 'activity',
   refreshRate: 'normal',
   dock: [...DEFAULT_DOCK],
+  upcomingScope: 'all',
 };
 
 /**

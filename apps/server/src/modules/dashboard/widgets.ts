@@ -68,6 +68,24 @@ export function nextRelease(
   return candidates[0] ?? null;
 }
 
+/**
+ * « Mes séries » (ticket #381) : épisodes des séries regardées par le compte,
+ * reconnues par l'id TVDB ou TMDB de la série ; les films sont écartés.
+ */
+export function mySeriesItems(
+  items: readonly UpcomingItem[],
+  shows: readonly { tmdbId: number | null; tvdbId: number | null }[],
+): UpcomingItem[] {
+  const tvdb = new Set(shows.flatMap((show) => show.tvdbId ?? []));
+  const tmdb = new Set(shows.flatMap((show) => show.tmdbId ?? []));
+  return items.filter(
+    (item) =>
+      item.type === 'episode' &&
+      ((item.tvdbId !== null && tvdb.has(item.tvdbId)) ||
+        (item.tmdbId !== null && tmdb.has(item.tmdbId))),
+  );
+}
+
 /** Prochaines sorties (`upcomingReleases`) : films et épisodes, dédoublonnés, triés. */
 export function upcomingItems(
   movies: FromInstance<Movie>[],
@@ -86,6 +104,8 @@ export function upcomingItems(
       items.push({
         type: 'movie',
         id: m.id,
+        tmdbId: m.tmdbId,
+        tvdbId: null,
         title: m.title || '—',
         year: m.year,
         episodeCode: null,
@@ -110,6 +130,8 @@ export function upcomingItems(
       items.push({
         type: 'episode',
         id: e.seriesId,
+        tmdbId: e.tmdbId,
+        tvdbId: e.tvdbId,
         title: e.seriesTitle || '—',
         year: null,
         episodeCode: `S${pad(e.season)}E${pad(e.episode)}`,

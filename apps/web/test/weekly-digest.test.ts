@@ -9,7 +9,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildDrawerSections } from '../src/app/drawer';
 import { weeklyDigestVisible } from '../src/app/home-tabs';
 import { setLocale } from '../src/app/plugins/i18n';
-import { digestTarget, visibleSections } from '../src/features/weekly-digest/weekly-digest-api';
+import {
+  digestSummary,
+  digestTarget,
+  visibleSections,
+} from '../src/features/weekly-digest/weekly-digest-api';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
 
 beforeAll(async () => {
@@ -144,5 +148,47 @@ describe('écran', () => {
     const watched = wrapper.get('[data-test="weekly-digest-watched"]');
     expect(watched.text()).toContain('Tracearr');
     expect(watched.get('[data-test="weekly-digest-top-movies"]').text()).toContain('Dune');
+  });
+});
+
+describe('bilan de la semaine sur l’accueil (#378)', () => {
+  it('ajouts des sections lisibles, heures regardées, ajouts du plus récent au plus ancien', () => {
+    const digest: WeeklyDigest = {
+      ...DIGEST,
+      additions: {
+        ...DIGEST.additions,
+        movies: {
+          available: true,
+          total: 2,
+          items: [
+            item(1, 'Dune', { importedAt: '2026-11-20T10:00:00.000Z' }),
+            item(2, 'Alien', { importedAt: '2026-11-18T10:00:00.000Z' }),
+          ],
+          failed: [],
+        },
+        books: { available: false, total: 9, items: [item(7, 'Caché')], failed: [] },
+      },
+    };
+    const summary = digestSummary(digest);
+    expect(summary.sections).toEqual(['movies', 'episodes', 'albums']);
+    expect(summary.additions).toBe(5);
+    expect(summary.watchSeconds).toBe(7200);
+    expect(summary.recent.map(({ section, item }) => `${section}:${item.title}`)).toEqual([
+      'episodes:Severance',
+      'movies:Dune',
+      'movies:Alien',
+    ]);
+  });
+
+  it('sans source de visionnage ou source sans réponse : pas de temps', () => {
+    expect(digestSummary({ ...DIGEST, watched: null }).watchSeconds).toBeNull();
+    const watched = DIGEST.watched;
+    if (watched === null) throw new Error('fixture');
+    expect(
+      digestSummary({
+        ...DIGEST,
+        watched: { ...watched, summary: { ...watched.summary, available: false } },
+      }).watchSeconds,
+    ).toBeNull();
   });
 });

@@ -9,9 +9,11 @@
 // `icon` reste accepté par les cartes mais n'est plus affiché ; la flèche
 // finale des libellés (« Calendrier → ») est remplacée par l'icône. Sur une
 // case compacte, le lien n'est plus que la flèche (libellé en nom accessible).
+// Le corps ne défile jamais (`v-fit`) : ce qui ne tient pas est masqué.
 import { computed } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { msArrowForward } from '../../../components/symbols';
+import { vFit } from '../../../app/fit';
 import { isCompact, useWidgetSize } from '../widget-size';
 
 defineProps<{
@@ -62,7 +64,7 @@ const label = (text: string) => text.replace(/\s*→\s*$/, '');
       >
     </div>
     <v-progress-linear v-if="loading" indeterminate color="primary" />
-    <div class="dash-card__body">
+    <div v-fit class="dash-card__body">
       <slot />
     </div>
   </v-card>
@@ -95,8 +97,8 @@ const label = (text: string) => text.replace(/\s*→\s*$/, '');
   font-size: 13px;
   font-weight: 700;
 }
-/* La carte remplit sa case : le contenu prend la hauteur sous le titre et
-   défile s'il la dépasse ; un message vide (`.dash-card__empty`) s'y centre. */
+/* La carte remplit sa case : le contenu prend la hauteur sous le titre, sans
+   jamais défiler (`v-fit`) ; un message vide (`.dash-card__empty`) s'y centre. */
 .dash-card {
   display: flex;
   flex-direction: column;
@@ -107,8 +109,6 @@ const label = (text: string) => text.replace(/\s*→\s*$/, '');
   flex-direction: column;
   min-height: 0;
   padding: 0 16px 16px;
-  overflow-y: auto;
-  scrollbar-width: thin;
 }
 .dash-card__body > :slotted(.dash-card__empty) {
   margin-block: auto;

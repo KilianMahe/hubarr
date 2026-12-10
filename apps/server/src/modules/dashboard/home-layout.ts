@@ -4,12 +4,15 @@
 // le compte a la disposition par défaut, tirée de celle des sections choisie
 // par l'admin (Réglages › Affichage). Une disposition de la version 1 est
 // convertie à la lecture (`normalizeHomeLayout`) et réécrite en version 2 au
-// prochain enregistrement, sans migration de la base. Raccourcis du widget « Raccourcis » (lot 9.3) dans
+// prochain enregistrement, sans migration de la base. Les widgets réservés
+// aux admins (`HOME_ADMIN_WIDGETS`) sont retirés de la disposition d'un autre
+// compte, à la lecture comme à l'enregistrement (ticket #396). Raccourcis du widget « Raccourcis » (lot 9.3) dans
 // `user_home_shortcuts`.
 
 import {
   HOME_SHORTCUTS_MAX,
   defaultHomeLayout,
+  homeLayoutForRole,
   homeShortcutSchema,
   normalizeHomeLayout,
   type HomeLayout,
@@ -22,22 +25,35 @@ import type { DbExecutor } from '../../db/client';
 import { userHomeLayouts, userHomeShortcuts } from '../../db/schema';
 import { readDashboardLayout } from '../settings/preferences';
 
-/** Disposition du compte, disposition par défaut et présence d'une disposition propre. */
-export function readHomeLayout(db: DbExecutor, userId: number): HomeLayoutResponse {
-  const fallback = defaultHomeLayout(readDashboardLayout(db));
+/**
+ * Disposition du compte, disposition par défaut et présence d'une disposition
+ * propre, sans les widgets d'admin pour un autre compte.
+ */
+export function readHomeLayout(db: DbExecutor, userId: number, admin: boolean): HomeLayoutResponse {
+  const fallback = homeLayoutForRole(defaultHomeLayout(readDashboardLayout(db)), admin);
   const row = db
     .select({ layout: userHomeLayouts.layout })
     .from(userHomeLayouts)
     .where(eq(userHomeLayouts.userId, userId))
     .get();
-  const own = row === undefined ? null : normalizeHomeLayout(row.layout);
+  const stored = row === undefined ? null : normalizeHomeLayout(row.layout);
+  const own = stored === null ? null : homeLayoutForRole(stored, admin);
   return { layout: own ?? fallback, default: fallback, custom: own !== null };
 }
 
-/** Enregistre la disposition du compte (widgets en double ou tailles hors bornes corrigés). */
-export function saveHomeLayout(db: DbExecutor, userId: number, layout: HomeLayout): void {
-  const value = normalizeHomeLayout(layout);
-  if (value === null) return;
+/**
+ * Enregistre la disposition du compte (widgets en double ou tailles hors
+ * bornes corrigés, widgets d'admin retirés pour un autre compte).
+ */
+export function saveHomeLayout(
+  db: DbExecutor,
+  userId: number,
+  layout: HomeLayout,
+  admin: boolean,
+): void {
+  const normalized = normalizeHomeLayout(layout);
+  if (normalized === null) return;
+  const value = homeLayoutForRole(normalized, admin);
   db.insert(userHomeLayouts)
     .values({ userId, layout: value })
     .onConflictDoUpdate({

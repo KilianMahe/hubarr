@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Accueil en widgets (lot 9) : disposition enregistrée par compte, corrigée à
 // l'enregistrement, réinitialisable ; sans disposition propre, celle par
-// défaut (sections choisies par l'admin).
+// défaut (sections choisies par l'admin). Les widgets d'admin sont retirés de
+// la disposition d'un compte `user` (ticket #396).
 
 import type { DashboardPage, HomeLayout } from '@hubarr/shared';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -138,5 +139,35 @@ describe('disposition de l’accueil', () => {
     env = await mediaEnv({ role: 'user' });
     await env.browser.post('/api/tableau-de-bord/disposition', layout([]));
     expect(await page(env.browser)).toMatchObject({ custom: true, layout: layout([]) });
+  });
+
+  it('widgets d’admin retirés de la disposition d’un compte user (enregistrement et lecture)', async () => {
+    env = await mediaEnv({ role: 'user' });
+    const mixed = layout([
+      { id: 'updates', w: 4, h: 2, m: 'l' },
+      { id: 'queue', w: 6, h: 2, m: 's' },
+      { id: 'server_load', w: 6, h: 2, m: 's' },
+      { id: 'notifications', w: 6, h: 2, m: 'l' },
+    ]);
+    const onlyQueue = layout([{ id: 'queue', w: 6, h: 2, m: 's' }]);
+    expect((await env.browser.post('/api/tableau-de-bord/disposition', mixed)).statusCode).toBe(
+      200,
+    );
+    const [row] = env.database.db.select().from(userHomeLayouts).all();
+    expect(row?.layout).toEqual(onlyQueue);
+
+    // Disposition écrite en base avant la règle (ou quand le compte était admin).
+    env.database.db.update(userHomeLayouts).set({ layout: mixed }).run();
+    expect(await page(env.browser)).toMatchObject({ custom: true, layout: onlyQueue });
+  });
+
+  it('un admin garde ses widgets d’admin', async () => {
+    env = await mediaEnv({ role: 'admin' });
+    const mine = layout([
+      { id: 'updates', w: 4, h: 2, m: 'l' },
+      { id: 'indexer_stats', w: 6, h: 2, m: 's' },
+    ]);
+    await env.browser.post('/api/tableau-de-bord/disposition', mine);
+    expect(await page(env.browser)).toMatchObject({ custom: true, layout: mine });
   });
 });

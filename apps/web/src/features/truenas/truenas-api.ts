@@ -13,7 +13,7 @@ import {
   type TrueNasSettings,
 } from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import type { Ref } from 'vue';
+import { toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { api } from '../../app/api/client';
 import { useRefreshInterval } from '../../app/live';
 
@@ -21,11 +21,13 @@ export const TRUENAS_KEY = ['truenas'] as const;
 /** Relecture de l'aperçu (processeur, mémoire, réseau) en cadence Normale. */
 export const TRUENAS_REFRESH_MS = 10_000;
 
-export function useTrueNasOverview() {
+/** `enabled` : lecture suspendue (TrueNAS non configuré, widget « Charge du serveur »). */
+export function useTrueNasOverview(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: TRUENAS_KEY,
     queryFn: ({ signal }) => api.get('/api/truenas', trueNasOverviewSchema, signal),
     refetchInterval: useRefreshInterval('system', TRUENAS_REFRESH_MS),
+    enabled: () => toValue(enabled),
   });
 }
 
@@ -115,6 +117,23 @@ export function poolUsedPercent(pool: Pick<TrueNasPool, 'size' | 'allocated'>): 
   return pool.size !== null && pool.allocated !== null && pool.size > 0
     ? (pool.allocated / pool.size) * 100
     : null;
+}
+
+/**
+ * Pool le plus rempli (part utilisée la plus haute), `null` si aucun pool n'a
+ * de taille connue : c'est lui qui donne l'alerte d'espace disque.
+ */
+export function fullestPool<T extends Pick<TrueNasPool, 'size' | 'allocated'>>(
+  pools: readonly T[],
+): { pool: T; percent: number } | null {
+  let fullest: { pool: T; percent: number } | null = null;
+  for (const pool of pools) {
+    const percent = poolUsedPercent(pool);
+    if (percent !== null && (fullest === null || percent > fullest.percent)) {
+      fullest = { pool, percent };
+    }
+  }
+  return fullest;
 }
 
 /** Disques d'un pool en erreur ou hors ligne. */

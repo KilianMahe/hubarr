@@ -46,6 +46,8 @@ export const TMDB_KEY = 'e2e-tmdb-key';
 export const NTFY_TOKEN = 'tk_e2e_ntfy';
 /** Clé du faux TrueNAS (`e2e/mocks/src/truenas/routes.ts`). */
 export const TRUENAS_KEY = '1-e2etruenaskey';
+/** Mot de passe du faux Glances (`e2e/mocks/src/glances/routes.ts`), utilisateur par défaut. */
+export const GLANCES_PASSWORD = 'e2e-glances-pass';
 /** Faux canaux de notification (`e2e/mocks/src/notify/routes.ts`). */
 export const DISCORD_WEBHOOK_PATH = '/api/webhooks/42/e2e-discord-token';
 export const PUSHOVER_APP_TOKEN = 'azGDORePK8gMaC0QOYAMyEEuzJnyUi';

@@ -380,6 +380,7 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
     const series: MockSeries = {
       id: nextId(),
       tvdbId: body.tvdbId,
+      tmdbId: body.tmdbId ?? 0,
       title: body.title ?? 'Nouvelle série',
       sortTitle: (body.title ?? '').toLowerCase(),
       year: body.year ?? 2024,

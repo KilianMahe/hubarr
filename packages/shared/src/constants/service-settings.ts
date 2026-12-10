@@ -215,6 +215,19 @@ export const SERVICE_SETTINGS = {
     testable: true,
     options: ['allowSelfSigned'],
   },
+  // Glances (ticket #398) : mot de passe facultatif (`glances -w --password`),
+  // utilisateur `glances` par défaut.
+  glances: {
+    label: 'Glances',
+    fields: [
+      URL('http://192.168.1.10:61208'),
+      { key: 'user', labelKey: 'admin.field.glances.user', clearable: true },
+      PASSWORD,
+    ],
+    required: ['url'],
+    toggleable: true,
+    testable: true,
+  },
 } as const satisfies Record<ServiceId, ServiceSettingsSpec>;
 
 /** Services à instances multiples (Radarr, Sonarr, Lidarr) : gérés par `/api/admin/instances`. */
@@ -243,7 +256,7 @@ export const SETTINGS_SERVICE_GROUPS = [
     labelKey: 'admin.services.group.monitoring',
     ids: ['tautulli', 'tracearr', 'emby', 'jellyfin', 'plex', 'bazarr'],
   },
-  { labelKey: 'admin.services.group.infrastructure', ids: ['truenas'] },
+  { labelKey: 'admin.services.group.infrastructure', ids: ['truenas', 'glances'] },
 ] as const satisfies readonly { labelKey: string; ids: readonly ServiceId[] }[];
 
 /**

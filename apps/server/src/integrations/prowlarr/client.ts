@@ -88,8 +88,14 @@ export class ProwlarrClient extends ArrResourceClient {
     return (await this.api.get('/api/v1/indexerstatus')) ?? [];
   }
 
-  async indexerStats(): Promise<ProwlarrIndexerStats> {
-    return normalizeStats(await this.api.get('/api/v1/indexerstats'));
+  /** Statistiques depuis `since` (date ISO), ou depuis toujours sans date. */
+  async indexerStats(since?: string): Promise<ProwlarrIndexerStats> {
+    return normalizeStats(
+      await this.api.get(
+        '/api/v1/indexerstats',
+        since === undefined ? {} : { query: { startDate: since } },
+      ),
+    );
   }
 
   async defaultCategories(): Promise<ProwlarrCategory[]> {

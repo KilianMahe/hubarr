@@ -282,6 +282,7 @@ export const prowlarrMock: FastifyPluginAsync = async (app) => {
       numberOfGrabs: item.id,
       numberOfFailedQueries: item.id === 2 ? 4 : 0,
       numberOfFailedGrabs: 0,
+      averageResponseTime: 100 * item.id,
     })),
     userAgents: [],
     hosts: [],

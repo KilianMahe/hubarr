@@ -5,7 +5,7 @@
 // Bazarr, `settings/about` de Seerr, `app/version` de qBittorrent,
 // `session-get` de Transmission, `daemon.get_version` de Deluge, `version` de
 // SABnzbd et NZBGet, `get_tautulli_info`, `System/Info` d'Emby et de Jellyfin, racine de
-// Plex). TMDB et Gluetun n'en ont pas.
+// Plex, `/api/5/version` de Glances). TMDB et Gluetun n'en ont pas.
 //
 // Mise à jour : Radarr, Sonarr et Prowlarr la donnent (`/update` : entrée
 // `latest` non installée), Plex aussi (`/updater/status`, jeton du
@@ -102,6 +102,8 @@ export async function readVersion(
     }
     case 'truenas':
       return app.truenas.version();
+    case 'glances':
+      return app.glances.version();
     case 'tmdb':
     case 'gluetun':
       return null;

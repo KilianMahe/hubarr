@@ -9,6 +9,7 @@ import {
   type BootstrapServices,
   type DashboardPage,
   type DashboardSection,
+  type TrueNasOverview,
   type UpcomingItem,
 } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
@@ -138,6 +139,10 @@ function page(overrides: Partial<DashboardPage> & { layout?: Sections } = {}): D
       emby: false,
       jellyfin: false,
       plex: false,
+      lidarr: false,
+      chaptarr: false,
+      bazarr: false,
+      prowlarr: false,
       resume: false,
       truenas: false,
       gluetun: false,
@@ -224,6 +229,62 @@ const services: BootstrapServices = {
     sonarr: [],
   },
   sidebar: {},
+};
+
+/** Fiche TMDB (`/api/decouverte/detail`) de « Recent Movie » (TMDB 9). */
+const tmdbDetail = {
+  id: 9,
+  type: 'movie',
+  title: 'Recent Movie',
+  original: 'Recent Movie',
+  tagline: null,
+  year: 2024,
+  release: '2024-01-01',
+  status: 'Released',
+  runtime: 120,
+  genres: ['Drama'],
+  overview: 'Long synopsis',
+  vote: 7.5,
+  voteCount: 100,
+  popularity: 10,
+  poster: null,
+  posterPath: null,
+  backdrop: null,
+  homepage: null,
+  imdbId: null,
+  tvdbId: null,
+  networks: [],
+  seasons: null,
+  episodes: null,
+  episodeRuntime: null,
+  inProduction: null,
+  lastAirDate: null,
+  nextEpisode: null,
+  lastEpisode: null,
+  creators: [],
+  originalLanguage: 'en',
+  spokenLanguages: [],
+  countries: [],
+  companies: [],
+  collection: null,
+  budget: 0,
+  revenue: 0,
+  keywords: [],
+  certification: null,
+  providers: null,
+  cast: [],
+  crew: { directors: [], writers: [], composers: [], cinematographers: [] },
+  trailer: null,
+  videoGallery: [],
+  seasonsList: [],
+  altTitles: [],
+  reviews: [],
+  backdrops: [],
+  similar: [],
+  inLibrary: true,
+  libStatus: 'downloaded',
+  libId: 99,
+  libSlug: 'autre',
 };
 
 const t = (key: string, values: Record<string, unknown> = {}) => i18n.global.t(key, values);
@@ -753,7 +814,33 @@ describe('page', () => {
     ).toEqual({ key: 'torrent:transmission:abc123' });
   });
 
-  it('aperçu rapide d’un ajout récent, lien « Gérer »', async () => {
+  it('aperçu rapide d’un ajout récent : fiche de Découvrir, « Voir dans » vers l’instance exacte', async () => {
+    const { calls } = fakeFetch(
+      routes({
+        'GET /api/decouverte/detail/movie/9': () => ({ body: tmdbDetail }),
+      }),
+    );
+    const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    await wrapper.get('[data-test="card-recent"] .v-card').trigger('click');
+    await settle();
+    // Titre de bibliothèque : l'aperçu donne l'id TMDB, puis la fiche de Découvrir.
+    expect(calls.some((c) => c.url === '/api/tableau-de-bord/quicklook/movie/films/7')).toBe(true);
+    const sheet = document.querySelector('[data-test="quicklook"]');
+    expect(sheet?.closest('[data-test="tmdb-detail"]')).not.toBeNull();
+    expect(sheet?.textContent).toContain('Long synopsis');
+    expect(document.querySelector('[data-test="quicklook-action"]')).toBeNull();
+    // L'index TMDB vise une autre instance : le lien garde celle du clic.
+    expect(document.querySelector('[data-test="detail-library"]')?.getAttribute('href')).toBe(
+      '/medias/films/films/7',
+    );
+    document.querySelector<HTMLElement>('[data-test="dialog-close"]')?.click();
+    await settle();
+    expect(document.querySelector('[data-test="quicklook"]')).toBeNull();
+  });
+
+  it('aperçu rapide sans fiche TMDB (introuvable) : repli, lien « Gérer »', async () => {
     fakeFetch(routes());
     const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
     mounted.push(wrapper);
@@ -1183,5 +1270,279 @@ describe('rendus compacts des cartes (lot 6B)', () => {
     const stats = wrapper.get('[data-test="card-watch-stats"]');
     expect(stats.find('[data-test="watch-stats-time"]').exists()).toBe(true);
     expect(stats.find('[data-test="watch-stats-daily"]').exists()).toBe(true);
+  });
+});
+
+describe('files d’attente en S sur mobile (#373)', () => {
+  const desktopWidth = window.innerWidth;
+  afterEach(() => {
+    setViewportWidth(desktopWidth);
+  });
+  const queueItem = (id: number, overrides: Record<string, unknown> = {}) => ({
+    id,
+    movieId: id,
+    title: `Film ${id}`,
+    year: 2020,
+    size: 100,
+    sizeleft: 50,
+    status: 'downloading',
+    trackedStatus: 'ok',
+    trackedState: 'downloading',
+    quality: 'HD',
+    protocol: 'torrent',
+    eta: null,
+    indexer: null,
+    downloadId: null,
+    outputPath: null,
+    downloadClient: null,
+    statusMessages: [],
+    ...overrides,
+  });
+  async function mountWith(items: ReturnType<typeof queueItem>[]) {
+    const base = page();
+    const layout = {
+      version: 2 as const,
+      widgets: [{ id: 'queue' as const, w: 3, h: 1, m: 's' as const }],
+    };
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: { ...base, home: { ...base.home, layout, custom: true } },
+        }),
+        'GET /api/medias/films/films/queue': () => ({ body: items }),
+      }),
+    );
+    const app = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(app.wrapper);
+    await settle();
+    return app.wrapper.get('[data-test="card-queue"]');
+  }
+
+  it('mobile S : variante accent, nombre d’éléments, moyenne et flèche vers la file', async () => {
+    setViewportWidth(390);
+    const card = await mountWith([queueItem(1, { sizeleft: 10 }), queueItem(2, { sizeleft: 70 })]);
+    expect(card.classes()).toContain('dash-card--accent');
+    expect(card.find('[data-test="queue-mini"]').exists()).toBe(false);
+    expect(card.find('[data-test="dashboard-queue-row"]').exists()).toBe(false);
+    const tile = card.get('[data-test="queue-tile"]');
+    expect(tile.get('[data-test="queue-total"]').text()).toBe('2');
+    expect(tile.text()).toContain(t('dashboard.queue.in_progress', { count: 2 }));
+    // Progression moyenne : (90 + 30) / 2.
+    expect(tile.get('[data-test="queue-average"]').text()).toBe('· 60%');
+    const arrow = card.get('.dash-card__link');
+    expect(arrow.attributes('href')).toBe('/medias/films/films/file-attente');
+    expect(arrow.attributes('aria-label')).toBe(t('dashboard.queue.open', { instance: 'Films' }));
+  });
+
+  it('mobile S, file vide : compteur à zéro sans moyenne', async () => {
+    setViewportWidth(390);
+    const card = await mountWith([]);
+    expect(card.get('[data-test="queue-total"]').text()).toBe('0');
+    expect(card.find('[data-test="queue-average"]').exists()).toBe(false);
+  });
+
+  it('PC, une rangée : anneau de la progression moyenne, sans variante accent', async () => {
+    const card = await mountWith([queueItem(1)]);
+    expect(card.classes()).not.toContain('dash-card--accent');
+    expect(card.find('[data-test="queue-mini"]').exists()).toBe(true);
+    expect(card.find('[data-test="queue-tile"]').exists()).toBe(false);
+    expect(card.find('.dash-card__link').exists()).toBe(false);
+  });
+});
+
+describe('widget TrueNAS en S (#374)', () => {
+  const TIB = 1024 ** 4;
+  function overview(
+    pools: { name: string; size: number | null; allocated: number | null }[],
+  ): TrueNasOverview {
+    return {
+      transport: 'legacy',
+      insecure: false,
+      error: null,
+      system: null,
+      cpu: { usage: 12.4, temperature: null, threads: [], temperatures: [] },
+      memory: { total: 100, used: 50, free: 50, zfsCache: null, services: null },
+      interfaces: [],
+      pools: pools.map((pool) => ({
+        ...pool,
+        status: 'ONLINE',
+        healthy: true,
+        free: null,
+        scan: null,
+        lastScrub: null,
+        topology: { dataVdevs: 1, vdevType: 'MIRROR', width: 2, caches: 0, logs: 0, spares: 0 },
+        disks: [],
+      })),
+      disks: [],
+      alerts: [],
+      settings: { cpuPercent: 90, memoryPercent: 90, minutes: 10, hiddenInterfaces: [] },
+    };
+  }
+  async function mountWith(pools: Parameters<typeof overview>[0]) {
+    setViewportWidth(390);
+    const base = page({ configured: { ...page().configured, truenas: true } });
+    const layout = {
+      version: 2 as const,
+      widgets: [{ id: 'truenas' as const, w: 3, h: 1, m: 's' as const }],
+    };
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: { ...base, home: { ...base.home, layout, custom: true } },
+        }),
+        'GET /api/truenas': () => ({ body: overview(pools) }),
+      }),
+    );
+    const app = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(app.wrapper);
+    await settle();
+    return app.wrapper.get('[data-test="truenas-mini"]');
+  }
+
+  it('trois rails : le disque suit le pool le plus rempli, en alerte au-delà des seuils', async () => {
+    const mini = await mountWith([
+      { name: 'tank', size: 16 * TIB, allocated: 9.6 * TIB },
+      { name: 'fast', size: 1 * TIB, allocated: 0.92 * TIB },
+    ]);
+    expect(mini.findAll('li').map((li) => li.attributes('data-test'))).toEqual([
+      'truenas-rail-cpu',
+      'truenas-rail-ram',
+      'truenas-rail-disk',
+    ]);
+    const disk = mini.get('[data-test="truenas-rail-disk"]');
+    expect(disk.text()).toContain(t('dashboard.truenas.disk'));
+    expect(disk.text()).toContain('92 %');
+    expect(disk.attributes('title')).toBe(t('dashboard.truenas.disk_pool', { pool: 'fast' }));
+    expect(disk.get('[role="meter"]').attributes('aria-valuenow')).toBe('92');
+    expect(disk.get('[data-tone]').attributes('data-tone')).toBe('error');
+    // Processeur et mémoire gardent la couleur principale.
+    expect(mini.get('[data-test="truenas-rail-cpu"] [data-tone]').attributes('data-tone')).toBe(
+      'primary',
+    );
+  });
+
+  it('pool sous les seuils : couleur principale ; taille inconnue : tiret ; sans pool : pas de rail', async () => {
+    let mini = await mountWith([{ name: 'tank', size: 100, allocated: 60 }]);
+    expect(mini.get('[data-test="truenas-rail-disk"] [data-tone]').attributes('data-tone')).toBe(
+      'primary',
+    );
+    for (const wrapper of mounted.splice(0)) wrapper.unmount();
+    mini = await mountWith([{ name: 'tank', size: null, allocated: null }]);
+    const disk = mini.get('[data-test="truenas-rail-disk"]');
+    expect(disk.text()).toContain('—');
+    expect(disk.find('[role="meter"]').exists()).toBe(false);
+    for (const wrapper of mounted.splice(0)) wrapper.unmount();
+    mini = await mountWith([]);
+    expect(mini.find('[data-test="truenas-rail-disk"]').exists()).toBe(false);
+  });
+});
+
+describe('rangée d’affiches commune (#375)', () => {
+  const release = (over: Partial<UpcomingItem>): UpcomingItem => ({
+    type: 'movie',
+    id: 1,
+    tmdbId: null,
+    tvdbId: null,
+    title: 'Film',
+    year: 2026,
+    episodeCode: null,
+    episodeTitle: null,
+    releaseKind: 'digital',
+    network: null,
+    poster: null,
+    day: '2026-11-22',
+    at: null,
+    slug: 'films',
+    ...over,
+  });
+  const mountUpcoming = async (
+    items: UpcomingItem[],
+    options: { linked?: boolean; mine?: UpcomingItem[]; scope?: 'all' | 'mine' } = {},
+  ) => {
+    const linked = options.linked ?? false;
+    const calls: string[] = [];
+    const saved: unknown[] = [];
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord/widget/upcoming': (call) => {
+          calls.push(call.url);
+          const mine = linked && call.url.includes('scope=mine');
+          return {
+            body: {
+              available: true,
+              scope: mine ? 'mine' : 'all',
+              linked,
+              today: '2026-11-22',
+              days: 7,
+              items: mine ? (options.mine ?? []) : items,
+            },
+          };
+        },
+        'POST /api/profil/preferences': (call) => {
+          saved.push(call.body);
+          return { body: call.body };
+        },
+      }),
+    );
+    // Largeur PC : sélecteur segmenté (bouton à menu sur mobile).
+    setViewportWidth(1440);
+    const boot = bootstrapOf({ user: ADMIN, services });
+    boot.userPreferences = { ...boot.userPreferences, upcomingScope: options.scope ?? 'all' };
+    const { wrapper } = await mountApp('/tableau-de-bord', boot);
+    mounted.push(wrapper);
+    await settle();
+    return Object.assign(wrapper.get('[data-test="card-upcoming"]'), { calls, saved });
+  };
+
+  it('Cette semaine : affiches de la rangée commune, jour du jour en accent', async () => {
+    const card = await mountUpcoming([
+      release({ title: 'Aujourd’hui' }),
+      release({ id: 2, title: 'Demain', day: '2026-11-23' }),
+    ]);
+    expect(card.classes()).toContain('poster-row--fit');
+    const tiles = card.findAll('[data-test="upcoming-item"]');
+    expect(tiles.map((tile) => tile.find('.poster-tile__text').text())).toEqual([
+      expect.stringContaining('Aujourd’hui'),
+      expect.stringContaining('Demain'),
+    ]);
+    expect(tiles[0]?.find('.poster-tile__subtitle--accent').exists()).toBe(true);
+    expect(tiles[1]?.find('.poster-tile__subtitle--accent').exists()).toBe(false);
+    expect(card.find('[data-test="poster-row-empty"]').exists()).toBe(false);
+  });
+
+  it('Cette semaine sans sortie : message vide et lien vers le calendrier', async () => {
+    const card = await mountUpcoming([]);
+    expect(card.get('[data-test="poster-row-empty"]').text()).toBe(t('dashboard.upcoming.empty'));
+    expect(card.find('[data-test="upcoming-item"]').exists()).toBe(false);
+    expect(card.find('a[href="/calendrier"]').exists()).toBe(true);
+  });
+
+  it('Cette semaine sans source de lecture reliée : pas de choix « Mes séries »', async () => {
+    const card = await mountUpcoming([release({})]);
+    expect(card.find('[data-test="upcoming-scope"]').exists()).toBe(false);
+  });
+
+  it('« Mes séries » (#381) : choix enregistré dans les préférences, épisodes filtrés', async () => {
+    const card = await mountUpcoming([release({ title: 'Film' })], {
+      linked: true,
+      mine: [release({ type: 'episode', title: 'Ma série', episodeCode: 'S01E02' })],
+    });
+    expect(card.get('[data-test="upcoming-scope-all"]').attributes('aria-pressed')).toBe('true');
+    await card.get('[data-test="upcoming-scope-mine"]').trigger('click');
+    await settle();
+    expect(card.saved).toEqual([expect.objectContaining({ upcomingScope: 'mine' })]);
+    expect(card.calls.at(-1)).toContain('scope=mine');
+    expect(card.get('[data-test="upcoming-scope-mine"]').attributes('aria-pressed')).toBe('true');
+    expect(card.findAll('[data-test="upcoming-item"]').map((tile) => tile.text())).toEqual([
+      expect.stringContaining('Ma série'),
+    ]);
+  });
+
+  it('« Mes séries » sans épisode : message propre au mode', async () => {
+    const card = await mountUpcoming([release({})], { linked: true, scope: 'mine' });
+    expect(card.calls).toEqual([expect.stringContaining('scope=mine')]);
+    expect(card.get('[data-test="poster-row-empty"]').text()).toBe(
+      t('dashboard.upcoming.empty_mine'),
+    );
   });
 });

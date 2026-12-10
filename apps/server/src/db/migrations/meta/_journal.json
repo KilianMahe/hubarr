@@ -155,6 +155,20 @@
       "when": 1796653284053,
       "tag": "0021_activity_history",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796850135123,
+      "tag": "0022_host_metric",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796853928025,
+      "tag": "0023_glances_metric",
+      "breakpoints": true
     }
   ]
 }

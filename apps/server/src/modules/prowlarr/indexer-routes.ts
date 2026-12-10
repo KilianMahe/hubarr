@@ -25,7 +25,9 @@ import {
   prowlarrIndexerStatsSchema,
   prowlarrIndexerToggleSchema,
   prowlarrOverviewSchema,
+  prowlarrStatsQuerySchema,
   prowlarrTestAllSchema,
+  type ProwlarrStatsPeriod,
   tagLabelRequestSchema,
   type ArrCommandStatus,
   type ProwlarrIndexer,
@@ -56,6 +58,12 @@ const notFound = () => new ApiError(404, 'NOT_FOUND', { service: 'prowlarr' });
 function optional<T>(promise: Promise<T>, fallback: T): Promise<T> {
   return promise.catch(() => fallback);
 }
+
+/** Durée de chaque période des statistiques, en millisecondes. */
+const STATS_PERIOD_MS: Record<ProwlarrStatsPeriod, number> = {
+  '24h': 86_400_000,
+  '7d': 7 * 86_400_000,
+};
 
 /** Seule commande ouverte au droit d'écriture : synchronisation des applications. */
 const INDEXER_SYNC_COMMAND = 'ApplicationIndexerSync';
@@ -98,11 +106,25 @@ export function registerIndexerRoutes(instance: FastifyInstance): void {
     };
   });
 
-  // n° 287 : statistiques par indexeur, agent et hôte.
+  // n° 287 : statistiques par indexeur, agent et hôte ; `period` les limite
+  // aux dernières 24 h ou aux 7 derniers jours (widget de l'accueil, #383).
   app.get(
     `${base}/indexer/stats`,
-    { config, schema: { response: { 200: prowlarrIndexerStatsSchema } } },
-    async () => clientOf().indexerStats(),
+    {
+      config,
+      schema: {
+        querystring: prowlarrStatsQuerySchema,
+        response: { 200: prowlarrIndexerStatsSchema },
+      },
+    },
+    async (request) => {
+      const { period } = request.query;
+      const since =
+        period === undefined
+          ? undefined
+          : new Date(Date.now() - STATS_PERIOD_MS[period]).toISOString();
+      return clientOf().indexerStats(since);
+    },
   );
 
   // n° 288 : catégories par défaut.

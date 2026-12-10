@@ -8,6 +8,7 @@
 // (mêmes clés), le débit relit les statistiques des clients toutes les 10 s.
 import {
   TORRENT_CLIENTS,
+  sizeParts,
   vpnStatusSchema,
   type TorrentClientId,
   type VpnStatus,
@@ -23,10 +24,16 @@ import { useStreamCount } from '../../app/streams';
 import StatTile from '../../components/ds/StatTile.vue';
 import { torrentsApi } from '../downloads/torrents-api';
 import { LIVE_POLL_MS, dashboardApi, weekdayKey } from './dashboard-api';
+import { vFit } from '../../app/fit';
 import { useDashboardQueue } from './use-dashboard-queue';
+import { isMobileSmall, useWidgetSize } from './widget-size';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const format = useFormat();
+// Taille S sur mobile (une case de 140 px) : une seule tuile, sur toute la
+// largeur, plutôt que deux tuiles tronquées (ticket #376).
+const size = useWidgetSize();
+const single = computed(() => isMobileSmall(size.value));
 const session = useSessionStore();
 
 // Débit : clients torrent configurés (pages réservées aux admins).
@@ -113,6 +120,7 @@ interface Tile {
   key: string;
   label: string;
   value: string;
+  unit?: string;
   detail: string;
   color?: string;
 }
@@ -120,10 +128,14 @@ const tiles = computed<Tile[]>(() => {
   const list: Tile[] = [];
   if (clients.value.length > 0) {
     const value = speed.value;
+    // Unité en petit (« ↓ 12.0 Mo/s ») : la valeur tient dans une tuile
+    // étroite (mobile, taille S) sans être coupée (ticket #376).
+    const down = value ? sizeParts(value.down, locale.value) : null;
     list.push({
       key: 'speed',
       label: t('dashboard.home.speed'),
-      value: value ? `↓ ${format.speed(value.down)}` : '…',
+      value: value ? `↓ ${down?.value ?? '—'}` : '…',
+      ...(down ? { unit: `${down.unit}/s` } : {}),
       // Débit montant dans le détail : la tuile reste lisible sur une colonne étroite.
       detail: [
         value ? `↑ ${format.speed(value.up)}` : null,
@@ -182,7 +194,9 @@ const tiles = computed<Tile[]>(() => {
 <template>
   <section
     v-if="tiles.length > 0"
+    v-fit
     class="home-stats"
+    :class="{ 'home-stats--single': single }"
     :aria-label="t('dashboard.home.stats_label')"
     data-test="home-stats"
   >
@@ -190,6 +204,7 @@ const tiles = computed<Tile[]>(() => {
       v-for="tile in tiles"
       :key="tile.key"
       :value="tile.value"
+      :unit="tile.unit"
       :label="tile.label"
       :detail="tile.detail"
       :color="tile.color"
@@ -209,5 +224,8 @@ const tiles = computed<Tile[]>(() => {
   .home-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.home-stats.home-stats--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 </style>

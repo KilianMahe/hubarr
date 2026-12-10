@@ -44,6 +44,7 @@ import {
   msWarning,
 } from '../../components/symbols';
 import { dashboardApi } from './dashboard-api';
+import { vFit } from '../../app/fit';
 import { useDashboardQueue } from './use-dashboard-queue';
 
 const MAX_IMPORTS = 3;
@@ -238,7 +239,7 @@ function confirmRemove(): void {
     <p v-if="rows.length === 0" class="text-body-medium text-muted" data-test="attention-empty">
       {{ t('dashboard.attention.empty') }}
     </p>
-    <ul v-else class="attention__list">
+    <ul v-else v-fit.floor class="attention__list">
       <li
         v-for="row in rows"
         :key="row.key"
@@ -325,7 +326,7 @@ function confirmRemove(): void {
 
 <style scoped>
 .attention {
-  /* Remplit la case de la grille de l'accueil ; la liste y défile. */
+  /* Remplit la case de la grille de l'accueil ; la liste s'y ajuste (`v-fit`). */
   display: flex;
   box-sizing: border-box;
   flex-direction: column;
@@ -362,12 +363,9 @@ function confirmRemove(): void {
 }
 .attention__list {
   flex: 1 1 auto;
-  min-height: 0;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
-  scrollbar-width: thin;
 }
 .attention__row {
   display: flex;

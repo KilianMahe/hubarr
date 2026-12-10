@@ -94,7 +94,8 @@ const tops = computed(() =>
           <span class="d-block text-body-medium text-truncate">{{ top.item.label }}</span>
         </span>
       </div>
-      <template v-if="daily.length > 0">
+      <!-- Titre et histogramme ensemble : masqués ensemble faute de place. -->
+      <div v-if="daily.length > 0">
         <h3 class="text-label-small text-muted mt-3 mb-2">
           {{ t('dashboard.watch_stats.daily') }}
         </h3>
@@ -108,7 +109,7 @@ const tops = computed(() =>
           :label="dailyLabel"
           data-test="watch-stats-daily"
         />
-      </template>
+      </div>
     </template>
   </DashCard>
 </template>

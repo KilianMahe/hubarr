@@ -4,6 +4,34 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-10
+
+### Added
+
+- **Glances**: new service and page for administrators, **Infrastructure → Glances**, with the resources of a machine read from [Glances](https://github.com/nicolargo/glances) 5 (API v5): CPU and load, memory and swap, volumes, disks, temperatures, graphics cards, network, and **its containers** (state, CPU, memory, network and disk rates, uptime), filtered and sorted by any column, in their own **Containers** tab. A **Processes** tab lists the machine's processes (CPU, memory, threads, disk rates), searched and sorted over the whole list, and an **Alerts** tab shows the thresholds Glances reports as exceeded and their recent history. Hubarr never touches Docker: Glances keeps the socket on its side. A history over 24 hours, 7 days or 30 days is kept from the monitoring checks, Glances shows up on the Monitoring page with its version and updates, and without TrueNAS the **Server load** widget of the home page takes its CPU and network. Set it up in **Settings → External services → Glances** (password optional).
+- **Host page**: new page for administrators, **Infrastructure → Host**, with the resources of the machine running Hubarr, read from its container without any setup: CPU (per thread, load over 1, 5 and 15 minutes), memory and swap, temperatures, mounted volumes, network, and Hubarr itself (its container's CPU and memory, event loop delay, database size). A history over 24 hours, 7 days or 30 days is kept from the monitoring checks, and a new **Host alert** notification warns when the CPU, memory or temperature stays above its threshold or a volume gets nearly full. Without TrueNAS, the **Server load** widget of the home page takes the Host page's CPU and network. Run the container with `network_mode: host` to follow the machine's network instead of the container's.
+- **Home page**: new **Request tracking** widget, where each Seerr request really stands, from Seerr to Radarr or Sonarr, the download and the media server: requested, approved, searching, downloading (progress and end time), importing, available. Administrators see everyone's requests, other accounts their own. A compact widget shows the requests in progress and how many are blocked; larger, one line per request with its steps, blocked ones first; on a large widget, the reason of a problem (no release, import blocked…) and a link to fix it. **My requests** is unchanged.
+- **Home page**: the **This week** widget can show only **My shows**: the upcoming episodes of the shows you watch, from the Tracearr, Plex, Emby or Jellyfin account linked to yours. The choice sits in the widget's header (a menu on mobile) and is saved with your account; it shows only when such an account is linked. The `GET /api/tableau-de-bord/widget/upcoming` route accepts an optional `scope` (`all` or `mine`).
+- **Home page**: new **Server load** widget for administrators, to see what loads the machine: the TrueNAS processor and network, the streams in progress with their transcodes and the download rate, side by side, from the readings the home page and the Activity page already make. A compact widget shows the processor, the transcodes and the download rate; a one-row widget three bars; a taller one adds the TrueNAS network and the curves of the last minutes with marks for the streams.
+- **Home page**: new **Indexer statistics** widget for administrators, Prowlarr's indexer activity over the last 24 hours: queries and failure rate on a compact widget, then tiles for queries, grabs, failures and average response time, then a table per indexer, the most failing first. The `GET /api/prowlarr/indexer/stats` route accepts an optional `period` (`24h` or `7d`).
+- **Home page**: new **Missing subtitles** widget, the Bazarr home page in short: the movies and episodes without subtitles on a compact widget, then the titles missing the most subtitles with their missing languages and, with write access to Bazarr, a button to start Bazarr's automatic search.
+- **Home page**: new **Week in review** widget, the weekly digest in short: the number of imports and the hours watched on a compact widget, then tiles for movies, episodes, albums, books and watch time, then the posters of the week's imports. It follows the services your account can read, as the **Weekly digest** page.
+- **Home page**: new **Reclaimable space** widget for administrators. It sums up the space that cleanup suggestions and orphaned files would free, from their last computation: the total on a compact widget, then the split between both with when each was computed, then the largest titles to clean up. **Compute** starts the computations never run yet.
+
+### Changed
+
+- **Quick look**: a movie or TV show opened from the calendar, the weekly digest, the global search, the home page or the Activity page now shows the same title page as in **Discover** (backdrop, actions, overview, cast, seasons, reviews, similar titles). A title from a library keeps a **View in** button to its exact instance. The shorter view remains when TMDB is not configured or does not know the title.
+- **Home page**: the poster widgets share the look of **Recently added to your library**. **This week** now shows posters of the same size, with the day and the time or episode under each one, and **Recommended for you** follows the height of its widget instead of overflowing it. **Trending this week**, **My watchlist** and **Continue watching** use the same row.
+- **Home page**: the compact **TrueNAS** widget (size S on mobile, one row on a computer) adds a **Disk** bar next to CPU and memory: the space used on the fullest pool, orange from 80 % and red from 90 %.
+- **Home page**: every widget was checked at each of its sizes. **This week** now takes at least two rows on a computer, like the other poster rows, so its titles always show under the posters (a one-row layout grows to two). On a one-row widget (M on mobile), **Throughput** adds the upload speed next to the download speed.
+- **Home page**: on mobile, the **Queues** widget at size S looks like **Pending requests**: an accent card with the number of items in progress and their average progress, and an arrow to the queue of the first item (problems first).
+
+### Fixed
+
+- **Home page**: on mobile at size S, the **Indicators** widget shows its first tile across the whole cell instead of two cut tiles, with the speed unit in small type, and **Quick search** no longer overflows its cell (the Ctrl+K hint is left out). The top value of the charts' vertical axis (**Throughput**, TrueNAS network…) is no longer cut on the left.
+- **Home page**: widgets reserved to administrators (**Available updates**, **Latest notifications**, **Storage forecast**, **Reclaimable space**, **Indexer statistics**, **Server load**) are now removed by the server from the layout of other accounts, when it is read and when it is saved, instead of only being hidden by the page. The routes behind them were already refused to these accounts.
+- **Home page**: widgets no longer show a scroll bar, whatever their size. Each one shows what fits in its cell (fewer lines in a list, the TrueNAS tiles that fit, a chart before its details) and the rest stays one click away on the service's page; **Queues** counts the lines left out. On mobile, **Throughput**, **Queues** and **TrueNAS** also use their compact view at size M, **Current Emby activity** and **Current Jellyfin activity** show smaller posters on a one-row widget, and **Transmission** shows only its counters at size S. Wide TrueNAS tiles put their figures next to the ring, and the **Downloaded per day** chart takes the height of its widget.
+
 ## [2.0.0] - 2026-12-09
 
 ### Changed
@@ -375,7 +403,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.0.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.1.0...main
+[2.1.0]: https://github.com/KilianMahe/hubarr/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/KilianMahe/hubarr/compare/v1.6.1...v2.0.0
 [1.6.1]: https://github.com/KilianMahe/hubarr/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/KilianMahe/hubarr/compare/v1.5.0...v1.6.0

@@ -47,6 +47,8 @@ export interface MockEpisodeFile {
 export interface MockSeries {
   id: number;
   tvdbId: number;
+  /** Id TMDB (0 si inconnu, comme Sonarr). */
+  tmdbId: number;
   title: string;
   sortTitle: string;
   year: number;
@@ -73,6 +75,7 @@ export interface MockSeries {
 
 interface Seed {
   title: string;
+  tmdbId?: number;
   year: number;
   status: MockSeries['status'];
   network: string;
@@ -93,6 +96,8 @@ interface Seed {
 const SEEDS: Seed[] = [
   {
     title: 'Les Veilleurs',
+    // Fiche TMDB du faux TMDB : aperçu rapide en fiche de Découvrir.
+    tmdbId: 9601,
     year: 2021,
     status: 'continuing',
     network: 'Canal Nord',
@@ -208,6 +213,7 @@ export function seedLibrary(now = Date.now()): {
     series.push({
       id,
       tvdbId: 70_000 + id,
+      tmdbId: seed.tmdbId ?? 0,
       title: seed.title,
       sortTitle: seed.title.toLowerCase().replace(/^(les?|la) /, ''),
       year: seed.year,

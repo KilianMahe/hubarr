@@ -115,24 +115,28 @@ The **weekly digest** (`modules/weekly-digest`) has its own timer, set on the da
 
 SQLite in WAL mode in `HUBARR_DATA_DIR` (`/data/hubarr.db`). Main tables:
 
-| Table                   | Content                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `user`                  | Accounts: e-mail, argon2id hash, role, name, avatar, display preferences                                           |
-| `user_permission`       | Access of a non-administrator account: service, Radarr/Sonarr instance, level (`read`, `write`)                    |
-| `session`               | Sessions: SHA-256 hash of the token, data, sliding expiry                                                          |
-| `oidc_request`          | Single sign-on accounts awaiting an administrator's approval: issuer, subject, name, e-mail, last attempt          |
-| `setting`               | Key-value settings as validated JSON (preferences, dashboard, setup state)                                         |
-| `service_instance`      | One row per service or instance: type, slug, name, URL, credentials, options, default, enabled, order              |
-| `watchlist_item`        | TMDB watchlist and its notes                                                                                       |
-| `notification_channel`  | Notification channels (ntfy, Discord, Pushover, webhook): name, settings with their secrets, events and priorities |
-| `notification_log`      | Notifications sent over the last 30 days, per channel (status, reason of a failure)                                |
-| `push_subscription`     | Browser web push subscriptions: account, push address, browser keys, ticked events, last delivery                  |
-| `service_sample`        | Monitoring checks of the last 48 hours (target, time, success, latency)                                            |
-| `truenas_metric`        | TrueNAS measures (CPU, memory, temperature), one per monitoring check, kept 7 days                                 |
-| `stalled_download`      | Downloads seen stalled: first seen, notified, ignored, automatic action done                                       |
-| `storage_sample`        | Volume usage (volume, name, source, used and total bytes), one reading per hour, kept 90 days                      |
-| `service_sample_hourly` | Monitoring checks older than 48 hours, summed up by hour, kept 90 days                                             |
-| `audit_log`             | Activity log: account, action, target, service, result, IP address, allowlisted details (90 days)                  |
+| Table                   | Content                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`                  | Accounts: e-mail, argon2id hash, role, name, avatar, display preferences                                                                      |
+| `user_permission`       | Access of a non-administrator account: service, Radarr/Sonarr instance, level (`read`, `write`)                                               |
+| `session`               | Sessions: SHA-256 hash of the token, data, sliding expiry                                                                                     |
+| `oidc_request`          | Single sign-on accounts awaiting an administrator's approval: issuer, subject, name, e-mail, last attempt                                     |
+| `setting`               | Key-value settings as validated JSON (preferences, dashboard, setup state)                                                                    |
+| `service_instance`      | One row per service or instance: type, slug, name, URL, credentials, options, default, enabled, order                                         |
+| `watchlist_item`        | TMDB watchlist and its notes                                                                                                                  |
+| `notification_channel`  | Notification channels (ntfy, Discord, Pushover, webhook): name, settings with their secrets, events and priorities                            |
+| `notification_log`      | Notifications sent over the last 30 days, per channel (status, reason of a failure)                                                           |
+| `push_subscription`     | Browser web push subscriptions: account, push address, browser keys, ticked events, last delivery                                             |
+| `service_sample`        | Monitoring checks of the last 48 hours (target, time, success, latency)                                                                       |
+| `truenas_metric`        | TrueNAS measures (CPU, memory, temperature), one per monitoring check, kept 7 days                                                            |
+| `host_metric`           | Measures of the machine running Hubarr (CPU, load, memory, temperature, network, Hubarr's container), one per monitoring check, kept 48 hours |
+| `host_metric_hourly`    | Hourly averages of `host_metric`, kept 30 days                                                                                                |
+| `glances_metric`        | Measures of the machine read by Glances (CPU, load, memory, temperature, network, all containers), one per monitoring check, kept 48 hours    |
+| `glances_metric_hourly` | Hourly averages of `glances_metric`, kept 30 days                                                                                             |
+| `stalled_download`      | Downloads seen stalled: first seen, notified, ignored, automatic action done                                                                  |
+| `storage_sample`        | Volume usage (volume, name, source, used and total bytes), one reading per hour, kept 90 days                                                 |
+| `service_sample_hourly` | Monitoring checks older than 48 hours, summed up by hour, kept 90 days                                                                        |
+| `audit_log`             | Activity log: account, action, target, service, result, IP address, allowlisted details (90 days)                                             |
 
 SQL migrations (Drizzle) run **at startup**, after a `hubarr.db.bak` copy. The server refuses to start on a database newer than itself (downgrade) or on a foreign database.
 

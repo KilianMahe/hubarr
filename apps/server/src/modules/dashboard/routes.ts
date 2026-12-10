@@ -30,8 +30,11 @@ import {
   dashboardRecentSchema,
   dashboardMyRequestsSchema,
   dashboardRequestsSchema,
+  dashboardRequestTrackingSchema,
+  REQUEST_TRACK_MAX_ITEMS,
   dashboardStatusSchema,
   dashboardNotificationsSchema,
+  dashboardReclaimableSchema,
   dashboardThroughputSchema,
   DASHBOARD_NOTIFICATIONS_LIMIT,
   homeShortcutsSchema,
@@ -50,9 +53,12 @@ import {
   type DashboardNotifications,
   type DashboardThroughput,
   type DashboardRequests,
+  type DashboardRequestTracking,
+  type RequestTrackItem,
   type Movie,
   type QuickLookDetail,
   type Series,
+  UPCOMING_SCOPES,
   WATCH_PROGRESS_SERVICES,
 } from '@hubarr/shared';
 import { desc } from 'drizzle-orm';
@@ -79,6 +85,7 @@ import { int, num, obj, str, text } from '../discover/enrich';
 import { tmdbClient } from '../discover/tmdb';
 import { getInstanceBySlug, type InstanceRow } from '../instances/instances';
 import { collectMovies, collectSeries, type Owned } from '../media/library';
+import { sharedMovieQueue, sharedSeriesQueue } from '../media/queue';
 import { apiKeyServiceClient, radarrClient, sonarrClient } from '../services/clients';
 import { readResolvedPreferences } from '../settings/preferences';
 import {
@@ -93,6 +100,14 @@ import { gluetunClient, torrentClient } from '../torrents/clients';
 import { sharedTorrents } from '../torrents/live';
 import type { AccessScope } from '../users/access-scope';
 import { sharedUsenetQueue, usenetClient } from '../usenet/routes';
+import { dashboardReclaimable } from './reclaimable';
+import {
+  indexLibraries,
+  libraryTitle,
+  trackRank,
+  trackRequest,
+  type TrackState,
+} from './request-tracking';
 import { bytesPerDay, diskUsage, periodStart, type CompletedItem } from './stats';
 import {
   MAX_RECOMMENDATIONS,
@@ -108,8 +123,10 @@ import {
   recentAdditions,
   seriesReleaseChips,
   tmdbMovieReleaseChips,
+  mySeriesItems,
   upcomingItems,
 } from './widgets';
+import { hasViewedSource, watchedFor } from '../watched/watched';
 
 export const WIDGET_CACHE_TTL_MS = 45_000;
 /** Statistiques (téléchargements par jour, disques) : relues au plus toutes les 5 min. */
@@ -117,6 +134,10 @@ export const STATS_CACHE_TTL_MS = 300_000;
 /** Historique Usenet lu par pages, jusqu'au début de la période ou à la limite. */
 const USENET_HISTORY_PAGE = 200;
 const USENET_HISTORY_MAX = 2_000;
+/** Titre d'un média sans fiche TMDB lisible. */
+const unknownTitle = (tmdbId: number) => `TMDb #${tmdbId}`;
+/** Demandes Seerr lues pour le suivi (les plus récemment modifiées). */
+const REQUEST_TRACK_TAKE = 100;
 
 export interface DashboardRoutesOptions {
   now?: () => number;
@@ -224,7 +245,7 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
             .limit(MAX_WATCHLIST)
             .all();
       return {
-        home: readHomeLayout(instance.db, userId(request)),
+        home: readHomeLayout(instance.db, userId(request), request.access.admin),
         configured: {
           radarr: configured('radarr'),
           sonarr: configured('sonarr'),
@@ -236,10 +257,15 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
           emby: configured('emby'),
           jellyfin: configured('jellyfin'),
           plex: configured('plex'),
+          lidarr: configured('lidarr'),
+          chaptarr: configured('chaptarr'),
+          bazarr: configured('bazarr'),
+          prowlarr: configured('prowlarr'),
           resume: WATCH_PROGRESS_SERVICES.some((service) =>
             request.access.configured(service, 'personal'),
           ),
           truenas: configured('truenas'),
+          glances: configured('glances'),
           gluetun: configured('gluetun'),
           downloads: [...TORRENT_CLIENTS, ...USENET_CLIENTS].some((id) => configured(id)),
         },
@@ -263,7 +289,7 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
       schema: { body: homeLayoutSchema, response: { 200: okResponseSchema } },
     },
     async (request) => {
-      saveHomeLayout(instance.db, userId(request), request.body);
+      saveHomeLayout(instance.db, userId(request), request.body, request.access.admin);
       return { ok: true as const };
     },
   );
@@ -320,19 +346,29 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
     },
   );
 
-  // n° 34 : prochaines sorties sur 7 jours.
+  // n° 34 : prochaines sorties sur 7 jours ; `scope=mine` (ticket #381) ne garde
+  // que les épisodes des séries regardées par le compte (sources de « Vu »).
   app.get(
     '/api/tableau-de-bord/widget/upcoming',
-    { config: { access: 'user' }, schema: { response: { 200: dashboardUpcomingSchema } } },
+    {
+      config: { access: 'user' },
+      schema: {
+        querystring: z.object({ scope: z.enum(UPCOMING_SCOPES).default('all') }),
+        response: { 200: dashboardUpcomingSchema },
+      },
+    },
     async (request) => {
       const day = today();
-      if (!libraries(request.access))
-        return { available: false, today: day, days: UPCOMING_DAYS, items: [] };
+      const user = findUserById(instance.db, userId(request));
+      const linked = user !== undefined && hasViewedSource(instance, user, request.access);
+      const scope = linked ? request.query.scope : ('all' as const);
+      const base = { today: day, days: UPCOMING_DAYS, scope, linked };
+      if (!libraries(request.access)) return { ...base, available: false, items: [] };
       const last = addDays(day, UPCOMING_DAYS - 1);
-      const items = (await upcoming(request.access)).filter(
-        (it) => it.day >= day && it.day <= last,
-      );
-      return { available: true, today: day, days: UPCOMING_DAYS, items };
+      const week = (await upcoming(request.access)).filter((it) => it.day >= day && it.day <= last);
+      if (scope === 'all' || user === undefined) return { ...base, available: true, items: week };
+      const watched = await watchedFor(instance, user, request.access);
+      return { ...base, available: true, items: mySeriesItems(week, watched.shows) };
     },
   );
 
@@ -370,7 +406,7 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
       title = str(details.title) ?? str(details.name);
       poster = tmdbImage(details.posterPath, 'w185');
     }
-    return { type, tmdbId, title: title ?? `TMDb #${tmdbId}`, poster };
+    return { type, tmdbId, title: title ?? unknownTitle(tmdbId), poster };
   };
 
   // n° 35 : demandes Seerr en attente (5 au plus), enrichies du titre et de l'affiche.
@@ -448,6 +484,100 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
         return { available: false, linked: true, items: [] };
       }
       return { available: true, linked: true, items };
+    },
+  );
+
+  // Suivi des demandes (#380) : étape réelle des demandes Seerr (Radarr ou
+  // Sonarr, file d'attente). Un admin voit les demandes de tous, un autre
+  // compte celles de son utilisateur Seerr relié. Le compteur porte sur toutes
+  // les demandes en cours lues ; le titre et l'affiche, sur les premières.
+  app.get(
+    '/api/tableau-de-bord/widget/request-tracking',
+    {
+      config: { access: 'user' },
+      schema: { response: { 200: dashboardRequestTrackingSchema } },
+    },
+    async (request): Promise<DashboardRequestTracking> => {
+      const all = request.user?.role === 'admin';
+      const empty = { all, linked: true, total: 0, blocked: 0, items: [] };
+      if (!request.access.configured('seerr') || !libraries(request.access))
+        return { available: false, ...empty };
+      try {
+        let rows: Record<string, unknown>[];
+        if (all) {
+          const seerr = new SeerrClient(apiKeyServiceClient(instance, 'seerr'));
+          const data = obj(await seerr.requests(REQUEST_TRACK_TAKE, 0, null, 'modified'));
+          rows = Array.isArray(data.results) ? data.results.map(obj) : [];
+        } else {
+          const account =
+            request.user === null ? undefined : findUserById(instance.db, request.user.id);
+          const linked =
+            account === undefined
+              ? null
+              : linkedSeerrUser(account, await seerrUsers(instance)).user;
+          if (linked === null) return { available: true, ...empty, linked: false };
+          rows = (await seerrUserRequests(instance, linked.id, 'modified')).slice(
+            0,
+            REQUEST_TRACK_TAKE,
+          );
+        }
+        const scope = request.access;
+        const readQueue = async <T>(
+          rowsOf: InstanceRow[],
+          load: (row: InstanceRow) => Promise<T[]>,
+        ): Promise<Map<string, T[]>> =>
+          new Map(
+            await Promise.all(
+              rowsOf.map(
+                async (row) => [row.slug, await load(row).catch(() => [] as T[])] as const,
+              ),
+            ),
+          );
+        const [movies, series, movieQueues, seriesQueues] = await Promise.all([
+          collectMovies(instance, scope),
+          collectSeries(instance, scope),
+          readQueue(scope.instances('radarr'), (row) => sharedMovieQueue(instance, row)),
+          readQueue(scope.instances('sonarr'), (row) => sharedSeriesQueue(instance, row)),
+        ]);
+        const sources = { ...indexLibraries(movies, series), movieQueues, seriesQueues };
+        const now = nowDate().getTime();
+        const tracked = rows
+          .map((row, order) => ({ row, order, track: trackRequest(row, sources, now) }))
+          .filter((t): t is typeof t & { track: TrackState } => t.track !== null)
+          .sort((a, b) => trackRank(a.track) - trackRank(b.track) || a.order - b.order);
+        const active = tracked.filter((t) => t.track.stage !== 'available');
+        const seerr = new SeerrClient(apiKeyServiceClient(instance, 'seerr'));
+        const client = tmdb(scope);
+        const items: RequestTrackItem[] = [];
+        for (const { row, track } of tracked.slice(0, REQUEST_TRACK_MAX_ITEMS)) {
+          const media = await requestMedia(row, seerr, client);
+          if (media === null) continue;
+          // Sans fiche TMDB : titre de la fiche Radarr ou Sonarr.
+          const title =
+            media.title === unknownTitle(media.tmdbId)
+              ? (libraryTitle(row, sources) ?? media.title)
+              : media.title;
+          items.push({
+            id: int(row.id),
+            ...media,
+            title,
+            // Nom seulement, jamais l'adresse du demandeur (#244).
+            requestedBy: all ? (seerrPersonOf(row.requestedBy)?.displayName ?? null) : null,
+            requestedAt: str(row.createdAt),
+            ...track,
+          });
+        }
+        return {
+          available: true,
+          ...empty,
+          total: active.length,
+          blocked: active.filter((t) => t.track.issue !== null).length,
+          items,
+        };
+      } catch (error) {
+        request.log.warn({ err: error }, 'dashboard : suivi des demandes en échec');
+        return { available: false, ...empty };
+      }
     },
   );
 
@@ -577,6 +707,17 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
       ),
       items: instance.notifications.log(DASHBOARD_NOTIFICATIONS_LIMIT),
     }),
+  );
+
+  // Place récupérable (ticket #377), réservée aux admins comme les pages
+  // Nettoyage et Fichiers orphelins : derniers résultats, sans nouveau calcul.
+  app.get(
+    '/api/tableau-de-bord/widget/reclaimable',
+    { config: { access: 'admin' }, schema: { response: { 200: dashboardReclaimableSchema } } },
+    (_request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      return dashboardReclaimable(instance.cleanup.response(), instance.orphans.response());
+    },
   );
 
   // Raccourcis du compte (lot 9.3) : lecture et enregistrement de la liste entière.

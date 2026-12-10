@@ -5,7 +5,7 @@
 // - BIBLIOTHÈQUES : Films, Séries, Musique, Livres (une ligne par instance),
 //   Maintenance pour les admins ;
 // - PIPELINE : Téléchargements, Indexeurs, Sous-titres, Activité ;
-// - INFRASTRUCTURE : TrueNAS, Services (admins) ;
+// - INFRASTRUCTURE : TrueNAS, Glances, Hôte et Services (admins) ;
 // - EXPLORER : Découvrir, Demandes, Résumé hebdo (Accueil et Calendrier sont
 //   dans le dock).
 // Une section vide disparaît. Les services non activés, masqués du menu, sont

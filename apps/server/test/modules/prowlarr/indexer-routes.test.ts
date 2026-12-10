@@ -348,6 +348,31 @@ describe('statistiques, catégories, actions groupées, test global', () => {
     ]);
   });
 
+  it('statistiques sur une période (#383) : date de début transmise à Prowlarr', async () => {
+    env = await prowlarrEnv();
+    env.prowlarr.on('GET', '/api/v1/indexerstats', { indexers: [], userAgents: [], hosts: [] });
+    const before = Date.now();
+    expect((await env.browser.get(env.url('/indexer/stats?period=24h'))).statusCode).toBe(200);
+    expect((await env.browser.get(env.url('/indexer/stats?period=7d'))).statusCode).toBe(200);
+    expect((await env.browser.get(env.url('/indexer/stats'))).statusCode).toBe(200);
+    expect((await env.browser.get(env.url('/indexer/stats?period=1y'))).statusCode).toBe(400);
+    const after = Date.now();
+    const starts = env.prowlarr
+      .callsTo('GET', '/api/v1/indexerstats')
+      .map((call) => call.query.get('startDate'));
+    expect(starts).toHaveLength(3);
+    const [day, week, none] = starts;
+    // Début = maintenant − période, l'instant étant pris pendant l'appel.
+    const within = (start: string | null | undefined, period: number) => {
+      const at = Date.parse(start ?? '');
+      expect(at).toBeGreaterThanOrEqual(before - period);
+      expect(at).toBeLessThanOrEqual(after - period);
+    };
+    within(day, 86_400_000);
+    within(week, 7 * 86_400_000);
+    expect(none).toBeNull();
+  });
+
   it('modification groupée (n° 289) : seuls les champs fournis partent, étiquettes avec leur mode', async () => {
     env = await prowlarrEnv();
     env.prowlarr.on('PUT', '/api/v1/indexer/bulk', []);

@@ -18,6 +18,7 @@ export const NOTIFICATION_EVENTS = [
   'download_stalled',
   'auto_action',
   'truenas_alert',
+  'host_alert',
   'seerr_request',
   'download_completed',
   'playback_alert',
@@ -105,6 +106,15 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     priority: 4,
     enabled: true,
     severity: 'error',
+    tags: ['warning'],
+    repeatMinutes: 6 * 60,
+  },
+  // Page Hôte (ticket #397) : processeur, mémoire ou température au-dessus du
+  // seuil pendant N minutes, volume presque plein.
+  host_alert: {
+    priority: 4,
+    enabled: true,
+    severity: 'warning',
     tags: ['warning'],
     repeatMinutes: 6 * 60,
   },

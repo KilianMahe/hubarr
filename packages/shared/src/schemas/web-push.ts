@@ -34,6 +34,8 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   download_stalled: { services: DOWNLOAD_CLIENTS, level: 'read' },
   download_completed: { services: DOWNLOAD_CLIENTS, level: 'read' },
   truenas_alert: { services: ['truenas'], level: 'read' },
+  // Machine qui héberge Hubarr : supervision.
+  host_alert: 'admin',
   seerr_request: { services: ['seerr'], level: 'write' },
   // Lectures de tous les utilisateurs du serveur : supervision.
   playback_alert: 'admin',

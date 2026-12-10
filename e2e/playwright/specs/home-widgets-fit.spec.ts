@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Widgets de l'accueil sans barre de défilement (ticket #372) : chaque widget,
+// à chaque hauteur permise sur PC et à chaque taille S/M/L sur mobile, ajuste
+// son contenu à sa case au lieu de défiler. La disposition du compte est
+// réinitialisée après le test.
+
+import { expect, test, type Page } from '@playwright/test';
+
+type MobileSize = 's' | 'm' | 'l';
+
+/**
+ * Gabarit des widgets (`HOME_WIDGET_SIZES` de `packages/shared`) : largeur par
+ * défaut, hauteurs minimale et maximale (rangées), tailles mobiles permises.
+ */
+const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize[]][] = [
+  ['stats', 12, 1, 2, ['s', 'm', 'l']],
+  ['attention', 6, 1, 5, ['m', 'l']],
+  ['queue', 6, 1, 5, ['s', 'm', 'l']],
+  ['upcoming', 12, 2, 3, ['m', 'l']],
+  ['trending', 6, 2, 3, ['m', 'l']],
+  ['downloads', 6, 2, 4, ['m', 'l']],
+  ['requests', 6, 1, 5, ['s', 'm', 'l']],
+  ['plex', 6, 1, 5, ['m', 'l']],
+  ['health', 6, 1, 5, ['m', 'l']],
+  ['disks', 6, 1, 5, ['m', 'l']],
+  ['emby', 6, 1, 5, ['m', 'l']],
+  ['transmission', 6, 1, 5, ['s', 'm', 'l']],
+  ['watchlist', 12, 2, 3, ['m', 'l']],
+  ['recent', 12, 2, 3, ['m', 'l']],
+  ['today', 6, 1, 5, ['m', 'l']],
+  ['resume', 6, 1, 4, ['m', 'l']],
+  ['status', 6, 1, 5, ['m', 'l']],
+  ['updates', 4, 1, 5, ['m', 'l']],
+  ['truenas', 12, 1, 4, ['s', 'm', 'l']],
+  ['truenas_network', 6, 2, 4, ['m', 'l']],
+  ['watch_stats', 6, 1, 4, ['m', 'l']],
+  ['my_requests', 6, 1, 5, ['m', 'l']],
+  ['search', 6, 1, 1, ['s', 'm']],
+  ['throughput', 6, 1, 4, ['s', 'm', 'l']],
+  ['notifications', 6, 1, 5, ['m', 'l']],
+  ['shortcuts', 6, 1, 4, ['m', 'l']],
+  ['jellyfin', 6, 1, 5, ['m', 'l']],
+  ['recommended', 12, 2, 3, ['m', 'l']],
+  ['storage_forecast', 6, 1, 5, ['m', 'l']],
+  ['reclaimable', 4, 1, 5, ['s', 'm', 'l']],
+  ['weekly_digest', 6, 1, 4, ['s', 'm', 'l']],
+  ['subtitles', 4, 1, 5, ['s', 'm', 'l']],
+  ['indexer_stats', 6, 1, 5, ['s', 'm', 'l']],
+  ['request_tracking', 6, 1, 5, ['s', 'm', 'l']],
+  ['server_load', 6, 1, 4, ['s', 'm', 'l']],
+];
+
+async function csrf(page: Page): Promise<string> {
+  return ((await (await page.request.get('/api/auth/csrf')).json()) as { token: string }).token;
+}
+
+/** Enregistre la disposition `widgets`, puis recharge l'accueil et attend ses données. */
+async function showLayout(
+  page: Page,
+  widgets: { id: string; w: number; h: number; m: MobileSize }[],
+): Promise<void> {
+  const response = await page.request.post('/api/tableau-de-bord/disposition', {
+    headers: { 'x-csrf-token': await csrf(page) },
+    data: { version: 2, widgets },
+  });
+  expect(response.ok()).toBe(true);
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget]').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
+/**
+ * Éléments des widgets qui défilent (ou débordent de leur case), avec leurs
+ * mesures. Script exécuté dans la page (le typage des specs n'a pas le DOM).
+ */
+const SCROLLERS = `(() => {
+  const found = [];
+  for (const cell of document.querySelectorAll('[data-test="home-grid"] [data-widget]')) {
+    const id = cell.dataset.widget;
+    for (const el of [cell, ...cell.querySelectorAll('*')]) {
+      const overflowY = getComputedStyle(el).overflowY;
+      const scrolls = overflowY === 'auto' || overflowY === 'scroll' || el === cell;
+      if (scrolls && el.scrollHeight > el.clientHeight + 1) {
+        const name = el.classList[0] || el.tagName.toLowerCase();
+        found.push(id + ' · ' + name + ' : ' + el.scrollHeight + ' > ' + el.clientHeight);
+      }
+    }
+  }
+  return found;
+})()`;
+
+async function scrollers(page: Page): Promise<string[]> {
+  return page.evaluate<string[]>(SCROLLERS);
+}
+
+test.afterEach(async ({ page }) => {
+  await page.request.post('/api/tableau-de-bord/disposition/reinitialiser', {
+    headers: { 'x-csrf-token': await csrf(page) },
+  });
+});
+
+test('widgets de l’accueil : aucun ne défile, quelle que soit sa taille', async ({
+  page,
+  isMobile,
+}) => {
+  test.slow();
+  if (isMobile) {
+    for (const size of ['s', 'm', 'l'] as const) {
+      await showLayout(
+        page,
+        WIDGETS.filter(([, , , , m]) => m.includes(size)).map(([id, w, h]) => ({
+          id,
+          w,
+          h,
+          m: size,
+        })),
+      );
+      expect(await scrollers(page), `taille ${size}`).toEqual([]);
+    }
+    return;
+  }
+  for (let h = 1; h <= 5; h += 1) {
+    await showLayout(
+      page,
+      WIDGETS.filter(([, , hMin, hMax]) => hMin <= h && h <= hMax).map(([id, w, , , m]) => ({
+        id,
+        w,
+        h,
+        m: m[0] ?? 'm',
+      })),
+    );
+    expect(await scrollers(page), `${String(h)} rangée(s)`).toEqual([]);
+  }
+});

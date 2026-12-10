@@ -6,6 +6,7 @@
 // compte est réinitialisée après chaque test.
 
 import { expect, test, type Page } from '@playwright/test';
+import { MOCKS_URL } from './env';
 import { enlarge } from './home';
 
 /** Widgets affichés, dans l'ordre du document. */
@@ -234,9 +235,11 @@ test('nouveaux widgets (lot 9.2) : ajoutés depuis le catalogue, relus après re
   await page.getByTestId('layout-save').click();
   await expect(page.getByTestId('layout-toolbar')).toBeHidden();
 
-  // TrueNAS en S sur mobile : rendu compact (rails), détail une fois agrandi.
+  // TrueNAS en S sur mobile : rendu compact (rails du processeur, de la
+  // mémoire et du pool le plus rempli), détail une fois agrandi.
   if (isMobile) {
     await expect(page.getByTestId('truenas-mini')).toBeVisible();
+    await expect(page.getByTestId('truenas-rail-disk')).toContainText('75 %');
     await enlarge(page, ['truenas']);
   }
   await page.reload();
@@ -244,13 +247,17 @@ test('nouveaux widgets (lot 9.2) : ajoutés depuis le catalogue, relus après re
   await expect(
     page.getByTestId('card-today').getByTestId('today-item').or(page.getByTestId('today-empty')),
   ).not.toHaveCount(0);
-  // TrueNAS : informations sous les anneaux du processeur et des pools.
+  // TrueNAS : informations à côté des anneaux du processeur et des pools ; en L
+  // sur mobile, les tuiles qui ne tiennent pas dans la case sont masquées.
   await expect(page.getByTestId('truenas-cpu-facts')).toBeVisible();
-  await expect(page.getByTestId('truenas-pool-facts').first()).toBeVisible();
+  if (isMobile) {
+    await expect(page.getByTestId('truenas-pool').first()).toHaveAttribute('data-fit-hidden');
+  } else {
+    await expect(page.getByTestId('truenas-pool-facts').first()).toBeVisible();
+  }
   // Statut des services : relevés du sondeur, disponibilité sur 24 h.
   await expect(page.getByTestId('status-row').first()).toBeVisible();
   await expect(page.getByTestId('card-updates')).toBeVisible();
-  await expect(page.getByTestId('truenas-pool').first()).toBeVisible();
   // Réseau TrueNAS : interface principale, adresse et débits.
   const network = page.getByTestId('card-truenas-network');
   await expect(network.getByTestId('interface-address')).not.toHaveText('—');
@@ -265,7 +272,10 @@ test('nouveaux widgets (lot 9.2) : ajoutés depuis le catalogue, relus après re
   ).toBeVisible();
 });
 
-test('widgets du lot 9.3 : débit et VPN, dernières notifications, raccourcis', async ({ page }) => {
+test('widgets du lot 9.3 : débit et VPN, dernières notifications, raccourcis', async ({
+  page,
+  isMobile,
+}) => {
   await page.goto('/tableau-de-bord');
   await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
   await page.getByTestId('layout-edit').click();
@@ -281,13 +291,20 @@ test('widgets du lot 9.3 : débit et VPN, dernières notifications, raccourcis',
   const throughput = page.getByTestId('card-throughput');
   await expect(throughput.getByTestId('throughput-mini')).toBeVisible();
   await expect(throughput.getByTestId('throughput-total')).toContainText('/s');
-  // Agrandi : une ligne par client de téléchargement, VPN Gluetun des fixtures.
+  // Agrandi : une ligne par client de téléchargement, VPN Gluetun des fixtures ;
+  // en L sur mobile, ce qui ne tient pas sous la courbe est masqué.
   await enlarge(page, ['throughput']);
   await page.reload();
   await expect(throughput.locator('[data-client="qbittorrent"]')).toBeVisible();
-  await expect(throughput.locator('[data-client="sabnzbd"]')).toBeVisible();
   await expect(throughput.getByTestId('throughput-vpn-facts')).toContainText('203.0.113.7');
   await expect(throughput.getByTestId('throughput-vpn-state')).toContainText('Connecté');
+  if (isMobile) {
+    await expect(throughput.locator('[data-client="sabnzbd"]')).toHaveAttribute('data-fit-hidden');
+    await expect(throughput.getByTestId('throughput-vpn')).toHaveAttribute('data-fit-hidden');
+  } else {
+    await expect(throughput.locator('[data-client="sabnzbd"]')).toBeVisible();
+    await expect(throughput.getByTestId('throughput-vpn')).toBeVisible();
+  }
 
   // Dernières notifications : liste ou message vide selon les tests précédents.
   await expect(
@@ -342,4 +359,270 @@ test('widget Prévision du stockage (lot 38) : ajouté depuis le catalogue', asy
   await expect(
     card.getByTestId('storage-forecast-row').or(card.getByTestId('storage-forecast-empty')),
   ).not.toHaveCount(0);
+});
+
+test('widget Place récupérable (#377) : calcul lancé depuis le widget, total et titres', async ({
+  page,
+}) => {
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await page.getByTestId('layout-add').click();
+  await page
+    .getByTestId('layout-catalog')
+    .getByTestId('layout-catalog-group-libraries')
+    .getByTestId('layout-catalog-reclaimable')
+    .click();
+  await page.getByTestId('layout-catalog-confirm').click();
+  await page.getByTestId('layout-save').click();
+  await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+
+  // Sans calcul (ou après celui d'un autre test) : « Calculer » lance les calculs manquants.
+  const card = page.getByTestId('card-reclaimable');
+  const compute = card.getByTestId('reclaimable-compute');
+  const total = card.getByTestId('reclaimable-total');
+  await expect(compute.or(total)).toBeVisible();
+  if (await compute.isVisible()) await compute.click();
+  await expect(total).toBeVisible({ timeout: 30_000 });
+  // Calcul neuf : celui d'un autre test peut avoir perdu le film exclu par
+  // cleanup.spec.ts (vider les exclusions ne recalcule pas les suggestions).
+  const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
+  const refresh = await page.request.post('/api/nettoyage/refresh', {
+    headers: { 'x-csrf-token': token },
+  });
+  expect(refresh.ok()).toBe(true);
+
+  // Agrandi (L sur mobile, où il arrive en S) : répartition et plus gros titres.
+  await enlarge(page, ['reclaimable']);
+  await page.reload();
+  await expect(card.getByTestId('reclaimable-part')).toHaveCount(2);
+  // Faux Plex : aucun film vu, le film du faux Radarr est proposé au nettoyage.
+  const item = card.getByTestId('reclaimable-item').filter({ hasText: 'Ascenseur pour Kepler' });
+  await expect(item).toBeVisible();
+  await item.click();
+  await expect(page).toHaveURL(/\/medias\/[a-z0-9-]+\/films\/\d+$/);
+});
+
+test('widget Bilan de la semaine (#378) : chiffres en compact, tuiles et ajouts en grand', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await page.getByTestId('layout-add').click();
+  await page
+    .getByTestId('layout-catalog')
+    .getByTestId('layout-catalog-group-libraries')
+    .getByTestId('layout-catalog-weekly_digest')
+    .click();
+  await page.getByTestId('layout-catalog-confirm').click();
+  await page.getByTestId('layout-save').click();
+  await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+
+  const card = page.getByTestId('card-weekly-digest');
+  await expect(card).toContainText('Bilan de la semaine');
+
+  // Agrandi : tuiles (sur PC, deux films du faux Radarr ; sur mobile, case
+  // étroite, le total des ajouts), visionnage selon Tracearr, puis la rangée
+  // des ajouts ; un film ouvre son aperçu rapide.
+  await enlarge(page, ['weekly_digest']);
+  await page.reload();
+  const tiles = card.getByTestId('weekly-digest-tiles');
+  if (isMobile) await expect(tiles.locator('[data-tile="additions"]')).toBeVisible();
+  else await expect(tiles.locator('[data-tile="movies"]')).toContainText('2');
+  await expect(tiles.locator('[data-tile="watch"]')).toBeVisible();
+  const movie = card
+    .getByTestId('weekly-digest-card-item')
+    .filter({ hasText: 'Orbite Basse' })
+    .first();
+  await expect(movie).toBeVisible();
+  await movie.click();
+  await expect(page.getByTestId('quicklook')).toBeVisible();
+});
+
+test('widget Sous-titres manquants (#379) : compteurs, langues et recherche automatique', async ({
+  page,
+  request,
+  isMobile,
+}) => {
+  await request.post(`${MOCKS_URL}/bazarr/__reset`);
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await page.getByTestId('layout-add').click();
+  await page
+    .getByTestId('layout-catalog')
+    .getByTestId('layout-catalog-group-libraries')
+    .getByTestId('layout-catalog-subtitles')
+    .click();
+  await page.getByTestId('layout-catalog-confirm').click();
+  await page.getByTestId('layout-save').click();
+  await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+
+  const card = page.getByTestId('card-subtitles');
+  await expect(card).toContainText('Sous-titres manquants');
+  // Sur mobile (S par défaut) : deux films et un épisode du faux Bazarr en grand
+  // (index construit en arrière-plan au premier passage, relu toutes les 5 s).
+  if (isMobile) {
+    const figures = card.getByTestId('subtitles-figures');
+    await expect(figures.locator('[data-count="movies"]')).toContainText('2', {
+      timeout: 20_000,
+    });
+    await expect(figures.locator('[data-count="episodes"]')).toContainText('1');
+  }
+
+  // Agrandi : tuiles, puis les titres les plus manquants avec leurs langues ;
+  // la recherche automatique est lancée depuis le widget.
+  await enlarge(page, ['subtitles']);
+  await page.reload();
+  await expect(card.getByTestId('subtitles-tiles').locator('[data-tile="movies"]')).toContainText(
+    '2',
+    { timeout: 20_000 },
+  );
+  const item = card.getByTestId('subtitles-item').filter({ hasText: 'Orbite Basse III' });
+  await expect(item.getByTestId('subtitles-langs')).toContainText('FR, EN');
+  await item.getByTestId('subtitles-auto').click();
+  await expect(page.getByText('Recherche automatique lancée')).toBeVisible();
+});
+
+test('widget Statistiques des indexeurs (#383) : requêtes, taux d’échec et tableau par indexeur', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await page.getByTestId('layout-add').click();
+  await page
+    .getByTestId('layout-catalog')
+    .getByTestId('layout-catalog-group-downloads')
+    .getByTestId('layout-catalog-indexer_stats')
+    .click();
+  await page.getByTestId('layout-catalog-confirm').click();
+  await page.getByTestId('layout-save').click();
+  await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+
+  const card = page.getByTestId('card-indexer-stats');
+  await expect(card).toContainText('Statistiques des indexeurs');
+  // Sur mobile (S par défaut) : 72 requêtes du faux Prowlarr, 4 échecs sur 78.
+  if (isMobile) {
+    const figures = card.getByTestId('indexer-stats-figures');
+    await expect(figures.locator('[data-figure="queries"]')).toContainText('72');
+    await expect(figures.locator('[data-figure="failure-rate"]')).toContainText('5,1');
+  }
+
+  // Agrandi : tuiles des totaux, puis l'indexeur en échec en tête du tableau.
+  await enlarge(page, ['indexer_stats']);
+  await page.reload();
+  const tiles = card.getByTestId('indexer-stats-tiles');
+  await expect(tiles.locator('[data-tile="queries"]')).toContainText('72');
+  await expect(tiles.locator('[data-tile="grabs"]')).toContainText('6');
+  await expect(tiles.locator('[data-tile="failures"]')).toContainText('4');
+  await expect(tiles.locator('[data-tile="response"]')).toContainText('233');
+  const first = card.getByTestId('indexer-stats-row').first();
+  await expect(first).toContainText('Archives Lentes');
+  await expect(first.getByTestId('indexer-stats-failures')).toHaveText('4');
+});
+
+test('widget Charge du serveur (#382) : processeur, transcodages, débit et courbes', async ({
+  page,
+  isMobile,
+}) => {
+  // Lectures en cours fusionnées des fixtures (même lecture que la page Activité).
+  const now = (await (await page.request.get('/api/activite/en-cours')).json()) as {
+    streamCount: number;
+    transcodeCount: number;
+  };
+  await page.goto('/tableau-de-bord');
+  await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+  await page.getByTestId('layout-edit').click();
+  await page.getByTestId('layout-add').click();
+  await page
+    .getByTestId('layout-catalog')
+    .getByTestId('layout-catalog-group-monitoring')
+    .getByTestId('layout-catalog-server_load')
+    .click();
+  await page.getByTestId('layout-catalog-confirm').click();
+  await page.getByTestId('layout-save').click();
+  await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+
+  const card = page.getByTestId('card-server-load');
+  await expect(card).toContainText('Charge du serveur');
+  // Sur mobile (S par défaut) : valeurs seules ; processeur du faux TrueNAS à 23,5 %.
+  if (isMobile) {
+    const figures = card.getByTestId('server-load-figures');
+    await expect(figures.locator('[data-figure="cpu"]')).toContainText('24 %');
+    await expect(figures.locator('[data-figure="transcodes"]')).toContainText(
+      String(now.transcodeCount),
+    );
+    await expect(figures.locator('[data-figure="down"]')).toContainText('/s');
+    await enlarge(page, ['server_load']);
+    await page.reload();
+  }
+
+  // Case haute : quatre rails, puis les courbes dès le deuxième relevé (10 s).
+  await expect(card.locator('[data-rail="cpu"]')).toContainText('24 %');
+  await expect(card.locator('[data-rail="transcodes"]')).toContainText(
+    `${String(now.transcodeCount)} / ${String(now.streamCount)}`,
+  );
+  await expect(card.locator('[data-rail="down"]')).toContainText('/s');
+  await expect(card.locator('[data-rail="net"]')).toContainText('/s');
+  await expect(card.getByTestId('server-load-chart')).toBeVisible({ timeout: 25_000 });
+  await expect(card.locator('[data-series="cpu"]')).toBeAttached();
+});
+
+test('widget Suivi des demandes (#380) : en cours, étape réelle et action d’un blocage', async ({
+  page,
+  isMobile,
+}) => {
+  // Demandes approuvées : Cartographes (9005) en téléchargement dans le faux
+  // Radarr, Minuit à Valparaíso (9007) sorti sans fichier ni téléchargement.
+  await page.request.post(`${MOCKS_URL}/seerr/__reset`);
+  for (const tmdbId of [9005, 9007])
+    await page.request.post(`${MOCKS_URL}/seerr/__request`, {
+      data: { tmdbId, status: 2, mediaStatus: 3 },
+    });
+  try {
+    await page.goto('/tableau-de-bord');
+    await expect(page.getByTestId('home-grid').locator('[data-widget="attention"]')).toBeVisible();
+    await page.getByTestId('layout-edit').click();
+    await page.getByTestId('layout-add').click();
+    await page
+      .getByTestId('layout-catalog')
+      .getByTestId('layout-catalog-group-requests')
+      .getByTestId('layout-catalog-request_tracking')
+      .click();
+    await page.getByTestId('layout-catalog-confirm').click();
+    await page.getByTestId('layout-save').click();
+    await expect(page.getByTestId('layout-toolbar')).toBeHidden();
+
+    const card = page.getByTestId('card-request-tracking');
+    await expect(card).toContainText('Suivi des demandes');
+    // Sur mobile (S par défaut) : 4 demandes en cours (2 en attente du faux
+    // Seerr et les 2 ajoutées), dont 1 bloquée.
+    if (isMobile) {
+      await expect(card.getByTestId('request-tracking-total')).toHaveText('4');
+      await expect(card.getByTestId('request-tracking-blocked')).toContainText('dont 1 bloquée');
+    }
+
+    // Agrandi : la demande bloquée d'abord, avec son motif et l'action vers la fiche.
+    await enlarge(page, ['request_tracking']);
+    await page.reload();
+    const rows = card.getByTestId('request-tracking-row');
+    const blocked = rows.first();
+    await expect(blocked).toHaveAttribute('data-issue', 'no_release');
+    await expect(blocked).toContainText('Minuit à Valparaíso');
+    await expect(blocked.getByTestId('request-tracking-state')).toContainText('Aucune release');
+    await expect(blocked.getByTestId('request-tracking-issue')).toContainText(
+      'Aucune release trouvée',
+    );
+    const downloading = rows.filter({ hasText: 'Cartographes' });
+    await expect(downloading).toHaveAttribute('data-stage', 'downloading');
+    await expect(downloading).toContainText('75 %');
+    await blocked.getByTestId('request-tracking-action').click();
+    await expect(page).toHaveURL(/\/medias\/[^/]+\/films\/\d+$/);
+  } finally {
+    await page.request.post(`${MOCKS_URL}/seerr/__reset`);
+  }
 });

@@ -84,3 +84,16 @@ describe('dock du compte (lot 4B)', () => {
     expect(userPreferencesRequestSchema.safeParse(rest).success).toBe(true);
   });
 });
+
+describe('sorties de « Cette semaine » (#381)', () => {
+  it('toutes par défaut, valeur inconnue ramenée au défaut', () => {
+    expect(DEFAULT_USER_PREFERENCES.upcomingScope).toBe('all');
+    expect(parseUserPreferences({ upcomingScope: 'mine' }).upcomingScope).toBe('mine');
+    expect(parseUserPreferences({ upcomingScope: 'friends' }).upcomingScope).toBe('all');
+  });
+
+  it('enregistrement : facultatif (onglet d’une version antérieure)', () => {
+    const { upcomingScope: _scope, ...rest } = DEFAULT_USER_PREFERENCES;
+    expect(userPreferencesRequestSchema.safeParse(rest).success).toBe(true);
+  });
+});

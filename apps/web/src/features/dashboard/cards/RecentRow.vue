@@ -13,7 +13,7 @@ import {
   watchedProgress,
   type WatchedProgress,
 } from '../../activity/watched';
-import MediaRow from '../../discover/MediaRow.vue';
+import PosterRow from './PosterRow.vue';
 import { dashboardApi, relativeDate } from '../dashboard-api';
 import PosterTile from './PosterTile.vue';
 
@@ -39,7 +39,7 @@ const ago = (iso: string | null) => {
 </script>
 
 <template>
-  <MediaRow
+  <PosterRow
     v-if="query.isPending.value || (query.data.value?.available && query.data.value.items.length)"
     :title="t('dashboard.recent.title')"
     :loading="query.isPending.value"
@@ -57,5 +57,5 @@ const ago = (iso: string | null) => {
       :watched="watchedOf(item)"
       @open="openQuickLook({ kind: 'library', type: item.type, slug: item.slug, id: item.id })"
     />
-  </MediaRow>
+  </PosterRow>
 </template>

@@ -4,14 +4,14 @@
 // clients de téléchargement lisibles par le compte, courbe des 5 dernières
 // minutes (relevés gardés en mémoire de l'onglet), détail par client et état
 // du VPN Gluetun (IP publique, lieu, port transféré). Relu toutes les 10 s.
-// Case compacte (design/cinema/DESIGN.md §4, `useWidgetSize`) : histogramme
-// des 7 derniers relevés descendants et débit descendant total en Sora 22 ;
-// le détail (clients, VPN, courbe) revient dès que la case grandit.
-import { useQuery } from '@tanstack/vue-query';
+// Case d'une rangée (design/cinema/DESIGN.md §4, `useWidgetSize` ; S et M sur
+// mobile) : histogramme des 7 derniers relevés descendants et débit
+// descendant total en Sora 22, suivi du débit montant sauf en S sur mobile
+// (ticket #376) ; le détail (clients, VPN, courbe) revient dès
+// que la case grandit, autant qu'elle en contient (`v-fit`).
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../../app/format';
-import { useRefreshInterval } from '../../../app/live';
 import { serviceLabel } from '../../../app/services';
 import { useSessionStore } from '../../../app/stores/session';
 import AreaChart from '../../../components/AreaChart.vue';
@@ -19,26 +19,21 @@ import ServiceDot from '../../../components/ds/ServiceDot.vue';
 import SpeedIndicator from '../../../components/ds/SpeedIndicator.vue';
 import StatusDot from '../../../components/ds/StatusDot.vue';
 import {
-  LIVE_POLL_MS,
-  dashboardApi,
   pushSample,
   throughputTotals,
   vpnConnected,
   type ThroughputSample,
 } from '../dashboard-api';
 import MiniBars from '../../../components/ds/MiniBars.vue';
-import { isCompact, useWidgetSize } from '../widget-size';
+import { vFit } from '../../../app/fit';
+import { useThroughputQuery } from '../live-widgets';
+import { isMobileSmall, isOneRow, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
 const format = useFormat();
 const session = useSessionStore();
-const query = useQuery({
-  queryKey: ['dashboard', 'throughput'],
-  queryFn: ({ signal }) => dashboardApi.throughput(signal),
-  refetchInterval: useRefreshInterval('downloads', LIVE_POLL_MS),
-  retry: false,
-});
+const query = useThroughputQuery();
 const data = computed(() => query.data.value);
 const totals = computed(() => throughputTotals(data.value?.clients ?? []));
 
@@ -53,7 +48,9 @@ watch(
   { immediate: true },
 );
 const size = useWidgetSize();
-const compact = computed(() => isCompact(size.value));
+const compact = computed(() => isOneRow(size.value));
+/** Rendu compact assez large (tout sauf S sur mobile) : le débit montant suit. */
+const showUp = computed(() => compact.value && !isMobileSmall(size.value));
 const MINI_BARS = 7;
 const recent = computed(() => history.value.slice(-MINI_BARS).map((point) => point.down));
 /** Valeur et unité du débit descendant (« 21,8 » et « Mo/s »). */
@@ -129,9 +126,12 @@ const vpnFacts = computed(() => {
       <p class="throughput-mini__value ma-0" data-test="throughput-total">
         <span class="hb-figure num">{{ downParts.value }}</span>
         <span class="throughput-mini__unit">{{ downParts.unit }}</span>
+        <span v-if="showUp" class="throughput-mini__up num" data-test="throughput-up"
+          >↑ {{ format.speed(totals.up) }}</span
+        >
       </p>
     </div>
-    <div v-else-if="data" class="throughput">
+    <div v-else-if="data" v-fit class="throughput">
       <template v-if="data.clients.length > 0">
         <div class="throughput__totals">
           <SpeedIndicator
@@ -160,7 +160,7 @@ const vpnFacts = computed(() => {
             {{ t('dashboard.throughput.collecting') }}
           </p>
         </div>
-        <ul class="throughput__clients">
+        <ul v-fit.floor class="throughput__clients">
           <li
             v-for="client in data.clients"
             :key="client.id"
@@ -219,6 +219,12 @@ const vpnFacts = computed(() => {
   margin-left: 4px;
   color: rgb(var(--v-theme-muted));
   font-size: 12px;
+}
+.throughput-mini__up {
+  margin-left: 12px;
+  color: rgb(var(--v-theme-success));
+  font-size: 13px;
+  font-weight: 600;
 }
 .throughput {
   display: flex;

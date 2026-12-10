@@ -4,7 +4,8 @@
 // graphique en barres SVG (une barre par jour ; infobulle au survol, au clic
 // ou à l'appui : date, volume, nombre de téléchargements et détail par
 // client), clients qui n'ont pas répondu. Calculé d'après les éléments encore présents dans les
-// clients : rien n'est stocké.
+// clients : rien n'est stocké. Le graphique prend la hauteur que laisse la
+// case (60 px au moins) ; la note finale cède la première faute de place.
 import { SERVICE_SETTINGS } from '@hubarr/shared';
 import { msBarChart } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
@@ -154,11 +155,13 @@ const activeBar = computed(() =>
 <style scoped>
 .downloads-plot {
   position: relative;
+  flex: 1 1 0;
+  min-height: 60px;
 }
 .downloads-chart {
   display: block;
   width: 100%;
-  height: 140px;
+  height: 100%;
   cursor: pointer;
   outline: none;
 }

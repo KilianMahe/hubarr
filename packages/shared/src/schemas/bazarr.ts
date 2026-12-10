@@ -74,6 +74,8 @@ export const bazarrMissingItemSchema = z.object({
   title: z.string(),
   year: nullableNumber,
   missingCount: z.number(),
+  /** Langues manquantes (codes Bazarr), sans doublon (widget « Sous-titres manquants », #379). */
+  missingLangs: z.array(z.string()),
   poster: nullableString,
 });
 export type BazarrMissingItem = z.infer<typeof bazarrMissingItemSchema>;

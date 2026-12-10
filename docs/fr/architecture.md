@@ -115,24 +115,28 @@ Le **résumé de la semaine** (`modules/weekly-digest`) a son propre minuteur, r
 
 SQLite en mode WAL dans `HUBARR_DATA_DIR` (`/data/hubarr.db`). Tables principales :
 
-| Table                   | Contenu                                                                                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `user`                  | Comptes : e-mail, empreinte argon2id, rôle, nom, avatar, préférences d'affichage                                                     |
-| `user_permission`       | Accès d'un compte non administrateur : service, instance Radarr/Sonarr, niveau (`read`, `write`)                                     |
-| `session`               | Sessions : empreinte SHA-256 du jeton, données, échéance glissante                                                                   |
-| `oidc_request`          | Comptes de l'authentification unique en attente de la validation d'un admin : émetteur, identifiant, nom, e-mail, dernière tentative |
-| `setting`               | Réglages clé-valeur en JSON validé (préférences, tableau de bord, état de l'installation)                                            |
-| `service_instance`      | Une ligne par service ou instance : type, slug, nom, URL, identifiants, options, défaut, activation, ordre                           |
-| `watchlist_item`        | Watchlist TMDB et ses notes                                                                                                          |
-| `notification_channel`  | Canaux de notification (ntfy, Discord, Pushover, webhook) : nom, réglages et leurs secrets, événements et priorités                  |
-| `notification_log`      | Notifications envoyées ces 30 derniers jours, par canal (statut, motif d'un échec)                                                   |
-| `push_subscription`     | Abonnements web push des navigateurs : compte, adresse de push, clés du navigateur, événements cochés, dernière réception            |
-| `service_sample`        | Sondes du monitoring des 48 dernières heures (cible, date, réussite, latence)                                                        |
-| `truenas_metric`        | Mesures de TrueNAS (processeur, mémoire, température), une par passage du monitoring, gardées 7 jours                                |
-| `stalled_download`      | Téléchargements vus bloqués : premier constat, notifié, ignoré, action automatique faite                                             |
-| `storage_sample`        | Occupation des volumes (volume, nom, origine, octets utilisés et total), une mesure par heure, gardée 90 jours                       |
-| `service_sample_hourly` | Sondes du monitoring de plus de 48 heures, cumulées par heure, gardées 90 jours                                                      |
-| `audit_log`             | Journal d'activité : compte, action, cible, service, résultat, adresse IP, détails de la liste blanche (90 jours)                    |
+| Table                   | Contenu                                                                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`                  | Comptes : e-mail, empreinte argon2id, rôle, nom, avatar, préférences d'affichage                                                                                        |
+| `user_permission`       | Accès d'un compte non administrateur : service, instance Radarr/Sonarr, niveau (`read`, `write`)                                                                        |
+| `session`               | Sessions : empreinte SHA-256 du jeton, données, échéance glissante                                                                                                      |
+| `oidc_request`          | Comptes de l'authentification unique en attente de la validation d'un admin : émetteur, identifiant, nom, e-mail, dernière tentative                                    |
+| `setting`               | Réglages clé-valeur en JSON validé (préférences, tableau de bord, état de l'installation)                                                                               |
+| `service_instance`      | Une ligne par service ou instance : type, slug, nom, URL, identifiants, options, défaut, activation, ordre                                                              |
+| `watchlist_item`        | Watchlist TMDB et ses notes                                                                                                                                             |
+| `notification_channel`  | Canaux de notification (ntfy, Discord, Pushover, webhook) : nom, réglages et leurs secrets, événements et priorités                                                     |
+| `notification_log`      | Notifications envoyées ces 30 derniers jours, par canal (statut, motif d'un échec)                                                                                      |
+| `push_subscription`     | Abonnements web push des navigateurs : compte, adresse de push, clés du navigateur, événements cochés, dernière réception                                               |
+| `service_sample`        | Sondes du monitoring des 48 dernières heures (cible, date, réussite, latence)                                                                                           |
+| `truenas_metric`        | Mesures de TrueNAS (processeur, mémoire, température), une par passage du monitoring, gardées 7 jours                                                                   |
+| `host_metric`           | Mesures de la machine qui fait tourner Hubarr (processeur, charge, mémoire, température, réseau, conteneur de Hubarr), une par passage du monitoring, gardées 48 heures |
+| `host_metric_hourly`    | Moyennes horaires de `host_metric`, gardées 30 jours                                                                                                                    |
+| `glances_metric`        | Mesures de la machine lue par Glances (processeur, charge, mémoire, température, réseau, ensemble des conteneurs), une par passage du monitoring, gardées 48 heures     |
+| `glances_metric_hourly` | Moyennes horaires de `glances_metric`, gardées 30 jours                                                                                                                 |
+| `stalled_download`      | Téléchargements vus bloqués : premier constat, notifié, ignoré, action automatique faite                                                                                |
+| `storage_sample`        | Occupation des volumes (volume, nom, origine, octets utilisés et total), une mesure par heure, gardée 90 jours                                                          |
+| `service_sample_hourly` | Sondes du monitoring de plus de 48 heures, cumulées par heure, gardées 90 jours                                                                                         |
+| `audit_log`             | Journal d'activité : compte, action, cible, service, résultat, adresse IP, détails de la liste blanche (90 jours)                                                       |
 
 Les migrations SQL (Drizzle) s'appliquent **au démarrage**, après une copie `hubarr.db.bak`. Le serveur refuse de démarrer sur une base plus récente que lui (retour arrière) ou sur une base étrangère.
 

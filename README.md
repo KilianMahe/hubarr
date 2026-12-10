@@ -26,7 +26,7 @@
 
 A media stack quickly grows to a dozen services, each with its own interface, password and logic, and most are awkward on a phone. Hubarr replaces none of them: it **drives them through their APIs** and brings them together behind **one interface and one login**.
 
-- **Everything in one place**: 20 services, the same navigation everywhere, a global search (`Ctrl+K`) across your libraries and TMDB.
+- **Everything in one place**: 21 services, the same navigation everywhere, a global search (`Ctrl+K`) across your libraries and TMDB.
 - **Built for mobile**: floating dock, long press to select, pull to refresh, installable as an app (PWA).
 - **The big picture**: customizable dashboard, calendar of all your instances (with an iCal feed), continuous service health.
 - **Full administration**: quality profiles, custom formats, indexers, clients, notifications, tasks and logs of Radarr, Sonarr, Prowlarr, Lidarr and Chaptarr, without switching tabs.
@@ -44,7 +44,7 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 | Requests | **Seerr** (Jellyseerr, Overseerr) |
 | Activity | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex** |
 | Discover | **TMDB** (trends, details, collections, watchlist) |
-| Infrastructure | **TrueNAS** (CPU, memory, network, ZFS pools) |
+| Infrastructure | **TrueNAS** (CPU, memory, network, ZFS pools), **Glances** (resources and containers of a machine) |
 
 ## Features
 

@@ -6,11 +6,23 @@
 // sortie, plateformes, distribution, synopsis ; action principale « Gérer »
 // (fiche de l'instance exacte) ou « Découvrir » + « Ajouter » ; watchlist et
 // bande-annonce pour un titre TMDB.
+//
+// Avec TMDB (configuré, droit de lecture) et un id TMDB connu, la fenêtre
+// montre la fiche de Découvrir (`TmdbDetailBody`, même gabarit que
+// `TmdbDetailDialog`) : titre TMDB directement, titre d'une bibliothèque par
+// son id TMDB (lien « Voir dans » vers l'instance exacte). L'aperçu ci-dessous
+// reste le repli : TMDB absent, titre sans id TMDB ou fiche introuvable.
+import type { TmdbCard, TmdbDetail } from '@hubarr/shared';
 import { msAdd, msOpenInNew, msPlayArrowFill, msStar, msStarFill } from './symbols';
 import { useQuery } from '@tanstack/vue-query';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { RouteLocationRaw } from 'vue-router';
+import { useRoute, type RouteLocationRaw } from 'vue-router';
+import { useDisplay } from 'vuetify';
+import { VBottomSheet, VDialog } from 'vuetify/components';
+import { isConfigured } from '../app/services';
+import { discoverApi, type DetailTarget } from '../features/discover/discover-api';
+import TmdbDetailBody from '../features/discover/TmdbDetailBody.vue';
 import { closeQuickLook, openQuickAdd, overlays } from '../app/overlays';
 import { useSessionStore } from '../app/stores/session';
 import { useFormat } from '../app/format';
@@ -25,12 +37,30 @@ const format = useFormat();
 const session = useSessionStore();
 const watchlist = useWatchlist();
 
+const route = useRoute();
+const { smAndDown } = useDisplay();
+
 const open = computed({
   get: () => overlays.quickLook !== null,
   set: (value) => {
     if (!value) closeQuickLook();
   },
 });
+// Fenêtre globale : un lien suivi depuis la fiche (« Voir dans », recherche…) la referme.
+watch(
+  () => route.fullPath,
+  () => {
+    closeQuickLook();
+  },
+);
+
+const tmdbUsable = computed(
+  () => isConfigured(session.services, 'tmdb') && session.can('tmdb', null, 'read'),
+);
+// Fiche TMDB introuvable ou TMDB injoignable : repli sur l'aperçu (suivi par
+// un `watch` plutôt qu'un `computed`, la requête de la fiche dépendant de l'aperçu).
+const detailFailed = ref(false);
+// Aperçu : titre d'une bibliothèque (pour son id TMDB), ou repli.
 const ql = useQuery({
   queryKey: computed(() => ['quicklook', overlays.quickLook] as const),
   queryFn: ({ signal }) => {
@@ -38,10 +68,60 @@ const ql = useQuery({
     if (target === null) throw new Error('no target');
     return dashboardApi.quickLook(target, signal);
   },
-  enabled: computed(() => overlays.quickLook !== null),
+  enabled: computed(() => {
+    const target = overlays.quickLook;
+    if (target === null) return false;
+    return target.kind === 'library' || !tmdbUsable.value || detailFailed.value;
+  }),
   staleTime: 60_000,
   retry: false,
 });
+const tmdbTarget = computed<DetailTarget | null>(() => {
+  const target = overlays.quickLook;
+  if (target === null || !tmdbUsable.value) return null;
+  if (target.kind === 'tmdb') return { type: target.type, id: target.id };
+  const value = ql.data.value;
+  return value?.tmdbId && value.tmdbType ? { type: value.tmdbType, id: value.tmdbId } : null;
+});
+// Même clé que `TmdbDetailDialog` : la fiche est partagée avec Découvrir.
+const detail = useQuery({
+  queryKey: computed(
+    () => ['discover', 'detail', tmdbTarget.value?.type, tmdbTarget.value?.id] as const,
+  ),
+  queryFn: ({ signal }) => {
+    const current = tmdbTarget.value;
+    if (current === null) throw new Error('no target');
+    return discoverApi.detail(current.type, current.id, signal);
+  },
+  enabled: computed(() => tmdbTarget.value !== null),
+  staleTime: 300_000,
+  retry: false,
+});
+watch(
+  () => detail.isError.value,
+  (failed) => {
+    detailFailed.value = failed;
+  },
+  { immediate: true },
+);
+/** Fiche de Découvrir (ou son chargement) plutôt que l'aperçu. */
+const rich = computed(() => {
+  const target = overlays.quickLook;
+  if (target === null || !tmdbUsable.value || detailFailed.value) return false;
+  if (target.kind === 'tmdb' || tmdbTarget.value !== null) return true;
+  // Titre d'une bibliothèque : id TMDB pas encore connu.
+  return ql.data.value === undefined && !ql.isError.value;
+});
+const tmdbDetail = computed<TmdbDetail | undefined>(() => {
+  const value = detail.data.value;
+  const target = overlays.quickLook;
+  if (value === undefined || target?.kind !== 'library') return value;
+  // Titre ouvert depuis une bibliothèque : « Voir dans » mène à l'instance exacte.
+  return { ...value, inLibrary: true, libSlug: target.slug, libId: target.id };
+});
+function openSimilar(card: TmdbCard): void {
+  overlays.quickLook = { kind: 'tmdb', type: card.type, id: card.id };
+}
 const d = computed(() => ql.data.value);
 const STATUS_COLOR = { downloaded: 'success', monitored: 'info', missing: 'warning' } as const;
 const meta = computed(() => {
@@ -108,7 +188,31 @@ function add(): void {
 </script>
 
 <template>
-  <ResponsiveDialog v-model="open" :title="d?.title ?? ''" :max-width="720">
+  <component
+    :is="smAndDown ? VBottomSheet : VDialog"
+    v-if="rich"
+    v-model="open"
+    :max-width="960"
+    scrollable
+    :close-on-back="false"
+  >
+    <v-card data-test="tmdb-detail">
+      <div data-test="quicklook">
+        <v-progress-linear
+          v-if="detail.isFetching.value || ql.isFetching.value"
+          indeterminate
+          color="primary"
+        />
+        <TmdbDetailBody
+          v-if="tmdbDetail"
+          :d="tmdbDetail"
+          @similar="openSimilar"
+          @close="open = false"
+        />
+      </div>
+    </v-card>
+  </component>
+  <ResponsiveDialog v-else v-model="open" :title="d?.title ?? ''" :max-width="720">
     <div data-test="quicklook">
       <v-progress-linear v-if="ql.isFetching.value" indeterminate color="primary" />
       <v-alert v-if="ql.isError.value" type="warning" variant="tonal">{{

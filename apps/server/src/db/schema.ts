@@ -391,6 +391,83 @@ export const truenasMetrics = sqliteTable(
 );
 
 /**
+ * Mesures de l'hôte (ticket #397), une par passage du monitoring : processeur
+ * (%), charge sur 1 min, mémoire occupée par les programmes et swap (octets),
+ * température du processeur (°C), débits réseau cumulés (octets/s), processeur
+ * (%) et mémoire (octets) du conteneur de Hubarr. Gardées 48 h, puis cumulées
+ * par heure (`host_metric_hourly`).
+ */
+const hostMetricColumns = {
+  cpu: real('cpu'),
+  load: real('load'),
+  memoryUsed: integer('memory_used'),
+  memoryTotal: integer('memory_total'),
+  swapUsed: integer('swap_used'),
+  temperature: real('temperature'),
+  netIn: real('net_in'),
+  netOut: real('net_out'),
+  hubarrCpu: real('hubarr_cpu'),
+  hubarrMemory: integer('hubarr_memory'),
+};
+
+export const hostMetrics = sqliteTable(
+  'host_metric',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    ...hostMetricColumns,
+  },
+  (table) => [index('host_metric_at_idx').on(table.at)],
+);
+
+/**
+ * Moyennes horaires des mesures de l'hôte (début de l'heure en ms, nombre de
+ * mesures cumulées), gardées 30 jours.
+ */
+export const hostMetricsHourly = sqliteTable('host_metric_hourly', {
+  hour: integer('hour').primaryKey(),
+  samples: integer('samples').notNull(),
+  ...hostMetricColumns,
+});
+
+/**
+ * Mesures de la machine lue par Glances (ticket #398), une par passage du
+ * monitoring : processeur (%), charge sur 1 min, mémoire occupée par les
+ * programmes et swap (octets), température du processeur (°C), débits réseau
+ * cumulés (octets/s), processeur (%, 100 = un cœur) et mémoire (octets)
+ * cumulés des conteneurs. Gardées 48 h, puis cumulées par heure
+ * (`glances_metric_hourly`), gardées 30 jours.
+ */
+const glancesMetricColumns = {
+  cpu: real('cpu'),
+  load: real('load'),
+  memoryUsed: integer('memory_used'),
+  memoryTotal: integer('memory_total'),
+  swapUsed: integer('swap_used'),
+  temperature: real('temperature'),
+  netIn: real('net_in'),
+  netOut: real('net_out'),
+  containersCpu: real('containers_cpu'),
+  containersMemory: integer('containers_memory'),
+};
+
+export const glancesMetrics = sqliteTable(
+  'glances_metric',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    ...glancesMetricColumns,
+  },
+  (table) => [index('glances_metric_at_idx').on(table.at)],
+);
+
+export const glancesMetricsHourly = sqliteTable('glances_metric_hourly', {
+  hour: integer('hour').primaryKey(),
+  samples: integer('samples').notNull(),
+  ...glancesMetricColumns,
+});
+
+/**
  * Occupation des volumes (lot 38) : une mesure par heure et par volume
  * (`arr:<point de montage>`, `truenas:<pool>`), gardée 90 jours.
  */

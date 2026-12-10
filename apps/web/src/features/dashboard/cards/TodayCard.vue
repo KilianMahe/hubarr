@@ -13,6 +13,7 @@ import { useFormat } from '../../../app/format';
 import { openQuickLook } from '../../../app/overlays';
 import { msMovie, msTv } from '../../../components/symbols';
 import { dashboardApi, todayReleases, upcomingMeta, upcomingRef } from '../dashboard-api';
+import { vFit } from '../../../app/fit';
 import DashCard from './DashCard.vue';
 
 const { t } = useI18n();
@@ -51,7 +52,7 @@ function open(item: UpcomingItem): void {
     >
       {{ t('dashboard.today.empty') }}
     </p>
-    <v-list v-else density="compact" class="bg-transparent pa-0">
+    <v-list v-else v-fit.floor density="compact" class="bg-transparent pa-0">
       <v-list-item
         v-for="item in items"
         :key="`${item.type}-${item.slug}-${item.id}-${item.episodeCode}`"

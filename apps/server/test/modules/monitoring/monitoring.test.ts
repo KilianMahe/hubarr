@@ -139,6 +139,17 @@ describe('échantillons et disponibilité', () => {
     await ticks(1);
     expect((await snapshot()).services.map((row) => row.key)).toEqual(['radarr:films']);
   });
+
+  it('Glances configuré : suivi après TrueNAS', async () => {
+    applyServicePatch(database.db, 'truenas', { url: 'https://nas', apiKey: '1-k' });
+    applyServicePatch(database.db, 'glances', { url: 'http://glances:61208' });
+    await ticks(1);
+    expect((await snapshot()).services.map((row) => row.key)).toEqual([
+      'radarr:films',
+      'truenas',
+      'glances',
+    ]);
+  });
 });
 
 describe('notifications', () => {

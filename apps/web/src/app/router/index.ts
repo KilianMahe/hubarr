@@ -300,6 +300,13 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('../../features/monitoring/MonitoringView.vue'),
         meta: { titleKey: 'monitoring.title', requiresAdmin: true },
       },
+      {
+        // Machine qui héberge Hubarr (ticket #397) : ressources lues depuis le conteneur.
+        path: 'hote',
+        name: 'host',
+        component: () => import('../../features/host/HostView.vue'),
+        meta: { titleKey: 'host.title', requiresAdmin: true },
+      },
       // Maintenance : onglets Nettoyage (lot 15, titres non regardés ou vus par
       // tous) et Fichiers orphelins (lot 16, fichiers qu'aucune application
       // n'utilise) ; chacun garde son adresse.
@@ -929,6 +936,18 @@ export const routes: RouteRecordRaw[] = [
         name: 'truenas',
         component: () => import('../../features/truenas/TrueNasView.vue'),
         meta: { serviceIndex: true, service: 'truenas', titleKey: 'truenas.title' },
+      },
+      // Glances (ticket #398, admins) : ressources et conteneurs d'une machine.
+      {
+        path: 'glances',
+        name: 'glances',
+        component: () => import('../../features/glances/GlancesView.vue'),
+        meta: {
+          serviceIndex: true,
+          service: 'glances',
+          requiresAdmin: true,
+          titleKey: 'glances.title',
+        },
       },
       // Activité (lot 9 de la refonte Cinéma) : une seule page à onglets pour
       // Tracearr, Tautulli, Plex, Emby et Jellyfin (`activity-nav.ts`) ; la

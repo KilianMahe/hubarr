@@ -13,7 +13,7 @@ import {
   watchedProgress,
   type WatchedProgress,
 } from '../../activity/watched';
-import MediaRow from '../../discover/MediaRow.vue';
+import PosterRow from './PosterRow.vue';
 import { dashboardApi } from '../dashboard-api';
 import PosterTile from './PosterTile.vue';
 
@@ -34,7 +34,7 @@ function watchedOf(item: DashboardTrending['items'][number]): WatchedProgress | 
 </script>
 
 <template>
-  <MediaRow
+  <PosterRow
     v-if="query.isPending.value || (query.data.value?.available && query.data.value.items.length)"
     :title="t('dashboard.trending.title')"
     :to="{ name: 'tmdb' }"
@@ -53,5 +53,5 @@ function watchedOf(item: DashboardTrending['items'][number]): WatchedProgress | 
       :watched="watchedOf(item)"
       @open="openQuickLook({ kind: 'tmdb', type: item.type, id: item.id })"
     />
-  </MediaRow>
+  </PosterRow>
 </template>

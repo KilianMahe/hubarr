@@ -38,12 +38,25 @@ describe('gabarits des widgets', () => {
       'transmission',
       'search',
       'stats',
+      'reclaimable',
+      'weekly_digest',
+      'subtitles',
+      'indexer_stats',
+      'server_load',
+      'request_tracking',
     ]);
     for (const id of HOME_WIDGETS) {
       const { m } = HOME_WIDGET_SIZES[id];
       expect(m.allowed, id).toContain(m.default);
       expect(m.allowed.includes('s'), id).toBe(compact.has(id));
     }
+  });
+
+  it('rangées d’affiches : deux rangées au moins (titres sous les affiches)', () => {
+    for (const id of ['upcoming', 'trending', 'recent', 'watchlist', 'recommended'] as const) {
+      expect(HOME_WIDGET_SIZES[id].h.min, id).toBe(2);
+    }
+    expect(clampWidgetSize('upcoming', 12, 1)).toEqual({ w: 12, h: 2 });
   });
 
   it('taille ramenée dans les bornes et arrondie', () => {

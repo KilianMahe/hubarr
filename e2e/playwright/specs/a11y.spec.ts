@@ -96,6 +96,12 @@ for (const [name, path, ready] of [
   ['monitoring', '/monitoring', 'monitoring-stats'],
   // Lot 5.
   ['TrueNAS', '/truenas', 'truenas-widgets'],
+  // Ticket #397.
+  ['Hôte', '/hote', 'host-widgets'],
+  // Ticket #398.
+  ['Glances', '/glances', 'glances-widgets'],
+  ['Glances, processus', '/glances?onglet=processes', 'glances-processes-summary'],
+  ['Glances, alertes', '/glances?onglet=alerts', 'glances-alerts-events'],
   // Refonte Cinéma, lot 14B.
   ['résumé de la semaine', '/resume-semaine', 'weekly-digest-totals'],
   // Refonte Cinéma, lot 14C.

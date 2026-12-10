@@ -120,6 +120,22 @@ export const trueNasDiskDetailSchema = z.object({
 });
 export type TrueNasDiskDetail = z.infer<typeof trueNasDiskDetailSchema>;
 
+/**
+ * Interface réseau (pages TrueNAS et Hôte) : adresse IPv4, lien, débits
+ * (octets/s) et dernière heure (un point toutes les 30 s).
+ */
+export const networkInterfaceSchema = z.object({
+  name: z.string(),
+  /** Masquée par un admin (réglage `hiddenInterfaces`). */
+  hidden: z.boolean(),
+  address: z.string().nullable(),
+  linkUp: z.boolean().nullable(),
+  inRate: nullableNumber,
+  outRate: nullableNumber,
+  history: z.array(z.object({ at: z.iso.datetime(), in: nullableNumber, out: nullableNumber })),
+});
+export type NetworkInterface = z.infer<typeof networkInterfaceSchema>;
+
 /** `GET /api/truenas`. */
 export const trueNasOverviewSchema = z.object({
   /** Transport retenu (`null` : injoignable). */
@@ -159,18 +175,7 @@ export const trueNasOverviewSchema = z.object({
     services: nullableNumber,
   }),
   /** Interfaces réseau : adresse IPv4, lien, débits (octets/s) et dernière heure. */
-  interfaces: z.array(
-    z.object({
-      name: z.string(),
-      /** Masquée par un admin (réglage `hiddenInterfaces`). */
-      hidden: z.boolean(),
-      address: z.string().nullable(),
-      linkUp: z.boolean().nullable(),
-      inRate: nullableNumber,
-      outRate: nullableNumber,
-      history: z.array(z.object({ at: z.iso.datetime(), in: nullableNumber, out: nullableNumber })),
-    }),
-  ),
+  interfaces: z.array(networkInterfaceSchema),
   pools: z.array(trueNasPoolSchema),
   disks: z.array(trueNasDiskDetailSchema),
   alerts: z.array(trueNasAlertSchema),

@@ -9,6 +9,7 @@
 
 import {
   dashboardSectionLabelKey,
+  isHomeAdminWidget,
   type DashboardPage,
   type DashboardSection,
   type HomeWidgetId,
@@ -26,6 +27,7 @@ import QueueCard from './cards/QueueCard.vue';
 import RecentRow from './cards/RecentRow.vue';
 import RecommendedRow from './cards/RecommendedRow.vue';
 import RequestsCard from './cards/RequestsCard.vue';
+import RequestTrackingCard from './cards/RequestTrackingCard.vue';
 import TransmissionCard from './cards/TransmissionCard.vue';
 import TrendingRow from './cards/TrendingRow.vue';
 import UpcomingCard from './cards/UpcomingCard.vue';
@@ -41,8 +43,14 @@ import UpdatesCard from './cards/UpdatesCard.vue';
 import WatchStatsCard from './cards/WatchStatsCard.vue';
 import NotificationsCard from './cards/NotificationsCard.vue';
 import ShortcutsCard from './cards/ShortcutsCard.vue';
+import ReclaimableCard from './cards/ReclaimableCard.vue';
 import StorageForecastCard from './cards/StorageForecastCard.vue';
 import ThroughputCard from './cards/ThroughputCard.vue';
+import WeeklyDigestCard from './cards/WeeklyDigestCard.vue';
+import SubtitlesCard from './cards/SubtitlesCard.vue';
+import IndexerStatsCard from './cards/IndexerStatsCard.vue';
+import ServerLoadCard from './cards/ServerLoadCard.vue';
+import { SERVER_LOAD_MIN_SOURCES, serverLoadSources } from './server-load';
 
 type Configured = DashboardPage['configured'];
 
@@ -55,8 +63,11 @@ interface HomeWidgetDef {
   component: Component;
   /** Clé i18n du nom du widget (mode édition, catalogue, annonces). */
   labelKey: string;
-  /** Service requis, lisible par le compte (et rôle, pour les widgets d'admin). */
-  available: (configured: Configured, viewer: HomeWidgetViewer) => boolean;
+  /**
+   * Service requis, lisible par le compte. Le rôle ne se règle pas ici :
+   * `HOME_ADMIN_WIDGETS` (partagé avec le serveur), voir `widgetAvailable`.
+   */
+  available: (configured: Configured) => boolean;
 }
 
 /** Widget de lecture en cours d'Emby ou de Jellyfin (même carte). */
@@ -115,7 +126,7 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
   updates: {
     component: UpdatesCard,
     labelKey: 'dashboard.updates.title',
-    available: (_c, viewer) => viewer.admin,
+    available: always,
   },
   truenas: {
     component: TrueNasCard,
@@ -146,16 +157,68 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
   notifications: {
     component: NotificationsCard,
     labelKey: 'dashboard.notifications.title',
-    available: (_c, viewer) => viewer.admin,
+    available: always,
   },
   shortcuts: { component: ShortcutsCard, labelKey: 'dashboard.shortcuts.title', available: always },
   // Lot 38 : mesures du monitoring, réservé aux admins comme la page Monitoring.
   storage_forecast: {
     component: StorageForecastCard,
     labelKey: 'dashboard.storage_forecast.title',
-    available: (_c, viewer) => viewer.admin,
+    available: always,
+  },
+  // Ticket #377 : derniers résultats du Nettoyage et des Fichiers orphelins,
+  // réservé aux admins comme ces pages ; il faut Radarr ou Sonarr.
+  reclaimable: {
+    component: ReclaimableCard,
+    labelKey: 'dashboard.reclaimable.title',
+    available: libraries,
+  },
+  // Ticket #378 : la lecture de la page Résumé de la semaine, proposée dès
+  // qu'un de ses services est lisible (`WEEKLY_DIGEST_SERVICES`).
+  weekly_digest: {
+    component: WeeklyDigestCard,
+    labelKey: 'dashboard.weekly_digest.title',
+    available: (c) =>
+      c.radarr || c.sonarr || c.lidarr || c.chaptarr || c.tracearr || c.tautulli || c.plex,
+  },
+  // Ticket #379 : la lecture de l'accueil de Bazarr, proposée si Bazarr est lisible.
+  subtitles: {
+    component: SubtitlesCard,
+    labelKey: 'dashboard.subtitles.title',
+    available: (c) => c.bazarr,
+  },
+  // Ticket #383 : activité des indexeurs de Prowlarr sur 24 h, réservée aux admins.
+  indexer_stats: {
+    component: IndexerStatsCard,
+    labelKey: 'dashboard.indexer_stats.title',
+    available: (c) => c.prowlarr,
+  },
+  // Ticket #382 : TrueNAS, lectures et téléchargements mis en regard, réservé
+  // aux admins ; proposé dès que deux de ces sources sont lisibles.
+  server_load: {
+    component: ServerLoadCard,
+    labelKey: 'dashboard.server_load.title',
+    available: (c) => serverLoadSources(c).length >= SERVER_LOAD_MIN_SOURCES,
+  },
+  // Ticket #380 : étape réelle des demandes Seerr, d'après Radarr ou Sonarr.
+  request_tracking: {
+    component: RequestTrackingCard,
+    labelKey: 'dashboard.request_tracking.title',
+    available: (c) => c.seerr && (c.radarr || c.sonarr),
   },
 };
+
+/**
+ * Widget utilisable par le compte : rôle (`HOME_ADMIN_WIDGETS`, même règle
+ * que le serveur, ticket #396) puis services lisibles.
+ */
+export function widgetAvailable(
+  id: HomeWidgetId,
+  configured: Configured,
+  viewer: HomeWidgetViewer,
+): boolean {
+  return (viewer.admin || !isHomeAdminWidget(id)) && HOME_WIDGET_DEFS[id].available(configured);
+}
 
 /**
  * Groupes de la fenêtre « Ajouter des widgets », dans l'ordre d'affichage :
@@ -183,9 +246,13 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   recent: 'libraries',
   today: 'libraries',
   disks: 'libraries',
+  reclaimable: 'libraries',
+  weekly_digest: 'libraries',
+  subtitles: 'libraries',
   downloads: 'downloads',
   transmission: 'downloads',
   throughput: 'downloads',
+  indexer_stats: 'downloads',
   plex: 'playback',
   emby: 'playback',
   jellyfin: 'playback',
@@ -193,6 +260,7 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   watch_stats: 'playback',
   requests: 'requests',
   my_requests: 'requests',
+  request_tracking: 'requests',
   trending: 'discover',
   recommended: 'discover',
   watchlist: 'discover',
@@ -203,6 +271,7 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   truenas_network: 'monitoring',
   notifications: 'monitoring',
   storage_forecast: 'monitoring',
+  server_load: 'monitoring',
 };
 
 /** Widgets proposés, rangés par groupe (ordre du catalogue) ; groupes vides omis. */

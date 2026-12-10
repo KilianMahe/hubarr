@@ -206,6 +206,7 @@ describe('POST /api/profil/preferences', () => {
     downloadsSort: 'added',
     refreshRate: 'eco',
     dock: ['downloads', 'home'],
+    upcomingScope: 'mine',
   } as const;
 
   it('enregistre les préférences du compte, relues par le bootstrap', async () => {
@@ -234,6 +235,15 @@ describe('POST /api/profil/preferences', () => {
     expect(
       (await browser.post('/api/profil/preferences', { ...PREFS, dock: twice })).statusCode,
     ).toBe(400);
+  });
+
+  it('sorties de « Cette semaine » (#381) : absentes, elles restent inchangées', async () => {
+    expect((await browser.post('/api/profil/preferences', PREFS)).statusCode).toBe(200);
+    const { upcomingScope: _scope, ...without } = PREFS;
+    const kept = await browser.post('/api/profil/preferences', without);
+    expect(kept.json()).toEqual(PREFS);
+    const invalid = await browser.post('/api/profil/preferences', { ...PREFS, upcomingScope: 'x' });
+    expect(invalid.statusCode).toBe(400);
   });
 
   it('refuse une valeur inconnue et exige le jeton CSRF', async () => {

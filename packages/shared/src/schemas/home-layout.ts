@@ -61,6 +61,18 @@ export const HOME_EXTRA_WIDGETS = [
   'recommended',
   // Prévision du stockage (lot 38, admins).
   'storage_forecast',
+  // Place récupérable (ticket #377, admins).
+  'reclaimable',
+  // Bilan de la semaine (ticket #378).
+  'weekly_digest',
+  // Sous-titres manquants (ticket #379, Bazarr).
+  'subtitles',
+  // Statistiques des indexeurs (ticket #383, Prowlarr, admins).
+  'indexer_stats',
+  // Charge du serveur (ticket #382, TrueNAS, lectures, téléchargements, admins).
+  'server_load',
+  // Suivi des demandes (ticket #380, Seerr et Radarr ou Sonarr).
+  'request_tracking',
 ] as const;
 
 /**
@@ -78,6 +90,32 @@ export type HomeWidgetId = (typeof HOME_WIDGETS)[number];
 
 export function isHomeWidget(value: unknown): value is HomeWidgetId {
   return typeof value === 'string' && (HOME_WIDGETS as readonly string[]).includes(value);
+}
+
+/**
+ * Widgets réservés aux admins (ticket #396) : source unique de la règle. Le
+ * serveur les retire de la disposition d'un autre compte (lecture et
+ * enregistrement), le front ne les rend ni ne les propose ; les routes qui
+ * les alimentent sont elles-mêmes réservées aux admins (`/api/monitoring…`,
+ * widgets `notifications` et `reclaimable`) ou gardées par service.
+ */
+export const HOME_ADMIN_WIDGETS = [
+  'updates',
+  'notifications',
+  'storage_forecast',
+  'reclaimable',
+  'indexer_stats',
+  'server_load',
+] as const satisfies readonly HomeWidgetId[];
+
+export function isHomeAdminWidget(id: HomeWidgetId): boolean {
+  return (HOME_ADMIN_WIDGETS as readonly HomeWidgetId[]).includes(id);
+}
+
+/** Disposition sans les widgets que le rôle du compte ne permet pas. */
+export function homeLayoutForRole(layout: HomeLayout, admin: boolean): HomeLayout {
+  if (admin) return layout;
+  return { ...layout, widgets: layout.widgets.filter((item) => !isHomeAdminWidget(item.id)) };
 }
 
 interface Span {
@@ -118,7 +156,7 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   stats: size([6, 12, 12], [1, 2, 1], { allowed: ['s', 'm', 'l'], default: 'm' }),
   attention: size([4, 12, 6], [1, 5, 2]),
   queue: size([3, 12, 6], [1, 5, 2], COMPACT),
-  upcoming: size([6, 12, 12], [1, 3, 2], ROW),
+  upcoming: size([6, 12, 12], [2, 3, 2], ROW),
   trending: size([4, 12, 6], [2, 3, 2], ROW),
   downloads: size([4, 12, 6], [2, 4, 2]),
   requests: size([3, 12, 6], [1, 5, 1], COMPACT),
@@ -144,6 +182,12 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   jellyfin: size([4, 12, 6], [1, 5, 2]),
   recommended: size([4, 12, 12], [2, 3, 2], ROW),
   storage_forecast: size([3, 12, 6], [1, 5, 2]),
+  reclaimable: size([3, 12, 4], [1, 5, 2], COMPACT),
+  weekly_digest: size([3, 12, 6], [1, 4, 2], COMPACT),
+  subtitles: size([3, 12, 4], [1, 5, 2], COMPACT),
+  indexer_stats: size([3, 12, 6], [1, 5, 2], COMPACT),
+  server_load: size([3, 12, 6], [1, 4, 2], COMPACT),
+  request_tracking: size([3, 12, 6], [1, 5, 2], COMPACT),
 };
 
 const homeWidgetSchema = z.enum(HOME_WIDGETS);

@@ -241,6 +241,23 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
     case 'truenas':
       // WebSocket : sondé par `modules/truenas` (`DiagnoseDeps.truenas`).
       return null;
+    case 'glances': {
+      if (url === '') return null;
+      // API v5 : un Glances 4 répond 404 (« introuvable »). Utilisateur `glances` par défaut.
+      const login = user === '' && password !== '' ? 'glances' : user;
+      return {
+        baseUrl: url,
+        request: {
+          path: '/api/5/version',
+          headers: {
+            ...JSON_ACCEPT,
+            ...(login !== '' || password !== ''
+              ? { authorization: basicAuthHeader(login, password) }
+              : {}),
+          },
+        },
+      };
+    }
   }
 }
 

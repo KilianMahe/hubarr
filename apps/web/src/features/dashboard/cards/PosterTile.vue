@@ -21,13 +21,15 @@ defineProps<{
   progress?: number | null | undefined;
   /** Icône sans affiche (album, livre) ; par défaut film ou série selon `tv`. */
   icon?: string | undefined;
+  /** Sous-titre en couleur principale (sortie du jour). */
+  accent?: boolean | undefined;
 }>();
 const { t } = useI18n();
 const emit = defineEmits<{ open: [] }>();
 </script>
 
 <template>
-  <v-card width="140" rounded="lg" class="flex-shrink-0" @click="emit('open')">
+  <v-card width="140" rounded="lg" class="poster-tile flex-shrink-0" @click="emit('open')">
     <v-img :src="poster ?? ''" :aspect-ratio="2 / 3" cover class="bg-surface-alt">
       <template #error>
         <div class="d-flex align-center justify-center fill-height">
@@ -64,14 +66,23 @@ const emit = defineEmits<{ open: [] }>();
         data-test="poster-progress"
       />
     </v-img>
-    <div class="pa-2">
-      <div class="text-body-small font-weight-medium text-truncate" :title="title">{{ title }}</div>
-      <div class="text-label-small text-muted text-truncate">{{ subtitle }}</div>
+    <div class="poster-tile__text pa-2" :title="[title, subtitle].filter(Boolean).join(' · ')">
+      <div class="text-body-small font-weight-medium text-truncate">{{ title }}</div>
+      <div
+        class="text-label-small text-truncate"
+        :class="accent ? 'poster-tile__subtitle--accent' : 'text-muted'"
+      >
+        {{ subtitle }}
+      </div>
     </div>
   </v-card>
 </template>
 
 <style scoped>
+.poster-tile__subtitle--accent {
+  color: rgb(var(--v-theme-primary));
+  font-weight: 700;
+}
 .poster-tile__watched {
   position: absolute;
   left: 4px;

@@ -35,6 +35,7 @@ export const SERVICE_RELEASE_SOURCES: Partial<Record<ServiceId, ReleaseSource>> 
   jellyfin: { repo: 'jellyfin/jellyfin' },
   seerr: { repo: 'seerr-team/seerr' },
   tracearr: { repo: 'connorgallopo/Tracearr' },
+  glances: { repo: 'nicolargo/glances' },
 };
 
 /** Nombres de la version (`v5.0.2` → `[5, 0, 2]`), `null` si elle n'en contient pas. */

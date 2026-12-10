@@ -95,6 +95,7 @@ export {
   profileUpdateRequestSchema,
   profileWatchlistItemSchema,
   DEFAULT_USER_PREFERENCES,
+  UPCOMING_SCOPES,
   dockSchema,
   parseUserPreferences,
   userPreferencesRequestSchema,
@@ -102,6 +103,7 @@ export {
   type ProfileResponse,
   type ProfileUpdateRequest,
   type ProfileWatchlistItem,
+  type UpcomingScope,
   type UserPreferences,
   type UserPreferencesRequest,
 } from './schemas/profile';
@@ -365,6 +367,8 @@ export * from './schemas/calendar';
 export * from './schemas/search';
 export * from './schemas/dashboard';
 export * from './schemas/home-layout';
+export * from './schemas/glances';
+export * from './schemas/host';
 export * from './schemas/logs';
 export * from './schemas/audit';
 export * from './schemas/tasks';

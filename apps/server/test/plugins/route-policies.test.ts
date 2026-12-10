@@ -149,6 +149,7 @@ describe('toutes les routes de l’application', () => {
         "GET /api/tableau-de-bord/widget/plex",
         "GET /api/tableau-de-bord/widget/recent",
         "GET /api/tableau-de-bord/widget/recommendations",
+        "GET /api/tableau-de-bord/widget/request-tracking",
         "GET /api/tableau-de-bord/widget/requests",
         "GET /api/tableau-de-bord/widget/shortcuts",
         "GET /api/tableau-de-bord/widget/status",

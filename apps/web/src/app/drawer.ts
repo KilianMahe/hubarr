@@ -7,7 +7,7 @@
 //   active, ou un lien direct s'il n'y en a qu'une ; Maintenance pour les
 //   admins (onglets Nettoyage et Fichiers orphelins) ;
 // - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité ;
-// - INFRASTRUCTURE : TrueNAS ; Services (page Monitoring, compteur des
+// - INFRASTRUCTURE : TrueNAS, Glances et Hôte (admins) ; Services (page Monitoring, compteur des
 //   services qui répondent) pour les admins.
 // Un groupe qui ne garde qu'une entrée devient un lien direct vers elle.
 
@@ -35,8 +35,10 @@ import {
   msMovie,
   msPlayCircle,
   msRadar,
+  msSpeed,
   msTranslate,
   msTv,
+  msViewModule,
 } from '../components/symbols';
 import { ACTIVITY_ROUTE_NAMES } from '../features/activity/activity-nav';
 import { MAINTENANCE_ROUTE_NAMES } from '../features/maintenance/maintenance-nav';
@@ -314,8 +316,18 @@ export function buildDrawerSections(
           badge: 'health',
         }
       : null;
+  // Machine qui héberge Hubarr (admins, ticket #397) : sans configuration.
+  const host: DrawerServiceItem | null =
+    options.admin === true
+      ? { key: 'host', labelKey: 'sidebar.nav.host', icon: msSpeed, to: { name: 'host' } }
+      : null;
+  // Machine lue par Glances (admins, service configuré, ticket #398).
+  const glances =
+    options.admin === true ? single('glances', 'sidebar.nav.glances', msViewModule) : null;
   const infrastructureShown = present([
     single('truenas', 'sidebar.nav.truenas', msDns),
+    glances,
+    host,
     monitoring,
   ]);
   if (infrastructureShown.length > 0)

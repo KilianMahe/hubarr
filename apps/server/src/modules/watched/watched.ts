@@ -141,12 +141,8 @@ export interface ViewedSources {
   failed: number;
 }
 
-/** Lit les sources « Vu » du compte : Tracearr (en base) et serveurs reliés. */
-export async function viewedSources(
-  app: FastifyInstance,
-  user: UserRow,
-  access: AccessScope,
-): Promise<ViewedSources> {
+/** Sources « Vu » reliées au compte et lisibles par lui, sans les lire. */
+function linkedSources(app: FastifyInstance, user: UserRow, access: AccessScope) {
   const tracearrUserId =
     user.tracearrUserId !== null && isServiceConfigured(app.db, 'tracearr')
       ? user.tracearrUserId
@@ -155,6 +151,22 @@ export async function viewedSources(
     const id = linkedId(service, user);
     return id !== null && access.configured(service, 'personal') ? [{ service, id }] : [];
   });
+  return { tracearrUserId, servers };
+}
+
+/** Le compte a au moins une source « Vu » reliée (aucun appel aux serveurs). */
+export function hasViewedSource(app: FastifyInstance, user: UserRow, access: AccessScope): boolean {
+  const { tracearrUserId, servers } = linkedSources(app, user, access);
+  return tracearrUserId !== null || servers.length > 0;
+}
+
+/** Lit les sources « Vu » du compte : Tracearr (en base) et serveurs reliés. */
+export async function viewedSources(
+  app: FastifyInstance,
+  user: UserRow,
+  access: AccessScope,
+): Promise<ViewedSources> {
+  const { tracearrUserId, servers } = linkedSources(app, user, access);
   if (tracearrUserId === null && servers.length === 0) {
     return { linked: false, tracearrUserId: null, servers: [], failed: 0 };
   }

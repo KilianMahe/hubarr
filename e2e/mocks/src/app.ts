@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Serveur de faux upstreams. Chaque service simulé est monté sous
 // son propre préfixe (`/radarr`, puis `/sonarr`, `/qbittorrent`… au fil des
-// phases) avec ses fixtures, de faux canaux de notification (`/ntfy`, `/discord`, `/pushover`, `/webhook`), un faux GitHub (`/github`), un faux plex.tv (`/plextv`) et un faux fournisseur OpenID Connect (`/oidc`) ; `POST /<service>/__reset` remet son état à zéro.
+// phases) avec ses fixtures, de faux canaux de notification (`/ntfy`, `/discord`, `/pushover`, `/webhook`), un faux GitHub (`/github`), un faux plex.tv (`/plextv`) et un faux fournisseur OpenID Connect (`/oidc`), un faux Glances (`/glances`) ; `POST /<service>/__reset` remet son état à zéro.
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import { jellyfinMock } from './activity/jellyfin';
@@ -16,6 +16,7 @@ import {
   sabnzbdMock,
   transmissionMock,
 } from './downloads/routes';
+import { glancesMock, glancesV4Mock } from './glances/routes';
 import { githubMock } from './github/routes';
 import { plexTvMock } from './plex-tv/routes';
 import { ntfyMock } from './ntfy/routes';
@@ -58,6 +59,7 @@ export const MOCKED_SERVICES = [
   'plextv',
   'oidc',
   'truenas',
+  'glances',
 ] as const;
 
 export function buildMocks(): FastifyInstance {
@@ -95,6 +97,8 @@ export function buildMocks(): FastifyInstance {
   void app.register(oidcMock, { prefix: '/oidc' });
   // WebSocket : `/truenas/api/current`, `/truenas/websocket`, `/truenas-2410/websocket`.
   void app.register(trueNasMock);
+  void app.register(glancesMock, { prefix: '/glances' });
+  void app.register(glancesV4Mock, { prefix: '/glances-v4' });
 
   return app;
 }

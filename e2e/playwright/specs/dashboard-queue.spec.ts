@@ -60,3 +60,19 @@ test('file d’attente Sonarr : import manuel depuis la ligne bloquée', async (
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await expect(manage).toHaveCount(0, { timeout: 15_000 });
 });
+
+test('accueil mobile : files d’attente en S, compteur et flèche vers la file', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'La taille S est propre à la grille mobile.');
+  await page.goto('/tableau-de-bord');
+  const card = page.getByTestId('card-queue');
+  // Disposition par défaut : « Files d'attente » en S, variante accent (#373).
+  await expect(card).toHaveClass(/dash-card--accent/);
+  await expect(card.getByTestId('queue-total')).toHaveText(/^[1-9]\d*$/, { timeout: 15_000 });
+  await expect(card.getByTestId('queue-average')).toContainText('%');
+  await expect(card.getByTestId('dashboard-queue-row')).toHaveCount(0);
+  await card.locator('.dash-card__link').click();
+  await expect(page).toHaveURL(/\/file-attente$/);
+});

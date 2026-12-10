@@ -26,6 +26,7 @@ import NetworkWidget from './NetworkWidget.vue';
 import DisksSection from './DisksSection.vue';
 import PoolWidget from './PoolWidget.vue';
 import TrueNasSettingsDialog from './TrueNasSettingsDialog.vue';
+import './widgets.css';
 import {
   alertTone,
   uptimeParts,
@@ -152,7 +153,7 @@ const chartEmpty = computed(() => {
 </script>
 
 <template>
-  <v-container fluid class="truenas hb-page" data-test="truenas-view">
+  <v-container fluid class="truenas widget-page hb-page" data-test="truenas-view">
     <PageHeader
       service="truenas"
       :title="t('truenas.title')"
@@ -316,33 +317,5 @@ const chartEmpty = computed(() => {
   .truenas__chart {
     padding: 18px 22px;
   }
-}
-</style>
-
-<style>
-/* Widgets de la page (cartes de `features/truenas`) : en-tête commun. */
-.truenas .widget {
-  display: flex;
-  flex-direction: column;
-  padding: 16px;
-}
-.truenas .widget__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.truenas .widget__title {
-  margin: 0 0 8px;
-  font-family: var(--hb-font-heading);
-  font-size: 16px;
-  font-weight: 600;
-}
-.truenas .widget__head .widget__title {
-  margin-bottom: 0;
-}
-.truenas .widget__subtitle {
-  margin: -4px 0 12px;
-  font-size: 0.8125rem;
 }
 </style>

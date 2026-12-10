@@ -92,6 +92,10 @@ import {
 } from './modules/plex-languages/routes';
 import { PlexLanguageService } from './modules/plex-languages/service';
 import { OrphanService } from './modules/orphans/service';
+import { glancesRoutes } from './modules/glances/routes';
+import { GlancesService } from './modules/glances/service';
+import { hostRoutes } from './modules/host/routes';
+import { HostService } from './modules/host/service';
 import { trueNasRoutes } from './modules/truenas/routes';
 import { TrueNasService } from './modules/truenas/service';
 import { StorageForecaster } from './modules/storage/service';
@@ -154,6 +158,10 @@ declare module 'fastify' {
     plexLanguages: PlexLanguageService;
     /** TrueNAS : connexion WebSocket, aperçu, mesures et alertes. */
     truenas: TrueNasService;
+    /** Machine qui héberge Hubarr : aperçu, mesures et alertes (ticket #397). */
+    host: HostService;
+    /** Machine lue par Glances : aperçu, conteneurs, mesures (ticket #398). */
+    glances: GlancesService;
     /** Prévision du stockage : relevé horaire des volumes, tendance, notification (lot 38). */
     storage: StorageForecaster;
     /** Résumé de la semaine : envoi hebdomadaire de la notification (lot 39). */
@@ -195,6 +203,11 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
    * qui lancent les passages eux-mêmes (`app.monitoring.tick()`).
    */
   monitoring?: boolean;
+  /**
+   * Mesures de l'hôte relevées à chaque passage du monitoring (serveur réel) ;
+   * les tests appellent `app.host.tick()` sur un `HostService` dédié.
+   */
+  hostMetrics?: boolean;
   /** Démarre le sondeur des téléchargements bloqués (serveur réel) ; les tests appellent `tick()`. */
   stalledWatch?: boolean;
   /** Démarre le sondeur des demandes Seerr (serveur réel) ; les tests appellent `tick()`. */
@@ -288,6 +301,14 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       resolve: options.resolve,
     }),
   );
+  app.decorate(
+    'host',
+    new HostService(app, {
+      ...(options.now ? { now: options.now } : {}),
+      sampling: options.hostMetrics === true,
+    }),
+  );
+  app.decorate('glances', new GlancesService(app, options.now ? { now: options.now } : {}));
   app.decorate('storage', new StorageForecaster(app, options.now ? { now: options.now } : {}));
   app.decorate('downloadsDone', new DownloadCompletionTracker(app));
   app.decorate('stalled', new StalledWatcher(app, options.now ? { now: options.now } : {}));
@@ -332,6 +353,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     await app.plexLanguages.idle();
     await app.weeklyDigest.idle();
     app.truenas.close();
+    app.host.close();
     await app.watchSync.idle();
     await app.activityHistory.idle();
     await app.tasks.idle();
@@ -378,6 +400,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(stalledActionRoutes);
   void app.register(playbackAlertRoutes);
   void app.register(trueNasRoutes);
+  void app.register(hostRoutes);
+  void app.register(glancesRoutes);
   void app.register(logsRoutes);
   void app.register(auditAdminRoutes);
   void app.register(auditProfileRoutes);

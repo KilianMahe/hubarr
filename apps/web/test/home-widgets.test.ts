@@ -2,7 +2,14 @@
 // Widgets du lot 9.2 : conditions d'affichage du catalogue et logique pure
 // (« Reprendre », mises à jour signalées).
 
-import type { DashboardPage, MonitoredService, ProgressItem, UpcomingItem } from '@hubarr/shared';
+import type {
+  DashboardPage,
+  DashboardReclaimable,
+  HomeWidgetId,
+  MonitoredService,
+  ProgressItem,
+  UpcomingItem,
+} from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
 import {
   pendingUpdates,
@@ -15,12 +22,13 @@ import {
   todayReleases,
   upcomingRef,
   resumeItems,
+  reclaimableState,
 } from '../src/features/dashboard/dashboard-api';
 import {
-  HOME_WIDGET_DEFS,
   groupServices,
   groupedCatalog,
   type HomeWidgetGroup,
+  widgetAvailable,
 } from '../src/features/dashboard/home-widgets';
 
 const none: DashboardPage['configured'] = {
@@ -34,6 +42,10 @@ const none: DashboardPage['configured'] = {
   emby: false,
   jellyfin: false,
   plex: false,
+  lidarr: false,
+  chaptarr: false,
+  bazarr: false,
+  prowlarr: false,
   resume: false,
   truenas: false,
   gluetun: false,
@@ -71,8 +83,7 @@ const monitored = (name: string, update: MonitoredService['update']): MonitoredS
 
 describe('widgets du lot 9.2', () => {
   it('chaque widget suit son service ; « Mises à jour » réservé aux admins', () => {
-    const available = (id: keyof typeof HOME_WIDGET_DEFS, c = none, viewer = user) =>
-      HOME_WIDGET_DEFS[id].available(c, viewer);
+    const available = (id: HomeWidgetId, c = none, viewer = user) => widgetAvailable(id, c, viewer);
     expect(available('status')).toBe(true);
     expect(available('updates')).toBe(false);
     expect(available('updates', none, admin)).toBe(true);
@@ -96,6 +107,38 @@ describe('widgets du lot 9.2', () => {
     expect(available('today')).toBe(false);
     expect(available('today', { ...none, radarr: true })).toBe(true);
     expect(available('search', { ...none, sonarr: true })).toBe(true);
+    // Place récupérable (#377) : admins, avec Radarr ou Sonarr.
+    expect(available('reclaimable', { ...none, radarr: true })).toBe(false);
+    expect(available('reclaimable', none, admin)).toBe(false);
+    expect(available('reclaimable', { ...none, sonarr: true }, admin)).toBe(true);
+    // Sous-titres manquants (#379) : il faut Bazarr lisible.
+    expect(available('subtitles')).toBe(false);
+    expect(available('subtitles', { ...none, bazarr: true })).toBe(true);
+    // Suivi des demandes (#380) : Seerr et Radarr ou Sonarr, quel que soit le rôle.
+    expect(available('request_tracking', { ...none, seerr: true })).toBe(false);
+    expect(available('request_tracking', { ...none, seerr: true, sonarr: true })).toBe(true);
+    expect(available('request_tracking', { ...none, radarr: true })).toBe(false);
+    // Statistiques des indexeurs (#383) : admins, Prowlarr lisible.
+    expect(available('indexer_stats', { ...none, prowlarr: true })).toBe(false);
+    expect(available('indexer_stats', { ...none, prowlarr: true }, admin)).toBe(true);
+    expect(available('indexer_stats', none, admin)).toBe(false);
+    // Charge du serveur (#382) : admins, deux sources parmi la machine (TrueNAS, à
+    // défaut l'hôte de Hubarr, #397), lectures, téléchargements.
+    const twoSources = { ...none, truenas: true, downloads: true };
+    expect(available('server_load', twoSources)).toBe(false);
+    expect(available('server_load', twoSources, admin)).toBe(true);
+    expect(available('server_load', { ...none, truenas: true }, admin)).toBe(false);
+    expect(available('server_load', none, admin)).toBe(false);
+    expect(available('server_load', { ...none, emby: true, jellyfin: true }, admin)).toBe(true);
+    expect(available('server_load', { ...none, tautulli: true, downloads: true }, admin)).toBe(
+      true,
+    );
+    // Bilan de la semaine (#378) : un des services du résumé, quel que soit le rôle.
+    expect(available('weekly_digest')).toBe(false);
+    for (const id of ['radarr', 'lidarr', 'chaptarr', 'tautulli', 'plex'] as const) {
+      expect(available('weekly_digest', { ...none, [id]: true }), id).toBe(true);
+    }
+    expect(available('weekly_digest', { ...none, seerr: true })).toBe(false);
   });
 
   it('catalogue rangé par groupe de service, dans l’ordre des groupes', () => {
@@ -159,6 +202,8 @@ describe('sorties du jour', () => {
   const release = (over: Partial<UpcomingItem>): UpcomingItem => ({
     type: 'episode',
     id: 1,
+    tmdbId: null,
+    tvdbId: null,
     title: 'Série',
     year: null,
     episodeCode: 'S01E01',
@@ -198,8 +243,7 @@ describe('sorties du jour', () => {
 
 describe('widgets du lot 9.3', () => {
   it('débit avec un client ou Gluetun ; notifications aux admins ; raccourcis pour tous', () => {
-    const available = (id: keyof typeof HOME_WIDGET_DEFS, c = none, viewer = user) =>
-      HOME_WIDGET_DEFS[id].available(c, viewer);
+    const available = (id: HomeWidgetId, c = none, viewer = user) => widgetAvailable(id, c, viewer);
     expect(available('throughput')).toBe(false);
     expect(available('throughput', { ...none, downloads: true })).toBe(true);
     expect(available('throughput', { ...none, gluetun: true })).toBe(true);
@@ -268,5 +312,38 @@ describe('widgets du lot 9.3', () => {
   it('indication sous un raccourci : chemin d’une page, hôte d’une adresse', () => {
     expect(shortcutHint('/films')).toBe('/films');
     expect(shortcutHint('https://nas.example.com:8443/ui')).toBe('nas.example.com:8443');
+  });
+});
+
+describe('place récupérable (#377)', () => {
+  const part = (patch: Partial<DashboardReclaimable['cleanup']> = {}) => ({
+    computedAt: '2026-12-01T08:00:00.000Z',
+    running: false,
+    error: null,
+    count: 0,
+    bytes: 0,
+    ...patch,
+  });
+  const state = (cleanup = part(), orphans = part()) =>
+    reclaimableState({ cleanup, orphans, top: [] });
+
+  it('total des deux calculs ; rien à récupérer seulement si les deux ont réussi', () => {
+    expect(state(part({ bytes: 5, count: 1 }), part({ bytes: 2, count: 1 }))).toEqual({
+      bytes: 7,
+      never: false,
+      running: false,
+      empty: false,
+    });
+    expect(state().empty).toBe(true);
+    expect(state(part(), part({ computedAt: null })).empty).toBe(false);
+    expect(state(part(), part({ error: 'no_instance' })).empty).toBe(false);
+    expect(state(part({ running: true })).running).toBe(true);
+  });
+
+  it('jamais calculé : ni résultat ni échec des deux côtés', () => {
+    const never = part({ computedAt: null });
+    expect(state(never, never).never).toBe(true);
+    expect(state(never, part({ computedAt: null, error: 'no_instance' })).never).toBe(false);
+    expect(state(never, part()).never).toBe(false);
   });
 });

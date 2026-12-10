@@ -2,10 +2,12 @@
 <script setup lang="ts">
 // Dernières notifications (lot 9.3, admins) : derniers envois, tous canaux (titre,
 // heure, type d'événement, motif d'un échec), comme l'historique des
-// Paramètres › Notifications, vers lequel mène le lien de la carte.
+// Paramètres › Notifications, vers lequel mène le lien de la carte. Autant
+// de lignes que la case en contient (`v-fit`, ticket #372).
 import type { NotificationLogEntry } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { vFit } from '../../../app/fit';
 import { useFormat } from '../../../app/format';
 import StatusChip from '../../../components/ds/StatusChip.vue';
 import { dashboardApi } from '../dashboard-api';
@@ -47,7 +49,7 @@ const errorText = (entry: NotificationLogEntry) =>
     >
       {{ t('dashboard.notifications.empty') }}
     </p>
-    <v-list v-else density="compact" class="bg-transparent pa-0">
+    <v-list v-else v-fit.floor density="compact" class="bg-transparent pa-0">
       <v-list-item
         v-for="entry in query.data.value?.items ?? []"
         :key="entry.id"

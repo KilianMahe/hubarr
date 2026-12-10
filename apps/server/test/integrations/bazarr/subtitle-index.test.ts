@@ -141,6 +141,8 @@ describe('statuts (BazarrSubtitleIndexTest)', () => {
     expect(data.grid.languages).toEqual(['de', 'fr']);
     expect(data.candidates).toHaveLength(32);
     expect(data.candidates[0]?.missingCount).toBe(5);
+    // Cinq sous-titres de la même langue : une langue, sans doublon (#379).
+    expect(data.candidates[0]?.missingLangs).toHaveLength(1);
     const series = buildSeriesDatasets([
       { sonarrSeriesId: 2, title: 'S', year: '2019', profileId: null },
     ]);

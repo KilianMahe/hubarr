@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../../app/format';
 import { msDatabase, msWarning } from '../../../components/symbols';
 import { forecastText, useStorageForecast, volumeTone } from '../../monitoring/monitoring-api';
+import { vFit } from '../../../app/fit';
 import DashCard from './DashCard.vue';
 
 const { t, n } = useI18n();
@@ -40,7 +41,7 @@ const rows = computed(() =>
     >
       {{ t('dashboard.storage_forecast.empty') }}
     </p>
-    <ul v-else class="storage-forecast">
+    <ul v-else v-fit.floor class="storage-forecast">
       <li v-for="row in rows" :key="row.volume.key" data-test="storage-forecast-row">
         <div class="d-flex align-center ga-2">
           <span class="text-title-small text-truncate" :title="row.volume.name">{{

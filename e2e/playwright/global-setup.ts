@@ -19,6 +19,7 @@ import {
   SONARR_KEY,
   TMDB_KEY,
   TRUENAS_KEY,
+  GLANCES_PASSWORD,
 } from './specs/env';
 
 async function csrf(api: APIRequestContext): Promise<string> {
@@ -82,6 +83,8 @@ export default async function globalSetup(): Promise<void> {
       tmdb: { apiKey: TMDB_KEY },
       // Faux TrueNAS en http (ws://) : l'avertissement d'adresse en clair s'affiche.
       truenas: { url: `${MOCKS_URL}/truenas`, apiKey: TRUENAS_KEY },
+      // Mot de passe seul : utilisateur `glances` par défaut (ticket #398).
+      glances: { url: `${MOCKS_URL}/glances`, password: GLANCES_PASSWORD },
     },
   });
   await mkdir('.auth', { recursive: true });

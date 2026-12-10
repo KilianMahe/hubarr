@@ -30,6 +30,10 @@ export const SETTING_KEYS = {
   playbackAlerts: 'playback_alerts',
   /** Seuils des alertes TrueNAS (`modules/truenas`). */
   truenas: 'truenas',
+  /** Seuils des alertes de l'hôte et interfaces masquées (`modules/host`). */
+  host: 'host',
+  /** Page Glances (`modules/glances`) : nom affiché, interfaces masquées. */
+  glances: 'glances',
   /** Connexion avec Plex (`modules/plex-auth`). */
   plexAuth: 'plex_auth',
   /** Identifiant client de Hubarr auprès de plex.tv, tiré une fois. */
