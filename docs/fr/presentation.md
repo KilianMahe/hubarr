@@ -30,7 +30,7 @@ Hubarr ne remplace aucun de ces services : il les **pilote** par leurs API. Il a
 - **Monitoring et notifications** : état, latence et disponibilité de chaque service, widgets TrueNAS, alertes par ntfy, Discord, Pushover, webhook signé ou notifications du navigateur. → [Monitoring](./monitoring.md), [Notifications](./notifications.md)
 - **Accueil** : chaque compte dispose ses propres widgets (sorties, files d'attente, demandes, activité, débit, raccourcis…) sur une grille, sous une liste **À faire** de ce qui demande votre attention. → [Tableau de bord](./tableau-de-bord.md)
 - **Utilisateurs et accès** : administrateurs et utilisateurs, accès en lecture, demande ou écriture par service et par instance, connexion avec Plex et import des utilisateurs Plex, journal d'activité. → [Utilisateurs et accès](./utilisateurs.md)
-- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, dock flottant, appui long pour sélectionner, tirer pour actualiser ; thèmes sombre et clair, français et anglais. → [Application mobile](./application-mobile.md)
+- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, dock flottant, appui long pour sélectionner, tirer pour actualiser ; thèmes sombre et clair, français, anglais, espagnol, allemand, italien et portugais européen. → [Application mobile](./application-mobile.md)
 
 ## Utilisateurs et rôles
 
@@ -137,7 +137,7 @@ Réservés à l'administrateur : connexion et test des services, instances Radar
 
 ## Langues, thème et accessibilité
 
-L'interface est disponible en **français** et en **anglais**. Hubarr a un thème unique, sombre par défaut, avec une variante claire : **Paramètres → Affichage** (administrateurs) propose **Clair**, **Sombre** ou **Auto** (suit le système), le bouton clair/sombre du bas du menu latéral (de la page **Plus** sur mobile) passe de l'une à l'autre, et le choix est mémorisé par chaque navigateur. Chaque service est repéré par un petit carré de couleur devant son nom. L'interface utilise Sora pour les titres et DM Sans pour le texte et les chiffres, avec JetBrains Mono seulement pour le code (journaux, chemins), toutes servies par Hubarr lui-même. L'interface se manipule au clavier et respecte les contrastes recommandés.
+L'interface est disponible en **français**, en **anglais**, en **espagnol**, en **allemand**, en **italien** et en **portugais européen**. Hubarr a un thème unique, sombre par défaut, avec une variante claire : **Paramètres → Affichage** (administrateurs) propose **Clair**, **Sombre** ou **Auto** (suit le système), le bouton clair/sombre du bas du menu latéral (de la page **Plus** sur mobile) passe de l'une à l'autre, et le choix est mémorisé par chaque navigateur. Chaque service est repéré par un petit carré de couleur devant son nom. L'interface utilise Sora pour les titres et DM Sans pour le texte et les chiffres, avec JetBrains Mono seulement pour le code (journaux, chemins), toutes servies par Hubarr lui-même. L'interface se manipule au clavier et respecte les contrastes recommandés.
 
 ## Origine
 

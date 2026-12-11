@@ -751,6 +751,19 @@ function plexRecentAdditions(): {
   ];
 }
 
+/**
+ * Épisodes des Veilleurs listés en pages (tâche `plex_episode_tba_refresh`) :
+ * deux saisons de 9 épisodes, dont le dernier encore en « TBA » et un ancien
+ * resté en « tbd » ; les autres ont un titre, ou le titre par défaut de Plex.
+ */
+function plexShowEpisodes(): { ratingKey: string; type: string; title: string }[] {
+  return Array.from({ length: 18 }, (_, i) => ({
+    ratingKey: String(5200 + i),
+    type: 'episode',
+    title: i === 17 ? 'TBA' : i === 3 ? ' tbd ' : i === 16 ? 'Episode 17' : `Veille ${i + 1}`,
+  }));
+}
+
 /** Épisodes des Veilleurs vus par utilisateur (suivi de lecture, lot 8.2). */
 const PLEX_VIEWED: Record<string, number> = { [PLEX_TOKEN]: 18, [plexShareToken(101)]: 5 };
 
@@ -886,6 +899,20 @@ export const plexMock: FastifyPluginAsync = async (app) => {
       if (request.query['X-Plex-Container-Size'] === '0') {
         const total = request.query.type === '4' ? section.episodes : items.length;
         return { MediaContainer: { size: 0, totalSize: total } };
+      }
+      // Liste paginée des épisodes (épisodes restés en TBA, `X-Plex-Container-Start`) :
+      // titres et identifiants, dont deux encore en TBA/TBD.
+      const start = request.query['X-Plex-Container-Start'];
+      if (
+        start !== undefined &&
+        request.query['viewCount>>'] === undefined &&
+        request.query.type === '4' &&
+        section.type === 'show'
+      ) {
+        const all = plexShowEpisodes();
+        const from = Number(start);
+        const page = all.slice(from, from + Number(request.query['X-Plex-Container-Size'] ?? 50));
+        return { MediaContainer: { size: page.length, totalSize: all.length, Metadata: page } };
       }
       // Ajouts récents (actualisation des métadonnées, lot 42, filtre `addedAt>>=`) :
       // un film et deux épisodes des Veilleurs, ajoutés à l'instant.

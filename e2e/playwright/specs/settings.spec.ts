@@ -237,6 +237,47 @@ test('paramètres : tâche quotidienne à heure fixe (métadonnées Plex)', asyn
   await expect(status).toContainText('aucun passage planifié');
 });
 
+test('paramètres : tâche hebdomadaire (épisodes Plex restés en TBA)', async ({ page }) => {
+  await page.goto('/admin/settings');
+  await openSection(page, 'tasks');
+  const card = page.locator('[data-task="plex_episode_tba_refresh"]');
+  const toggle = card.getByTestId('task-enabled').locator('input');
+  const day = card.getByTestId('task-day');
+  const time = card.getByTestId('task-time').locator('input');
+  const status = card.getByTestId('task-status');
+
+  // Chaque lundi à 03:00 par défaut, sans choix de fréquence.
+  await expect(card.getByTestId('task-mode')).toContainText('Chaque semaine');
+  await expect(card.getByTestId('task-interval')).toHaveCount(0);
+  await expect(day).toContainText('Lundi');
+  await expect(time).toHaveValue('03:00');
+
+  await toggle.check();
+  await expect(status).toContainText('Prochain passage');
+  const saved = page.waitForResponse((response) =>
+    response.url().endsWith('/tasks/plex_episode_tba_refresh/save'),
+  );
+  await day.click();
+  await page.getByRole('option', { name: 'Dimanche', exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(day).toContainText('Dimanche');
+
+  // Le faux Plex a deux épisodes encore en TBA (« TBA » et « tbd »).
+  await card.getByTestId('task-run').click();
+  await expect(status).toContainText('2 épisodes actualisés');
+
+  // Remise par défaut.
+  const reset = page.waitForResponse((response) =>
+    response.url().endsWith('/tasks/plex_episode_tba_refresh/save'),
+  );
+  await day.click();
+  await page.getByRole('option', { name: 'Lundi', exact: true }).click();
+  expect((await reset).ok()).toBe(true);
+  await toggle.uncheck();
+  await expect(status).toContainText('aucun passage planifié');
+});
+
 test('paramètres : canaux de notification, test par canal, webhook signé', async ({
   page,
   request,
@@ -351,6 +392,43 @@ test('paramètres : canaux de notification, test par canal, webhook signé', asy
   }
   await expect(section.getByTestId('channels-empty')).toBeVisible();
   await expect(log).toHaveCount(before + 5);
+});
+
+test('paramètres : langues de Hubarr sous leur nom natif, Aide dans la langue de l’interface', async ({
+  page,
+}) => {
+  await page.goto('/admin/settings/interface/languages');
+  const select = page.locator('[data-test="hubarr-ui"]');
+  await expect(select).toContainText('Français');
+  // Rien n'est enregistré : la langue de l'instance est partagée avec les autres specs.
+  await select.click();
+  await expect(page.getByRole('option', { name: 'English', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Français', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Español', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Deutsch', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Italiano', exact: true })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Português', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Aperçu ponctuel en anglais : la documentation anglaise, à la racine.
+  await page.goto('/a-propos?_locale=en');
+  await expect(page.getByTestId('page-title')).toHaveText('About');
+  await expect(page.getByTestId('about-link-help')).toHaveAttribute('href', 'docs/');
+  // En espagnol : l'interface traduite et la documentation sous /docs/es/.
+  await page.goto('/a-propos?_locale=es');
+  await expect(page.getByTestId('page-title')).toHaveText('Acerca de');
+  await expect(page.getByTestId('about-link-help')).toHaveAttribute('href', 'docs/es/');
+  // En allemand : de même sous /docs/de/.
+  await page.goto('/a-propos?_locale=de');
+  await expect(page.getByTestId('page-title')).toHaveText('Über');
+  await expect(page.getByTestId('about-link-help')).toHaveAttribute('href', 'docs/de/');
+  // En italien : de même sous /docs/it/.
+  await page.goto('/a-propos?_locale=it');
+  await expect(page.getByTestId('page-title')).toHaveText('Informazioni');
+  await expect(page.getByTestId('about-link-help')).toHaveAttribute('href', 'docs/it/');
+  // En portugais européen : code `pt-PT`, documentation sous /docs/pt/.
+  await page.goto('/a-propos?_locale=pt-PT');
+  await expect(page.getByTestId('page-title')).toHaveText('Sobre');
+  await expect(page.getByTestId('about-link-help')).toHaveAttribute('href', 'docs/pt/');
 });
 
 test('page À propos par l’icône du menu : Aide et Code source, réglages par l’icône', async ({

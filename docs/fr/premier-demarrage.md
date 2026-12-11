@@ -6,7 +6,7 @@ Au premier lancement, Hubarr ouvre son assistant d'installation : tant que le co
 
 L'écran d'accueil présente ce que couvre Hubarr : bibliothèques (Radarr, Sonarr, Lidarr, Chaptarr), découverte et demandes (TMDB, Seerr), téléchargements (clients torrent et Usenet, Gluetun), indexeurs et sous-titres (Prowlarr, Bazarr), activité (Plex, Emby, Jellyfin, Tautulli, Tracearr) et surveillance (disponibilité des services, TrueNAS, notifications, résumé de la semaine).
 
-Choisissez la langue de l'interface (français ou anglais) en haut à droite. Elle devient la langue par défaut de l'instance.
+L'assistant s'ouvre dans la langue du navigateur quand Hubarr la prend en charge, en anglais sinon. Choisissez la langue de l'interface en haut à droite, chaque langue étant nommée dans sa propre langue : elle devient la langue par défaut de l'instance. Tant qu'aucune langue n'est choisie, chaque navigateur reçoit la sienne.
 
 ## 2. Compte administrateur
 

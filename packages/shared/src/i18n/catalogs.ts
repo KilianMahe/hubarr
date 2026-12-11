@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Catalogues de traductions FR et EN (importés de Prismarr).
+// Catalogues de traductions, un par langue de `SUPPORTED_LOCALES`.
 //
 // Chaque langue est un fichier JSON chargé à la demande (import dynamique) :
-// Vite en fait un chunk séparé, seule la langue active est téléchargée.
+// Vite en fait un chunk séparé, seule la langue active est téléchargée. Les
+// chemins restent littéraux (Vite, tsup et tsx les résolvent sans glob) ; le
+// type `Record<Locale, …>` refuse une langue ajoutée sans son chargeur.
 // Clés hiérarchiques `section.sous_section.element`, valeurs au format ICU.
 
 import type { Locale } from '../constants/i18n';
@@ -15,6 +17,10 @@ export interface MessageCatalog {
 const LOADERS: Record<Locale, () => Promise<MessageCatalog>> = {
   en: () => import('./en.json').then((module) => module.default),
   fr: () => import('./fr.json').then((module) => module.default),
+  es: () => import('./es.json').then((module) => module.default),
+  de: () => import('./de.json').then((module) => module.default),
+  it: () => import('./it.json').then((module) => module.default),
+  'pt-PT': () => import('./pt-PT.json').then((module) => module.default),
 };
 
 export function loadMessages(locale: Locale): Promise<MessageCatalog> {

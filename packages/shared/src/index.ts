@@ -10,7 +10,17 @@ export {
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
 } from './constants/auth';
-export { DEFAULT_LOCALE, SUPPORTED_LOCALES, isLocale, type Locale } from './constants/i18n';
+export {
+  DEFAULT_LOCALE,
+  LOCALE_INFO,
+  SUPPORTED_LOCALES,
+  isLocale,
+  matchLocale,
+  parseAcceptLanguage,
+  preferredLocale,
+  type Locale,
+  type LocaleInfo,
+} from './constants/i18n';
 export { flattenMessages, loadMessages, type MessageCatalog } from './i18n/catalogs';
 export { IcuMessageCache, type IcuErrorHandler, type MessageValues } from './i18n/icu';
 export {

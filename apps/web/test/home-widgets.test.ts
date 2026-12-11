@@ -11,6 +11,7 @@ import type {
   UpcomingItem,
 } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
+import { i18n, setLocale } from '../src/app/plugins/i18n';
 import {
   pendingUpdates,
   primaryInterface,
@@ -25,6 +26,7 @@ import {
   reclaimableState,
 } from '../src/features/dashboard/dashboard-api';
 import {
+  HOME_WIDGET_DEFS,
   groupServices,
   groupedCatalog,
   type HomeWidgetGroup,
@@ -346,5 +348,19 @@ describe('place récupérable (#377)', () => {
     expect(state(never, never).never).toBe(true);
     expect(state(never, part({ computedAt: null, error: 'no_instance' })).never).toBe(false);
     expect(state(never, part()).never).toBe(false);
+  });
+});
+
+// Ticket #436 : chaque widget du catalogue a son nom et sa description dans
+// les deux langues, sans quoi la boîte d'ajout affiche la clé brute.
+describe('textes du catalogue des widgets', () => {
+  it.each(['fr', 'en'] as const)('nom et description de chaque widget (%s)', async (locale) => {
+    await setLocale(locale);
+    const missing = Object.entries(HOME_WIDGET_DEFS).flatMap(([id, def]) =>
+      [def.labelKey, `dashboard.layout.catalog.describe.${id}`].filter(
+        (key) => !i18n.global.te(key, locale),
+      ),
+    );
+    expect(missing).toEqual([]);
   });
 });

@@ -33,7 +33,7 @@ export const taskRoutes: FastifyPluginAsync = async (instance) => {
       config: {
         audit: {
           action: 'settings.update',
-          fields: ['enabled', 'mode', 'intervalMinutes', 'dailyTime'],
+          fields: ['enabled', 'mode', 'intervalMinutes', 'dailyTime', 'weeklyDay'],
         },
       },
       schema: {

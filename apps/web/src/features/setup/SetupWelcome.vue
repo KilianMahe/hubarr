@@ -3,7 +3,7 @@
 // Étape 1 de l'assistant (`setup/welcome.html.twig`) : langue de l'instance,
 // présentation de ce qu'offre Hubarr (ticket #331), puis le compte
 // administrateur.
-import { SUPPORTED_LOCALES, isLocale, type Locale } from '@hubarr/shared';
+import { LOCALE_INFO, SUPPORTED_LOCALES, isLocale, type Locale } from '@hubarr/shared';
 import {
   msDownload,
   msExplore,
@@ -31,9 +31,10 @@ const FEATURES = [
   { icon: msLiveTv, key: 'activity' },
   { icon: msMonitorHeart, key: 'monitoring' },
 ] as const;
+// Chaque langue sous son nom natif, pour qu'on retrouve la sienne.
 const languages = SUPPORTED_LOCALES.map((code) => ({
   value: code,
-  title: t(`setup.step.welcome.language.${code}`),
+  title: LOCALE_INFO[code].nativeName,
 }));
 
 /** Langue gardée en session, puis promue langue de l'instance avec l'admin. */

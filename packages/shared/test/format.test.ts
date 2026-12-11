@@ -102,6 +102,11 @@ describe('tailles et débits', () => {
     expect(formatBytes(1048576, 'en', 0)).toBe('1 MB');
     expect(byteUnits('fr').GB).toBe('Go');
     expect(byteUnits('de').GB).toBe('GB');
+    expect(byteUnits('es').GB).toBe('GB');
+    expect(byteUnits('it').GB).toBe('GB');
+    expect(byteUnits('pt-PT').GB).toBe('GB');
+    expect(byteUnits('fr-CA').GB).toBe('Go');
+    expect(byteUnits('xx').GB).toBe('GB');
   });
 });
 
@@ -113,6 +118,8 @@ describe('options d’affichage', () => {
       expect(keys.has(spec.labelKey), spec.labelKey).toBe(true);
       if ('helpKey' in spec) expect(keys.has(spec.helpKey), spec.helpKey).toBe(true);
       if (spec.type !== 'select' || !('options' in spec)) continue;
+      // Langues : noms natifs de `LOCALE_INFO`, sans clé de traduction.
+      if (key === 'display_language') continue;
       for (const value of spec.options) {
         const label = displayOptionLabelKey(key as keyof typeof DISPLAY_OPTIONS, value);
         expect(keys.has(label), label).toBe(true);

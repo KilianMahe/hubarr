@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Prochain passage d'une tâche quotidienne (`nextDailyRun`), en heure locale :
-// fuseau fixé à Europe/Paris pour couvrir les changements d'heure.
+// Prochain passage d'une tâche quotidienne (`nextDailyRun`) ou hebdomadaire
+// (`nextWeeklyRun`), en heure locale : fuseau fixé à Europe/Paris pour couvrir
+// les changements d'heure.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { nextDailyRun } from '../../../src/modules/tasks/scheduler';
+import { nextDailyRun, nextWeeklyRun } from '../../../src/modules/tasks/scheduler';
 
 const previousTz = process.env.TZ;
 beforeAll(() => {
@@ -40,5 +41,35 @@ describe('nextDailyRun', () => {
     expect(next('2026-10-25T12:00:00Z', '00:00')).toBe('2026-10-25T23:00:00.000Z');
     // 02:30 doublé le 25/10 : la première occurrence (UTC+2) seulement.
     expect(next('2026-10-24T23:00:00Z', '02:30')).toBe('2026-10-25T00:30:00.000Z');
+  });
+});
+
+const nextWeekly = (after: string, day: number, time: string) =>
+  new Date(nextWeeklyRun(utc(after), day, time)).toISOString();
+
+describe('nextWeeklyRun', () => {
+  // Le vendredi 04/12/2026 à 10:00 à Paris (UTC+1).
+  const friday = '2026-12-04T09:00:00Z';
+
+  it('prend le jour même si l’heure est encore à venir, sinon la semaine suivante', () => {
+    expect(nextWeekly(friday, 5, '12:30')).toBe('2026-12-04T11:30:00.000Z');
+    expect(nextWeekly(friday, 5, '08:00')).toBe('2026-12-11T07:00:00.000Z');
+    // L'instant même ne compte pas.
+    expect(nextWeekly('2026-12-04T11:30:00Z', 5, '12:30')).toBe('2026-12-11T11:30:00.000Z');
+  });
+
+  it('vise le prochain jour demandé, dimanche (0) compris', () => {
+    expect(nextWeekly(friday, 1, '03:00')).toBe('2026-12-07T02:00:00.000Z');
+    expect(nextWeekly(friday, 0, '23:30')).toBe('2026-12-06T22:30:00.000Z');
+    expect(nextWeekly(friday, 4, '00:00')).toBe('2026-12-09T23:00:00.000Z');
+  });
+
+  it('suit les changements d’heure (29/03/2026 et 25/10/2026, deux dimanches)', () => {
+    // Lundi 30/03 à 03:00 en heure d'été (UTC+2), demandé le vendredi précédent en UTC+1.
+    expect(nextWeekly('2026-03-27T12:00:00Z', 1, '03:00')).toBe('2026-03-30T01:00:00.000Z');
+    // 02:30 n'existe pas le dimanche 29/03 : décalé à 03:30.
+    expect(nextWeekly('2026-03-27T12:00:00Z', 0, '02:30')).toBe('2026-03-29T01:30:00.000Z');
+    // Lundi 26/10 à 03:00 en heure d'hiver (UTC+1).
+    expect(nextWeekly('2026-10-23T12:00:00Z', 1, '03:00')).toBe('2026-10-26T02:00:00.000Z');
   });
 });

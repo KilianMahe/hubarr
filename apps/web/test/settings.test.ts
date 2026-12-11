@@ -395,6 +395,7 @@ describe('paramètres : tâches planifiées', () => {
     mode: 'interval',
     intervalMinutes: 60,
     dailyTime: '00:00',
+    weeklyDay: 1,
     running: false,
     lastRun: null,
     nextRunAt: null,
@@ -469,6 +470,28 @@ describe('paramètres : tâches planifiées', () => {
     await settle();
     expect(saves().map((call) => call.body)).toEqual([{ dailyTime: '03:30' }]);
     expect(card.get<HTMLInputElement>('[data-test="task-time"] input').element.value).toBe('03:30');
+  });
+
+  it('tâche hebdomadaire : jour et heure affichés, sans fréquence', async () => {
+    const weekly: ScheduledTask = {
+      ...TASK,
+      id: 'plex_episode_tba_refresh',
+      mode: 'weekly',
+      weeklyDay: 0,
+      dailyTime: '03:00',
+    };
+    const { wrapper } = await open(
+      settingsOf(),
+      { 'GET /api/admin/settings/tasks': () => ({ body: { tasks: [weekly] } }) },
+      '#section-tasks',
+    );
+    const card = wrapper.get('[data-task="plex_episode_tba_refresh"]');
+    expect(card.text()).toContain(t('admin.tasks.plex_episode_tba_refresh.title'));
+    expect(card.text()).toContain(t('admin.tasks.mode.weekly'));
+    expect(card.find('[data-test="task-interval"]').exists()).toBe(false);
+    // Dimanche (`weeklyDay: 0`) : dernier nom du calendrier (index 6).
+    expect(card.get('[data-test="task-day"]').text()).toContain(t('calendar.weekdays.full.6'));
+    expect(card.get<HTMLInputElement>('[data-test="task-time"] input').element.value).toBe('03:00');
   });
 
   it('« Lancer maintenant » affiche le bilan du passage', async () => {

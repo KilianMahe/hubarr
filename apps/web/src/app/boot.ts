@@ -6,6 +6,7 @@
 import {
   DEFAULT_LOCALE,
   bootstrapResponseSchema,
+  preferredLocale,
   type BootstrapResponse,
   type Locale,
 } from '@hubarr/shared';
@@ -31,8 +32,18 @@ export async function fetchBootstrap(
 
 /**
  * Langue de l'interface : `?_locale` ponctuel, puis celle résolue par le
- * serveur (session, préférence `display_language`), puis `en`.
+ * serveur (session, préférence `display_language`, langue du navigateur) ;
+ * serveur muet : langue du navigateur, puis `en`.
  */
-export function resolveLocale(search: string, bootstrap: BootstrapResponse | null): Locale {
-  return localeFromQuery(search) ?? bootstrap?.locale ?? DEFAULT_LOCALE;
+export function resolveLocale(
+  search: string,
+  bootstrap: BootstrapResponse | null,
+  browserLanguages: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages,
+): Locale {
+  return (
+    localeFromQuery(search) ??
+    bootstrap?.locale ??
+    preferredLocale(browserLanguages) ??
+    DEFAULT_LOCALE
+  );
 }

@@ -328,6 +328,15 @@ const COUNT_ONLY = { 'X-Plex-Container-Start': 0, 'X-Plex-Container-Size': 0 };
 /** Délai de la liste complète des fichiers d'une bibliothèque. */
 const MEDIA_FILES_TIMEOUT_MS = 60_000;
 
+/** Taille d'une page de la liste des épisodes (`showEpisodes`). */
+export const PLEX_EPISODE_PAGE_SIZE = 500;
+
+/** Épisode d'une bibliothèque de séries : identifiant et titre. */
+export interface PlexEpisodeRef {
+  ratingKey: string;
+  title: string;
+}
+
 export class PlexClient {
   constructor(private readonly http: HttpClient | null) {}
 
@@ -530,6 +539,54 @@ export class PlexClient {
       }
     }
     return [...keys];
+  }
+
+  /**
+   * Épisodes de toutes les bibliothèques de séries (épisodes restés en TBA,
+   * tâche `plex_episode_tba_refresh`) : `ratingKey` et titre de chacun, lus
+   * par pages de `PLEX_EPISODE_PAGE_SIZE`. Lève si Plex ne répond pas.
+   */
+  async showEpisodes(): Promise<PlexEpisodeRef[]> {
+    if (this.http === null) throw new Error('plex unconfigured');
+    const http = this.http;
+    const sections = rows(container(await http.get('/library/sections')).Directory).flatMap(
+      (dir) => {
+        const key = text(dir.key);
+        return key !== null && /^\d+$/.test(key) && text(dir.type) === 'show' ? [key] : [];
+      },
+    );
+    const episodes: PlexEpisodeRef[] = [];
+    for (const section of sections) {
+      for (let start = 0; ; start += PLEX_EPISODE_PAGE_SIZE) {
+        const page = container(
+          await http.get(
+            `/library/sections/${section}/all`,
+            {
+              type: EPISODE_TYPE,
+              'X-Plex-Container-Start': start,
+              'X-Plex-Container-Size': PLEX_EPISODE_PAGE_SIZE,
+            },
+            { timeoutMs: MEDIA_FILES_TIMEOUT_MS },
+          ),
+        );
+        const items = rows(page.Metadata);
+        for (const item of items) {
+          const ratingKey = text(item.ratingKey);
+          if (ratingKey !== null && isPlexRatingKey(ratingKey)) {
+            episodes.push({ ratingKey, title: text(item.title) ?? '' });
+          }
+        }
+        // Dernière page : moins d'éléments que demandé, ou total atteint.
+        const total = typeof page.totalSize === 'number' ? page.totalSize : null;
+        if (
+          items.length < PLEX_EPISODE_PAGE_SIZE ||
+          (total !== null && start + items.length >= total)
+        ) {
+          break;
+        }
+      }
+    }
+    return episodes;
   }
 
   /** Actualisation des métadonnées d'un élément (`PUT /library/metadata/<id>/refresh`). */

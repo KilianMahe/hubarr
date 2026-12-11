@@ -707,6 +707,28 @@ describe('faux serveurs d’activité', () => {
     expect(refresh.statusCode).toBe(200);
   });
 
+  it('Plex : épisodes listés en pages, dont deux encore en TBA', async () => {
+    const headers = { 'x-plex-token': PLEX_TOKEN };
+    const page = async (start: number) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/plex/library/sections/2/all?type=4&X-Plex-Container-Start=${String(start)}&X-Plex-Container-Size=10`,
+          headers,
+        })
+      ).json<{
+        MediaContainer: { totalSize: number; Metadata: { ratingKey: string; title: string }[] };
+      }>().MediaContainer;
+    const first = await page(0);
+    const second = await page(10);
+    expect(first.totalSize).toBe(18);
+    expect([first.Metadata.length, second.Metadata.length]).toEqual([10, 8]);
+    const tba = [...first.Metadata, ...second.Metadata].filter((item) =>
+      /^tb[ad]$/i.test(item.title.trim()),
+    );
+    expect(tba.map((item) => item.ratingKey)).toEqual(['5203', '5217']);
+  });
+
   it('suivi de lecture : partages sur plex.tv, jeton d’un utilisateur limité à ses lectures', async () => {
     const shared = await app.inject({
       method: 'GET',

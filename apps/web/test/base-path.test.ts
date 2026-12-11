@@ -30,5 +30,9 @@ describe('docsHref', () => {
     expect(docsHref('en')).toBe('docs/');
     expect(docsHref('fr')).toBe('docs/fr/');
     expect(docsHref('fr-FR')).toBe('docs/fr/');
+    // Le dossier du portugais européen n'est pas son code : `pt/`, pas `pt-PT/`.
+    expect(docsHref('pt-PT')).toBe('docs/pt/');
+    expect(docsHref('pt-BR')).toBe('docs/pt/');
+    expect(docsHref('xx')).toBe('docs/');
   });
 });

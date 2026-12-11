@@ -15,7 +15,7 @@
   <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/pulls/naroner/hubarr?label=pulls" alt="Docker pulls" /></a>
   <a href="https://hub.docker.com/r/naroner/hubarr/tags"><img src="https://img.shields.io/docker/image-size/naroner/hubarr/latest?label=image%20size" alt="Docker image size" /></a>
   <a href="https://github.com/KilianMahe/hubarr/commits/main"><img src="https://img.shields.io/github/last-commit/KilianMahe/hubarr?label=last%20commit" alt="Last commit" /></a>
-  <img src="https://img.shields.io/badge/languages-FR%20%7C%20EN-6366f1" alt="French and English" />
+  <img src="https://img.shields.io/badge/languages-EN%20%7C%20FR%20%7C%20ES%20%7C%20DE%20%7C%20IT%20%7C%20PT-6366f1" alt="English, French, Spanish, German, Italian and Portuguese" />
 </p>
 
 <p align="center"><a href="README.fr.md">Version française</a></p>
@@ -57,7 +57,7 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 - **Monitoring and notifications**: status, latency and uptime of every service, storage forecast, TrueNAS widgets, playback alerts, scheduled tasks (at an interval or daily), alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](docs/monitoring.md), [Playback alerts](docs/playback-alerts.md), [Notifications](docs/notifications.md)
 - **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a 12-column grid (2 columns on mobile), under a **To do** list of what needs attention; an edit mode moves, resizes and adds widgets, then **Cancel** or **Save**. → [Dashboard](docs/dashboard.md)
 - **Users and access**: administrators and users, personal, read, request or write access per service and per instance, single sign-on (OpenID Connect), sign in with Plex, Emby or Jellyfin and import of their users, activity log. → [Users and access](docs/users.md)
-- **Mobile and PWA**: mobile-first interface installable as an app, floating dock, long press to select, pull to refresh; dark, light or automatic theme, English and French. → [Mobile app](docs/mobile-app.md)
+- **Mobile and PWA**: mobile-first interface installable as an app, floating dock, long press to select, pull to refresh; dark, light or automatic theme, English, French, Spanish, German, Italian and European Portuguese. → [Mobile app](docs/mobile-app.md)
 
 How does it compare with similar projects? See the [comparison with Prismarr and StreamForge](docs/comparison.md).
 
@@ -123,7 +123,7 @@ Open `http://<your-server>:7070`: the wizard creates the administrator account, 
 
 ## Documentation
 
-The documentation is embedded in the image and served by Hubarr at **`/docs`** (**Help** link in the app). Sources live in [`docs/`](docs/) (French under [`docs/fr/`](docs/fr/)):
+The documentation is embedded in the image and served by Hubarr at **`/docs`** (**Help** link in the app). Sources live in [`docs/`](docs/) (French under [`docs/fr/`](docs/fr/), Spanish under [`docs/es/`](docs/es/), German under [`docs/de/`](docs/de/), Italian under [`docs/it/`](docs/it/), Portuguese under [`docs/pt/`](docs/pt/)):
 
 - [Functional overview](docs/overview.md): roles, concepts, modules, business rules;
 - [Comparison](docs/comparison.md) with Prismarr and StreamForge, to see which one fits your stack;

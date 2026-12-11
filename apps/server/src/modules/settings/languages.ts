@@ -16,6 +16,7 @@ import {
   LANGUAGES_SECTION_METADATA,
   PROWLARR_UI_LANGUAGES,
   SEERR_UI_LANGUAGES,
+  isLocale,
   type LanguagesResponse,
   type LanguagesSaveRequest,
   type LanguagesSaveResponse,
@@ -122,7 +123,7 @@ export async function saveLanguages(
 ): Promise<LanguagesSaveResponse> {
   const failed: string[] = [];
 
-  if (request.hubarrUi !== undefined && (request.hubarrUi === 'fr' || request.hubarrUi === 'en')) {
+  if (isLocale(request.hubarrUi)) {
     setHiddenPreference(app.db, 'display_language', request.hubarrUi);
   }
   if (

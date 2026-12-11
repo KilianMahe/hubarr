@@ -12,6 +12,7 @@ export const SCHEDULED_TASK_IDS = [
   'cleanup_suggestions',
   'orphan_files',
   'plex_metadata_refresh',
+  'plex_episode_tba_refresh',
 ] as const;
 export type ScheduledTaskId = (typeof SCHEDULED_TASK_IDS)[number];
 export const scheduledTaskIdSchema = z.enum(SCHEDULED_TASK_IDS);
@@ -23,14 +24,18 @@ export const scheduledTaskIntervalSchema = z.literal(SCHEDULED_TASK_INTERVALS);
 
 /**
  * Horaire d'une tâche : `interval` (repasse `intervalMinutes` après le passage
- * précédent) ou `daily` (chaque jour à `dailyTime`, heure locale du serveur).
+ * précédent), `daily` (chaque jour à `dailyTime`, heure locale du serveur) ou
+ * `weekly` (chaque semaine le jour `weeklyDay`, à `dailyTime`).
  */
-export const SCHEDULED_TASK_MODES = ['interval', 'daily'] as const;
+export const SCHEDULED_TASK_MODES = ['interval', 'daily', 'weekly'] as const;
 export type ScheduledTaskMode = (typeof SCHEDULED_TASK_MODES)[number];
 export const scheduledTaskModeSchema = z.enum(SCHEDULED_TASK_MODES);
 
-/** Heure d'un passage quotidien, `HH:MM` sur 24 h. */
+/** Heure d'un passage quotidien ou hebdomadaire, `HH:MM` sur 24 h. */
 export const scheduledTaskTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** Jour d'un passage hebdomadaire, comme `Date.getDay()` : 0 = dimanche, 1 = lundi… 6 = samedi. */
+export const scheduledTaskWeekdaySchema = z.number().int().min(0).max(6);
 
 /** Réglages d'une tâche ; désactivée par défaut. */
 export const scheduledTaskConfigSchema = z.object({
@@ -38,29 +43,44 @@ export const scheduledTaskConfigSchema = z.object({
   mode: scheduledTaskModeSchema,
   intervalMinutes: scheduledTaskIntervalSchema,
   dailyTime: scheduledTaskTimeSchema,
+  weeklyDay: scheduledTaskWeekdaySchema,
 });
 export type ScheduledTaskConfig = z.infer<typeof scheduledTaskConfigSchema>;
 
 /**
  * Réglages enregistrés : les champs absents prennent la valeur par défaut de
- * la tâche (réglages antérieurs au mode quotidien : `{ enabled, intervalMinutes }`).
+ * la tâche (réglages antérieurs au mode quotidien : `{ enabled, intervalMinutes }` ;
+ * au mode hebdomadaire : sans `weeklyDay`).
  */
 export const storedScheduledTaskConfigSchema = scheduledTaskConfigSchema.partial();
 
-/** Réglages par défaut : intervalle d'une heure, sauf les tâches quotidiennes à minuit. */
+/**
+ * Réglages par défaut : intervalle d'une heure, sauf `plex_metadata_refresh`
+ * (chaque jour à minuit) et `plex_episode_tba_refresh` (chaque lundi à 03:00).
+ */
 export function defaultScheduledTaskConfig(id: ScheduledTaskId): ScheduledTaskConfig {
+  if (id === 'plex_episode_tba_refresh') {
+    return {
+      enabled: false,
+      mode: 'weekly',
+      intervalMinutes: 60,
+      dailyTime: '03:00',
+      weeklyDay: 1,
+    };
+  }
   return {
     enabled: false,
     mode: id === 'plex_metadata_refresh' ? 'daily' : 'interval',
     intervalMinutes: 60,
     dailyTime: '00:00',
+    weeklyDay: 1,
   };
 }
 
 /** Bilan du dernier passage. */
 export const scheduledTaskRunSchema = z.object({
   at: z.iso.datetime(),
-  /** Éléments traités (séries actualisées pour `sonarr_tba_refresh`, téléchargements importés pour `arr_auto_import`, suggestions pour `cleanup_suggestions`, entrées pour `orphan_files`, films et épisodes actualisés pour `plex_metadata_refresh`). */
+  /** Éléments traités (séries actualisées pour `sonarr_tba_refresh`, téléchargements importés pour `arr_auto_import`, suggestions pour `cleanup_suggestions`, entrées pour `orphan_files`, films et épisodes actualisés pour `plex_metadata_refresh`, épisodes en TBA actualisés pour `plex_episode_tba_refresh`). */
   processed: z.number().int().nonnegative(),
   /** Instances injoignables pendant le passage. */
   failed: z.array(z.string()),

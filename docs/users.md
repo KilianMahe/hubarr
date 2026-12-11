@@ -153,7 +153,7 @@ When Tracearr is configured, **Edit** shows **Tracearr account**: the Tracearr a
 
 ## Emby and Jellyfin users
 
-When Emby is configured, **Edit** shows **Emby user**: the Emby user whose watch progress shows in the **My Emby** tab of the [Emby page](./emby.md#emby-page) for this account (**None** by default). When Jellyfin is configured, **Jellyfin user** does the same for the [Jellyfin page](./jellyfin.md#jellyfin-page); each server has its own link. Only an administrator chooses it, so nobody can see what someone else is watching. The same user also [signs in with Emby or Jellyfin](#sign-in-with-emby-or-jellyfin) when it is enabled, so a server user can be linked to only one account. Plex needs no such choice: an account imported from Plex or signed in with Plex is already linked to its Plex account.
+When Emby is configured, **Edit** shows **Emby user**: the Emby user whose watch progress shows in the **My Emby** tab of the [Emby page](./emby.md#on-the-activity-page) for this account (**None** by default). When Jellyfin is configured, **Jellyfin user** does the same for the [Jellyfin page](./jellyfin.md#on-the-activity-page); each server has its own link. Only an administrator chooses it, so nobody can see what someone else is watching. The same user also [signs in with Emby or Jellyfin](#sign-in-with-emby-or-jellyfin) when it is enabled, so a server user can be linked to only one account. Plex needs no such choice: an account imported from Plex or signed in with Plex is already linked to its Plex account.
 
 ## Change or remove an account
 

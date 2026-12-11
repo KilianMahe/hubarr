@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Section « Tâches planifiées » (`section-tasks`) : une carte par tâche, avec
-// activation et horaire (intervalle ou chaque jour à heure fixe, enregistrés
-// dès le changement), dernier et prochain passage, et lancement immédiat. Les tâches tournent sur le serveur,
-// navigateur fermé ; elles sont désactivées par défaut.
+// activation et horaire (intervalle, chaque jour ou chaque semaine à heure
+// fixe, enregistrés dès le changement), dernier et prochain passage, et
+// lancement immédiat. Les tâches tournent sur le serveur, navigateur fermé ;
+// elles sont désactivées par défaut.
 import {
   SCHEDULED_TASK_INTERVALS,
   SCHEDULED_TASK_MODES,
@@ -93,6 +94,13 @@ const modeItems = SCHEDULED_TASK_MODES.map((value) => ({
   title: t(`admin.tasks.mode.${value}`),
 }));
 
+// Jours d'un passage hebdomadaire, du lundi au dimanche ; valeur comme
+// `Date.getDay()` (0 = dimanche), nom du calendrier (index 0 = lundi).
+const dayItems = [1, 2, 3, 4, 5, 6, 0].map((value) => ({
+  value,
+  title: t(`calendar.weekdays.full.${(value + 6) % 7}`),
+}));
+
 /** Heure saisie (`HH:MM`) : enregistrée si elle est complète et a changé. */
 function saveTime(task: ScheduledTask, value: string): void {
   if (value === task.dailyTime || !scheduledTaskTimeSchema.safeParse(value).success) return;
@@ -162,8 +170,20 @@ const isRunning = (task: ScheduledTask) =>
                   save.mutate({ id: task.id, patch: { intervalMinutes: value } })
               "
             />
+            <v-select
+              v-if="task.mode === 'weekly'"
+              :model-value="task.weeklyDay"
+              :items="dayItems"
+              :label="t('admin.tasks.day_label')"
+              density="compact"
+              hide-details
+              data-test="task-day"
+              @update:model-value="
+                (value: number) => save.mutate({ id: task.id, patch: { weeklyDay: value } })
+              "
+            />
             <v-text-field
-              v-else
+              v-if="task.mode !== 'interval'"
               :key="`${task.id}-${task.dailyTime}`"
               :model-value="task.dailyTime"
               :label="t('admin.tasks.time_label')"
@@ -208,7 +228,7 @@ const isRunning = (task: ScheduledTask) =>
 </template>
 
 <style scoped>
-/* Planification puis fréquence (ou heure), empilées dans la colonne du contrôle. */
+/* Planification puis fréquence (ou jour et heure), empilées dans la colonne du contrôle. */
 .task-schedule {
   display: flex;
   flex-direction: column;

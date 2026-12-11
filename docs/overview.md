@@ -30,7 +30,7 @@ Hubarr replaces none of these services: it **drives** them through their APIs. I
 - **Monitoring and notifications**: status, latency and uptime of every service, TrueNAS widgets, alerts through ntfy, Discord, Pushover, a signed webhook or browser push. → [Monitoring](./monitoring.md), [Notifications](./notifications.md)
 - **Home page**: each account arranges its own widgets (releases, queues, requests, activity, throughput, shortcuts…) on a grid, under a **To do** list of what needs attention. → [Dashboard](./dashboard.md)
 - **Users and access**: administrators and users, read, request or write access per service and per instance, sign in with Plex and import of Plex users, activity log. → [Users and access](./users.md)
-- **Mobile and PWA**: mobile-first interface installable as an app, floating dock, long press to select, pull to refresh; dark and light themes, English and French. → [Mobile app](./mobile-app.md)
+- **Mobile and PWA**: mobile-first interface installable as an app, floating dock, long press to select, pull to refresh; dark and light themes, English, French, Spanish, German, Italian and European Portuguese. → [Mobile app](./mobile-app.md)
 
 ## Users and roles
 
@@ -137,7 +137,7 @@ Administrator only: service connection and testing, Radarr/Sonarr instances, dis
 
 ## Languages, theme and accessibility
 
-The interface is available in **French** and **English**. Hubarr has a single theme, dark by default, with a light variant: **Settings → Display** (administrators) offers **Light**, **Dark** or **Auto** (follows the system), the light/dark button at the bottom of the side menu (the **More** page on mobile) switches between them, and the choice is remembered by each browser. Each service is marked by a small colour square next to its name. The interface uses Sora for headings and DM Sans for text and figures, with JetBrains Mono only for code (logs, paths), all served by Hubarr itself. The interface can be used with the keyboard and follows recommended contrast ratios.
+The interface is available in **English**, **French**, **Spanish**, **German**, **Italian** and **European Portuguese**. Hubarr has a single theme, dark by default, with a light variant: **Settings → Display** (administrators) offers **Light**, **Dark** or **Auto** (follows the system), the light/dark button at the bottom of the side menu (the **More** page on mobile) switches between them, and the choice is remembered by each browser. Each service is marked by a small colour square next to its name. The interface uses Sora for headings and DM Sans for text and figures, with JetBrains Mono only for code (logs, paths), all served by Hubarr itself. The interface can be used with the keyboard and follows recommended contrast ratios.
 
 ## Origin
 

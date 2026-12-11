@@ -47,6 +47,10 @@ The audio track and subtitles a user picks on an episode can be carried over to 
 
 An item added to Plex early, before its metadata is published, keeps a "TBA" title, an empty summary or no thumbnail until someone refreshes it by hand. The **Metadata of recent Plex additions** scheduled task (**Settings → Automation → Tasks**, disabled by default, every day at midnight once turned on) refreshes the metadata of every movie and every episode added to Plex since its last successful run: the episode alone, not its season or series, one item after the other so as not to load Plex. The first run covers the last 24 hours, and a run never goes back more than 7 days. When Plex does not answer, the run is shown as failed and the next one starts again from the same point. The task works quietly: it writes to the server log and sends no notification; **Run now** shows the number of items refreshed.
 
+## Episodes still TBA
+
+An episode that is still "TBA" once the 7 days covered by the task above are over is never picked up again. The **Plex episodes still TBA** scheduled task (**Settings → Automation → Tasks**, disabled by default, every Monday at 03:00 once turned on) goes through every episode of the Plex TV libraries, whatever its air date, and refreshes the metadata of each one whose title is still "TBA" or "TBD" (case and spaces ignored): the episode alone, one after the other so as not to load Plex. Plex's default titles ("Episode 5") do not count. The task works quietly: it writes to the server log and sends no notification; **Run now** shows the number of episodes refreshed.
+
 ## Configure the service
 
 ### With your Plex account

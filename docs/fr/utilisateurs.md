@@ -153,7 +153,7 @@ Quand Tracearr est configuré, **Modifier** affiche **Compte Tracearr** : le com
 
 ## Utilisateurs Emby et Jellyfin
 
-Quand Emby est configuré, **Modifier** affiche **Utilisateur Emby** : l'utilisateur Emby dont le suivi de lecture s'affiche dans l'onglet **Mon Emby** de la [page Emby](./emby.md#page-emby) pour ce compte (**Aucun** par défaut). Quand Jellyfin est configuré, **Utilisateur Jellyfin** fait de même pour la [page Jellyfin](./jellyfin.md#page-jellyfin) ; chaque serveur a son propre lien. Seul un administrateur le choisit : personne ne peut voir ce qu'un autre regarde. Ce même utilisateur [se connecte avec Emby ou Jellyfin](#se-connecter-avec-emby-ou-jellyfin) quand la connexion est activée : un utilisateur du serveur ne se relie donc qu'à un seul compte. Plex n'a pas besoin de ce choix : un compte importé de Plex ou connecté avec Plex est déjà relié à son compte Plex.
+Quand Emby est configuré, **Modifier** affiche **Utilisateur Emby** : l'utilisateur Emby dont le suivi de lecture s'affiche dans l'onglet **Mon Emby** de la [page Emby](./emby.md#dans-la-page-activite) pour ce compte (**Aucun** par défaut). Quand Jellyfin est configuré, **Utilisateur Jellyfin** fait de même pour la [page Jellyfin](./jellyfin.md#dans-la-page-activite) ; chaque serveur a son propre lien. Seul un administrateur le choisit : personne ne peut voir ce qu'un autre regarde. Ce même utilisateur [se connecte avec Emby ou Jellyfin](#se-connecter-avec-emby-ou-jellyfin) quand la connexion est activée : un utilisateur du serveur ne se relie donc qu'à un seul compte. Plex n'a pas besoin de ce choix : un compte importé de Plex ou connecté avec Plex est déjà relié à son compte Plex.
 
 ## Modifier ou supprimer un compte
 

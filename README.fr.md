@@ -15,7 +15,7 @@
   <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/pulls/naroner/hubarr?label=t%C3%A9l%C3%A9chargements" alt="Téléchargements Docker" /></a>
   <a href="https://hub.docker.com/r/naroner/hubarr/tags"><img src="https://img.shields.io/docker/image-size/naroner/hubarr/latest?label=taille%20de%20l%27image" alt="Taille de l’image Docker" /></a>
   <a href="https://github.com/KilianMahe/hubarr/commits/main"><img src="https://img.shields.io/github/last-commit/KilianMahe/hubarr?label=dernier%20commit" alt="Dernier commit" /></a>
-  <img src="https://img.shields.io/badge/langues-FR%20%7C%20EN-6366f1" alt="Français et anglais" />
+  <img src="https://img.shields.io/badge/langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20IT%20%7C%20PT-6366f1" alt="Français, anglais, espagnol, allemand, italien et portugais" />
 </p>
 
 <p align="center"><a href="README.md">English version</a></p>
@@ -59,7 +59,7 @@ Une stack média compte vite une dizaine de services, chacun avec son interface,
 - **Monitoring et notifications** : état, latence et disponibilité de chaque service, prévision du stockage, widgets TrueNAS, alertes de lecture, tâches planifiées (à intervalle ou chaque jour), alertes par ntfy, Discord, Pushover, webhook signé ou notifications du navigateur. → [Monitoring](docs/fr/monitoring.md), [Alertes de lecture](docs/fr/alertes-de-lecture.md), [Notifications](docs/fr/notifications.md)
 - **Accueil** : chaque compte dispose ses propres widgets (sorties, files d'attente, demandes, activité, débit, raccourcis…) sur une grille de 12 colonnes (2 sur mobile), sous une liste **À traiter** de ce qui demande votre attention ; un mode édition déplace, redimensionne et ajoute les widgets, puis **Annuler** ou **Enregistrer**. → [Tableau de bord](docs/fr/tableau-de-bord.md)
 - **Utilisateurs et accès** : administrateurs et utilisateurs, accès personnel, en lecture, en demande ou en écriture par service et par instance, connexion unique (OpenID Connect), connexion avec Plex, Emby ou Jellyfin et import de leurs utilisateurs, journal d'activité. → [Utilisateurs et accès](docs/fr/utilisateurs.md)
-- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, dock flottant, appui long pour sélectionner, tirer pour actualiser ; thème sombre, clair ou automatique, français et anglais. → [Application mobile](docs/fr/application-mobile.md)
+- **Mobile et PWA** : interface pensée pour le mobile, installable comme une application, dock flottant, appui long pour sélectionner, tirer pour actualiser ; thème sombre, clair ou automatique, français, anglais, espagnol, allemand, italien et portugais européen. → [Application mobile](docs/fr/application-mobile.md)
 
 Et par rapport aux projets proches ? Voir le [comparatif avec Prismarr et StreamForge](docs/fr/comparatif.md).
 
@@ -125,7 +125,7 @@ Ouvrez `http://<votre-serveur>:7070` : l'assistant crée le compte administrateu
 
 ## Documentation
 
-La documentation est embarquée dans l'image et servie par Hubarr sur **`/docs`** (lien **Aide** dans l'application). Les sources françaises sont dans [`docs/fr/`](docs/fr/) :
+La documentation est embarquée dans l'image et servie par Hubarr sur **`/docs`** (lien **Aide** dans l'application). Les sources françaises sont dans [`docs/fr/`](docs/fr/) (espagnoles dans [`docs/es/`](docs/es/), allemandes dans [`docs/de/`](docs/de/), italiennes dans [`docs/it/`](docs/it/), portugaises dans [`docs/pt/`](docs/pt/)) :
 
 - [Présentation fonctionnelle](docs/fr/presentation.md) : rôles, notions, modules, règles de gestion ;
 - [Comparatif](docs/fr/comparatif.md) avec Prismarr et StreamForge, pour voir lequel convient à votre stack ;

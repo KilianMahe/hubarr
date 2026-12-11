@@ -2,6 +2,7 @@
 // Navigation du shell : adresse de la documentation (les entrées de
 // service de la barre latérale sont dans `drawer.ts`) et onglets des barres basses mobiles.
 
+import { LOCALE_INFO, matchLocale } from '@hubarr/shared';
 import type { AccessLevel, BootstrapServices, ServiceId } from '@hubarr/shared';
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router';
 
@@ -99,10 +100,11 @@ export interface ArrPage {
   requiresWrite?: boolean;
 }
 
-/** Documentation embarquée : anglais à la racine, français sous `fr/` (relatif à `<base>`). */
+/** Documentation embarquée : anglais à la racine, autres langues sous `<langue>/` (relatif à `<base>`). */
 export const DOCS_HREF = 'docs/';
 
-/** Adresse de la documentation dans la langue de l'interface. */
+/** Adresse de la documentation dans la langue de l'interface, anglaise par défaut. */
 export function docsHref(locale: string): string {
-  return locale.startsWith('fr') ? `${DOCS_HREF}fr/` : DOCS_HREF;
+  const found = matchLocale(locale);
+  return `${DOCS_HREF}${found === null ? '' : LOCALE_INFO[found].docsPath}`;
 }

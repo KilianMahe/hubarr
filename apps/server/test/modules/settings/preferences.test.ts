@@ -293,7 +293,7 @@ describe('routes', () => {
 
   it('langues : valeurs hors liste ignorées', async () => {
     const response = await browser.post('/api/admin/settings/languages/save', {
-      hubarrUi: 'de',
+      hubarrUi: 'xx',
       hubarrMetadata: 'ja-JP',
     });
     expect(response.json()).toEqual({ failed: [], locale: 'en' });

@@ -59,11 +59,16 @@ describe('vue-i18n + ICU', () => {
 describe('résolution de la langue', () => {
   it('`?_locale` prime sur le serveur ; une valeur inconnue est ignorée', () => {
     expect(localeFromQuery('?_locale=fr')).toBe('fr');
-    expect(localeFromQuery('?_locale=de')).toBeNull();
+    expect(localeFromQuery('?_locale=zz')).toBeNull();
     expect(localeFromQuery('')).toBeNull();
     expect(resolveLocale('?_locale=en', bootstrap)).toBe('en');
     expect(resolveLocale('?_locale=zz', bootstrap)).toBe('fr');
-    expect(resolveLocale('', null)).toBe('en');
+    expect(resolveLocale('', null, [])).toBe('en');
+    // Serveur muet : langue du navigateur prise en charge, sinon l'anglais.
+    expect(resolveLocale('', null, ['xx', 'fr-CA'])).toBe('fr');
+    expect(resolveLocale('', null, ['xx'])).toBe('en');
+    // La langue résolue par le serveur l'emporte sur le navigateur.
+    expect(resolveLocale('', bootstrap, ['en'])).toBe('fr');
   });
 
   it('lit l’état initial et tolère un serveur absent ou une réponse invalide', async () => {
@@ -74,7 +79,7 @@ describe('résolution de la langue', () => {
       expect.objectContaining({ credentials: 'same-origin' }),
     );
 
-    const invalid = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ locale: 'de' }));
+    const invalid = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ locale: 'xx' }));
     expect(await fetchBootstrap(invalid)).toBeNull();
     const down = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('network'));
     expect(await fetchBootstrap(down)).toBeNull();

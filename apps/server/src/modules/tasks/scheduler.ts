@@ -9,7 +9,9 @@
 //   l'application repart d'un intervalle complet ;
 // - `daily` : chaque jour à `dailyTime`, heure locale du conteneur (`TZ`),
 //   changements d'heure compris ; un redémarrage replanifie au prochain
-//   `HH:MM`, sans rattrapage (la tâche couvre l'oubli par sa propre fenêtre).
+//   `HH:MM`, sans rattrapage (la tâche couvre l'oubli par sa propre fenêtre) ;
+// - `weekly` : chaque semaine le jour `weeklyDay` à `dailyTime`, mêmes règles
+//   que `daily` (heure locale, sans rattrapage au redémarrage).
 // Un passage en cours est réutilisé (lancement manuel pendant un passage planifié).
 
 import {
@@ -25,6 +27,7 @@ import {
 } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { refreshPlexMetadata } from '../plex-metadata/refresh';
+import { refreshPlexTbaEpisodes } from '../plex-metadata/tba-episodes';
 import { refreshTbaBlockedSeries } from '../series/tba-refresh';
 import { getSetting, setSetting } from '../settings/settings';
 
@@ -44,6 +47,7 @@ const RUNNERS: Record<ScheduledTaskId, TaskRunner> = {
   cleanup_suggestions: (app) => app.cleanup.run(),
   orphan_files: (app) => app.orphans.run(),
   plex_metadata_refresh: refreshPlexMetadata,
+  plex_episode_tba_refresh: refreshPlexTbaEpisodes,
 };
 
 const configKey = (id: ScheduledTaskId) => `task_${id}` as const;
@@ -69,6 +73,20 @@ export function nextDailyRun(after: number, time: string): number {
   return at.getTime();
 }
 
+/**
+ * Prochain passage hebdomadaire, le jour `day` (0 = dimanche… 6 = samedi) à
+ * `time` (heure locale), strictement après `after` ; changements d'heure
+ * traités comme par `nextDailyRun`.
+ */
+export function nextWeeklyRun(after: number, day: number, time: string): number {
+  let at = nextDailyRun(after, time);
+  // Sept jours au plus : le bon jour de la semaine revient forcément.
+  for (let i = 0; i < 7 && new Date(at).getDay() !== day; i += 1) {
+    at = nextDailyRun(at, time);
+  }
+  return at;
+}
+
 export class TaskScheduler {
   readonly #timers = new Map<ScheduledTaskId, { timer: NodeJS.Timeout; at: number }>();
   readonly #running = new Map<ScheduledTaskId, Promise<ScheduledTaskRun>>();
@@ -91,6 +109,7 @@ export class TaskScheduler {
       mode: stored.mode ?? config.mode,
       intervalMinutes: stored.intervalMinutes ?? config.intervalMinutes,
       dailyTime: stored.dailyTime ?? config.dailyTime,
+      weeklyDay: stored.weeklyDay ?? config.weeklyDay,
     };
   }
 
@@ -149,7 +168,7 @@ export class TaskScheduler {
     await Promise.allSettled([...this.#running.values()]);
   }
 
-  /** `notBefore` : échéance du passage qui vient d'avoir lieu (pas de second passage le même jour). */
+  /** `notBefore` : échéance du passage qui vient d'avoir lieu (pas de second passage le même jour ou la même semaine). */
   #schedule(id: ScheduledTaskId, notBefore = 0): void {
     const previous = this.#timers.get(id);
     if (previous !== undefined) clearTimeout(previous.timer);
@@ -157,10 +176,13 @@ export class TaskScheduler {
     const config = this.config(id);
     if (!this.#started || !config.enabled) return;
     const now = this.now();
+    const after = Math.max(now, notBefore);
     const at =
       config.mode === 'daily'
-        ? nextDailyRun(Math.max(now, notBefore), config.dailyTime)
-        : now + config.intervalMinutes * 60_000;
+        ? nextDailyRun(after, config.dailyTime)
+        : config.mode === 'weekly'
+          ? nextWeeklyRun(after, config.weeklyDay, config.dailyTime)
+          : now + config.intervalMinutes * 60_000;
     const timer = setTimeout(
       () => {
         this.#timers.delete(id);

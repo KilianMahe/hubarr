@@ -382,11 +382,7 @@
           }
         },
         "cta": "Start the setup →",
-        "language_label": "Language",
-        "language": {
-          "en": "English",
-          "fr": "Français"
-        }
+        "language_label": "Language"
       },
       "admin": {
         "title": "Create your admin account",
@@ -911,7 +907,12 @@
           "notifications": "Latest notifications sent.",
           "shortcuts": "Your links to Hubarr pages or external services.",
           "storage_forecast": "Volumes closest to filling up, with their estimated date.",
-          "reclaimable": "Space that cleanup and orphaned files would free."
+          "reclaimable": "Space that cleanup and orphaned files would free.",
+          "weekly_digest": "Additions and watch time over the last 7 days.",
+          "subtitles": "Movies and episodes without subtitles, from Bazarr.",
+          "indexer_stats": "Prowlarr indexer queries, grabs and failures over 24 h.",
+          "server_load": "CPU, transcodes, downloads and network at a glance.",
+          "request_tracking": "Actual stage of each Seerr request, until it is available."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Preview"
@@ -1844,11 +1845,7 @@
       },
       "language": {
         "label": "UI language",
-        "help": "Default UI language. Every user can override it via the top-bar picker.",
-        "options": {
-          "fr": "Français",
-          "en": "English"
-        }
+        "help": "Default UI language. Every user can override it via the top-bar picker."
       },
       "metadata_language": {
         "label": "Metadata language",
@@ -2006,12 +2003,14 @@
       "mode_label": "Schedule",
       "mode": {
         "interval": "At a regular interval",
-        "daily": "Every day at a set time"
+        "daily": "Every day at a set time",
+        "weekly": "Every week"
       },
       "interval_label": "Frequency",
       "every_minutes": "Every {count} minutes",
       "every_hours": "{count, plural, one {Every hour} other {Every # hours}}",
       "time_label": "Time",
+      "day_label": "Day",
       "last_run": "Last run: {date}",
       "never_run": "Never run",
       "next_run": "Next run: {date}",
@@ -2086,6 +2085,11 @@
         "title": "Metadata of recent Plex additions",
         "description": "An item added early (\"TBA\" title, missing summary or thumbnail) is not fixed by Plex on its own. This task refreshes the metadata of every movie and episode added to Plex since its last successful run (24 hours on the first run, 7 days at most).",
         "processed": "{count, plural, =0 {nothing refreshed} one {# item refreshed} other {# items refreshed}}"
+      },
+      "plex_episode_tba_refresh": {
+        "title": "Plex episodes still TBA",
+        "description": "Plex does not fix on its own an episode added before its title was published, and the recent additions task only goes back 7 days. This task goes through every Plex TV library, whatever the air date, and refreshes the metadata of each episode whose title is still \"TBA\" or \"TBD\".",
+        "processed": "{count, plural, =0 {no episode refreshed} one {# episode refreshed} other {# episodes refreshed}}"
       }
     },
     "notifications": {

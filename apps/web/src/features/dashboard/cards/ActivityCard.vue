@@ -6,6 +6,7 @@
 // toutes les 10 s (onglet visible). Une lecture en cours ouvre la même fenêtre
 // que la page de la source : détail de la lecture (Tracearr) ou métadonnées
 // Plex (Tautulli) ; un titre récemment vu ouvre l'aperçu TMDB quand il est connu.
+// Les deux listes s'ajustent à la case (`v-fit`) sans défiler.
 import { resolveActivitySource, type ActivitySession } from '@hubarr/shared';
 import { msPlayCircleFill } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
@@ -19,6 +20,7 @@ import TautulliMetadataDialog from '../../activity/TautulliMetadataDialog.vue';
 import { LIVE_POLL_MS, dashboardApi, relativeDate } from '../dashboard-api';
 import { isOneRow, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
+import { vFit } from '../../../app/fit';
 import { ACTIVITY_ROUTES } from '../../activity/activity-nav';
 import { useLiveQuery } from '../../../app/live';
 import { isConfigured } from '../../../app/services';
@@ -77,7 +79,7 @@ function openSession(item: ActivitySession): void {
     :link-label="t('dashboard.plex.open_cta')"
     data-test="card-activity"
   >
-    <v-tabs v-if="!compact" v-model="tab" density="compact" class="mb-2">
+    <v-tabs v-if="!compact" v-model="tab" density="compact" class="flex-shrink-0 mb-2">
       <v-tab value="now">{{ t('dashboard.plex.tab.now') }}</v-tab>
       <v-tab value="recent">{{ t('dashboard.plex.tab.recent') }}</v-tab>
     </v-tabs>
@@ -97,7 +99,9 @@ function openSession(item: ActivitySession): void {
       >
         {{ t('dashboard.plex.recent.empty') }}
       </p>
-      <v-list density="compact" class="bg-transparent pa-0">
+      <!-- Ajustée à la case comme les lectures en cours : la carte ne défile
+           jamais, les onglets gardent leur hauteur. -->
+      <v-list v-else v-fit.floor density="compact" class="bg-transparent pa-0">
         <v-list-item
           v-for="(item, i) in query.data.value?.history ?? []"
           :key="i"

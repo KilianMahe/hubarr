@@ -5,7 +5,10 @@
 // (Radarr et Sonarr par instance, Prowlarr, Seerr). Un service injoignable est
 // signalé sans bloquer les autres.
 import {
+  DEFAULT_LOCALE,
   LANGUAGES_SECTION_METADATA,
+  LOCALE_INFO,
+  SUPPORTED_LOCALES,
   displayOptionLabelKey,
   isLocale,
   languagesResponseSchema,
@@ -14,7 +17,7 @@ import {
   type LanguagesSaveRequest,
 } from '@hubarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, reactive, watch } from 'vue';
+import { reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
 import { arrLanguageName, languageNameFromCode } from '../../app/language-names';
@@ -50,7 +53,7 @@ interface LanguagesForm {
 }
 
 const form = reactive<LanguagesForm>({
-  hubarrUi: 'en',
+  hubarrUi: DEFAULT_LOCALE,
   hubarrMetadata: 'en-US',
   radarrUi: {},
   radarrInfo: {},
@@ -127,14 +130,14 @@ const save = useMutation({
   },
 });
 
-// Noms de langue dans la langue de l'interface, quelle que soit leur source
-// (codes de Hubarr, Prowlarr et Seerr ; noms anglais de Radarr et Sonarr).
-const uiItems = computed(() =>
-  ['fr', 'en'].map((value) => ({
-    value,
-    title: languageNameFromCode(value, locale.value) ?? value,
-  })),
-);
+// Langues de Hubarr sous leur nom natif (comme l'assistant), pour qu'on
+// retrouve la sienne. Celles des services : noms dans la langue de
+// l'interface, quelle que soit leur source (codes de Prowlarr et Seerr ;
+// noms anglais de Radarr et Sonarr).
+const uiItems = SUPPORTED_LOCALES.map((value) => ({
+  value,
+  title: LOCALE_INFO[value].nativeName,
+}));
 const metadataItems = LANGUAGES_SECTION_METADATA.map((value) => ({
   value,
   title: t(displayOptionLabelKey('display_metadata_language', value)),

@@ -6,7 +6,7 @@ On first launch, Hubarr opens its setup wizard: until the administrator account 
 
 The welcome screen presents what Hubarr covers: libraries (Radarr, Sonarr, Lidarr, Chaptarr), discover and requests (TMDB, Seerr), downloads (torrent and Usenet clients, Gluetun), indexers and subtitles (Prowlarr, Bazarr), activity (Plex, Emby, Jellyfin, Tautulli, Tracearr) and monitoring (service availability, TrueNAS, notifications, weekly digest).
 
-Pick the interface language (French or English) at the top right. It becomes the instance's default language.
+The wizard opens in your browser's language when Hubarr supports it, in English otherwise. Pick the interface language at the top right, each language listed by its own name: it becomes the instance's default language. As long as no language has been chosen, each browser gets its own.
 
 ## 2. Administrator account
 

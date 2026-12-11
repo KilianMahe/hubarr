@@ -3,6 +3,8 @@
 // sections du tableau de bord (`DashboardSections`). Source unique des valeurs
 // permises et des valeurs par défaut : le serveur valide, le front affiche.
 
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from './i18n';
+
 export type DisplayOptionType = 'select' | 'switch' | 'timezone';
 
 export interface DisplayOptionSpec {
@@ -96,8 +98,9 @@ export const DISPLAY_OPTIONS = {
   },
   display_language: {
     type: 'select',
-    default: 'en',
-    options: ['fr', 'en'],
+    default: DEFAULT_LOCALE,
+    // Libellés : noms natifs de `LOCALE_INFO`, pas de clé de traduction.
+    options: SUPPORTED_LOCALES,
     labelKey: 'admin.display.language.label',
     helpKey: 'admin.display.language.help',
     hidden: true,

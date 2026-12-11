@@ -37,7 +37,7 @@ describe('tâches planifiées', () => {
     await env.close();
   });
 
-  it('sont désactivées par défaut : toutes les heures, ou chaque jour à minuit', async () => {
+  it('sont désactivées par défaut : toutes les heures, chaque jour à minuit ou chaque lundi à 03:00', async () => {
     const response = await env.browser.get(BASE);
     expect(response.statusCode).toBe(200);
     const idle = { enabled: false, running: false, lastRun: null, nextRunAt: null };
@@ -48,12 +48,19 @@ describe('tâches planifiées', () => {
         'cleanup_suggestions',
         'orphan_files',
         'plex_metadata_refresh',
+        'plex_episode_tba_refresh',
       ].map((id) => ({
         id,
         ...idle,
-        mode: id === 'plex_metadata_refresh' ? 'daily' : 'interval',
+        mode:
+          id === 'plex_metadata_refresh'
+            ? 'daily'
+            : id === 'plex_episode_tba_refresh'
+              ? 'weekly'
+              : 'interval',
         intervalMinutes: 60,
-        dailyTime: '00:00',
+        dailyTime: id === 'plex_episode_tba_refresh' ? '03:00' : '00:00',
+        weeklyDay: 1,
       })),
     );
   });
@@ -65,6 +72,7 @@ describe('tâches planifiées', () => {
       mode: 'interval',
       intervalMinutes: 30,
       dailyTime: '00:00',
+      weeklyDay: 1,
     });
   });
 
@@ -107,7 +115,8 @@ describe('tâches planifiées', () => {
   it('refuse une fréquence non proposée ou une tâche inconnue', async () => {
     expect((await env.browser.post(`${TASK}/save`, { intervalMinutes: 7 })).statusCode).toBe(400);
     expect((await env.browser.post(`${TASK}/save`, { dailyTime: '24:00' })).statusCode).toBe(400);
-    expect((await env.browser.post(`${TASK}/save`, { mode: 'weekly' })).statusCode).toBe(400);
+    expect((await env.browser.post(`${TASK}/save`, { mode: 'monthly' })).statusCode).toBe(400);
+    expect((await env.browser.post(`${TASK}/save`, { weeklyDay: 7 })).statusCode).toBe(400);
     expect((await env.browser.post(`${BASE}/nope/save`, { enabled: true })).statusCode).toBe(400);
   });
 
@@ -157,6 +166,33 @@ describe('tâches planifiées', () => {
     await vi.waitFor(() => {
       expect(env.app.tasks.state('sonarr_tba_refresh').nextRunAt).toBe(
         new Date(2026, 11, 6, 0, 0).toISOString(),
+      );
+    });
+    expect(env.sonarr.callsTo('GET', '/api/v3/queue')).toHaveLength(1);
+  });
+
+  it('passe chaque semaine au jour et à l’heure choisis, une seule fois par semaine', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    // Vendredi 04/12/2026 à 23:50 ; passage le samedi (6) à 00:00.
+    vi.setSystemTime(new Date(2026, 11, 4, 23, 50));
+    const saved = env.app.tasks.save('sonarr_tba_refresh', {
+      enabled: true,
+      mode: 'weekly',
+      weeklyDay: 6,
+      dailyTime: '00:00',
+    });
+    expect(saved).toMatchObject({
+      mode: 'weekly',
+      weeklyDay: 6,
+      nextRunAt: new Date(2026, 11, 5, 0, 0).toISOString(),
+    });
+
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(env.sonarr.callsTo('GET', '/api/v3/queue')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => {
+      expect(env.app.tasks.state('sonarr_tba_refresh').nextRunAt).toBe(
+        new Date(2026, 11, 12, 0, 0).toISOString(),
       );
     });
     expect(env.sonarr.callsTo('GET', '/api/v3/queue')).toHaveLength(1);

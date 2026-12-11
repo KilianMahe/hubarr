@@ -170,4 +170,25 @@ describe('GET /api/bootstrap', () => {
     });
     await app.close();
   });
+
+  it('suit la langue du navigateur tant qu’aucune préférence n’est enregistrée', async () => {
+    const database = await createTestDatabase();
+    const app = buildApp({ dataDir: UNUSED_DATA_DIR, database });
+    const locale = async (acceptLanguage: string) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/bootstrap',
+          headers: { 'accept-language': acceptLanguage },
+        })
+      ).json<BootstrapResponse>().locale;
+    expect(await locale('fr-CA,fr;q=0.9,en;q=0.8')).toBe('fr');
+    // Langue non prise en charge : la suivante, sinon l'anglais.
+    expect(await locale('xx-YY, fr;q=0.5')).toBe('fr');
+    expect(await locale('xx-YY')).toBe('en');
+    // La préférence de l'instance l'emporte sur le navigateur.
+    setSetting(database.db, SETTING_KEYS.displayLanguage, 'en');
+    expect(await locale('fr')).toBe('en');
+    await app.close();
+  });
 });

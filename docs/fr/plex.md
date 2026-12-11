@@ -47,6 +47,10 @@ La piste audio et les sous-titres choisis par un utilisateur sur un épisode peu
 
 Un élément ajouté à Plex tôt, avant la publication de ses métadonnées, garde un titre « TBA », un résumé vide ou aucune vignette tant que personne ne l'actualise à la main. La tâche planifiée **Métadonnées des derniers ajouts Plex** (**Paramètres → Automatisations → Tâches**, désactivée par défaut, chaque jour à minuit une fois activée) actualise les métadonnées de chaque film et de chaque épisode ajoutés à Plex depuis son dernier passage réussi : l'épisode seul, ni sa saison ni sa série, un élément après l'autre pour ne pas charger Plex. Le premier passage couvre les dernières 24 heures, et un passage ne remonte jamais plus de 7 jours en arrière. Quand Plex ne répond pas, le passage est signalé en échec et le suivant repart du même point. La tâche est discrète : elle écrit dans le journal du serveur et n'envoie aucune notification ; **Lancer maintenant** affiche le nombre d'éléments actualisés.
 
+## Épisodes restés en TBA
+
+Un épisode encore en « TBA » au-delà des 7 jours couverts par la tâche précédente n'est plus jamais repris. La tâche planifiée **Épisodes Plex restés en TBA** (**Paramètres → Automatisations → Tâches**, désactivée par défaut, chaque lundi à 03:00 une fois activée) parcourt tous les épisodes des bibliothèques de séries Plex, quelle que soit leur date de diffusion, et actualise les métadonnées de chacun de ceux dont le titre est encore « TBA » ou « TBD » (casse et espaces ignorés) : l'épisode seul, un après l'autre pour ne pas charger Plex. Les titres par défaut de Plex (« Episode 5 ») ne comptent pas. La tâche est discrète : elle écrit dans le journal du serveur et n'envoie aucune notification ; **Lancer maintenant** affiche le nombre d'épisodes actualisés.
+
 ## Configurer le service
 
 ### Avec votre compte Plex

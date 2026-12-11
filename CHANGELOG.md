@@ -4,6 +4,27 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-11
+
+### Added
+
+- **German**: the interface and the documentation (served at `/docs/de/`) are available in German (`de`). Pick **Deutsch** in the setup wizard or in **Settings → Languages**; a browser set to German gets it automatically as long as no instance language has been saved.
+- **Italian**: the interface and the documentation (served at `/docs/it/`) are available in Italian (`it`). Pick **Italiano** in the setup wizard or in **Settings → Languages**; a browser set to Italian gets it automatically as long as no instance language has been saved.
+- **Portuguese (European)**: the interface and the documentation (served at `/docs/pt/`) are available in European Portuguese (`pt-PT`). Pick **Português** in the setup wizard or in **Settings → Languages**; a browser set to Portuguese (including Brazilian Portuguese) gets it automatically as long as no instance language has been saved.
+- **Spanish**: the interface and the documentation (served at `/docs/es/`) are available in Spanish (`es`). Pick **Español** in the setup wizard or in **Settings → Languages**; a browser set to Spanish gets it automatically as long as no instance language has been saved.
+- **Scheduled tasks**: a new **Every week** schedule, available for every task (day of the week, hour and minute, server local time). Scheduled tasks gain `weeklyDay` (0 = Sunday … 6 = Saturday) in `GET /api/admin/settings/tasks` and `POST /api/admin/settings/tasks/:id/save`.
+- **Plex**: a new **Plex episodes still TBA** scheduled task (disabled by default, every Monday at 03:00) refreshes the metadata of every episode of the Plex TV libraries whose title is still "TBA" or "TBD", whatever its air date, beyond the 7 days covered by **Metadata of recent Plex additions**.
+
+### Changed
+
+- **Languages**: adding an interface language now comes down to one list (`SUPPORTED_LOCALES`), its catalog and its documentation folder, groundwork for Spanish, German, Italian and European Portuguese. Hubarr follows the browser language (`Accept-Language`) as long as no instance language has been saved, English when the browser's languages are not supported. The language pickers of the setup wizard and of **Settings → Languages** list Hubarr's languages by their native name. Every catalog must now match English exactly (same keys, ICU arguments and valid plural forms), with no fallback.
+
+### Fixed
+
+- Home widget catalog: the Week in review, Missing subtitles, Indexer statistics, Server load and Request tracking widgets showed a raw translation key instead of their description.
+- Home Media activity widget: the Recently watched tab no longer squashes the tabs or shows a scrollbar; the list fits the card like the Now playing tab.
+- TMDB preview (calendar, Discover…): a title without a translation in the metadata language now shows its English title and synopsis instead of its original title (Japanese, Korean…) and an empty synopsis.
+
 ## [2.2.0] - 2026-12-11
 
 ### Added
@@ -435,7 +456,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.2.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.3.0...main
+[2.3.0]: https://github.com/KilianMahe/hubarr/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/KilianMahe/hubarr/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/KilianMahe/hubarr/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/KilianMahe/hubarr/compare/v1.6.1...v2.0.0

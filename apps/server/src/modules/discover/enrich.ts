@@ -199,6 +199,35 @@ function episodeRef(value: unknown): TmdbDetail['nextEpisode'] {
   };
 }
 
+/**
+ * Titre et synopsis de la fiche, avec repli sur la traduction anglaise
+ * (`append_to_response=translations`) : sans traduction dans la langue des
+ * métadonnées, TMDB renvoie le titre original (souvent en japonais ou en
+ * coréen) et un synopsis vide. Le titre ne se replie que s'il est resté
+ * l'original, dans une autre langue que celle des métadonnées.
+ */
+export function localizedTexts(
+  d: TmdbRaw,
+  isMovie: boolean,
+  locale: string,
+): { title: string; overview: string | null } {
+  const title = str(isMovie ? d.title : d.name) ?? '';
+  const original = str(isMovie ? d.original_title : d.original_name) ?? '';
+  const overview = text(d.overview);
+  const lang = locale.slice(0, 2).toLowerCase();
+  const english = objects(obj(d.translations).translations)
+    .filter((t) => t.iso_639_1 === 'en')
+    .sort((a, b) => Number(b.iso_3166_1 === 'US') - Number(a.iso_3166_1 === 'US'))
+    .map((t) => obj(t.data));
+  const pick = (key: string) => english.map((e) => text(e[key])).find((v) => v !== null) ?? null;
+  const titleIsOriginal =
+    title === '' || (title === original && str(d.original_language) !== lang && lang !== 'en');
+  return {
+    title: (titleIsOriginal ? pick(isMovie ? 'title' : 'name') : null) ?? title,
+    overview: overview ?? pick('overview') ?? str(d.overview),
+  };
+}
+
 /** Fiche détaillée d'un film ou d'une série (`TmdbController::detail`), sans les titres similaires. */
 export function buildDetail(
   d: TmdbRaw,
@@ -236,10 +265,12 @@ export function buildDetail(
     ? objects(obj(d.keywords).keywords)
     : objects(obj(d.keywords).results);
 
+  const texts = localizedTexts(d, isMovie, locale);
+
   return {
     id,
     type,
-    title: str(isMovie ? d.title : d.name) ?? '',
+    title: texts.title,
     original: str(isMovie ? d.original_title : d.original_name) ?? '',
     tagline: text(d.tagline),
     year: yearFromDate(date),
@@ -247,7 +278,7 @@ export function buildDetail(
     status: str(d.status),
     runtime,
     genres: objects(d.genres).map((g) => str(g.name) ?? ''),
-    overview: str(d.overview),
+    overview: texts.overview,
     vote: vote === null ? null : round1(vote),
     voteCount: int(d.vote_count),
     popularity: popularity === null ? null : round1(popularity),

@@ -147,7 +147,7 @@ export class TmdbClient {
       `/movie/${id}`,
       {
         append_to_response:
-          'videos,credits,images,external_ids,watch/providers,keywords,release_dates,alternative_titles,reviews',
+          'videos,credits,images,external_ids,watch/providers,keywords,release_dates,alternative_titles,reviews,translations',
         include_image_language: 'fr,en,null',
         include_video_language: 'fr,en',
       },
@@ -161,7 +161,7 @@ export class TmdbClient {
       `/tv/${id}`,
       {
         append_to_response:
-          'videos,credits,images,external_ids,watch/providers,keywords,content_ratings,alternative_titles,reviews,aggregate_credits',
+          'videos,credits,images,external_ids,watch/providers,keywords,content_ratings,alternative_titles,reviews,aggregate_credits,translations',
         include_image_language: 'fr,en,null',
         include_video_language: 'fr,en',
       },

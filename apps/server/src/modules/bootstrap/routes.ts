@@ -10,6 +10,8 @@ import {
   DEFAULT_USER_PREFERENCES,
   defaultDisplayValues,
   isLocale,
+  parseAcceptLanguage,
+  preferredLocale,
   SERVICE_IDS,
   type BootstrapServices,
   type InstanceType,
@@ -93,10 +95,15 @@ export const bootstrapRoutes: FastifyPluginAsync<BootstrapRoutesOptions> = async
     { config: { access: 'public' }, schema: { response: { 200: bootstrapResponseSchema } } },
     async (request, reply) => {
       const session = app.sessions.ensure(request, reply);
-      // Ordre de `LocaleSubscriber` (le `?_locale` ponctuel est géré par le client).
+      // Ordre de `LocaleSubscriber` (le `?_locale` ponctuel est géré par le
+      // client), puis langue du navigateur tant qu'aucune préférence n'est
+      // enregistrée, puis l'anglais.
       const preferred = getSetting(app.db, SETTING_KEYS.displayLanguage);
       const locale: Locale =
-        session.data.locale ?? (isLocale(preferred) ? preferred : DEFAULT_LOCALE);
+        session.data.locale ??
+        (isLocale(preferred) ? preferred : null) ??
+        preferredLocale(parseAcceptLanguage(request.headers['accept-language'])) ??
+        DEFAULT_LOCALE;
       return {
         setupRequired: !app.setup.isCompleted(),
         user: request.user,

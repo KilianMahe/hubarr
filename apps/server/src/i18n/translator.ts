@@ -4,6 +4,7 @@
 // ; une langue est chargée à la première demande.
 
 import {
+  DEFAULT_LOCALE,
   IcuMessageCache,
   flattenMessages,
   isLocale,
@@ -28,7 +29,7 @@ export type Translate = (key: string, values?: MessageValues) => string;
 
 /** Fonction de traduction d'une langue ; une clé absente est rendue telle quelle. */
 export async function translator(locale: string): Promise<Translate> {
-  const lang: Locale = isLocale(locale) ? locale : 'en';
+  const lang: Locale = isLocale(locale) ? locale : DEFAULT_LOCALE;
   const messages = await catalog(lang);
   return (key, values) => {
     const message = messages.get(key);

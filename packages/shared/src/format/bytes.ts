@@ -2,14 +2,19 @@
 // Tailles et débits (`DisplayPreferencesExtension::filterBytes`, `filterSpeed`) :
 // base 1024, unités grand public (GB, MB… ; en français Go, Mo…), une décimale
 // par défaut, aucune pour les octets, « — » si la valeur n'est pas un nombre.
+// Le jeu d'unités de chaque langue vient de `LOCALE_INFO`.
+
+import { LOCALE_INFO, matchLocale } from '../constants/i18n';
 
 export const BYTE_UNITS = {
-  en: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
-  fr: { B: 'o', KB: 'Ko', MB: 'Mo', GB: 'Go', TB: 'To' },
+  byte: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
+  octet: { B: 'o', KB: 'Ko', MB: 'Mo', GB: 'Go', TB: 'To' },
 } as const;
 
+/** Unités d'une langue (`fr`, `fr-FR`…) ; bytes pour une langue non prise en charge. */
 export function byteUnits(locale: string) {
-  return locale.startsWith('fr') ? BYTE_UNITS.fr : BYTE_UNITS.en;
+  const found = matchLocale(locale);
+  return BYTE_UNITS[found === null ? 'byte' : LOCALE_INFO[found].byteUnits];
 }
 
 /** Valeur et unité séparées (tuiles de statistiques), `null` si ce n'est pas un nombre. */

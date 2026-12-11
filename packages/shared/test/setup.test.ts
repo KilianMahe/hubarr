@@ -23,11 +23,11 @@ function messages(input: unknown): string[] {
 
 describe('contrats de l’assistant', () => {
   it('reprend les langues de l’original', () => {
-    expect(SUPPORTED_LOCALES).toEqual(['en', 'fr']);
+    expect(SUPPORTED_LOCALES).toEqual(['en', 'fr', 'es', 'de', 'it', 'pt-PT']);
     expect(DEFAULT_LOCALE).toBe('en');
     expect(isLocale('fr')).toBe(true);
     expect(isLocale('zz')).toBe(false);
-    expect(setupLocaleRequestSchema.safeParse({ locale: 'de' }).success).toBe(false);
+    expect(setupLocaleRequestSchema.safeParse({ locale: 'xx' }).success).toBe(false);
   });
 
   it('accepte un compte valide et nettoie les champs', () => {

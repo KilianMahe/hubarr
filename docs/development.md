@@ -42,7 +42,7 @@ Open `http://localhost:5173`. The front end (Vite) and the API (`tsx watch`) hot
 
 - **Strict TypeScript**, no `any` or `@ts-ignore` without a justification.
 - **Contracts in `packages/shared`**: every endpoint declares its zod schemas in `packages/shared/src/schemas`; the front end infers its types from the same schemas.
-- **No hard-coded text** in the front end: i18n keys, in French and English (`packages/shared/src/i18n`). The `no-raw-text` ESLint rule enforces it. `apps/web/test/i18n-keys.test.ts` checks both ways: every key the code uses exists, and every key of the catalogs is used somewhere (front end, server or shared package); a key no longer used is removed from both catalogs.
+- **No hard-coded text** in the front end: i18n keys, translated in every supported language (`packages/shared/src/i18n`, see [Adding a language](#adding-a-language)). The `no-raw-text` ESLint rule enforces it. `apps/web/test/i18n-keys.test.ts` checks both ways: every key the code uses exists, and every key of the catalogs is used somewhere (front end, server or shared package); a key no longer used is removed from every catalog.
 - **API errors** shaped as `{ code, message?, service?, details? }`; messages translated client side.
 - **Security**: every route declares its access policy (the server refuses to start otherwise): `guardAdminModule()` on Hubarr's administration modules, `guardServiceModule()` on service modules (each route declares `config.service`, and `config.permission` when the HTTP method does not tell read from write), `config.access: 'user'` only for a personal route or an aggregate that filters by `request.access` (pinned list in `route-policies.test.ts`), CSRF token on every mutation, no service URL exposed to the browser (proxied images).
 - **License**: `// SPDX-License-Identifier: AGPL-3.0-or-later` header in every source file (ESLint rule, fixable with `make lint-fix`). Accepted dependency licenses: MIT, Apache-2.0, ISC, BSD (checked by `tools/check-licenses.js`).
@@ -57,7 +57,7 @@ Open `http://localhost:5173`. The front end (Vite) and the API (`tsx watch`) hot
 2. **Configuration**: declare the service in `packages/shared/src/constants/services.ts` (fields, connection test).
 3. **Schemas** of the endpoints in `packages/shared/src/schemas/<service>.ts`.
 4. **Fastify module** in `apps/server/src/modules/<service>`: routes, service guard and access (`guardServiceModule()`, `config.permission`), cache invalidation after mutations. On screen, hide write actions with `v-write` (or `useServiceAccess`).
-5. **Screen** in `apps/web/src/features/<service>`, routes and menu entries (see [Where to add a page or a link](#where-to-add-a-page-or-a-link)), FR and EN i18n keys.
+5. **Screen** in `apps/web/src/features/<service>`, routes and menu entries (see [Where to add a page or a link](#where-to-add-a-page-or-a-link)), i18n keys in every language.
 6. **Fake service** in `e2e/mocks/src/<service>` and a Playwright test.
 7. **Page** in `docs/` (and `docs/fr/`).
 
@@ -77,6 +77,15 @@ Navigation has several entry points, desktop and mobile; a new page or link usua
 | A service's administration pages | `apps/web/src/app/service-admin.ts`                              | Configuration and system pages of Radarr, Sonarr, Prowlarr and Seerr, opened from **Settings → Services**.                                                                                                           |
 
 Check desktop (expanded and collapsed menu) and mobile (dock, **More**, back button), at 390 px, 1440 px and 1920 × 1080, in the light and dark themes, and cover the path with a Vitest test (`apps/web/test/shell.test.ts` for the shell) and a targeted E2E test.
+
+## Adding a language
+
+The interface and the documentation are translated as a whole: there is no fallback to English, a missing key fails the tests.
+
+1. **List**: add the BCP 47 code to `SUPPORTED_LOCALES` (`packages/shared/src/constants/i18n.ts`), with its entry in `LOCALE_INFO`: native name (language pickers), size units (`octet` or `byte`) and documentation folder (`<code>/`, or the bare language for a regional code: `pt/` for `pt-PT`). The code is used as is for `Intl` (dates, numbers, plurals): write `pt-PT`, not `pt`. Everything else derives from this list: request schemas, the `display_language` preference, the language pickers of the setup wizard and of **Settings → Languages**, browser language detection (`Accept-Language`, then `navigator.languages`), the **Help** link.
+2. **Catalog**: `packages/shared/src/i18n/<code>.json`, a full translation of `en.json`, and its loader in `catalogs.ts` (the `Record<Locale, …>` type refuses a language without one). `packages/shared/test/i18n.test.ts` checks strict parity with English: same keys, none missing or extra, no empty message, same ICU arguments, plural categories valid for the language (`Intl.PluralRules`) and an `other` case everywhere.
+3. **Documentation**: `docs/.vitepress/locales/<code>.js` (label, description, menu, sidebar and theme labels, links relative to the language folder), added to `LOCALES` in `docs/.vitepress/config.js`, and every page translated under `docs/<code>/`, with page names in the language, as in `docs/fr/`.
+4. **Tests**: `packages/shared` tests, then the targeted language E2E (`make e2e GREP="nom natif"`); check the screens in the new language (`?_locale=<code>` previews a page without saving anything).
 
 ## Tests
 

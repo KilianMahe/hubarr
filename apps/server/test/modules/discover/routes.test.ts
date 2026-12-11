@@ -18,6 +18,7 @@ import type {
 import { afterEach, describe, expect, it } from 'vitest';
 import { tracearrWatch, users } from '../../../src/db/schema';
 import { regionPriority } from '../../../src/integrations/tmdb/client';
+import { localizedTexts } from '../../../src/modules/discover/enrich';
 import { applyServicePatch } from '../../../src/modules/services/config';
 import { ORIGINS, mediaEnv, movie, series, type MediaEnv } from '../media-env';
 
@@ -232,6 +233,47 @@ describe('résolution pour l’ajout rapide', () => {
   });
 });
 
+describe('titre et synopsis de la fiche', () => {
+  const translations = {
+    translations: [
+      { iso_639_1: 'en', iso_3166_1: 'GB', data: { name: 'GB title', overview: '' } },
+      {
+        iso_639_1: 'en',
+        iso_3166_1: 'US',
+        data: { name: 'The Final-Boss Prince', overview: 'After dying…' },
+      },
+      { iso_639_1: 'ja', iso_3166_1: 'JP', data: { name: 'おデブ悪女', overview: '' } },
+    ],
+  };
+  const anime = {
+    name: 'おデブ悪女',
+    original_name: 'おデブ悪女',
+    original_language: 'ja',
+    overview: '',
+    translations,
+  };
+
+  it("sans traduction dans la langue des métadonnées : titre et synopsis anglais (US d'abord)", () => {
+    expect(localizedTexts(anime, false, 'fr-FR')).toEqual({
+      title: 'The Final-Boss Prince',
+      overview: 'After dying…',
+    });
+  });
+
+  it('garde la traduction quand elle existe, et le titre original dans la langue des métadonnées', () => {
+    expect(
+      localizedTexts({ ...anime, name: 'Le Prince', overview: 'Résumé' }, false, 'fr-FR'),
+    ).toEqual({ title: 'Le Prince', overview: 'Résumé' });
+    expect(
+      localizedTexts(
+        { title: 'Amélie', original_title: 'Amélie', original_language: 'fr', overview: '' },
+        true,
+        'fr-FR',
+      ),
+    ).toEqual({ title: 'Amélie', overview: '' });
+  });
+});
+
 describe('fiche détaillée', () => {
   it('bande-annonce, équipe, plateformes et classification selon la langue', async () => {
     env = await mediaEnv();
@@ -278,6 +320,34 @@ describe('fiche détaillée', () => {
     expect(d.providers?.country).toBe('US');
     expect(d.certification).toBe('[US] PG-13');
     expect(d.similar[0]).toMatchObject({ id: 1, type: 'movie' });
+  });
+
+  it("demande les traductions et replie le synopsis vide sur l'anglais", async () => {
+    env = await mediaEnv();
+    let append = '';
+    env.up.tmdb.on('GET /3/tv/250000', (call) => {
+      append = call.query.get('append_to_response') ?? '';
+      return {
+        body: {
+          id: 250000,
+          name: 'おデブ悪女',
+          original_name: 'おデブ悪女',
+          original_language: 'ja',
+          overview: '',
+          translations: {
+            translations: [
+              { iso_639_1: 'en', iso_3166_1: 'US', data: { name: 'Villainess', overview: 'EN' } },
+            ],
+          },
+        },
+      };
+    });
+    env.up.tmdb.on('GET /3/tv/250000/similar', tmdbPage([]));
+    const d = (await env.browser.get('/api/decouverte/detail/tv/250000')).json<TmdbDetail>();
+    expect(append.split(',')).toContain('translations');
+    // Langue des métadonnées en-US : le titre n'est pas remplacé.
+    expect(d.title).toBe('おデブ悪女');
+    expect(d.overview).toBe('EN');
   });
 });
 
