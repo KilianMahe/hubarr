@@ -5,7 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { LIBRARY, MOCKS_URL } from './env';
-import { librarySearch, openServiceAdmin, openServicePage } from './nav';
+import { librarySearch, openServiceAdmin, openServicePage, userPage } from './nav';
 import { checkPosterZoom, fakePoster } from './poster';
 
 test.beforeEach(async ({ request }) => {
@@ -164,6 +164,33 @@ test('pages de l’instance : manquants, historique, collections, système', asy
   await openServiceAdmin(page, 'radarr', 'instance-settings-films', 'radarr-system');
   await expect(page.getByTestId('system-status')).toContainText('5.14.0.9383');
   await expect(page.getByTestId('system-health')).toContainText('Un indexeur ne répond pas');
+});
+
+test('lecture seule : ni alertes, ni profil ni dossier de collection ; « Manquants » espacé (#414)', async ({
+  page,
+  browser,
+}, info) => {
+  const { context, user } = await userPage(page, browser, info, 'films-lecture', {
+    'radarr:films': 'read',
+  });
+
+  await openLibrary(user);
+  await expect(user.getByTestId('movies-warning')).toHaveCount(0);
+  expect((await user.request.get('/api/medias/films/films/warnings')).status()).toBe(403);
+
+  await user.goto(`${LIBRARY}/collections`);
+  await user.getByTestId('collection-card').locator('button').first().click();
+  await expect(user.getByTestId('collection-movie')).toContainText(['Orbite Basse : Origines']);
+  await expect(user.locator('.collection-config')).toHaveCount(0);
+  await expect(user.locator('[data-test="collection-add"]:visible')).toHaveCount(0);
+
+  // Titre et année séparés d'un espace visible (tous les comptes).
+  await user.goto(`${LIBRARY}/manquants`);
+  const title = user.getByTestId('missing-row').first().locator('.v-list-item-title');
+  const link = await title.locator('a').boundingBox();
+  const year = await title.locator('span').boundingBox();
+  expect(link && year && year.x - (link.x + link.width)).toBeGreaterThan(2);
+  await context.close();
 });
 
 test('onglet « File d’attente » : fiche du film, actualiser la liste, actualiser et scanner (P5c.6, V18)', async ({

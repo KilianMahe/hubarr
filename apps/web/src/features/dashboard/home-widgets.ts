@@ -8,8 +8,10 @@
 // par défaut : on les ajoute depuis le catalogue.
 
 import {
+  TORRENT_CLIENTS,
   dashboardSectionLabelKey,
   isHomeAdminWidget,
+  type AccessLevel,
   type DashboardPage,
   type DashboardSection,
   type HomeWidgetId,
@@ -54,9 +56,38 @@ import { SERVER_LOAD_MIN_SOURCES, serverLoadSources } from './server-load';
 
 type Configured = DashboardPage['configured'];
 
-/** Compte connecté : rôle (widgets réservés aux admins). */
+/** Compte connecté : rôle (widgets réservés aux admins) et droits utiles. */
 export interface HomeWidgetViewer {
   admin: boolean;
+  /**
+   * Le compte peut traiter au moins un type d'élément du widget « À faire »
+   * (`canActOnAttention`) ; sinon le widget n'est ni affiché ni proposé (#413).
+   */
+  act: boolean;
+}
+
+/**
+ * Services sur lesquels « À faire » propose une action : imports et manquants
+ * (Radarr, Sonarr), téléchargements bloqués (clients torrent, Lidarr,
+ * Chaptarr), demandes (Seerr), indexeurs (Prowlarr). Les services injoignables
+ * ne concernent que les admins.
+ */
+export const ATTENTION_ACTION_SERVICES = [
+  'radarr',
+  'sonarr',
+  'lidarr',
+  'chaptarr',
+  'seerr',
+  'prowlarr',
+  ...TORRENT_CLIENTS,
+] as const satisfies readonly ServiceId[];
+
+/** Le compte a-t-il un droit d'écriture utile au widget « À faire » ? */
+export function canActOnAttention(
+  admin: boolean,
+  can: (service: ServiceId, slug: null, level: AccessLevel) => boolean,
+): boolean {
+  return admin || ATTENTION_ACTION_SERVICES.some((service) => can(service, null, 'write'));
 }
 
 interface HomeWidgetDef {
@@ -67,7 +98,7 @@ interface HomeWidgetDef {
    * Service requis, lisible par le compte. Le rôle ne se règle pas ici :
    * `HOME_ADMIN_WIDGETS` (partagé avec le serveur), voir `widgetAvailable`.
    */
-  available: (configured: Configured) => boolean;
+  available: (configured: Configured, viewer: HomeWidgetViewer) => boolean;
 }
 
 /** Widget de lecture en cours d'Emby ou de Jellyfin (même carte). */
@@ -80,7 +111,12 @@ const section = (key: DashboardSection) => dashboardSectionLabelKey(key);
 
 export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
   stats: { component: HomeStats, labelKey: 'dashboard.home.stats_label', available: always },
-  attention: { component: AttentionCard, labelKey: 'dashboard.attention.title', available: always },
+  // Ticket #413 : seulement pour un compte qui peut traiter quelque chose.
+  attention: {
+    component: AttentionCard,
+    labelKey: 'dashboard.attention.title',
+    available: (_c, viewer) => viewer.act,
+  },
   queue: { component: QueueCard, labelKey: section('queue'), available: libraries },
   upcoming: { component: UpcomingCard, labelKey: section('upcoming'), available: libraries },
   recent: { component: RecentRow, labelKey: section('recent'), available: libraries },
@@ -210,14 +246,16 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
 
 /**
  * Widget utilisable par le compte : rôle (`HOME_ADMIN_WIDGETS`, même règle
- * que le serveur, ticket #396) puis services lisibles.
+ * que le serveur, ticket #396) puis services lisibles (et droits utiles).
  */
 export function widgetAvailable(
   id: HomeWidgetId,
   configured: Configured,
   viewer: HomeWidgetViewer,
 ): boolean {
-  return (viewer.admin || !isHomeAdminWidget(id)) && HOME_WIDGET_DEFS[id].available(configured);
+  return (
+    (viewer.admin || !isHomeAdminWidget(id)) && HOME_WIDGET_DEFS[id].available(configured, viewer)
+  );
 }
 
 /**

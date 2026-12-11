@@ -19,7 +19,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 import { apiErrorText } from '../../app/api/error-text';
 import { useFormat } from '../../app/format';
 import { useHubarrTheme } from '../../app/theme/controller';
@@ -48,6 +48,9 @@ const theme = useHubarrTheme();
 const queryClient = useQueryClient();
 const { duration, say, t: tt } = useTorrentI18n(() => props.client);
 const caps = computed(() => TORRENT_CAPABILITIES[props.client]);
+// Droit sur le client : l'écran sert aussi la page Téléchargements, qui n'a
+// pas de service propre (#416). Sans écriture, ni actions ni trackers et pairs.
+const { canWrite } = useServiceAccess(() => props.client);
 const row = computed(() => (props.torrent ? torrentRow(props.client, props.torrent) : null));
 const busy = ref<string | null>(null);
 
@@ -182,7 +185,7 @@ function openLinked(): void {
 
       <footer class="dl-detail__bar">
         <v-btn
-          v-write
+          v-write="canWrite"
           class="dl-detail__main"
           variant="outlined"
           height="50"
@@ -194,7 +197,7 @@ function openLinked(): void {
         >
         <v-btn
           v-if="caps.advanced"
-          v-write
+          v-write="canWrite"
           :icon="msBolt"
           variant="outlined"
           class="dl-detail__square"
@@ -209,12 +212,12 @@ function openLinked(): void {
           :icon="msFolderOpen"
           variant="outlined"
           class="dl-detail__square"
-          :aria-label="t('downloads.detail.more')"
+          :aria-label="t(canWrite ? 'downloads.detail.more' : 'downloads.detail.files')"
           data-test="torrent-mobile-details"
           @click="emit('details')"
         />
         <v-btn
-          v-write
+          v-write="canWrite"
           :icon="msDelete"
           variant="outlined"
           class="dl-detail__square dl-detail__danger"

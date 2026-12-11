@@ -30,6 +30,8 @@ Les mots de passe et clés des indexeurs ne sont jamais envoyés au navigateur :
 
 L'onglet **Recherche** interroge tous les indexeurs actifs (ou un seul) à partir de deux caractères. Les résultats (titre, indexeur, taille, seeds, âge) se trient par colonne ; le titre mène à la page de l'indexeur quand il en donne une. **Récupérer** envoie la release au client de téléchargement configuré pour l'indexeur.
 
+La recherche demande l'accès en **écriture** à Prowlarr : en **lecture**, l'onglet et le bouton **Rechercher** sont masqués, et l'adresse de la recherche ramène aux indexeurs.
+
 ## Applications
 
 L'onglet **Applications** affiche une tuile par application vers laquelle Prowlarr synchronise ses indexeurs (Radarr, Sonarr…), puis les profils de synchronisation, en lecture seule (un tableau sur ordinateur, un profil par ligne sur mobile). Un administrateur les gère par **Gérer**, qui ouvre les paramètres de Prowlarr décrits plus bas.

@@ -22,7 +22,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import StatTile from '../../components/ds/StatTile.vue';
 import { msBalance } from '../../components/symbols';
 import { SERIES_COLORS, durationLabel, tracearrApi } from './activity-api';
-import { TRACEARR_USER_ROUTE } from './activity-nav';
+import { useTracearrUserLink } from './activity-hub';
 
 type Metric = 'plays' | 'watchTime';
 type User = TracearrComparison['users'][number];
@@ -66,6 +66,8 @@ const formatValue = (value: number) =>
     ? t('tracearr.compare.plays', { count: value })
     : durationLabel(Math.round(value / 1000));
 
+// Fiche de l'utilisateur : droit d'écriture sur Tracearr (#418).
+const userLink = useTracearrUserLink();
 const ranked = computed(() => {
   const users = [...(data.value?.users ?? [])].sort(
     (a, b) => valueOf(b) - valueOf(a) || a.displayName.localeCompare(b.displayName),
@@ -74,6 +76,7 @@ const ranked = computed(() => {
   const total = Math.max(1, valueOf(data.value?.totals ?? { plays: 0, watchTimeMs: 0 }));
   return users.map((user) => ({
     user,
+    link: userLink(user.key),
     share: Math.round((valueOf(user) / total) * 100),
     width: (valueOf(user) / max) * 100,
     segments: segmentsOf(user),
@@ -177,8 +180,8 @@ const tiles = computed(() => [
           <div class="compare-row__main">
             <div class="d-flex align-baseline flex-wrap ga-2">
               <router-link
-                v-if="row.user.key !== null"
-                :to="{ name: TRACEARR_USER_ROUTE.name, params: { key: row.user.key } }"
+                v-if="row.link !== null"
+                :to="row.link"
                 class="compare-row__name text-title-small"
                 data-test="tracearr-compare-name"
                 >{{ row.user.displayName }}</router-link

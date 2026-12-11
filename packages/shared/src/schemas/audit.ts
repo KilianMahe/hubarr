@@ -75,6 +75,9 @@ export const AUDIT_ACTIONS = [
   // Import automatique (lot 12)
   'auto_import.run',
   'auto_import.import',
+  // TrueNAS (#409)
+  'truenas.alert_dismiss',
+  'truenas.alert_restore',
   // Administration de Hubarr
   'settings.update',
   'settings.import',

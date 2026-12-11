@@ -1,6 +1,6 @@
 {
   "name": "hubarr",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Hubarr : interface self-hosted pour piloter une stack média.",
   "license": "AGPL-3.0-or-later",

@@ -285,7 +285,7 @@ async function searchAll(): Promise<void> {
             <router-link :to="mediaDetailLocation('radarr', slug, movie.id)" class="radarr-link">{{
               movie.title
             }}</router-link>
-            <span class="text-muted text-body-small"> {{ movie.year ?? '—' }}</span>
+            <span class="text-muted text-body-small ms-1">{{ movie.year ?? '—' }}</span>
           </v-list-item-title>
           <v-list-item-subtitle>
             <div class="d-flex flex-wrap align-center ga-1">

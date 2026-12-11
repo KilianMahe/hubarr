@@ -158,11 +158,25 @@ async function fanOut<T>(
   type: 'radarr' | 'sonarr',
   rows: InstanceRow[],
   load: (row: InstanceRow) => Promise<T[]>,
+  /** Ids en file (films, épisodes) ; file illisible : aucune sortie « en cours ». */
+  loadQueued?: (row: InstanceRow) => Promise<(number | null)[]>,
 ): Promise<FromInstance<T>[]> {
+  const queuedOf = async (row: InstanceRow) => {
+    if (loadQueued === undefined) return undefined;
+    try {
+      return new Set((await loadQueued(row)).filter((id): id is number => id !== null));
+    } catch (error) {
+      app.log.warn({ err: error, instance: row.slug }, `dashboard : file ${type} illisible`);
+      return undefined;
+    }
+  };
   const lists = await Promise.all(
     rows.map(async (row) => {
       try {
-        return { items: await load(row), slug: row.slug, name: row.name };
+        const [items, queued] = await Promise.all([load(row), queuedOf(row)]);
+        const source: FromInstance<T> = { items, slug: row.slug, name: row.name };
+        if (queued !== undefined) source.queued = queued;
+        return source;
       } catch (error) {
         app.log.warn({ err: error, instance: row.slug }, `dashboard : calendrier ${type} en échec`);
         return null;
@@ -208,14 +222,22 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
     cached(instance, `upcoming${scope.cacheKey}`, async () => {
       const at = nowDate();
       const [movies, episodes] = await Promise.all([
-        fanOut<Movie>(instance, 'radarr', scope.instances('radarr'), (row) =>
-          radarrClient(instance, row).calendar(UPCOMING_DAYS, 0, at),
+        fanOut<Movie>(
+          instance,
+          'radarr',
+          scope.instances('radarr'),
+          (row) => radarrClient(instance, row).calendar(UPCOMING_DAYS, 0, at),
+          async (row) => (await sharedMovieQueue(instance, row)).map((q) => q.movieId),
         ),
-        fanOut<CalendarEpisode>(instance, 'sonarr', scope.instances('sonarr'), (row) =>
-          sonarrClient(instance, row).calendar(UPCOMING_DAYS, 0, at),
+        fanOut<CalendarEpisode>(
+          instance,
+          'sonarr',
+          scope.instances('sonarr'),
+          (row) => sonarrClient(instance, row).calendar(UPCOMING_DAYS, 0, at),
+          async (row) => (await sharedSeriesQueue(instance, row)).map((q) => q.episodeId),
         ),
       ]);
-      return upcomingItems(movies, episodes, today());
+      return upcomingItems(movies, episodes, today(), at);
     });
 
   const trending = async (scope: AccessScope) => {

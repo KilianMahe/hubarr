@@ -23,7 +23,7 @@ import {
   usenetHistorySchema,
   usenetOverviewSchema,
   usenetPollSummarySchema,
-  usenetQueueSchema,
+  usenetQueueResponseSchema,
   usenetSpeedLimitRequestSchema,
   type UsenetClientId,
   type UsenetDownload,
@@ -43,7 +43,9 @@ import {
 import { NzbgetClient, SabnzbdClient, type UsenetClient } from '../../integrations/usenet/clients';
 import { guardServiceModule } from '../../plugins/access';
 import { auditModule } from '../../plugins/audit';
+import { downloadInfoUrls } from '../media/info-url';
 import { isServiceConfigured, readServiceConfig } from '../services/config';
+import { accessScope } from '../users/access-scope';
 
 export const RECENT_HISTORY_LIMIT = 15;
 export const RECENT_HISTORY_TTL_MS = 45_000;
@@ -201,10 +203,26 @@ export const usenetRoutes: FastifyPluginAsync = async (instance) => {
 
   app.get(
     `${base}/queue`,
-    { schema: { params: clientParams, response: { 200: usenetQueueSchema } } },
+    { schema: { params: clientParams, response: { 200: usenetQueueResponseSchema } } },
     async (request, reply) => {
       void reply.header('cache-control', 'no-store');
-      return sharedUsenetQueue(instance, request.params.client);
+      const queue = await sharedUsenetQueue(instance, request.params.client);
+      // Identifiant de la file = `downloadId` de Radarr/Sonarr pour SABnzbd
+      // seulement (NZBGet : identifiant propre, sans correspondance).
+      const infoUrls =
+        request.params.client === 'sabnzbd'
+          ? await downloadInfoUrls(
+              instance,
+              accessScope(instance.db, request.user),
+              queue.items.map((item) => ({
+                id: item.id,
+                downloadId: item.id,
+                category: item.category,
+                done: item.history || item.status === 'completed',
+              })),
+            )
+          : {};
+      return { ...queue, infoUrls };
     },
   );
 

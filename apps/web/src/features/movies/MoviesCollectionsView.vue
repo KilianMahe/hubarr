@@ -28,7 +28,7 @@ import {
   filterCollections,
   type CollectionFilter,
 } from './collections';
-import { vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 
 const { t } = useI18n();
 const queryClient = useQueryClient();
@@ -120,10 +120,14 @@ function openCollection(collection: MovieCollection): void {
   detailOpen.value = true;
 }
 const hasMissing = computed(() => current.value?.movies.some((movie) => !movie.inLibrary) ?? false);
+// Profil et dossier ne servent qu'à l'ajout des films absents : sans droit
+// d'écriture, ni sélecteurs ni configuration lue (#414).
+const { canWrite } = useServiceAccess('radarr', slug);
+const canAdd = computed(() => hasMissing.value && canWrite.value);
 const config = useQuery({
   queryKey: computed(() => moviesKeys.config(slug.value)),
   queryFn: ({ signal }) => moviesApi.config(slug.value, signal),
-  enabled: computed(() => detailOpen.value && hasMissing.value),
+  enabled: computed(() => detailOpen.value && canAdd.value),
   staleTime: 60_000,
 });
 const form = reactive({ qualityProfileId: 0, rootFolderPath: '' });
@@ -289,7 +293,7 @@ async function addMovie(movie: CollectionMovie): Promise<void> {
           {{ current.overview }}
         </p>
         <v-row
-          v-if="hasMissing"
+          v-if="canAdd"
           density="compact"
           class="mb-2 collection-config"
           :class="{ 'collection-config--warn': formWarning }"

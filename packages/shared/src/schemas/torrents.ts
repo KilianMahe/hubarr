@@ -216,6 +216,11 @@ export const torrentListResponseSchema = z.object({
   /** Catégories (qBittorrent) ou labels connus, pour les filtres et l'ajout. */
   categories: z.array(z.string()),
   tags: z.array(z.string()),
+  /**
+   * Page de la release sur l'indexeur (URL d'informations de Radarr/Sonarr,
+   * #428), par empreinte, pour les torrents de la page dont elle est connue.
+   */
+  infoUrls: z.record(z.string(), z.string()).default({}),
 });
 export type TorrentListResponse = z.infer<typeof torrentListResponseSchema>;
 

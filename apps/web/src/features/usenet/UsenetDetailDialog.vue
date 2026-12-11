@@ -6,7 +6,7 @@
 import type { UsenetClientId, UsenetDownload } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 import { useFormat } from '../../app/format';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import { formatEta, nzbgetFailKey } from './usenet';
@@ -16,6 +16,9 @@ const emit = defineEmits<{ close: []; delete: [id: string] }>();
 const i18n = useI18n();
 const { t } = i18n;
 const format = useFormat();
+// Droit sur le client de l'élément : la fiche sert aussi la page
+// Téléchargements, qui n'a pas de service propre (#416).
+const { canWrite } = useServiceAccess(() => props.client);
 const open = computed({
   get: () => props.item !== null,
   set: (value: boolean) => {
@@ -82,7 +85,7 @@ const failText = computed(() => {
     <template #actions>
       <v-btn
         v-if="item"
-        v-write
+        v-write="canWrite"
         color="error"
         variant="tonal"
         data-test="usenet-detail-delete"

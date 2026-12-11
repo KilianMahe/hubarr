@@ -93,6 +93,7 @@ function queueItem(overrides: Partial<MovieQueueItem> = {}): MovieQueueItem {
     outputPath: null,
     downloadClient: 'Transmission',
     statusMessages: [],
+    infoUrl: null,
     ...overrides,
   };
 }
@@ -385,6 +386,23 @@ function restartedList(watcher: StalledWatcher): StalledDownload[] {
   );
 }
 
+/** Liste d'un sondeur donné, vue par un compte `user` aux droits donnés. */
+function restartedListFor(
+  watcher: StalledWatcher,
+  permissions: Record<string, 'read' | 'write'>,
+): StalledDownload[] {
+  return watcher.list(
+    accessScope(database.db, {
+      id: 1,
+      email: EMAIL,
+      role: 'user',
+      displayName: 'Admin',
+      avatarUrl: null,
+      permissions,
+    }),
+  );
+}
+
 describe('actions', () => {
   const key = `torrent:transmission:${HASH}`;
 
@@ -452,8 +470,9 @@ describe('actions', () => {
       arr: { service: 'chaptarr', instance: 'Chaptarr', queueId: 11 },
       actions: { retry: false, remove: true, ignore: true },
     });
+    // Lecture seule : aucune action, la ligne n'est plus proposée dans « À faire » (#413).
     demoteUser(database, EMAIL, { chaptarr: 'read' });
-    expect((await stalled()).find((item) => item.key === bookKey)?.actions.remove).toBe(false);
+    expect((await stalled()).map((item) => item.key)).not.toContain(bookKey);
     expect(
       (await browser.post('/api/tableau-de-bord/stalled/remove', { key: bookKey })).statusCode,
     ).toBe(403);
@@ -484,11 +503,19 @@ describe('actions', () => {
     expect(await stalled()).toHaveLength(1);
   });
 
-  it('droits : lecture seule sans action, aucune action sans droit d’écriture', async () => {
+  it('droits : lecture seule sans action ni ligne, aucune action sans droit d’écriture', async () => {
     await ticks(4);
     demoteUser(database, EMAIL, { 'radarr:films': 'read', transmission: 'read' });
-    const [row] = await stalled();
+    // Le sondeur la voit, sans action : « À faire » ne la propose pas (#413).
+    const [row] = restartedListFor(app.stalled, {
+      'radarr:films': 'read',
+      transmission: 'read',
+    });
     expect(row?.actions).toEqual({ retry: false, remove: false, ignore: false });
+    expect(await stalled()).toEqual([]);
+    // Une seule action suffit : relancer, avec l'écriture sur le client.
+    demoteUser(database, EMAIL, { 'radarr:films': 'read', transmission: 'write' });
+    expect((await stalled())[0]?.actions).toEqual({ retry: true, remove: false, ignore: true });
     expect((await browser.post('/api/tableau-de-bord/stalled/remove', { key })).statusCode).toBe(
       403,
     );

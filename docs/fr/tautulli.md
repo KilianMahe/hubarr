@@ -1,6 +1,6 @@
 # Connecter Tautulli
 
-Hubarr lit l'activité de votre serveur Plex grâce à [Tautulli](https://tautulli.com) : ses lectures en cours et son historique alimentent la page [Activité](./activite.md), avec ceux des autres sources, et ses statistiques détaillées, graphiques, bibliothèques et utilisateurs ont leur propre onglet **Tautulli**. Ouvert à tout utilisateur de Hubarr qui peut lire Tautulli.
+Hubarr lit l'activité de votre serveur Plex grâce à [Tautulli](https://tautulli.com) : ses lectures en cours et son historique alimentent la page [Activité](./activite.md), avec ceux des autres sources, et ses statistiques détaillées, graphiques, bibliothèques et utilisateurs ont leur propre onglet **Tautulli**. Ouvert à tout utilisateur de Hubarr qui peut lire Tautulli, sauf un compte au niveau **Personnel** sur un serveur média (voir [Activité](./activite.md#droits)).
 
 ## Configurer le service
 

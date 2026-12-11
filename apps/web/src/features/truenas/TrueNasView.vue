@@ -5,7 +5,8 @@
 // (connexion impossible, URL en clair), widgets processeur, mémoire, réseau
 // (une interface chacun) et pools (un par pool, synthèse du stockage
 // comprise), courbe d'aire de la période (mesures du monitoring), détail des
-// disques, alertes actives ; seuils des notifications (admins).
+// disques, alertes actives (ignorables par un admin, avec « Annuler » dans le
+// toast, #409) ; seuils des notifications (admins).
 import { TRUENAS_RANGES, type TrueNasHistory, type TrueNasRange } from '@hubarr/shared';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -19,7 +20,7 @@ import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import StatusChip from '../../components/ds/StatusChip.vue';
-import { msTune } from '../../components/symbols';
+import { msClose, msTune } from '../../components/symbols';
 import CpuWidget from './CpuWidget.vue';
 import MemoryWidget from './MemoryWidget.vue';
 import NetworkWidget from './NetworkWidget.vue';
@@ -30,6 +31,7 @@ import './widgets.css';
 import {
   alertTone,
   uptimeParts,
+  useTrueNasAlertDismiss,
   useTrueNasHistory,
   useTrueNasOverview,
   useTrueNasSettingsSave,
@@ -63,6 +65,30 @@ async function hideInterface(name: string): Promise<void> {
   } catch (error) {
     notify.error('common.labels.text', { text: apiErrorText(error, t, 'error.generic.message') });
   }
+}
+const alertDismiss = useTrueNasAlertDismiss();
+/** Ignore une alerte ; « Annuler » du toast la rétablit (`alert.restore`). */
+async function dismissAlert(id: string): Promise<void> {
+  const failed = (error: unknown) => {
+    notify.error('common.labels.text', { text: apiErrorText(error, t, 'error.generic.message') });
+  };
+  try {
+    await alertDismiss.mutateAsync({ id, dismissed: true });
+  } catch (error) {
+    failed(error);
+    return;
+  }
+  notify.success('truenas.alert_action.dismissed', undefined, {
+    history: false,
+    action: {
+      key: 'truenas.alert_action.undo',
+      handler: () => {
+        alertDismiss.mutateAsync({ id, dismissed: false }).then(() => {
+          notify.success('truenas.alert_action.restored', undefined, { history: false });
+        }, failed);
+      },
+    },
+  });
 }
 const subtitle = computed(() => {
   const current = data.value;
@@ -276,6 +302,18 @@ const chartEmpty = computed(() => {
               :color="alertTone(alert.level)"
               :label="t(`truenas.level.${alert.level}`)"
             />
+            <v-btn
+              v-if="session.isAdmin && alert.dismissable"
+              class="truenas__alert-dismiss"
+              :icon="msClose"
+              size="small"
+              variant="text"
+              :disabled="alertDismiss.isPending.value"
+              :aria-label="t('truenas.alert_action.dismiss')"
+              :title="t('truenas.alert_action.dismiss')"
+              data-test="truenas-alert-dismiss"
+              @click="dismissAlert(alert.id)"
+            />
           </li>
         </ul>
       </template>
@@ -308,6 +346,10 @@ const chartEmpty = computed(() => {
 .truenas__alert-level {
   flex: none;
   margin-inline-end: 8px;
+}
+.truenas__alert-dismiss {
+  flex: none;
+  margin-inline-start: -4px;
 }
 @media (min-width: 960px) {
   .truenas__widgets {

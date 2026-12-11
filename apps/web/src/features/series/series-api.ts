@@ -129,6 +129,13 @@ export const seriesApi = {
     api.get(`${base(slug)}/${id}/files`, z.array(episodeFileSchema), signal),
   history: (slug: string, id: number, signal?: AbortSignal) =>
     api.get(`${base(slug)}/${id}/history`, z.array(seriesHistoryItemSchema), signal),
+  /** Historique d'un épisode (page de la release de son fichier, #407). */
+  episodeHistory: (slug: string, seriesId: number, episodeId: number, signal?: AbortSignal) =>
+    api.get(
+      `${base(slug)}/${seriesId}/history?episodeId=${episodeId}`,
+      z.array(seriesHistoryItemSchema),
+      signal,
+    ),
   edit: (slug: string, id: number, body: SeriesEditRequest) =>
     api.post(`${base(slug)}/${id}/edit`, body, seriesEditResponseSchema),
   remove: (slug: string, id: number, body: SeriesDeleteRequest) =>

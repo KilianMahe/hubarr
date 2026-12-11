@@ -79,6 +79,11 @@ declare module 'vue-router' {
     serviceParam?: string;
     /** Page d'index du service : elle affiche sa bannière au lieu d'être redirigée. */
     serviceIndex?: boolean;
+    /**
+     * Page réservée au droit d'écriture sur son service (recherche Prowlarr,
+     * #417) : sans ce droit, retour à l'index du service.
+     */
+    requiresWrite?: boolean;
     /** Exige au moins l'un de ces services (calendrier : Radarr ou Sonarr). */
     requiresAnyService?: ServiceId[];
     /** Page d'administration Radarr/Sonarr (P3b, `admin-pages.ts`). */
@@ -709,6 +714,9 @@ export const routes: RouteRecordRaw[] = [
           ? {
               service: 'prowlarr',
               titleKey: page.titleKey,
+              requiresWrite: PROWLARR_PAGES.some(
+                (tab) => tab.name === page.name && tab.requiresWrite === true,
+              ),
               bottomNav: PROWLARR_BOTTOM_NAV,
               fab: PROWLARR_FAB,
             }
@@ -962,21 +970,29 @@ export const routes: RouteRecordRaw[] = [
           bottomNav: ACTIVITY_TABS,
         },
       })),
-      // Fiche d'un utilisateur Tracearr (P5d.2, V23), sous l'onglet Utilisateurs.
+      // Fiche d'un utilisateur Tracearr (P5d.2, V23), sous l'onglet Utilisateurs :
+      // droit d'écriture sur Tracearr (#418).
       {
         path: TRACEARR_USER_ROUTE.path,
         name: TRACEARR_USER_ROUTE.name,
         component: () => import('../../features/activity/TracearrUserView.vue'),
-        meta: { service: 'tracearr', titleKey: 'tracearr.user.title', bottomNav: ACTIVITY_TABS },
+        meta: {
+          service: 'tracearr',
+          requiresWrite: true,
+          titleKey: 'tracearr.user.title',
+          bottomNav: ACTIVITY_TABS,
+        },
       },
-      // Suivi d'un utilisateur de Plex, d'Emby ou de Jellyfin (lot 8.2, admins).
+      // Suivi d'un utilisateur de Plex, d'Emby ou de Jellyfin (lot 8.2) : droit
+      // d'écriture sur ce serveur (#418).
       {
         path: SERVER_USER_ROUTE.path,
         name: SERVER_USER_ROUTE.name,
         component: () => import('../../features/activity/WatchProgressUserView.vue'),
         props: (to) => ({ service: String(to.params.service), user: String(to.params.user) }),
         meta: {
-          requiresAdmin: true,
+          serviceParam: 'service',
+          requiresWrite: true,
           titleKey: 'media_server.nav.users',
           requiresAnyService: ['plex', 'emby', 'jellyfin'],
           bottomNav: ACTIVITY_TABS,

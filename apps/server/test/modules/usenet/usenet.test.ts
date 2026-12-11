@@ -194,6 +194,8 @@ describe('routes', () => {
       queued: 1,
       eta: 10,
       freeSpace: 2 * 1024 ** 3,
+      // Sans instance Radarr/Sonarr : pas de page de release (#428).
+      infoUrls: {},
     });
     expect((await current.browser.get('/api/usenet/sabnzbd/poll-summary')).json()).toEqual({
       active: 1,

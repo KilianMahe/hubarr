@@ -9,7 +9,8 @@
 // interactive, actualisation), puis onglets dans l'URL (`?onglet=`, plan des
 // écarts C1) : Aperçu (synopsis et sous-titres, fichier, historique récent,
 // distribution, suggestions), Fichiers (informations techniques, extras,
-// renommage, gestion des fichiers), Historique (frise, liste de blocage),
+// renommage, gestion des fichiers ; page de la release sur l'indexeur, #407),
+// Historique (frise, liste de blocage),
 // Distribution (distribution et équipe en puces), Réglages (édition, titres
 // alternatifs, suppression). Les releases s'ouvrent en bottom sheet sur mobile
 // et en dialogue sur desktop (`ResponsiveDialog`).
@@ -66,6 +67,8 @@ import MovieCredits from './MovieCredits.vue';
 import MovieEditPanel from './MovieEditPanel.vue';
 import MovieFilesPanel from './MovieFilesPanel.vue';
 import MovieHistoryTimeline from './MovieHistoryTimeline.vue';
+import ReleasePageLink from '../../components/ReleasePageLink.vue';
+import { releasePage } from '../../components/release-page';
 import MovieRenameCard from './MovieRenameCard.vue';
 import {
   bestRelease,
@@ -85,7 +88,7 @@ import {
 import { posterUrl } from './movie-display';
 import { moviesApi, moviesKeys } from './movies-api';
 import { useArrCommand } from './useArrCommand';
-import { vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 
 const route = useRoute();
 const router = useRouter();
@@ -112,10 +115,13 @@ const preview = computed(() =>
     .flatMap(([, data]) => data?.items ?? [])
     .find((item) => item.id === id.value),
 );
-// Indexeurs actifs (messages de la recherche), lus avec les alertes de la bibliothèque.
+// Indexeurs actifs (messages de la recherche), lus avec les alertes de la
+// bibliothèque : réservés au droit d'écriture (#414), comme la recherche.
+const { canWrite: radarrWrite } = useServiceAccess('radarr', () => props.value.slug);
 const warnings = useQuery({
   queryKey: computed(() => moviesKeys.warnings(props.value.slug)),
   queryFn: ({ signal }) => moviesApi.warnings(props.value.slug, signal),
+  enabled: radarrWrite,
   staleTime: 60_000,
   retry: false,
 });
@@ -217,10 +223,15 @@ const extras = useQuery({
 });
 
 // Onglets de la fiche (plan des écarts C1), gardés dans l'URL.
+// Sans droit d'écriture, pas d'onglet « Réglages » (#415) : il ne contient que
+// l'édition et la suppression ; une adresse directe mène à l'onglet par défaut.
 const TAB_VALUES = ['apercu', 'fichiers', 'historique', 'distribution', 'reglages'] as const;
-const tab = useDetailTab(TAB_VALUES);
+const tabValues = computed(() =>
+  TAB_VALUES.filter((value) => value !== 'reglages' || radarrWrite.value),
+);
+const tab = useDetailTab(tabValues);
 const tabs = computed(() =>
-  TAB_VALUES.map((value) => ({ value, label: t(`media.detail.tabs.${value}`) })),
+  tabValues.value.map((value) => ({ value, label: t(`media.detail.tabs.${value}`) })),
 );
 /** Distribution de l'aperçu : les premières puces, puis « Tout voir ». */
 const CAST_PREVIEW = 12;
@@ -266,6 +277,10 @@ const tmdbUrl = computed(() =>
 const ratings = computed(() => (movie.value ? ratingsOf(movie.value) : { imdb: null, tmdb: null }));
 const badges = computed(() => (movie.value ? statusBadges(movie.value) : []));
 const tech = computed(() => (movie.value ? techRows(movie.value) : []));
+/** Page de la release du fichier sur l'indexeur (#407), d'après l'historique du film. */
+const release = computed(() =>
+  movie.value?.hasFile ? releasePage(history.data.value ?? []) : null,
+);
 /** Fichier de l'aperçu : chemin, qualité et taille. */
 const techSummary = computed(() =>
   tech.value.filter((row) => row.key === 'path' || row.key === 'quality' || row.key === 'size'),
@@ -1033,6 +1048,10 @@ function onFilesChanged(): void {
                     <template v-else>{{ row.text }}</template>
                   </dd>
                 </template>
+                <template v-if="release">
+                  <dt class="text-muted">{{ t('media.release_page.label') }}</dt>
+                  <dd><ReleasePageLink :page="release" /></dd>
+                </template>
               </dl>
               <div v-else class="detail-empty" data-test="movie-file-empty">
                 <div class="text-body-medium font-weight-medium">
@@ -1143,6 +1162,10 @@ function onFilesChanged(): void {
                   }}</template>
                   <template v-else>{{ row.text }}</template>
                 </dd>
+              </template>
+              <template v-if="release">
+                <dt class="text-muted">{{ t('media.release_page.label') }}</dt>
+                <dd><ReleasePageLink :page="release" /></dd>
               </template>
             </dl>
             <p v-else class="text-body-medium text-muted">
@@ -1267,7 +1290,7 @@ function onFilesChanged(): void {
         </template>
 
         <!-- Réglages : édition (profil, suivi, dossier, étiquettes), titres, suppression -->
-        <template v-else>
+        <template v-else-if="tab === 'reglages'">
           <DetailCard
             v-write
             :title="t('media.films.detail.edit_modify')"

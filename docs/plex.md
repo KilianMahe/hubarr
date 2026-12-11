@@ -14,7 +14,7 @@ Plex feeds the merged tabs of the [Activity](./activity.md) page (summary, now p
 
 ### Users
 
-In the **Users** tab (administrators only), a **Plex** section shows plays, watch time and viewers over the last 30 days, then a card per Plex user (the owner and the users the server is shared with) with their plays and watch time over 30 days, their last activity (their latest play in the history) and the account linked in Hubarr. The list stays light: a user's progress is only read when their page is opened. A card opens the user's page (`/activite/utilisateurs/plex/…`), laid out like yours: the same figures with their titles in progress and paused series, then their **Continue watching**, **Up next** and **Paused series**. The list is refreshed at most every 5 minutes, a user's page every minute.
+In the **Users** tab (accounts with **Write** access to Plex), a **Plex** section shows plays, watch time and viewers over the last 30 days, then a card per Plex user (the owner and the users the server is shared with) with their plays and watch time over 30 days, their last activity (their latest play in the history) and the account linked in Hubarr. The list stays light: a user's progress is only read when their page is opened. A card opens the user's page (`/activite/utilisateurs/plex/…`), laid out like yours: the same figures with their titles in progress and paused series, then their **Continue watching**, **Up next** and **Paused series**. The list is refreshed at most every 5 minutes, a user's page every minute.
 
 ### What the history gives
 

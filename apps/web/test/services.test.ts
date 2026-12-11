@@ -3,7 +3,12 @@
 // (désactivé, non configuré, injoignable), `ConfigureServicesRouteTest`, tiroir et
 // menu santé (`TopbarHealthServicesTest`), bannière.
 
-import type { BootstrapServices, ServicesHealthResponse } from '@hubarr/shared';
+import type {
+  AccessLevel,
+  BootstrapServices,
+  ServiceId,
+  ServicesHealthResponse,
+} from '@hubarr/shared';
 import { INSTANCE_PALETTE, instanceColor } from '@hubarr/shared';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDrawerSections, healthColor } from '../src/app/drawer';
@@ -127,6 +132,22 @@ describe('resolveServiceAccess', () => {
     ).toMatchObject({
       to: { name: 'settings-services' },
     });
+  });
+
+  it('recherche Prowlarr réservée à l’écriture (#417) : sinon, liste des indexeurs', () => {
+    const services = servicesOf();
+    services.states.prowlarr = { configured: true, disabled: false };
+    const level = (granted: 'read' | 'write') => ({
+      isAdmin: false,
+      services,
+      can: (_service: ServiceId, _slug: string | null, wanted: AccessLevel) =>
+        wanted === 'read' || granted === 'write',
+    });
+    expect(resolveServiceAccess(resolve('/prowlarr/recherche'), level('read'))).toEqual({
+      to: { name: 'prowlarr' },
+    });
+    expect(resolveServiceAccess(resolve('/prowlarr/historique'), level('read'))).toBe(true);
+    expect(resolveServiceAccess(resolve('/prowlarr/recherche'), level('write'))).toBe(true);
   });
 
   it('injoignable : une page d’index reste accessible (elle affiche la bannière)', () => {

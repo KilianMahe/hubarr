@@ -159,6 +159,7 @@ describe('page', () => {
           pagination: { page: 1, perPage: 500, total: 2, totalPages: 1 },
           categories: [],
           tags: [],
+          infoUrls: { a: 'https://idx.test/t/a' },
         },
       }),
       'GET /api/usenet/sabnzbd/queue': () => ({
@@ -172,6 +173,7 @@ describe('page', () => {
           eta: 60,
           freeSpace: 1000,
           items: [item('j1')],
+          infoUrls: { j1: 'https://idx.test/n/j1' },
         },
       }),
       'GET /api/usenet/nzbget/queue': () => ({
@@ -213,6 +215,17 @@ describe('page', () => {
     expect(free.get('[role="meter"]').attributes('aria-valuenow')).toBe('50');
     expect(wrapper.get('[data-test="downloads-unreachable"]').text()).toContain('NZBGet');
     expect(wrapper.get('[data-test="downloads-client-qbittorrent"]').text()).toContain('2');
+    // Page de la release sur l'indexeur (#428) : torrent et élément SABnzbd venus
+    // de Radarr/Sonarr, nouvel onglet ; aucune pour le torrent sans URL.
+    const releases = wrapper.findAll('[data-test="download-release-page"]');
+    expect(releases.map((link) => link.attributes('href')).sort()).toEqual([
+      'https://idx.test/n/j1',
+      'https://idx.test/t/a',
+    ]);
+    expect(releases[0]?.attributes()).toMatchObject({
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
 
     await wrapper.get('[data-test="downloads-client-sabnzbd"]').trigger('click');
     await settle();
@@ -365,6 +378,7 @@ describe('page', () => {
           pagination: { page: 1, perPage: 500, total: 1, totalPages: 1 },
           categories: [],
           tags: [],
+          infoUrls: { a: 'https://idx.test/t/a' },
         },
       }),
       'POST /api/qbittorrent/bulk/resume': () => ({ body: { ok: true } }),
@@ -382,6 +396,12 @@ describe('page', () => {
     );
     mounted.push(wrapper);
     await settle();
+    // Carte : page de la release (#428) à côté de la pause.
+    expect(
+      wrapper
+        .get('[data-test="downloads-list"] [data-test="download-release-page"]')
+        .attributes('href'),
+    ).toBe('https://idx.test/t/a');
     // Bouton flottant nommé, sans libellé vide à la place de l'icône.
     const add = wrapper.get('[data-test="downloads-add"]');
     expect(add.attributes('aria-label')).toBe('Ajouter');
@@ -510,6 +530,142 @@ describe('page', () => {
     expect(calls.find((call) => call.url === '/api/usenet/sabnzbd/add')?.body).toEqual({
       url: 'https://indexer.example/get/1.nzb',
       category: null,
+    });
+  });
+
+  describe('lecture seule (#416)', () => {
+    const READER = {
+      ...ADMIN,
+      id: 2,
+      role: 'user' as const,
+      permissions: { qbittorrent: 'read' as const, sabnzbd: 'read' as const },
+    };
+    const hidden = (selector: string) => {
+      const element = document.querySelector<HTMLElement>(selector);
+      return element === null || element.style.display === 'none';
+    };
+    async function mountReader() {
+      fakeFetch({
+        'GET /api/health/services': () => ({
+          body: { services: {}, instances: { radarr: [], sonarr: [] } },
+        }),
+        'GET /api/qbittorrent/torrents': () => ({
+          body: {
+            torrents: [torrent('a')],
+            stats: STATS,
+            pagination: { page: 1, perPage: 500, total: 1, totalPages: 1 },
+            categories: [],
+            tags: [],
+          },
+        }),
+        'GET /api/qbittorrent/torrent/a': () => ({
+          body: {
+            properties: {
+              name: 'Torrent.a',
+              savePath: '/dl',
+              totalSize: 1,
+              pieceSize: 1,
+              pieces: 1,
+              comment: '',
+              downloaded: 0,
+              uploaded: 0,
+              ratio: 0,
+              addedOn: null,
+              completedOn: null,
+              timeElapsed: 0,
+              seedingTime: 0,
+              eta: null,
+              seeds: 0,
+              seedsTotal: 0,
+              peers: 0,
+              peersTotal: 0,
+              dlSpeed: 0,
+              upSpeed: 0,
+            },
+            files: [{ index: 0, name: 'a.mkv', size: 1, progress: 1, priority: 1 }],
+            trackers: [],
+            peers: [],
+          },
+        }),
+        'GET /api/usenet/sabnzbd/queue': () => ({
+          body: {
+            paused: false,
+            speed: 0,
+            speedLimit: 0,
+            remaining: 0,
+            active: 1,
+            queued: 0,
+            eta: null,
+            freeSpace: 1000,
+            items: [item('j1')],
+          },
+        }),
+      });
+      const app = await mountApp(
+        '/telechargements',
+        bootstrapOf({
+          user: READER,
+          services: {
+            states: {
+              qbittorrent: { configured: true, disabled: false },
+              sabnzbd: { configured: true, disabled: false },
+            },
+            instances: { radarr: [], sonarr: [] },
+            sidebar: {},
+          },
+        }),
+      );
+      mounted.push(app.wrapper);
+      await settle();
+      return app.wrapper;
+    }
+    const openRow = async (wrapper: VueWrapper, name: string) => {
+      const row = wrapper
+        .findAll('[data-test="download-open"]')
+        .find((button) => button.text().includes(name));
+      await row?.trigger('click');
+      await settle();
+    };
+
+    it('fiche torrent : ni actions, ni priorité modifiable, ni trackers ni pairs', async () => {
+      const wrapper = await mountReader();
+      expect(document.querySelector('[data-test="download-toggle"]')).toBeNull();
+      await openRow(wrapper, 'Torrent.a');
+      expect(document.querySelector('[data-test="torrent-detail"]')).not.toBeNull();
+      expect(document.querySelector('[data-test="torrent-tab-general"]')).not.toBeNull();
+      expect(document.querySelector('[data-test="torrent-tab-files"]')).not.toBeNull();
+      expect(document.querySelector('[data-test="torrent-tab-trackers"]')).toBeNull();
+      expect(document.querySelector('[data-test="torrent-tab-peers"]')).toBeNull();
+      expect(hidden('[data-test="detail-toggle"]')).toBe(true);
+      expect(
+        document
+          .querySelector<HTMLElement>('[data-test="torrent-more"]')
+          ?.closest<HTMLElement>('.v-expansion-panels')?.style.display,
+      ).toBe('none');
+      document.querySelector<HTMLElement>('[data-test="torrent-tab-files"]')?.click();
+      await settle();
+      const file = document.querySelector('[data-test="torrent-file"]');
+      expect(file?.querySelector('.v-select')).toBeNull();
+      expect(file?.textContent).toContain('1');
+    });
+
+    it('fiche Usenet : pas de suppression', async () => {
+      const wrapper = await mountReader();
+      await openRow(wrapper, 'Job.j1');
+      expect(document.querySelector('[data-test="usenet-detail"]')).not.toBeNull();
+      expect(hidden('[data-test="usenet-detail-delete"]')).toBe(true);
+    });
+
+    it('mobile : écran de détail sans actions, « Fichiers » pour la fiche complète', async () => {
+      setViewportWidth(390);
+      const wrapper = await mountReader();
+      await openRow(wrapper, 'Torrent.a');
+      expect(document.querySelector('[data-test="torrent-mobile-detail"]')).not.toBeNull();
+      expect(hidden('[data-test="torrent-mobile-toggle"]')).toBe(true);
+      expect(hidden('[data-test="torrent-mobile-force"]')).toBe(true);
+      expect(hidden('[data-test="torrent-mobile-delete"]')).toBe(true);
+      const details = document.querySelector<HTMLElement>('[data-test="torrent-mobile-details"]');
+      expect(details?.getAttribute('aria-label')).toBe('Fichiers');
     });
   });
 

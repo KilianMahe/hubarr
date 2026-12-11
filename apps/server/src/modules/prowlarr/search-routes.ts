@@ -27,10 +27,12 @@ export function registerSearchRoutes(instance: FastifyInstance): void {
   const config = PROWLARR_CONFIG;
 
   // n° 246 : moins de deux caractères → aucun résultat, sans appeler Prowlarr.
+  // Réservée au droit d'écriture (#417) : elle sert à envoyer un résultat vers
+  // un client, et interroge chaque indexeur en direct.
   app.get(
     `${base}/search`,
     {
-      config,
+      config: { ...config, permission: 'write' },
       schema: {
         querystring: prowlarrSearchQuerySchema,
         response: { 200: z.array(prowlarrReleaseSchema) },

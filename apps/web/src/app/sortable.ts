@@ -24,7 +24,15 @@ export function targetIndex(midpoints: readonly number[], dragged: number, y: nu
   return midpoints.filter((mid, i) => i !== dragged && mid < y).length;
 }
 
-export function useSortable<T>(list: Ref<T[]>, container: Ref<HTMLElement | null>) {
+/**
+ * `selector` : lignes déplaçables du conteneur (par défaut `[data-sortable-item]`) ;
+ * une liste qui en contient d'autres (sections et leurs entrées) prend le sien.
+ */
+export function useSortable<T>(
+  list: Ref<T[]>,
+  container: Ref<HTMLElement | null>,
+  selector = '[data-sortable-item]',
+) {
   /** Ligne en cours de déplacement. */
   const dragging = ref<number | null>(null);
 
@@ -41,7 +49,7 @@ export function useSortable<T>(list: Ref<T[]>, container: Ref<HTMLElement | null
   function move(event: PointerEvent): void {
     const from = dragging.value;
     if (from === null || container.value === null) return;
-    const rows = [...container.value.querySelectorAll<HTMLElement>('[data-sortable-item]')];
+    const rows = [...container.value.querySelectorAll<HTMLElement>(selector)];
     const mids = rows.map((row) => {
       const rect = row.getBoundingClientRect();
       return rect.top + rect.height / 2;

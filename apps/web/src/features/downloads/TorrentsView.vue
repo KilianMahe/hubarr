@@ -83,7 +83,7 @@ import {
 import { torrentKeys, torrentsApi } from './torrents-api';
 import { useTorrentI18n } from './use-torrent-i18n';
 import { useLiveQuery, useRefreshInterval } from '../../app/live';
-import { vWrite } from '../../app/access';
+import { pageReadOnly, vWrite } from '../../app/access';
 
 const props = defineProps<{ client: TorrentClientId }>();
 const router = useRouter();
@@ -154,6 +154,7 @@ const vpn = useQuery({
 
 const torrents = computed(() => list.data.value?.torrents ?? []);
 const pagination = computed(() => list.data.value?.pagination ?? null);
+const infoUrls = computed(() => list.data.value?.infoUrls ?? {});
 watch(pagination, (value) => {
   if (value && value.page !== state.page) state.page = value.page;
 });
@@ -206,6 +207,9 @@ watch(torrents, (rows) => {
   );
 });
 function toggle(hash: string, range: boolean): void {
+  // Lecture seule : ni cases ni barre d'actions, donc pas de sélection (appui
+  // long sur mobile), qui empêcherait d'ouvrir la fiche (#416).
+  if (pageReadOnly.value) return;
   const next = new Set(selected.value);
   const hashes = torrents.value.map((row) => row.hash);
   if (range && anchor !== null && hashes.includes(anchor)) {
@@ -670,6 +674,7 @@ const tagPanel = computed<FilterChipOption<string>[]>(() =>
               :sort="prefs.sort"
               :desc="prefs.desc"
               :resolving="resolving"
+              :info-urls="infoUrls"
               @open="detailHash = $event"
               @toggle="toggle"
               @action="rowAction"

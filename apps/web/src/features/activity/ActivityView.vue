@@ -7,7 +7,8 @@
 // les onglets propres à une application (Mon Plex / Mon Emby / Mon Jellyfin,
 // Utilisateurs, Comparaison, Tautulli) gardent leurs composants. Un onglet
 // fermé au compte le ramène au premier qu'il peut voir (« Mon Plex » pour un
-// compte au niveau `personal`, « En cours » sans historique). Une lecture en
+// compte au niveau `personal`, « En cours » sans historique). « Utilisateurs »
+// n'est ouvert qu'au droit d'écriture sur la source (#418). Une lecture en
 // cours ouvre son détail (arrêt par Tracearr), une lecture passée le sien.
 // Une source injoignable a sa bannière en tête (jeton Plex refusé : invitation
 // à se reconnecter), comme sur les anciennes pages de chaque service.
@@ -37,6 +38,8 @@ import {
   MERGED_SECTIONS,
   activitySectionOf,
   activitySections,
+  serverUsersVisible,
+  tracearrUsersVisible,
   type ActivitySection,
 } from './activity-nav';
 import { openMediaServerItem } from './quick-look';
@@ -45,9 +48,12 @@ const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 
-const sections = computed(() =>
-  activitySections({ services: session.services, isAdmin: session.isAdmin, can: session.can }),
-);
+const viewer = computed(() => ({
+  services: session.services,
+  isAdmin: session.isAdmin,
+  can: session.can,
+}));
+const sections = computed(() => activitySections(viewer.value));
 const routed = computed(() => activitySectionOf(route.name));
 const section = computed<ActivitySection>(() =>
   routed.value !== null && sections.value.includes(routed.value)
@@ -81,18 +87,15 @@ const mine = computed(() =>
     ? (MEDIA_SERVERS.find((id) => section.value === `mine-${id}`) ?? null)
     : null,
 );
-const adminServers = computed(() =>
-  session.isAdmin ? MEDIA_SERVERS.filter((id) => isConfigured(session.services, id)) : [],
-);
+// Onglet « Utilisateurs » : droit d'écriture sur la source (#418).
+const userServers = computed(() => serverUsersVisible(viewer.value));
 /** Sources du compte (bannière de panne). */
 const readableSources = computed(() =>
   ACTIVITY_SOURCE_IDS.filter(
     (id) => isConfigured(session.services, id) && session.can(id, null, 'personal'),
   ),
 );
-const tracearrReadable = computed(
-  () => isConfigured(session.services, 'tracearr') && session.can('tracearr', null, 'read'),
-);
+const tracearrUsers = computed(() => tracearrUsersVisible(viewer.value));
 
 const detail = ref<HubSession | null>(null);
 const play = ref<HubPlay | null>(null);
@@ -118,8 +121,8 @@ const play = ref<HubPlay | null>(null);
       @open="(id) => mine !== null && openMediaServerItem(mine, id)"
     />
     <template v-else-if="section === 'users'">
-      <TracearrUsers v-if="tracearrReadable" />
-      <WatchProgressUsers v-for="id in adminServers" :key="id" :service="id" />
+      <TracearrUsers v-if="tracearrUsers" />
+      <WatchProgressUsers v-for="id in userServers" :key="id" :service="id" />
     </template>
     <TracearrComparison v-else-if="section === 'compare'" />
     <TautulliStats v-else-if="section === 'tautulli'" />

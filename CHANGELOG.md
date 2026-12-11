@@ -4,6 +4,37 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-11
+
+### Added
+
+- **Release page**: Radarr and Sonarr queue lines (dashboard and **Queue** pages, also for a blocked download and with **Read** access) get a button that opens the release page on its indexer in a new tab (Radarr and Sonarr's _Info URL_). The movie page (**File**) and an episode's details show it too, as a **Release** line with the indexer name. Queue items, movie and series history events gain `infoUrl` (and `downloadId` for history); `GET /api/medias/:slug/series/:id/history` accepts `episodeId`.
+- **Downloads**: a torrent or SABnzbd item grabbed by Radarr or Sonarr gets the same release page button, on the **Downloads** page and on the qBittorrent, Transmission and Deluge pages (also with **Read** access). It is found by the torrent hash (or SABnzbd identifier) on the Radarr and Sonarr instances the account can read; `GET /api/<client>/torrents` and `GET /api/usenet/sabnzbd/queue` gain `infoUrls`.
+- **Side menu**: each account can now arrange its own desktop menu under **Profile → Display preferences → In the menu**: reorder the Library, Pipeline and Infrastructure sections and the entries within each one, and hide entries or whole sections. Home always stays at the top; the menu hidden in **Settings → Display** and the account's rights still come first, and a service enabled later shows up at its default place. The choice is saved with the account (`sidebar` in `POST /api/profil/preferences`, optional).
+- **TrueNAS**: an administrator can dismiss a TrueNAS alert from the TrueNAS page, as in TrueNAS; **Undo** in the message restores it (`POST /api/truenas/alerts/:id/dismiss` and `…/restore`, audited). Alerts get a `dismissable` field in `GET /api/truenas`. An API key not allowed to change alerts gets a clear message.
+
+### Changed
+
+- **Home page**: the **Today's releases** widget is now a row of posters, like **Trending this week**, with the same sizes (2 to 3 rows on a computer, M or L on mobile; a saved larger or smaller widget is brought within these bounds). Under each poster: _Movie · Digital_ or the episode code and airing time. On the poster, the download state as in the calendar (downloaded, downloading, missing, upcoming, not monitored) and the **Watched** badge for a movie or episode already seen. `GET /api/tableau-de-bord/widget/upcoming` items gain `downloadStatus`.
+- **TrueNAS**: a critical TrueNAS alert and a degraded pool state are now notified once, when they appear, instead of every 6 hours while they last, even across restarts. A resolved or dismissed alert, or a pool back to health, is notified again if it comes back.
+- **Home page**: the **To do** widget only lists what the account can deal with (write access to the service: imports and missing items per instance, Seerr requests, Prowlarr indexers, stalled downloads with an action; unreachable services for administrators). An account that can only read its services no longer gets the widget, nor finds it among the widgets to add. `GET /api/tableau-de-bord/widget/attention` follows the same rule.
+- **Home page**: a click anywhere on a **To do** line now opens its action (or the menu of a stalled download), not only on the chevron; each line is a single keyboard stop.
+- **Indexers**: searching the indexers now needs **Write** access to Prowlarr. An account that can only read Prowlarr no longer sees the **Search** tab nor the **Search** button, `/prowlarr/recherche` leads back to the indexers, and `GET /api/prowlarr/search` answers 403.
+
+### Removed
+
+- **Read-only badge**: pages of a service the account can only read no longer show the **Read-only** badge; the action buttons stay hidden.
+
+### Fixed
+
+- **Discover**: posters no longer grow oversized on very large screens (4K). Past 2240 px wide, the poster grids and rows gain two columns every 480 px (10, 12, 14, then 16 columns), so posters keep about the same size as at 1920 px; 1920 px and 1440 px screens are unchanged.
+- **Movies**: an account that can only read a Radarr instance no longer sees Radarr's warnings (health, indexers, blocked imports) at the top of the **Movies** page, and `GET /api/medias/:slug/films/warnings` now needs **Write**. In **Collections**, it no longer gets the quality profile and root folder fields, which only serve to add the missing movies.
+- **Movies**: in **Missing**, the movie's year is again separated from its title by a space.
+- **Series**: an account that can only read a Sonarr instance no longer sees Sonarr's warnings (health, blocked imports) at the top of the **Series** page, and `GET /api/medias/:slug/series/warnings` now needs **Write**. A series' **Files** tab, empty for this account, now lists the files as text, without selection, saving or deletion.
+- **Activity**: an account with the **Personal** access level on Plex, Emby or Jellyfin now only sees its **My Plex** (**My Emby**, **My Jellyfin**) tab, even with access to Tracearr or Tautulli: **Personal** prevails, and Tracearr's and Tautulli's routes answer 403 for this account.
+- **Activity**: the **Users** tab and the user profiles now need **Write** access: to Tracearr for Tracearr's profiles (`GET /api/tracearr/users` and `/users/:id`), to Plex, Emby or Jellyfin for the progress of that server's users (`GET /api/<server>/progress/users`, formerly for administrators only). Links to a profile from the statistics, summary, comparison and play details follow the same rule; **Comparison** still only needs to read Tracearr.
+- **Movies and series**: the **Settings** tab of a movie or series is hidden without **Write** access; a direct link to it opens the default tab. Pulling to refresh the **Movies** or **Series** page no longer asks a read-only account for the warnings.
+
 ## [2.1.0] - 2026-12-10
 
 ### Added
@@ -28,6 +59,7 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ### Fixed
 
+- **Downloads**: on the **Downloads** page, an account that can only read a download client no longer sees the actions of its torrent and Usenet details (pause, recheck, reannounce, delete, **More actions**), and the file priority shows as plain text. Without **Write**, the **Trackers** and **Peers** tabs are hidden and `GET /api/<client>/torrent/:hash` returns them empty: tracker addresses carry the account's passkey. The qBittorrent list now only gives the tracker's host, like Transmission and Deluge. On mobile, a long press no longer starts an invisible selection on a client's page.
 - **Home page**: on mobile at size S, the **Indicators** widget shows its first tile across the whole cell instead of two cut tiles, with the speed unit in small type, and **Quick search** no longer overflows its cell (the Ctrl+K hint is left out). The top value of the charts' vertical axis (**Throughput**, TrueNAS network…) is no longer cut on the left.
 - **Home page**: widgets reserved to administrators (**Available updates**, **Latest notifications**, **Storage forecast**, **Reclaimable space**, **Indexer statistics**, **Server load**) are now removed by the server from the layout of other accounts, when it is read and when it is saved, instead of only being hidden by the page. The routes behind them were already refused to these accounts.
 - **Home page**: widgets no longer show a scroll bar, whatever their size. Each one shows what fits in its cell (fewer lines in a list, the TrueNAS tiles that fit, a chart before its details) and the rest stays one click away on the service's page; **Queues** counts the lines left out. On mobile, **Throughput**, **Queues** and **TrueNAS** also use their compact view at size M, **Current Emby activity** and **Current Jellyfin activity** show smaller posters on a one-row widget, and **Transmission** shows only its counters at size S. Wide TrueNAS tiles put their figures next to the ring, and the **Downloaded per day** chart takes the height of its widget.
@@ -403,7 +435,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.1.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.2.0...main
+[2.2.0]: https://github.com/KilianMahe/hubarr/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/KilianMahe/hubarr/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/KilianMahe/hubarr/compare/v1.6.1...v2.0.0
 [1.6.1]: https://github.com/KilianMahe/hubarr/compare/v1.6.0...v1.6.1

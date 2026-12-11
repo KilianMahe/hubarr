@@ -31,7 +31,6 @@ import QuickLookSheet from '../components/QuickLookSheet.vue';
 import RouteTabs from '../components/RouteTabs.vue';
 import SelectionTopBar from '../components/SelectionTopBar.vue';
 import ServiceFab from '../components/ServiceFab.vue';
-import { msVisibility } from '../components/symbols';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -66,7 +65,7 @@ const shellTabs = computed(() =>
 );
 const selection = computed(() => (smAndDown.value ? chrome.selection.value : null));
 // Droits sur le service de la page : en lecture seule, ni FAB (ajout, actions
-// de la fiche) ni action d'écriture ; une pastille le signale au-dessus de la page.
+// de la fiche) ni action d'écriture, sans autre indicateur.
 const routeService = computed(() => serviceOfRoute(route));
 const routeAccess = useServiceAccess(routeService, () =>
   typeof route.params.slug === 'string' ? route.params.slug : null,
@@ -125,17 +124,6 @@ const fab = computed<FabSpec | null>(() => {
     class="main-content"
     :class="{ 'main-content--dock': dock || actionBar !== null }"
   >
-    <!-- La pastille « Lecture seule » (droit de lecture seul sur le service), au-dessus de la page. -->
-    <div v-if="readOnly" class="read-only-strip">
-      <v-chip
-        :prepend-icon="msVisibility"
-        size="small"
-        variant="tonal"
-        :title="t('users.read_only.hint')"
-        data-test="read-only-chip"
-        >{{ t('users.read_only.label') }}</v-chip
-      >
-    </div>
     <RouteTabs v-if="shellTabs.length > 0" :items="shellTabs" class="shell-tabs" />
     <router-view />
   </v-main>
@@ -182,11 +170,6 @@ const fab = computed<FabSpec | null>(() => {
    de la page (tous deux flottent hors du layout). */
 .main-content--dock {
   padding-bottom: calc(var(--v-layout-bottom, 0px) + var(--hb-dock-space));
-}
-.read-only-strip {
-  display: flex;
-  justify-content: flex-end;
-  padding: 12px 16px 0;
 }
 .shell-tabs {
   margin: 0;

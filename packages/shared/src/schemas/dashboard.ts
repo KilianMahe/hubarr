@@ -7,6 +7,7 @@
 
 import { z } from 'zod';
 import { activitySchema, quickLookSchema } from './activity';
+import { CALENDAR_DOWNLOAD_STATUSES } from './calendar';
 import { homeLayoutResponseSchema } from './home-layout';
 import { MONITORED_STATUSES } from './monitoring';
 import { notificationLogEntrySchema } from './notifications';
@@ -129,6 +130,11 @@ export const upcomingItemSchema = z.object({
   /** Instant de diffusion d'un épisode (ISO 8601), `null` pour un film. */
   at: nullableString,
   slug: z.string(),
+  /**
+   * État de téléchargement, comme dans le calendrier (ticket #430) :
+   * téléchargé, en cours, manquant, à venir ou non surveillé.
+   */
+  downloadStatus: z.enum(CALENDAR_DOWNLOAD_STATUSES),
 });
 export type UpcomingItem = z.infer<typeof upcomingItemSchema>;
 

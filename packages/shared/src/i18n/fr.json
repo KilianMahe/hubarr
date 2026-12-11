@@ -1323,6 +1323,24 @@
       "default": "Dock par défaut",
       "saved": "Dock enregistré."
     },
+    "sidebar": {
+      "title": "Dans le menu",
+      "hint": "Choisissez l'ordre et les entrées de votre menu sur ordinateur. Accueil reste toujours en tête.",
+      "summary_default": "Par défaut",
+      "summary_custom": "Personnalisé{hidden, plural, =0 {} one { · # entrée masquée} other { · # entrées masquées}}",
+      "edit": "Modifier le menu : {summary}",
+      "dialog_title": "Entrées du menu",
+      "head": "En tête du menu",
+      "always_shown": "Toujours visible",
+      "section_hidden": "Section masquée du menu",
+      "drag": "Glisser pour déplacer {label}",
+      "move_up": "Monter {label}",
+      "move_down": "Descendre {label}",
+      "hide": "Masquer {label}",
+      "show": "Afficher {label}",
+      "default": "Menu par défaut",
+      "saved": "Menu enregistré."
+    },
     "watchlist_preview": {
       "title": "Derniers ajouts à ma watchlist",
       "view_all": "Tout voir →",
@@ -2714,6 +2732,12 @@
     }
   },
   "media": {
+    "release_page": {
+      "label": "Release",
+      "of": "Page de la release de {title} sur l'indexeur",
+      "open": "Ouvrir la page de la release sur {indexer}",
+      "indexer": "l'indexeur"
+    },
     "detail": {
       "breadcrumb": "Fil d'Ariane",
       "posterZoom": {
@@ -7227,6 +7251,7 @@
       "pause": "Mettre en pause",
       "resume": "Reprendre",
       "force": "Forcer le démarrage",
+      "files": "Fichiers",
       "more": "Fichiers, trackers et pairs",
       "delete": "Supprimer",
       "linked_auto": "import auto à la fin"
@@ -7469,10 +7494,6 @@
       "set_all": "Tout :",
       "hint": "Personnel (Plex, Emby, Jellyfin) : seulement son propre suivi de lecture (onglet « Mon Plex »). Lecture : consulter les pages du service. Demande (Seerr) : aussi demander des films et des séries depuis Découvrir. Écriture : aussi y agir (ajouter, modifier, supprimer, lancer une recherche…). Les réglages des services restent réservés aux admins.",
       "no_service": "Aucun service n'est configuré pour l'instant."
-    },
-    "read_only": {
-      "label": "Lecture seule",
-      "hint": "Votre compte peut consulter ce service, mais pas y agir."
     },
     "error": {
       "email_invalid": "Adresse e-mail invalide.",
@@ -7840,6 +7861,14 @@
     "pools_empty": "Aucun pool.",
     "alerts": "Alertes",
     "alerts_empty": "Aucune alerte active.",
+    "alert_action": {
+      "dismiss": "Ignorer l'alerte",
+      "dismissed": "Alerte ignorée",
+      "undo": "Annuler",
+      "restored": "Alerte rétablie",
+      "forbidden": "La clé d'API TrueNAS n'a pas le droit d'ignorer les alertes.",
+      "failed": "TrueNAS a refusé l'opération sur l'alerte."
+    },
     "level": {
       "INFO": "Information",
       "NOTICE": "Remarque",
@@ -8133,6 +8162,8 @@
       "orphans_ignore": "Fichier orphelin ignoré",
       "orphans_refresh_media": "Serveur média rafraîchi (fichier orphelin)",
       "orphans_import": "Fichier orphelin importé",
+      "truenas_alert_dismiss": "Alerte TrueNAS ignorée",
+      "truenas_alert_restore": "Alerte TrueNAS rétablie",
       "auth_oidc_login": "Connexion par authentification unique",
       "profile_oidc_link": "Liaison au fournisseur d'identité",
       "user_oidc_approve": "Validation d'un compte (authentification unique)",

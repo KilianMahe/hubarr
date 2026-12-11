@@ -3,7 +3,7 @@
 Hubarr is not the only self-hosted interface for a media stack. This page compares it with two projects close to it: [Prismarr](https://github.com/Shoshuo/Prismarr), which Hubarr is inspired by (see `NOTICE.md`), and [StreamForge](https://github.com/ashveebee/streamforge). The goal is to help you pick the tool that fits your stack, not to rank them: all three are free software, built by individuals, and each makes different choices.
 
 ::: info Date and sources
-Comparison made on **10 December 2026**, with Hubarr 2.1.0, Prismarr 1.3.0 (October 2026) and StreamForge 2.7.0 (December 2026). It relies on each project's README, documentation and release notes at that date; these projects move fast, so check their pages before deciding. A dash (—) means the feature is not mentioned in the project's README, not that it is impossible.
+Comparison made on **10 December 2026**, with Hubarr 2.2.0, Prismarr 1.3.0 (October 2026) and StreamForge 2.7.0 (December 2026). It relies on each project's README, documentation and release notes at that date; these projects move fast, so check their pages before deciding. A dash (—) means the feature is not mentioned in the project's README, not that it is impossible.
 :::
 
 ## At a glance
@@ -18,6 +18,7 @@ Comparison made on **10 December 2026**, with Hubarr 2.1.0, Prismarr 1.3.0 (Octo
 | Interface languages | English, French                                                                        | English, French                                           | English, Spanish, French, German, Brazilian Portuguese                                   |
 | Mobile              | Mobile-first, installable (PWA), floating dock you choose, long press, pull to refresh | Responsive                                                | Responsive, installable (PWA)                                                            |
 | Theme               | Dark, light or automatic (follows the system)                                          | Theme catalogue, accent colour, density                   | —                                                                                        |
+| Menu                | Side menu arranged by each account (order, hidden entries and sections)                | —                                                         | —                                                                                        |
 
 ## Supported services
 
@@ -39,7 +40,7 @@ Comparison made on **10 December 2026**, with Hubarr 2.1.0, Prismarr 1.3.0 (Octo
 
 |                                  | Hubarr                                                                                                                                                         | Prismarr                                                      | StreamForge                                                                                                     |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Library browsing                 | Grid, list, table, filters, bulk actions, interactive release search; music and books pages                                                                    | Five view modes, quick add per instance                       | Stats, queues, missing items, title pages, adding titles                                                        |
+| Library browsing                 | Grid, list, table, filters, bulk actions, interactive release search, link to the release page on its indexer; music and books pages                           | Five view modes, quick add per instance                       | Stats, queues, missing items, title pages, adding titles                                                        |
 | Administration of the apps       | Radarr, Sonarr, Prowlarr, Lidarr and Chaptarr settings pages (profiles, custom formats, indexers, clients, tasks, logs…)                                       | —                                                             | **Configure apps**: preview of each change and undo (Sonarr, Radarr, Prowlarr, Bazarr, clients, media server)   |
 | Calendar                         | Movies, episodes, albums and books of every instance, iCal feed                                                                                                | All instances, deduplicated, month, week and day, iCal export | Airing and release dates, calendar feeds                                                                        |
 | Global search                    | Libraries (movies, shows, music, books, typo-tolerant) then TMDB (`Ctrl+K`)                                                                                    | Libraries, TMDB and people, typo-tolerant                     | Media server, every *arr instance, Lidarr, Readarr, Seerr (`Ctrl+K`)                                            |

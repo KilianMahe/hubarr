@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Gestion des utilisateurs : l'admin crée un compte avec la lecture seule sur
 // l'instance Radarr « Films » ; ce compte se connecte, ne voit que Radarr dans
-// le tiroir, consulte la bibliothèque (pastille « Lecture seule », sans bouton
+// le tiroir, consulte la bibliothèque (sans pastille « Lecture seule » ni bouton
 // d'ajout, fiche sans action d'écriture, onglet « Serveur » sans version) et
 // n'atteint ni Prowlarr, ni la page Système, ni les paramètres. Un compte par projet (desktop, mobile) : la base est commune
 // aux deux passages.
@@ -48,7 +48,8 @@ test('utilisateurs : compte en lecture seule sur une instance', async ({
 
   await reader.goto(LIBRARY);
   await expect(reader).toHaveURL(new RegExp(`${LIBRARY}$`));
-  await expect(reader.getByTestId('read-only-chip')).toBeVisible();
+  await expect(reader.getByTestId('movies-content')).toBeVisible();
+  await expect(reader.getByTestId('read-only-chip')).toHaveCount(0);
   await expect(reader.getByTestId('movies-add')).toBeHidden();
   await expect(reader.getByTestId('arr-admin-menu')).toHaveCount(0);
 

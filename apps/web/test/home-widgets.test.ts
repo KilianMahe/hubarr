@@ -51,8 +51,8 @@ const none: DashboardPage['configured'] = {
   gluetun: false,
   downloads: false,
 };
-const user = { admin: false };
-const admin = { admin: true };
+const user = { admin: false, act: true };
+const admin = { admin: true, act: true };
 
 const progressItem = (id: string, title = id): ProgressItem => ({
   id,
@@ -214,6 +214,7 @@ describe('sorties du jour', () => {
     day: '2026-12-01',
     at: null,
     slug: 'series',
+    downloadStatus: 'upcoming',
     ...over,
   });
   it('seulement le jour même : films d’abord, puis épisodes par heure', () => {

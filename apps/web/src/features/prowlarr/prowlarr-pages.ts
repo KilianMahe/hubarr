@@ -22,7 +22,7 @@ import {
   msUpdate,
 } from '../../components/symbols';
 import type { RouteRecordSingleView } from 'vue-router';
-import type { ArrPage, BottomNavItem, RouteFab } from '../../app/navigation';
+import type { ArrPage, BottomNavContext, BottomNavItem, RouteFab } from '../../app/navigation';
 
 export interface ProwlarrPage extends ArrPage {
   path: string;
@@ -32,7 +32,13 @@ export interface ProwlarrPage extends ArrPage {
 
 export const PROWLARR_PAGES: ArrPage[] = [
   { name: 'prowlarr', labelKey: 'prowlarr.nav.indexers', icon: msRadar },
-  { name: 'prowlarr-search', labelKey: 'prowlarr.nav.search', icon: msSearch },
+  // Recherche : droit d'écriture seulement (#417), comme sa route serveur.
+  {
+    name: 'prowlarr-search',
+    labelKey: 'prowlarr.nav.search',
+    icon: msSearch,
+    requiresWrite: true,
+  },
   { name: 'prowlarr-history', labelKey: 'prowlarr.nav.history', icon: msHistory },
   {
     name: 'prowlarr-applications',
@@ -50,6 +56,9 @@ export const PROWLARR_BOTTOM_NAV: BottomNavItem[] = PROWLARR_PAGES.map((entry) =
   labelKey: entry.labelKey,
   icon: entry.icon,
   to: { name: entry.name },
+  ...(entry.requiresWrite === true && {
+    visible: (context: BottomNavContext) => context.can('prowlarr', null, 'write'),
+  }),
 }));
 
 /** FAB (mobile) : ajout d'un indexeur, exécuté par la liste des indexeurs (`?action=add`). */

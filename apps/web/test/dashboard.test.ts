@@ -6,6 +6,7 @@
 
 import {
   defaultHomeLayout,
+  defaultWidget,
   type BootstrapServices,
   type DashboardPage,
   type DashboardSection,
@@ -309,6 +310,7 @@ describe('page', () => {
       outputPath: null,
       downloadClient: null,
       statusMessages: [],
+      infoUrl: null,
       ...overrides,
     });
     const layout = [{ key: 'queue', visible: true }] as Sections;
@@ -683,6 +685,7 @@ describe('page', () => {
               outputPath: null,
               downloadClient: null,
               statusMessages: [],
+              infoUrl: null,
             },
           ],
         }),
@@ -760,6 +763,7 @@ describe('page', () => {
       outputPath: null,
       downloadClient: null,
       statusMessages: [],
+      infoUrl: null,
     };
     const fake = fakeFetch(
       routes({
@@ -814,6 +818,95 @@ describe('page', () => {
     ).toEqual({ key: 'torrent:transmission:abc123' });
   });
 
+  it('« À faire » selon les droits d’écriture, ligne entière cliquable (#413)', async () => {
+    const queueItem = (id: number, title: string) => ({
+      id,
+      movieId: id,
+      title,
+      year: 2020,
+      size: 100,
+      sizeleft: 50,
+      status: 'downloading',
+      trackedStatus: 'warning',
+      trackedState: 'downloading',
+      quality: 'HD',
+      protocol: 'torrent',
+      eta: null,
+      indexer: null,
+      downloadId: null,
+      outputPath: null,
+      downloadClient: null,
+      statusMessages: [],
+      infoUrl: null,
+    });
+    const withSeerr: BootstrapServices = {
+      ...services,
+      states: { ...services.states, seerr: { configured: true, disabled: false } },
+    };
+    const handlers = routes({
+      'GET /api/tableau-de-bord': () => ({
+        body: page({ layout: [], configured: { ...page().configured, seerr: true } }),
+      }),
+      'GET /api/health/services': () => ({
+        body: {
+          services: { tmdb: true, radarr: true },
+          instances: { radarr: [{ slug: 'films', name: 'Films', state: false }], sonarr: [] },
+          ok: 1,
+          total: 2,
+          timestamp: '2026-11-27T12:00:00Z',
+        },
+      }),
+      'GET /api/tableau-de-bord/widget/attention': () => ({
+        body: { missing: [], indexers: null, stalled: [] },
+      }),
+      'GET /api/tableau-de-bord/widget/requests': () => ({
+        body: { available: true, total: 2, items: [] },
+      }),
+      'GET /api/medias/films/films/queue': () => ({ body: [queueItem(2, 'Film 2')] }),
+    });
+
+    // Lecture seule partout : pas de widget.
+    fakeFetch(handlers);
+    const readOnly = await mountApp(
+      '/tableau-de-bord',
+      bootstrapOf({
+        user: { ...ADMIN, role: 'user', permissions: { 'radarr:films': 'read', seerr: 'read' } },
+        services: withSeerr,
+      }),
+    );
+    mounted.push(readOnly.wrapper);
+    await settle();
+    expect(readOnly.wrapper.find('[data-widget="attention"]').exists()).toBe(false);
+    readOnly.wrapper.unmount();
+    mounted.pop();
+
+    // Écriture sur Radarr seulement : l'import, sans les demandes Seerr ni le service injoignable.
+    fakeFetch(handlers);
+    const writer = await mountApp(
+      '/tableau-de-bord',
+      bootstrapOf({
+        user: { ...ADMIN, role: 'user', permissions: { 'radarr:films': 'write', seerr: 'read' } },
+        services: withSeerr,
+      }),
+    );
+    mounted.push(writer.wrapper);
+    await settle();
+    const attention = writer.wrapper.get('[data-test="attention-card"]');
+    expect(attention.text()).toContain(
+      t('dashboard.attention.import', { state: 'warning', title: 'Film 2' }),
+    );
+    expect(attention.find('[data-test="attention-requests"]').exists()).toBe(false);
+    expect(attention.text()).not.toContain(t('sidebar.health.incident', { name: 'Films' }));
+    // Toute la ligne est un lien, seul élément focalisable ; le chevron est décoratif.
+    const row = attention.get('[data-test^="attention-queue-"]');
+    const link = row.get('a[data-test="attention-open"]');
+    expect(link.attributes('href')).toBe('/medias/films/films/file-attente');
+    expect(link.text()).toContain('Film 2');
+    expect(link.text()).toContain(t('dashboard.attention.import_action'));
+    expect(row.findAll('a, button, [tabindex]')).toHaveLength(1);
+    expect(row.find('.v-icon[aria-hidden="true"].attention-line__go').exists()).toBe(true);
+  });
+
   it('aperçu rapide d’un ajout récent : fiche de Découvrir, « Voir dans » vers l’instance exacte', async () => {
     const { calls } = fakeFetch(
       routes({
@@ -861,9 +954,13 @@ describe('page', () => {
     const { calls } = fakeFetch(
       routes({ 'POST /api/tableau-de-bord/disposition': () => ({ body: { ok: true } }) }),
     );
+    // Écriture sur une instance : « À faire » reste proposé (#413).
     const { wrapper } = await mountApp(
       '/tableau-de-bord',
-      bootstrapOf({ user: { ...ADMIN, role: 'user' }, services }),
+      bootstrapOf({
+        user: { ...ADMIN, role: 'user', permissions: { 'radarr:films': 'write' } },
+        services,
+      }),
     );
     mounted.push(wrapper);
     await settle();
@@ -1296,6 +1393,7 @@ describe('files d’attente en S sur mobile (#373)', () => {
     outputPath: null,
     downloadClient: null,
     statusMessages: [],
+    infoUrl: null,
     ...overrides,
   });
   async function mountWith(items: ReturnType<typeof queueItem>[]) {
@@ -1453,6 +1551,7 @@ describe('rangée d’affiches commune (#375)', () => {
     day: '2026-11-22',
     at: null,
     slug: 'films',
+    downloadStatus: 'upcoming',
     ...over,
   });
   const mountUpcoming = async (
@@ -1544,5 +1643,105 @@ describe('rangée d’affiches commune (#375)', () => {
     expect(card.get('[data-test="poster-row-empty"]').text()).toBe(
       t('dashboard.upcoming.empty_mine'),
     );
+  });
+
+  const mountToday = async (items: UpcomingItem[]) => {
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => {
+          const base = page({ layout: [] });
+          const layout = { ...base.home.layout, widgets: [defaultWidget('today')] };
+          return { body: { ...base, home: { ...base.home, layout, custom: true } } };
+        },
+        'GET /api/tableau-de-bord/widget/upcoming': () => ({
+          body: {
+            available: true,
+            scope: 'all',
+            linked: false,
+            today: '2026-11-22',
+            days: 7,
+            items,
+          },
+        }),
+        'GET /api/watched': () => ({
+          body: {
+            linked: true,
+            movies: [603],
+            shows: [{ tmdbId: null, tvdbId: 81189, episodes: [[1, 2]] }],
+          },
+        }),
+      }),
+    );
+    setViewportWidth(1440);
+    const withTracearr: BootstrapServices = {
+      ...services,
+      states: { ...services.states, tracearr: { configured: true, disabled: false } },
+    };
+    const { wrapper } = await mountApp(
+      '/tableau-de-bord',
+      bootstrapOf({ user: ADMIN, services: withTracearr }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    return wrapper.get('[data-test="card-today"]');
+  };
+
+  it('Sorties du jour (#430) : affiches, films puis épisodes par heure, « Vu », calendrier du jour', async () => {
+    const card = await mountToday([
+      release({
+        type: 'episode',
+        id: 9,
+        title: 'Série du soir',
+        episodeCode: 'S01E03',
+        episodeTitle: 'Le retour',
+        releaseKind: null,
+        at: '2026-11-22T20:00:00Z',
+        tvdbId: 81189,
+      }),
+      release({
+        type: 'episode',
+        id: 8,
+        title: 'Série du matin',
+        episodeCode: 'S01E02',
+        episodeTitle: 'Le départ',
+        releaseKind: null,
+        at: '2026-11-22T08:00:00Z',
+        tvdbId: 81189,
+      }),
+      release({ title: 'Film du jour', tmdbId: 603, downloadStatus: 'downloaded' }),
+      // Demain : hors du widget.
+      release({ id: 2, title: 'Demain', day: '2026-11-23' }),
+    ]);
+    expect(card.classes()).toContain('poster-row--fit');
+    const tiles = card.findAll('[data-test="today-item"]');
+    expect(tiles.map((tile) => tile.find('.poster-tile__text').text())).toEqual([
+      expect.stringContaining('Film du jour'),
+      expect.stringContaining('Série du matin'),
+      expect.stringContaining('Série du soir'),
+    ]);
+    // Film : type et sortie ; épisode : code et heure, titre dans l'infobulle.
+    expect(tiles[0]?.text()).toContain('Movie · Digital');
+    expect(tiles[1]?.text()).toMatch(/S01E02 · \d{2}:\d{2}/);
+    expect(tiles[1]?.get('.poster-tile__text').attributes('title')).toContain('Le départ');
+    // « Vu » : le film (TMDB) et l'épisode S01E02 seulement.
+    expect(tiles.map((tile) => tile.find('[data-test="watched-badge"]').exists())).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // État du calendrier en haut de l'affiche.
+    expect(tiles.map((tile) => tile.get('[data-test="poster-status"]').text())).toEqual([
+      'Downloaded',
+      'Upcoming',
+      'Upcoming',
+    ]);
+    expect(card.find('a[href="/calendrier?date=2026-11-22"]').exists()).toBe(true);
+    expect(card.find('[data-test="today-empty"]').exists()).toBe(false);
+  });
+
+  it('Sorties du jour sans sortie : message vide', async () => {
+    const card = await mountToday([release({ day: '2026-11-23' })]);
+    expect(card.get('[data-test="today-empty"]').text()).toBe(t('dashboard.today.empty'));
+    expect(card.find('[data-test="today-item"]').exists()).toBe(false);
   });
 });

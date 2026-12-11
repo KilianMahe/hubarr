@@ -61,6 +61,9 @@ interface State {
 function initialState(): State {
   const { series, episodes, files } = seedLibrary();
   const blocked = episodes.find((episode) => episode.seriesId === 1 && !episode.hasFile);
+  const linked = files.find(
+    (file) => file.seriesId === 1 && file.relativePath.endsWith('S02E04.mkv'),
+  );
   // Nom de la release cohérent avec l'épisode bloqué (analyseur, import automatique).
   const code =
     blocked === undefined
@@ -95,16 +98,59 @@ function initialState(): State {
               ],
             },
           ],
-    history: files.slice(0, 6).map((file, index) => ({
-      id: index + 1,
-      seriesId: file.seriesId,
-      episodeId: episodes.find((episode) => episode.episodeFileId === file.id)?.id ?? 0,
-      eventType: 'downloadFolderImported',
-      date: file.dateAdded,
-      sourceTitle: file.relativePath,
-      quality: file.quality,
-      data: { importedPath: file.path },
-    })),
+    history: [
+      // Import bloqué : son grab porte la page de la release (#407).
+      ...(blocked === undefined
+        ? []
+        : [
+            {
+              id: 500,
+              seriesId: 1,
+              episodeId: blocked.id,
+              downloadId: 'HASHVEILLEURS',
+              eventType: 'grabbed',
+              date: new Date(Date.now() - 3_600_000).toISOString(),
+              sourceTitle: `Les.Veilleurs.${code}.1080p.WEB-DL`,
+              quality: { quality: { id: 3, name: 'WEBDL-1080p' } },
+              data: {
+                indexer: 'IndexeurTest',
+                protocol: 'torrent',
+                nzbInfoUrl: 'https://indexeur.test/torrents/veilleurs',
+              },
+            },
+          ]),
+      ...files.slice(0, 6).map((file, index) => ({
+        id: index + 1,
+        seriesId: file.seriesId,
+        episodeId: episodes.find((episode) => episode.episodeFileId === file.id)?.id ?? 0,
+        downloadId: `IMPORT${String(index)}HASH`,
+        eventType: 'downloadFolderImported',
+        date: file.dateAdded,
+        sourceTitle: file.relativePath,
+        quality: file.quality,
+        data: { importedPath: file.path },
+      })),
+      // Les Veilleurs S02E04 : son grab porte la page de la release (fiche, #407).
+      ...(linked === undefined
+        ? []
+        : [
+            {
+              id: 600,
+              seriesId: linked.seriesId,
+              episodeId: episodes.find((episode) => episode.episodeFileId === linked.id)?.id ?? 0,
+              downloadId: 'VEILLEURSS02E04HASH',
+              eventType: 'grabbed',
+              date: linked.dateAdded,
+              sourceTitle: linked.relativePath,
+              quality: linked.quality,
+              data: {
+                indexer: 'IndexeurTest',
+                protocol: 'torrent',
+                nzbInfoUrl: 'https://indexeur.test/torrents/veilleurs-s02e04',
+              },
+            },
+          ]),
+    ],
     blocklist: [
       {
         id: 1,
@@ -245,7 +291,13 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
         date: new Date().toISOString(),
         sourceTitle: release,
         quality: { quality: { id: 3, name: 'WEBDL-1080p' } },
-        data: { indexer: 'IndexeurTest', releaseTitle: release, protocol: 'torrent' },
+        downloadId: `HASH${episode.id}`,
+        data: {
+          indexer: 'IndexeurTest',
+          releaseTitle: release,
+          protocol: 'torrent',
+          nzbInfoUrl: `https://indexeur.test/torrents/${release}`,
+        },
       });
       count += 1;
     }
@@ -568,11 +620,18 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
 
   // ── Historique, liste de blocage ──────────────────────────────────────────
   app.get('/api/v3/history', async (request) => {
-    const query = request.query as { seriesIds?: string; downloadId?: string };
+    const query = request.query as {
+      seriesIds?: string;
+      downloadId?: string;
+      episodeId?: string;
+      eventType?: string;
+    };
     const seriesId = query.seriesIds === undefined ? null : Number(query.seriesIds);
     const records = state.history
       .filter((item) => seriesId === null || item.seriesId === seriesId)
       .filter((item) => query.downloadId === undefined || item.downloadId === query.downloadId)
+      .filter((item) => query.episodeId === undefined || item.episodeId === Number(query.episodeId))
+      .filter((item) => query.eventType !== '1' || item.eventType === 'grabbed')
       .map((item) => {
         const series = findSeries(item.seriesId);
         return {

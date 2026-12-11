@@ -25,6 +25,7 @@ import type { HttpClient } from '../http';
 import { UpstreamError, readSetCookie } from '../http';
 import {
   ETA_NONE,
+  announceHost,
   isRecord,
   multipartBody,
   num,
@@ -128,7 +129,7 @@ export function normalizeQbitTorrent(t: Record<string, unknown>): Torrent {
     addedOn: unixOrNull(t.added_on),
     completedOn: unixOrNull(t.completion_on),
     savePath: str(t.save_path),
-    tracker: str(t.tracker),
+    tracker: announceHost(str(t.tracker)),
     dlLimit: limitOrNull(t.dl_limit),
     upLimit: limitOrNull(t.up_limit),
     forceStart: t.force_start === true,

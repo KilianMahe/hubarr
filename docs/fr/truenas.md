@@ -29,7 +29,7 @@ Hubarr dialogue avec TrueNAS par son API WebSocket. Il essaie d'abord l'API de T
 - **Pools** : une carte par pool, avec son état, l'anneau de l'espace utilisé, la topologie des données (par exemple **2 × RAIDZ1 · 3 disques par vdev**), la capacité utile et l'espace libre (du dataset racine du pool, parité exclue, comme dans TrueNAS), le dernier scrub et sa durée (ou le scrub ou la reconstruction en cours), puis les disques en erreur, les vdevs de données, les caches, les logs, les spares et le nombre de disques ;
 - **Historique** : processeur, mémoire (cache ZFS, services et total utilisé, en taille mémoire), température ou réseau (débits entrant et sortant de toutes les interfaces) sur 24 heures ou 7 jours, en courbe d'aire. Une mesure est relevée à chaque passage du [monitoring](./monitoring.md) (toutes les minutes par défaut) et gardée 7 jours ;
 - **Disques** : chaque disque avec son type (HDD et vitesse de rotation, SSD), son modèle, son numéro de série, sa taille, son pool, sa température (orange puis rouge au-delà de 45 / 55 °C pour un disque dur, 60 / 70 °C pour un SSD ; inconnue pour un disque en veille) et son état et ses erreurs dans son pool. Tableau sur ordinateur, une carte par disque sur mobile ; relu au plus une fois par minute ;
-- **Alertes** : les alertes actives de TrueNAS, les plus graves d'abord (les alertes ignorées sont écartées).
+- **Alertes** : les alertes actives de TrueNAS, les plus graves d'abord (les alertes ignorées sont écartées). Un administrateur ignore une alerte avec son bouton **Ignorer l'alerte** (la croix), comme dans TrueNAS ; **Annuler**, dans le message qui suit, la rétablit. Les alertes que TrueNAS ne permet pas d'ignorer n'ont pas de bouton. Il faut une clé d'API autorisée à modifier les alertes (par exemple celle d'un compte administrateur complet) ; sinon Hubarr le signale et rien ne change.
 
 La page suit les droits du compte sur TrueNAS (**Paramètres → Utilisateurs**).
 
@@ -43,9 +43,12 @@ Si les [notifications](./notifications.md) sont configurées, une **Alerte TrueN
 - pour chaque alerte critique de TrueNAS (critique, alerte, urgence) ;
 - quand le processeur ou la mémoire reste au-dessus de son seuil pendant la durée choisie.
 
+Une alerte critique et l'état d'un pool ne sont notifiés **qu'une fois**, à leur apparition : pas de rappel tant qu'ils durent, même après un redémarrage de Hubarr. Un pool redevenu sain, ou une alerte résolue ou ignorée (dans Hubarr ou dans TrueNAS), est oublié : il est notifié de nouveau s'il revient, de même qu'un pool qui change d'état (dégradé, puis en panne).
+
 Le bouton de réglage de la page (administrateurs) fixe les seuils du processeur et de la mémoire (90 % par défaut), la durée (10 minutes par défaut) et les interfaces réseau affichées (les interfaces masquées sortent aussi du cumul réseau de l'historique).
 
 ## Dépannage
 
 - **« TrueNAS ne répond pas »** : vérifiez l'adresse et que l'interface web est joignable depuis le conteneur Hubarr. En `https`, un certificat auto-signé demande **Accepter un certificat auto-signé**.
+- **« La clé d'API TrueNAS n'a pas le droit d'ignorer les alertes »** : la clé peut lire TrueNAS mais pas modifier les alertes ; utilisez la clé d'un compte qui a le droit d'écriture sur les alertes.
 - **« Clé d'API refusée »** : la clé a été révoquée (utilisée en `http` ?) ou mal recopiée ; avec TrueNAS 25.04 et plus, renseignez l'utilisateur de la clé.

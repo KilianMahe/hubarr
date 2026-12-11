@@ -361,6 +361,7 @@ describe('Fiche série', () => {
       outputPath: null,
       downloadClient: null,
       statusMessages: [],
+      infoUrl: null,
       ...item,
     }));
     let episodesRead = 0;
@@ -434,6 +435,32 @@ describe('Fiche série', () => {
         'GET /api/medias/sonarr/series/2/files': () => ({
           body: [file(10, { path: '/tv/Severance/Season 02/S02E01.mkv' })],
         }),
+        // Historique de l'épisode : page de la release de son fichier (#407).
+        'GET /api/medias/sonarr/series/2/history': (call) => ({
+          body: call.url.includes('episodeId=1')
+            ? [
+                {
+                  id: 5,
+                  seriesId: 2,
+                  episodeId: 1,
+                  eventType: 'grabbed',
+                  date: '2026-11-20T09:00:00Z',
+                  quality: null,
+                  sourceTitle: null,
+                  episode: null,
+                  series: null,
+                  indexer: 'Idx',
+                  releaseTitle: null,
+                  importedPath: null,
+                  downloadClient: null,
+                  protocol: null,
+                  reason: null,
+                  downloadId: 'ABC',
+                  infoUrl: 'https://idx.test/t/5',
+                },
+              ]
+            : [],
+        }),
       }),
     );
     expect(document.querySelector('[data-test="episode-info"]')).toBeNull();
@@ -447,6 +474,12 @@ describe('Fiche série', () => {
     expect(document.querySelector('[data-test="episode-info-quality"]')?.textContent).toContain(
       'WEBDL-1080p',
     );
+    const release = document.querySelector<HTMLAnchorElement>(
+      '[data-test="episode-info-release"] a',
+    );
+    expect(release?.href).toBe('https://idx.test/t/5');
+    expect(release?.textContent).toContain('Idx');
+    expect(release?.rel).toBe('noopener noreferrer');
   });
 
   it('suivi de la série, puis d’une saison, avec le jeton CSRF', async () => {
@@ -754,7 +787,7 @@ describe('Fiche série en lecture seule (droit de lecture sur l’instance)', ()
   it('suivi affiché sans être modifiable ; recherches, fichiers, renommage et suppression masqués', async () => {
     await mountSeries('/medias/sonarr/series/2', detailRoutes(), {}, SONARR_READER);
     const $ = (id: string) => document.querySelector(`[data-test="${id}"]`);
-    expect($('read-only-chip')).not.toBeNull();
+    expect($('read-only-chip')).toBeNull();
     for (const id of [
       'series-monitor',
       'series-search-missing',
@@ -773,10 +806,43 @@ describe('Fiche série en lecture seule (droit de lecture sur l’instance)', ()
     expect(hiddenByWrite($('season-history'))).toBe(false);
     for (const id of ['season-interactive', 'season-files', 'season-rename'])
       expect(hiddenByWrite($(id)), id).toBe(true);
-    // Onglet Réglages : édition et suppression masquées.
-    clickIn('[data-test="detail-tab-reglages"]');
-    await settle();
-    expect(hiddenByWrite($('series-settings'))).toBe(true);
-    expect(hiddenByWrite($('series-delete')?.closest('.detail-more'))).toBe(true);
+    // Pas d'onglet Réglages (#415).
+    expect($('detail-tab-reglages')).toBeNull();
+  });
+
+  it('onglet Fichiers : la liste en texte, sans case, suppression ni enregistrement (#415)', async () => {
+    const { fetch } = await mountSeries(
+      '/medias/sonarr/series/2?onglet=fichiers',
+      detailRoutes({
+        'GET /api/medias/sonarr/series/quality-definitions': () => ({
+          body: [{ id: 3, name: 'WEBDL-1080p' }],
+        }),
+      }),
+      {},
+      SONARR_READER,
+    );
+    const tab = document.querySelector('[data-test="series-files-tab"]');
+    expect(hiddenByWrite(tab)).toBe(false);
+    const rows = document.querySelectorAll('[data-test="series-file-row"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.textContent).toContain('WEBDL-1080p');
+    expect(rows[0]?.querySelector('button, input')).toBeNull();
+    expect(document.querySelector('[data-test="series-file-delete"]')).toBeNull();
+    expect(document.querySelector('[data-test="series-files-save"]')).toBeNull();
+    expect(fetch.calls.some((call) => call.method !== 'GET')).toBe(false);
+  });
+
+  it('adresse directe vers Réglages : onglet par défaut, sans configuration lue (#415)', async () => {
+    const { fetch } = await mountSeries(
+      '/medias/sonarr/series/2?onglet=reglages',
+      detailRoutes(),
+      {},
+      SONARR_READER,
+    );
+    expect(document.querySelector('[data-test="series-settings"]')).toBeNull();
+    expect(
+      document.querySelector('[data-test="detail-tab-saisons"]')?.getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(fetch.calls.some((call) => call.url.endsWith('/config'))).toBe(false);
   });
 });

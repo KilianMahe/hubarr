@@ -202,6 +202,7 @@ async function mountMovies(
   path = '/medias/radarr/films',
   routes: Parameters<typeof fakeFetch>[0] = {},
   prefs: Partial<UserPreferences> = {},
+  user: typeof ADMIN = ADMIN,
 ) {
   const fetch = fakeFetch({
     'GET /api/health/services': () => ({
@@ -222,7 +223,7 @@ async function mountMovies(
   const app = await mountApp(
     path,
     bootstrapOf({
-      user: ADMIN,
+      user,
       services: RADARR_SERVICES,
       userPreferences: { ...DEFAULT_USER_PREFERENCES, ...prefs },
     }),
@@ -529,6 +530,8 @@ describe('Fiche film', () => {
               indexer: 'Idx',
               releaseTitle: null,
               importedPath: null,
+              downloadId: null,
+              infoUrl: null,
               downloadClient: 'qBittorrent',
               protocol: 'torrent',
               reason: null,
@@ -579,6 +582,30 @@ describe('Fiche film', () => {
     expect(document.querySelector('[data-test="movie-monitor"]')?.textContent).toContain(
       t('media.films.detail.follow'),
     );
+  });
+
+  it('lecture seule : pas d’onglet Réglages, adresse directe vers l’Aperçu ; Fichiers lisible (#415)', async () => {
+    const reader = {
+      ...ADMIN,
+      id: 2,
+      role: 'user' as const,
+      permissions: { 'radarr:radarr': 'read' as const },
+    };
+    const { fetch } = await mountMovies(
+      '/medias/radarr/films/1?onglet=reglages',
+      detailRoutes(),
+      {},
+      reader,
+    );
+    expect(document.querySelector('[data-test="detail-tab-reglages"]')).toBeNull();
+    expect(document.querySelector('[data-test="panel-edit"]')).toBeNull();
+    expect(
+      document.querySelector('[data-test="detail-tab-apercu"]')?.getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(fetch.calls.some((c) => c.url.endsWith('/config'))).toBe(false);
+    clickIn('[data-test="detail-tab-fichiers"]');
+    await settle();
+    expect(document.querySelector('[data-test="movie-files-tab"]')).not.toBeNull();
   });
 
   it('retirer de Radarr : confirmation, fiche fermée, bannière et bibliothèque rechargée', async () => {
@@ -1259,6 +1286,7 @@ describe('Pages Radarr (P2.7)', () => {
             outputPath: null,
             downloadClient: null,
             statusMessages: [],
+            infoUrl: null,
           },
         ],
       }),
@@ -1396,6 +1424,8 @@ describe('Pages Radarr (P2.7)', () => {
       indexer: null,
       releaseTitle: null,
       importedPath: null,
+      downloadId: null,
+      infoUrl: null,
       downloadClient: null,
       protocol: null,
       reason: null,
@@ -1478,6 +1508,65 @@ describe('Pages Radarr (P2.7)', () => {
     expect(wrapper.findAll('[data-test="collection-card"]')).toHaveLength(1);
     // Statistiques : toujours sur toutes les collections.
     expect(wrapper.get('[data-test="collections-stats"]').text()).toContain('3');
+  });
+
+  describe('lecture seule (#414)', () => {
+    const READER = {
+      ...ADMIN,
+      id: 2,
+      role: 'user' as const,
+      permissions: { 'radarr:radarr': 'read' as const },
+    };
+
+    it('bibliothèque : ni alertes de santé, ni appel des avertissements', async () => {
+      const { wrapper, fetch } = await mountMovies(undefined, {}, {}, READER);
+      expect(wrapper.find('[data-test="movies-content"]').text()).toContain('The Matrix');
+      expect(wrapper.find('[data-test="movies-warning"]').exists()).toBe(false);
+      expect(fetch.calls.some((call) => call.url.endsWith('/warnings'))).toBe(false);
+    });
+
+    it('collection : ni profil, ni dossier, ni ajout des films absents', async () => {
+      const { wrapper, fetch } = await mountMovies(
+        '/medias/radarr/films/collections',
+        {
+          'GET /api/medias/radarr/films/collections': () => ({
+            body: [
+              {
+                id: 1,
+                tmdbId: 1,
+                title: 'Dune',
+                overview: null,
+                poster: null,
+                monitored: true,
+                qualityProfileId: null,
+                rootFolderPath: null,
+                movies: [
+                  {
+                    tmdbId: 9,
+                    title: 'Dune 3',
+                    year: 2028,
+                    poster: null,
+                    inLibrary: false,
+                    hasFile: false,
+                  },
+                ],
+              },
+            ],
+          }),
+        },
+        {},
+        READER,
+      );
+      await wrapper.get('[data-test="collection-card"] button').trigger('click');
+      await settle();
+      expect(document.querySelector('[data-test="collection-movie"]')?.textContent).toContain(
+        'Dune 3',
+      );
+      expect(document.querySelector('.collection-config')).toBeNull();
+      const add = document.querySelector<HTMLElement>('[data-test="collection-add"]');
+      expect(add === null || add.style.display === 'none').toBe(true);
+      expect(fetch.calls.some((call) => call.url.includes('/config'))).toBe(false);
+    });
   });
 
   it('liste de blocage : tout cocher puis supprimer la sélection', async () => {

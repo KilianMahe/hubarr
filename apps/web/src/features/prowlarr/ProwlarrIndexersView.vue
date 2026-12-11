@@ -390,6 +390,7 @@ const testColor = (id: number) =>
         </v-menu>
         <template v-else>
           <v-btn
+            v-write
             variant="outlined"
             :prepend-icon="msSearch"
             :to="{ name: 'prowlarr-search' }"

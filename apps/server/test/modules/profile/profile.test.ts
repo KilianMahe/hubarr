@@ -207,6 +207,12 @@ describe('POST /api/profil/preferences', () => {
     refreshRate: 'eco',
     dock: ['downloads', 'home'],
     upcomingScope: 'mine',
+    sidebar: {
+      sectionOrder: ['pipeline', 'library'],
+      hiddenSections: ['infrastructure'],
+      itemOrder: ['sonarr', 'radarr'],
+      hiddenItems: ['tmdb'],
+    },
   } as const;
 
   it('enregistre les préférences du compte, relues par le bootstrap', async () => {
@@ -243,6 +249,18 @@ describe('POST /api/profil/preferences', () => {
     const kept = await browser.post('/api/profil/preferences', without);
     expect(kept.json()).toEqual(PREFS);
     const invalid = await browser.post('/api/profil/preferences', { ...PREFS, upcomingScope: 'x' });
+    expect(invalid.statusCode).toBe(400);
+  });
+
+  it('menu PC (#408) : absent, il reste inchangé ; section inconnue refusée', async () => {
+    expect((await browser.post('/api/profil/preferences', PREFS)).statusCode).toBe(200);
+    const { sidebar, ...without } = PREFS;
+    const kept = await browser.post('/api/profil/preferences', without);
+    expect(kept.json()).toEqual(PREFS);
+    const invalid = await browser.post('/api/profil/preferences', {
+      ...PREFS,
+      sidebar: { ...sidebar, sectionOrder: ['head'] },
+    });
     expect(invalid.statusCode).toBe(400);
   });
 

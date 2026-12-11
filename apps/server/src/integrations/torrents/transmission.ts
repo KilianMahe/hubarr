@@ -16,6 +16,7 @@ import {
 } from '@hubarr/shared';
 import type { HttpClient } from '../http';
 import {
+  announceHost,
   isRecord,
   num,
   round,
@@ -131,14 +132,7 @@ export function normalizeTransmissionTorrent(t: Record<string, unknown>): Torren
   const eta = num(t.eta, -1);
   const labels = Array.isArray(t.labels) ? t.labels.map((label) => str(label)) : [];
   const first = Array.isArray(t.trackers) && isRecord(t.trackers[0]) ? t.trackers[0] : null;
-  let tracker = '';
-  if (first !== null) {
-    try {
-      tracker = new URL(str(first.announce)).hostname;
-    } catch {
-      tracker = '';
-    }
-  }
+  const tracker = first === null ? '' : announceHost(str(first.announce));
   return {
     hash: str(t.hashString),
     name: str(t.name, '—'),

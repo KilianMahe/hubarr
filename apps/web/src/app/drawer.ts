@@ -10,6 +10,9 @@
 // - INFRASTRUCTURE : TrueNAS, Glances et Hôte (admins) ; Services (page Monitoring, compteur des
 //   services qui répondent) pour les admins.
 // Un groupe qui ne garde qu'une entrée devient un lien direct vers elle.
+// Chaque compte peut ensuite réordonner et masquer sections et entrées de son
+// menu PC (`applySidebarLayout`, ticket #408), après le masquage global et les
+// droits.
 
 import {
   instanceColor,
@@ -18,6 +21,8 @@ import {
   type InstanceType,
   type ServiceId,
   type ServicesHealthResponse,
+  type SidebarLayout,
+  type SidebarSection,
 } from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
 import {
@@ -77,10 +82,19 @@ export interface DrawerServiceItem {
   children?: DrawerServiceItem[];
 }
 
+/** Accueil : toujours visible, toujours en tête du menu. */
+export const SIDEBAR_HOME_KEY = 'sidebar.nav.home';
+
 export interface DrawerServiceSection {
   /** Clé i18n de l'intitulé ; `null` : section de tête, sans titre. */
   titleKey: string | null;
   items: DrawerServiceItem[];
+}
+
+/** Section de la barre latérale, repérée pour le menu du compte (ticket #408). */
+export interface DrawerMenuSection extends DrawerServiceSection {
+  /** `head` (tête, sans titre) ou section réordonnable du menu PC. */
+  id: 'head' | SidebarSection;
 }
 
 /** Routes de Découvrir (l'entrée reste active sur ses onglets). */
@@ -190,10 +204,10 @@ function library(services: BootstrapServices, id: InstanceType): DrawerServiceIt
 export function buildDrawerSections(
   services: BootstrapServices,
   options: { admin?: boolean } = {},
-): DrawerServiceSection[] {
+): DrawerMenuSection[] {
   const head: DrawerServiceItem[] = [
     {
-      key: 'sidebar.nav.home',
+      key: SIDEBAR_HOME_KEY,
       labelKey: 'sidebar.nav.home',
       icon: msHomeFill,
       to: { name: 'dashboard' },
@@ -296,15 +310,15 @@ export function buildDrawerSections(
     activity,
   ];
 
-  const sections: DrawerServiceSection[] = [{ titleKey: null, items: head }];
+  const sections: DrawerMenuSection[] = [{ id: 'head', titleKey: null, items: head }];
   const present = (items: (DrawerServiceItem | null)[]) =>
     items.filter((item): item is DrawerServiceItem => item !== null);
   const libraryShown = present(libraryItems);
   if (libraryShown.length > 0)
-    sections.push({ titleKey: 'sidebar.section.library', items: libraryShown });
+    sections.push({ id: 'library', titleKey: 'sidebar.section.library', items: libraryShown });
   const pipelineShown = present(pipelineItems);
   if (pipelineShown.length > 0)
-    sections.push({ titleKey: 'sidebar.section.pipeline', items: pipelineShown });
+    sections.push({ id: 'pipeline', titleKey: 'sidebar.section.pipeline', items: pipelineShown });
   // Services : page Monitoring (admins), avec le nombre de services qui répondent.
   const monitoring: DrawerServiceItem | null =
     options.admin === true
@@ -331,8 +345,67 @@ export function buildDrawerSections(
     monitoring,
   ]);
   if (infrastructureShown.length > 0)
-    sections.push({ titleKey: 'sidebar.section.infrastructure', items: infrastructureShown });
+    sections.push({
+      id: 'infrastructure',
+      titleKey: 'sidebar.section.infrastructure',
+      items: infrastructureShown,
+    });
   return sections;
+}
+
+/**
+ * `defaults` dans l'ordre préféré : les clés de `preferred` d'abord, dans cet
+ * ordre ; une clé absente de `preferred` (service ajouté depuis) reprend sa
+ * position par défaut (son rang dans `defaults`, borné à la fin de la liste).
+ */
+export function orderKeys<T extends string>(
+  defaults: readonly T[],
+  preferred: readonly string[],
+): T[] {
+  const known = new Set<string>(defaults);
+  const result = [...new Set(preferred)].filter((key): key is T => known.has(key));
+  defaults.forEach((key, index) => {
+    if (!result.includes(key)) result.splice(Math.min(index, result.length), 0, key);
+  });
+  return result;
+}
+
+/**
+ * Menu PC du compte (ticket #408) appliqué aux sections du menu : la tête reste
+ * en tête, Accueil en premier et toujours visible ; sections et entrées dans
+ * l'ordre choisi (chaque entrée dans sa section). Avec `hide`, les sections et
+ * entrées masquées sont retirées, et une section vidée disparaît avec son titre.
+ */
+export function applySidebarLayout(
+  sections: readonly DrawerMenuSection[],
+  layout: SidebarLayout,
+  options: { hide?: boolean } = {},
+): DrawerMenuSection[] {
+  const hide = options.hide !== false;
+  const hiddenItems = new Set(layout.hiddenItems);
+  const hiddenSections = new Set<string>(layout.hiddenSections);
+  const arrange = (section: DrawerMenuSection): DrawerMenuSection => {
+    const byKey = new Map(section.items.map((item) => [item.key, item]));
+    const fixed =
+      section.id === 'head' ? section.items.filter((i) => i.key === SIDEBAR_HOME_KEY) : [];
+    const movable = section.items.filter((item) => !fixed.includes(item)).map((item) => item.key);
+    const ordered = orderKeys(movable, layout.itemOrder)
+      .map((key) => byKey.get(key))
+      .filter((item): item is DrawerServiceItem => item !== undefined)
+      .filter((item) => !hide || !hiddenItems.has(item.key));
+    return { ...section, items: [...fixed, ...ordered] };
+  };
+  const head = sections.filter((section) => section.id === 'head');
+  const others = sections.filter((section) => section.id !== 'head');
+  const byId = new Map(others.map((section) => [section.id, section]));
+  const ordered = orderKeys(
+    others.map((section) => section.id),
+    layout.sectionOrder,
+  )
+    .map((id) => byId.get(id))
+    .filter((section): section is DrawerMenuSection => section !== undefined)
+    .filter((section) => !hide || !hiddenSections.has(section.id));
+  return [...head, ...ordered].map(arrange).filter((section) => section.items.length > 0);
 }
 
 /** Couleur de la pastille de santé d'une entrée (`null` : pas de pastille). */

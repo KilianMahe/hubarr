@@ -124,7 +124,10 @@ const OVERVIEW: TrueNasOverview = {
       errors: 3,
     },
   ],
-  alerts: [{ id: 'a', level: 'CRITICAL', message: 'Pool tank dégradé', at: null }],
+  alerts: [
+    { id: 'a', level: 'CRITICAL', message: 'Pool tank dégradé', at: null, dismissable: true },
+    { id: 'k', level: 'WARNING', message: 'Sans uuid', at: null, dismissable: false },
+  ],
   settings: { cpuPercent: 90, memoryPercent: 90, minutes: 10, hiddenInterfaces: ['enp6s0'] },
 };
 
@@ -358,5 +361,69 @@ describe('interfaces masquées', () => {
     document.querySelector<HTMLButtonElement>('[data-test="truenas-settings-save"]')?.click();
     await settle();
     expect(calls[1]?.body).toMatchObject({ hiddenInterfaces: [] });
+  });
+});
+
+describe('alertes ignorées (#409)', () => {
+  function routes(calls: FakeCall[]) {
+    return fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] }, ok: 0, total: 0 },
+      }),
+      'GET /api/truenas': () => ({ body: OVERVIEW }),
+      'GET /api/truenas/history': () => ({ body: HISTORY }),
+      'POST /api/truenas/alerts/a/dismiss': (call) => {
+        calls.push(call);
+        return { body: { ok: true } };
+      },
+      'POST /api/truenas/alerts/a/restore': (call) => {
+        calls.push(call);
+        return { body: { ok: true } };
+      },
+    });
+  }
+
+  it('admin : « Ignorer » sur une alerte ignorable, « Annuler » la rétablit', async () => {
+    const calls: FakeCall[] = [];
+    routes(calls);
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    // Alerte sans `uuid` : pas de bouton.
+    expect(wrapper.find('[data-alert="k"] [data-test="truenas-alert-dismiss"]').exists()).toBe(
+      false,
+    );
+    await wrapper.get('[data-alert="a"] [data-test="truenas-alert-dismiss"]').trigger('click');
+    await settle();
+    expect(calls.map((call) => call.url)).toEqual(['/api/truenas/alerts/a/dismiss']);
+    const notify = useNotifyStore();
+    const toast = notify.queue.at(-1);
+    expect(toast).toMatchObject({
+      key: 'truenas.alert_action.dismissed',
+      action: { key: 'truenas.alert_action.undo' },
+    });
+    notify.act(toast?.id ?? 0);
+    await settle();
+    expect(calls.map((call) => call.url)).toEqual([
+      '/api/truenas/alerts/a/dismiss',
+      '/api/truenas/alerts/a/restore',
+    ]);
+    expect(notify.queue.at(-1)?.key).toBe('truenas.alert_action.restored');
+    expect(notify.history).toEqual([]);
+  });
+
+  it('compte sans droit d’administration : pas de bouton', async () => {
+    routes([]);
+    const { wrapper } = await mountApp(
+      '/truenas',
+      bootstrapOf({
+        user: { ...ADMIN, role: 'user', permissions: { truenas: 'write' } },
+        services,
+      }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.find('[data-alert="a"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="truenas-alert-dismiss"]').exists()).toBe(false);
   });
 });

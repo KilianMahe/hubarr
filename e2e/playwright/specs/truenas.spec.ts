@@ -2,10 +2,13 @@
 // Page TrueNAS (lot 5), desktop et mobile, sur le faux TrueNAS : jauges,
 // pools (scrub en cours, disques), alertes, avertissement d'adresse en clair,
 // seuils ; installation 24.10 (seul `/websocket` répond) : repli automatique
-// sur l'API historique. Entrée « Infrastructure » du menu (desktop).
+// sur l'API historique. Entrée « Infrastructure » du menu (desktop). Alerte
+// ignorée puis rétablie par « Annuler », bouton absent pour un compte simple
+// (#409).
 
 import { expect, test, type Page } from '@playwright/test';
 import { MOCKS_URL, TRUENAS_KEY } from './env';
+import { userPage } from './nav';
 
 async function configure(page: Page, url: string) {
   const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
@@ -101,4 +104,27 @@ test('TrueNAS : jauges, pools, alertes, seuils, repli 24.10', async ({ page, isM
     await page.locator('[data-drawer-item="truenas"]').first().click();
     await expect(page).toHaveURL(/\/truenas$/);
   }
+});
+
+test('TrueNAS : alerte ignorée puis rétablie, réservé aux admins', async ({
+  page,
+  browser,
+}, info) => {
+  await page.request.post(`${MOCKS_URL}/truenas/__reset`);
+  await page.goto('/truenas');
+  const alert = page.locator('[data-alert="a1"]');
+  await expect(alert).toContainText('truenas_default');
+  await alert.getByTestId('truenas-alert-dismiss').click();
+  await expect(page.getByTestId('toast-region')).toContainText('Alerte ignorée');
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByTestId('truenas-alerts-empty')).toBeVisible();
+  await page.getByTestId('toast-action').click();
+  await expect(page.getByTestId('toast-region')).toContainText('Alerte rétablie');
+  await expect(alert).toBeVisible();
+
+  const { context, user } = await userPage(page, browser, info, 'truenas', { truenas: 'write' });
+  await user.goto('/truenas');
+  await expect(user.locator('[data-alert="a1"]')).toBeVisible();
+  await expect(user.getByTestId('truenas-alert-dismiss')).toHaveCount(0);
+  await context.close();
 });

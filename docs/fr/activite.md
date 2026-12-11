@@ -14,7 +14,7 @@ La page a des onglets, en haut sur ordinateur et en rangée sous le titre sur t�
 Les autres onglets appartiennent à une application et n'apparaissent que si elle est là :
 
 - **Mon Plex**, **Mon Emby**, **Mon Jellyfin** : votre propre suivi de lecture sur chaque serveur (voir [Plex](./plex.md#mon-plex)).
-- **Utilisateurs** : les utilisateurs de Tracearr, avec leur fiche, puis, pour les administrateurs, le suivi de lecture de chaque utilisateur de Plex, d'Emby et de Jellyfin.
+- **Utilisateurs** : les utilisateurs de Tracearr, avec leur fiche, puis le suivi de lecture de chaque utilisateur de Plex, d'Emby et de Jellyfin, pour les comptes qui ont l'**Écriture** sur cette source.
 - **Comparaison** : la comparaison des utilisateurs de Tracearr (voir [Tracearr](./tracearr.md#comparaison)).
 - **Tautulli** : les statistiques détaillées, graphiques, historique, bibliothèques et utilisateurs de Tautulli (voir [Tautulli](./tautulli.md#l-onglet-tautulli)).
 
@@ -43,7 +43,7 @@ Emby et Jellyfin ne gardent pas d'historique de lecture sans greffon : ils alime
 
 ## Droits
 
-Chaque onglet n'utilise que les sources que le compte peut lire. Un compte au niveau d'accès [**Personnel**](./utilisateurs.md#niveaux-d-acces) sur Plex ou Emby n'a que son onglet **Mon Plex** ou **Mon Emby** ; les autres onglets le ramènent au premier qu'il peut ouvrir. **Utilisateurs** montre les fiches Tracearr à tout compte qui peut lire Tracearr ; le suivi des autres utilisateurs est réservé aux administrateurs.
+Chaque onglet n'utilise que les sources que le compte peut lire. Un compte au niveau d'accès [**Personnel**](./utilisateurs.md#niveaux-d-acces) sur Plex, Emby ou Jellyfin n'a que son onglet **Mon Plex**, **Mon Emby** ou **Mon Jellyfin**, quels que soient ses droits sur Tracearr et Tautulli, qui observent ces serveurs ; les autres onglets le ramènent au premier qu'il peut ouvrir. **Utilisateurs** et les fiches utilisateur demandent l'**Écriture** : sur Tracearr pour les fiches Tracearr, sur Plex, Emby ou Jellyfin pour le suivi des utilisateurs de ce serveur ; les liens vers une fiche (statistiques, résumé, comparaison, détail d'une lecture) n'apparaissent qu'avec ce droit. **Comparaison** demande seulement la lecture de Tracearr.
 
 ## Anciennes adresses
 

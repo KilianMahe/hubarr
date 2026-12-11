@@ -51,6 +51,8 @@ export interface DownloadRow {
   paused: boolean;
   /** Ajout au client (secondes Unix), `null` si inconnu (NZBGet). */
   addedAt: number | null;
+  /** Page de la release sur l'indexeur (venu de Radarr/Sonarr, #428). */
+  infoUrl: string | null;
 }
 
 const TORRENT_STATE: Record<TorrentState, DownloadState> = {
@@ -105,7 +107,11 @@ export const torrentTone = (torrent: Pick<Torrent, 'state' | 'progress'>): Progr
 export const usenetTone = (item: Pick<UsenetDownload, 'status' | 'percentage'>): ProgressTone =>
   downloadTone(USENET_STATE[item.status], item.percentage);
 
-export function torrentRow(client: TorrentClientId, torrent: Torrent): DownloadRow {
+export function torrentRow(
+  client: TorrentClientId,
+  torrent: Torrent,
+  infoUrl: string | null = null,
+): DownloadRow {
   return {
     key: `${client}:${torrent.hash}`,
     client,
@@ -122,10 +128,15 @@ export function torrentRow(client: TorrentClientId, torrent: Torrent): DownloadR
     eta: torrent.eta,
     paused: torrent.state === 'paused',
     addedAt: torrent.addedOn,
+    infoUrl,
   };
 }
 
-export function usenetRow(client: UsenetClientId, item: UsenetDownload): DownloadRow {
+export function usenetRow(
+  client: UsenetClientId,
+  item: UsenetDownload,
+  infoUrl: string | null = null,
+): DownloadRow {
   return {
     key: `${client}:${item.id}`,
     client,
@@ -142,6 +153,7 @@ export function usenetRow(client: UsenetClientId, item: UsenetDownload): Downloa
     eta: item.eta,
     paused: item.status === 'paused',
     addedAt: item.addedAt ?? null,
+    infoUrl,
   };
 }
 

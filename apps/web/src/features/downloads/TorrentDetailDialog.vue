@@ -16,7 +16,7 @@ import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import { torrentKeys, torrentsApi } from './torrents-api';
 import { TRACKER_STATUS_KEYS, bytesToMbps, mbpsToBytes } from './torrents';
 import { useTorrentI18n } from './use-torrent-i18n';
-import { pageReadOnly, vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 
 const props = defineProps<{
   client: TorrentClientId;
@@ -30,6 +30,10 @@ const notify = useNotifyStore();
 const queryClient = useQueryClient();
 const { t, tk, say, duration } = useTorrentI18n(() => props.client);
 const caps = computed(() => TORRENT_CAPABILITIES[props.client]);
+// Droit sur le client : la fiche sert aussi la page Téléchargements, qui n'a
+// pas de service propre (#416). Sans écriture : ni actions, ni priorité
+// modifiable, ni onglets Trackers et Pairs (vides côté serveur).
+const { canWrite } = useServiceAccess(() => props.client);
 const api = computed(() => torrentsApi(props.client));
 const hash = computed(() => props.torrent?.hash ?? '');
 const tab = ref('general');
@@ -143,12 +147,14 @@ const setPriority = (fileId: number, priority: number) =>
         <v-tab value="files" data-test="torrent-tab-files">{{
           tk('modal_detail.tab_files')
         }}</v-tab>
-        <v-tab value="trackers" data-test="torrent-tab-trackers">{{
-          tk('modal_detail.tab_trackers')
-        }}</v-tab>
-        <v-tab value="peers" data-test="torrent-tab-peers">{{
-          tk('modal_detail.tab_peers')
-        }}</v-tab>
+        <template v-if="canWrite">
+          <v-tab value="trackers" data-test="torrent-tab-trackers">{{
+            tk('modal_detail.tab_trackers')
+          }}</v-tab>
+          <v-tab value="peers" data-test="torrent-tab-peers">{{
+            tk('modal_detail.tab_peers')
+          }}</v-tab>
+        </template>
       </v-tabs>
     </template>
     <div data-test="torrent-detail">
@@ -169,7 +175,7 @@ const setPriority = (fileId: number, priority: number) =>
             </v-col>
           </v-row>
 
-          <v-expansion-panels v-write variant="accordion" class="mt-3">
+          <v-expansion-panels v-write="canWrite" variant="accordion" class="mt-3">
             <v-expansion-panel :title="tk('modal_detail.actions.more')" data-test="torrent-more">
               <v-expansion-panel-text>
                 <div v-if="caps.advanced && torrent" class="d-flex flex-wrap ga-2 mb-3">
@@ -311,7 +317,7 @@ const setPriority = (fileId: number, priority: number) =>
                 <td class="text-no-wrap">{{ Math.round(file.progress * 100) }}%</td>
                 <td style="min-width: 130px">
                   <v-select
-                    v-if="caps.filePriorities && !pageReadOnly"
+                    v-if="caps.filePriorities && canWrite"
                     :model-value="file.priority"
                     :items="priorityItems"
                     density="compact"
@@ -326,7 +332,7 @@ const setPriority = (fileId: number, priority: number) =>
           </v-table>
         </v-window-item>
 
-        <v-window-item value="trackers">
+        <v-window-item v-if="canWrite" value="trackers">
           <p v-if="detail.data.value.trackers.length === 0" class="text-center text-muted py-4">
             {{ tk('modal_detail.trackers.empty') }}
           </p>
@@ -362,7 +368,7 @@ const setPriority = (fileId: number, priority: number) =>
           </v-table>
         </v-window-item>
 
-        <v-window-item value="peers">
+        <v-window-item v-if="canWrite" value="peers">
           <p v-if="detail.data.value.peers.length === 0" class="text-center text-muted py-4">
             {{ tk('modal_detail.peers.empty') }}
           </p>
@@ -395,7 +401,7 @@ const setPriority = (fileId: number, priority: number) =>
     <template #actions>
       <v-btn
         v-if="torrent"
-        v-write
+        v-write="canWrite"
         variant="tonal"
         :color="torrent.state === 'paused' ? 'success' : 'warning'"
         :loading="busy === 'pause' || busy === 'resume'"
@@ -414,21 +420,21 @@ const setPriority = (fileId: number, priority: number) =>
         }}</v-btn
       >
       <v-btn
-        v-write
+        v-write="canWrite"
         variant="tonal"
         :loading="busy === 'recheck'"
         @click="action('recheck', 'qbittorrent.toast.recheck_started')"
         >{{ tk('modal_detail.actions.recheck') }}</v-btn
       >
       <v-btn
-        v-write
+        v-write="canWrite"
         variant="tonal"
         :loading="busy === 'reannounce'"
         @click="action('reannounce', 'qbittorrent.toast.reannounce_sent')"
         >{{ tk('modal_detail.actions.reannounce') }}</v-btn
       >
       <v-spacer />
-      <v-btn v-write color="error" variant="tonal" @click="emit('delete', hash)">{{
+      <v-btn v-write="canWrite" color="error" variant="tonal" @click="emit('delete', hash)">{{
         tk('modal_detail.actions.delete')
       }}</v-btn>
     </template>

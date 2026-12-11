@@ -53,6 +53,8 @@ export const SETTING_KEYS = {
   seerrRequestsSeen: 'seerr_requests_seen',
   /** État connu des téléchargements, pour leur fin (`modules/downloads-done`) ; jamais exporté. */
   downloadsCompleted: 'downloads_completed',
+  /** Alertes TrueNAS et pools dégradés déjà notifiés (`modules/truenas`) ; jamais exporté. */
+  truenasNotified: 'truenas_notified',
 } as const;
 
 /** Clés construites : visibilité dans le menu, mise en page du dashboard (P1.5). */

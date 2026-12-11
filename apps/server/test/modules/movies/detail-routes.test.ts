@@ -327,7 +327,13 @@ describe('crédits, extras, historique, liste de blocage', () => {
         date: '2024-03-01T12:00:00Z',
         sourceTitle: 'Movie.2001.1080p',
         quality: { quality: { name: 'Bluray-1080p' } },
-        data: { indexer: 'Idx', releaseTitle: 'Movie.2001.1080p', downloadClientName: 'qBit' },
+        downloadId: 'ABC',
+        data: {
+          indexer: 'Idx',
+          releaseTitle: 'Movie.2001.1080p',
+          downloadClientName: 'qBit',
+          nzbInfoUrl: 'https://idx.test/t/8',
+        },
         movie: { title: 'Movie 1', year: 2001 },
       },
     ]);
@@ -346,6 +352,8 @@ describe('crédits, extras, historique, liste de blocage', () => {
         downloadClient: 'qBit',
         protocol: null,
         reason: null,
+        downloadId: 'ABC',
+        infoUrl: 'https://idx.test/t/8',
         movie: { title: 'Movie 1', year: 2001 },
       },
     ]);

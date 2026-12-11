@@ -1,6 +1,6 @@
 # Connecter Tracearr
 
-[Tracearr](https://github.com/connorgallopo/Tracearr) suit l'activité de vos serveurs Plex, Jellyfin ou Emby. Hubarr fusionne ses lectures en cours et son historique dans la page [Activité](./activite.md), avec ceux des autres sources, et y ajoute ses utilisateurs, leur fiche et leur comparaison. La page est ouverte à tout utilisateur de Hubarr qui peut lire Tracearr.
+[Tracearr](https://github.com/connorgallopo/Tracearr) suit l'activité de vos serveurs Plex, Jellyfin ou Emby. Hubarr fusionne ses lectures en cours et son historique dans la page [Activité](./activite.md), avec ceux des autres sources, et y ajoute ses utilisateurs, leur fiche et leur comparaison. La page est ouverte à tout utilisateur de Hubarr qui peut lire Tracearr ; les utilisateurs et leur fiche demandent l'**Écriture** sur Tracearr, et un compte au niveau **Personnel** sur un serveur média n'a aucun accès à Tracearr (voir [Activité](./activite.md#droits)).
 
 ## Configurer le service
 

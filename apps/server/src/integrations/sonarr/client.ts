@@ -253,6 +253,14 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
     return (page?.records ?? []).filter((record) => record.eventType === 'grabbed');
   }
 
+  /** Derniers évènements « grabbed » de l'instance (URL d'informations de la file). */
+  async recentGrabs(pageSize: number): Promise<SonarrHistoryResource[]> {
+    const page = await this.api.get('/api/v3/history', {
+      query: { eventType: [1], pageSize, sortKey: 'date', sortDirection: 'descending' },
+    });
+    return (page?.records ?? []).filter((record) => record.eventType === 'grabbed');
+  }
+
   /** Analyse d'un nom de release par Sonarr (série, saison, épisodes reconnus). */
   async parse(title: string): Promise<SonarrParseResource | null> {
     return (await this.api.get('/api/v3/parse', { query: { title } })) ?? null;
@@ -308,12 +316,14 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
 
   /**
    * Historique d'une série : la liste paginée filtrée par `seriesIds`, car
-   * `/history/series` ignore `includeEpisode` (note de l'original).
+   * `/history/series` ignore `includeEpisode` (note de l'original) ;
+   * `episodeId` restreint à un épisode.
    */
-  async seriesHistory(seriesId: number): Promise<SonarrHistoryResource[]> {
+  async seriesHistory(seriesId: number, episodeId?: number): Promise<SonarrHistoryResource[]> {
     const page = await this.api.get('/api/v3/history', {
       query: {
         seriesIds: [seriesId],
+        ...(episodeId === undefined ? {} : { episodeId }),
         includeEpisode: true,
         pageSize: 100,
         sortKey: 'date',

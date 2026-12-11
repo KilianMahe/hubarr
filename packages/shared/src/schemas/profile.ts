@@ -11,8 +11,12 @@ import {
   DOCK_MAX_ENTRIES,
   DOWNLOAD_SORTS,
   LIBRARY_VIEW_MODES,
+  SIDEBAR_ITEM_KEY_PATTERN,
+  SIDEBAR_MAX_ITEMS,
+  SIDEBAR_SECTIONS,
   TORRENT_VIEWS,
   type DockEntry,
+  type SidebarSection,
 } from '../constants/profile';
 import { REFRESH_RATES } from '../constants/refresh';
 import { authUserSchema } from './auth';
@@ -92,6 +96,54 @@ export const dockSchema = z
   .max(DOCK_MAX_ENTRIES)
   .refine((entries) => new Set(entries).size === entries.length, { message: 'duplicate' });
 
+const sidebarSectionsSchema = z
+  .array(z.enum(SIDEBAR_SECTIONS))
+  .max(SIDEBAR_SECTIONS.length)
+  .refine((list) => new Set(list).size === list.length, { message: 'duplicate' });
+const sidebarItemsSchema = z
+  .array(z.string().regex(SIDEBAR_ITEM_KEY_PATTERN))
+  .max(SIDEBAR_MAX_ITEMS)
+  .refine((list) => new Set(list).size === list.length, { message: 'duplicate' });
+
+/**
+ * Menu PC du compte (ticket #408) : ordre des sections, ordre des entrées
+ * (une liste pour toutes, chaque entrée restant dans sa section), sections et
+ * entrées masquées. Listes vides : ordre par défaut, tout visible. Une clé
+ * inconnue (service retiré, instance supprimée) est sans effet.
+ */
+export const sidebarLayoutSchema = z.object({
+  sectionOrder: sidebarSectionsSchema,
+  hiddenSections: sidebarSectionsSchema,
+  itemOrder: sidebarItemsSchema,
+  hiddenItems: sidebarItemsSchema,
+});
+export type SidebarLayout = z.infer<typeof sidebarLayoutSchema>;
+
+export const DEFAULT_SIDEBAR_LAYOUT: SidebarLayout = {
+  sectionOrder: [],
+  hiddenSections: [],
+  itemOrder: [],
+  hiddenItems: [],
+};
+
+/** Lecture tolérante du menu PC : valeurs invalides et doublons écartés, liste par liste. */
+export function parseSidebarLayout(raw: unknown): SidebarLayout {
+  const source = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const list = <T extends string>(value: unknown, keep: (v: string) => v is T, max: number) =>
+    Array.isArray(value)
+      ? [...new Set(value.filter((v): v is T => typeof v === 'string' && keep(v)))].slice(0, max)
+      : [];
+  const known = new Set<string>(SIDEBAR_SECTIONS);
+  const isSection = (v: string): v is SidebarSection => known.has(v);
+  const isKey = (v: string): v is string => SIDEBAR_ITEM_KEY_PATTERN.test(v);
+  return {
+    sectionOrder: list(source.sectionOrder, isSection, SIDEBAR_SECTIONS.length),
+    hiddenSections: list(source.hiddenSections, isSection, SIDEBAR_SECTIONS.length),
+    itemOrder: list(source.itemOrder, isKey, SIDEBAR_MAX_ITEMS),
+    hiddenItems: list(source.hiddenItems, isKey, SIDEBAR_MAX_ITEMS),
+  };
+}
+
 /**
  * Sorties du widget « Cette semaine » de l'accueil (ticket #381) : toutes
  * celles du calendrier, ou les épisodes des séries regardées par le compte.
@@ -119,17 +171,20 @@ export const userPreferencesSchema = z.object({
   dock: dockSchema,
   /** Sorties du widget « Cette semaine » (ticket #381), choisies depuis le widget. */
   upcomingScope: z.enum(UPCOMING_SCOPES),
+  /** Menu PC (barre latérale) du compte, choisi dans le profil (ticket #408). */
+  sidebar: sidebarLayoutSchema,
 });
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
 /**
- * Enregistrement des préférences : toutes, sauf le dock et les sorties de
- * « Cette semaine », facultatifs (un onglet d'une version antérieure ne les
- * envoie pas) ; absents, ils restent inchangés.
+ * Enregistrement des préférences : toutes, sauf le dock, les sorties de
+ * « Cette semaine » et le menu PC, facultatifs (un onglet d'une version
+ * antérieure ne les envoie pas) ; absents, ils restent inchangés.
  */
 export const userPreferencesRequestSchema = userPreferencesSchema.extend({
   dock: dockSchema.optional(),
   upcomingScope: z.enum(UPCOMING_SCOPES).optional(),
+  sidebar: sidebarLayoutSchema.optional(),
 });
 export type UserPreferencesRequest = z.infer<typeof userPreferencesRequestSchema>;
 
@@ -142,6 +197,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   refreshRate: 'normal',
   dock: [...DEFAULT_DOCK],
   upcomingScope: 'all',
+  sidebar: DEFAULT_SIDEBAR_LAYOUT,
 };
 
 /**
@@ -150,9 +206,13 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
  */
 export function parseUserPreferences(raw: unknown): UserPreferences {
   const source = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
-  const out = { ...DEFAULT_USER_PREFERENCES, dock: [...DEFAULT_USER_PREFERENCES.dock] };
+  const out = {
+    ...DEFAULT_USER_PREFERENCES,
+    dock: [...DEFAULT_USER_PREFERENCES.dock],
+    sidebar: parseSidebarLayout(source.sidebar),
+  };
   for (const key of Object.keys(out) as (keyof UserPreferences)[]) {
-    if (key === 'dock') continue;
+    if (key === 'dock' || key === 'sidebar') continue;
     const parsed = userPreferencesSchema.shape[key].safeParse(source[key]);
     if (parsed.success) Object.assign(out, { [key]: parsed.data });
   }

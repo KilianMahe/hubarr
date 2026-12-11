@@ -14,6 +14,8 @@
 // (`SeriesFileRow`) qui ne rend qu'elle quand elle change, listes de choix et
 // index (originaux, épisodes par saison, lignes modifiées) calculés une fois,
 // et premier affichage par paquets pour ne pas figer la page.
+// En lecture seule (`readonly`, compte sans droit d'écriture, #415) : les
+// mêmes colonnes en texte, sans cases, suppression ni enregistrement.
 import {
   FILE_LANGUAGE_CHOICES,
   INDEXER_FLAGS,
@@ -30,7 +32,12 @@ import SeriesFileRow from './SeriesFileRow.vue';
 import { seriesApi, seriesKeys } from './series-api';
 import { fileRowsOf, isRowDirty, rowChanges, type FileRow } from './series-detail';
 
-const props = defineProps<{ slug: string; seriesId: number; season?: number | null }>();
+const props = defineProps<{
+  slug: string;
+  seriesId: number;
+  season?: number | null;
+  readonly?: boolean;
+}>();
 const emit = defineEmits<{ saved: [] }>();
 const { t } = useI18n();
 const { smAndDown } = useDisplay();
@@ -377,7 +384,11 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
     </p>
     <template v-else>
       <!-- Actions groupées -->
-      <div v-if="selected.length > 0" class="series-files__bulk" data-test="series-files-bulk">
+      <div
+        v-if="!readonly && selected.length > 0"
+        class="series-files__bulk"
+        data-test="series-files-bulk"
+      >
         <span class="text-body-small">{{
           t('media.series.filemanager.selected_count_tpl', { count: selected.length })
         }}</span>
@@ -459,11 +470,11 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
         <v-table
           density="compact"
           class="series-files"
-          :class="{ 'series-files--stacked': smAndDown }"
+          :class="{ 'series-files--stacked': smAndDown, 'series-files--readonly': readonly }"
         >
           <thead>
             <tr>
-              <th class="series-files__check" />
+              <th v-if="!readonly" class="series-files__check" />
               <th>{{ t('media.series.filemanager.col_path') }}</th>
               <th>{{ t('media.series.filemanager.col_season') }}</th>
               <th>{{ t('media.series.filemanager.col_episode') }}</th>
@@ -473,7 +484,7 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
               <th>{{ t('media.series.filemanager.col_version') }}</th>
               <th>{{ t('media.series.filemanager.col_flags') }}</th>
               <th>{{ t('media.series.filemanager.col_size') }}</th>
-              <th />
+              <th v-if="!readonly" />
             </tr>
           </thead>
           <tbody>
@@ -490,6 +501,7 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
               :language-items="languageItems(row)"
               :release-type-items="releaseTypeItems"
               :flag-items="flagItems"
+              :readonly="readonly"
               @patch="(changes) => Object.assign(row, changes)"
               @season="(season) => setSeason(row, season)"
               @languages="(ids) => setLanguages(row, ids)"
@@ -499,7 +511,7 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
           </tbody>
         </v-table>
       </div>
-      <div class="d-flex justify-end pa-3">
+      <div v-if="!readonly" class="d-flex justify-end pa-3">
         <v-btn
           color="service"
           variant="flat"
@@ -618,6 +630,9 @@ const field = { density: 'compact', variant: 'outlined', hideDetails: true } as 
 .series-files--stacked :deep(.series-files__narrow),
 .series-files--stacked :deep(.series-files__wide) {
   min-width: 0;
+}
+.series-files--stacked.series-files--readonly :deep(.series-files__path) {
+  grid-column: 1 / -1;
 }
 .series-files--stacked :deep(.series-files__delete) {
   grid-column: 4;

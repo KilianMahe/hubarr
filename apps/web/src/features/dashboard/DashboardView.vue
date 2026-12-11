@@ -56,7 +56,7 @@ import {
   resizeMobileTo,
   sameLayout,
 } from './home-grid';
-import { HOME_WIDGET_DEFS, widgetAvailable } from './home-widgets';
+import { HOME_WIDGET_DEFS, canActOnAttention, widgetAvailable } from './home-widgets';
 
 const { t } = useI18n();
 const session = useSessionStore();
@@ -70,10 +70,15 @@ const page = useQuery({
   retry: false,
 });
 
+const viewer = computed(() => ({
+  admin: session.isAdmin,
+  act: canActOnAttention(session.isAdmin, session.can),
+}));
+
 /** Widget utilisable par le compte (service lisible) ; il se masque aussi seul. */
 function available(id: HomeWidgetId): boolean {
   const configured = page.data.value?.configured;
-  return configured !== undefined && widgetAvailable(id, configured, { admin: session.isAdmin });
+  return configured !== undefined && widgetAvailable(id, configured, viewer.value);
 }
 
 // Grille : 2 colonnes sur mobile, 12 au-delà (au moins une demi-largeur

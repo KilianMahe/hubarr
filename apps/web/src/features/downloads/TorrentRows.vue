@@ -12,7 +12,8 @@
 // - compacte : une ligne par torrent dans une carte (nom, rail, actions).
 // Sélection par case (toujours visible sur PC, en sélection sur mobile),
 // Maj+clic = plage ; clic sur la ligne = fiche ; badge de catégorie
-// Radarr/Sonarr cliquable (résolution). Mobile (P5b.4, E3) : appui long =
+// Radarr/Sonarr cliquable (résolution) ; page de la release sur l'indexeur
+// (#428) en tête des actions, en lecture seule aussi. Mobile (P5b.4, E3) : appui long =
 // sélection ; pendant une sélection, un appui court ajoute ou retire la ligne
 // au lieu d'ouvrir la fiche.
 import {
@@ -26,6 +27,7 @@ import { computed } from 'vue';
 import { useDisplay } from 'vuetify';
 import { useFormat } from '../../app/format';
 import { vLongPress } from '../../app/long-press';
+import ReleasePageButton from '../../components/ReleasePageButton.vue';
 import DownloadRail from './DownloadRail.vue';
 import { type TorrentView } from './torrents';
 import { torrentTone } from './unified';
@@ -42,6 +44,8 @@ const props = defineProps<{
   sort: TorrentSort;
   desc: boolean;
   resolving: string | null;
+  /** Page de la release sur l'indexeur, par empreinte (#428). */
+  infoUrls: Record<string, string>;
 }>();
 const emit = defineEmits<{
   open: [hash: string];
@@ -217,6 +221,13 @@ function onCategory(t: Torrent): void {
               </td>
             </template>
             <td class="text-end text-no-wrap" data-row-stop>
+              <ReleasePageButton
+                v-if="infoUrls[t.hash]"
+                :url="infoUrls[t.hash] ?? ''"
+                :name="t.name"
+                size="default"
+                data-test="torrent-release-page"
+              />
               <v-btn
                 v-write
                 :icon="t.state === 'paused' ? msPlayArrowFill : msPauseFill"
@@ -315,6 +326,14 @@ function onCategory(t: Torrent): void {
             class="torrent-card__rail"
           />
           <div class="torrent-card__actions" data-row-stop>
+            <ReleasePageButton
+              v-if="infoUrls[t.hash]"
+              :url="infoUrls[t.hash] ?? ''"
+              :name="t.name"
+              size="default"
+              :variant="view === 'list' ? 'outlined' : 'text'"
+              data-test="torrent-release-page"
+            />
             <v-btn
               v-write
               :icon="t.state === 'paused' ? msPlayArrowFill : msPauseFill"
@@ -390,7 +409,8 @@ function onCategory(t: Torrent): void {
   width: 104px;
 }
 .torrent-table__actions {
-  width: 108px;
+  /* Page de la release (#428), pause et suppression. */
+  width: 164px;
 }
 .torrent-table__row--selected > td {
   background: rgb(var(--v-theme-surface-active));
@@ -406,7 +426,7 @@ function onCategory(t: Torrent): void {
   width: 120px;
 }
 .torrent-table--mobile .torrent-table__actions {
-  width: 96px;
+  width: 152px;
 }
 .torrent-table--mobile :deep(td),
 .torrent-table--mobile :deep(th) {

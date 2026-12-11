@@ -2,8 +2,11 @@
 <script setup lang="ts">
 // Vignette d'affiche du tableau de bord (watchlist, tendances, ajouts) : un
 // clic ouvre l'aperçu rapide. Badge « Vu » (Tracearr) en bas de l'affiche,
-// barre d'avancement d'un titre commencé (suivi de lecture, lot 8.2).
+// barre d'avancement d'un titre commencé (suivi de lecture, lot 8.2). État
+// de téléchargement (Sorties du jour, ticket #430) : badge teinté du ton de
+// l'état comme sur les affiches de Découvrir, en haut à gauche de l'affiche.
 import { useI18n } from 'vue-i18n';
+import StatusChip from '../../../components/ds/StatusChip.vue';
 import { msMovie, msStarFill, msTv } from '../../../components/symbols';
 import WatchedBadge from '../../activity/WatchedBadge.vue';
 import type { WatchedProgress } from '../../activity/watched';
@@ -23,6 +26,10 @@ defineProps<{
   icon?: string | undefined;
   /** Sous-titre en couleur principale (sortie du jour). */
   accent?: boolean | undefined;
+  /** Précision de l'infobulle seulement (titre d'un épisode). */
+  detail?: string | null | undefined;
+  /** État de téléchargement (couleur du thème et libellé). */
+  status?: { color: string; label: string } | null | undefined;
 }>();
 const { t } = useI18n();
 const emit = defineEmits<{ open: [] }>();
@@ -37,6 +44,17 @@ const emit = defineEmits<{ open: [] }>();
         </div>
       </template>
       <div class="d-flex pa-1 ga-1">
+        <StatusChip
+          v-if="status"
+          overlay
+          tinted
+          size="small"
+          :color="status.color"
+          :label="status.label"
+          :title="status.label"
+          class="poster-tile__status"
+          data-test="poster-status"
+        />
         <v-chip
           v-if="vote && vote > 0"
           size="x-small"
@@ -66,7 +84,10 @@ const emit = defineEmits<{ open: [] }>();
         data-test="poster-progress"
       />
     </v-img>
-    <div class="poster-tile__text pa-2" :title="[title, subtitle].filter(Boolean).join(' · ')">
+    <div
+      class="poster-tile__text pa-2"
+      :title="[title, subtitle, detail].filter(Boolean).join(' · ')"
+    >
       <div class="text-body-small font-weight-medium text-truncate">{{ title }}</div>
       <div
         class="text-label-small text-truncate"
@@ -79,6 +100,25 @@ const emit = defineEmits<{ open: [] }>();
 </template>
 
 <style scoped>
+/* Largeur de la tuile : repère du badge d'état sur une affiche étroite. */
+.poster-tile {
+  container-type: inline-size;
+}
+/* Affiche étroite (mobile en M) : le point seul, le libellé reste lu par les
+   lecteurs d'écran et dans l'infobulle. */
+@container (max-width: 99px) {
+  .poster-tile__status {
+    gap: 0;
+    padding: 0 7px;
+  }
+  .poster-tile__status :deep(.status-chip__label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 .poster-tile__subtitle--accent {
   color: rgb(var(--v-theme-primary));
   font-weight: 700;

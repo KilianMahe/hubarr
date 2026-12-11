@@ -10,8 +10,9 @@
 // 50 derniers), synchronisé entre onglets par l'événement `storage`.
 //
 // Toasts enrichis (lot 10, comportements repris de Sonner) : seconde ligne
-// (`description`), action intégrée (« Voir », « Réessayer » ; jamais
-// « Annuler »), et toast lié à une promesse (`promise`) qui passe d'un état
+// (`description`), action intégrée (« Voir », « Réessayer » ; « Annuler »
+// seulement quand le service sait défaire l'action, comme une alerte TrueNAS
+// ignorée, #409), et toast lié à une promesse (`promise`) qui passe d'un état
 // « en cours » à son état final ; seul l'état final peut aller dans l'historique.
 
 import type { MessageValues } from '@hubarr/shared';

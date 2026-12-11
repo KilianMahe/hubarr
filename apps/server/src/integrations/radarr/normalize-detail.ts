@@ -99,6 +99,8 @@ export function normalizeHistoryItem(item: RadarrHistoryResource): MovieHistoryI
     downloadClient: text(data.downloadClientName ?? data.downloadClient),
     protocol: text(data.protocol),
     reason: text(data.reason ?? data.message),
+    downloadId: text(item.downloadId),
+    infoUrl: item.eventType === 'grabbed' ? safeInfoUrl(data.nzbInfoUrl) : null,
     movie: movieRef(item.movie),
   };
 }

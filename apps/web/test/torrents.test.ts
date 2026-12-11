@@ -146,6 +146,7 @@ function listOf(
     pagination: { page: 1, perPage: 50, total: torrents.length, totalPages: 1 },
     categories: ['movies'],
     tags: ['x'],
+    infoUrls: {},
     ...extra,
   };
 }
@@ -192,7 +193,9 @@ describe('pages', () => {
   it('qBittorrent : liste, VPN, pause d’un torrent', async () => {
     const { fetch } = await mount('/qbittorrent', {
       'GET /api/qbittorrent/torrents': () => ({
-        body: listOf([torrent(H1, { category: 'movies' }), torrent(H2, { state: 'paused' })]),
+        body: listOf([torrent(H1, { category: 'movies' }), torrent(H2, { state: 'paused' })], {
+          infoUrls: { [H1]: 'https://idx.test/t/1' },
+        }),
       }),
       'GET /api/qbittorrent/vpn': () => ({
         body: {
@@ -215,6 +218,12 @@ describe('pages', () => {
     expect(document.querySelector('[data-test="torrent-vpn"]')?.textContent).toContain('9.9.9.9');
     expect(document.querySelector('[data-test="vpn-sync"]')?.textContent).toContain('Out of sync');
     expect(document.querySelector('[data-test="torrent-filter-stalled"]')).not.toBeNull();
+    // Page de la release (#428) : le torrent venu de Radarr seulement.
+    const releases = document.querySelectorAll('[data-test="torrent-release-page"]');
+    expect([...releases].map((link) => link.getAttribute('href'))).toEqual([
+      'https://idx.test/t/1',
+    ]);
+    expect(releases[0]?.closest('[data-test="torrent-row"]')?.getAttribute('data-hash')).toBe(H1);
     click('[data-test="torrent-toggle"]');
     await settle();
     expect(

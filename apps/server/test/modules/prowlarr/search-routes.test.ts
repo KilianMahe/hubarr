@@ -92,6 +92,17 @@ describe('recherche (n° 246)', () => {
     expect((await env.browser.get(env.url('/search?q=%20a%20'))).json()).toEqual([]);
     expect(env.prowlarr.calls).toHaveLength(0);
   });
+
+  it("réservée au droit d'écriture (#417) : lecture seule → 403 sans appeler Prowlarr", async () => {
+    env = await prowlarrEnv({ role: 'user', permissions: { prowlarr: 'read' } });
+    const refused = await env.browser.get(env.url('/search?q=dune'));
+    expect(refused.statusCode).toBe(403);
+    expect(env.prowlarr.calls).toHaveLength(0);
+    await env.close();
+    env = await prowlarrEnv({ role: 'user', permissions: { prowlarr: 'write' } });
+    env.prowlarr.on('GET', '/api/v1/search', []);
+    expect((await env.browser.get(env.url('/search?q=dune'))).statusCode).toBe(200);
+  });
 });
 
 describe('grab (n° 247, ProwlarrGrabTest)', () => {

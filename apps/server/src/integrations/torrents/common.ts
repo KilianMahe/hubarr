@@ -243,3 +243,16 @@ export function unixOrNull(value: unknown): number | null {
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+/**
+ * Hôte d'une adresse d'annonce, sans chemin ni requête : l'adresse complète
+ * porte souvent la clé du compte sur le tracker (passkey), jamais envoyée
+ * dans la liste (#416). Chaîne vide si l'adresse est illisible.
+ */
+export function announceHost(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}

@@ -187,10 +187,14 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
     },
   );
 
-  // n° 161 : avertissements (santé, imports bloqués).
+  // n° 161 : avertissements (santé, imports bloqués) : informations
+  // d'administration, réservées au droit d'écriture (#415), comme pour Radarr.
   app.get(
     `${base}/warnings`,
-    { config, schema: { params: slugParams, response: { 200: seriesWarningsResponseSchema } } },
+    {
+      config: { ...config, permission: 'write' },
+      schema: { params: slugParams, response: { 200: seriesWarningsResponseSchema } },
+    },
     async (request) => {
       const sonarr = clientOf(request);
       const [health, queue] = await Promise.all([sonarr.systemHealth(), sonarr.queue()]);

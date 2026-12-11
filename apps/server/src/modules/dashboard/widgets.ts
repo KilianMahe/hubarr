@@ -15,7 +15,7 @@ import type {
   UpcomingItem,
 } from '@hubarr/shared';
 import { regionPriority, tmdbImage, tmdbSized, type TmdbRaw } from '../../integrations/tmdb/client';
-import { dayOf, type FromInstance } from '../calendar/events';
+import { dayOf, downloadStatus, movieAvailable, type FromInstance } from '../calendar/events';
 import { int, num, objects, obj, str, text } from '../discover/enrich';
 import type { Owned } from '../media/library';
 
@@ -91,10 +91,11 @@ export function upcomingItems(
   movies: FromInstance<Movie>[],
   episodes: FromInstance<CalendarEpisode>[],
   today: string,
+  now = new Date(),
 ): UpcomingItem[] {
   const seen = new Set<string>();
   const items: (UpcomingItem & { sortKey: string })[] = [];
-  for (const { items: list, slug } of movies) {
+  for (const { items: list, slug, queued } of movies) {
     for (const m of list) {
       const next = nextRelease(m, today);
       if (next === null) continue;
@@ -116,11 +117,18 @@ export function upcomingItems(
         day: next.day,
         at: null,
         slug,
+        // État du calendrier (ticket #430).
+        downloadStatus: downloadStatus({
+          hasFile: m.hasFile,
+          monitored: m.monitored,
+          queued: m.id !== null && queued?.has(m.id) === true,
+          available: movieAvailable(m, now),
+        }),
         sortKey: `${next.day}T00:00:00Z`,
       });
     }
   }
-  for (const { items: list, slug } of episodes) {
+  for (const { items: list, slug, queued } of episodes) {
     for (const e of list) {
       if (e.airDate === null || e.airDate < today) continue;
       // L'id TheTVDB est commun aux instances ; l'id de série ne l'est pas.
@@ -142,6 +150,14 @@ export function upcomingItems(
         day: e.airDate,
         at: e.airDateUtc,
         slug,
+        // Diffusé : instant de diffusion atteint, à défaut le jour.
+        downloadStatus: downloadStatus({
+          hasFile: e.hasFile,
+          monitored: e.monitored,
+          queued: e.id !== null && queued?.has(e.id) === true,
+          available:
+            e.airDateUtc !== null ? Date.parse(e.airDateUtc) <= now.getTime() : e.airDate <= today,
+        }),
         sortKey: e.airDateUtc ?? `${e.airDate}T00:00:00Z`,
       });
     }

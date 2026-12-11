@@ -176,8 +176,17 @@ export const seriesHistoryItemSchema = z.object({
   downloadClient: nullableString,
   protocol: nullableString,
   reason: nullableString,
+  /** Téléchargement concerné : relie un import à son `grabbed`. */
+  downloadId: nullableString,
+  /** URL d'informations de la release (`grabbed`), http(s) seulement. */
+  infoUrl: nullableString,
 });
 export type SeriesHistoryItem = z.infer<typeof seriesHistoryItemSchema>;
+
+/** `GET …/series/:id/history?episodeId=` : historique d'un seul épisode (#407). */
+export const seriesHistoryQuerySchema = z.object({
+  episodeId: z.coerce.number().int().positive().optional(),
+});
 
 // ── Releases (recherche interactive) ────────────────────────────────────────
 

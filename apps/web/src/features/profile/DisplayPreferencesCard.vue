@@ -3,7 +3,8 @@
 // Carte « Préférences d'affichage » du profil : mode d'ouverture des
 // bibliothèques Radarr et Sonarr, mode et filtre de la liste des torrents, tri
 // de la page Téléchargements, cadence de rafraîchissement (lot 25), entrées du
-// dock mobile (lot 4B, enregistrées par leur propre fenêtre).
+// dock mobile (lot 4B) et, sur PC, du menu (ticket #408), enregistrées par leur
+// propre fenêtre.
 // Préférences du compte, appliquées à chaque ouverture de la page ; seules les
 // lignes des services configurés sont proposées (le rafraîchissement l'est
 // toujours).
@@ -21,11 +22,13 @@ import {
 import { useMutation } from '@tanstack/vue-query';
 import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDisplay } from 'vuetify';
 import { api } from '../../app/api/client';
 import { isConfigured } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import DockSetting from './DockSetting.vue';
+import SidebarSetting from './SidebarSetting.vue';
 import SettingRow from '../../components/ds/SettingRow.vue';
 import SettingsCard from '../../components/ds/SettingsCard.vue';
 import { msTune } from '../../components/symbols';
@@ -33,6 +36,8 @@ import { msTune } from '../../components/symbols';
 const { t } = useI18n();
 const session = useSessionStore();
 const notify = useNotifyStore();
+// Le menu PC (barre latérale) n'existe qu'à partir de la largeur tablette.
+const { smAndDown } = useDisplay();
 
 const form = reactive<UserPreferences>({ ...session.userPreferences });
 watch(
@@ -76,11 +81,12 @@ const refreshRateItems = computed(() =>
 );
 
 const save = useMutation({
-  // Le dock s'enregistre par sa fenêtre : la valeur du compte est renvoyée telle quelle.
+  // Le dock et le menu s'enregistrent par leur fenêtre : la valeur du compte est
+  // renvoyée telle quelle.
   mutationFn: () =>
     api.post(
       '/api/profil/preferences',
-      { ...form, dock: session.userPreferences.dock },
+      { ...form, dock: session.userPreferences.dock, sidebar: session.userPreferences.sidebar },
       userPreferencesSchema,
     ),
   onSuccess: (next) => {
@@ -102,6 +108,9 @@ const save = useMutation({
   >
     <div class="hb-setting-row">
       <DockSetting class="flex-grow-1" />
+    </div>
+    <div v-if="!smAndDown" class="hb-setting-row">
+      <SidebarSetting class="flex-grow-1" />
     </div>
     <v-form @submit.prevent="save.mutate()">
       <SettingRow

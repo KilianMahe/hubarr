@@ -3,10 +3,11 @@
 // contre les faux clients : qBittorrent (VPN, pause, fiche, ajout, badge
 // Radarr), Transmission (suppression avec les fichiers), Deluge (tout
 // reprendre), SABnzbd (file, pause générale, historique), NZBGet
-// (suppression) et la page Téléchargements agrégée.
+// (suppression) et la page Téléchargements agrégée. Compte en lecture seule :
+// fiches sans actions, sans trackers ni pairs, clé d'annonce jamais reçue (#416).
 
 import { expect, test } from '@playwright/test';
-import { settledBox } from './nav';
+import { settledBox, userPage } from './nav';
 import { MOCKS_URL } from './env';
 
 test.beforeEach(async ({ request }) => {
@@ -140,4 +141,74 @@ test('page Téléchargements : tous les clients dans une liste, filtre par clien
   }
   await page.getByTestId('downloads-add').click();
   await expect(page.getByTestId('torrent-add-savepath').locator('input')).toHaveValue('/downloads');
+});
+
+test('lecture seule : fiches sans actions, trackers ni pairs (#416)', async ({
+  page,
+  browser,
+  isMobile,
+}, info) => {
+  const { context, user } = await userPage(page, browser, info, 'telechargements', {
+    qbittorrent: 'read',
+    sabnzbd: 'read',
+  });
+  // La clé d'annonce du faux tracker n'arrive jamais au navigateur.
+  const leaks: string[] = [];
+  user.on('response', async (response) => {
+    if (!response.url().includes('/api/')) return;
+    const body = await response.text().catch(() => '');
+    if (body.includes('e2e-passkey')) leaks.push(response.url());
+  });
+
+  await user.goto('/telechargements');
+  const rows = user.getByTestId('download-row');
+  await expect(rows.filter({ hasText: 'Orbite.Basse' }).first()).toBeVisible();
+  await expect(user.getByTestId('download-toggle')).toHaveCount(0);
+  await expect(user.getByTestId('downloads-add')).toHaveCount(0);
+
+  await rows.filter({ hasText: 'Orbite.Basse' }).first().getByTestId('download-open').click();
+  if (isMobile) {
+    const screen = user.getByTestId('torrent-mobile-detail');
+    await expect(screen).toBeVisible();
+    for (const id of ['torrent-mobile-toggle', 'torrent-mobile-force', 'torrent-mobile-delete']) {
+      await expect(user.getByTestId(id)).toBeHidden();
+    }
+    await user.getByTestId('torrent-mobile-details').click();
+  }
+  const detail = user.getByTestId('torrent-detail');
+  await expect(detail).toBeVisible();
+  await expect(user.getByTestId('torrent-tab-files')).toBeVisible();
+  await expect(user.getByTestId('torrent-tab-trackers')).toHaveCount(0);
+  await expect(user.getByTestId('torrent-tab-peers')).toHaveCount(0);
+  await expect(user.getByTestId('detail-toggle')).toBeHidden();
+  await expect(user.getByTestId('torrent-more')).toBeHidden();
+  await user.getByTestId('torrent-tab-files').click();
+  const files = detail.getByTestId('torrent-file');
+  await expect(files).toHaveCount(2);
+  await expect(files.locator('.v-select')).toHaveCount(0);
+  await user.keyboard.press('Escape');
+  if (isMobile) {
+    await user.getByTestId('torrent-mobile-detail').getByTestId('dialog-close').click();
+  }
+
+  // Routes serveur : pas d'action, fiche sans trackers ni pairs.
+  const hash = (
+    (await (await user.request.get('/api/qbittorrent/torrents?perPage=1')).json()) as {
+      torrents: { hash: string }[];
+    }
+  ).torrents[0]?.hash;
+  const sheet = (await (await user.request.get(`/api/qbittorrent/torrent/${hash}`)).json()) as {
+    trackers: unknown[];
+    peers: unknown[];
+  };
+  expect(sheet.trackers).toEqual([]);
+  expect(sheet.peers).toEqual([]);
+  expect(leaks).toEqual([]);
+
+  // Usenet : fiche sans suppression.
+  await user.getByTestId('downloads-client-sabnzbd').click();
+  await user.getByTestId('download-open').first().click();
+  await expect(user.getByTestId('usenet-detail')).toBeVisible();
+  await expect(user.getByTestId('usenet-detail-delete')).toBeHidden();
+  await context.close();
 });

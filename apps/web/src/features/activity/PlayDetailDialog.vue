@@ -15,7 +15,7 @@ import { useHubarrTheme } from '../../app/theme/controller';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDot from '../../components/ds/ServiceDot.vue';
 import { durationLabel } from './activity-api';
-import { TRACEARR_USER_ROUTE } from './activity-nav';
+import { useTracearrUserLink } from './activity-hub';
 import { playTitle } from './plays';
 import { hasMedia, openPlayMedia } from './quick-look';
 
@@ -43,6 +43,9 @@ const decision = (value: string | null) => {
 };
 const join = (...parts: (string | null)[]) =>
   parts.filter((part) => part !== null && part !== '').join(' · ') || null;
+// Fiche de l'utilisateur : droit d'écriture sur Tracearr (#418).
+const userLink = useTracearrUserLink();
+const userTo = computed(() => userLink(props.play?.userKey));
 const duration = (ms: number) => durationLabel(Math.round(ms / 1000));
 
 const rows = computed(() => {
@@ -113,8 +116,8 @@ function openMedia(): void {
           <div v-if="play.year" class="text-body-small text-muted">{{ play.year }}</div>
           <div class="text-body-medium mt-1">
             <router-link
-              v-if="play.userKey"
-              :to="{ name: TRACEARR_USER_ROUTE.name, params: { key: play.userKey } }"
+              v-if="userTo !== null"
+              :to="userTo"
               class="text-link"
               data-test="play-detail-user"
               @click="open = false"

@@ -6,7 +6,9 @@
 import type { Activity, ActivitySourceState, HubNow } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue';
+import { useSessionStore } from '../../app/stores/session';
 import { NOW_PLAYING_POLL_MS, hubApi } from './activity-api';
+import { TRACEARR_USER_ROUTE, tracearrUsersVisible } from './activity-nav';
 
 /** Serveur filtré (`key`), `''` pour tous ; partagé par les onglets. */
 const server = ref('');
@@ -82,4 +84,19 @@ export function hubActivity(now: HubNow | undefined): Activity | undefined {
     totalBitrate: null,
     sessions: now.sessions,
   };
+}
+
+/**
+ * Lien vers la fiche d'un utilisateur Tracearr, `null` si la clé manque ou si
+ * le compte ne peut pas l'ouvrir (droit d'écriture sur Tracearr, #418).
+ */
+export function useTracearrUserLink() {
+  const session = useSessionStore();
+  return (key: string | null | undefined) =>
+    key !== null &&
+    key !== undefined &&
+    key !== '' &&
+    tracearrUsersVisible({ services: session.services, isAdmin: session.isAdmin, can: session.can })
+      ? { name: TRACEARR_USER_ROUTE.name, params: { key } }
+      : null;
 }

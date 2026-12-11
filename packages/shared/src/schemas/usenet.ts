@@ -72,6 +72,15 @@ export const usenetQueueSchema = z.object({
 });
 export type UsenetQueue = z.infer<typeof usenetQueueSchema>;
 
+/**
+ * File servie à la page : avec la page de la release sur l'indexeur (URL
+ * d'informations de Radarr/Sonarr, #428) par identifiant, quand elle est connue.
+ */
+export const usenetQueueResponseSchema = usenetQueueSchema.extend({
+  infoUrls: z.record(z.string(), z.string()).default({}),
+});
+export type UsenetQueueResponse = z.infer<typeof usenetQueueResponseSchema>;
+
 /** Données de la page de la file (catégories, historique récent). */
 export const usenetOverviewSchema = z.object({
   categories: z.array(z.string()),

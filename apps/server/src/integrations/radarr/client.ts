@@ -273,6 +273,14 @@ export class RadarrClient extends ArrClient<RadarrPaths> {
     return (page?.records ?? []).filter((record) => record.eventType === 'grabbed');
   }
 
+  /** Derniers évènements « grabbed » de l'instance (URL d'informations de la file). */
+  async recentGrabs(pageSize: number): Promise<RadarrHistoryResource[]> {
+    const page = await this.api.get('/api/v3/history', {
+      query: { eventType: [1], pageSize, sortKey: 'date', sortDirection: 'descending' },
+    });
+    return (page?.records ?? []).filter((record) => record.eventType === 'grabbed');
+  }
+
   /** Analyse d'un nom de release par Radarr (titres, année, film reconnu). */
   async parse(title: string): Promise<RadarrParseResource | null> {
     return (await this.api.get('/api/v3/parse', { query: { title } })) ?? null;

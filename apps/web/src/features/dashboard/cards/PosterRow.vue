@@ -20,6 +20,8 @@ defineProps<{
   loading?: boolean | undefined;
   /** Message affiché à la place des affiches (rangée vide). */
   empty?: string | null | undefined;
+  /** `data-test` du message vide (par défaut `poster-row-empty`). */
+  emptyTest?: string | undefined;
 }>();
 const size = useWidgetSize();
 </script>
@@ -36,7 +38,7 @@ const size = useWidgetSize();
     <p
       v-if="empty"
       class="poster-row__empty text-body-medium text-muted"
-      data-test="poster-row-empty"
+      :data-test="emptyTest ?? 'poster-row-empty'"
     >
       {{ empty }}
     </p>

@@ -88,7 +88,7 @@ import {
 } from './library';
 import { seriesApi, seriesKeys } from './series-api';
 import { useSubtitleStatuses } from '../bazarr/bazarr-api';
-import { vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -119,9 +119,13 @@ const library = useQuery({
   refetchInterval: (current) =>
     current.state.data?.languageFilter?.state === 'pending' ? LANGUAGE_INDEX_POLL_MS : false,
 });
+// Alertes de santé et imports bloqués : informations d'administration,
+// réservées au droit d'écriture (#415), comme pour Films.
+const { canWrite } = useServiceAccess('sonarr', slug);
 const warnings = useQuery({
   queryKey: computed(() => seriesKeys.warnings(slug.value)),
   queryFn: ({ signal }) => seriesApi.warnings(slug.value, signal),
+  enabled: canWrite,
   // Relus toutes les 10 s, comme le bandeau d'origine.
   refetchInterval: 10_000,
   retry: false,
@@ -342,7 +346,8 @@ const pulling = ref(false);
 async function pullRefresh(): Promise<void> {
   pulling.value = true;
   try {
-    await Promise.all([library.refetch(), warnings.refetch()]);
+    // Avertissements réservés au droit d'écriture : `refetch` passe outre `enabled`.
+    await Promise.all([library.refetch(), canWrite.value ? warnings.refetch() : null]);
   } finally {
     pulling.value = false;
   }

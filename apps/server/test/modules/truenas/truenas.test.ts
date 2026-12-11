@@ -3,7 +3,8 @@
 // formats), transports (JSON-RPC sur `/api/current`, repli sur `/websocket`
 // pour 24.10, pas de repli sur un refus d'identifiants, `auth.login_ex` avec
 // un utilisateur), service (aperçu, santé, « Tester », version et mise à
-// jour, mesures et historique, notifications).
+// jour, mesures et historique, notifications uniques), alertes ignorées
+// depuis Hubarr (#409).
 
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -33,7 +34,14 @@ import {
 } from '../../../src/integrations/truenas/normalize';
 import { truenasMetrics } from '../../../src/db/schema';
 import { applyServicePatch } from '../../../src/modules/services/config';
-import { TestBrowser, UNUSED_DATA_DIR, createTestDatabase, createUser } from '../../helpers';
+import { TrueNasService } from '../../../src/modules/truenas/service';
+import {
+  TestBrowser,
+  UNUSED_DATA_DIR,
+  createTestDatabase,
+  createUser,
+  grantPermissions,
+} from '../../helpers';
 import { EMAIL, PASSWORD, noDns } from '../movies/radarr-env';
 
 const KEY = '1-secretkey';
@@ -117,10 +125,21 @@ describe('normalisation', () => {
         { uuid: 'a', level: 'WARNING', formatted: 'Avertissement', datetime: { $date: 0 } },
         { uuid: 'b', level: 'CRITICAL', formatted: 'Critique' },
         { uuid: 'c', level: 'ERROR', formatted: 'Ignorée', dismissed: true },
+        // Sans `uuid` : `alert.dismiss` impossible.
+        { key: 'k', level: 'INFO', formatted: 'Sans uuid' },
+        { uuid: 'd', level: 'INFO', formatted: 'Non ignorable', dismissable: false },
       ]),
     ).toEqual([
-      { id: 'b', level: 'CRITICAL', message: 'Critique', at: null },
-      { id: 'a', level: 'WARNING', message: 'Avertissement', at: '1970-01-01T00:00:00.000Z' },
+      { id: 'b', level: 'CRITICAL', message: 'Critique', at: null, dismissable: true },
+      {
+        id: 'a',
+        level: 'WARNING',
+        message: 'Avertissement',
+        at: '1970-01-01T00:00:00.000Z',
+        dismissable: true,
+      },
+      { id: 'k', level: 'INFO', message: 'Sans uuid', at: null, dismissable: false },
+      { id: 'd', level: 'INFO', message: 'Non ignorable', at: null, dismissable: false },
     ]);
   });
 
@@ -277,14 +296,14 @@ describe('normalisation', () => {
 
 interface Fake {
   url: string;
-  /** Pool `tank` dégradé, processeur affiché. */
-  state: { degraded: boolean; cpu: number };
+  /** Pool `tank` dégradé, processeur affiché, alertes ignorées, droits refusés. */
+  state: { degraded: boolean; cpu: number; dismissed: Set<string>; readOnly: boolean };
   calls: string[];
   close(): Promise<void>;
 }
 
 async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake> {
-  const state = { degraded: false, cpu: 23.5 };
+  const state = { degraded: false, cpu: 23.5, dismissed: new Set<string>(), readOnly: false };
   const calls: string[] = [];
   const server: Server = createServer();
   const wss = new WebSocketServer({ noServer: true });
@@ -370,6 +389,22 @@ async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake
           reply(message.id, 'sub');
           return;
         }
+        if (method === 'alert.dismiss' || method === 'alert.restore') {
+          if (state.readOnly) {
+            const data = { error: 13, reason: 'Not authorized', errname: 'EACCES' };
+            send(
+              legacy
+                ? { msg: 'result', id: message.id, error: data }
+                : { id: message.id, error: { code: -32001, message: 'Not authorized', data } },
+            );
+            return;
+          }
+          const uuid = String(params[0]);
+          if (method === 'alert.dismiss') state.dismissed.add(uuid);
+          else state.dismissed.delete(uuid);
+          reply(message.id, null);
+          return;
+        }
         const results: Record<string, unknown> = {
           'core.ping': 'pong',
           'system.info': { version: '24.10.2', hostname: 'nas', uptime_seconds: 3600, cores: 8 },
@@ -385,7 +420,12 @@ async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake
             },
           ],
           'alert.list': [
-            { uuid: 'crit', level: 'CRITICAL', formatted: 'Disque sda en panne', dismissed: false },
+            {
+              uuid: 'crit',
+              level: 'CRITICAL',
+              formatted: 'Disque sda en panne',
+              dismissed: state.dismissed.has('crit'),
+            },
           ],
           'update.check_available': { status: 'AVAILABLE', version: '24.10.2.2' },
           'disk.query': [
@@ -585,10 +625,10 @@ describe('service', () => {
     now += 2 * 60_000;
     fake.state.degraded = true;
     await app.truenas.tick();
+    // Alerte déjà notifiée : pas de rappel.
     expect(emitted.map((e) => e.key)).toEqual([
       'alert:crit',
       'pool:tank:DEGRADED',
-      'alert:crit',
       `cpu:${String(Date.UTC(2026, 10, 30, 12))}`,
     ]);
     expect(emitted.at(-1)?.values).toEqual({
@@ -620,6 +660,76 @@ describe('service', () => {
       (await browser.get('/api/truenas/history?range=24h')).json(),
     );
     expect(next.netIn.filter((value) => value !== null)).toEqual([1500, 1000]);
+  });
+
+  it('notification unique : survit au redémarrage, de nouveau après disparition', async () => {
+    const keys = () => emitted.map((e) => e.key);
+    await app.truenas.tick();
+    now += 7 * 60 * 60_000;
+    await app.truenas.tick();
+    expect(keys()).toEqual(['alert:crit']);
+
+    // Redémarrage : service neuf (rien en mémoire) sur la même base, rien de renvoyé.
+    app.truenas.close();
+    const restarted = new TrueNasService(app, { now: () => now, ...noDns });
+    fake.state.degraded = true;
+    await restarted.tick();
+    await restarted.tick();
+    expect(keys()).toEqual(['alert:crit', 'pool:tank:DEGRADED']);
+
+    // Pool rétabli, alerte ignorée : oubliés ; leur retour est notifié.
+    fake.state.degraded = false;
+    fake.state.dismissed.add('crit');
+    await restarted.tick();
+    fake.state.degraded = true;
+    fake.state.dismissed.delete('crit');
+    await restarted.tick();
+    restarted.close();
+    expect(keys()).toEqual([
+      'alert:crit',
+      'pool:tank:DEGRADED',
+      'pool:tank:DEGRADED',
+      'alert:crit',
+    ]);
+  });
+
+  it('alerte ignorée puis rétablie : admins, CSRF, droits de la clé d’API', async () => {
+    const dismiss = await browser.post('/api/truenas/alerts/crit/dismiss', {});
+    expect(dismiss.statusCode).toBe(200);
+    expect(fake.state.dismissed.has('crit')).toBe(true);
+    // Aperçu partagé relu : l'alerte a disparu.
+    const after = trueNasOverviewSchema.parse((await browser.get('/api/truenas')).json());
+    expect(after.alerts).toEqual([]);
+    expect((await browser.post('/api/truenas/alerts/crit/restore', {})).statusCode).toBe(200);
+    expect(fake.state.dismissed.has('crit')).toBe(false);
+
+    // Clé d'API en lecture seule : refus traduit.
+    fake.state.readOnly = true;
+    const refused = await browser.post('/api/truenas/alerts/crit/dismiss', {});
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({
+      code: 'UPSTREAM_ERROR',
+      service: 'truenas',
+      message: 'truenas.alert_action.forbidden',
+    });
+
+    // Sans jeton CSRF : refusé avant TrueNAS.
+    const noCsrf = new TestBrowser(() => app);
+    noCsrf.cookie = browser.cookie;
+    expect((await noCsrf.post('/api/truenas/alerts/crit/restore', {})).statusCode).toBe(403);
+    expect(fake.state.dismissed.has('crit')).toBe(false);
+
+    // Compte sans droit d'administration, même avec l'écriture sur TrueNAS.
+    const userId = await createUser(database, {
+      email: 'user@example.com',
+      password: PASSWORD,
+      role: 'user',
+    });
+    grantPermissions(database, userId, { truenas: 'write' });
+    const user = new TestBrowser(() => app);
+    await user.login({ email: 'user@example.com', password: PASSWORD });
+    expect((await user.post('/api/truenas/alerts/crit/dismiss', {})).statusCode).toBe(403);
+    expect((await user.get('/api/truenas')).statusCode).toBe(200);
   });
 
   it('historique mémoire : mesure sans ventilation reprise comme services', async () => {

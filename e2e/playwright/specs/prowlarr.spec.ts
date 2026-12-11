@@ -2,11 +2,11 @@
 // Parcours Prowlarr (P3c.5), en desktop et en mobile, contre le faux Prowlarr :
 // page des indexeurs (tuiles, santé, bascule, test global), ajout d'un
 // indexeur depuis le catalogue, recherche et grab, applications et profils,
-// général, pages système.
+// général, pages système. Compte en lecture seule : pas de recherche (#417).
 
 import { expect, test } from '@playwright/test';
 import { MOCKS_URL } from './env';
-import { openServiceAdmin, settledBox } from './nav';
+import { openServiceAdmin, settledBox, userPage } from './nav';
 
 test.beforeEach(async ({ request }) => {
   await request.post(`${MOCKS_URL}/prowlarr/__reset`);
@@ -82,6 +82,26 @@ test('recherche multi-indexeurs et grab, onglet Applications', async ({ page }) 
   await expect(page.getByTestId('prowlarr-app').first()).toBeVisible();
   await expect(page.getByTestId('app-profile-row').first()).toBeVisible();
   await expect(page.getByTestId('app-profile-edit')).toHaveCount(0);
+});
+
+test('lecture seule : ni onglet, ni bouton, ni page de recherche (#417)', async ({
+  page,
+  browser,
+}, info) => {
+  const { context, user } = await userPage(page, browser, info, 'indexeurs', {
+    prowlarr: 'read',
+  });
+
+  await user.goto('/prowlarr');
+  await expect(user.getByTestId('prowlarr-indexer-row')).toHaveCount(3);
+  await expect(user.locator('a[href$="prowlarr/historique"]').first()).toBeVisible();
+  await expect(user.locator('a[href$="prowlarr/recherche"]:visible')).toHaveCount(0);
+  // Adresse directe : retour à la liste des indexeurs ; route serveur fermée.
+  await user.goto('/prowlarr/recherche');
+  await expect(user).toHaveURL(/\/prowlarr$/);
+  await expect(user.getByTestId('prowlarr-search-page')).toHaveCount(0);
+  expect((await user.request.get('/api/prowlarr/search?q=orbite')).status()).toBe(403);
+  await context.close();
 });
 
 test('applications et profil de synchronisation, général, système', async ({ page }) => {

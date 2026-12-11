@@ -10,10 +10,12 @@
 // 5. pages d'un service : désactivé → accueil (message) ; instance inconnue →
 //    page introuvable ; instance désactivée → accueil (message) ; non configuré
 //    → services des paramètres (admin) ou accueil (message) ; injoignable et
-//    hors index → index du service, qui affiche la bannière.
+//    hors index → index du service, qui affiche la bannière ; page réservée à
+//    l'écriture (`requiresWrite`) sans ce droit → index du service.
 
 import {
   isInstanceType,
+  type AccessLevel,
   type BootstrapServices,
   type MessageValues,
   type ServiceId,
@@ -74,9 +76,16 @@ export interface ServiceAccessDecision {
   flash?: { key: string; values: MessageValues };
 }
 
+export interface ServiceAccessSession {
+  isAdmin: boolean;
+  services: BootstrapServices;
+  /** Droit du compte sur un service (`useSessionStore().can`) ; sans lui, `requiresWrite` est ignoré. */
+  can?: (service: ServiceId, slug: string | null, level: AccessLevel) => boolean;
+}
+
 export function resolveServiceAccess(
   to: RouteLike,
-  session: { isAdmin: boolean; services: BootstrapServices },
+  session: ServiceAccessSession,
   health?: ServicesHealthResponse,
 ): true | ServiceAccessDecision {
   const { services } = session;
@@ -116,6 +125,15 @@ export function resolveServiceAccess(
   }
 
   if (!isConfigured(services, service)) return notConfigured(session.isAdmin, label);
+
+  if (
+    to.meta.requiresWrite === true &&
+    session.can !== undefined &&
+    !session.can(service, slug ?? null, 'write')
+  ) {
+    const index = serviceIndexLocation(services, service, slug);
+    return { to: index ?? { name: 'home' } };
+  }
 
   if (to.meta.serviceIndex !== true && health !== undefined && isDown(health, service, slug)) {
     const index = serviceIndexLocation(services, service, slug);

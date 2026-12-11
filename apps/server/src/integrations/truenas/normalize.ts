@@ -128,13 +128,16 @@ export function normalizeAlerts(raw: unknown): TrueNasAlert[] {
     .filter((alert) => alert.dismissed !== true)
     .map((alert) => {
       const level = text(alert.level)?.toUpperCase() ?? 'INFO';
+      const uuid = text(alert.uuid);
       return {
-        id: text(alert.uuid) ?? text(alert.id) ?? text(alert.key) ?? '',
+        id: uuid ?? text(alert.id) ?? text(alert.key) ?? '',
         level: (TRUENAS_ALERT_LEVELS as readonly string[]).includes(level)
           ? (level as TrueNasAlertLevel)
           : 'INFO',
         message: text(alert.formatted) ?? text(alert.text) ?? text(alert.klass) ?? '',
         at: dateOf(alert.datetime),
+        // `alert.dismiss` attend l'`uuid` : sans lui, pas de bouton « Ignorer ».
+        dismissable: uuid !== null && alert.dismissable !== false,
       };
     })
     .sort((a, b) => TRUENAS_ALERT_LEVELS.indexOf(b.level) - TRUENAS_ALERT_LEVELS.indexOf(a.level));

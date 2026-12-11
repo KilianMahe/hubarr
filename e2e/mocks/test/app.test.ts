@@ -973,6 +973,24 @@ describe('faux TrueNAS (WebSocket)', () => {
     );
     expect(jsonrpc[0]).toEqual({ jsonrpc: '2.0', id: 1, result: true });
     expect(jsonrpc[1]).toMatchObject({ jsonrpc: '2.0', id: 2, result: { version: '24.10.2' } });
+    // Alerte ignorée puis rétablie (#409).
+    const dismissedOf = (message: unknown) =>
+      (message as { result: { uuid: string; dismissed: boolean }[] }).result
+        .filter((alert) => alert.dismissed)
+        .map((alert) => alert.uuid);
+    const dismiss = await exchange(
+      `${base}/truenas/api/current`,
+      [
+        { jsonrpc: '2.0', id: 1, method: 'auth.login_with_api_key', params: [TRUENAS_API_KEY] },
+        { jsonrpc: '2.0', id: 2, method: 'alert.dismiss', params: ['a1'] },
+        { jsonrpc: '2.0', id: 3, method: 'alert.list', params: [] },
+        { jsonrpc: '2.0', id: 4, method: 'alert.restore', params: ['a1'] },
+        { jsonrpc: '2.0', id: 5, method: 'alert.list', params: [] },
+      ],
+      5,
+    );
+    expect(dismissedOf(dismiss[2])).toEqual(['a1', 'a2']);
+    expect(dismissedOf(dismiss[4])).toEqual(['a2']);
     const legacy = await exchange(
       `${base}/truenas-2410/websocket`,
       [

@@ -6,8 +6,8 @@
 // redirection de la page d'une série.
 
 import { expect, test, type Page } from '@playwright/test';
-import { MOCKS_URL, SERIES_LIBRARY } from './env';
-import { librarySearch, openServiceAdmin, openServicePage } from './nav';
+import { LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
+import { librarySearch, openServiceAdmin, openServicePage, userPage } from './nav';
 import { checkPosterZoom, fakePoster } from './poster';
 
 test.beforeEach(async ({ request }) => {
@@ -99,6 +99,45 @@ test('fiche : informations d’un épisode en modale, avec le chemin du fichier'
   await expect(info.getByTestId('episode-info-quality')).toContainText('WEBDL-1080p');
   await page.getByTestId('dialog-close').click();
   await expect(info).toBeHidden();
+});
+
+test('lecture seule : ni alertes ni Réglages ; Fichiers lisibles, film compris (#415)', async ({
+  page,
+  browser,
+}, info) => {
+  const { context, user } = await userPage(page, browser, info, 'series-lecture', {
+    'sonarr:series': 'read',
+    'radarr:films': 'read',
+  });
+
+  await openLibrary(user);
+  await expect(user.getByTestId('series-warning')).toHaveCount(0);
+  expect((await user.request.get('/api/medias/series/series/warnings')).status()).toBe(403);
+
+  // Adresse directe vers « Réglages » : onglet par défaut, sans onglet Réglages.
+  await user.goto(`${SERIES_LIBRARY}/1?onglet=reglages`);
+  const detail = user.getByTestId('series-detail');
+  await expect(detail.getByTestId('series-title')).toHaveText('Les Veilleurs (2021)');
+  await expect(user.getByTestId('detail-tab-saisons')).toHaveAttribute('aria-selected', 'true');
+  await expect(user.getByTestId('detail-tab-reglages')).toHaveCount(0);
+  await expect(user.getByTestId('series-settings')).toHaveCount(0);
+
+  // Fichiers : la liste en texte, sans case, suppression ni enregistrement.
+  await user.getByTestId('detail-tab-fichiers').click();
+  await expect(user.getByTestId('series-files-tab')).toBeVisible();
+  const row = user.getByTestId('series-file-row').first();
+  await expect(row).toContainText('WEBDL-1080p');
+  await expect(row.locator('button, input')).toHaveCount(0);
+  await expect(user.getByTestId('series-file-delete')).toHaveCount(0);
+  await expect(user.getByTestId('series-files-save')).toHaveCount(0);
+
+  // Fiche d'un film : pas d'onglet Réglages, les informations du fichier restent.
+  await user.goto(`${LIBRARY}/1?onglet=reglages`);
+  await expect(user.getByTestId('detail-tab-apercu')).toHaveAttribute('aria-selected', 'true');
+  await expect(user.getByTestId('detail-tab-reglages')).toHaveCount(0);
+  await user.getByTestId('detail-tab-fichiers').click();
+  await expect(user.getByTestId('movie-files-tab')).toBeVisible();
+  await context.close();
 });
 
 test('file d’attente : actions par ligne, sans import groupé', async ({ page }) => {

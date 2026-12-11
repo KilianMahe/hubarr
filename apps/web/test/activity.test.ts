@@ -282,7 +282,8 @@ describe('page Activité', () => {
     expect(
       document.querySelector('[data-test="activity-page"]')?.getAttribute('data-section'),
     ).toBe('summary');
-    // Une seule page : onglets communs, « Mon Plex » / « Mon Emby », puis ceux d'une application.
+    // Une seule page : onglets communs, « Mon Plex » / « Mon Emby », puis ceux
+    // d'une application ; « Utilisateurs » exige l'écriture (#418).
     expect(tabs()).toEqual([
       'Summary',
       'Now playing',
@@ -290,7 +291,6 @@ describe('page Activité', () => {
       'History',
       'My Plex',
       'My Emby',
-      'Users',
       'Comparison',
       'Tautulli',
     ]);
@@ -868,7 +868,7 @@ describe('page Activité', () => {
     expect(fetch.calls.some((c) => c.url === '/api/plex/quicklook/31')).toBe(true);
   });
 
-  it('Emby : compte non relié ou non admin → message dans « Mon Emby », ni suivi des utilisateurs', async () => {
+  it('Emby : compte non relié ou en lecture → message dans « Mon Emby », pas d’onglet Utilisateurs', async () => {
     const { fetch, router } = await mount('/emby', {
       'GET /api/activite': () => ({ body: HUB }),
       'GET /api/activite/resume': () => ({ body: HUB_SUMMARY }),
@@ -888,11 +888,36 @@ describe('page Activité', () => {
     expect(document.querySelector('[data-test="emby-mine-unlinked"]')).not.toBeNull();
     await router.push('/emby/utilisateurs');
     await settle();
-    // Non admin : les fiches Tracearr, pas le suivi des utilisateurs d'Emby.
-    expect(router.currentRoute.value.name).toBe('activity-users');
-    expect(document.querySelector('[data-test="tracearr-users"]')).not.toBeNull();
+    // Lecture seule : ni fiches Tracearr, ni suivi des utilisateurs d'Emby (#418).
+    expect(router.currentRoute.value.name).toBe('activity');
+    expect(document.querySelector('[data-test="tracearr-users"]')).toBeNull();
     expect(document.querySelector('[data-test="emby-progress-users"]')).toBeNull();
     expect(fetch.calls.some((c) => c.url === '/api/emby/progress/users')).toBe(false);
+    expect(fetch.calls.some((c) => c.url === '/api/tracearr/users')).toBe(false);
+    // Fiche d'un utilisateur par son adresse : refusée aussi.
+    await router.push('/activite/utilisateurs/emby/abc');
+    await settle();
+    expect(router.currentRoute.value.name).not.toBe('activity-server-user');
+  });
+
+  it('Utilisateurs : droit d’écriture sur la source, Tracearr et Emby séparément (#418)', async () => {
+    const { fetch } = await mount(
+      '/activite/utilisateurs',
+      {
+        'GET /api/activite': () => ({ body: HUB }),
+        'GET /api/tracearr/users': () => ({ body: [] }),
+        'GET /api/emby/progress/users': () => ({
+          body: { available: false, history: null, users: [] },
+        }),
+      },
+      'user',
+      { tracearr: 'read', emby: 'write', plex: 'read' },
+    );
+    expect(tabs()).toContain('Users');
+    expect(document.querySelector('[data-test="emby-progress-users"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="plex-progress-users"]')).toBeNull();
+    expect(document.querySelector('[data-test="tracearr-users"]')).toBeNull();
+    expect(fetch.calls.some((c) => c.url === '/api/tracearr/users')).toBe(false);
   });
 
   it('Tracearr : un clic sur un utilisateur ouvre sa fiche (V23)', async () => {
@@ -921,27 +946,34 @@ describe('page Activité', () => {
       watched: true,
       percentComplete: 100,
     };
-    const { router, fetch } = await mount('/tracearr/utilisateurs', {
-      'GET /api/tracearr/users': () => ({ body: [user, { ...user, key: null, displayName: 'x' }] }),
-      [`GET /api/tracearr/users/${KEY}`]: () => ({
-        body: {
-          user,
-          stats: {
-            plays: 1,
-            watchTimeMs: 5_400_000,
-            movies: 1,
-            episodes: 0,
-            lastSeen: 1_795_000_000,
-            platforms: [{ name: 'Plex Web', plays: 1 }],
-            topTitles: [{ name: 'Film A', plays: 1 }],
+    const { router, fetch } = await mount(
+      '/tracearr/utilisateurs',
+      {
+        'GET /api/tracearr/users': () => ({
+          body: [user, { ...user, key: null, displayName: 'x' }],
+        }),
+        [`GET /api/tracearr/users/${KEY}`]: () => ({
+          body: {
+            user,
+            stats: {
+              plays: 1,
+              watchTimeMs: 5_400_000,
+              movies: 1,
+              episodes: 0,
+              lastSeen: 1_795_000_000,
+              platforms: [{ name: 'Plex Web', plays: 1 }],
+              topTitles: [{ name: 'Film A', plays: 1 }],
+            },
+            history: [row],
+            scannedRows: 500,
+            truncated: true,
           },
-          history: [row],
-          scannedRows: 500,
-          truncated: true,
-        },
-      }),
-      'GET /api/tracearr/users/inconnu': () => ({ status: 404, body: { code: 'NOT_FOUND' } }),
-    });
+        }),
+        'GET /api/tracearr/users/inconnu': () => ({ status: 404, body: { code: 'NOT_FOUND' } }),
+      },
+      'user',
+      { tracearr: 'write', plex: 'read' },
+    );
     // Cartes (V33) : les plus récemment actifs d'abord ; seules celles munies
     // d'un jeton mènent à la fiche.
     const cards = document.querySelectorAll('[data-test="tracearr-user-card"]');
@@ -1011,12 +1043,26 @@ describe('comparaison Tracearr', () => {
     truncated: period === 'all',
   });
 
-  it('classement par lectures ou par durée, plateformes, période, fenêtre atteinte signalée', async () => {
-    const { fetch } = await mount('/activite/comparaison', {
-      'GET /api/tracearr/comparison': (call) => ({
-        body: comparison(new URL(call.url, 'http://x').searchParams.get('period') ?? ''),
-      }),
+  it('lecture seule : classement sans lien vers les fiches (#418)', async () => {
+    await mount('/activite/comparaison', {
+      'GET /api/tracearr/comparison': () => ({ body: comparison('30d') }),
     });
+    const rows = [...document.querySelectorAll('[data-test="tracearr-compare-row"]')];
+    expect(rows).toHaveLength(2);
+    expect(rows.some((row) => row.querySelector('a') !== null)).toBe(false);
+  });
+
+  it('classement par lectures ou par durée, plateformes, période, fenêtre atteinte signalée', async () => {
+    const { fetch } = await mount(
+      '/activite/comparaison',
+      {
+        'GET /api/tracearr/comparison': (call) => ({
+          body: comparison(new URL(call.url, 'http://x').searchParams.get('period') ?? ''),
+        }),
+      },
+      'user',
+      { tracearr: 'write' },
+    );
     const rows = () => [...document.querySelectorAll('[data-test="tracearr-compare-row"]')];
     const names = () =>
       rows().map((row) => row.querySelector('[data-test="tracearr-compare-name"]')?.textContent);

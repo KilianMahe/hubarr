@@ -140,5 +140,7 @@ export function normalizeQueueRecord(r: RadarrQueueResource): MovieQueueItem {
       title: message.title ?? '',
       messages: message.messages ?? [],
     })),
+    // Complétée par la file partagée (`modules/media/info-url`).
+    infoUrl: null,
   };
 }

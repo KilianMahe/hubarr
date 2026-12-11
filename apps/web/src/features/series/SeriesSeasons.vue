@@ -48,6 +48,8 @@ import {
 import { pageReadOnly, vWrite } from '../../app/access';
 
 const props = defineProps<{
+  /** Instance Sonarr (historique de l'épisode ouvert). */
+  slug: string;
   episodes: Episode[];
   files: EpisodeFile[];
   seriesMonitored: boolean;
@@ -394,6 +396,7 @@ const isWatched = (episode: Episode) =>
     </section>
     <EpisodeInfoDialog
       v-model="infoOpen"
+      :slug="slug"
       :episode="infoEpisode"
       :file="infoEpisode ? fileOf(infoEpisode) : undefined"
       :status="infoEpisode ? statusOf(infoEpisode) : null"

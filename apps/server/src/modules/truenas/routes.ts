@@ -5,10 +5,14 @@
 //   cadence Rapide, lot 25), relue après l'enregistrement des seuils ;
 // - `GET /api/truenas/history?range=24h|7d` : courbes du processeur, de la
 //   mémoire et de la température (mesures du monitoring) ;
-// - `POST /api/truenas/settings` (admins) : seuils des notifications.
+// - `POST /api/truenas/settings` (admins) : seuils des notifications ;
+// - `POST /api/truenas/alerts/:id/dismiss` et `…/restore` (admins, #409) :
+//   ignore ou rétablit une alerte, puis relit l'aperçu partagé.
 
 import {
   MIN_REFRESH_MS,
+  trueNasAlertActionSchema,
+  trueNasAlertParamsSchema,
   trueNasHistoryQuerySchema,
   trueNasHistorySchema,
   trueNasOverviewSchema,
@@ -18,6 +22,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardServiceModule } from '../../plugins/access';
+import { auditTarget } from '../../plugins/audit';
 
 export const TRUENAS_OVERVIEW_KEY = 'truenas.overview';
 
@@ -57,4 +62,24 @@ export const trueNasRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) => app.truenas.saveSettings(request.body),
   );
+
+  for (const action of ['dismiss', 'restore'] as const) {
+    app.post(
+      `/api/truenas/alerts/:id/${action}`,
+      {
+        config: {
+          service: 'truenas',
+          permission: 'admin',
+          audit: { action: `truenas.alert_${action}` },
+        },
+        schema: { params: trueNasAlertParamsSchema, response: { 200: trueNasAlertActionSchema } },
+      },
+      async (request) => {
+        auditTarget(request, { id: request.params.id });
+        await app.truenas.setAlertDismissed(request.params.id, action === 'dismiss');
+        app.live.invalidate(TRUENAS_OVERVIEW_KEY);
+        return { ok: true as const };
+      },
+    );
+  }
 };

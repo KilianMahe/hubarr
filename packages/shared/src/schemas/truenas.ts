@@ -80,6 +80,8 @@ export const trueNasAlertSchema = z.object({
   level: z.enum(TRUENAS_ALERT_LEVELS),
   message: z.string(),
   at: z.iso.datetime().nullable(),
+  /** TrueNAS permet de l'ignorer (`alert.dismiss`) ; `false` sans `uuid`. */
+  dismissable: z.boolean(),
 });
 export type TrueNasAlert = z.infer<typeof trueNasAlertSchema>;
 
@@ -212,6 +214,10 @@ export const trueNasHistorySchema = z.object({
   netOut: z.array(nullableNumber),
 });
 export type TrueNasHistory = z.infer<typeof trueNasHistorySchema>;
+/** `POST /api/truenas/alerts/:id/dismiss` et `…/restore` (admins). */
+export const trueNasAlertParamsSchema = z.object({ id: z.string().min(1).max(128) });
+export const trueNasAlertActionSchema = z.object({ ok: z.literal(true) });
+
 export const trueNasHistoryQuerySchema = z.object({
   range: z.enum(TRUENAS_RANGES).catch('24h'),
 });

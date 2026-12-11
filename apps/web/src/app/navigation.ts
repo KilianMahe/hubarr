@@ -95,6 +95,8 @@ export interface ArrPage {
   name: string;
   labelKey: string;
   icon: string;
+  /** Page réservée au droit d'écriture sur le service (onglet masqué sinon). */
+  requiresWrite?: boolean;
 }
 
 /** Documentation embarquée : anglais à la racine, français sous `fr/` (relatif à `<base>`). */

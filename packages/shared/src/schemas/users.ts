@@ -71,9 +71,25 @@ function satisfies(granted: AccessLevel | undefined, level: AccessLevel): boolea
   return granted !== undefined && ACCESS_LEVELS.indexOf(granted) >= ACCESS_LEVELS.indexOf(level);
 }
 
+/** Services qui observent les lectures des serveurs média (tous leurs utilisateurs). */
+const WATCHERS: readonly ServiceId[] = ['tracearr', 'tautulli'];
+
+/**
+ * Compte au niveau `personal` sur un serveur média (Plex, Emby, Jellyfin) :
+ * il ne voit que son propre suivi de lecture (#418).
+ */
+export function personalOnMediaServer(subject: AccessSubject): boolean {
+  return (
+    subject.role !== 'admin' &&
+    WATCH_PROGRESS_SERVICES.some((service) => subject.permissions[service] === 'personal')
+  );
+}
+
 /**
  * Le compte a-t-il ce niveau d'accès au service ? Pour Radarr/Sonarr sans
- * instance précisée : sur au moins une instance.
+ * instance précisée : sur au moins une instance. Un compte au niveau
+ * `personal` sur un serveur média n'a aucun accès à Tracearr ni à Tautulli,
+ * quels que soient ses droits sur eux : « Personnel » l'emporte (#418).
  */
 export function hasAccess(
   subject: AccessSubject | null | undefined,
@@ -83,6 +99,7 @@ export function hasAccess(
 ): boolean {
   if (subject === null || subject === undefined) return false;
   if (subject.role === 'admin') return true;
+  if (WATCHERS.includes(service) && personalOnMediaServer(subject)) return false;
   if (SERVICES[service].multiInstance && (slug === null || slug === undefined)) {
     const prefix = `${service}:`;
     return Object.entries(subject.permissions).some(

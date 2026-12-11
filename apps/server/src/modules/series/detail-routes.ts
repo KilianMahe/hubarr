@@ -21,6 +21,7 @@ import {
   seriesEditRequestSchema,
   seriesEditResponseSchema,
   seriesHistoryItemSchema,
+  seriesHistoryQuerySchema,
   seriesRenameProposalSchema,
   seriesRenameRequestSchema,
   seriesSearchResponseSchema,
@@ -240,18 +241,23 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
     },
   );
 
-  // n° 209 : historique de la série (100 derniers évènements, épisodes compris).
+  // n° 209 : historique de la série (100 derniers évènements, épisodes compris) ;
+  // `episodeId` : celui d'un épisode (release du fichier, #407).
   app.get(
     `${base}/:id/history`,
     {
       config,
-      schema: { params: idParams, response: { 200: z.array(seriesHistoryItemSchema) } },
+      schema: {
+        params: idParams,
+        querystring: seriesHistoryQuerySchema,
+        response: { 200: z.array(seriesHistoryItemSchema) },
+      },
     },
     async (request, reply) => {
       void reply.header('cache-control', 'no-store');
-      return (await clientOf(request).seriesHistory(request.params.id)).map(
-        normalizeSeriesHistoryItem,
-      );
+      return (
+        await clientOf(request).seriesHistory(request.params.id, request.query.episodeId)
+      ).map(normalizeSeriesHistoryItem);
     },
   );
 

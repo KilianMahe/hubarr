@@ -3,19 +3,26 @@
 // Informations d'un épisode, ouvertes au clic sur sa ligne dans la fiche série :
 // code et titre, diffusion, état, résumé, puis le fichier (chemin complet,
 // copiable, qualité, vidéo, audio, langues, sous-titres, taille, groupe,
-// formats personnalisés et date d'ajout). Bottom sheet sur mobile.
+// formats personnalisés et date d'ajout), et la page de la release sur
+// l'indexeur (historique de l'épisode, lu à l'ouverture, #407). Bottom sheet
+// sur mobile.
 import type { Episode, EpisodeFile } from '@hubarr/shared';
+import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormat } from '../../app/format';
 import { useNotifyStore } from '../../app/stores/notify';
+import ReleasePageLink from '../../components/ReleasePageLink.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
+import { releasePage } from '../../components/release-page';
 import { msCheckCircleFill, msContentCopy } from '../../components/symbols';
 import { episodeCode } from './library';
 import { episodeInfoRows, type EpisodeInfoKey } from './series-detail';
+import { seriesApi, seriesKeys } from './series-api';
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{
+  slug: string;
   episode: Episode | null;
   file: EpisodeFile | undefined;
   status: { color: string; label: string } | null;
@@ -32,6 +39,21 @@ const title = computed(() => {
   return episode.title ? `${code} · ${episode.title}` : code;
 });
 const rows = computed(() => (props.file ? episodeInfoRows(props.file) : []));
+const history = useQuery({
+  queryKey: computed(() => [
+    ...seriesKeys.seriesSection(props.slug, props.episode?.seriesId ?? 0, 'history'),
+    props.episode?.id ?? 0,
+  ]),
+  queryFn: ({ signal }) => {
+    const episode = props.episode;
+    const seriesId = episode?.seriesId ?? null;
+    if (episode === null || seriesId === null) return Promise.resolve([]);
+    return seriesApi.episodeHistory(props.slug, seriesId, episode.id, signal);
+  },
+  enabled: () =>
+    open.value && props.file !== undefined && (props.episode?.seriesId ?? null) !== null,
+});
+const release = computed(() => (props.file ? releasePage(history.data.value ?? []) : null));
 const path = computed(() => rows.value.find((row) => row.key === 'path')?.text ?? null);
 const label = (key: EpisodeInfoKey) => t(`media.series.detail.episode_dialog.${key}`);
 const signed = (score: number) => (score > 0 ? `+${score}` : String(score));
@@ -107,6 +129,10 @@ async function copyPath(): Promise<void> {
             <template v-else-if="row.key === 'added'">{{ format.dateTime(row.text) }}</template>
             <template v-else>{{ row.text }}</template>
           </dd>
+        </template>
+        <template v-if="release">
+          <dt class="text-muted">{{ t('media.release_page.label') }}</dt>
+          <dd data-test="episode-info-release"><ReleasePageLink :page="release" /></dd>
         </template>
       </dl>
       <p v-else class="text-body-medium text-muted">

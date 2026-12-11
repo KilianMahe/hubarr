@@ -251,6 +251,8 @@ describe('bilan de la recherche automatique (P2.5)', () => {
     downloadClient: null,
     protocol: null,
     reason: null,
+    downloadId: null,
+    infoUrl: null,
     movie: null,
   });
   const queued = { id: 3, movieId: 1, title: 'Movie', status: 'downloading' } as MovieQueueItem;

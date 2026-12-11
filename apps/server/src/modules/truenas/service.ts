@@ -13,7 +13,12 @@
 // - `tick` (à chaque passage du monitoring) : mesure gardée 7 jours (mémoire
 //   ventilée entre cache ZFS et services), et
 //   notifications `truenas_alert` : pool dégradé, alerte critique, processeur
-//   ou mémoire au-dessus du seuil pendant N minutes.
+//   ou mémoire au-dessus du seuil pendant N minutes. Une alerte critique et un
+//   état dégradé de pool ne sont notifiés qu'à leur apparition (#409) : leurs
+//   clés notifiées sont gardées en base (réglage `truenas_notified`, qui
+//   survit aux redémarrages), retirées quand ils disparaissent ;
+// - alertes ignorées ou rétablies depuis Hubarr (`alert.dismiss`,
+//   `alert.restore`, #409).
 
 import {
   DEFAULT_TRUENAS_SETTINGS,
@@ -50,6 +55,7 @@ import {
   normalizeSystem,
   withUsableCapacity,
 } from '../../integrations/truenas/normalize';
+import { ApiError } from '../../http/errors';
 import type { Diagnosis } from '../services/diagnose';
 import { isServiceConfigured, mergeConfig, readServiceConfig } from '../services/config';
 import { readResolvedPreferences } from '../settings/preferences';
@@ -482,16 +488,28 @@ export class TrueNasService {
     const emit = (key: string, message: string) =>
       void app.notifications.emit('truenas_alert', { key, values: { message }, path: '/truenas' });
 
+    // Pools dégradés et alertes critiques actifs : notifiés à leur apparition
+    // seulement ; une clé disparue (pool rétabli, alerte résolue ou ignorée)
+    // est oubliée, et sera notifiée de nouveau si elle revient.
+    const active = new Map<string, string>();
     for (const pool of overview.pools) {
       if (!pool.healthy)
-        emit(
+        active.set(
           `pool:${pool.name}:${pool.status}`,
           t('notifications.truenas.pool', { pool: pool.name, status: pool.status }),
         );
     }
     for (const alert of overview.alerts) {
-      if (TRUENAS_CRITICAL_LEVELS.includes(alert.level)) emit(`alert:${alert.id}`, alert.message);
+      if (TRUENAS_CRITICAL_LEVELS.includes(alert.level))
+        active.set(`alert:${alert.id}`, alert.message);
     }
+    const notified = this.#notified();
+    for (const [key, message] of active) {
+      if (!notified.has(key)) emit(key, message);
+    }
+    const keys = [...active.keys()].sort();
+    if (keys.length !== notified.size || keys.some((key) => !notified.has(key)))
+      setSetting(app.db, SETTING_KEYS.truenasNotified, keys);
     const memoryPercent =
       overview.memory.used !== null && overview.memory.total !== null && overview.memory.total > 0
         ? (overview.memory.used / overview.memory.total) * 100
@@ -518,6 +536,38 @@ export class TrueNasService {
         );
       }
     }
+  }
+
+  /**
+   * Ignore (`alert.dismiss`) ou rétablit (`alert.restore`) une alerte. Clé
+   * d'API sans droit d'écriture sur les alertes : 403 avec un message traduit ;
+   * TrueNAS injoignable : 503 ; autre refus : 502.
+   */
+  async setAlertDismissed(id: string, dismissed: boolean): Promise<void> {
+    try {
+      await this.#call(dismissed ? 'alert.dismiss' : 'alert.restore', [id]);
+    } catch (error) {
+      const kind = error instanceof TrueNasError ? error.kind : 'network';
+      if (kind === 'auth')
+        throw new ApiError(403, 'UPSTREAM_ERROR', {
+          service: 'truenas',
+          message: 'truenas.alert_action.forbidden',
+        });
+      if (kind === 'network' || kind === 'timeout' || kind === 'blocked')
+        throw new ApiError(503, 'SERVICE_UNREACHABLE', { service: 'truenas' });
+      throw new ApiError(502, 'UPSTREAM_ERROR', {
+        service: 'truenas',
+        message: 'truenas.alert_action.failed',
+      });
+    }
+  }
+
+  /** Clés déjà notifiées (alertes critiques, pools dégradés). */
+  #notified(): Set<string> {
+    const stored = getSetting(this.#app.db, SETTING_KEYS.truenasNotified);
+    return new Set(
+      Array.isArray(stored) ? stored.filter((key): key is string => typeof key === 'string') : [],
+    );
   }
 
   history(range: TrueNasRange): TrueNasHistory {

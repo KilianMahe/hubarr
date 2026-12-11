@@ -61,3 +61,17 @@ export const DOCK_MAX_ENTRIES = 4;
 
 /** Dock par défaut : celui d'avant le lot 4B. */
 export const DEFAULT_DOCK: readonly DockEntry[] = ['home', 'films', 'series', 'calendar'];
+
+/**
+ * Sections réordonnables et masquables de la barre latérale PC (ticket #408).
+ * La section de tête (Accueil, Découvrir…) n'en fait pas partie : elle reste
+ * en tête, toujours visible.
+ */
+export const SIDEBAR_SECTIONS = ['library', 'pipeline', 'infrastructure'] as const;
+export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number];
+
+/** Nombre maximal de clés d'entrées gardées dans le réglage du menu PC. */
+export const SIDEBAR_MAX_ITEMS = 100;
+
+/** Forme d'une clé d'entrée du menu (`data-drawer-item` : `tmdb`, `sidebar.nav.home`…). */
+export const SIDEBAR_ITEM_KEY_PATTERN = /^[a-z0-9][a-z0-9._:-]{0,79}$/;

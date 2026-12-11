@@ -139,6 +139,8 @@ export function normalizeSeriesQueueRecord(r: SonarrQueueResource): SeriesQueueI
       title: message.title ?? '',
       messages: message.messages ?? [],
     })),
+    // Complétée par la file partagée (`modules/media/info-url`).
+    infoUrl: null,
   };
 }
 

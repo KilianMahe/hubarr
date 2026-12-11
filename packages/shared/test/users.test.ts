@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accessLevelsFor,
   hasAccess,
+  personalOnMediaServer,
   parsePermissionKey,
   permissionKey,
   userCreateRequestSchema,
@@ -64,6 +65,27 @@ describe('hasAccess', () => {
     expect(hasAccess(user({ plex: 'write' }), 'plex', null, 'personal')).toBe(true);
     expect(accessLevelsFor('plex')).toEqual(['personal', 'read', 'write']);
     expect(accessLevelsFor('emby')).toEqual(['personal', 'read', 'write']);
+  });
+
+  it('« Personnel » sur un serveur média ferme Tracearr et Tautulli (#418)', () => {
+    for (const server of ['plex', 'emby', 'jellyfin']) {
+      const subject = user({ [server]: 'personal', tracearr: 'write', tautulli: 'read' });
+      expect(hasAccess(subject, 'tracearr', null, 'read')).toBe(false);
+      expect(hasAccess(subject, 'tracearr', null, 'write')).toBe(false);
+      expect(hasAccess(subject, 'tautulli', null, 'read')).toBe(false);
+      expect(hasAccess(subject, server as 'plex', null, 'personal')).toBe(true);
+      expect(personalOnMediaServer(subject)).toBe(true);
+    }
+    const reader = user({ plex: 'read', tracearr: 'read', tautulli: 'read' });
+    expect(hasAccess(reader, 'tracearr', null, 'read')).toBe(true);
+    expect(hasAccess(reader, 'tautulli', null, 'read')).toBe(true);
+    expect(personalOnMediaServer(reader)).toBe(false);
+    expect(personalOnMediaServer({ role: 'admin', permissions: { plex: 'personal' } })).toBe(false);
+    // Les autres services ne sont pas concernés.
+    expect(hasAccess(user({ plex: 'personal', prowlarr: 'read' }), 'prowlarr', null, 'read')).toBe(
+      true,
+    );
+    expect(hasAccess(user({ plex: 'personal', seerr: 'read' }), 'seerr', null, 'read')).toBe(true);
   });
 
   it('niveaux propres à un service refusés ailleurs', () => {

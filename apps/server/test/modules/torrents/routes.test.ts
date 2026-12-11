@@ -375,6 +375,46 @@ describe('qBittorrent', () => {
     expect((await current.browser.get(`/api/qbittorrent/torrent/${H2}`)).statusCode).toBe(404);
   });
 
+  it('fiche en lecture seule (#416) : ni trackers ni pairs, actions refusées', async () => {
+    const detailOf = async (level: 'read' | 'write') => {
+      const current = await open({ role: 'user', permissions: { qbittorrent: level } });
+      const qbit = current.upstream.qbittorrent;
+      qbitBasics(qbit);
+      qbit.on('GET /api/v2/torrents/properties', { body: { save_path: '/dl', total_size: 10 } });
+      qbit.on('GET /api/v2/torrents/files', {
+        body: [{ index: 0, name: 'a.mkv', size: 10, progress: 1, priority: 1 }],
+      });
+      qbit.on('GET /api/v2/torrents/trackers', {
+        body: [{ url: 'https://t.example/passkey/announce', status: 2 }],
+      });
+      qbit.on('GET /api/v2/sync/torrentPeers', {
+        body: { peers: { '1.2.3.4:5': { ip: '1.2.3.4', port: 5 } } },
+      });
+      const detail = (
+        await current.browser.get(`/api/qbittorrent/torrent/${H}`)
+      ).json<TorrentDetail>();
+      return { current, detail };
+    };
+    const { current, detail } = await detailOf('read');
+    expect(detail.files).toHaveLength(1);
+    expect(detail.trackers).toEqual([]);
+    expect(detail.peers).toEqual([]);
+    expect(JSON.stringify(detail)).not.toContain('passkey');
+    const priority = await current.browser.post(`/api/qbittorrent/torrent/${H}/files/priority`, {
+      fileIds: [0],
+      priority: 0,
+    });
+    expect(priority.statusCode).toBe(403);
+    expect((await current.browser.post(`/api/qbittorrent/torrent/${H}/pause`)).statusCode).toBe(
+      403,
+    );
+    await current.close();
+    // Droit d'écriture : trackers et pairs renvoyés.
+    const writer = await detailOf('write');
+    expect(writer.detail.trackers).toHaveLength(1);
+    expect(writer.detail.peers).toHaveLength(1);
+  });
+
   it('dossiers proposés à l’ajout : dossier par défaut, dossier des catégories', async () => {
     const current = await open();
     qbitBasics(current.upstream.qbittorrent);
@@ -455,6 +495,48 @@ describe('qBittorrent', () => {
     expect(
       (await current.browser.get(`/api/qbittorrent/resolve/radarr/${'c'.repeat(40)}`)).statusCode,
     ).toBe(404);
+  });
+
+  it('page de la release (#428) : torrent de catégorie Radarr relié par son empreinte', async () => {
+    const current = await open();
+    qbitBasics(current.upstream.qbittorrent);
+    // Sans instance Radarr : aucun lien.
+    expect(
+      (await current.browser.get('/api/qbittorrent/torrents')).json<TorrentListResponse>().infoUrls,
+    ).toEqual({});
+    await createInstance(
+      current.database.db,
+      'radarr',
+      { name: 'Films', url: 'http://radarr.test', apiKey: 'k' },
+      noDns,
+    );
+    const lookups: string[] = [];
+    current.agent
+      .get('http://radarr.test')
+      .intercept({ path: (p) => p.startsWith('/api/v3/history'), method: 'GET' })
+      .reply((options) => {
+        lookups.push(options.path);
+        return {
+          statusCode: 200,
+          data: JSON.stringify({
+            records: [
+              {
+                eventType: 'grabbed',
+                downloadId: H.toUpperCase(),
+                data: { nzbInfoUrl: 'https://idx.test/t/dune' },
+              },
+            ],
+          }),
+          responseOptions: { headers: { 'content-type': 'application/json' } },
+        };
+      })
+      .persist();
+    const list = (
+      await current.browser.get('/api/qbittorrent/torrents')
+    ).json<TorrentListResponse>();
+    // H2 (sans catégorie) n'est pas cherché.
+    expect(list.infoUrls).toEqual({ [H]: 'https://idx.test/t/dune' });
+    expect(lookups).toHaveLength(1);
   });
 
   it('résumé du sondage', async () => {

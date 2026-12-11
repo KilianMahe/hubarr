@@ -191,6 +191,7 @@ function queueItem(overrides: Record<string, unknown> = {}) {
     outputPath: '/dl/Film',
     downloadClient: null,
     statusMessages: [{ title: 'film.mkv', messages: ['Not an upgrade for existing movie file'] }],
+    infoUrl: null,
     ...overrides,
   };
 }
@@ -242,6 +243,7 @@ describe('carte des files d’attente', () => {
             trackedStatus: 'ok',
             status: 'downloading',
             statusMessages: [],
+            infoUrl: 'https://idx.test/t/10',
           }),
         ],
       }),
@@ -281,6 +283,14 @@ describe('carte des files d’attente', () => {
     // « Actualiser et scanner » et « Gérer l'import » sur chaque ligne.
     expect(rows[1]?.find('[data-test="queue-refresh-scan"]').exists()).toBe(true);
     expect(rows[1]?.find('[data-test="queue-row-manage"]').exists()).toBe(true);
+    // Page de la release sur l'indexeur (#407), nouvel onglet ; absente sans URL.
+    const release = rows[1]?.get('[data-test="queue-release-page"]');
+    expect(release?.attributes()).toMatchObject({
+      href: 'https://idx.test/t/10',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
+    expect(rows[0]?.find('[data-test="queue-release-page"]').exists()).toBe(false);
 
     await rows[0]?.get('[data-test="queue-row-manage"]').trigger('click');
     await settle();
@@ -382,6 +392,7 @@ describe('carte des files d’attente', () => {
             outputPath: '/dl/Show',
             downloadClient: null,
             statusMessages: [],
+            infoUrl: null,
           },
         ],
       }),
@@ -437,6 +448,7 @@ describe('pages « File d’attente »', () => {
             trackedStatus: 'ok',
             status: 'downloading',
             statusMessages: [],
+            infoUrl: null,
           }),
         ],
       }),
@@ -494,6 +506,7 @@ describe('pages « File d’attente »', () => {
             outputPath: '/dl/Show',
             downloadClient: null,
             statusMessages: [{ title: 'E05.mkv', messages: ['Sample'] }],
+            infoUrl: null,
           },
         ],
       }),

@@ -82,6 +82,14 @@ describe('logique', () => {
     expect(rowLimit(1920)).toBe(8);
     expect(rowLimit(1440)).toBe(6);
     expect(rowLimit(390)).toBeNull();
+    // Écrans 4K (#410) : deux colonnes de plus tous les 480 px.
+    expect(posterColumns(2239)).toBe(8);
+    expect(posterColumns(2240)).toBe(10);
+    expect(posterColumns(2576)).toBe(10);
+    expect(posterColumns(2720)).toBe(12);
+    expect(posterColumns(3200)).toBe(14);
+    expect(posterColumns(3840)).toBe(16);
+    expect(rowLimit(3840)).toBe(16);
     const cards = Array.from({ length: 20 }, (_, i) => i);
     expect(limitRow(cards, 8)).toHaveLength(8);
     expect(limitRow(cards, null)).toHaveLength(20);

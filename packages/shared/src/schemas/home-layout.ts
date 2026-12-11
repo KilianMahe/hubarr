@@ -167,7 +167,8 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   transmission: size([4, 12, 6], [1, 5, 1], COMPACT),
   watchlist: size([6, 12, 12], [2, 3, 2], ROW),
   recent: size([6, 12, 12], [2, 3, 2], ROW),
-  today: size([4, 12, 6], [1, 5, 2]),
+  // Rangée d'affiches comme les tendances (#430).
+  today: size([4, 12, 6], [2, 3, 2], ROW),
   resume: size([4, 12, 6], [1, 4, 2], ROW),
   status: size([3, 12, 6], [1, 5, 2]),
   updates: size([3, 12, 4], [1, 5, 2]),

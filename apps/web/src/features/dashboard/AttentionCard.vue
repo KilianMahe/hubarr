@@ -9,9 +9,13 @@
 // plan des écarts B1) et téléchargements bloqués au-delà du seuil (lot 4 :
 // menu Relancer, Supprimer + liste noire + rechercher, Ignorer, selon les
 // droits ; relu toutes les 2 min). Un élément de file déjà signalé comme
-// bloqué n'est pas répété en ligne « import ». Chaque ligne mène à son action
-// par un chevron (libellé de l'action en nom accessible et en infobulle) ; la
-// liste défile dans la case du widget.
+// bloqué n'est pas répété en ligne « import ». Ticket #413 : le bloc ne
+// propose que ce que le compte peut traiter (droit d'écriture sur le service,
+// services injoignables pour les admins ; le serveur filtre déjà manquants,
+// indexeurs et téléchargements bloqués), et toute la ligne est l'action :
+// lien ou bouton de menu, un seul élément focalisable, chevron décoratif
+// (libellé de l'action lu après le contenu et en infobulle). La liste
+// s'ajuste à la case du widget.
 import {
   SERVICE_SETTINGS,
   stalledActionResponseSchema,
@@ -43,6 +47,7 @@ import {
   msVisibilityOff,
   msWarning,
 } from '../../components/symbols';
+import AttentionRowLine from './AttentionRowLine.vue';
 import { dashboardApi } from './dashboard-api';
 import { vFit } from '../../app/fit';
 import { useDashboardQueue } from './use-dashboard-queue';
@@ -90,9 +95,12 @@ const stalled = computed(() => extra.data.value?.stalled ?? []);
 const stalledIds = computed(
   () => new Set(stalled.value.flatMap((row) => (row.downloadId ? [row.downloadId] : []))),
 );
+// Imports à traiter : seulement sur les instances que le compte peut modifier.
 const problems = computed(() =>
   queue.problems.value.filter(
-    (row) => !stalledIds.value.has(row.item.downloadId?.toLowerCase() ?? ''),
+    (row) =>
+      session.can(row.service, row.slug, 'write') &&
+      !stalledIds.value.has(row.item.downloadId?.toLowerCase() ?? ''),
   ),
 );
 
@@ -138,8 +146,9 @@ const rows = computed<Row[]>(() => {
       },
     });
   }
+  // Demandes : les examiner (approuver, refuser) demande l'écriture sur Seerr.
   const pending = requests.data.value?.available ? requests.data.value.total : 0;
-  if (pending > 0)
+  if (pending > 0 && session.can('seerr', null, 'write'))
     list.push({
       key: 'requests',
       tone: 'accent',
@@ -147,7 +156,7 @@ const rows = computed<Row[]>(() => {
       title: t('dashboard.attention.requests', { count: pending }),
       detail: 'Seerr',
       action: t('dashboard.attention.requests_action'),
-      to: session.can('seerr', null, 'read') ? { name: 'seerr' } : null,
+      to: { name: 'seerr' },
     });
   for (const row of extra.data.value?.missing ?? []) {
     list.push({
@@ -179,7 +188,9 @@ const rows = computed<Row[]>(() => {
       action: t('dashboard.attention.indexers_action'),
       to: { name: 'prowlarr' },
     });
-  for (const row of health.data.value ? healthRows(health.data.value) : []) {
+  // Services injoignables : seul un admin peut les vérifier (réglages).
+  const down = session.isAdmin && health.data.value ? healthRows(health.data.value) : [];
+  for (const row of down) {
     if (row.state) continue;
     list.push({
       key: `down-${row.key}`,
@@ -187,12 +198,20 @@ const rows = computed<Row[]>(() => {
       icon: msError,
       title: t('sidebar.health.incident', { name: row.name }),
       detail: t('dashboard.attention.down_detail'),
-      action: session.isAdmin ? t('dashboard.attention.down_action') : null,
-      to: session.isAdmin ? SETTINGS_SERVICES_LOCATION : null,
+      action: t('dashboard.attention.down_action'),
+      to: SETTINGS_SERVICES_LOCATION,
     });
   }
   return list;
 });
+/** Téléchargement bloqué avec au moins une action pour le compte. */
+const actionable = (row: StalledDownload) =>
+  row.actions.retry || row.actions.remove || row.actions.ignore;
+
+/** Action en cours sur ce téléchargement bloqué. */
+const busy = (row: StalledDownload) =>
+  act.isPending.value && act.variables.value?.row.key === row.key;
+
 const total = computed(
   () => rows.value.length - Math.min(problems.value.length, MAX_IMPORTS) + problems.value.length,
 );
@@ -246,30 +265,26 @@ function confirmRemove(): void {
         class="attention__row"
         :data-test="`attention-${row.key}`"
       >
-        <span class="attention__icon" :class="`attention__icon--${row.tone}`" aria-hidden="true">
-          <v-icon :icon="row.icon" size="18" />
-        </span>
-        <span class="attention__text">
-          <span class="attention__row-title">{{ row.title }}</span>
-          <span v-if="row.detail" class="attention__detail text-muted">{{ row.detail }}</span>
-        </span>
-        <v-menu v-if="row.stalled" location="bottom end">
+        <v-menu v-if="row.stalled && actionable(row.stalled)" location="bottom end">
           <template #activator="{ props: menu }">
-            <v-btn
+            <button
               v-bind="menu"
-              :icon="msMoreVert"
-              variant="text"
-              size="small"
-              :loading="act.isPending.value && act.variables.value?.row.key === row.stalled.key"
-              :disabled="
-                !row.stalled.actions.retry &&
-                !row.stalled.actions.remove &&
-                !row.stalled.actions.ignore
-              "
-              :aria-label="t('dashboard.attention.stalled_menu', { name: row.stalled.name })"
-              class="attention__go"
+              type="button"
+              class="attention__main"
+              :aria-busy="busy(row.stalled) || undefined"
+              :title="t('dashboard.attention.stalled_menu', { name: row.stalled.name })"
               data-test="stalled-menu"
-            />
+            >
+              <AttentionRowLine
+                :tone="row.tone"
+                :icon="row.icon"
+                :title="row.title"
+                :detail="row.detail"
+                :trailing="msMoreVert"
+                :busy="busy(row.stalled)"
+                :action="t('dashboard.attention.stalled_menu', { name: row.stalled.name })"
+              />
+            </button>
           </template>
           <v-list density="compact">
             <v-list-item
@@ -296,16 +311,30 @@ function confirmRemove(): void {
             />
           </v-list>
         </v-menu>
-        <v-btn
+        <router-link
           v-else-if="row.to && row.action"
           :to="row.to"
-          :icon="msChevronRight"
-          variant="text"
-          size="small"
-          :aria-label="row.action"
+          class="attention__main"
           :title="row.action"
-          class="attention__go"
-        />
+          data-test="attention-open"
+        >
+          <AttentionRowLine
+            :tone="row.tone"
+            :icon="row.icon"
+            :title="row.title"
+            :detail="row.detail"
+            :trailing="msChevronRight"
+            :action="row.action"
+          />
+        </router-link>
+        <div v-else class="attention__main attention__main--static">
+          <AttentionRowLine
+            :tone="row.tone"
+            :icon="row.icon"
+            :title="row.title"
+            :detail="row.detail"
+          />
+        </div>
       </li>
     </ul>
     <ConfirmDialog
@@ -368,57 +397,42 @@ function confirmRemove(): void {
   list-style: none;
 }
 .attention__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 6px 0;
   border-top: 1px solid rgb(var(--v-theme-divider));
 }
 .attention__row:first-child {
   border-top: 0;
 }
-.attention__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-}
-.attention__icon--warning {
-  background: rgb(var(--v-theme-warning-soft));
-  color: rgb(var(--v-theme-warning));
-}
-.attention__icon--error {
-  background: rgb(var(--v-theme-error-soft));
-  color: rgb(var(--v-theme-error));
-}
-.attention__icon--accent {
-  background: rgb(var(--v-theme-accent-soft));
-  color: rgb(var(--v-theme-on-accent-soft));
-}
-.attention__text {
+/* Toute la ligne est l'action (#413) : lien ou bouton de menu. Positionnée :
+   le libellé d'action `d-sr-only` (absolu) reste dans la ligne, sans déborder
+   de la case quand `v-fit` masque la ligne. */
+.attention__main {
+  position: relative;
   display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 0 6px 4px;
+  border: 0;
+  border-radius: var(--hb-radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
 }
-.attention__row-title {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.attention__main:hover {
+  background: rgb(var(--v-theme-surface-alt));
 }
-.attention__detail {
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.attention__main:focus-visible {
+  outline-offset: -2px;
 }
-.attention__go {
-  flex: none;
+.attention__main--static {
+  cursor: default;
+}
+.attention__main--static:hover {
+  background: transparent;
 }
 </style>

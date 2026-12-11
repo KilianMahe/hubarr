@@ -4,6 +4,8 @@
 // des widgets d'admin ; le serveur les retire, l'accueil ne les rend ni ne
 // les propose, et aucune route réservée aux admins n'est appelée. Un compte
 // par projet (desktop, mobile) : la base est commune aux deux passages.
+// Ticket #413 : en lecture seule partout, « À faire » n'est pas proposé ; ses
+// lignes sont cliquables sur toute leur largeur.
 
 import { expect, test, type BrowserContextOptions } from '@playwright/test';
 
@@ -19,7 +21,7 @@ const ADMIN_WIDGETS = [
 const ADMIN_ROUTES =
   /\/api\/(monitoring|hote|tableau-de-bord\/widget\/(notifications|reclaimable)|prowlarr\/indexer\/stats)\b/;
 
-test('accueil d’un compte user : aucun widget ni appel réservé aux admins', async ({
+test('accueil d’un compte user : aucun widget ni appel réservé aux admins, ni « À faire » en lecture seule', async ({
   page,
   browser,
 }, info) => {
@@ -95,10 +97,25 @@ test('accueil d’un compte user : aucun widget ni appel réservé aux admins', 
   await expect(catalog.getByTestId('layout-catalog-truenas')).toBeVisible();
   for (const id of ADMIN_WIDGETS)
     await expect(catalog.getByTestId(`layout-catalog-${id}`)).toHaveCount(0);
+  // Lecture seule partout : rien à traiter, « À faire » n'est pas proposé (#413).
+  await expect(catalog.getByTestId('layout-catalog-attention')).toHaveCount(0);
 
   // Les routes des widgets d'admin restent fermées au compte.
   for (const url of ['/api/monitoring', '/api/tableau-de-bord/widget/notifications'])
     expect((await user.request.get(url)).status()).toBe(403);
   expect(forbidden).toEqual([]);
   await context.close();
+});
+
+test('« À faire » : un clic sur la ligne mène à son action (#413)', async ({ page }) => {
+  await page.goto('/tableau-de-bord');
+  const card = page.getByTestId('attention-card');
+  const link = card.getByTestId('attention-open').first();
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute('href');
+  expect(href).not.toBeNull();
+  const target = new URL(href ?? '', page.url()).pathname;
+  // Clic sur le titre, loin du chevron : toute la ligne est le lien.
+  await link.locator('.attention-line__title').click();
+  await expect(page).toHaveURL((url) => url.pathname === target);
 });

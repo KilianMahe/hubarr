@@ -169,6 +169,9 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
     return reply.header('set-cookie', 'SID=e2e-sid; HttpOnly; path=/').send('Ok.');
   });
   app.get('/api/v2/app/version', async () => 'v5.0.0');
+  // Adresse d'annonce d'un tracker privé, avec la clé du compte : jamais
+  // envoyée au navigateur sans droit d'écriture (#416).
+  const announce = 'https://tracker.e2e.test/announce/e2e-passkey-0123';
   const raw = (t: FakeTorrent) => ({
     hash: t.hash,
     name: t.name,
@@ -188,6 +191,7 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
     added_on: t.added,
     completion_on: doneAt(t) ?? -1,
     save_path: t.savePath,
+    tracker: announce,
     downloaded: Math.round(t.size * t.progress),
     uploaded: 1000,
     dl_limit: -1,
@@ -259,7 +263,7 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
   app.get('/api/v2/torrents/trackers', async () => [
     { url: '** [DHT] **', status: 2, num_seeds: 0, num_leeches: 0, msg: '' },
     {
-      url: 'udp://tracker.e2e.test:1337/announce',
+      url: announce,
       status: 2,
       num_seeds: 40,
       num_leeches: 9,

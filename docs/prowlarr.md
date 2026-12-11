@@ -30,6 +30,8 @@ Indexer passwords and keys are never sent to the browser: a secret field shows `
 
 The **Search** tab queries every enabled indexer (or just one) from two characters. Results (title, indexer, size, seeds, age) sort by column; the title links to the indexer's page when it provides one. **Grab** sends the release to the indexer's download client.
 
+Searching needs **Write** access to Prowlarr: with **Read**, the tab and the **Search** button are hidden, and the search address leads back to the indexers.
+
 ## Applications
 
 The **Applications** tab shows one tile per application Prowlarr syncs its indexers to (Radarr, Sonarr…), then the sync profiles, read-only (a table on a computer, one profile per line on mobile). Administrators manage them with **Manage**, which opens the Prowlarr settings below.

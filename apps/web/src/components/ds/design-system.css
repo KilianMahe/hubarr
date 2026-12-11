@@ -955,6 +955,28 @@ button.hb-nav-card__row:focus-visible {
     --hb-poster-cols: 8;
   }
 }
+/* Très grands écrans (4K) : deux colonnes de plus tous les 480 px, pour
+   garder des affiches de 175 à 225 px environ, barre latérale dépliée. */
+@media (min-width: 2240px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 10;
+  }
+}
+@media (min-width: 2720px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 12;
+  }
+}
+@media (min-width: 3200px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 14;
+  }
+}
+@media (min-width: 3680px) {
+  .hb-poster-cols {
+    --hb-poster-cols: 16;
+  }
+}
 .hb-poster-grid {
   display: grid;
   grid-template-columns: repeat(var(--hb-poster-cols), minmax(0, 1fr));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Gestion des utilisateurs : section des paramètres (liste, création avec
 // droits, suppression) ; côté utilisateur, pages d'un service ouvertes par ses
-// droits, pastille « Lecture seule » et message d'un refus (403).
+// droits, absence de pastille « Lecture seule » et message d'un refus (403).
 
 import type { ManagedUser, ServiceInstance, SettingsResponse } from '@hubarr/shared';
 import { mount } from '@vue/test-utils';
@@ -366,19 +366,13 @@ describe('compte non admin', () => {
     expect(router.currentRoute.value.name).not.toBe('settings');
   });
 
-  it('lecture seule : pastille dans la barre, pas de menu « Plus » ; écriture : pas de pastille', async () => {
+  it('lecture seule : ni pastille, ni menu « Plus »', async () => {
     fakeFetch({});
     await mountApp('/medias/films/films', user({ 'radarr:films': 'read' }));
     await settle();
-    expect(must($('[data-test="read-only-chip"]')).textContent).toContain(
-      t('users.read_only.label'),
-    );
+    expect($('[data-test="read-only-chip"]')).toBeNull();
     // Menu « Plus » (administration de l'instance) : admins seulement.
     expect($('[data-test="arr-admin-menu"]')).toBeNull();
-    document.body.innerHTML = '';
-    await mountApp('/medias/films/films', user({ 'radarr:films': 'write' }));
-    await settle();
-    expect($('[data-test="read-only-chip"]')).toBeNull();
   });
 
   it('mobile, lecture seule : pas de bouton d’ajout flottant', async () => {

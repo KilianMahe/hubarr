@@ -10,7 +10,11 @@ import {
   type HomeWidgetId,
 } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
-import { widgetAvailable } from '../src/features/dashboard/home-widgets';
+import {
+  ATTENTION_ACTION_SERVICES,
+  canActOnAttention,
+  widgetAvailable,
+} from '../src/features/dashboard/home-widgets';
 
 type Configured = DashboardPage['configured'];
 
@@ -81,8 +85,9 @@ const RULES: Record<HomeWidgetId, Rule> = {
   server_load: { admin: true, needs: ['truenas', 'downloads'] },
 };
 
-const user = { admin: false };
-const admin = { admin: true };
+// Comptes qui peuvent traiter quelque chose dans « À faire » (#413) ; voir plus bas.
+const user = { admin: false, act: true };
+const admin = { admin: true, act: true };
 const only = (services: (keyof Configured)[]): Configured => ({
   ...none,
   ...Object.fromEntries(services.map((key) => [key, true])),
@@ -111,4 +116,27 @@ describe('accès aux widgets de l’accueil', () => {
       expect(widgetAvailable(id, none, admin)).toBe(rule.needs.length === 0);
     },
   );
+});
+
+describe('« À faire » réservé aux comptes qui peuvent agir (#413)', () => {
+  it('masqué sans droit d’écriture utile, même avec tous les services lisibles', () => {
+    expect(widgetAvailable('attention', all, { admin: false, act: false })).toBe(false);
+    expect(widgetAvailable('attention', none, { admin: false, act: true })).toBe(true);
+  });
+
+  it('droit utile : admin, ou écriture sur un service dont le widget propose une action', () => {
+    expect(canActOnAttention(true, () => false)).toBe(true);
+    expect(canActOnAttention(false, () => false)).toBe(false);
+    // Lecture seule partout : aucun droit utile.
+    expect(canActOnAttention(false, (_s, _slug, level) => level === 'read')).toBe(false);
+    for (const service of ATTENTION_ACTION_SERVICES) {
+      expect(
+        canActOnAttention(false, (s, _slug, level) => s === service && level === 'write'),
+      ).toBe(true);
+    }
+    // Écriture sur un service sans élément « À faire » : pas de droit utile.
+    expect(canActOnAttention(false, (s, _slug, level) => s === 'bazarr' && level === 'write')).toBe(
+      false,
+    );
+  });
 });

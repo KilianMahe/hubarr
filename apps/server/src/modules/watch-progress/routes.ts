@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Suivi de lecture de Plex, d'Emby (lot 8.2) et de Jellyfin (lot 28) :
 //   GET /api/<plex|emby|jellyfin>/progress/me          suivi du compte connecté (niveau `personal`)
-//   GET /api/<…>/progress/users       liste légère des utilisateurs (admin)
-//   GET /api/<…>/progress/users/:id   suivi d'un utilisateur (admin)
+//   GET /api/<…>/progress/users       liste légère des utilisateurs (écriture, #418)
+//   GET /api/<…>/progress/users/:id   suivi d'un utilisateur (écriture, #418)
 //   GET /api/admin/users/<emby|jellyfin>  utilisateurs proposés au lien d'un compte (admin)
 // Une panne du serveur donne une réponse `available: false`, pas une erreur,
 // comme les autres lectures des serveurs média.
@@ -42,7 +42,7 @@ export const watchProgressRoutes: FastifyPluginAsync = async (instance) => {
     app.get(
       `/api/${service}/progress/users`,
       {
-        config: { service, permission: 'admin' },
+        config: { service, permission: 'write' },
         schema: { response: { 200: watchProgressUsersSchema } },
       },
       async () => sharedUsers(instance, service),
@@ -50,7 +50,7 @@ export const watchProgressRoutes: FastifyPluginAsync = async (instance) => {
     app.get(
       `/api/${service}/progress/users/:id`,
       {
-        config: { service, permission: 'admin' },
+        config: { service, permission: 'write' },
         schema: {
           params: z.object({ id: watchProgressUserIdSchema }),
           response: { 200: watchProgressUserDetailSchema },

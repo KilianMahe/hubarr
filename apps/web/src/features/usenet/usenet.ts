@@ -8,7 +8,7 @@ import {
   usenetBulkResponseSchema,
   usenetHistorySchema,
   usenetOverviewSchema,
-  usenetQueueSchema,
+  usenetQueueResponseSchema,
   type UsenetClientId,
   type UsenetDownload,
 } from '@hubarr/shared';
@@ -37,7 +37,7 @@ export const usenetKeys = {
 export function usenetApi(client: UsenetClientId) {
   const base = `/api/usenet/${client}`;
   return {
-    queue: (signal?: AbortSignal) => api.get(`${base}/queue`, usenetQueueSchema, signal),
+    queue: (signal?: AbortSignal) => api.get(`${base}/queue`, usenetQueueResponseSchema, signal),
     overview: (signal?: AbortSignal) => api.get(base, usenetOverviewSchema, signal),
     history: (page: number, signal?: AbortSignal) =>
       api.get(`${base}/history?page=${page}`, usenetHistorySchema, signal),

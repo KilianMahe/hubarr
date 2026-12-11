@@ -3,7 +3,8 @@
 // la bibliothèque Radarr et la liste qBittorrent s'ouvrent sur le mode et le
 // filtre choisis ; un changement fait sur la page ne survit pas à la visite ;
 // la cadence de rafraîchissement part avec le flux temps réel ; le dock mobile
-// suit les entrées épinglées (lot 4B).
+// suit les entrées épinglées (lot 4B) ; le menu PC suit l'ordre et les
+// masquages choisis par le compte (ticket #408).
 
 import { expect, test, type Page } from '@playwright/test';
 import { LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
@@ -146,5 +147,62 @@ test('dock mobile : entrées épinglées par le compte, réordonnées au clavier
     await expect(page.getByTestId('dock-summary')).toHaveText(
       'Accueil · Films · Séries · Calendrier · Plus',
     );
+  }
+});
+
+test('menu PC : sections et entrées masquées et réordonnées par le compte (#408)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Barre latérale propre au PC');
+  await page.goto('/profil');
+  const setting = page.getByTestId('sidebar-setting');
+  await expect(setting.getByTestId('sidebar-summary')).toHaveText('Par défaut');
+  const dialog = page.getByTestId('sidebar-dialog');
+  const drawer = page.getByTestId('nav-drawer');
+  const drawerItems = async () =>
+    Promise.all(
+      (await drawer.locator('[data-drawer-item]').all()).map((row) =>
+        row.getAttribute('data-drawer-item'),
+      ),
+    );
+  try {
+    await setting.getByTestId('sidebar-edit').click();
+    // Accueil : toujours visible, sans commande.
+    await expect(
+      dialog.locator('[data-sidebar-item="sidebar.nav.home"]').getByTestId('sidebar-item-toggle'),
+    ).toHaveCount(0);
+    // Masque Découvrir ; monte Séries au clavier ; Infrastructure en premier ; masque Pipeline.
+    await dialog.locator('[data-sidebar-item="tmdb"]').getByTestId('sidebar-item-toggle').click();
+    const up = dialog.locator('[data-sidebar-item="sonarr"]').getByTestId('sidebar-item-up');
+    await up.focus();
+    await page.keyboard.press('Enter');
+    const sectionUp = dialog
+      .locator('[data-sidebar-section="infrastructure"]')
+      .getByTestId('sidebar-section-up')
+      .first();
+    for (let i = 0; i < 2; i++) await sectionUp.click();
+    await dialog
+      .locator('[data-sidebar-section="pipeline"]')
+      .getByTestId('sidebar-section-toggle')
+      .first()
+      .click();
+    await dialog.getByTestId('sidebar-save').click();
+    await expect(page.getByText('Menu enregistré.')).toBeVisible();
+    await expect(dialog).toBeHidden();
+
+    await expect.poll(drawerItems).not.toContain('tmdb');
+    const items = await drawerItems();
+    expect(items[0]).toBe('sidebar.nav.home');
+    expect(items).not.toContain('downloads');
+    expect(items.indexOf('monitoring')).toBeLessThan(items.indexOf('sonarr'));
+    expect(items.indexOf('sonarr')).toBeLessThan(items.indexOf('radarr'));
+  } finally {
+    await page.goto('/profil');
+    await page.getByTestId('sidebar-edit').click();
+    await dialog.getByTestId('sidebar-default').click();
+    await dialog.getByTestId('sidebar-save').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('sidebar-summary')).toHaveText('Par défaut');
   }
 });

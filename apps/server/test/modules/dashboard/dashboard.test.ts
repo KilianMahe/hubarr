@@ -124,6 +124,46 @@ describe('cartes', () => {
     ]);
   });
 
+  it('prochaines sorties : état de téléchargement du calendrier (#430)', async () => {
+    env = await mediaEnv();
+    env.up.radarr.on('GET /api/v3/calendar', {
+      body: [
+        movie(1, { digitalRelease: '2026-11-22T00:00:00Z', hasFile: true }),
+        movie(2, { digitalRelease: '2026-11-24T00:00:00Z' }),
+        movie(3, { digitalRelease: '2026-11-25T00:00:00Z', monitored: false }),
+        movie(4, { digitalRelease: '2026-11-26T00:00:00Z' }),
+      ],
+    });
+    env.up.radarr.on('GET /api/v3/queue', {
+      body: { records: [{ id: 40, movieId: 4, title: 'Rel', size: 1, sizeleft: 1 }] },
+    });
+    env.up.sonarr.on('GET /api/v3/calendar', {
+      body: [
+        // Diffusé (instant passé), sans fichier : manquant.
+        calendarEpisode(1, { airDate: '2026-11-22', airDateUtc: '2026-11-22T00:00:00Z' }),
+        calendarEpisode(2),
+      ],
+    });
+    env.up.sonarr.on('GET /api/v3/queue', {
+      body: {
+        records: [{ id: 50, episodeId: 2, seriesId: 1, title: 'Rel', size: 1, sizeleft: 1 }],
+      },
+    });
+    const data = (
+      await env.browser.get('/api/tableau-de-bord/widget/upcoming')
+    ).json<DashboardUpcoming>();
+    expect(
+      data.items.map((item) => [item.type, item.episodeCode ?? item.id, item.downloadStatus]),
+    ).toEqual([
+      ['episode', 'S01E01', 'missing'],
+      ['movie', 1, 'downloaded'],
+      ['episode', 'S01E02', 'downloading'],
+      ['movie', 2, 'upcoming'],
+      ['movie', 3, 'unmonitored'],
+      ['movie', 4, 'downloading'],
+    ]);
+  });
+
   it('« Mes séries » (#381) : épisodes des séries regardées, sans film ; repli sans source reliée', async () => {
     env = await mediaEnv();
     env.up.radarr.on('GET /api/v3/calendar', {
@@ -256,10 +296,13 @@ describe('cartes', () => {
     });
   });
 
-  it('« À traiter » : un compte ne voit que les instances qu’il peut lire', async () => {
+  it('« À traiter » : un compte ne voit que les instances qu’il peut modifier (#413)', async () => {
     env = await mediaEnv({
       role: 'user',
-      permissions: ({ sonarr }) => ({ [`sonarr:${sonarr.slug}`]: 'read' }),
+      permissions: ({ radarr, sonarr }) => ({
+        [`radarr:${radarr.slug}`]: 'read',
+        [`sonarr:${sonarr.slug}`]: 'write',
+      }),
     });
     env.up.radarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 12 } });
     env.up.radarr4k.on('GET /api/v3/wanted/missing', { body: { totalRecords: 1 } });
@@ -267,6 +310,7 @@ describe('cartes', () => {
     const body = (
       await env.browser.get('/api/tableau-de-bord/widget/attention')
     ).json<DashboardAttention>();
+    // Radarr en lecture seule : pas de manquants à traiter.
     expect(body.missing.map((row) => row.slug)).toEqual([env.sonarr.slug]);
   });
 

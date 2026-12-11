@@ -325,6 +325,12 @@ describe('SeriesView', () => {
 });
 
 describe('Bibliothèque en lecture seule', () => {
+  it('ni alertes de santé, ni appel des avertissements (#415)', async () => {
+    const { wrapper, fetch } = await mountSeries('/medias/sonarr/series', {}, {}, SONARR_READER);
+    expect(wrapper.find('[data-test="series-warning"]').exists()).toBe(false);
+    expect(fetch.calls.some((call) => call.url.endsWith('/warnings'))).toBe(false);
+  });
+
   it('engrenage des paramètres de l’instance : admins seulement (lot 23)', async () => {
     const { router } = await mountSeries('/medias/sonarr/series');
     const gear = document.querySelector('[data-test="arr-settings"]');

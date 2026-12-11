@@ -12,7 +12,7 @@ import type {
   SeriesRelease,
   SeriesRenameProposal,
 } from '@hubarr/shared';
-import { normalizeRelease } from '../radarr/normalize-detail';
+import { normalizeRelease, safeInfoUrl } from '../radarr/normalize-detail';
 import { isoDate } from '../radarr/normalize';
 import type { components as RadarrComponents } from '../radarr/openapi';
 import type {
@@ -122,6 +122,8 @@ export function normalizeSeriesHistoryItem(item: SonarrHistoryResource): SeriesH
     downloadClient: text(data.downloadClientName ?? data.downloadClient),
     protocol: text(data.protocol),
     reason: text(data.reason ?? data.message),
+    downloadId: text(item.downloadId),
+    infoUrl: item.eventType === 'grabbed' ? safeInfoUrl(data.nzbInfoUrl) : null,
   };
 }
 

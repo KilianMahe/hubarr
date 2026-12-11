@@ -27,7 +27,7 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['transmission', 6, 1, 5, ['s', 'm', 'l']],
   ['watchlist', 12, 2, 3, ['m', 'l']],
   ['recent', 12, 2, 3, ['m', 'l']],
-  ['today', 6, 1, 5, ['m', 'l']],
+  ['today', 6, 2, 3, ['m', 'l']],
   ['resume', 6, 1, 4, ['m', 'l']],
   ['status', 6, 1, 5, ['m', 'l']],
   ['updates', 4, 1, 5, ['m', 'l']],

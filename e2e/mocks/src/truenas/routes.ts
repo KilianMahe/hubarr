@@ -8,7 +8,8 @@
 // installation 24.10, pour le repli du client. Clé d'API exigée
 // (`auth.login_with_api_key`, ou `auth.login_ex` avec un utilisateur).
 // `POST /truenas/__reset` remet l'état à zéro ; `POST /truenas/__degrade` passe
-// le pool `tank` en `DEGRADED`.
+// le pool `tank` en `DEGRADED`. `alert.dismiss` et `alert.restore` changent
+// l'état `dismissed` d'une alerte (#409).
 
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -22,7 +23,11 @@ const TIB = 1024 ** 4;
 
 interface State {
   degraded: boolean;
+  /** `uuid` des alertes ignorées. */
+  dismissed: Set<string>;
 }
+
+const INITIAL_DISMISSED = ['a2'];
 
 function disk(name: string, status = 'ONLINE', errors = 0) {
   return {
@@ -109,13 +114,13 @@ const RESULTS: Record<string, (state: State) => unknown> = {
     { id: 'tank', used: { parsed: 7.8 * TIB }, available: { parsed: 2.6 * TIB } },
     { id: 'apps', used: { parsed: 0.2 * TIB }, available: { parsed: 0.7 * TIB } },
   ],
-  'alert.list': () => [
+  'alert.list': (state) => [
     {
       uuid: 'a1',
       level: 'WARNING',
       formatted: 'Le certificat « truenas_default » expire dans 20 jours.',
       klass: 'CertificateExpiring',
-      dismissed: false,
+      dismissed: state.dismissed.has('a1'),
       datetime: { $date: Date.UTC(2026, 10, 30, 8) },
     },
     {
@@ -123,7 +128,7 @@ const RESULTS: Record<string, (state: State) => unknown> = {
       level: 'INFO',
       formatted: 'Alerte ignorée',
       klass: 'Test',
-      dismissed: true,
+      dismissed: state.dismissed.has('a2'),
       datetime: { $date: Date.UTC(2026, 10, 29, 8) },
     },
   ],
@@ -273,6 +278,13 @@ function serve(socket: WebSocket, legacy: boolean, state: State): void {
       reply(id, 'sub-1');
       return;
     }
+    if (method === 'alert.dismiss' || method === 'alert.restore') {
+      const uuid = typeof params[0] === 'string' ? params[0] : '';
+      if (method === 'alert.dismiss') state.dismissed.add(uuid);
+      else state.dismissed.delete(uuid);
+      reply(id, null);
+      return;
+    }
     const result = RESULTS[method];
     if (result === undefined) {
       send(
@@ -287,11 +299,12 @@ function serve(socket: WebSocket, legacy: boolean, state: State): void {
 }
 
 export const trueNasMock: FastifyPluginAsync = async (app) => {
-  const state: State = { degraded: false };
+  const state: State = { degraded: false, dismissed: new Set(INITIAL_DISMISSED) };
   const wss = new WebSocketServer({ noServer: true });
 
   app.post('/truenas/__reset', async () => {
     state.degraded = false;
+    state.dismissed = new Set(INITIAL_DISMISSED);
     return { ok: true };
   });
   app.post('/truenas/__degrade', async () => {

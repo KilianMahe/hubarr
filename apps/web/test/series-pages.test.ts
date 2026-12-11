@@ -37,6 +37,7 @@ function queueItem(id: number, overrides: Partial<SeriesQueueItem> = {}): Series
     outputPath: `/dl/${id}`,
     downloadClient: null,
     statusMessages: [],
+    infoUrl: null,
     ...overrides,
   };
 }
@@ -205,6 +206,8 @@ describe('Pages de l’instance', () => {
               indexer: null,
               releaseTitle: null,
               importedPath: null,
+              downloadId: null,
+              infoUrl: null,
               downloadClient: null,
               protocol: null,
               reason: null,

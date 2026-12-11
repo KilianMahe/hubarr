@@ -446,6 +446,30 @@ describe('collections', () => {
   });
 });
 
+describe('lecture seule (#414)', () => {
+  it('collections lisibles ; ni suivi, ni ajout, ni alertes de l’instance', async () => {
+    demoteUser(env.database, EMAIL, { [`radarr:${env.instance.slug}`]: 'read' });
+    env.radarr.on('GET', '/api/v3/collection', []);
+    env.radarr.on('GET', '/api/v3/movie', []);
+    expect((await env.browser.get(env.url('/collections'))).statusCode).toBe(200);
+    const monitor = await env.browser.post(env.url('/collections/1/monitor'), { monitored: true });
+    expect(monitor.statusCode).toBe(403);
+    const add = await env.browser.post(env.url('/add'), {
+      tmdbId: 603,
+      title: 'The Matrix',
+      year: 1999,
+      qualityProfileId: 1,
+      rootFolderPath: '/films',
+      monitored: true,
+      searchForMovie: true,
+    });
+    expect(add.statusCode).toBe(403);
+    expect((await env.browser.get(env.url('/warnings'))).statusCode).toBe(403);
+    expect(env.radarr.callsTo('PUT', '/api/v3/collection/1')).toHaveLength(0);
+    expect(env.radarr.callsTo('POST', '/api/v3/movie')).toHaveLength(0);
+  });
+});
+
 describe('système', () => {
   const systemUrl = () => `/api/medias/${env.instance.slug}/radarr/systeme`;
 

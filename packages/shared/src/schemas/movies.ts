@@ -105,5 +105,11 @@ export const movieQueueItemSchema = z.object({
   outputPath: nullableString,
   downloadClient: nullableString,
   statusMessages: z.array(z.object({ title: z.string(), messages: z.array(z.string()) })),
+  /**
+   * Page de la release sur l'indexeur (« URL d'informations » de Radarr et
+   * Sonarr, `nzbInfoUrl` de l'évènement `grabbed`) ; http(s) seulement, `null`
+   * si inconnue (release manuelle, indexeur sans page, historique purgé).
+   */
+  infoUrl: nullableString,
 });
 export type MovieQueueItem = z.infer<typeof movieQueueItemSchema>;

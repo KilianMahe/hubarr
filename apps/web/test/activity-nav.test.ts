@@ -4,7 +4,13 @@
 // d'onglets mobile, redirection des anciennes adresses de Tracearr, de
 // Tautulli, de Plex, d'Emby et de Jellyfin.
 
-import type { BootstrapServices, ServiceId } from '@hubarr/shared';
+import {
+  hasAccess,
+  type AccessLevel,
+  type BootstrapServices,
+  type ServiceId,
+  type UserPermissions,
+} from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router';
 import { visibleBottomNav } from '../src/app/home-tabs';
@@ -28,12 +34,22 @@ function services(...ids: ServiceId[]): BootstrapServices {
     sidebar: {},
   } as unknown as BootstrapServices;
 }
-const viewer = (ids: ServiceId[], isAdmin: boolean, level: 'personal' | 'read' = 'read') => ({
-  services: services(...ids),
-  isAdmin,
-  can: (_service: ServiceId, _slug: string | null, wanted: string) =>
-    isAdmin || wanted === 'personal' || level === 'read',
-});
+/** Compte : admin, même niveau sur chaque source (`level`), ou droits précis. */
+const viewer = (
+  ids: ServiceId[],
+  isAdmin: boolean,
+  level: AccessLevel | UserPermissions = 'read',
+) => {
+  const permissions: UserPermissions =
+    typeof level === 'string' ? Object.fromEntries(ids.map((id) => [id, level])) : level;
+  const subject = { role: isAdmin ? ('admin' as const) : ('user' as const), permissions };
+  return {
+    services: services(...ids),
+    isAdmin,
+    can: (service: ServiceId, slug: string | null, wanted: AccessLevel) =>
+      hasAccess(subject, service, slug, wanted),
+  };
+};
 
 describe('onglets', () => {
   it('toutes les sources, admin : tous les onglets, dans l’ordre', () => {
@@ -52,23 +68,47 @@ describe('onglets', () => {
     ]);
   });
 
-  it('Plex seul, admin : Utilisateurs en plus', () => {
+  it('Plex seul, admin ou écriture : Utilisateurs en plus', () => {
     expect(activitySections(viewer(['plex'], true))).toContain('users');
+    expect(activitySections(viewer(['plex'], false, 'write'))).toContain('users');
   });
 
   it('niveau personnel : « Mon Plex » / « Mon Emby » seuls', () => {
-    expect(activitySections(viewer(['plex', 'emby', 'tracearr'], false, 'personal'))).toEqual([
-      'mine-plex',
-      'mine-emby',
-    ]);
+    expect(
+      activitySections(
+        viewer(['plex', 'emby', 'tracearr'], false, { plex: 'personal', emby: 'personal' }),
+      ),
+    ).toEqual(['mine-plex', 'mine-emby']);
+  });
+
+  it('niveau personnel : Tracearr et Tautulli ignorés, même en écriture (#418)', () => {
+    const ids: ServiceId[] = ['plex', 'tracearr', 'tautulli'];
+    expect(
+      activitySections(
+        viewer(ids, false, { plex: 'personal', tracearr: 'write', tautulli: 'read' }),
+      ),
+    ).toEqual(['mine-plex']);
+    // « Personnel » sur Emby ferme aussi Tracearr, Plex restant lisible.
+    expect(
+      activitySections(
+        viewer([...ids, 'emby'], false, { plex: 'read', emby: 'personal', tracearr: 'read' }),
+      ),
+    ).toEqual(['summary', 'now', 'stats', 'history', 'mine-plex', 'mine-emby']);
   });
 
   it('Emby ou Jellyfin seul : ni résumé, ni statistiques, ni historique', () => {
     expect(activitySections(viewer(['jellyfin'], false))).toEqual(['now', 'mine-jellyfin']);
   });
 
-  it('Tracearr seul : Utilisateurs et Comparaison pour tout lecteur', () => {
+  it('Tracearr seul : Comparaison pour tout lecteur, Utilisateurs à l’écriture (#418)', () => {
     expect(activitySections(viewer(['tracearr'], false))).toEqual([
+      'summary',
+      'now',
+      'stats',
+      'history',
+      'compare',
+    ]);
+    expect(activitySections(viewer(['tracearr'], false, 'write'))).toEqual([
       'summary',
       'now',
       'stats',
@@ -99,6 +139,9 @@ describe('onglets', () => {
     const shown = (v: ReturnType<typeof viewer>) =>
       visibleBottomNav(ACTIVITY_TABS, v).map((item) => item.to.name);
     expect(shown(viewer(['plex'], false, 'personal'))).toEqual([]);
+    expect(
+      shown(viewer(['plex', 'tracearr'], false, { plex: 'personal', tracearr: 'read' })),
+    ).toEqual([]);
     expect(shown(viewer(['emby'], false))).toEqual(['activity-now', 'activity-mine-emby']);
   });
 });

@@ -89,6 +89,7 @@ function initialState(): State {
         downloadClient: 'qBittorrent',
         outputPath: '/downloads/Cartographes',
         statusMessages: [],
+        downloadId: 'CARTOGRAPHES1080HASH',
       },
     ],
     unimported: {},
@@ -105,17 +106,79 @@ function initialState(): State {
         quality: { quality: { name: 'Bluray-1080p' } },
         data: { importedPath: movie.path },
       })),
-    history: movies
-      .filter((movie) => movie.hasFile)
-      .map((movie, index) => ({
-        id: index + 1,
-        movieId: movie.id,
-        eventType: 'downloadFolderImported',
-        date: '2025-06-01T10:00:00Z',
-        sourceTitle: `${movie.title}.${movie.year}.1080p`,
+    history: [
+      // Grab de la file : URL d'informations de la release (#407).
+      {
+        id: 500,
+        movieId: missing?.id ?? 5,
+        downloadId: 'CARTOGRAPHES1080HASH',
+        eventType: 'grabbed',
+        date: '2025-06-02T10:00:00Z',
+        sourceTitle: 'Cartographes.2021.1080p.WEB-DL',
+        quality: { quality: { name: 'WEBDL-1080p' } },
+        data: {
+          indexer: 'IndexeurTest',
+          protocol: 'torrent',
+          nzbInfoUrl: 'https://indexeur.test/torrents/cartographes',
+        },
+      },
+      // Page Téléchargements (#428) : torrent « Orbite Basse » de qBittorrent
+      // (empreinte en majuscules) et son NZB dans SABnzbd (`nzo_id`).
+      ...[
+        { id: 501, downloadId: 'A1'.repeat(20), title: 'Orbite.Basse.2019.1080p.BluRay.x264-E2E' },
+        { id: 502, downloadId: 'SABnzbd_nzo_e2e1', title: 'Orbite.Basse.2019.1080p.WEB-NZB' },
+      ].map((grab) => ({
+        id: grab.id,
+        movieId: movies.find((movie) => movie.title === 'Orbite Basse')?.id ?? 1,
+        downloadId: grab.downloadId,
+        eventType: 'grabbed',
+        date: '2025-05-20T10:00:00Z',
+        sourceTitle: grab.title,
         quality: { quality: { name: 'Bluray-1080p' } },
-        data: { importedPath: movie.path, downloadClientName: 'qBittorrent', protocol: 'torrent' },
+        data: {
+          indexer: 'IndexeurTest',
+          protocol: grab.downloadId.startsWith('SAB') ? 'usenet' : 'torrent',
+          nzbInfoUrl: `https://indexeur.test/torrents/${grab.downloadId.toLowerCase()}`,
+        },
       })),
+      ...movies
+        .filter((movie) => movie.hasFile)
+        .flatMap((movie, index) => [
+          {
+            id: index + 1,
+            movieId: movie.id,
+            downloadId: `IMPORT${String(index)}HASH`,
+            eventType: 'downloadFolderImported',
+            date: '2025-06-01T10:00:00Z',
+            sourceTitle: `${movie.title}.${movie.year}.1080p`,
+            quality: { quality: { name: 'Bluray-1080p' } },
+            data: {
+              importedPath: movie.path,
+              downloadClientName: 'qBittorrent',
+              protocol: 'torrent',
+            },
+          },
+          // Premier film : son grab porte la page de la release (fiche, #407).
+          ...(index === 0
+            ? [
+                {
+                  id: 600,
+                  movieId: movie.id,
+                  downloadId: 'IMPORT0HASH',
+                  eventType: 'grabbed',
+                  date: '2025-06-01T09:00:00Z',
+                  sourceTitle: `${movie.title}.${movie.year}.1080p`,
+                  quality: { quality: { name: 'Bluray-1080p' } },
+                  data: {
+                    indexer: 'IndexeurTest',
+                    protocol: 'torrent',
+                    nzbInfoUrl: `https://indexeur.test/torrents/${String(movie.id)}`,
+                  },
+                },
+              ]
+            : []),
+        ]),
+    ],
     blocklist: [
       {
         id: 1,
@@ -233,7 +296,13 @@ function seedUnimported(state: State): void {
         date: new Date().toISOString(),
         sourceTitle: entry.title,
         quality: qualityOf(entry.title),
-        data: { indexer: 'IndexeurTest', releaseTitle: entry.title, protocol: 'torrent' },
+        data: {
+          indexer: 'IndexeurTest',
+          releaseTitle: entry.title,
+          protocol: 'torrent',
+          // Téléchargement bloqué : la page de la release reste accessible (#407).
+          nzbInfoUrl: `https://indexeur.test/torrents/${entry.downloadId.toLowerCase()}`,
+        },
       });
     }
   }

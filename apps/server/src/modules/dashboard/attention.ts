@@ -7,6 +7,9 @@
 // Lectures partagées 5 min, relues aussitôt après une action sur Prowlarr
 // (`sharedKeysFor`), filtrées ensuite par compte ; une source injoignable est
 // ignorée. S'y ajoutent les téléchargements bloqués (lot 4, `modules/stalled`).
+// Le bloc ne propose que ce que le compte peut traiter (#413) : manquants des
+// instances qu'il peut modifier, indexeurs s'il peut modifier Prowlarr,
+// téléchargements bloqués sur lesquels il a au moins une action.
 
 import type { DashboardAttention } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
@@ -66,16 +69,18 @@ async function load(app: FastifyInstance): Promise<DashboardAttention> {
   };
 }
 
-/** Données « À traiter » du compte : instances et Prowlarr qu'il peut lire. */
+/** Données « À traiter » du compte : ce qu'il peut traiter (droit d'écriture). */
 export async function dashboardAttention(
   app: FastifyInstance,
   scope: AccessScope,
 ): Promise<DashboardAttention> {
   const data = await app.live.shared('dashboard.attention', ATTENTION_TTL_MS, () => load(app));
   return {
-    missing: data.missing.filter((row) => scope.can(row.service, row.slug)),
-    indexers: scope.can('prowlarr', null) ? data.indexers : null,
+    missing: data.missing.filter((row) => scope.can(row.service, row.slug, 'write')),
+    indexers: scope.can('prowlarr', null, 'write') ? data.indexers : null,
     // Lu à chaque requête : état tenu par le sondeur des téléchargements bloqués.
-    stalled: app.stalled.list(scope),
+    stalled: app.stalled
+      .list(scope)
+      .filter((row) => row.actions.retry || row.actions.remove || row.actions.ignore),
   };
 }

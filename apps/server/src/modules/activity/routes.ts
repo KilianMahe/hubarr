@@ -382,16 +382,18 @@ export const activityRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) => storedTracearrComparison(instance, request.query.period),
   );
+  // Utilisateurs et leurs fiches (P5d.2, V23) : historique et statistiques,
+  // réservés au droit d'écriture sur Tracearr (#418).
+  const trUsersConfig = { service: 'tracearr' as const, permission: 'write' as const };
   app.get(
     '/api/tracearr/users',
-    { config: trConfig, schema: { response: { 200: tracearrUsersSchema } } },
+    { config: trUsersConfig, schema: { response: { 200: tracearrUsersSchema } } },
     () => tracearr().users(),
   );
-  // Fiche d'un utilisateur (P5d.2, V23) : historique et statistiques.
   app.get(
     '/api/tracearr/users/:id',
     {
-      config: trConfig,
+      config: trUsersConfig,
       schema: {
         params: z.object({ id: z.string() }),
         response: { 200: tracearrUserDetailSchema },

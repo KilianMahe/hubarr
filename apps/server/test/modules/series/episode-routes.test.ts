@@ -6,6 +6,8 @@
 
 import type { EpisodeFile, SeriesRelease } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { demoteUser } from '../../helpers';
+import { EMAIL } from '../movies/radarr-env';
 import { rawEpisode, rawSeries, sonarrEnv, warmSeries, type SonarrEnv } from './sonarr-env';
 
 let env: SonarrEnv;
@@ -97,6 +99,38 @@ describe('série (n° 196, 209, 211, 212, 222, 225, 230)', () => {
         date: '2026-11-20T10:00:00.000Z',
       }),
     ]);
+  });
+
+  it('historique d’un épisode : `episodeId`, URL d’informations du grab (#407)', async () => {
+    env.sonarr.on('GET', '/api/v3/history', {
+      records: [
+        {
+          id: 2,
+          episodeId: 7,
+          downloadId: 'ABC',
+          eventType: 'grabbed',
+          date: '2026-11-20T09:00:00Z',
+          data: { indexer: 'Idx', nzbInfoUrl: 'https://idx.test/t/1' },
+        },
+        {
+          id: 3,
+          episodeId: 7,
+          eventType: 'grabbed',
+          data: { nzbInfoUrl: 'javascript:alert(1)' },
+        },
+      ],
+    });
+    const history = (await env.browser.get(env.url('/1/history?episodeId=7'))).json<unknown[]>();
+    expect(env.sonarr.callsTo('GET', '/api/v3/history')[0]?.query.get('episodeId')).toBe('7');
+    expect(history).toEqual([
+      expect.objectContaining({
+        downloadId: 'ABC',
+        indexer: 'Idx',
+        infoUrl: 'https://idx.test/t/1',
+      }),
+      expect.objectContaining({ infoUrl: null }),
+    ]);
+    expect((await env.browser.get(env.url('/1/history?episodeId=0'))).statusCode).toBe(400);
   });
 
   it('renommage : propositions, puis `RenameFiles` ou `RenameSeries`', async () => {
@@ -372,5 +406,23 @@ describe('fichiers (n° 207, 208, 217 à 220)', () => {
       { id: 1, name: 'A' },
       { id: 2, name: 'B' },
     ]);
+  });
+});
+
+describe('lecture seule (#415)', () => {
+  it('fichiers, épisodes et qualités lisibles ; ni modification, ni suppression', async () => {
+    demoteUser(env.database, EMAIL, { [`sonarr:${env.instance.slug}`]: 'read' });
+    env.sonarr.on('GET', '/api/v3/episodefile', [rawFile(5)]);
+    env.sonarr.on('GET', '/api/v3/episode', [rawEpisode(1)]);
+    env.sonarr.on('GET', '/api/v3/qualitydefinition', []);
+    env.sonarr.on('DELETE', '/api/v3/episodefile/5');
+    expect((await env.browser.get(env.url('/1/files'))).statusCode).toBe(200);
+    expect((await env.browser.get(env.url('/1/episodes'))).statusCode).toBe(200);
+    expect((await env.browser.get(env.url('/quality-definitions'))).statusCode).toBe(200);
+    expect((await env.browser.post(env.url('/file/5/delete'))).statusCode).toBe(403);
+    expect((await env.browser.post(env.url('/file/5/update'), { qualityId: 9 })).statusCode).toBe(
+      403,
+    );
+    expect(env.sonarr.callsTo('DELETE', '/api/v3/episodefile/5')).toHaveLength(0);
   });
 });

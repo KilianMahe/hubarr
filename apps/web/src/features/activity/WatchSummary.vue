@@ -11,7 +11,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import StatTile from '../../components/ds/StatTile.vue';
 import { durationLabel } from './activity-api';
-import { TRACEARR_USER_ROUTE } from './activity-nav';
+import { useTracearrUserLink } from './activity-hub';
 import WatchRankCard from './WatchRankCard.vue';
 
 const props = defineProps<{ summary: WatchSummary | undefined }>();
@@ -42,8 +42,8 @@ const rankings = computed(() => {
     { key: 'clients', items: d?.topClients ?? [] },
   ];
 });
-const userLink = (item: WatchRankItem) =>
-  item.userKey !== null ? { name: TRACEARR_USER_ROUTE.name, params: { key: item.userKey } } : null;
+const tracearrUser = useTracearrUserLink();
+const userLink = (item: WatchRankItem) => tracearrUser(item.userKey);
 </script>
 
 <template>

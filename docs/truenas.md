@@ -29,7 +29,7 @@ Hubarr talks to TrueNAS through its WebSocket API. It first tries the API of Tru
 - **Pools**: one card per pool, with its state, space used ring, data topology (for example **2 × RAIDZ1 · 3 disks per vdev**), usable capacity and free space (of the pool's root dataset, parity excluded, as in TrueNAS), last scrub and its duration (or the scrub or resilver in progress), then disks with errors, data vdevs, caches, logs, spares and disks;
 - **History**: CPU, memory (ZFS cache, services and total used, as memory sizes), temperature or network (incoming and outgoing rates of all interfaces) over 24 hours or 7 days, as an area chart. A measure is taken at each [monitoring](./monitoring.md) check (every minute by default) and kept 7 days;
 - **Disks**: every disk with its type (HDD and rotation speed, SSD), model, serial number, size, pool, temperature (orange then red above 45 / 55 °C for a hard drive, 60 / 70 °C for an SSD; unknown for a sleeping disk) and its state and errors in its pool. A table on a computer, one card per disk on mobile; refreshed at most once a minute;
-- **Alerts**: the active TrueNAS alerts, most serious first (dismissed alerts are left out).
+- **Alerts**: the active TrueNAS alerts, most serious first (dismissed alerts are left out). An administrator dismisses an alert with its **Dismiss alert** button (the cross), as in TrueNAS; **Undo** in the message that follows restores it. Alerts TrueNAS cannot dismiss have no button. Dismissing needs an API key allowed to change alerts (for example a key of a full administrator account); otherwise Hubarr says so and nothing changes.
 
 The page follows the account's rights on TrueNAS (**Settings → Users**).
 
@@ -43,9 +43,12 @@ With [notifications](./notifications.md) set up, a **TrueNAS alert** is sent:
 - for each critical TrueNAS alert (critical, alert, emergency);
 - when the CPU or memory stays above its threshold for the chosen time.
 
+A critical alert and a pool state are notified **once**, when they appear: no reminder while they last, even after Hubarr restarts. A pool that gets healthy again, or an alert that is resolved or dismissed (in Hubarr or in TrueNAS), is forgotten: it is notified again if it comes back, and so is a pool that changes state (degraded, then faulted).
+
 The tune button of the page (administrators) sets the CPU and memory thresholds (90 % by default), the time (10 minutes by default) and the network interfaces shown (hidden ones also leave the network total of the history).
 
 ## Troubleshooting
 
 - **"TrueNAS does not answer"**: check the address and that the web interface is reachable from the Hubarr container. With `https`, a self-signed certificate needs **Accept a self-signed certificate**.
+- **"The TrueNAS API key is not allowed to dismiss alerts"**: the key can read TrueNAS but not change alerts; use a key of an account with write access to alerts.
 - **"API key refused"**: the key was revoked (used over `http`?) or mistyped; with TrueNAS 25.04 and later, fill in the key user.

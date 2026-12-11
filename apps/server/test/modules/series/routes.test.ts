@@ -14,7 +14,8 @@ import {
   EPISODE_LANGUAGES_HARD_TTL_MS,
   episodeLanguagesKey,
 } from '../../../src/modules/series/episode-languages';
-import { noDns } from '../movies/radarr-env';
+import { demoteUser } from '../../helpers';
+import { EMAIL, noDns } from '../movies/radarr-env';
 import { rawSeries, sonarrEnv, warmSeries, type SonarrEnv } from './sonarr-env';
 
 let env: SonarrEnv;
@@ -124,6 +125,12 @@ describe('avertissements (n° 161)', () => {
       { code: 'health', source: 'IndexerCheck', message: 'No indexers' },
       { code: 'import_blocked', count: 1 },
     ]);
+  });
+
+  it('réservés au droit d’écriture (#415)', async () => {
+    demoteUser(env.database, EMAIL, { [`sonarr:${env.instance.slug}`]: 'read' });
+    expect((await env.browser.get(env.url('/warnings'))).statusCode).toBe(403);
+    expect(env.sonarr.callsTo('GET', '/api/v3/health')).toHaveLength(0);
   });
 });
 

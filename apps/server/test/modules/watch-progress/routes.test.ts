@@ -302,10 +302,14 @@ afterEach(async () => {
 });
 
 describe('gardes', () => {
-  it('vue personnelle : droit de lecture (ou personnel) ; vue globale : admin seulement', async () => {
+  it('vue personnelle : droit de lecture (ou personnel) ; vue globale : écriture (#418)', async () => {
     const carol = await browserFor('carol@example.com');
     expect((await carol.get('/api/plex/progress/me')).statusCode).toBe(200);
     expect((await carol.get('/api/plex/progress/users')).statusCode).toBe(403);
+    expect((await carol.get('/api/emby/progress/users')).statusCode).toBe(403);
+    expect((await carol.get('/api/admin/users/emby')).statusCode).toBe(403);
+    grantPermissions(database, carolId, { plex: 'write', emby: 'read' });
+    expect((await carol.get('/api/plex/progress/users')).statusCode).not.toBe(403);
     expect((await carol.get('/api/emby/progress/users')).statusCode).toBe(403);
     expect((await carol.get('/api/admin/users/emby')).statusCode).toBe(403);
     grantPermissions(database, carolId, {});

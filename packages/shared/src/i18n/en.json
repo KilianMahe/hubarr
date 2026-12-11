@@ -1323,6 +1323,24 @@
       "default": "Default dock",
       "saved": "Dock saved."
     },
+    "sidebar": {
+      "title": "In the menu",
+      "hint": "Choose the order and entries of your desktop menu. Home always stays at the top.",
+      "summary_default": "Default",
+      "summary_custom": "Custom{hidden, plural, =0 {} one { · # hidden entry} other { · # hidden entries}}",
+      "edit": "Edit the menu: {summary}",
+      "dialog_title": "Menu entries",
+      "head": "Top of the menu",
+      "always_shown": "Always shown",
+      "section_hidden": "Section hidden from the menu",
+      "drag": "Drag to move {label}",
+      "move_up": "Move {label} up",
+      "move_down": "Move {label} down",
+      "hide": "Hide {label}",
+      "show": "Show {label}",
+      "default": "Default menu",
+      "saved": "Menu saved."
+    },
     "watchlist_preview": {
       "title": "Latest additions to my watchlist",
       "view_all": "View all →",
@@ -2714,6 +2732,12 @@
     }
   },
   "media": {
+    "release_page": {
+      "label": "Release",
+      "of": "Release page of {title} on the indexer",
+      "open": "Open the release page on {indexer}",
+      "indexer": "the indexer"
+    },
     "detail": {
       "breadcrumb": "Breadcrumb",
       "posterZoom": {
@@ -7227,6 +7251,7 @@
       "pause": "Pause",
       "resume": "Resume",
       "force": "Force start",
+      "files": "Files",
       "more": "Files, trackers and peers",
       "delete": "Delete",
       "linked_auto": "imported automatically when done"
@@ -7469,10 +7494,6 @@
       "set_all": "All:",
       "hint": "Personal (Plex, Emby, Jellyfin): only their own watch progress (“My Plex” tab). Read: view the service pages. Request (Seerr): also request movies and series from Discover. Write: also act on them (add, edit, delete, run a search…). Service settings remain admin-only.",
       "no_service": "No service is configured yet."
-    },
-    "read_only": {
-      "label": "Read-only",
-      "hint": "Your account can browse this service but not act on it."
     },
     "error": {
       "email_invalid": "Invalid email address.",
@@ -7840,6 +7861,14 @@
     "pools_empty": "No pool.",
     "alerts": "Alerts",
     "alerts_empty": "No active alert.",
+    "alert_action": {
+      "dismiss": "Dismiss alert",
+      "dismissed": "Alert dismissed",
+      "undo": "Undo",
+      "restored": "Alert restored",
+      "forbidden": "The TrueNAS API key is not allowed to dismiss alerts.",
+      "failed": "TrueNAS refused the alert operation."
+    },
     "level": {
       "INFO": "Info",
       "NOTICE": "Notice",
@@ -8133,6 +8162,8 @@
       "orphans_ignore": "Orphan file ignored",
       "orphans_refresh_media": "Media server refreshed (orphan file)",
       "orphans_import": "Orphan file imported",
+      "truenas_alert_dismiss": "TrueNAS alert dismissed",
+      "truenas_alert_restore": "TrueNAS alert restored",
       "auth_oidc_login": "Single sign-on",
       "profile_oidc_link": "Identity provider linked",
       "user_oidc_approve": "Account approval (single sign-on)",

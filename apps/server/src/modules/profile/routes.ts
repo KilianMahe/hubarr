@@ -166,8 +166,8 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
   );
 
   // Le corps est complet : le formulaire du profil envoie toutes les préférences,
-  // sauf le dock et les sorties de « Cette semaine », gardés tels quels s'ils
-  // manquent (onglet d'une version antérieure).
+  // sauf le dock, les sorties de « Cette semaine » et le menu PC, gardés tels
+  // quels s'ils manquent (onglet d'une version antérieure).
   app.post(
     '/api/profil/preferences',
     {
@@ -177,8 +177,13 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
     async (request) => {
       const user = currentUser(request);
       const stored = readUserPreferences(app.db, user.id);
-      const { dock = stored.dock, upcomingScope = stored.upcomingScope, ...rest } = request.body;
-      saveUserPreferences(app.db, user.id, { ...rest, dock, upcomingScope });
+      const {
+        dock = stored.dock,
+        upcomingScope = stored.upcomingScope,
+        sidebar = stored.sidebar,
+        ...rest
+      } = request.body;
+      saveUserPreferences(app.db, user.id, { ...rest, dock, upcomingScope, sidebar });
       return readUserPreferences(app.db, user.id);
     },
   );

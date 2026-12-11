@@ -90,7 +90,7 @@ import { moviesApi, moviesKeys } from './movies-api';
 import { useArrCommand } from './useArrCommand';
 import SubtitleSearchDialog from '../bazarr/SubtitleSearchDialog.vue';
 import { useSubtitleStatuses } from '../bazarr/bazarr-api';
-import { vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -117,9 +117,13 @@ const library = useQuery({
   placeholderData: keepPreviousData,
   retry: false,
 });
+// Alertes de santé et nombre d'indexeurs : informations d'administration,
+// réservées au droit d'écriture (#414), comme les actions qui s'en servent.
+const { canWrite } = useServiceAccess('radarr', slug);
 const warnings = useQuery({
   queryKey: computed(() => moviesKeys.warnings(slug.value)),
   queryFn: ({ signal }) => moviesApi.warnings(slug.value, signal),
+  enabled: canWrite,
   // Relus toutes les 10 s, comme le bandeau d'origine.
   refetchInterval: 10_000,
   retry: false,
@@ -344,7 +348,8 @@ const pulling = ref(false);
 async function pullRefresh(): Promise<void> {
   pulling.value = true;
   try {
-    await Promise.all([library.refetch(), warnings.refetch()]);
+    // Avertissements réservés au droit d'écriture : `refetch` passe outre `enabled`.
+    await Promise.all([library.refetch(), canWrite.value ? warnings.refetch() : null]);
   } finally {
     pulling.value = false;
   }

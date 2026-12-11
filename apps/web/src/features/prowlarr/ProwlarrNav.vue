@@ -11,6 +11,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import { useServiceAccess } from '../../app/access';
 import { PROWLARR_PAGES } from './prowlarr-pages';
 import ServiceSettingsNav from '../../components/ServiceSettingsNav.vue';
 import { SERVICE_SETTINGS } from '@hubarr/shared';
@@ -19,8 +20,13 @@ import PageHeader from '../../components/ds/PageHeader.vue';
 const { t } = useI18n();
 const route = useRoute();
 const { smAndDown } = useDisplay();
+const { canWrite } = useServiceAccess('prowlarr');
+// Onglets accessibles au compte : sans droit d'écriture, pas de recherche (#417).
+const pages = computed(() =>
+  PROWLARR_PAGES.filter((page) => page.requiresWrite !== true || canWrite.value),
+);
 const active = computed(() =>
-  PROWLARR_PAGES.some((page) => page.name === route.name) ? route.name : null,
+  pages.value.some((page) => page.name === route.name) ? route.name : null,
 );
 const settingsPage = computed(() => route.meta.serviceSettings === true);
 // Pages de l'utilisateur (indexeurs, historique) : « Indexeurs » (refonte §4) ;
@@ -38,13 +44,9 @@ const title = computed(() =>
   <ServiceSettingsNav v-if="settingsPage" />
   <div v-else-if="!smAndDown" class="prowlarr-nav" data-test="prowlarr-nav">
     <v-tabs :model-value="active" slider-color="primary" show-arrows class="prowlarr-nav__tabs">
-      <v-tab
-        v-for="page in PROWLARR_PAGES"
-        :key="page.name"
-        :value="page.name"
-        :to="{ name: page.name }"
-        >{{ t(page.labelKey) }}</v-tab
-      >
+      <v-tab v-for="page in pages" :key="page.name" :value="page.name" :to="{ name: page.name }">{{
+        t(page.labelKey)
+      }}</v-tab>
     </v-tabs>
   </div>
 </template>

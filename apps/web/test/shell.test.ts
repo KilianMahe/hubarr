@@ -434,6 +434,7 @@ describe('profil', () => {
       refreshRate: 'fast',
       dock: ['home', 'films', 'series', 'calendar'],
       upcomingScope: 'all',
+      sidebar: { sectionOrder: [], hiddenSections: [], itemOrder: [], hiddenItems: [] },
     };
     const { calls } = fakeFetch({
       'GET /api/profil': () => ({ body: profile }),

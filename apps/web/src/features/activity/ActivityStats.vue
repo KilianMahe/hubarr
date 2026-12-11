@@ -17,8 +17,7 @@ import ChartCard from './ChartCard.vue';
 import SourcesDownAlert from './SourcesDownAlert.vue';
 import WatchRankCard from './WatchRankCard.vue';
 import { durationLabel, hubApi } from './activity-api';
-import { useActivityServer } from './activity-hub';
-import { TRACEARR_USER_ROUTE } from './activity-nav';
+import { useActivityServer, useTracearrUserLink } from './activity-hub';
 import { dayOf, localizeChart, type StatsChartKind } from './stats-charts';
 
 const { t, locale } = useI18n();
@@ -117,8 +116,8 @@ const rankings = computed(() => {
     { key: 'clients', items: d?.topClients ?? [] },
   ];
 });
-const userLink = (item: { userKey: string | null }) =>
-  item.userKey !== null ? { name: TRACEARR_USER_ROUTE.name, params: { key: item.userKey } } : null;
+const tracearrUser = useTracearrUserLink();
+const userLink = (item: { userKey: string | null }) => tracearrUser(item.userKey);
 const users = computed(() => [
   { value: '', title: t('media_server.stats.all_users') },
   ...(data.value?.users ?? []).map((entry) => ({ value: entry.id, title: entry.name })),

@@ -14,7 +14,7 @@ The page has tabs, at the top on a computer and in a row under the title on a ph
 The other tabs belong to one application and only show when it is there:
 
 - **My Plex**, **My Emby**, **My Jellyfin**: your own watch progress on each server (see [Plex](./plex.md#my-plex)).
-- **Users**: Tracearr's users, with their profile, then, for administrators, the watch progress of every user of Plex, Emby and Jellyfin.
+- **Users**: Tracearr's users, with their profile, then the watch progress of every user of Plex, Emby and Jellyfin, for accounts with **Write** access to that source.
 - **Comparison**: Tracearr's user comparison (see [Tracearr](./tracearr.md#comparison)).
 - **Tautulli**: Tautulli's detailed statistics, charts, history, libraries and users (see [Tautulli](./tautulli.md#the-tautulli-tab)).
 
@@ -43,7 +43,7 @@ Emby and Jellyfin keep no play history without a plugin: they feed the current s
 
 ## Access
 
-Each tab only uses the sources the account can read. An account with the [**Personal**](./users.md#access-levels) access level on Plex or Emby only has its **My Plex** or **My Emby** tab; other tabs bring it back to the first one it can open. **Users** shows Tracearr's profiles to every account that can read Tracearr; the progress of the other users is for administrators.
+Each tab only uses the sources the account can read. An account with the [**Personal**](./users.md#access-levels) access level on Plex, Emby or Jellyfin only has its **My Plex**, **My Emby** or **My Jellyfin** tab, whatever its access to Tracearr and Tautulli, which watch those servers; other tabs bring it back to the first one it can open. **Users** and the user profiles need **Write** access: to Tracearr for Tracearr's profiles, to Plex, Emby or Jellyfin for the progress of that server's users; links to a profile (statistics, summary, comparison, play details) only show with that access. **Comparison** only needs to read Tracearr.
 
 ## Former addresses
 

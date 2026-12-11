@@ -80,6 +80,29 @@ describe('gardes', () => {
     expect((await current.browser.get('/api/tautulli/activity')).statusCode).toBe(403);
   });
 
+  it('utilisateurs de Tracearr : droit d’écriture exigé (#418)', async () => {
+    const current = await open('user', { tracearr: 'read' });
+    expect((await current.browser.get('/api/tracearr/users')).statusCode).toBe(403);
+    expect((await current.browser.get(`/api/tracearr/users/${'A'.repeat(22)}`)).statusCode).toBe(
+      403,
+    );
+  });
+
+  it('« Personnel » sur un serveur média : Tracearr et Tautulli fermés (#418)', async () => {
+    const current = await open('user', { plex: 'personal', tracearr: 'write', tautulli: 'read' });
+    for (const path of [
+      '/api/tracearr/activity',
+      '/api/tracearr/comparison',
+      '/api/tracearr/users',
+      '/api/tautulli/activity',
+      '/api/tautulli/stats',
+    ]) {
+      expect((await current.browser.get(path)).statusCode).toBe(403);
+    }
+    const hub = (await current.browser.get('/api/activite')).json<{ sources: string[] }>();
+    expect(hub.sources).toEqual([]);
+  });
+
   it('utilisateur simple avec la lecture autorisé ; non configuré → 409', async () => {
     const current = await open('user');
     tautulli(current.agent, () => ({ stream_count: 0, sessions: [] }));
@@ -275,7 +298,7 @@ describe('Tracearr', () => {
   });
 
   it('fiche utilisateur : historique filtré, statistiques, inconnu ou identifiant invalide → 404', async () => {
-    const current = await open();
+    const current = await open('user', { tracearr: 'write' });
     const pool = current.agent.get(TRACEARR);
     const seen: string[] = [];
     pool

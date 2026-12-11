@@ -251,9 +251,12 @@ describe('qBittorrent', () => {
       up_limit: 2048,
       ratio: 1.23456,
       seq_dl: true,
+      tracker: 'https://tracker.example/abc123passkey/announce',
     });
     expect(t).toMatchObject({
       progress: 45.7,
+      // Hôte seul : l'adresse d'annonce porte la clé du compte (#416).
+      tracker: 'tracker.example',
       eta: null,
       tags: ['a', 'b'],
       dlLimit: null,

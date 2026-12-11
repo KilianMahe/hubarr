@@ -79,7 +79,7 @@ import { episodeCode } from './library';
 import { seriesApi, seriesKeys } from './series-api';
 import { queuedEpisodes, releaseLabels, type SearchState } from './series-detail';
 import { SERIES_QUEUE_POLL_MS } from './series-queue';
-import { vWrite } from '../../app/access';
+import { useServiceAccess, vWrite } from '../../app/access';
 
 const route = useRoute();
 const router = useRouter();
@@ -182,9 +182,14 @@ const castAvailable = computed(
     series.value.tmdbId !== null &&
     series.value.tmdbId > 0,
 );
+// Sans droit d'écriture, pas d'onglet « Réglages » (#415) : il ne contient que
+// l'édition et la suppression ; une adresse directe mène à l'onglet par défaut.
+const { canWrite: sonarrWrite } = useServiceAccess('sonarr', () => props.value.slug);
 const tabValues = computed(() =>
   (['saisons', 'fichiers', 'historique', 'distribution', 'reglages'] as const).filter(
-    (value) => value !== 'distribution' || castAvailable.value,
+    (value) =>
+      (value !== 'distribution' || castAvailable.value) &&
+      (value !== 'reglages' || sonarrWrite.value),
   ),
 );
 const tab = useDetailTab(tabValues);
@@ -884,6 +889,7 @@ useActionBar(() =>
             <v-progress-linear v-if="episodes.isPending.value" indeterminate color="service" />
             <SeriesSeasons
               v-else
+              :slug="props.slug"
               :episodes="episodes.data.value ?? []"
               :files="files.data.value ?? []"
               :series-monitored="series.monitored"
@@ -922,17 +928,19 @@ useActionBar(() =>
           <DetailSuggestions type="tv" :tmdb-id="series.tmdbId" class="detail-page__wide" />
         </div>
 
-        <!-- Fichiers de la série -->
+        <!-- Fichiers de la série (en lecture seule sans droit d'écriture, #415) -->
         <DetailCard
           v-else-if="tab === 'fichiers'"
-          v-write
-          :title="t('media.series.detail.filemanager_title')"
+          :title="
+            t(sonarrWrite ? 'media.series.detail.filemanager_title' : 'media.detail.tabs.fichiers')
+          "
           data-test="series-files-tab"
         >
           <SeriesFileManager
             :slug="props.slug"
             :series-id="series.id"
             :season="null"
+            :readonly="!sonarrWrite"
             @saved="onPanelSaved"
           />
         </DetailCard>
@@ -957,7 +965,7 @@ useActionBar(() =>
         </section>
 
         <!-- Réglages : édition (profil, suivi, dossier, étiquettes), suppression -->
-        <template v-else>
+        <template v-else-if="tab === 'reglages'">
           <DetailCard
             v-write
             :title="t('media.series.detail.modify')"
@@ -1018,6 +1026,7 @@ useActionBar(() =>
           :slug="props.slug"
           :series-id="series.id"
           :season="panel.season"
+          :readonly="!sonarrWrite"
           @saved="onPanelSaved"
         />
         <SeriesRenamePanel

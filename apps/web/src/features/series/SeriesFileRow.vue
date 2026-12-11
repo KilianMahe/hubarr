@@ -12,6 +12,8 @@
 // clic (ou le focus au clavier) monte les vrais champs de la ligne, puis
 // place le focus dans celui choisi et ouvre sa liste. Monter 7 champs Vuetify
 // par fichier bloquait la page plusieurs secondes sur une grosse série.
+// En lecture seule (`readonly`, #415) : valeurs en texte, sans case ni
+// suppression.
 import type { ArrNamedItem } from '@hubarr/shared';
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -36,6 +38,7 @@ const props = defineProps<{
   languageItems: ArrNamedItem[];
   releaseTypeItems: Item<string>[];
   flagItems: Item<number>[];
+  readonly?: boolean;
 }>();
 const emit = defineEmits<{
   patch: [changes: Partial<FileRow>];
@@ -105,7 +108,7 @@ const WIDTHS: Record<FieldKey, string> = {
 
 <template>
   <tr ref="rowEl" :class="{ 'series-files__row--dirty': dirty }" data-test="series-file-row">
-    <td class="series-files__check">
+    <td v-if="!readonly" class="series-files__check">
       <v-checkbox-btn
         :model-value="selected"
         color="service"
@@ -114,7 +117,28 @@ const WIDTHS: Record<FieldKey, string> = {
       />
     </td>
     <td class="series-files__path" :title="row.path">{{ row.path }}</td>
-    <template v-if="!active">
+    <template v-if="readonly">
+      <td
+        v-for="key in FIELD_ORDER"
+        :key="key"
+        class="series-files__field"
+        :data-label="t(COLUMN_KEYS[key])"
+      >
+        <span
+          class="series-files__value"
+          :class="WIDTHS[key]"
+          :data-test="
+            key === 'episode'
+              ? 'series-file-episode'
+              : key === 'quality'
+                ? 'series-file-quality'
+                : undefined
+          "
+          >{{ labels[key] || '—' }}</span
+        >
+      </td>
+    </template>
+    <template v-else-if="!active">
       <td
         v-for="key in FIELD_ORDER"
         :key="key"
@@ -244,7 +268,7 @@ const WIDTHS: Record<FieldKey, string> = {
     >
       {{ seriesSize(t, row.size) }}
     </td>
-    <td class="series-files__delete">
+    <td v-if="!readonly" class="series-files__delete">
       <v-btn
         :icon="msDelete"
         size="x-small"
@@ -289,6 +313,13 @@ const WIDTHS: Record<FieldKey, string> = {
 .series-files__cell-text {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Valeur en lecture seule : texte sur une ligne, coupé s'il déborde. */
+.series-files__value {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

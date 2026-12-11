@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page TrueNAS : aperçu (relu toutes les 10 s), historique de la période,
-// seuils des notifications ; teintes des états des pools et des alertes.
+// seuils des notifications, alertes ignorées ou rétablies (#409) ; teintes
+// des états des pools et des alertes.
 
 import {
+  trueNasAlertActionSchema,
   trueNasHistorySchema,
   trueNasOverviewSchema,
   trueNasSettingsSchema,
@@ -45,6 +47,20 @@ export function useTrueNasSettingsSave() {
   return useMutation({
     mutationFn: (body: Partial<TrueNasSettings>) =>
       api.post('/api/truenas/settings', body, trueNasSettingsSchema),
+    onSuccess: () => client.invalidateQueries({ queryKey: TRUENAS_KEY }),
+  });
+}
+
+/** Ignore (`dismissed: true`) ou rétablit une alerte (admins), puis relit l'aperçu. */
+export function useTrueNasAlertDismiss() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dismissed }: { id: string; dismissed: boolean }) =>
+      api.post(
+        `/api/truenas/alerts/${encodeURIComponent(id)}/${dismissed ? 'dismiss' : 'restore'}`,
+        {},
+        trueNasAlertActionSchema,
+      ),
     onSuccess: () => client.invalidateQueries({ queryKey: TRUENAS_KEY }),
   });
 }

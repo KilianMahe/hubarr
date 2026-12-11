@@ -57,6 +57,7 @@ import {
   msSpeed,
 } from '../../components/symbols';
 import { useServiceFab } from '../../app/service-chrome';
+import ReleasePageButton from '../../components/ReleasePageButton.vue';
 import DownloadRail from './DownloadRail.vue';
 import DownloadStatsCard from './DownloadStatsCard.vue';
 import DownloadStatsMeta from './DownloadStatsMeta.vue';
@@ -156,10 +157,14 @@ const vpn = useQuery({
 
 const rows = computed<DownloadRow[]>(() => [
   ...torrentClients.value.flatMap((client, index) =>
-    (torrents.value[index]?.data?.torrents ?? []).map((torrent) => torrentRow(client, torrent)),
+    (torrents.value[index]?.data?.torrents ?? []).map((torrent) =>
+      torrentRow(client, torrent, torrents.value[index]?.data?.infoUrls[torrent.hash] ?? null),
+    ),
   ),
   ...usenetClients.value.flatMap((client, index) =>
-    (usenet.value[index]?.data?.items ?? []).map((item) => usenetRow(client, item)),
+    (usenet.value[index]?.data?.items ?? []).map((item) =>
+      usenetRow(client, item, usenet.value[index]?.data?.infoUrls[item.id] ?? null),
+    ),
   ),
 ]);
 const loading = computed(() =>
@@ -832,7 +837,14 @@ useServiceFab(() => {
                   <td class="num text-end" :title="addedTitle(row)" data-test="download-added">
                     {{ added(row) }}
                   </td>
-                  <td class="text-end">
+                  <td class="text-end text-no-wrap">
+                    <ReleasePageButton
+                      v-if="row.infoUrl"
+                      :url="row.infoUrl"
+                      :name="row.name"
+                      size="default"
+                      data-test="download-release-page"
+                    />
                     <v-btn
                       v-if="session.isAdmin"
                       :icon="row.paused ? msPlayArrowFill : msPauseFill"
@@ -883,6 +895,14 @@ useServiceFab(() => {
                   :tone="downloadTone(row.state, row.progress)"
                   :label="row.name"
                   class="flex-grow-1"
+                />
+                <ReleasePageButton
+                  v-if="row.infoUrl"
+                  :url="row.infoUrl"
+                  :name="row.name"
+                  size="default"
+                  variant="outlined"
+                  data-test="download-release-page"
                 />
                 <v-btn
                   v-if="session.isAdmin"
@@ -1114,7 +1134,8 @@ useServiceFab(() => {
   width: 110px;
 }
 .downloads__col-actions {
-  width: 76px;
+  /* Page de la release (#428) et pause : deux boutons de 44 px et les marges. */
+  width: 124px;
 }
 /* Mobile : une carte au rayon 24 par téléchargement. */
 .downloads__list {

@@ -3,7 +3,14 @@
 // recherche de la bibliothèque est sous le titre de la page, les pages d'un
 // service dans ses onglets (`route-tabs`) et l'onglet « Serveur ».
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  type Browser,
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 
 /**
  * Champ de recherche de la bibliothèque (`movies-search`, `series-search`…) ;
@@ -108,4 +115,42 @@ export async function settledBox(locator: Locator) {
   const page = locator.page();
   await expect.poll(() => page.evaluate<boolean>(ANIMATIONS_DONE)).toBe(true);
   return locator.boundingBox();
+}
+
+/**
+ * Compte simple créé par l'admin (`page`) avec ces droits, puis connecté dans
+ * un contexte neuf aux réglages du projet (desktop ou mobile). Adresse unique
+ * par projet et par `name`. Fermer `context` en fin de test.
+ */
+export async function userPage(
+  page: Page,
+  browser: Browser,
+  info: TestInfo,
+  name: string,
+  permissions: Record<string, 'read' | 'write'>,
+) {
+  const email = `${name}-${info.project.name}@hubarr.test`;
+  const password = `${name}-e2e-123`;
+  const csrf = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
+  const created = await page.request.post('/api/admin/users/create', {
+    headers: { 'x-csrf-token': csrf.token },
+    data: { email, password, role: 'user', permissions },
+  });
+  expect(created.ok()).toBe(true);
+
+  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
+  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
+  const context = await browser.newContext({
+    ...(Object.fromEntries(
+      Object.entries(settings).filter(([, value]) => value !== undefined),
+    ) as BrowserContextOptions),
+    storageState: { cookies: [], origins: [] },
+  });
+  const user = await context.newPage();
+  await user.goto('/login');
+  await user.getByTestId('login-email').locator('input').fill(email);
+  await user.getByTestId('login-password').locator('input').fill(password);
+  await user.getByTestId('login-submit').click();
+  await expect(user).not.toHaveURL(/\/login$/);
+  return { context, user };
 }

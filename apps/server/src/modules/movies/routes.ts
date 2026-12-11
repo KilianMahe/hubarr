@@ -154,10 +154,14 @@ export const movieRoutes: FastifyPluginAsync = async (instance) => {
     },
   );
 
-  // n° 120 : avertissements de l'instance.
+  // n° 120 : avertissements de l'instance (santé, indexeurs, imports bloqués) :
+  // informations d'administration, réservées au droit d'écriture (#414).
   app.get(
     `${base}/warnings`,
-    { config, schema: { params: slugParams, response: { 200: libraryWarningsResponseSchema } } },
+    {
+      config: { ...config, permission: 'write' },
+      schema: { params: slugParams, response: { 200: libraryWarningsResponseSchema } },
+    },
     async (request) => {
       const radarr = clientOf(request);
       const [indexers, health, queue] = await Promise.all([

@@ -6,6 +6,7 @@ import {
   DEFAULT_USER_PREFERENCES,
   dockSchema,
   parseUserPreferences,
+  sidebarLayoutSchema,
   profileUpdateRequestSchema,
   userPreferencesRequestSchema,
 } from '../src';
@@ -95,5 +96,45 @@ describe('sorties de « Cette semaine » (#381)', () => {
   it('enregistrement : facultatif (onglet d’une version antérieure)', () => {
     const { upcomingScope: _scope, ...rest } = DEFAULT_USER_PREFERENCES;
     expect(userPreferencesRequestSchema.safeParse(rest).success).toBe(true);
+  });
+});
+
+describe('menu PC du compte (#408)', () => {
+  it('par défaut : listes vides (ordre par défaut, tout visible)', () => {
+    expect(DEFAULT_USER_PREFERENCES.sidebar).toEqual({
+      sectionOrder: [],
+      hiddenSections: [],
+      itemOrder: [],
+      hiddenItems: [],
+    });
+  });
+
+  it('lecture tolérante : valeurs invalides et doublons écartés, liste par liste', () => {
+    const parsed = parseUserPreferences({
+      sidebar: {
+        sectionOrder: ['pipeline', 'explore', 'pipeline', 'library'],
+        hiddenSections: 'library',
+        itemOrder: ['radarr', 'Radarr!', 42, 'radarr', 'sidebar.nav.home'],
+        hiddenItems: ['radarr:films-4k'],
+      },
+    }).sidebar;
+    expect(parsed).toEqual({
+      sectionOrder: ['pipeline', 'library'],
+      hiddenSections: [],
+      itemOrder: ['radarr', 'sidebar.nav.home'],
+      hiddenItems: ['radarr:films-4k'],
+    });
+    expect(parseUserPreferences({ sidebar: 'x' }).sidebar).toEqual(
+      DEFAULT_USER_PREFERENCES.sidebar,
+    );
+  });
+
+  it('enregistrement : facultatif ; section inconnue ou doublon refusés', () => {
+    const { sidebar: _sidebar, ...rest } = DEFAULT_USER_PREFERENCES;
+    expect(userPreferencesRequestSchema.safeParse(rest).success).toBe(true);
+    const base = DEFAULT_USER_PREFERENCES.sidebar;
+    expect(sidebarLayoutSchema.safeParse({ ...base, sectionOrder: ['head'] }).success).toBe(false);
+    expect(sidebarLayoutSchema.safeParse({ ...base, hiddenItems: ['a', 'a'] }).success).toBe(false);
+    expect(sidebarLayoutSchema.safeParse({ ...base, itemOrder: ['<b>'] }).success).toBe(false);
   });
 });

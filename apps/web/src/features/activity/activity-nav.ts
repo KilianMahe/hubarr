@@ -4,8 +4,10 @@
 // les sources que le compte peut lire ; les onglets propres à une
 // application n'apparaissent que si elle est là : « Mon Plex » / « Mon Emby »
 // / « Mon Jellyfin » (suivi de lecture du compte, seuls onglets d'un compte
-// au niveau `personal`), « Utilisateurs » (fiches Tracearr, suivi de tous
-// les utilisateurs pour un admin), « Comparaison » (Tracearr), « Tautulli »
+// au niveau `personal`, qui n'a alors aucun accès à Tracearr ni à Tautulli,
+// #418), « Utilisateurs » (fiches Tracearr et suivi de tous les utilisateurs
+// d'un serveur média, réservés au droit d'écriture sur la source, #418),
+// « Comparaison » (Tracearr), « Tautulli »
 // (statistiques détaillées et bibliothèques). Sans historique (Emby ou
 // Jellyfin seuls), ni résumé, ni statistiques, ni historique : `/activite`
 // ouvre les lectures en cours. En haut sur grand écran, en segmenté sous le
@@ -82,6 +84,14 @@ export type ActivityViewer = Pick<BottomNavContext, 'services' | 'isAdmin' | 'ca
 const readable = (viewer: ActivityViewer, id: ServiceId) =>
   isConfigured(viewer.services, id) && viewer.can(id, null, 'read');
 
+/** Fiches utilisateur de Tracearr : droit d'écriture sur Tracearr (#418). */
+export const tracearrUsersVisible = (viewer: ActivityViewer) =>
+  isConfigured(viewer.services, 'tracearr') && viewer.can('tracearr', null, 'write');
+
+/** Serveurs média dont le compte voit le suivi de tous les utilisateurs : écriture (#418). */
+export const serverUsersVisible = (viewer: ActivityViewer): MediaServerId[] =>
+  MEDIA_SERVERS.filter((id) => isConfigured(viewer.services, id) && viewer.can(id, null, 'write'));
+
 /** Onglet visible par ce compte. */
 export function sectionVisible(section: ActivitySection, viewer: ActivityViewer): boolean {
   switch (section) {
@@ -99,10 +109,7 @@ export function sectionVisible(section: ActivitySection, viewer: ActivityViewer)
       return isConfigured(viewer.services, id) && viewer.can(id, null, 'personal');
     }
     case 'users':
-      return (
-        readable(viewer, 'tracearr') ||
-        (viewer.isAdmin && MEDIA_SERVERS.some((id) => isConfigured(viewer.services, id)))
-      );
+      return tracearrUsersVisible(viewer) || serverUsersVisible(viewer).length > 0;
     case 'compare':
       return readable(viewer, 'tracearr');
     case 'tautulli':

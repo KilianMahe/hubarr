@@ -122,6 +122,10 @@ export const movieHistoryItemSchema = z.object({
   /** Protocole (`torrent`, `usenet`) quand l'évènement le précise. */
   protocol: nullableString,
   reason: nullableString,
+  /** Téléchargement concerné : relie un import à son `grabbed`. */
+  downloadId: nullableString,
+  /** URL d'informations de la release (`grabbed`), http(s) seulement. */
+  infoUrl: nullableString,
   /** Film concerné (page d'historique de l'instance). */
   movie: z.object({ title: z.string(), year: nullableNumber }).nullable(),
 });

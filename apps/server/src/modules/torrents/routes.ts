@@ -57,7 +57,9 @@ import {
 } from '../../integrations/torrents/common';
 import { EMPTY_GLUETUN } from '../../integrations/torrents/gluetun';
 import type { TorrentClient } from '../../integrations/torrents/types';
-import { guardServiceModule } from '../../plugins/access';
+import { canAccess, guardServiceModule } from '../../plugins/access';
+import { downloadInfoUrls } from '../media/info-url';
+import { accessScope } from '../users/access-scope';
 import { auditModule } from '../../plugins/audit';
 import { gluetunClient, torrentClient } from './clients';
 import { sharedTorrents, torrentSummary } from './live';
@@ -125,13 +127,23 @@ function registerClient(instance: FastifyInstance, id: TorrentClientId): void {
       void reply.header('cache-control', 'no-store');
       const client = clientOf();
       const all = await sharedTorrents(instance, id);
-      const [stats, categories, tags] = await Promise.all([
+      const page = listTorrents(all, request.query);
+      const [stats, categories, tags, infoUrls] = await Promise.all([
         client.stats(all),
         client.categories(all).catch(() => []),
         client.tags(all).catch(() => []),
+        downloadInfoUrls(
+          instance,
+          accessScope(instance.db, request.user),
+          page.torrents.map((t) => ({
+            id: t.hash,
+            downloadId: t.hash.toUpperCase(),
+            category: t.category,
+            done: t.progress >= 100,
+          })),
+        ),
       ]);
-      const page = listTorrents(all, request.query);
-      return { ...page, stats, categories, tags };
+      return { ...page, stats, categories, tags, infoUrls };
     },
   );
 
@@ -168,7 +180,9 @@ function registerClient(instance: FastifyInstance, id: TorrentClientId): void {
     },
   );
 
-  // Fiche : propriétés, fichiers, trackers, pairs.
+  // Fiche : propriétés, fichiers, trackers, pairs. Trackers (adresses
+  // d'annonce avec la clé du compte) et pairs (adresses IP) réservés au droit
+  // d'écriture (#416) : listes vides en lecture seule.
   app.get(
     `${base}/torrent/:hash`,
     { config, schema: { params: hashParams, response: { 200: torrentDetailSchema } } },
@@ -181,7 +195,8 @@ function registerClient(instance: FastifyInstance, id: TorrentClientId): void {
           message: `${id}.api.torrent_not_found`,
         });
       }
-      return detail;
+      if (canAccess(request, id, null, 'write')) return detail;
+      return { ...detail, trackers: [], peers: [] };
     },
   );
 

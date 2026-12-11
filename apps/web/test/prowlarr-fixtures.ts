@@ -2,7 +2,7 @@
 // Montage des pages Prowlarr (P3c) : admin connecté, Prowlarr configuré et
 // joignable ; données de la page des indexeurs.
 
-import type { ProwlarrIndexer, ProwlarrOverview } from '@hubarr/shared';
+import type { AuthUser, ProwlarrIndexer, ProwlarrOverview } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
 import { vi } from 'vitest';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
@@ -73,9 +73,23 @@ export function overview(indexers: ProwlarrIndexer[] = [indexer(1)]): ProwlarrOv
   };
 }
 
-export async function mountProwlarr(path: string, routes: Parameters<typeof fakeFetch>[0] = {}) {
+/** Compte qui lit Prowlarr sans pouvoir le modifier. */
+export const PROWLARR_READER: AuthUser = {
+  ...ADMIN,
+  id: 2,
+  email: 'reader@example.com',
+  role: 'user',
+  displayName: 'Reader',
+  permissions: { prowlarr: 'read' },
+};
+
+export async function mountProwlarr(
+  path: string,
+  routes: Parameters<typeof fakeFetch>[0] = {},
+  user: AuthUser = ADMIN,
+) {
   const fetch = fakeFetch({ 'GET /api/health/services': HEALTH, ...routes });
-  const app = await mountApp(path, bootstrapOf({ user: ADMIN, services: PROWLARR_SERVICES }));
+  const app = await mountApp(path, bootstrapOf({ user, services: PROWLARR_SERVICES }));
   mounted.push(app.wrapper);
   await settle();
   return { ...app, fetch };

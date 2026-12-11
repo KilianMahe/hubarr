@@ -443,8 +443,11 @@ test('niveau personnel : « Mon Plex » et « Mon Emby » seuls, sans rien d’a
   await dialog.getByTestId('user-password').locator('input').fill(password);
   await dialog.getByTestId('permission-emby-personal').click();
   await dialog.getByTestId('permission-plex-personal').click();
-  // « Personnel » n'existe que sur les serveurs média.
+  // « Personnel » n'existe que sur les serveurs média ; il l'emporte sur les
+  // droits donnés à Tracearr et à Tautulli (#418).
   await expect(dialog.getByTestId('permission-tautulli-personal')).toHaveCount(0);
+  await dialog.getByTestId('permission-tracearr-write').click();
+  await dialog.getByTestId('permission-tautulli-read').click();
   await dialog.getByTestId('user-submit').click();
   await expect(dialog).toBeHidden();
   const row = page.locator('[data-test^="user-row-"]', { hasText: email });
@@ -503,12 +506,68 @@ test('niveau personnel : « Mon Plex » et « Mon Emby » seuls, sans rien d’a
     await expect(user).toHaveURL(/\/activite\/mon-plex$/);
     await expect(user.getByTestId('plex-mine-unlinked')).toBeVisible();
     expect((await user.request.get('/api/emby/activity')).status()).toBe(403);
+    for (const path of ['/api/tracearr/comparison', '/api/tracearr/users', '/api/tautulli/stats'])
+      expect((await user.request.get(path)).status()).toBe(403);
+    await user.goto('/activite/comparaison');
+    await expect(user).toHaveURL(/\/activite\/mon-plex$/);
     const history = await user.request.get('/api/activite/historique');
     expect(((await history.json()) as { rows: unknown[] }).rows).toEqual([]);
     await context.close();
   } finally {
     await linkEmby(/^Aucun$/);
   }
+});
+
+test('lecture seule : ni « Utilisateurs » ni fiches, « Comparaison » sans lien (#418)', async ({
+  page,
+  browser,
+}, info) => {
+  const email = `lecteur-activite-${info.project.name}@hubarr.test`;
+  const password = 'lecteur-e2e-123';
+  await page.goto('/admin/settings/users');
+  await page.getByTestId('user-add').click();
+  const dialog = page.getByTestId('user-dialog');
+  await dialog.getByTestId('user-email').locator('input').fill(email);
+  await dialog.getByTestId('user-display-name').locator('input').fill('Lecteur');
+  await dialog.getByTestId('user-password').locator('input').fill(password);
+  await dialog.getByTestId('permission-tracearr-read').click();
+  await dialog.getByTestId('permission-plex-read').click();
+  await dialog.getByTestId('user-submit').click();
+  await expect(dialog).toBeHidden();
+
+  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
+  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
+  const context = await browser.newContext({
+    ...(Object.fromEntries(
+      Object.entries(settings).filter(([, value]) => value !== undefined),
+    ) as BrowserContextOptions),
+    storageState: { cookies: [], origins: [] },
+  });
+  const user = await context.newPage();
+  await user.goto('/login');
+  await user.getByTestId('login-email').locator('input').fill(email);
+  await user.getByTestId('login-password').locator('input').fill(password);
+  await user.getByTestId('login-submit').click();
+  await expect(user).not.toHaveURL(/\/login$/);
+
+  // Onglet « Utilisateurs » absent, ses adresses ramènent au résumé.
+  await user.goto('/activite/comparaison');
+  const nav = isMobile
+    ? user.getByTestId('route-tabs').getByRole('link')
+    : user.getByTestId('activity-nav').getByRole('tab');
+  await expect(nav.filter({ hasText: 'Comparaison' })).toHaveCount(1);
+  await expect(nav.filter({ hasText: 'Utilisateurs' })).toHaveCount(0);
+  // Comparaison visible, sans lien vers les fiches.
+  const rows = user.getByTestId('tracearr-compare').getByTestId('tracearr-compare-row');
+  await expect(rows.first()).toBeVisible();
+  await expect(rows.locator('a')).toHaveCount(0);
+  for (const path of ['/tracearr/utilisateurs', '/activite/utilisateurs', '/plex/utilisateurs']) {
+    await user.goto(path);
+    await expect(user).toHaveURL(/\/activite$/);
+  }
+  expect((await user.request.get('/api/tracearr/users')).status()).toBe(403);
+  expect((await user.request.get('/api/plex/progress/users')).status()).toBe(403);
+  await context.close();
 });
 
 test('Plex : « Ouvrir dans Plex » sur les fiches film et série', async ({ page }) => {
