@@ -37,6 +37,7 @@ import {
 } from '../instances/instances';
 import { jellyfinAuthorization, jellyfinBaseUrl } from '../../integrations/activity/jellyfin';
 import { tmdbApiOrigin } from '../../integrations/tmdb/origin';
+import { audibleApiBase } from '../../integrations/audible/origin';
 import { readServiceConfig } from './config';
 
 export interface Diagnosis {
@@ -241,6 +242,16 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
     case 'truenas':
       // WebSocket : sondé par `modules/truenas` (`DiagnoseDeps.truenas`).
       return null;
+    case 'audible':
+      // Catalogue public (#459) : une recherche d'un résultat sur le marché américain.
+      return {
+        baseUrl: audibleApiBase('us'),
+        request: {
+          path: '/1.0/catalog/products',
+          query: { keywords: 'audible', num_results: 1 },
+          headers: JSON_ACCEPT,
+        },
+      };
     case 'glances': {
       if (url === '') return null;
       // API v5 : un Glances 4 répond 404 (« introuvable »). Utilisateur `glances` par défaut.

@@ -18,7 +18,12 @@
 //   clés notifiées sont gardées en base (réglage `truenas_notified`, qui
 //   survit aux redémarrages), retirées quand ils disparaissent ;
 // - alertes ignorées ou rétablies depuis Hubarr (`alert.dismiss`,
-//   `alert.restore`, #409).
+//   `alert.restore`, #409) ;
+// - erreurs ZFS d'un disque effacées (#456) : l'API de TrueNAS n'ayant pas
+//   d'équivalent de `zpool clear`, Hubarr passe par une petite API posée sur
+//   le NAS par l'utilisateur (adresse et token dans le réglage
+//   `truenas_clear_api`, token jamais renvoyé au navigateur). Le navigateur ne
+//   donne que le nom du disque : pool et périphérique viennent de `pool.query`.
 
 import {
   DEFAULT_TRUENAS_SETTINGS,
@@ -27,6 +32,10 @@ import {
   trueNasSettingsSchema,
   type ServiceTestRequest,
   type ServiceUpdate,
+  type TrueNasClearApi,
+  type TrueNasClearApiSave,
+  type TrueNasClearApiTest,
+  type TrueNasClearErrorsState,
   type TrueNasHistory,
   type TrueNasOverview,
   type TrueNasPool,
@@ -37,7 +46,8 @@ import { lt, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { truenasMetrics } from '../../db/schema';
 import { translator } from '../../i18n/translator';
-import type { HostResolver } from '../../integrations/http';
+import { HttpClient, bearer, isUpstreamError, type HostResolver } from '../../integrations/http';
+import { scrubAddresses } from '../../http/errors';
 import {
   TrueNasError,
   connectTrueNas,
@@ -47,6 +57,12 @@ import {
   type TrueNasTransport,
 } from '../../integrations/truenas/client';
 import {
+  ZPOOL_CLEAR_TIMEOUT_MS,
+  ZpoolClearClient,
+  zpoolClearProbeOf,
+} from '../../integrations/zpool-clear/client';
+import {
+  findDiskDevice,
   normalizeAlerts,
   normalizeDisks,
   normalizeInterfaces,
@@ -99,12 +115,16 @@ type Realtime = ReturnType<typeof normalizeRealtime>;
 export interface TrueNasServiceOptions {
   now?: () => number;
   resolve?: HostResolver | undefined;
+  /** Effacement des erreurs ZFS activé (`HUBARR_TRUENAS_ZPOOL_CLEAR`, #456). */
+  zpoolClear?: boolean;
 }
 
 export class TrueNasService {
   readonly #app: FastifyInstance;
   readonly #now: () => number;
   readonly #resolve: HostResolver | undefined;
+  /** Effacement des erreurs ZFS activé par la variable d'environnement (#456). */
+  readonly zpoolClearEnabled: boolean;
   #connection: TrueNasConnection | null = null;
   #connecting: Promise<TrueNasConnection> | null = null;
   #fingerprint = '';
@@ -127,6 +147,7 @@ export class TrueNasService {
     this.#app = app;
     this.#now = options.now ?? Date.now;
     this.#resolve = options.resolve;
+    this.zpoolClearEnabled = options.zpoolClear === true;
   }
 
   configured(): boolean {
@@ -340,6 +361,7 @@ export class TrueNasService {
     const base = {
       insecure: isInsecureUrl(target.url),
       settings: this.settings(),
+      clearErrors: this.clearErrorsState(),
     };
     try {
       const [system, pools, alerts, inventory] = await Promise.all([
@@ -558,6 +580,119 @@ export class TrueNasService {
       throw new ApiError(502, 'UPSTREAM_ERROR', {
         service: 'truenas',
         message: 'truenas.alert_action.failed',
+      });
+    }
+  }
+
+  /** Adresse et token de l'API d'effacement des erreurs ZFS (#456), vides par défaut. */
+  #clearApiConfig(): { url: string; token: string } {
+    const stored = getSetting(this.#app.db, SETTING_KEYS.truenasClearApi);
+    const raw = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<
+      string,
+      unknown
+    >;
+    return {
+      url: typeof raw.url === 'string' ? raw.url : '',
+      token: typeof raw.token === 'string' ? raw.token : '',
+    };
+  }
+
+  /** Réglages de l'API d'effacement vus par un admin (sans le token). */
+  clearApi(): TrueNasClearApi {
+    const { url, token } = this.#clearApiConfig();
+    return { url, hasToken: token !== '' };
+  }
+
+  /** Champ absent ou token vide : inchangé ; `clearToken` efface le token. */
+  saveClearApi(patch: TrueNasClearApiSave): TrueNasClearApi {
+    const next = this.#clearApiConfig();
+    if (patch.url !== undefined) next.url = patch.url;
+    if (patch.clearToken === true) next.token = '';
+    else if (patch.token !== undefined && patch.token !== '') next.token = patch.token;
+    setSetting(this.#app.db, SETTING_KEYS.truenasClearApi, next);
+    return this.clearApi();
+  }
+
+  /** `off` sans la variable d'environnement ; `ready` : adresse et token renseignés. */
+  clearErrorsState(): TrueNasClearErrorsState {
+    if (!this.zpoolClearEnabled) return 'off';
+    const { url, token } = this.#clearApiConfig();
+    return url !== '' && token !== '' ? 'ready' : 'unconfigured';
+  }
+
+  #clearClient(url: string, token: string): ZpoolClearClient {
+    return new ZpoolClearClient(
+      new HttpClient({
+        service: 'truenas',
+        // Disjoncteur distinct de TrueNAS lui-même.
+        instance: 'zpool-clear',
+        baseUrl: url,
+        auth: bearer(token),
+        timeoutMs: ZPOOL_CLEAR_TIMEOUT_MS,
+        health: this.#app.upstream.health,
+        logger: this.#app.log,
+        ...(this.#app.upstream.dispatcher ? { dispatcher: this.#app.upstream.dispatcher } : {}),
+      }),
+    );
+  }
+
+  /** « Tester » : `GET /pools` avec les valeurs du formulaire (vides → enregistrées). */
+  async testClearApi(overrides: { url?: string | undefined; token?: string | undefined }) {
+    const saved = this.#clearApiConfig();
+    const url = overrides.url !== undefined && overrides.url !== '' ? overrides.url : saved.url;
+    const token =
+      overrides.token !== undefined && overrides.token !== '' ? overrides.token : saved.token;
+    if (url === '' || token === '')
+      return { ok: false, category: 'unconfigured' } satisfies TrueNasClearApiTest;
+    try {
+      await this.#clearClient(url, token).pools();
+      return { ok: true, category: 'ok' } satisfies TrueNasClearApiTest;
+    } catch (error) {
+      return { ok: false, category: zpoolClearProbeOf(error) } satisfies TrueNasClearApiTest;
+    }
+  }
+
+  /**
+   * Efface les erreurs ZFS d'un disque (`zpool clear <pool> <périphérique>`) :
+   * API non configurée : 409 ; disque hors pool : 404 ; TrueNAS ou l'API
+   * injoignable : 503 ; token refusé : 502 avec un message traduit ; autre
+   * refus de l'API : 502 avec son message (sans adresse).
+   */
+  async clearDiskErrors(name: string): Promise<void> {
+    const { url, token } = this.#clearApiConfig();
+    if (url === '' || token === '')
+      throw new ApiError(409, 'SERVICE_NOT_CONFIGURED', {
+        service: 'truenas',
+        message: 'truenas.clear.not_configured',
+      });
+    let rawPools: unknown;
+    try {
+      rawPools = await this.#call('pool.query');
+    } catch {
+      throw new ApiError(503, 'SERVICE_UNREACHABLE', { service: 'truenas' });
+    }
+    const target = findDiskDevice(rawPools, name);
+    if (target === null)
+      throw new ApiError(404, 'NOT_FOUND', { message: 'truenas.clear.disk_unknown' });
+    try {
+      await this.#clearClient(url, token).clear(target.pool, target.device);
+    } catch (error) {
+      const probe = zpoolClearProbeOf(error);
+      if (probe === 'network')
+        throw new ApiError(503, 'SERVICE_UNREACHABLE', {
+          service: 'truenas',
+          message: 'truenas.clear.unreachable',
+        });
+      if (probe === 'auth')
+        throw new ApiError(502, 'UPSTREAM_ERROR', {
+          service: 'truenas',
+          message: 'truenas.clear.forbidden',
+        });
+      const detail = isUpstreamError(error) ? error.info.message : undefined;
+      throw new ApiError(502, 'UPSTREAM_ERROR', {
+        service: 'truenas',
+        message:
+          detail !== undefined && detail !== '' ? scrubAddresses(detail) : 'truenas.clear.failed',
       });
     }
   }

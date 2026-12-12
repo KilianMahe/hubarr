@@ -34,6 +34,8 @@ export const SETTING_KEYS = {
   host: 'host',
   /** Page Glances (`modules/glances`) : nom affiché, interfaces masquées. */
   glances: 'glances',
+  /** Service Audible (`modules/audible`, #459) : marché par défaut, intervalle du relevé. */
+  audible: 'audible',
   /** Connexion avec Plex (`modules/plex-auth`). */
   plexAuth: 'plex_auth',
   /** Identifiant client de Hubarr auprès de plex.tv, tiré une fois. */
@@ -53,8 +55,15 @@ export const SETTING_KEYS = {
   seerrRequestsSeen: 'seerr_requests_seen',
   /** État connu des téléchargements, pour leur fin (`modules/downloads-done`) ; jamais exporté. */
   downloadsCompleted: 'downloads_completed',
+  /** Dernier événement vu de l'historique de chaque *arr, pour les imports (`modules/media-imports`) ; jamais exporté. */
+  mediaImportsSeen: 'media_imports_seen',
   /** Alertes TrueNAS et pools dégradés déjà notifiés (`modules/truenas`) ; jamais exporté. */
   truenasNotified: 'truenas_notified',
+  /**
+   * API d'effacement des erreurs ZFS (`modules/truenas`, #456) : adresse et
+   * token ; jamais exporté.
+   */
+  truenasClearApi: 'truenas_clear_api',
 } as const;
 
 /** Clés construites : visibilité dans le menu, mise en page du dashboard (P1.5). */

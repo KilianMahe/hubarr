@@ -34,11 +34,11 @@ Chaptarr kann auf eine Hinzufügung auf mehrere Arten antworten, die Hubarr unve
 
 ## Buchseite
 
-Ein Klick auf ein Buch öffnet seine Seite unter `/livres/<id>`: Cover, Status, Format, Autor (Link zu dessen Seite, auch im Pfad oben), Erscheinungsdatum, Reihe, Seitenzahl oder Länge, Sprecher, Größe und Genres, dann **Dieses Buch suchen**, **Überwachen** und **Buch löschen** (mit oder ohne seine Dateien und optional zur Import-Ausschlussliste hinzugefügt). Darauf folgen die Zusammenfassung und die vorhandenen Dateien mit Pfad, Qualität und Größe. Auf dem Handy trägt eine unten fixierte Leiste die Aktionen.
+Ein Klick auf ein Buch öffnet seine Seite unter `/livres/<id>`: Cover, Status, Format, Autor (Link zu dessen Seite, auch im Pfad oben), Erscheinungsdatum, Reihe, Seitenzahl oder Länge, Sprecher, Größe und Genres, dann **Dieses Buch suchen**, **Überwachen** und **Buch löschen** (mit oder ohne seine Dateien und optional zur Import-Ausschlussliste hinzugefügt). Darauf folgen die Zusammenfassung und die vorhandenen Dateien mit Pfad, Qualität und Größe. Auf dem Handy trägt eine unten fixierte Leiste die Aktionen. Auf der Seite eines Buchs folgt **Auf Audible folgen** dem Buch oder seiner Reihe auf [Audible](./audible.md#aus-chaptarr-folgen), wenn dieser Dienst aktiviert ist.
 
 ## Autoren
 
-Der Tab **Autoren** (`/livres/auteurs`) zeigt jeden Autor mit seinem Porträt, den vorhandenen Büchern von den bekannten und ihre Anzahl; ein Suchfeld filtert die Liste. Die Seite eines Autors (`/livres/auteurs/<id>`) zeigt die Biografie, Genres und Links, die Überwachung **jedes Formats**, das für den Autor konfiguriert ist (Bücher, Hörbücher), **Überwachte Bücher suchen**, **Aktualisieren und scannen** und **Autor löschen** (alle seine Bücher, in beiden Formaten), dann seine Bücher, das neueste zuerst, jeweils mit Format, Status, Suche und Überwachung.
+Der Tab **Autoren** (`/livres/auteurs`) zeigt jeden Autor mit seinem Porträt, den vorhandenen Büchern von den bekannten und ihre Anzahl; ein Suchfeld filtert die Liste. Die Seite eines Autors (`/livres/auteurs/<id>`) zeigt die Biografie, Genres und Links, die Überwachung **jedes Formats**, das für den Autor konfiguriert ist (Bücher, Hörbücher), **Überwachte Bücher suchen**, **Aktualisieren und scannen** und **Autor löschen** (alle seine Bücher, in beiden Formaten), dann seine Bücher, das neueste zuerst, jeweils mit Format, Status, Suche und Überwachung. Auf der Seite eines Autors bietet **Auf Audible folgen** seine auf [Audible](./audible.md#aus-chaptarr-folgen) gefundenen Reihen an.
 
 ## Releases und Warteschlange
 

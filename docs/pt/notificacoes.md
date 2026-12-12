@@ -47,19 +47,22 @@ O Hubarr envia um pedido `POST` com um corpo JSON para o **Endereço de receçã
   "title": "Radarr unreachable",
   "message": "Radarr has not answered for 5 minutes.",
   "url": "https://example.com/hubarr/",
+  "image": null,
   "timestamp": "2026-12-01T12:00:00.000Z"
 }
 ```
 
-| Campo       | Conteúdo                                                                                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`   | Versão do corpo, `1`. Só muda se um campo for removido ou mudar de significado.                                                                                                                                                                                                       |
-| `id`        | Identificador único do envio, para ignorar um duplicado.                                                                                                                                                                                                                              |
-| `event`     | `service_down`, `service_up`, `update_available`, `hubarr_update`, `download_stalled`, `auto_action`, `truenas_alert`, `host_alert`, `seerr_request`, `download_completed`, `playback_alert`, `storage_full`, `weekly_digest`, `oidc_pending`, ou `test` (botão **Enviar um teste**). |
-| `severity`  | `error`, `warning`, `success` ou `info`.                                                                                                                                                                                                                                              |
-| `priority`  | De `1` (mínima) a `5` (urgente), conforme escolhido para o evento.                                                                                                                                                                                                                    |
-| `url`       | A página do Hubarr em causa, ou `null` sem endereço público.                                                                                                                                                                                                                          |
-| `timestamp` | Hora do evento (ISO 8601).                                                                                                                                                                                                                                                            |
+| Campo       | Conteúdo                                                                                                                                                                                                                                                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`   | Versão do corpo, `1`. Só muda se um campo for removido ou mudar de significado.                                                                                                                                                                                                                                            |
+| `id`        | Identificador único do envio, para ignorar um duplicado.                                                                                                                                                                                                                                                                   |
+| `event`     | `service_down`, `service_up`, `update_available`, `hubarr_update`, `download_stalled`, `auto_action`, `truenas_alert`, `host_alert`, `seerr_request`, `download_completed`, `media_imported`, `playback_alert`, `storage_full`, `weekly_digest`, `oidc_pending`, `audible_release`, ou `test` (botão **Enviar um teste**). |
+| `severity`  | `error`, `warning`, `success` ou `info`.                                                                                                                                                                                                                                                                                   |
+| `priority`  | De `1` (mínima) a `5` (urgente), conforme escolhido para o evento.                                                                                                                                                                                                                                                         |
+| `url`       | A página do Hubarr em causa, ou `null` sem endereço público.                                                                                                                                                                                                                                                               |
+| `image`     | Imagem pública do filme, série, álbum ou livro importado (cartaz do TMDB, capa) para **Multimédia importado**, ou a capa do livro para **Lançamento Audible**, `null` caso contrário.                                                                                                                                      |
+| `timestamp` | Hora do evento (ISO 8601).                                                                                                                                                                                                                                                                                                 |
+| `link`      | Só para **Lançamento Audible**: `{ "label": "Abrir na Audible", "url": "https://www.audible.com/pd/…" }`.                                                                                                                                                                                                                  |
 
 Cabeçalhos:
 
@@ -131,14 +134,26 @@ No separador **Eventos** de cada canal, cada tipo de evento está assinalado ou 
 | Alerta do host             | ativado, alta           | 6 horas                   |
 | Novo pedido Seerr          | desativado, predefinida | uma vez por pedido        |
 | Transferência concluída    | desativado, baixa       | uma vez por transferência |
+| Multimédia importado       | desativado, baixa       | uma vez por importação    |
 | Alerta de reprodução       | ativado, predefinida    | 1 hora                    |
 | Armazenamento quase cheio  | ativado, alta           | 1 semana por volume       |
 | Resumo semanal             | desativado, baixa       | uma vez por semana        |
 | Conta a aguardar aprovação | ativado, predefinida    | uma vez por conta         |
 
-Os eventos são produzidos pelas funcionalidades que os vigiam, à medida que ficam disponíveis: a [monitorização dos serviços](./monitorizacao.md) envia **Serviço inacessível** (após o atraso de alerta definido em **Definições → Automatização → Monitorização**, 5 minutos por predefinição), **Serviço de volta** e **Atualização disponível**, e **Nova versão do Hubarr** quando é publicada uma nova versão do Hubarr ([Aviso de nova versão](./primeiro-arranque.md#aviso-de-nova-versao)); as [transferências bloqueadas](./transferencias-bloqueadas.md) enviam **Transferência bloqueada** e, para as substituições automáticas, **Ação automática**; a importação automática das transferências do Radarr e do Sonarr envia **Ação automática**; os clientes de transferências (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet) enviam **Transferência concluída** quando uma transferência chega aos 100 %, verificado a cada 2 minutos; o [Seerr](./seerr.md) envia **Novo pedido Seerr** para cada novo pedido, verificado a cada 2 minutos; o [TrueNAS](./truenas.md) envia **Alerta TrueNAS** (pool com problemas, alerta crítico, CPU ou memória acima do limiar); a página [Host](./host.md) envia **Alerta do host** (CPU, memória ou temperatura acima do limiar, volume quase cheio); os [alertas de reprodução](./alertas-de-reproducao.md) enviam **Alerta de reprodução** (demasiadas transcodificações, largura de banda excedida, ficheiro 4K transcodificado); a [previsão de armazenamento](./monitorizacao.md#previsao-de-armazenamento) envia **Armazenamento quase cheio** quando um disco ou pool ficar cheio antes do alerta de armazenamento (30 dias por predefinição); o [resumo semanal](./resumo-semanal.md) envia **Resumo semanal** uma vez por semana, no dia e à hora definidos no cartão **Resumo semanal** de **Definições → Notificações** (segunda-feira, 9:00 por predefinição); o [início de sessão único](./utilizadores.md#aprovar-contas) envia **Conta a aguardar aprovação** quando uma pessoa desconhecida inicia sessão através do fornecedor OpenID Connect.
+Os eventos são produzidos pelas funcionalidades que os vigiam, à medida que ficam disponíveis: a [monitorização dos serviços](./monitorizacao.md) envia **Serviço inacessível** (após o atraso de alerta definido em **Definições → Automatização → Monitorização**, 5 minutos por predefinição), **Serviço de volta** e **Atualização disponível**, e **Nova versão do Hubarr** quando é publicada uma nova versão do Hubarr ([Aviso de nova versão](./primeiro-arranque.md#aviso-de-nova-versao)); as [transferências bloqueadas](./transferencias-bloqueadas.md) enviam **Transferência bloqueada** e, para as substituições automáticas, **Ação automática**; a importação automática das transferências do Radarr e do Sonarr envia **Ação automática**; os clientes de transferências (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet) enviam **Transferência concluída** quando uma transferência chega aos 100 %, verificado a cada 2 minutos; o [Seerr](./seerr.md) envia **Novo pedido Seerr** para cada novo pedido, verificado a cada 2 minutos; o [TrueNAS](./truenas.md) envia **Alerta TrueNAS** (pool com problemas, alerta crítico, CPU ou memória acima do limiar); a página [Host](./host.md) envia **Alerta do host** (CPU, memória ou temperatura acima do limiar, volume quase cheio); os [alertas de reprodução](./alertas-de-reproducao.md) enviam **Alerta de reprodução** (demasiadas transcodificações, largura de banda excedida, ficheiro 4K transcodificado); a [previsão de armazenamento](./monitorizacao.md#previsao-de-armazenamento) envia **Armazenamento quase cheio** quando um disco ou pool ficar cheio antes do alerta de armazenamento (30 dias por predefinição); o [resumo semanal](./resumo-semanal.md) envia **Resumo semanal** uma vez por semana, no dia e à hora definidos no cartão **Resumo semanal** de **Definições → Notificações** (segunda-feira, 9:00 por predefinição); o [início de sessão único](./utilizadores.md#aprovar-contas) envia **Conta a aguardar aprovação** quando uma pessoa desconhecida inicia sessão através do fornecedor OpenID Connect. A página [Audible](./audible.md) envia **Lançamento Audible** para as séries e livros que cada conta acompanha (só os acompanhamentos dos administradores chegam aos canais).
 
 Para estes dois eventos, o Hubarr memoriza o que já viu: a primeira verificação de um cliente ou do Seerr apenas regista o ponto da situação, nada do passado é enviado, e após um reinício os pedidos e as transferências concluídos enquanto o Hubarr estava parado são enviados uma vez, sem uma rajada de eventos antigos. Um torrent adicionado sobre dados já presentes (cross-seed, por exemplo) não é uma transferência concluída. Enquanto um cliente ou o Seerr estiver inacessível, nada é enviado e nada é esquecido.
+
+## Importações
+
+**Multimédia importado** avisa que o Radarr, Sonarr, Lidarr ou Chaptarr importou um filme, um episódio, um álbum ou um livro, verificado a cada 2 minutos. Define-se em dois níveis, que se somam (uma importação só é enviada uma vez por canal e por dispositivo):
+
+- **Por instância**: depois de assinalado o evento num canal (**Definições → Notificações**, separador **Eventos**) ou num dispositivo (**Perfil → Notificações**), surge por baixo a lista **Instâncias das importações**: cada importação das instâncias assinaladas é enviada. Um novo canal ou dispositivo começa com todas as instâncias assinaladas.
+- **Por item**: o botão de sino **Notificar-me dos lançamentos** na página de um filme, série, artista, álbum ou livro segue apenas esse item, para a sua conta: o filme assim que estiver disponível, cada novo episódio da série, cada novo álbum do artista, o álbum ou o livro assim que for importado. No telemóvel, o botão está no menu **Mais** da barra de ações. O envio é feito para todos os seus dispositivos subscritos, mesmo que o evento ou a instância não estejam aí assinalados: ative primeiro as notificações de um dispositivo (**Perfil → Notificações**). **Deixar de notificar**, no mesmo botão ou no cartão **Itens seguidos** do perfil, termina-o. Os itens seguidos por um administrador são também enviados para os canais que assinalaram **Multimédia importado**.
+
+Os episódios de uma mesma transferência (uma temporada completa) dão uma única notificação («Novos episódios: Severance», «3 episódios, temporada 2»), e as faixas de um álbum também: uma notificação por álbum. As melhorias de qualidade também são notificadas, indicadas como tal. A mensagem indica a qualidade e a instância, e um clique abre a página do item. O ntfy, o Discord e os webhooks mostram ainda o cartaz ou a capa: uma imagem pública (TMDB…), nunca o endereço dos seus próprios serviços.
+
+Tal como para as transferências, a primeira verificação de uma instância apenas regista o estado; após um reinício, as importações feitas enquanto o Hubarr esteve parado são enviadas uma vez (as das últimas 24 horas). Uma conta só recebe as importações das instâncias que pode ler. Um item seguido cuja instância foi eliminada, ou que foi retirado da sua instância, é esquecido automaticamente (verificado uma vez por dia).
 
 ## Notificações do navegador (web push)
 
@@ -146,15 +161,17 @@ Além dos canais, **cada conta** pode receber notificações diretamente no seu 
 
 Uma conta só recebe os eventos que o seu acesso permite, verificados de novo a cada envio (um acesso retirado interrompe de imediato as notificações correspondentes):
 
-| Evento                                           | Quem as pode receber                                    |
-| ------------------------------------------------ | ------------------------------------------------------- |
-| Serviço inacessível, de volta, atualização       | administradores                                         |
-| Ação automática, alerta de reprodução            | administradores                                         |
-| Armazenamento quase cheio, resumo semanal        | administradores                                         |
-| Alerta do host                                   | administradores                                         |
-| Transferência bloqueada, transferência concluída | acesso a pelo menos um cliente de transferências        |
-| Alerta TrueNAS                                   | acesso ao TrueNAS                                       |
-| Novo pedido Seerr                                | acesso de **Escrita** ao Seerr (quem aprova os pedidos) |
+| Evento                                           | Quem as pode receber                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------- |
+| Serviço inacessível, de volta, atualização       | administradores                                                        |
+| Ação automática, alerta de reprodução            | administradores                                                        |
+| Armazenamento quase cheio, resumo semanal        | administradores                                                        |
+| Alerta do host                                   | administradores                                                        |
+| Transferência bloqueada, transferência concluída | acesso a pelo menos um cliente de transferências                       |
+| Multimédia importado                             | acesso de **leitura** à instância (Radarr, Sonarr, Lidarr ou Chaptarr) |
+| Alerta TrueNAS                                   | acesso ao TrueNAS                                                      |
+| Novo pedido Seerr                                | acesso de **Escrita** ao Seerr (quem aprova os pedidos)                |
+| Lançamento Audible                               | acesso à Audible (acompanhamentos da própria conta)                    |
 
 Requisitos:
 

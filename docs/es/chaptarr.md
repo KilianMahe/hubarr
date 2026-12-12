@@ -34,11 +34,11 @@ Chaptarr puede responder a una adición de varias formas, que Hubarr muestra tal
 
 ## Página de un libro
 
-Al hacer clic en un libro se abre su página, en `/livres/<id>`: portada, estado, formato, autor (enlace a su página, también en la ruta de navegación), fecha de publicación, serie, número de páginas o duración, narrador, tamaño y géneros, y luego **Buscar este libro**, **Monitorizar** y **Eliminar el libro** (con o sin sus archivos, y opcionalmente añadido a la lista de exclusión de importación). Le sigue el resumen y después los archivos presentes con su ruta, calidad y tamaño. En móvil, una barra fija en la parte inferior lleva las acciones.
+Al hacer clic en un libro se abre su página, en `/livres/<id>`: portada, estado, formato, autor (enlace a su página, también en la ruta de navegación), fecha de publicación, serie, número de páginas o duración, narrador, tamaño y géneros, y luego **Buscar este libro**, **Monitorizar** y **Eliminar el libro** (con o sin sus archivos, y opcionalmente añadido a la lista de exclusión de importación). Le sigue el resumen y después los archivos presentes con su ruta, calidad y tamaño. En móvil, una barra fija en la parte inferior lleva las acciones. En la página de un libro, **Seguir en Audible** sigue el libro o su serie en [Audible](./audible.md#seguir-desde-chaptarr) cuando ese servicio está activado.
 
 ## Autores
 
-La pestaña **Autores** (`/livres/auteurs`) muestra todos los autores con su retrato, los libros presentes sobre los libros conocidos y su número de libros; un cuadro de búsqueda filtra la lista. La página de un autor (`/livres/auteurs/<id>`) muestra la biografía, los géneros y los enlaces, la monitorización de **cada formato** configurado para el autor (libros, audiolibros), **Buscar los libros monitorizados**, **Actualizar y analizar** y **Eliminar el autor** (todos sus libros, en ambos formatos), y luego sus libros del más reciente al más antiguo, cada uno con su formato, estado, búsqueda y monitorización.
+La pestaña **Autores** (`/livres/auteurs`) muestra todos los autores con su retrato, los libros presentes sobre los libros conocidos y su número de libros; un cuadro de búsqueda filtra la lista. La página de un autor (`/livres/auteurs/<id>`) muestra la biografía, los géneros y los enlaces, la monitorización de **cada formato** configurado para el autor (libros, audiolibros), **Buscar los libros monitorizados**, **Actualizar y analizar** y **Eliminar el autor** (todos sus libros, en ambos formatos), y luego sus libros del más reciente al más antiguo, cada uno con su formato, estado, búsqueda y monitorización. En la página de un autor, **Seguir en Audible** propone sus series encontradas en [Audible](./audible.md#seguir-desde-chaptarr).
 
 ## Lanzamientos y cola
 

@@ -374,6 +374,23 @@ export class ChaptarrClient extends ArrClient<ChaptarrPaths> {
     );
   }
 
+  /**
+   * Tous les événements depuis `date`, avec livre et auteur (notifications
+   * d'import, #458 : imports et suppressions pour mise à niveau).
+   */
+  async eventsSince(date: Date): Promise<ChaptarrHistoryResource[]> {
+    return (
+      (await this.api.get('/api/v1/history/since', {
+        query: {
+          date: `${date.toISOString().slice(0, 19)}Z`,
+          includeBook: true,
+          includeAuthor: true,
+        },
+        timeoutMs: CHAPTARR_LIBRARY_TIMEOUT_MS,
+      })) ?? []
+    );
+  }
+
   /** Événements « grabbed » d'un téléchargement : les livres visés par la release. */
   async grabHistory(downloadId: string): Promise<ChaptarrHistoryResource[]> {
     const page = await this.api.get('/api/v1/history', {

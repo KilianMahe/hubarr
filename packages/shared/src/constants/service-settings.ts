@@ -44,6 +44,11 @@ export interface ServiceSettingsSpec {
    * `allowSelfSigned` accepte un certificat TLS sans le vérifier (TrueNAS).
    */
   options?: readonly ServiceOptionKey[];
+  /**
+   * Service sans URL ni identifiant (Audible, #459) : désactivé tant que
+   * l'interrupteur « Activé » n'a pas été enregistré, « connecté » une fois activé.
+   */
+  keyless?: boolean;
 }
 
 export const SERVICE_OPTION_KEYS = ['allowSelfSigned'] as const;
@@ -228,7 +233,23 @@ export const SERVICE_SETTINGS = {
     toggleable: true,
     testable: true,
   },
+  // Audible (#459) : catalogue public, ni URL ni clé ; marché par défaut et
+  // intervalle du relevé dans les réglages propres au service (`audible`).
+  audible: {
+    label: 'Audible',
+    fields: [],
+    required: [],
+    toggleable: true,
+    testable: true,
+    keyless: true,
+  },
 } as const satisfies Record<ServiceId, ServiceSettingsSpec>;
+
+/** Service sans URL ni identifiant (`ServiceSettingsSpec.keyless`). */
+export function isKeylessService(id: ServiceId): boolean {
+  const spec: ServiceSettingsSpec = SERVICE_SETTINGS[id];
+  return spec.keyless === true;
+}
 
 /** Services à instances multiples (Radarr, Sonarr, Lidarr) : gérés par `/api/admin/instances`. */
 export const INSTANCE_TYPES = ['radarr', 'sonarr', 'lidarr'] as const;
@@ -245,7 +266,7 @@ export type FlatServiceId = Exclude<ServiceId, InstanceType>;
 export const SETTINGS_SERVICE_GROUPS = [
   {
     labelKey: 'admin.services.group.media',
-    ids: ['tmdb', 'radarr', 'sonarr', 'lidarr', 'chaptarr'],
+    ids: ['tmdb', 'radarr', 'sonarr', 'lidarr', 'chaptarr', 'audible'],
   },
   { labelKey: 'admin.services.group.indexers', ids: ['prowlarr', 'seerr'] },
   {

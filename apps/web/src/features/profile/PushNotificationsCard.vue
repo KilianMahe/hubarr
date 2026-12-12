@@ -51,6 +51,7 @@ onMounted(async () => {
 });
 
 const events = computed(() => query.data.value?.events ?? []);
+const importSourceList = computed(() => query.data.value?.importSources ?? []);
 const thisDevice = computed(
   () => query.data.value?.devices.find((device) => device.endpoint === endpoint.value) ?? null,
 );
@@ -75,6 +76,8 @@ const enable = useMutation({
         label: deviceLabel(navigator.userAgent),
         // Par défaut, les types actifs par défaut des canaux.
         events: data.events.filter((event) => NOTIFICATION_EVENT_SPECS[event].enabled),
+        // Imports (#458) : toutes les instances lisibles, reçues une fois l'événement coché.
+        importSources: data.importSources.map((source) => source.id),
       },
       webPushResponseSchema,
     );
@@ -92,8 +95,20 @@ const enable = useMutation({
 });
 
 const edit = useMutation({
-  mutationFn: ({ device, events }: { device: WebPushDevice; events: NotificationEvent[] }) =>
-    api.post(`${PUSH_URL}/${device.id}/edit`, { events }, webPushResponseSchema),
+  mutationFn: ({
+    device,
+    events,
+    importSources,
+  }: {
+    device: WebPushDevice;
+    events: NotificationEvent[];
+    importSources?: string[];
+  }) =>
+    api.post(
+      `${PUSH_URL}/${device.id}/edit`,
+      { events, ...(importSources === undefined ? {} : { importSources }) },
+      webPushResponseSchema,
+    ),
   onSuccess: received,
   onError: () => {
     notify.error('error.generic.message');
@@ -104,7 +119,22 @@ function toggle(event: NotificationEvent, on: boolean | null): void {
   const device = thisDevice.value;
   if (device === null) return;
   const next = on === true ? [...device.events, event] : device.events.filter((id) => id !== event);
-  edit.mutate({ device, events: next });
+  // Imports cochés sans instance choisie : toutes les instances lisibles.
+  const importSources =
+    event === 'media_imported' && on === true && device.importSources.length === 0
+      ? importSourceList.value.map((source) => source.id)
+      : undefined;
+  edit.mutate({ device, events: next, ...(importSources === undefined ? {} : { importSources }) });
+}
+
+function toggleSource(source: string, on: boolean | null): void {
+  const device = thisDevice.value;
+  if (device === null) return;
+  const importSources =
+    on === true
+      ? [...device.importSources, source]
+      : device.importSources.filter((id) => id !== source);
+  edit.mutate({ device, events: device.events, importSources });
 }
 
 const removing = ref<number | null>(null);
@@ -211,6 +241,29 @@ const dateOf = (iso: string) =>
             data-test="profile-push-event"
             @update:model-value="(on: boolean | null) => toggle(event, on)"
           />
+          <!-- Imports (#458) : instances dont les imports arrivent sur cet appareil. -->
+          <fieldset
+            v-if="thisDevice.events.includes('media_imported') && importSourceList.length > 0"
+            class="push-sources mb-2"
+            data-test="profile-push-import-sources"
+          >
+            <legend class="text-label-large">{{ t('profile.push.import_sources.title') }}</legend>
+            <p class="text-body-small text-muted mb-1">
+              {{ t('profile.push.import_sources.hint') }}
+            </p>
+            <v-checkbox
+              v-for="source in importSourceList"
+              :key="source.id"
+              :model-value="thisDevice.importSources.includes(source.id)"
+              :label="source.label"
+              :disabled="edit.isPending.value"
+              density="compact"
+              hide-details
+              :data-source="source.id"
+              data-test="profile-push-import-source"
+              @update:model-value="(on: boolean | null) => toggleSource(source.id, on)"
+            />
+          </fieldset>
         </div>
         <p v-else class="text-body-medium" data-test="profile-push-off">
           {{ t('profile.push.off_here') }}
@@ -285,3 +338,11 @@ const dateOf = (iso: string) =>
     </div>
   </SettingsCard>
 </template>
+
+<style scoped>
+.push-sources {
+  margin-inline-start: 40px;
+  padding: 0;
+  border: 0;
+}
+</style>

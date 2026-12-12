@@ -4,7 +4,8 @@
 // compte, rangés par usage et non plus par famille de services :
 // - en tête : Accueil, Découvrir, Calendrier, Demandes ;
 // - BIBLIOTHÈQUE : Films (Radarr), Séries (Sonarr), une ligne par instance
-//   active, ou un lien direct s'il n'y en a qu'une ; Maintenance pour les
+//   active, ou un lien direct s'il n'y en a qu'une ; Livres (Chaptarr),
+//   Audible ; Maintenance pour les
 //   admins (onglets Nettoyage et Fichiers orphelins) ;
 // - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité ;
 // - INFRASTRUCTURE : TrueNAS, Glances et Hôte (admins) ; Services (page Monitoring, compteur des
@@ -32,6 +33,7 @@ import {
   msDns,
   msDownload,
   msExplore,
+  msHeadphones,
   msHomeFill,
   msInbox,
   msLibraryMusic,
@@ -256,6 +258,15 @@ export function buildDrawerSections(
           'sidebar.nav.books',
           msMenuBook,
           [serviceRow(services, 'chaptarr')].filter((i) => i !== null),
+        )
+      : null,
+    // Audible (#459) : séries et livres audio suivis par le compte.
+    shown(services, 'audible')
+      ? group(
+          'audible',
+          'sidebar.nav.audible',
+          msHeadphones,
+          [serviceRow(services, 'audible')].filter((i) => i !== null),
         )
       : null,
   ];

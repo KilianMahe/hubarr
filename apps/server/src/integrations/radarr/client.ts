@@ -265,6 +265,19 @@ export class RadarrClient extends ArrClient<RadarrPaths> {
     );
   }
 
+  /**
+   * Tous les événements depuis `date`, avec leur film (notifications d'import,
+   * #458 : imports et suppressions pour mise à niveau).
+   */
+  async eventsSince(date: Date): Promise<RadarrHistoryResource[]> {
+    return (
+      (await this.api.get('/api/v3/history/since', {
+        query: { date: `${date.toISOString().slice(0, 19)}Z`, includeMovie: true },
+        timeoutMs: LIBRARY_TIMEOUT_MS,
+      })) ?? []
+    );
+  }
+
   /** Événements « grabbed » d'un téléchargement : le film pour lequel la release a été récupérée. */
   async grabHistory(downloadId: string): Promise<RadarrHistoryResource[]> {
     const page = await this.api.get('/api/v3/history', {

@@ -3,7 +3,7 @@
 // `AdminSettingsControllerTest` (secrets préservés), `AdminSettingsRemoveServiceTest`
 // et `AdminSettingsSaveKeepsServicesEnabledTest`, au niveau du stockage.
 
-import { SERVICE_SETTINGS, SERVICE_IDS } from '@hubarr/shared';
+import { isKeylessService, SERVICE_SETTINGS, SERVICE_IDS, type ServiceId } from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppDatabase } from '../../../src/db/client';
 import { createInstance, setInstanceEnabled } from '../../../src/modules/instances/instances';
@@ -77,8 +77,9 @@ describe('services configurés', () => {
   });
 
   it('chaque service testable a ses champs déclarés (AdminSettingsTestFieldsTest)', () => {
-    for (const spec of Object.values(SERVICE_SETTINGS)) {
-      expect(spec.fields.length).toBeGreaterThan(0);
+    for (const [id, spec] of Object.entries(SERVICE_SETTINGS)) {
+      // Un service sans clé (Audible) n'a aucun champ : seul l'interrupteur compte.
+      expect(spec.fields.length > 0 || isKeylessService(id as ServiceId)).toBe(true);
       for (const key of spec.required)
         expect(spec.fields.some((field) => field.key === key)).toBe(true);
     }

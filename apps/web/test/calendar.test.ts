@@ -200,6 +200,7 @@ describe('logique', () => {
       episodes: 2,
       albums: 1,
       books: 1,
+      audible: 0,
       premiere: false,
     });
     expect(summarize([premiere]).premiere).toBe(true);
@@ -507,6 +508,79 @@ describe('écran', () => {
     await settle();
     expect(router.currentRoute.value.name).toBe('chaptarr-book');
     expect(router.currentRoute.value.params.id).toBe('13');
+  });
+
+  it('tomes Audible (#460) : point, type, série et marché, état, suivi au clic', async () => {
+    fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] } },
+      }),
+      'GET /api/calendrier': () => ({
+        body: {
+          events: [
+            event({}),
+            event({
+              type: 'audible',
+              releaseType: 'audible',
+              title: 'Le Dernier Gardien',
+              seriesTitle: 'Les Chroniques du Phare',
+              authorName: 'Maëlle Kerbrat',
+              asin: 'B0PHARE103',
+              sequence: '3',
+              market: 'fr',
+              audibleState: 'announced',
+              downloadStatus: 'upcoming',
+              id: 7,
+              instanceSlug: 'audible',
+              instanceName: 'Audible',
+              instances: [{ slug: 'audible', name: 'Audible', id: 7, downloadStatus: 'upcoming' }],
+            }),
+          ],
+          totalFilms: 1,
+          totalEpisodes: 0,
+          totalAudible: 1,
+          radarrFailed: false,
+          sonarrFailed: false,
+          radarrConfigured: true,
+          sonarrConfigured: false,
+          audibleConfigured: true,
+        },
+      }),
+      'GET /api/audible': () => ({
+        body: { follows: [], market: 'fr', chaptarr: false, devices: 1, checking: false },
+      }),
+    });
+    const withAudible: BootstrapServices = {
+      ...services,
+      states: { ...services.states, audible: { configured: true, disabled: false } },
+    };
+    const { wrapper, router } = await mountApp(
+      '/calendrier?date=2026-11-25',
+      bootstrapOf({ user: ADMIN, services: withAudible }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.find('[data-test="calendar-banner"]').exists()).toBe(false);
+    const cell = wrapper.get('[data-day="2026-11-25"]');
+    expect(cell.findAll('.cal-dot').map((d) => d.attributes('data-kind'))).toEqual([
+      'film',
+      'audible',
+    ]);
+    expect(cell.attributes('aria-label')).toBe('Wednesday, November 25, 1 movie, 1 Audible book');
+    expect(wrapper.get('[data-test="calendar-legend"]').text()).toContain('Audible');
+    const items = wrapper.findAll('[data-test="calendar-event"]');
+    expect(items[1]?.text()).toContain('Le Dernier Gardien');
+    expect(items[1]?.text()).toContain('Les Chroniques du Phare · Book 3 · audible.fr');
+    expect(items[1]?.get('[data-test="calendar-event-status"]').text()).toBe('Announced');
+
+    await wrapper.get('[data-test="calendar-kind-audible"]').trigger('click');
+    await settle();
+    expect(wrapper.findAll('[data-test="calendar-event"]')).toHaveLength(1);
+
+    await wrapper.get('[data-test="calendar-event"]').trigger('click');
+    await settle();
+    expect(router.currentRoute.value.name).toBe('audible');
+    expect(router.currentRoute.value.query.suivi).toBe('7');
   });
 
   it('sorties déjà vues par le compte : atténuées, avec une coche', async () => {

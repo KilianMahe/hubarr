@@ -945,6 +945,13 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('../../features/truenas/TrueNasView.vue'),
         meta: { serviceIndex: true, service: 'truenas', titleKey: 'truenas.title' },
       },
+      // Audible (#459) : séries et livres audio suivis par le compte.
+      {
+        path: 'audible',
+        name: 'audible',
+        component: () => import('../../features/audible/AudibleView.vue'),
+        meta: { serviceIndex: true, service: 'audible', titleKey: 'audible.title' },
+      },
       // Glances (ticket #398, admins) : ressources et conteneurs d'une machine.
       {
         path: 'glances',

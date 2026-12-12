@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { historyState } from '../../app/router/history-state';
 import { useDisplay } from 'vuetify';
 import { pageReadOnly, vWrite } from '../../app/access';
 import { ApiError } from '../../app/api/client';
@@ -22,6 +23,8 @@ import { useNotifyStore } from '../../app/stores/notify';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
+import ImportFollowButton from '../../components/ImportFollowButton.vue';
+import { importFollowAction, readOnlyBar, useImportFollow } from '../profile/import-follows';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
@@ -66,6 +69,12 @@ const notFound = computed(
 );
 
 const title = computed(() => artist.value?.name ?? '');
+// « Me notifier des sorties » (#458) : chaque nouvel album importé de l'artiste.
+const importFollow = useImportFollow(() =>
+  artist.value
+    ? { kind: 'artist', slug: slug.value, itemId: artist.value.id, title: title.value }
+    : null,
+);
 const poster = computed(() =>
   artist.value
     ? musicImageUrl(slug.value, 'artist', artist.value.id, artist.value.poster, 500)
@@ -90,7 +99,7 @@ const meta = computed(() => {
 
 function goBack(): void {
   const library = router.resolve({ name: 'lidarr', params: { slug: slug.value } });
-  const back = (router.options.history.state as { back?: unknown } | null)?.back;
+  const back = (historyState(router) as { back?: unknown } | null)?.back;
   if (typeof back === 'string' && back.startsWith(library.path)) router.back();
   else void router.push(library);
 }
@@ -178,42 +187,47 @@ async function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean):
 
 // Barre d'actions fixe (mobile).
 useActionBar(() =>
-  smAndDown.value && artist.value && !pageReadOnly.value
-    ? {
-        primary: {
-          icon: msSearch,
-          label: t('music.actions.search_monitored'),
-          testId: 'artist-search',
-          loading: busy.search,
-          onClick: () => void search(),
-        },
-        items: [
-          {
-            icon: artist.value.monitored ? msBookmarkFill : msBookmark,
-            label: t(artist.value.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor'),
-            testId: 'artist-monitor',
-            loading: busy.monitor,
-            pressed: artist.value.monitored,
-            onClick: () => void toggleMonitor(),
+  smAndDown.value && artist.value && pageReadOnly.value
+    ? readOnlyBar(importFollowAction(importFollow, t))
+    : smAndDown.value && artist.value
+      ? {
+          primary: {
+            icon: msSearch,
+            label: t('music.actions.search_monitored'),
+            testId: 'artist-search',
+            loading: busy.search,
+            onClick: () => void search(),
           },
-        ],
-        more: [
-          {
-            icon: msRefresh,
-            label: t('music.actions.refresh'),
-            testId: 'artist-refresh',
-            onClick: () => void refresh(),
-          },
-          {
-            icon: msDelete,
-            label: t('music.actions.delete'),
-            testId: 'artist-delete',
-            color: 'error',
-            onClick: () => (deleteOpen.value = true),
-          },
-        ],
-      }
-    : null,
+          items: [
+            {
+              icon: artist.value.monitored ? msBookmarkFill : msBookmark,
+              label: t(
+                artist.value.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor',
+              ),
+              testId: 'artist-monitor',
+              loading: busy.monitor,
+              pressed: artist.value.monitored,
+              onClick: () => void toggleMonitor(),
+            },
+          ],
+          more: [
+            ...importFollowAction(importFollow, t),
+            {
+              icon: msRefresh,
+              label: t('music.actions.refresh'),
+              testId: 'artist-refresh',
+              onClick: () => void refresh(),
+            },
+            {
+              icon: msDelete,
+              label: t('music.actions.delete'),
+              testId: 'artist-delete',
+              color: 'error',
+              onClick: () => (deleteOpen.value = true),
+            },
+          ],
+        }
+      : null,
 );
 </script>
 
@@ -306,6 +320,7 @@ useActionBar(() =>
           data-test="artist-delete"
           @click="deleteOpen = true"
         />
+        <ImportFollowButton :follow="importFollow" />
       </template>
 
       <EmptyState v-if="notFound" :icon="msError" :title="t('music.errors.artist_not_found')" />

@@ -60,6 +60,48 @@ function disksOf(vdev: Record<string, unknown>): TrueNasPool['disks'] {
   });
 }
 
+/**
+ * Pool et périphérique ZFS d'un disque (`zpool clear <pool> <périphérique>`,
+ * #456), tirés de la topologie brute de `pool.query` : chemin du vdev
+ * (`/dev/disk/by-partuuid/…`), à défaut son `guid`, à défaut son nom ; `null`
+ * si le disque n'est dans aucun pool.
+ */
+export function findDiskDevice(
+  rawPools: unknown,
+  diskName: string,
+): { pool: string; device: string } | null {
+  if (!Array.isArray(rawPools)) return null;
+  const search = (nodes: unknown[]): Record<string, unknown> | null => {
+    for (const node of nodes.filter(isRecord)) {
+      const nested = Array.isArray(node.children) ? node.children : [];
+      if (nested.length > 0) {
+        const found = search(nested);
+        if (found !== null) return found;
+        continue;
+      }
+      const name = text(node.disk) ?? text(node.device) ?? text(node.name);
+      if (name === diskName && (node.type === undefined || node.type === 'DISK')) return node;
+    }
+    return null;
+  };
+  for (const pool of rawPools.filter(isRecord)) {
+    const poolName = text(pool.name);
+    if (poolName === null || !isRecord(pool.topology)) continue;
+    const vdevs = Object.values(pool.topology).flatMap((group): unknown[] =>
+      Array.isArray(group) ? (group as unknown[]) : [],
+    );
+    const node = search(vdevs);
+    if (node === null) continue;
+    const guid =
+      typeof node.guid === 'number' || typeof node.guid === 'bigint'
+        ? String(node.guid)
+        : text(node.guid);
+    const device = text(node.path) ?? guid ?? text(node.name);
+    if (device !== null) return { pool: poolName, device };
+  }
+  return null;
+}
+
 export function normalizePools(raw: unknown): TrueNasPool[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter(isRecord).map((pool) => {

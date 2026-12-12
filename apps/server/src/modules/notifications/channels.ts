@@ -36,6 +36,8 @@ export interface ChannelRow {
   enabled: boolean;
   target: NotifyTarget;
   events: NotificationEventConfigs;
+  /** Sources dont les imports sont envoyés (`media_imported`, #458). */
+  importSources: string[];
 }
 
 /** Saisie refusée : `admin.notifications.error_save.<reason>`. */
@@ -126,6 +128,14 @@ function readTarget(type: NotificationChannelType, stored: unknown): NotifyTarge
 
 type Row = typeof notificationChannel.$inferSelect;
 
+/** Lecture tolérante d'une liste de sources d'import : dédoublonnée, sans valeur invalide. */
+export function readImportSources(stored: unknown): string[] {
+  const list = z.array(z.unknown()).catch([]).parse(stored);
+  return [
+    ...new Set(list.filter((item): item is string => typeof item === 'string' && item !== '')),
+  ];
+}
+
 function fromRow(row: Row): ChannelRow | null {
   const type = z.enum(['ntfy', 'discord', 'pushover', 'webhook']).safeParse(row.type);
   if (!type.success) return null;
@@ -136,6 +146,7 @@ function fromRow(row: Row): ChannelRow | null {
     enabled: row.enabled,
     target: readTarget(type.data, row.config),
     events: readEvents(row.events),
+    importSources: readImportSources(row.importSources),
   };
 }
 
@@ -205,6 +216,7 @@ export function toPublicChannel(channel: ChannelRow): NotificationChannel {
     ready: isChannelReady(channel.target),
     config: publicConfig(channel.target),
     events: channel.events,
+    importSources: channel.importSources,
   };
 }
 
@@ -291,6 +303,7 @@ export function createChannel(db: DbExecutor, input: NotificationChannelCreate):
       enabled: input.enabled ?? true,
       config: target,
       events: patchEvents(defaultEvents(), input.events),
+      importSources: readImportSources(input.importSources),
     })
     .returning()
     .get();
@@ -310,9 +323,19 @@ export function updateChannel(
     enabled: patch.enabled ?? channel.enabled,
     target: patch.config === undefined ? channel.target : patchTarget(channel.target, patch.config),
     events: patchEvents(channel.events, patch.events),
+    importSources:
+      patch.importSources === undefined
+        ? channel.importSources
+        : readImportSources(patch.importSources),
   };
   db.update(notificationChannel)
-    .set({ name: next.name, enabled: next.enabled, config: next.target, events: next.events })
+    .set({
+      name: next.name,
+      enabled: next.enabled,
+      config: next.target,
+      events: next.events,
+      importSources: next.importSources,
+    })
     .where(eq(notificationChannel.id, channel.id))
     .run();
   return next;

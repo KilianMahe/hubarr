@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page TrueNAS : aperçu (relu toutes les 10 s), historique de la période,
-// seuils des notifications, alertes ignorées ou rétablies (#409) ; teintes
-// des états des pools et des alertes.
+// seuils des notifications, alertes ignorées ou rétablies (#409), erreurs
+// ZFS d'un disque effacées et réglages de l'API qui le permet (#456) ;
+// teintes des états des pools et des alertes.
 
 import {
   trueNasAlertActionSchema,
+  trueNasClearApiSchema,
+  trueNasClearApiTestSchema,
+  trueNasDiskClearSchema,
   trueNasHistorySchema,
   trueNasOverviewSchema,
   trueNasSettingsSchema,
   type TrueNasAlertLevel,
+  type TrueNasClearApiSave,
   type TrueNasDiskDetail,
   type TrueNasPool,
   type TrueNasRange,
@@ -61,6 +66,42 @@ export function useTrueNasAlertDismiss() {
         {},
         trueNasAlertActionSchema,
       ),
+    onSuccess: () => client.invalidateQueries({ queryKey: TRUENAS_KEY }),
+  });
+}
+
+/** Réglages de l'API d'effacement des erreurs ZFS (admins, boîte de réglages ouverte). */
+export function useTrueNasClearApi(enabled: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: [...TRUENAS_KEY, 'clear-api'] as const,
+    queryFn: ({ signal }) => api.get('/api/truenas/clear-api', trueNasClearApiSchema, signal),
+    enabled: () => toValue(enabled),
+  });
+}
+
+export function useTrueNasClearApiSave() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TrueNasClearApiSave) =>
+      api.post('/api/truenas/clear-api', body, trueNasClearApiSchema),
+    onSuccess: () => client.invalidateQueries({ queryKey: TRUENAS_KEY }),
+  });
+}
+
+/** « Tester » : valeurs du formulaire, vides → valeurs enregistrées. */
+export function useTrueNasClearApiTest() {
+  return useMutation({
+    mutationFn: (body: { url?: string; token?: string }) =>
+      api.post('/api/truenas/clear-api/test', body, trueNasClearApiTestSchema),
+  });
+}
+
+/** Efface les erreurs ZFS d'un disque (`zpool clear`, admins), puis relit l'aperçu. */
+export function useTrueNasDiskClear() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) =>
+      api.post(`/api/truenas/disks/${encodeURIComponent(name)}/clear`, {}, trueNasDiskClearSchema),
     onSuccess: () => client.invalidateQueries({ queryKey: TRUENAS_KEY }),
   });
 }

@@ -90,6 +90,7 @@ const SERVICE_OF_ROUTE: Record<string, Parameters<typeof isConfigured>[1]> = {
   tmdb: 'tmdb',
   prowlarr: 'prowlarr',
   chaptarr: 'chaptarr',
+  audible: 'audible',
   seerr: 'seerr',
   qbittorrent: 'qbittorrent',
   deluge: 'deluge',

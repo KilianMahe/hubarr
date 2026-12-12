@@ -30,6 +30,9 @@ export const TRUENAS_CRITICAL_LEVELS: readonly TrueNasAlertLevel[] = [
   'EMERGENCY',
 ];
 
+export const TRUENAS_CLEAR_ERRORS_STATES = ['off', 'unconfigured', 'ready'] as const;
+export type TrueNasClearErrorsState = (typeof TRUENAS_CLEAR_ERRORS_STATES)[number];
+
 export const trueNasDiskSchema = z.object({
   name: z.string(),
   status: z.string(),
@@ -182,6 +185,13 @@ export const trueNasOverviewSchema = z.object({
   disks: z.array(trueNasDiskDetailSchema),
   alerts: z.array(trueNasAlertSchema),
   settings: trueNasSettingsSchema,
+  /**
+   * Effacement des erreurs ZFS d'un disque (#456) : `off` sans la variable
+   * d'environnement qui l'active (rien n'apparaît) ; `unconfigured` : un admin
+   * peut renseigner l'API ; `ready` : adresse et token renseignés, un admin
+   * peut effacer les erreurs.
+   */
+  clearErrors: z.enum(TRUENAS_CLEAR_ERRORS_STATES),
 });
 export type TrueNasOverview = z.infer<typeof trueNasOverviewSchema>;
 
@@ -221,3 +231,58 @@ export const trueNasAlertActionSchema = z.object({ ok: z.literal(true) });
 export const trueNasHistoryQuerySchema = z.object({
   range: z.enum(TRUENAS_RANGES).catch('24h'),
 });
+
+/**
+ * API d'effacement des erreurs ZFS (`zpool clear`, #456) : petite API posée sur
+ * le NAS par l'utilisateur, l'API de TrueNAS n'ayant pas d'équivalent. Vue par
+ * un admin : adresse, token présent (jamais renvoyé).
+ */
+export const trueNasClearApiSchema = z.object({
+  url: z.string(),
+  hasToken: z.boolean(),
+});
+export type TrueNasClearApi = z.infer<typeof trueNasClearApiSchema>;
+
+const clearApiUrl = z.union([
+  z.literal(''),
+  z.url({ protocol: /^https?$/, error: 'truenas.clear_api.url_invalid' }).max(2048),
+]);
+
+/**
+ * `POST /api/truenas/clear-api` (admins). Champ absent : inchangé ; token vide :
+ * inchangé (les navigateurs vident les champs secrets) ; `clearToken` l'efface.
+ */
+export const trueNasClearApiSaveSchema = z.object({
+  url: z.string().trim().pipe(clearApiUrl).optional(),
+  token: z.string().trim().max(1024).optional(),
+  clearToken: z.boolean().optional(),
+});
+export type TrueNasClearApiSave = z.infer<typeof trueNasClearApiSaveSchema>;
+
+/** `POST /api/truenas/clear-api/test` : valeurs du formulaire, vides → valeurs enregistrées. */
+export const trueNasClearApiTestRequestSchema = z.object({
+  url: z.string().trim().pipe(clearApiUrl).optional(),
+  token: z.string().trim().max(1024).optional(),
+});
+export const TRUENAS_CLEAR_API_RESULTS = [
+  'ok',
+  'unconfigured',
+  'network',
+  'auth',
+  'unknown',
+] as const;
+export const trueNasClearApiTestSchema = z.object({
+  ok: z.boolean(),
+  category: z.enum(TRUENAS_CLEAR_API_RESULTS),
+});
+export type TrueNasClearApiTest = z.infer<typeof trueNasClearApiTestSchema>;
+
+/** `POST /api/truenas/disks/:name/clear` (admins) : nom du disque (`sda`, `nvme0n1`). */
+export const trueNasDiskParamsSchema = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/),
+});
+export const trueNasDiskClearSchema = z.object({ ok: z.literal(true) });

@@ -25,6 +25,7 @@ import {
   isDisplayOptionKey,
   isInstanceColorId,
   isInstanceType,
+  isKeylessService,
   isServiceId,
   SERVICE_IDS,
   type ExportCounts,
@@ -106,7 +107,8 @@ export function buildExport(db: Db, now: Date = new Date()): ConfigExport {
   const services: ConfigExport['services'] = {};
   for (const id of FLAT_IDS) {
     const config = readServiceConfig(db, id);
-    if (isSaved(config) || !config.enabled) {
+    // Un service sans clé est désactivé par défaut : seule son activation s'exporte.
+    if (isSaved(config, id) || (!config.enabled && !isKeylessService(id))) {
       services[id] = { url: config.url, user: config.user, enabled: config.enabled };
     }
   }

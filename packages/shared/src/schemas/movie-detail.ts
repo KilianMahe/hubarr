@@ -48,7 +48,7 @@ export const movieFileUpdateRequestSchema = z.object({
   qualityId: z.number().int().nonnegative().optional(),
   languages: z
     .array(z.object({ id: z.number().int(), name: z.string().max(100) }))
-    .min(1, { message: 'media.films.detail.pick_language' })
+    .min(1, { error: 'media.films.detail.pick_language' })
     .max(100)
     .optional(),
   releaseGroup: z.string().max(255).nullable().optional(),
@@ -244,7 +244,7 @@ export const movieAddRequestSchema = z
     searchForMovie: z.boolean().default(true),
   })
   .refine((body) => (body.path ?? '') !== '' || (body.rootFolderPath ?? '') !== '', {
-    message: 'media.films.modal.pick_quality_folder',
+    error: 'media.films.modal.pick_quality_folder',
     path: ['rootFolderPath'],
   });
 export type MovieAddRequest = z.input<typeof movieAddRequestSchema>;
@@ -256,7 +256,7 @@ export const movieAddResponseSchema = z.object({
 });
 
 export const personFollowRequestSchema = z.object({
-  personTmdbId: z.number().int().positive({ message: 'media.api.tmdb_id_missing' }),
+  personTmdbId: z.number().int().positive({ error: 'media.api.tmdb_id_missing' }),
   personName: z.string().max(500).default(''),
   type: z.enum(['cast', 'crew']).default('cast'),
   job: z.string().max(200).default(''),

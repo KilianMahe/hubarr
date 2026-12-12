@@ -293,6 +293,23 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
     );
   }
 
+  /**
+   * Tous les événements depuis `date`, avec série et épisode (notifications
+   * d'import, #458 : imports et suppressions pour mise à niveau).
+   */
+  async eventsSince(date: Date): Promise<SonarrHistoryResource[]> {
+    return (
+      (await this.api.get('/api/v3/history/since', {
+        query: {
+          date: `${date.toISOString().slice(0, 19)}Z`,
+          includeSeries: true,
+          includeEpisode: true,
+        },
+        timeoutMs: LIBRARY_TIMEOUT_MS,
+      })) ?? []
+    );
+  }
+
   async history(
     page = 1,
     pageSize = 50,

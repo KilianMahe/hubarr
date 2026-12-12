@@ -23,6 +23,7 @@ import {
   displayValuesSchema,
 } from './preferences';
 import { exportCountsSchema } from './backup';
+import { audibleSettingsSchema } from './audible';
 
 const FLAT_SERVICE_IDS = SERVICE_IDS.filter((id): id is FlatServiceId => !isInstanceType(id));
 
@@ -83,6 +84,8 @@ export const settingsResponseSchema = z.object({
   timezones: z.array(z.string()),
   dashboard: dashboardLayoutSchema,
   backup: exportCountsSchema,
+  /** Réglages du service Audible (#459). */
+  audible: audibleSettingsSchema,
 });
 export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
 
@@ -111,6 +114,7 @@ export const settingsSaveRequestSchema = z.object({
   sidebar: z.partialRecord(sidebarVisibilityIdSchema, z.boolean()).optional(),
   display: displayPatchSchema.optional(),
   dashboard: dashboardLayoutRequestSchema.optional(),
+  audible: audibleSettingsSchema.partial().optional(),
 });
 export type SettingsSaveRequest = z.infer<typeof settingsSaveRequestSchema>;
 

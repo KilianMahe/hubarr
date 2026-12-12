@@ -3,7 +3,7 @@
 // composants (design/cinema/DESIGN.md §4
 // Calendrier) : filtres (type, statuts, instances, non suivis, sous-types de
 // sortie) mémorisés dans le navigateur, grille du mois, résumé d'un jour
-// (points films / épisodes / albums / livres, nouvelle saison) et ordre de la liste du jour.
+// (points films / épisodes / albums / livres / tomes Audible, nouvelle saison) et ordre de la liste du jour.
 
 import {
   CALENDAR_DOWNLOAD_STATUSES,
@@ -21,7 +21,7 @@ export const calendarApi = {
 };
 
 /** Filtre de type de l'en-tête (segmenté). */
-export const KIND_FILTERS = ['all', 'film', 'episode', 'album', 'book'] as const;
+export const KIND_FILTERS = ['all', 'film', 'episode', 'album', 'book', 'audible'] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
 
 /** Sous-types de sortie d'un film (panneau Filtres). */
@@ -164,6 +164,8 @@ export interface DaySummary {
   episodes: number;
   albums: number;
   books: number;
+  /** Tomes des suivis Audible du compte (#460). */
+  audible: number;
   premiere: boolean;
 }
 
@@ -173,6 +175,7 @@ export interface CalendarColors {
   episode: string;
   album: string;
   book: string;
+  audible: string;
 }
 
 export function summarize(events: readonly CalendarEvent[]): DaySummary {
@@ -180,15 +183,17 @@ export function summarize(events: readonly CalendarEvent[]): DaySummary {
   let episodes = 0;
   let albums = 0;
   let books = 0;
+  let audible = 0;
   let premiere = false;
   for (const ev of events) {
     if (ev.type === 'film') films += 1;
     else if (ev.type === 'album') albums += 1;
     else if (ev.type === 'book') books += 1;
+    else if (ev.type === 'audible') audible += 1;
     else episodes += 1;
     premiere ||= isSeasonPremiere(ev);
   }
-  return { films, episodes, albums, books, premiere };
+  return { films, episodes, albums, books, audible, premiere };
 }
 
 const timeFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -215,16 +220,17 @@ export function minutesInZone(iso: string | null, timezone: string): number {
   return minutes;
 }
 
-/** Ordre des types dans la liste d'un jour : films, albums, livres, puis épisodes. */
+/** Ordre des types dans la liste d'un jour : films, albums, livres, tomes Audible, puis épisodes. */
 const TYPE_ORDER: Record<CalendarEvent['type'], number> = {
   film: 0,
   album: 1,
   book: 2,
-  episode: 3,
+  audible: 3,
+  episode: 4,
 };
 
 /**
- * Liste d'un jour : films d'abord, puis albums, livres, puis épisodes par heure de diffusion
+ * Liste d'un jour : films d'abord, puis albums, livres, tomes Audible, puis épisodes par heure de diffusion
  * **affichée** (fuseau d'affichage) : le jour d'un épisode est sa date de
  * diffusion locale de Sonarr, l'instant UTC ne suit donc pas l'ordre des heures.
  */
@@ -289,7 +295,7 @@ export function episodeRange(events: readonly CalendarEvent[]): string {
 
 /** Clé stable d'un événement (liste et tests). */
 export const eventKey = (ev: CalendarEvent) =>
-  `${ev.type}-${ev.instanceSlug}-${ev.id}-${ev.releaseType}-${ev.season}-${ev.episode}`;
+  `${ev.type}-${ev.instanceSlug}-${ev.id}-${ev.releaseType}-${ev.season}-${ev.episode}${ev.asin ? `-${ev.asin}` : ''}`;
 
 /** Lundi de la semaine d'un jour « AAAA-MM-JJ ». */
 export function startOfWeek(day: string): string {

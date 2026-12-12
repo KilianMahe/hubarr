@@ -85,7 +85,10 @@ export default async function globalSetup(): Promise<void> {
       truenas: { url: `${MOCKS_URL}/truenas`, apiKey: TRUENAS_KEY },
       // Mot de passe seul : utilisateur `glances` par défaut (ticket #398).
       glances: { url: `${MOCKS_URL}/glances`, password: GLANCES_PASSWORD },
+      // Sans clé : activé seulement (faux catalogue par HUBARR_AUDIBLE_API_URL, ticket #459).
+      audible: { enabled: true },
     },
+    audible: { market: 'fr' },
   });
   await mkdir('.auth', { recursive: true });
   await api.storageState({ path: '.auth/admin.json' });

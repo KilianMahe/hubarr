@@ -282,6 +282,23 @@ export class LidarrClient extends ArrClient<LidarrPaths> {
     );
   }
 
+  /**
+   * Tous les événements depuis `date`, avec album et artiste (notifications
+   * d'import, #458 : imports et suppressions pour mise à niveau).
+   */
+  async eventsSince(date: Date): Promise<LidarrHistoryResource[]> {
+    return (
+      (await this.api.get('/api/v1/history/since', {
+        query: {
+          date: `${date.toISOString().slice(0, 19)}Z`,
+          includeAlbum: true,
+          includeArtist: true,
+        },
+        timeoutMs: LIDARR_LIBRARY_TIMEOUT_MS,
+      })) ?? []
+    );
+  }
+
   /** Événements « grabbed » d'un téléchargement : les albums visés par la release. */
   async grabHistory(downloadId: string): Promise<LidarrHistoryResource[]> {
     const page = await this.api.get('/api/v1/history', {

@@ -34,11 +34,11 @@ Chaptarr may answer an addition in several ways, which Hubarr shows as they are:
 
 ## Book page
 
-Clicking a book opens its page, at `/livres/<id>`: cover, state, format, author (link to its page, also in the breadcrumb), release date, series, page count or length, narrator, size and genres, then **Search this book**, **Monitor** and **Delete the book** (with or without its files, and optionally added to the import exclusion list). The summary follows, then the files present with their path, quality and size. On mobile, a bar fixed at the bottom carries the actions.
+Clicking a book opens its page, at `/livres/<id>`: cover, state, format, author (link to its page, also in the breadcrumb), release date, series, page count or length, narrator, size and genres, then **Search this book**, **Monitor** and **Delete the book** (with or without its files, and optionally added to the import exclusion list). The summary follows, then the files present with their path, quality and size. On mobile, a bar fixed at the bottom carries the actions. On a book's page, **Follow on Audible** follows the book or its series on [Audible](./audible.md#follow-from-chaptarr) when that service is on.
 
 ## Authors
 
-The **Authors** tab (`/livres/auteurs`) shows every author with their portrait, the books present out of the books known, and their number of books; a search box filters the list. An author's page (`/livres/auteurs/<id>`) shows the biography, genres and links, the monitoring of **each format** configured for the author (books, audiobooks), **Search monitored books**, **Refresh and scan** and **Delete the author** (all their books, in both formats), then their books from the most recent, each with its format, state, search and monitoring.
+The **Authors** tab (`/livres/auteurs`) shows every author with their portrait, the books present out of the books known, and their number of books; a search box filters the list. An author's page (`/livres/auteurs/<id>`) shows the biography, genres and links, the monitoring of **each format** configured for the author (books, audiobooks), **Search monitored books**, **Refresh and scan** and **Delete the author** (all their books, in both formats), then their books from the most recent, each with its format, state, search and monitoring. On an author's page, **Follow on Audible** offers the author's series found on [Audible](./audible.md#follow-from-chaptarr).
 
 ## Releases and queue
 

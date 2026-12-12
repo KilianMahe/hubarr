@@ -410,6 +410,41 @@ describe('Fiche série', () => {
     }
   });
 
+  it('« Me notifier des sorties » : état lu, suivi puis retrait, compte en lecture seule (#458)', async () => {
+    const { fetch } = await mountSeries(
+      '/medias/sonarr/series/2',
+      detailRoutes({
+        'GET /api/profil/suivis/etat': () => ({ body: { following: false, devices: 0 } }),
+        'POST /api/profil/suivis/add': () => ({ body: { following: true, devices: 0 } }),
+        'POST /api/profil/suivis/remove': () => ({ body: { following: false, devices: 0 } }),
+      }),
+      {},
+      SONARR_READER,
+    );
+    const state = fetch.calls.find((call) => call.url.includes('/api/profil/suivis/etat'));
+    expect(state?.url).toContain('kind=series');
+    expect(state?.url).toContain('slug=sonarr');
+    expect(state?.url).toContain('itemId=2');
+    const button = () => document.querySelector('[data-test="import-follow"]');
+    expect(button()?.getAttribute('aria-label')).toBe(t('media.import_follow.follow'));
+    expect(button()?.getAttribute('aria-pressed')).toBe('false');
+    clickIn('[data-test="import-follow"]');
+    await settle();
+    const add = fetch.calls.find((call) => call.url.endsWith('/api/profil/suivis/add'));
+    expect(add?.body).toEqual({ kind: 'series', slug: 'sonarr', itemId: 2, title: 'Severance' });
+    expect(add?.headers['x-csrf-token']).toBe('csrf-1');
+    expect(button()?.getAttribute('aria-label')).toBe(t('media.import_follow.unfollow'));
+    expect(button()?.getAttribute('aria-pressed')).toBe('true');
+    // Aucun appareil abonné : le message invite à les activer dans le Profil.
+    expect(document.body.textContent).toContain(t('media.import_follow.no_device'));
+    clickIn('[data-test="import-follow"]');
+    await settle();
+    expect(
+      fetch.calls.find((call) => call.url.endsWith('/api/profil/suivis/remove'))?.body,
+    ).toEqual({ kind: 'series', slug: 'sonarr', itemId: 2 });
+    expect(button()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('page n° 195 : `/medias/:slug/series/:id` est la fiche (D130)', async () => {
     const { router } = await mountSeries('/medias/sonarr/series/2', detailRoutes());
     expect(router.currentRoute.value.name).toBe('sonarr-series');

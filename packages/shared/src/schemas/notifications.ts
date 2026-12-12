@@ -7,6 +7,7 @@
 // sauf le secret de signature d'un webhook, montré une fois à sa création.
 
 import { z } from 'zod';
+import { importSourceListSchema, importSourceSchema } from './media-imports';
 import { weeklyDigestScheduleSchema } from './weekly-digest';
 
 /** Types d'événements notifiables. */
@@ -21,10 +22,12 @@ export const NOTIFICATION_EVENTS = [
   'host_alert',
   'seerr_request',
   'download_completed',
+  'media_imported',
   'playback_alert',
   'storage_full',
   'weekly_digest',
   'oidc_pending',
+  'audible_release',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
@@ -132,6 +135,14 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     tags: ['tada'],
     repeatMinutes: 30 * DAY,
   },
+  // Imports des *arr (#458) : par instance cochée, et par élément suivi.
+  media_imported: {
+    priority: 2,
+    enabled: false,
+    severity: 'success',
+    tags: ['clapper'],
+    repeatMinutes: 30 * DAY,
+  },
   playback_alert: {
     priority: 3,
     enabled: true,
@@ -161,6 +172,15 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     enabled: true,
     severity: 'info',
     tags: ['bust_in_silhouette'],
+    repeatMinutes: 30 * DAY,
+  },
+  // Audible (#459) : tome annoncé, sorti ou date modifiée d'une série ou d'un
+  // livre suivi ; web push au compte qui suit, canaux pour les suivis des admins.
+  audible_release: {
+    priority: 3,
+    enabled: true,
+    severity: 'info',
+    tags: ['headphones'],
     repeatMinutes: 30 * DAY,
   },
 };
@@ -194,7 +214,7 @@ const httpUrl = z
   .trim()
   .max(2048)
   .refine((value) => value === '' || /^https?:\/\/[^\s/]+/i.test(value), {
-    message: 'admin.notifications.url_invalid',
+    error: 'admin.notifications.url_invalid',
   });
 
 export const notificationEventConfigSchema = z.object({
@@ -255,6 +275,8 @@ export const notificationChannelSchema = z.object({
   ready: z.boolean(),
   config: notificationChannelConfigSchema,
   events: notificationEventConfigsSchema,
+  /** Sources (instances) dont les imports sont envoyés (`media_imported`, #458). */
+  importSources: z.array(z.string()),
 });
 export type NotificationChannel = z.infer<typeof notificationChannelSchema>;
 
@@ -269,7 +291,7 @@ export const ntfyChannelSaveSchema = z.object({
     .string()
     .trim()
     .refine((value) => value === '' || NTFY_TOPIC_PATTERN.test(value), {
-      message: 'admin.notifications.topic_invalid',
+      error: 'admin.notifications.topic_invalid',
     })
     .optional(),
   auth: z.enum(NTFY_AUTH_MODES).optional(),
@@ -286,7 +308,7 @@ const pushoverKey = z
   .string()
   .trim()
   .refine((value) => value === '' || PUSHOVER_KEY_PATTERN.test(value), {
-    message: 'admin.notifications.pushover.key_invalid',
+    error: 'admin.notifications.pushover.key_invalid',
   })
   .optional();
 export const pushoverChannelSaveSchema = z.object({
@@ -318,6 +340,7 @@ export const notificationChannelUpdateSchema = z.object({
   enabled: z.boolean().optional(),
   config: notificationChannelConfigSaveSchema.optional(),
   events: eventsPatch,
+  importSources: importSourceListSchema.optional(),
 });
 export type NotificationChannelUpdate = z.infer<typeof notificationChannelUpdateSchema>;
 
@@ -326,6 +349,7 @@ export const notificationChannelCreateSchema = z.object({
   enabled: z.boolean().optional(),
   config: notificationChannelConfigSaveSchema,
   events: eventsPatch,
+  importSources: importSourceListSchema.optional(),
 });
 export type NotificationChannelCreate = z.infer<typeof notificationChannelCreateSchema>;
 
@@ -379,6 +403,8 @@ export const notificationsResponseSchema = z.object({
   /** Résumé de la semaine : jour, heure et prochain envoi (fuseau du serveur). */
   digest: weeklyDigestScheduleSchema.extend({ nextAt: z.iso.datetime() }),
   channels: z.array(notificationChannelSchema),
+  /** Sources d'import proposées aux canaux (instances actives des *arr, #458). */
+  importSources: z.array(importSourceSchema),
   /** Derniers envois, du plus récent au plus ancien (30 jours de rétention). */
   log: z.array(notificationLogEntrySchema),
 });

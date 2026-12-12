@@ -16,7 +16,7 @@ hero:
       link: /de/ueberblick
 features:
   - title: Eine Oberfläche
-    details: 21 Dienste, gesteuert über ihre APIs, eine Anmeldung, überall dieselbe Navigation. Deine Dienste bleiben, wie sie sind.
+    details: 22 Dienste, gesteuert über ihre APIs, eine Anmeldung, überall dieselbe Navigation. Deine Dienste bleiben, wie sie sind.
   - title: Für Mobilgeräte gemacht
     details: Schwebendes Dock, langer Druck, Ziehen zum Aktualisieren, als App installierbar (PWA).
   - title: Der Überblick

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Catalogue des 21 services pilotés par Hubarr et leur famille, qui
+// Catalogue des 22 services pilotés par Hubarr et leur famille, qui
 // ordonne le tiroir de navigation (ARRS, TÉLÉCHARGEMENTS, SERVEUR,
 // DEMANDES, AUTRES). L'ordre des clés est l'ordre d'affichage.
 
@@ -28,6 +28,8 @@ export const SERVICES = {
   tmdb: { family: 'others', multiInstance: false },
   truenas: { family: 'others', multiInstance: false },
   glances: { family: 'others', multiInstance: false },
+  // Catalogue public d'Audible (#459) : sans URL ni clé, suivis par compte.
+  audible: { family: 'others', multiInstance: false },
 } as const satisfies Record<string, { family: ServiceFamily; multiInstance: boolean }>;
 
 export type ServiceId = keyof typeof SERVICES;

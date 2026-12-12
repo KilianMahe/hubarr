@@ -59,6 +59,7 @@ export default {
           { text: 'Administración de Radarr/Sonarr', link: '/administracion-arr' },
           { text: 'Conectar Lidarr', link: '/lidarr' },
           { text: 'Conectar Chaptarr', link: '/chaptarr' },
+          { text: 'Seguir los lanzamientos de Audible', link: '/audible' },
           { text: 'Conectar Prowlarr', link: '/prowlarr' },
           { text: 'Conectar Bazarr', link: '/bazarr' },
           { text: 'Conectar qBittorrent', link: '/qbittorrent' },

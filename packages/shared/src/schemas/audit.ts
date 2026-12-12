@@ -78,6 +78,8 @@ export const AUDIT_ACTIONS = [
   // TrueNAS (#409)
   'truenas.alert_dismiss',
   'truenas.alert_restore',
+  // TrueNAS : erreurs ZFS d'un disque effacées (#456)
+  'truenas.disk_clear',
   // Administration de Hubarr
   'settings.update',
   'settings.import',

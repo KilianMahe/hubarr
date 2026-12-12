@@ -40,6 +40,8 @@ export function webhookPayload(message: NotifyMessage): object {
     title: message.title,
     message: message.message,
     url: message.click ?? null,
+    image: message.image ?? null,
+    ...(message.link === undefined ? {} : { link: message.link }),
     timestamp: message.at.toISOString(),
   };
 }

@@ -18,6 +18,7 @@ import {
   type NotificationChannel,
   type NotificationChannelConfigSave,
   type NotificationChannelResponse,
+  type ImportSource,
   type NotificationChannelType,
   type NotificationEventConfigs,
   type NotificationTestResponse,
@@ -44,6 +45,8 @@ const props = defineProps<{
   /** Canal modifié ; `null` pour un nouveau canal de type `type`. */
   channel: NotificationChannel | null;
   type: NotificationChannelType;
+  /** Instances proposées pour les imports (`media_imported`, #458). */
+  importSources: ImportSource[];
 }>();
 const emit = defineEmits<{ saved: [data: NotificationChannelResponse]; tested: [] }>();
 
@@ -65,6 +68,7 @@ interface Form {
   device: string;
   url: string;
   events: NotificationEventConfigs;
+  importSources: string[];
 }
 
 const form = reactive<Form>({
@@ -82,6 +86,7 @@ const form = reactive<Form>({
   device: '',
   url: '',
   events: defaultChannelEvents(),
+  importSources: [],
 });
 const tab = ref<'connection' | 'events'>('connection');
 const clear = ref<('token' | 'password')[]>([]);
@@ -127,6 +132,8 @@ function reset(channel: NotificationChannel | null): void {
         { ...(channel?.events[id] ?? defaultChannelEvents()[id]) },
       ]),
     ) as NotificationEventConfigs,
+    // Nouveau canal : toutes les instances, actives dès que l'événement est coché.
+    importSources: channel?.importSources.slice() ?? props.importSources.map((source) => source.id),
   });
   clear.value = [];
   baseline.value = JSON.stringify(body());
@@ -175,6 +182,7 @@ function body() {
     enabled: form.enabled,
     config: config(),
     events: channelEventsPayload(form.events),
+    importSources: [...form.importSources],
   };
 }
 
@@ -493,38 +501,63 @@ const hint = (field: Parameters<typeof savedHint>[0], fallback?: string) =>
             }}</template>
           </p>
           <v-list density="compact" lines="two" class="bg-transparent" data-test="channel-events">
-            <v-list-item
-              v-for="id in NOTIFICATION_EVENTS"
-              :key="id"
-              :data-event="id"
-              class="px-0 channel-event"
-            >
-              <template #prepend>
-                <v-checkbox-btn
-                  v-model="form.events[id].enabled"
-                  :aria-label="t(`admin.notifications.events.${id}.label`)"
-                  data-test="channel-event-enabled"
-                />
-              </template>
-              <v-list-item-title class="text-wrap">{{
-                t(`admin.notifications.events.${id}.label`)
-              }}</v-list-item-title>
-              <v-list-item-subtitle class="text-wrap">{{
-                t(`admin.notifications.events.${id}.hint`)
-              }}</v-list-item-subtitle>
-              <template v-if="prioritized" #append>
-                <v-select
-                  v-model="form.events[id].priority"
-                  :items="priorityItems"
-                  :aria-label="t('admin.notifications.priority_label')"
-                  :disabled="!form.events[id].enabled"
+            <template v-for="id in NOTIFICATION_EVENTS" :key="id">
+              <v-list-item :data-event="id" class="px-0 channel-event">
+                <template #prepend>
+                  <v-checkbox-btn
+                    v-model="form.events[id].enabled"
+                    :aria-label="t(`admin.notifications.events.${id}.label`)"
+                    data-test="channel-event-enabled"
+                  />
+                </template>
+                <v-list-item-title class="text-wrap">{{
+                  t(`admin.notifications.events.${id}.label`)
+                }}</v-list-item-title>
+                <v-list-item-subtitle class="text-wrap">{{
+                  t(`admin.notifications.events.${id}.hint`)
+                }}</v-list-item-subtitle>
+                <template v-if="prioritized" #append>
+                  <v-select
+                    v-model="form.events[id].priority"
+                    :items="priorityItems"
+                    :aria-label="t('admin.notifications.priority_label')"
+                    :disabled="!form.events[id].enabled"
+                    density="compact"
+                    hide-details
+                    class="channel-event__priority"
+                    data-test="channel-event-priority"
+                  />
+                </template>
+              </v-list-item>
+              <!-- Imports (#458) : instances dont les imports partent sur ce canal,
+                   sous la ligne de l'événement (case et priorité restent alignées). -->
+              <fieldset
+                v-if="id === 'media_imported' && form.events[id].enabled"
+                class="channel-event__sources"
+                data-test="channel-import-sources"
+              >
+                <legend class="text-label-large">
+                  {{ t('admin.notifications.import_sources.title') }}
+                </legend>
+                <p class="text-body-small text-muted mb-1">
+                  {{ t('admin.notifications.import_sources.hint') }}
+                </p>
+                <p v-if="importSources.length === 0" class="text-body-small">
+                  {{ t('admin.notifications.import_sources.none') }}
+                </p>
+                <v-checkbox
+                  v-for="source in importSources"
+                  :key="source.id"
+                  v-model="form.importSources"
+                  :value="source.id"
+                  :label="source.label"
                   density="compact"
                   hide-details
-                  class="channel-event__priority"
-                  data-test="channel-event-priority"
+                  :data-source="source.id"
+                  data-test="channel-import-source"
                 />
-              </template>
-            </v-list-item>
+              </fieldset>
+            </template>
           </v-list>
         </v-window-item>
       </v-window>
@@ -582,6 +615,11 @@ const hint = (field: Parameters<typeof savedHint>[0], fallback?: string) =>
 }
 .channel-event__priority {
   width: 140px;
+}
+.channel-event__sources {
+  margin: 0 0 8px;
+  padding: 0 0 0 40px;
+  border: 0;
 }
 @media (max-width: 599px) {
   .channel-event :deep(.v-list-item__append) {

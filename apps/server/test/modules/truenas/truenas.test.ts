@@ -4,12 +4,14 @@
 // pour 24.10, pas de repli sur un refus d'identifiants, `auth.login_ex` avec
 // un utilisateur), service (aperçu, santé, « Tester », version et mise à
 // jour, mesures et historique, notifications uniques), alertes ignorées
-// depuis Hubarr (#409).
+// depuis Hubarr (#409), erreurs ZFS d'un disque effacées par l'API posée sur
+// le NAS, activée par `HUBARR_TRUENAS_ZPOOL_CLEAR` (#456).
 
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   servicesHealthResponseSchema,
+  trueNasClearApiSchema,
   trueNasHistorySchema,
   trueNasOverviewSchema,
 } from '@hubarr/shared';
@@ -25,6 +27,7 @@ import {
   isInsecureUrl,
 } from '../../../src/integrations/truenas/client';
 import {
+  findDiskDevice,
   normalizeAlerts,
   normalizeDisks,
   normalizeInterfaces,
@@ -117,6 +120,36 @@ describe('normalisation', () => {
       lastScrub: { at: '1970-01-01T01:30:00.000Z', durationSeconds: 5400 },
       topology: { dataVdevs: 2, vdevType: 'RAIDZ1', width: 3, caches: 0, spares: 1 },
     });
+  });
+
+  it('périphérique ZFS d’un disque : chemin, à défaut guid, à défaut nom ; hors pool : null', () => {
+    const raw = [
+      { name: 'boot', topology: { data: [{ type: 'DISK', disk: 'sdz', guid: 42 }] } },
+      {
+        name: 'tank',
+        topology: {
+          data: [
+            {
+              type: 'RAIDZ1',
+              children: [
+                { type: 'DISK', disk: 'sda', path: '/dev/disk/by-partuuid/aa', guid: '1' },
+                { type: 'DISK', disk: 'sdb', guid: '987654321' },
+              ],
+            },
+          ],
+          cache: [{ type: 'DISK', disk: 'nvme0n1', name: 'nvme0n1p1', children: [] }],
+        },
+      },
+    ];
+    expect(findDiskDevice(raw, 'sda')).toEqual({
+      pool: 'tank',
+      device: '/dev/disk/by-partuuid/aa',
+    });
+    expect(findDiskDevice(raw, 'sdb')).toEqual({ pool: 'tank', device: '987654321' });
+    expect(findDiskDevice(raw, 'sdz')).toEqual({ pool: 'boot', device: '42' });
+    expect(findDiskDevice(raw, 'nvme0n1')).toEqual({ pool: 'tank', device: 'nvme0n1p1' });
+    expect(findDiskDevice(raw, 'sdq')).toBeNull();
+    expect(findDiskDevice(null, 'sda')).toBeNull();
   });
 
   it('alertes : ignorées retirées, les plus graves d’abord', () => {
@@ -297,13 +330,26 @@ describe('normalisation', () => {
 interface Fake {
   url: string;
   /** Pool `tank` dégradé, processeur affiché, alertes ignorées, droits refusés. */
-  state: { degraded: boolean; cpu: number; dismissed: Set<string>; readOnly: boolean };
+  state: {
+    degraded: boolean;
+    cpu: number;
+    dismissed: Set<string>;
+    readOnly: boolean;
+    /** Erreurs de lecture du disque `sda`. */
+    diskErrors: number;
+  };
   calls: string[];
   close(): Promise<void>;
 }
 
 async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake> {
-  const state = { degraded: false, cpu: 23.5, dismissed: new Set<string>(), readOnly: false };
+  const state = {
+    degraded: false,
+    cpu: 23.5,
+    dismissed: new Set<string>(),
+    readOnly: false,
+    diskErrors: 0,
+  };
   const calls: string[] = [];
   const server: Server = createServer();
   const wss = new WebSocketServer({ noServer: true });
@@ -416,7 +462,18 @@ async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake
               size: 1000,
               allocated: 400,
               free: 600,
-              topology: { data: [{ type: 'DISK', disk: 'sda', status: 'ONLINE', children: [] }] },
+              topology: {
+                data: [
+                  {
+                    type: 'DISK',
+                    disk: 'sda',
+                    path: '/dev/disk/by-partuuid/p-sda',
+                    status: 'ONLINE',
+                    stats: { read_errors: state.diskErrors },
+                    children: [],
+                  },
+                ],
+              },
             },
           ],
           'alert.list': [
@@ -754,5 +811,231 @@ describe('service', () => {
       hiddenInterfaces: [],
     });
     expect((await browser.post('/api/truenas/settings', { minutes: 0 })).statusCode).toBe(400);
+  });
+});
+
+// ── Effacement des erreurs ZFS (#456) ───────────────────────────────────────
+
+interface FakeClearApi {
+  url: string;
+  token: string;
+  /** Corps reçus par `POST /clear`. */
+  clears: unknown[];
+  /** Statut forcé de `POST /clear` (400 : disque introuvable). */
+  failWith: number | null;
+  close(): Promise<void>;
+}
+
+/** Fausse `zpool-clear-api` : `GET /pools`, `POST /clear`, token `Bearer`. */
+async function fakeClearApi(onClear: () => void): Promise<FakeClearApi> {
+  const fake: FakeClearApi = {
+    url: '',
+    token: 'zpool-token',
+    clears: [],
+    failWith: null,
+    close: async () => undefined,
+  };
+  const server = createServer((request, response) => {
+    const json = (status: number, body: unknown) => {
+      response.writeHead(status, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(body));
+    };
+    const auth = request.headers.authorization;
+    if (auth === undefined) {
+      json(403, { detail: 'Not authenticated' });
+    } else if (auth !== `Bearer ${fake.token}`) {
+      json(401, { detail: 'Token invalide' });
+    } else if (request.method === 'GET' && request.url === '/pools') {
+      json(200, { pools: ['boot-pool', 'tank'] });
+    } else if (request.method === 'POST' && request.url === '/clear') {
+      let raw = '';
+      request.on('data', (chunk: Buffer) => {
+        raw += chunk.toString();
+      });
+      request.on('end', () => {
+        fake.clears.push(JSON.parse(raw));
+        if (fake.failWith !== null) {
+          json(fake.failWith, { detail: 'cannot clear errors for /dev/x on 10.0.0.5' });
+          return;
+        }
+        onClear();
+        json(200, { success: true, command: 'zpool clear', output: '' });
+      });
+    } else {
+      json(404, { detail: 'Not Found' });
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  fake.url = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+  fake.close = () =>
+    new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+  return fake;
+}
+
+describe('effacement des erreurs ZFS (#456)', () => {
+  let fake: Fake;
+  let clearApi: FakeClearApi;
+  let database: AppDatabase;
+  let apps: FastifyInstance[];
+
+  async function start(enabled: boolean): Promise<{ app: FastifyInstance; browser: TestBrowser }> {
+    const app = buildApp({
+      database,
+      dataDir: UNUSED_DATA_DIR,
+      watchSyncIntervalMs: 0,
+      truenasZpoolClear: enabled,
+      ...noDns,
+    });
+    apps.push(app);
+    const browser = new TestBrowser(() => app);
+    expect((await browser.login({ email: EMAIL, password: PASSWORD })).statusCode).toBe(200);
+    return { app, browser };
+  }
+  const overview = async (browser: TestBrowser) =>
+    trueNasOverviewSchema.parse((await browser.get('/api/truenas')).json());
+
+  beforeEach(async () => {
+    apps = [];
+    fake = await fakeTrueNas();
+    clearApi = await fakeClearApi(() => {
+      fake.state.diskErrors = 0;
+    });
+    database = await createTestDatabase();
+    applyServicePatch(database.db, 'truenas', { url: fake.url, apiKey: KEY });
+    await createUser(database, { email: EMAIL, password: PASSWORD, role: 'admin' });
+  });
+
+  afterEach(async () => {
+    for (const app of apps) await app.close();
+    await fake.close();
+    await clearApi.close();
+  });
+
+  it('sans la variable d’environnement : rien n’apparaît, aucune route', async () => {
+    const { browser } = await start(false);
+    expect((await overview(browser)).clearErrors).toBe('off');
+    expect((await browser.get('/api/truenas/clear-api')).statusCode).toBe(404);
+    expect((await browser.post('/api/truenas/clear-api', { url: clearApi.url })).statusCode).toBe(
+      404,
+    );
+    expect((await browser.post('/api/truenas/disks/sda/clear', {})).statusCode).toBe(404);
+  });
+
+  it('réglages : token jamais renvoyé, vide conservé, effacé à la demande ; test', async () => {
+    const { browser } = await start(true);
+    expect((await overview(browser)).clearErrors).toBe('unconfigured');
+    expect(
+      trueNasClearApiSchema.parse((await browser.get('/api/truenas/clear-api')).json()),
+    ).toEqual({ url: '', hasToken: false });
+    // Test sans rien d'enregistré, puis avec les valeurs du formulaire.
+    expect((await browser.post('/api/truenas/clear-api/test', {})).json()).toEqual({
+      ok: false,
+      category: 'unconfigured',
+    });
+    expect(
+      (
+        await browser.post('/api/truenas/clear-api/test', { url: clearApi.url, token: 'faux' })
+      ).json(),
+    ).toEqual({ ok: false, category: 'auth' });
+    expect(
+      (
+        await browser.post('/api/truenas/clear-api/test', {
+          url: clearApi.url,
+          token: clearApi.token,
+        })
+      ).json(),
+    ).toEqual({ ok: true, category: 'ok' });
+
+    // Adresse invalide refusée.
+    expect((await browser.post('/api/truenas/clear-api', { url: 'ftp://nas' })).statusCode).toBe(
+      400,
+    );
+    const saved = await browser.post('/api/truenas/clear-api', {
+      url: clearApi.url,
+      token: clearApi.token,
+    });
+    expect(saved.json()).toEqual({ url: clearApi.url, hasToken: true });
+    expect(JSON.stringify(saved.json())).not.toContain(clearApi.token);
+    expect((await overview(browser)).clearErrors).toBe('ready');
+    // Test avec les valeurs enregistrées.
+    expect((await browser.post('/api/truenas/clear-api/test', {})).json()).toEqual({
+      ok: true,
+      category: 'ok',
+    });
+    // Token vide : conservé.
+    expect((await browser.post('/api/truenas/clear-api', { token: '' })).json()).toEqual({
+      url: clearApi.url,
+      hasToken: true,
+    });
+    // Effacé : plus de bouton.
+    expect((await browser.post('/api/truenas/clear-api', { clearToken: true })).json()).toEqual({
+      url: clearApi.url,
+      hasToken: false,
+    });
+    expect((await overview(browser)).clearErrors).toBe('unconfigured');
+    const refused = await browser.post('/api/truenas/disks/sda/clear', {});
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ message: 'truenas.clear.not_configured' });
+  });
+
+  it('effacement : chemin du vdev envoyé, aperçu relu ; erreurs traduites ; admins seulement', async () => {
+    const { browser, app } = await start(true);
+    await browser.post('/api/truenas/clear-api', { url: clearApi.url, token: clearApi.token });
+    fake.state.diskErrors = 4;
+    expect((await overview(browser)).disks.find((disk) => disk.name === 'sda')?.errors).toBe(4);
+
+    const cleared = await browser.post('/api/truenas/disks/sda/clear', {});
+    expect(cleared.statusCode).toBe(200);
+    expect(clearApi.clears).toEqual([{ pool: 'tank', disk: '/dev/disk/by-partuuid/p-sda' }]);
+    // Aperçu partagé relu : plus d'erreur.
+    expect((await overview(browser)).disks.find((disk) => disk.name === 'sda')?.errors).toBe(0);
+
+    // Disque hors pool, nom invalide.
+    const unknown = await browser.post('/api/truenas/disks/nvme0n1/clear', {});
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json()).toMatchObject({ message: 'truenas.clear.disk_unknown' });
+    expect((await browser.post('/api/truenas/disks/..%2Fetc/clear', {})).statusCode).toBe(400);
+
+    // Refus de l'API : son message, sans adresse.
+    clearApi.failWith = 400;
+    const failed = await browser.post('/api/truenas/disks/sda/clear', {});
+    expect(failed.statusCode).toBe(502);
+    expect(failed.json()).toMatchObject({
+      code: 'UPSTREAM_ERROR',
+      message: 'cannot clear errors for /dev/x on [address]',
+    });
+    clearApi.failWith = null;
+
+    // Token changé côté NAS : refus traduit.
+    clearApi.token = 'nouveau';
+    const forbidden = await browser.post('/api/truenas/disks/sda/clear', {});
+    expect(forbidden.statusCode).toBe(502);
+    expect(forbidden.json()).toMatchObject({ message: 'truenas.clear.forbidden' });
+
+    // API injoignable.
+    await clearApi.close();
+    const down = await browser.post('/api/truenas/disks/sda/clear', {});
+    expect(down.statusCode).toBe(503);
+    expect(down.json()).toMatchObject({ message: 'truenas.clear.unreachable' });
+
+    // Sans jeton CSRF, ou compte non admin : refusé.
+    const noCsrf = new TestBrowser(() => app);
+    noCsrf.cookie = browser.cookie;
+    expect((await noCsrf.post('/api/truenas/disks/sda/clear', {})).statusCode).toBe(403);
+    const userId = await createUser(database, {
+      email: 'user@example.com',
+      password: PASSWORD,
+      role: 'user',
+    });
+    grantPermissions(database, userId, { truenas: 'write' });
+    const user = new TestBrowser(() => app);
+    await user.login({ email: 'user@example.com', password: PASSWORD });
+    expect((await user.post('/api/truenas/disks/sda/clear', {})).statusCode).toBe(403);
+    expect((await user.get('/api/truenas/clear-api')).statusCode).toBe(403);
+    expect((await user.post('/api/truenas/clear-api', { url: '' })).statusCode).toBe(403);
   });
 });

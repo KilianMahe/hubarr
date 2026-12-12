@@ -239,7 +239,7 @@ export type SeriesWarningsResponse = z.infer<typeof seriesWarningsResponseSchema
 
 const seriesIds = z
   .array(z.number().int().positive())
-  .min(1, { message: 'media.api.no_series' })
+  .min(1, { error: 'media.api.no_series' })
   .max(10_000);
 
 export const seriesIdsRequestSchema = z.object({ seriesIds });
@@ -286,7 +286,7 @@ export const seriesAddRequestSchema = z.object({
   rootFolderPath: z
     .string()
     .trim()
-    .min(1, { message: 'media.series.add.pick_root_folder' })
+    .min(1, { error: 'media.series.add.pick_root_folder' })
     .max(4096),
   monitored: z.boolean().default(true),
   seasonFolder: z.boolean().default(true),
@@ -302,5 +302,5 @@ export const seriesAddResponseSchema = z.object({ ok: z.literal(true), series: s
 /** Import par lot (`POST /series/import`) : ressources Sonarr complètes, transmises telles quelles. */
 export const seriesImportBatchRequestSchema = z
   .array(z.record(z.string(), z.unknown()))
-  .min(1, { message: 'media.api.no_series' })
+  .min(1, { error: 'media.api.no_series' })
   .max(1_000);

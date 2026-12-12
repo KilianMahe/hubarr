@@ -106,6 +106,7 @@ export async function readVersion(
       return app.glances.version();
     case 'tmdb':
     case 'gluetun':
+    case 'audible':
       return null;
   }
 }

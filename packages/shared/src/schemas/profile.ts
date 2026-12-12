@@ -94,16 +94,16 @@ export type ProfileUpdateRequest = z.input<typeof profileUpdateRequestSchema>;
 export const dockSchema = z
   .array(z.enum(DOCK_ENTRIES))
   .max(DOCK_MAX_ENTRIES)
-  .refine((entries) => new Set(entries).size === entries.length, { message: 'duplicate' });
+  .refine((entries) => new Set(entries).size === entries.length, { error: 'duplicate' });
 
 const sidebarSectionsSchema = z
   .array(z.enum(SIDEBAR_SECTIONS))
   .max(SIDEBAR_SECTIONS.length)
-  .refine((list) => new Set(list).size === list.length, { message: 'duplicate' });
+  .refine((list) => new Set(list).size === list.length, { error: 'duplicate' });
 const sidebarItemsSchema = z
   .array(z.string().regex(SIDEBAR_ITEM_KEY_PATTERN))
   .max(SIDEBAR_MAX_ITEMS)
-  .refine((list) => new Set(list).size === list.length, { message: 'duplicate' });
+  .refine((list) => new Set(list).size === list.length, { error: 'duplicate' });
 
 /**
  * Menu PC du compte (ticket #408) : ordre des sections, ordre des entrées

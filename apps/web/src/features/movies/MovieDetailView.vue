@@ -40,6 +40,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, reactive, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { historyState } from '../../app/router/history-state';
 import { useDisplay } from 'vuetify';
 import { ApiError } from '../../app/api/client';
 import { useActionBar } from '../../app/service-chrome';
@@ -49,6 +50,8 @@ import EmptyState from '../../components/EmptyState.vue';
 import OpenInPlexLink from '../../components/OpenInPlexLink.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
+import ImportFollowButton from '../../components/ImportFollowButton.vue';
+import { importFollowAction, useImportFollow } from '../profile/import-follows';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailFacts from '../../components/ds/DetailFacts.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
@@ -136,7 +139,7 @@ function emitChanged(): void {
 /** Retour à la bibliothèque : arrière si on en vient, sinon navigation. */
 function goBack(): void {
   const library = router.resolve({ name: 'radarr', params: { slug: props.value.slug } });
-  const back = (router.options.history.state as { back?: unknown } | null)?.back;
+  const back = (historyState(router) as { back?: unknown } | null)?.back;
   if (typeof back === 'string' && back.startsWith(library.path)) router.back();
   else void router.push(library);
 }
@@ -150,6 +153,12 @@ const detail = useQuery({
   retry: false,
 });
 const movie = computed<MovieDetail | undefined>(() => detail.data.value);
+// « Me notifier des sorties » (#458) : imports de ce film.
+const importFollow = useImportFollow(() =>
+  movie.value
+    ? { kind: 'movie', slug: props.value.slug, itemId: movie.value.id, title: movie.value.title }
+    : null,
+);
 // « Vu » par l'utilisateur connecté (Tracearr, lot 7).
 const watchedIndex = useWatched();
 const watched = computed(() => {
@@ -851,6 +860,7 @@ useActionBar(() =>
           },
         ],
         more: [
+          ...importFollowAction(importFollow, t),
           {
             icon: msRefresh,
             label: t('media.films.detail.refresh_scan'),
@@ -974,6 +984,7 @@ function onFilesChanged(): void {
           data-test="movie-refresh"
           @click="runRefresh"
         />
+        <ImportFollowButton :follow="importFollow" />
       </template>
 
       <template v-if="movie" #tabs>

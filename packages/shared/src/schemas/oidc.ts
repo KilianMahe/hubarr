@@ -46,7 +46,7 @@ const issuerUrl = z
   .trim()
   .max(2048)
   .refine((value) => value === '' || /^https?:\/\/[^\s/]+/i.test(value), {
-    message: 'users.oidc.issuer_invalid',
+    error: 'users.oidc.issuer_invalid',
   });
 
 /**
@@ -63,7 +63,7 @@ export const oidcSettingsSaveSchema = z
     clearClientSecret: z.boolean().optional(),
   })
   .refine((value) => !value.enabled || (value.issuerUrl !== '' && value.clientId !== ''), {
-    message: 'users.oidc.required',
+    error: 'users.oidc.required',
     path: ['issuerUrl'],
   });
 export type OidcSettingsSave = z.input<typeof oidcSettingsSaveSchema>;

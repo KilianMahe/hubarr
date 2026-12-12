@@ -30,6 +30,7 @@ import {
   vapidKeys,
   type DeviceRow,
 } from './web-push';
+import { importSourcesFor } from '../media-imports/sources';
 
 const BASE = '/api/profil/notifications';
 const idParams = z.object({ id: z.coerce.number().int().positive() });
@@ -41,11 +42,15 @@ export const pushRoutes: FastifyPluginAsync = async (instance) => {
     if (request.user === null) throw new ApiError(401, 'UNAUTHENTICATED');
     return request.user.id;
   };
-  const snapshot = (id: number): WebPushResponse => ({
-    publicKey: vapidKeys(app.db).publicKey,
-    events: allowedEvents(app.db, id),
-    devices: listDevices(app.db, id).map(toPublicDevice),
-  });
+  const snapshot = (request: FastifyRequest): WebPushResponse => {
+    const id = userId(request);
+    return {
+      publicKey: vapidKeys(app.db).publicKey,
+      events: allowedEvents(app.db, id),
+      importSources: importSourcesFor(app.db, request.access),
+      devices: listDevices(app.db, id).map(toPublicDevice),
+    };
+  };
   const find = (request: FastifyRequest, id: number): DeviceRow => {
     const device = findDevice(app.db, userId(request), id);
     if (device === null)
@@ -56,7 +61,7 @@ export const pushRoutes: FastifyPluginAsync = async (instance) => {
 
   app.get(BASE, { config: { access: 'user' }, schema: response }, async (request, reply) => {
     void reply.header('cache-control', 'no-store');
-    return snapshot(userId(request));
+    return snapshot(request);
   });
 
   app.post(
@@ -78,7 +83,7 @@ export const pushRoutes: FastifyPluginAsync = async (instance) => {
         });
       }
       app.db.transaction((tx) => subscribeDevice(tx, id, request.body));
-      return snapshot(id);
+      return snapshot(request);
     },
   );
 
@@ -89,8 +94,13 @@ export const pushRoutes: FastifyPluginAsync = async (instance) => {
       schema: { params: idParams, body: webPushUpdateSchema, ...response },
     },
     async (request) => {
-      updateDeviceEvents(app.db, find(request, request.params.id), request.body.events);
-      return snapshot(userId(request));
+      updateDeviceEvents(
+        app.db,
+        find(request, request.params.id),
+        request.body.events,
+        request.body.importSources,
+      );
+      return snapshot(request);
     },
   );
 
@@ -99,7 +109,7 @@ export const pushRoutes: FastifyPluginAsync = async (instance) => {
     { config: { access: 'user', audit: false }, schema: { params: idParams, ...response } },
     async (request) => {
       deleteDevice(app.db, find(request, request.params.id).id);
-      return snapshot(userId(request));
+      return snapshot(request);
     },
   );
 

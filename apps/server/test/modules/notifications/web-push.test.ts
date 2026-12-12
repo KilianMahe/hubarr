@@ -317,6 +317,18 @@ describe('abonnements', () => {
     expect(webPushResponseSchema.parse(edited.json()).devices[0]?.events).toEqual([
       'download_stalled',
     ]);
+    // Sources d'import (#458) : enregistrées dédoublonnées, gardées si absentes.
+    const sources = await user.post(`${URL}/${id}/edit`, {
+      events: ['download_stalled'],
+      importSources: ['radarr:films', 'radarr:films'],
+    });
+    expect(webPushResponseSchema.parse(sources.json()).devices[0]?.importSources).toEqual([
+      'radarr:films',
+    ]);
+    const kept = await user.post(`${URL}/${id}/edit`, { events: [] });
+    expect(webPushResponseSchema.parse(kept.json()).devices[0]?.importSources).toEqual([
+      'radarr:films',
+    ]);
   });
 
   it('refuse un abonnement invalide', async () => {

@@ -74,6 +74,7 @@ const truenas = (overrides: Partial<TrueNasOverview> = {}): TrueNasOverview => (
   disks: [],
   alerts: [],
   settings: DEFAULT_TRUENAS_SETTINGS,
+  clearErrors: 'off',
   ...overrides,
 });
 

@@ -4,10 +4,11 @@
 // seuils ; installation 24.10 (seul `/websocket` répond) : repli automatique
 // sur l'API historique. Entrée « Infrastructure » du menu (desktop). Alerte
 // ignorée puis rétablie par « Annuler », bouton absent pour un compte simple
-// (#409).
+// (#409). Erreurs d'un disque effacées par la fausse API zpool-clear, après
+// confirmation ; réglages de l'API testés (#456).
 
 import { expect, test, type Page } from '@playwright/test';
-import { MOCKS_URL, TRUENAS_KEY } from './env';
+import { MOCKS_URL, TRUENAS_KEY, ZPOOL_CLEAR_TOKEN } from './env';
 import { userPage } from './nav';
 
 async function configure(page: Page, url: string) {
@@ -127,4 +128,54 @@ test('TrueNAS : alerte ignorée puis rétablie, réservé aux admins', async ({
   await expect(user.locator('[data-alert="a1"]')).toBeVisible();
   await expect(user.getByTestId('truenas-alert-dismiss')).toHaveCount(0);
   await context.close();
+});
+
+test('TrueNAS : erreurs d’un disque effacées (zpool clear)', async ({ page, browser }, info) => {
+  await page.request.post(`${MOCKS_URL}/truenas/__reset`);
+  await page.request.post(`${MOCKS_URL}/truenas/__disk-errors`, {
+    data: { disk: 'sdb', errors: 5 },
+  });
+  const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
+  const saveClearApi = (data: object) =>
+    page.request.post('/api/truenas/clear-api', { data, headers: { 'x-csrf-token': token } });
+  try {
+    // Réglages : adresse et token saisis, testés, enregistrés.
+    await page.goto('/truenas');
+    const sdb = page.getByTestId('truenas-disks').locator('[data-disk="sdb"]');
+    await expect(sdb).toContainText('5 erreurs');
+    await expect(page.getByTestId('truenas-disk-clear')).toHaveCount(0);
+    await page.getByTestId('truenas-settings').click();
+    await page.getByTestId('truenas-clear-url').locator('input').fill(`${MOCKS_URL}/zpool-clear`);
+    await page.getByTestId('truenas-clear-token').locator('input').fill('mauvais');
+    await page.getByTestId('truenas-clear-test').click();
+    await expect(page.getByTestId('truenas-clear-test-result')).toHaveText(
+      "Token refusé par l'API.",
+    );
+    await page.getByTestId('truenas-clear-token').locator('input').fill(ZPOOL_CLEAR_TOKEN);
+    await page.getByTestId('truenas-clear-test').click();
+    await expect(page.getByTestId('truenas-clear-test-result')).toHaveText('Connexion réussie');
+    await page.getByTestId('truenas-settings-save').click();
+    await expect(page.getByTestId('truenas-clear-url')).toBeHidden();
+
+    // Compte simple : pas de bouton. Vérifié avant l'effacement, sur l'état
+    // inchangé du mock : l'aperçu est en cache partagé entre comptes.
+    const { context, user } = await userPage(page, browser, info, 'truenas-zpool', {
+      truenas: 'write',
+    });
+    await user.goto('/truenas');
+    await expect(user.locator('[data-disk="sdb"]')).toContainText('5 erreurs');
+    await expect(user.getByTestId('truenas-disk-clear')).toHaveCount(0);
+    await context.close();
+
+    // Effacement : confirmation, puis plus d'erreur.
+    await sdb.getByTestId('truenas-disk-clear').click();
+    await expect(page.getByTestId('confirm')).toBeVisible();
+    await page.getByTestId('confirm').click();
+    await expect(page.getByTestId('toast-region')).toContainText('Erreurs de sdb effacées');
+    await expect(sdb).not.toContainText('erreur');
+    await expect(page.getByTestId('truenas-disk-clear')).toHaveCount(0);
+  } finally {
+    await saveClearApi({ url: '', clearToken: true });
+    await page.request.post(`${MOCKS_URL}/truenas/__reset`);
+  }
 });

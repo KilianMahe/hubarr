@@ -5,9 +5,15 @@
 // (connexion impossible, URL en clair), widgets processeur, mémoire, réseau
 // (une interface chacun) et pools (un par pool, synthèse du stockage
 // comprise), courbe d'aire de la période (mesures du monitoring), détail des
-// disques, alertes actives (ignorables par un admin, avec « Annuler » dans le
-// toast, #409) ; seuils des notifications (admins).
-import { TRUENAS_RANGES, type TrueNasHistory, type TrueNasRange } from '@hubarr/shared';
+// disques (erreurs ZFS effaçables par un admin après confirmation, #456),
+// alertes actives (ignorables par un admin, avec « Annuler » dans le toast,
+// #409) ; seuils des notifications (admins).
+import {
+  TRUENAS_RANGES,
+  type TrueNasDiskDetail,
+  type TrueNasHistory,
+  type TrueNasRange,
+} from '@hubarr/shared';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
@@ -16,6 +22,7 @@ import { apiErrorText } from '../../app/api/error-text';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import AreaChart from '../../components/AreaChart.vue';
+import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
@@ -32,6 +39,7 @@ import {
   alertTone,
   uptimeParts,
   useTrueNasAlertDismiss,
+  useTrueNasDiskClear,
   useTrueNasHistory,
   useTrueNasOverview,
   useTrueNasSettingsSave,
@@ -89,6 +97,23 @@ async function dismissAlert(id: string): Promise<void> {
       },
     },
   });
+}
+const diskClear = useTrueNasDiskClear();
+const clearTarget = ref<TrueNasDiskDetail | null>(null);
+const clearOpen = ref(false);
+const canClearDisks = computed(() => session.isAdmin && data.value?.clearErrors === 'ready');
+function askClear(disk: TrueNasDiskDetail): void {
+  clearTarget.value = disk;
+  clearOpen.value = true;
+}
+/** `zpool clear` du disque confirmé, puis relecture de l'aperçu. */
+async function clearDisk(disk: TrueNasDiskDetail): Promise<void> {
+  try {
+    await diskClear.mutateAsync(disk.name);
+    notify.success('truenas.clear.done', { disk: disk.name }, { history: false });
+  } catch (error) {
+    notify.error('common.labels.text', { text: apiErrorText(error, t, 'truenas.clear.failed') });
+  }
 }
 const subtitle = computed(() => {
   const current = data.value;
@@ -273,7 +298,13 @@ const chartEmpty = computed(() => {
 
         <template v-if="data.disks.length > 0">
           <h2 class="hb-section-title mb-3">{{ t('truenas.disks') }}</h2>
-          <DisksSection :disks="data.disks" class="mb-6" />
+          <DisksSection
+            :disks="data.disks"
+            :can-clear="canClearDisks"
+            :clearing="diskClear.isPending.value"
+            class="mb-6"
+            @clear="askClear"
+          />
         </template>
 
         <h2 class="hb-section-title mb-3">{{ t('truenas.alerts') }}</h2>
@@ -325,6 +356,15 @@ const chartEmpty = computed(() => {
       v-model="settingsOpen"
       :settings="data.settings"
       :interfaces="data.interfaces.map((item) => item.name)"
+      :clear-errors="data.clearErrors"
+    />
+    <ConfirmDialog
+      v-model="clearOpen"
+      :message="clearTarget ? t('truenas.clear.confirm', { disk: clearTarget.name }) : ''"
+      :confirm-label="t('truenas.clear.action')"
+      danger
+      focus-cancel
+      @confirm="clearTarget && clearDisk(clearTarget)"
     />
   </v-container>
 </template>

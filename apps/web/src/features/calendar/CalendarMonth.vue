@@ -3,7 +3,7 @@
 // Carte du mois du calendrier (design/cinema/DESIGN.md §4 Calendrier,
 // `PC-Calendrier`, `B2-Agenda`) : grille à points, conçue pour 1 000+ sorties
 // par mois. Une case ne montre aucun titre : numéro centré, un point par type
-// présent (films, épisodes, albums, livres) et l'étiquette « Nouv. saison »
+// présent (films, épisodes, albums, livres, tomes Audible) et l'étiquette « Nouv. saison »
 // au-dessus du numéro, sur toutes les tailles (#319) ; le détail est dans
 // l'`aria-label` et la liste du jour. Chaque case est un vrai bouton
 // (`aria-pressed` : jour choisi, `aria-current` : aujourd'hui). Cases de 68 px
@@ -33,8 +33,10 @@ const props = withDefaults(
     showAlbums?: boolean;
     /** Légende des livres (Chaptarr lisible, lot 36c). */
     showBooks?: boolean;
+    /** Légende des tomes Audible (suivis du compte, #460). */
+    showAudible?: boolean;
   }>(),
-  { showFilms: true, showEpisodes: true, showAlbums: false, showBooks: false },
+  { showFilms: true, showEpisodes: true, showAlbums: false, showBooks: false, showAudible: false },
 );
 const emit = defineEmits<{ select: [day: string]; shift: [delta: -1 | 1]; today: [] }>();
 const { t, locale } = useI18n();
@@ -52,12 +54,13 @@ const cells = computed(() =>
   monthGrid(year.value, monthIndex.value).map((cell) => {
     const summary = summarize(props.days.get(cell.day) ?? []);
     const parts = [dayHeading(cell.day, locale.value)];
-    if (summary.films + summary.episodes + summary.albums + summary.books === 0) {
+    if (summary.films + summary.episodes + summary.albums + summary.books + summary.audible === 0) {
       parts.push(t('calendar.day.empty'));
     }
     if (summary.films > 0) parts.push(t('calendar.day.films', { count: summary.films }));
     if (summary.albums > 0) parts.push(t('calendar.day.albums', { count: summary.albums }));
     if (summary.books > 0) parts.push(t('calendar.day.books', { count: summary.books }));
+    if (summary.audible > 0) parts.push(t('calendar.day.audible', { count: summary.audible }));
     if (summary.episodes > 0) parts.push(t('calendar.day.episodes', { count: summary.episodes }));
     if (summary.premiere) parts.push(t('calendar.legend.premiere_hint'));
     return { ...cell, summary, label: parts.join(', ') };
@@ -156,6 +159,12 @@ const cells = computed(() =>
             data-kind="book"
             :style="{ background: colors.book }"
           />
+          <span
+            v-if="cell.summary.audible > 0"
+            class="cal-dot"
+            data-kind="audible"
+            :style="{ background: colors.audible }"
+          />
         </span>
       </button>
     </div>
@@ -179,6 +188,11 @@ const cells = computed(() =>
       <span v-if="showBooks" class="cal-legend__item"
         ><span class="cal-dot" :style="{ background: colors.book }" />{{
           t('calendar.legend.book')
+        }}</span
+      >
+      <span v-if="showAudible" class="cal-legend__item"
+        ><span class="cal-dot" :style="{ background: colors.audible }" />{{
+          t('calendar.legend.audible')
         }}</span
       >
       <span class="cal-legend__item" data-test="calendar-legend-premiere"

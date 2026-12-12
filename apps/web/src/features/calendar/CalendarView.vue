@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Calendrier (design/cinema/DESIGN.md §4 Calendrier, `PC-Calendrier`,
 // `B2-Agenda`) : sorties Radarr, épisodes Sonarr, albums Lidarr et livres
-// Chaptarr de toutes les instances, dédoublonnés par le serveur. Carte du mois
+// Chaptarr de toutes les instances, dédoublonnés par le serveur, et tomes
+// annoncés des suivis Audible du compte (#460). Carte du mois
 // à points (aucun titre dans la grille, conçue pour 1 000+ sorties, 640 px au
 // plus) et liste du jour choisi, à droite sur grand écran, dessous sinon.
 // En-tête PC : type en puces, « Filtres · N » (statuts, instances, non suivis,
@@ -10,8 +11,13 @@
 // Filtres à pastille de compteur, qui ouvre une feuille du bas (type et iCal
 // compris). `?date=AAAA-MM-JJ` choisit le jour à l'ouverture.
 // Bannières « injoignable » par service ; une sortie ouvre l'aperçu rapide
-// (film, série) ou la fiche de l'album.
-import { CHAPTARR_CALENDAR_SLUG, dayInZone, type CalendarEvent } from '@hubarr/shared';
+// (film, série), la fiche de l'album ou du livre, ou le suivi Audible.
+import {
+  AUDIBLE_CALENDAR_SLUG,
+  CHAPTARR_CALENDAR_SLUG,
+  dayInZone,
+  type CalendarEvent,
+} from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -103,6 +109,7 @@ const colors = computed(() => ({
   episode: serviceColor('sonarr', theme.dark.value),
   album: serviceColor('lidarr', theme.dark.value),
   book: serviceColor('chaptarr', theme.dark.value),
+  audible: serviceColor('audible', theme.dark.value),
 }));
 /** Films et épisodes proposés quand Radarr, ou Sonarr, est lisible. */
 const showFilms = computed(() => query.data.value?.radarrConfigured !== false);
@@ -111,6 +118,8 @@ const showEpisodes = computed(() => query.data.value?.sonarrConfigured !== false
 const showAlbums = computed(() => query.data.value?.lidarrConfigured === true);
 /** Livres proposés quand Chaptarr est lisible (lot 36c). */
 const showBooks = computed(() => query.data.value?.chaptarrConfigured === true);
+/** Tomes Audible proposés quand le compte suit au moins un élément (#460). */
+const showAudible = computed(() => query.data.value?.audibleConfigured === true);
 /** Puces de type (`calendar-kind-*`), point de couleur du service en repère. */
 const kindOptions = computed<FilterChipOption<KindFilter>[]>(() => [
   { value: 'all', label: t('calendar.filter.all') },
@@ -132,6 +141,15 @@ const kindOptions = computed<FilterChipOption<KindFilter>[]>(() => [
   ...(showBooks.value
     ? [{ value: 'book' as const, label: t('calendar.legend.book'), dot: colors.value.book }]
     : []),
+  ...(showAudible.value
+    ? [
+        {
+          value: 'audible' as const,
+          label: t('calendar.legend.audible'),
+          dot: colors.value.audible,
+        },
+      ]
+    : []),
 ]);
 const kind = computed({
   get: () => filters.value.kind,
@@ -142,7 +160,8 @@ const kind = computed({
 
 /**
  * Instances lisibles, avec leur couleur de repère (filtre et liste du jour) ;
- * Chaptarr, instance unique, sous son repère fixe (`chaptarr`, lot 36c).
+ * Chaptarr, instance unique, sous son repère fixe (`chaptarr`, lot 36c), de
+ * même qu'Audible (`audible`, #460).
  */
 const instances = computed(() => [
   ...(['radarr', 'sonarr', 'lidarr'] as const).flatMap((service) =>
@@ -156,6 +175,9 @@ const instances = computed(() => [
   ),
   ...(showBooks.value
     ? [{ slug: CHAPTARR_CALENDAR_SLUG, name: 'Chaptarr', color: colors.value.book }]
+    : []),
+  ...(showAudible.value
+    ? [{ slug: AUDIBLE_CALENDAR_SLUG, name: 'Audible', color: colors.value.audible }]
     : []),
 ]);
 const instanceColors = computed(() => new Map(instances.value.map((row) => [row.slug, row.color])));
@@ -175,6 +197,11 @@ function open(ev: CalendarEvent): void {
   }
   if (ev.type === 'book') {
     void router.push({ name: 'chaptarr-book', params: { id: String(ev.id) } });
+    return;
+  }
+  if (ev.type === 'audible') {
+    // Détail du suivi sur la page Audible (`?suivi=`).
+    void router.push({ name: 'audible', query: { suivi: String(ev.id) } });
     return;
   }
   openQuickLook({
@@ -206,7 +233,8 @@ const banner = computed(() => {
     !data.radarrConfigured &&
     !data.sonarrConfigured &&
     data.lidarrConfigured !== true &&
-    data.chaptarrConfigured !== true
+    data.chaptarrConfigured !== true &&
+    data.audibleConfigured !== true
   ) {
     return 'none';
   }
@@ -351,6 +379,7 @@ async function copyIcal(): Promise<void> {
         :show-episodes="showEpisodes"
         :show-albums="showAlbums"
         :show-books="showBooks"
+        :show-audible="showAudible"
         class="calendar-page__month"
         @select="(day: string) => (selected = day)"
         @shift="shift"

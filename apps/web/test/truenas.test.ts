@@ -2,7 +2,7 @@
 // Page TrueNAS (lot 5) : teintes et durées ; écran monté (jauges `meter`,
 // pools et disques, scrub, alertes, courbe de la période, avertissement
 // d'URL en clair, erreur de connexion, seuils) ; entrée « Infrastructure »
-// du menu.
+// du menu ; erreurs ZFS d'un disque effacées et réglages de l'API (#456).
 
 import type { BootstrapServices, TrueNasOverview } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
@@ -129,6 +129,7 @@ const OVERVIEW: TrueNasOverview = {
     { id: 'k', level: 'WARNING', message: 'Sans uuid', at: null, dismissable: false },
   ],
   settings: { cpuPercent: 90, memoryPercent: 90, minutes: 10, hiddenInterfaces: ['enp6s0'] },
+  clearErrors: 'off',
 };
 
 const HISTORY = {
@@ -425,5 +426,117 @@ describe('alertes ignorées (#409)', () => {
     await settle();
     expect(wrapper.find('[data-alert="a"]').exists()).toBe(true);
     expect(wrapper.find('[data-test="truenas-alert-dismiss"]').exists()).toBe(false);
+  });
+});
+
+describe('effacement des erreurs des disques (#456)', () => {
+  function routes(clearErrors: TrueNasOverview['clearErrors'], calls: FakeCall[]) {
+    return fakeFetch({
+      'GET /api/health/services': () => ({
+        body: { services: {}, instances: { radarr: [], sonarr: [] }, ok: 0, total: 0 },
+      }),
+      'GET /api/truenas': () => ({ body: { ...OVERVIEW, clearErrors } }),
+      'GET /api/truenas/history': () => ({ body: HISTORY }),
+      'GET /api/truenas/clear-api': () => ({ body: { url: '', hasToken: false } }),
+      'POST /api/truenas/settings': (call) => {
+        calls.push(call);
+        return { body: OVERVIEW.settings };
+      },
+      'POST /api/truenas/clear-api/test': (call) => {
+        calls.push(call);
+        return { body: { ok: true, category: 'ok' } };
+      },
+      'POST /api/truenas/clear-api': (call) => {
+        calls.push(call);
+        return { body: { url: 'http://nas:8000', hasToken: true } };
+      },
+      'POST /api/truenas/disks/sdb/clear': (call) => {
+        calls.push(call);
+        return { body: { ok: true } };
+      },
+    });
+  }
+  const type = async (selector: string, value: string) => {
+    const input = document.querySelector<HTMLInputElement>(`${selector} input`);
+    if (input === null) throw new Error(`champ absent : ${selector}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  it('sans la variable d’environnement : ni réglages ni bouton', async () => {
+    routes('off', []);
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.find('[data-test="truenas-disk-clear"]').exists()).toBe(false);
+    await wrapper.get('[data-test="truenas-settings"]').trigger('click');
+    await settle();
+    expect(document.querySelector('[data-test="truenas-cpu-threshold"]')).not.toBeNull();
+    expect(document.querySelector('[data-test="truenas-clear-api"]')).toBeNull();
+  });
+
+  it('non configurée : adresse et token renseignés, testés puis enregistrés', async () => {
+    const calls: FakeCall[] = [];
+    routes('unconfigured', calls);
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.find('[data-test="truenas-disk-clear"]').exists()).toBe(false);
+    await wrapper.get('[data-test="truenas-settings"]').trigger('click');
+    await settle();
+    expect(document.querySelector('[data-test="truenas-clear-api"]')).not.toBeNull();
+    await type('[data-test="truenas-clear-url"]', 'http://nas:8000');
+    await type('[data-test="truenas-clear-token"]', 'secret');
+    document.querySelector<HTMLButtonElement>('[data-test="truenas-clear-test"]')?.click();
+    await settle();
+    expect(calls.at(-1)).toMatchObject({
+      url: '/api/truenas/clear-api/test',
+      body: { url: 'http://nas:8000', token: 'secret' },
+    });
+    expect(
+      document.querySelector('[data-test="truenas-clear-test-result"]')?.textContent,
+    ).toContain('Connection successful');
+    document.querySelector<HTMLButtonElement>('[data-test="truenas-settings-save"]')?.click();
+    await settle();
+    expect(calls.map((call) => call.url)).toEqual([
+      '/api/truenas/clear-api/test',
+      '/api/truenas/settings',
+      '/api/truenas/clear-api',
+    ]);
+    expect(calls.at(-1)?.body).toEqual({ url: 'http://nas:8000', token: 'secret' });
+  });
+
+  it('prête : bouton sur le disque en erreur, confirmation, puis effacement', async () => {
+    const calls: FakeCall[] = [];
+    routes('ready', calls);
+    const { wrapper } = await mountApp('/truenas', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.find('[data-disk="sda"] [data-test="truenas-disk-clear"]').exists()).toBe(false);
+    await wrapper.get('[data-disk="sdb"] [data-test="truenas-disk-clear"]').trigger('click');
+    await settle();
+    // Rien avant la confirmation.
+    expect(calls).toEqual([]);
+    expect(document.body.textContent).toContain('Reset the error counters of sdb');
+    document.querySelector<HTMLButtonElement>('[data-test="confirm"]')?.click();
+    await settle();
+    expect(calls.map((call) => call.url)).toEqual(['/api/truenas/disks/sdb/clear']);
+    expect(useNotifyStore().queue.at(-1)).toMatchObject({ key: 'truenas.clear.done' });
+  });
+
+  it('compte sans droit d’administration : pas de bouton', async () => {
+    routes('ready', []);
+    const { wrapper } = await mountApp(
+      '/truenas',
+      bootstrapOf({
+        user: { ...ADMIN, role: 'user', permissions: { truenas: 'write' } },
+        services,
+      }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.find('[data-disk="sdb"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="truenas-disk-clear"]').exists()).toBe(false);
   });
 });

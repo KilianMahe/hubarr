@@ -41,6 +41,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { historyState } from '../../app/router/history-state';
 import { useDisplay } from 'vuetify';
 import { ApiError } from '../../app/api/client';
 import { vLongPress } from '../../app/long-press';
@@ -360,7 +361,7 @@ function openMovie(id: number): void {
 }
 // Retour d'une fiche dont le film a été retiré : bannière (état de l'historique).
 onMounted(() => {
-  const state = router.options.history.state as { removedMovie?: unknown } | null;
+  const state = historyState(router) as { removedMovie?: unknown } | null;
   if (typeof state?.removedMovie === 'string') {
     showBanner('success', t('media.films.warnings_bulk_delete_ok', { count: 1 }));
     void refreshLibrary();

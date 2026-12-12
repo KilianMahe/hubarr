@@ -34,11 +34,11 @@ Chaptarr può rispondere a un'aggiunta in diversi modi, che Hubarr mostra così 
 
 ## Pagina del libro
 
-Un clic su un libro apre la sua pagina, su `/livres/<id>`: copertina, stato, formato, autore (link alla sua pagina, anche nel percorso di navigazione), data di uscita, serie, numero di pagine o durata, narratore, dimensione e generi, poi **Cerca questo libro**, **Monitora** ed **Elimina il libro** (con o senza i suoi file, e facoltativamente aggiunto all'elenco di esclusione delle importazioni). Segue la sinossi, poi i file presenti con percorso, qualità e dimensione. Su mobile, una barra fissa in basso contiene le azioni.
+Un clic su un libro apre la sua pagina, su `/livres/<id>`: copertina, stato, formato, autore (link alla sua pagina, anche nel percorso di navigazione), data di uscita, serie, numero di pagine o durata, narratore, dimensione e generi, poi **Cerca questo libro**, **Monitora** ed **Elimina il libro** (con o senza i suoi file, e facoltativamente aggiunto all'elenco di esclusione delle importazioni). Segue la sinossi, poi i file presenti con percorso, qualità e dimensione. Su mobile, una barra fissa in basso contiene le azioni. Nella pagina di un libro, **Segui su Audible** segue il libro o la sua serie su [Audible](./audible.md#seguire-da-chaptarr) quando quel servizio è attivo.
 
 ## Autori
 
-La scheda **Autori** (`/livres/auteurs`) mostra ogni autore con il suo ritratto, i libri presenti rispetto ai libri noti e il numero di libri; una casella di ricerca filtra l'elenco. La pagina di un autore (`/livres/auteurs/<id>`) mostra la biografia, i generi e i link, il monitoraggio di **ogni formato** configurato per l'autore (libri, audiolibri), **Cerca i libri monitorati**, **Aggiorna e analizza** ed **Elimina l'autore** (tutti i suoi libri, in entrambi i formati), poi i suoi libri dal più recente, ciascuno con formato, stato, ricerca e monitoraggio.
+La scheda **Autori** (`/livres/auteurs`) mostra ogni autore con il suo ritratto, i libri presenti rispetto ai libri noti e il numero di libri; una casella di ricerca filtra l'elenco. La pagina di un autore (`/livres/auteurs/<id>`) mostra la biografia, i generi e i link, il monitoraggio di **ogni formato** configurato per l'autore (libri, audiolibri), **Cerca i libri monitorati**, **Aggiorna e analizza** ed **Elimina l'autore** (tutti i suoi libri, in entrambi i formati), poi i suoi libri dal più recente, ciascuno con formato, stato, ricerca e monitoraggio. Nella pagina di un autore, **Segui su Audible** propone le sue serie trovate su [Audible](./audible.md#seguire-da-chaptarr).
 
 ## Uscite e coda
 

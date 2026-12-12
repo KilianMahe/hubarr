@@ -102,6 +102,9 @@ for (const [name, path, ready] of [
   ['Glances', '/glances', 'glances-widgets'],
   ['Glances, processus', '/glances?onglet=processes', 'glances-processes-summary'],
   ['Glances, alertes', '/glances?onglet=alerts', 'glances-alerts-events'],
+  // Ticket #459.
+  ['Audible', '/audible', 'audible-follows'],
+  ['Audible, sorties', '/audible?onglet=releases', 'audible-releases'],
   // Refonte Cinéma, lot 14B.
   ['résumé de la semaine', '/resume-semaine', 'weekly-digest-totals'],
   // Refonte Cinéma, lot 14C.

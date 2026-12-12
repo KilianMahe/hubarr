@@ -10,6 +10,13 @@
 // `POST /truenas/__reset` remet l'état à zéro ; `POST /truenas/__degrade` passe
 // le pool `tank` en `DEGRADED`. `alert.dismiss` et `alert.restore` changent
 // l'état `dismissed` d'une alerte (#409).
+//
+// Fausse API d'effacement des erreurs ZFS (`zpool-clear-api`, #456), sur le
+// même état : `GET /zpool-clear/health` (sans token), `GET /zpool-clear/pools`
+// et `POST /zpool-clear/clear` `{ pool, disk? }` (token `Bearer` exigé). Un
+// disque est désigné par son chemin (`/dev/disk/by-partuuid/…`) ; l'effacer
+// remet ses erreurs à zéro (et rétablit `tank` si c'est le disque en panne).
+// `POST /truenas/__disk-errors` `{ disk, errors }` donne des erreurs à un disque.
 
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -18,6 +25,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 
 export const TRUENAS_API_KEY = '1-e2etruenaskey';
 export const TRUENAS_USER = 'hubarr';
+export const ZPOOL_CLEAR_TOKEN = 'e2e-zpool-clear-token';
 const GIB = 1024 ** 3;
 const TIB = 1024 ** 4;
 
@@ -25,16 +33,24 @@ interface State {
   degraded: boolean;
   /** `uuid` des alertes ignorées. */
   dismissed: Set<string>;
+  /** Erreurs de lecture données à un disque (`__disk-errors`). */
+  errors: Map<string, number>;
 }
+
+/** Chemin du vdev d'un disque, tel que `zpool status -P` l'affiche. */
+const partuuid = (name: string) => `/dev/disk/by-partuuid/0000e2e0-${name}`;
 
 const INITIAL_DISMISSED = ['a2'];
 
-function disk(name: string, status = 'ONLINE', errors = 0) {
+function disk(state: State, name: string, status = 'ONLINE', errors = 0) {
+  errors += state.errors.get(name) ?? 0;
   return {
     name: `${name}1`,
     type: 'DISK',
     status,
     disk: name,
+    path: partuuid(name),
+    guid: String(1000 + name.length * 37 + name.charCodeAt(2)),
     stats: { read_errors: errors, write_errors: 0, checksum_errors: 0 },
     children: [],
   };
@@ -64,9 +80,9 @@ function pools(state: State) {
             type: 'RAIDZ1',
             status: state.degraded ? 'DEGRADED' : 'ONLINE',
             children: [
-              disk('sda'),
-              disk('sdb'),
-              disk('sdc', state.degraded ? 'FAULTED' : 'ONLINE', state.degraded ? 12 : 0),
+              disk(state, 'sda'),
+              disk(state, 'sdb'),
+              disk(state, 'sdc', state.degraded ? 'FAULTED' : 'ONLINE', state.degraded ? 12 : 0),
             ],
           },
         ],
@@ -92,7 +108,7 @@ function pools(state: State) {
         start_time: { $date: Date.UTC(2026, 10, 29, 0) },
         end_time: { $date: Date.UTC(2026, 10, 29, 1, 30) },
       },
-      topology: { data: [disk('nvme0n1')] },
+      topology: { data: [disk(state, 'nvme0n1')] },
     },
   ];
 }
@@ -299,14 +315,64 @@ function serve(socket: WebSocket, legacy: boolean, state: State): void {
 }
 
 export const trueNasMock: FastifyPluginAsync = async (app) => {
-  const state: State = { degraded: false, dismissed: new Set(INITIAL_DISMISSED) };
+  const state: State = {
+    degraded: false,
+    dismissed: new Set(INITIAL_DISMISSED),
+    errors: new Map(),
+  };
   const wss = new WebSocketServer({ noServer: true });
 
   app.post('/truenas/__reset', async () => {
     state.degraded = false;
     state.dismissed = new Set(INITIAL_DISMISSED);
+    state.errors = new Map();
     return { ok: true };
   });
+  app.post<{ Body: { disk?: unknown; errors?: unknown } }>(
+    '/truenas/__disk-errors',
+    async (request) => {
+      const { disk: name, errors } = request.body;
+      if (typeof name === 'string' && typeof errors === 'number') state.errors.set(name, errors);
+      return { ok: true };
+    },
+  );
+
+  // Fausse `zpool-clear-api`.
+  const POOLS: Record<string, string[]> = { tank: ['sda', 'sdb', 'sdc'], apps: ['nvme0n1'] };
+  app.get('/zpool-clear/health', async () => ({ status: 'ok' }));
+  app.addHook('onRequest', async (request, reply) => {
+    const path = request.url.split('?')[0] ?? '';
+    if (!path.startsWith('/zpool-clear/') || path === '/zpool-clear/health') return;
+    const header = request.headers.authorization;
+    if (header === undefined) return reply.code(403).send({ detail: 'Not authenticated' });
+    if (header !== `Bearer ${ZPOOL_CLEAR_TOKEN}`)
+      return reply.code(401).send({ detail: 'Token invalide' });
+  });
+  app.get('/zpool-clear/pools', async () => ({ pools: ['boot-pool', ...Object.keys(POOLS)] }));
+  app.post<{ Body: { pool?: unknown; disk?: unknown } }>(
+    '/zpool-clear/clear',
+    async (request, reply) => {
+      const { pool, disk: device } = request.body;
+      const members = typeof pool === 'string' ? POOLS[pool] : undefined;
+      if (members === undefined) return reply.code(404).send({ detail: 'Pool inconnu' });
+      const targets =
+        device === undefined || device === null
+          ? members
+          : members.filter((name) => partuuid(name) === device);
+      if (targets.length === 0)
+        return reply.code(400).send({ detail: `cannot clear errors for ${String(device)}` });
+      for (const name of targets) {
+        state.errors.delete(name);
+        if (name === 'sdc') state.degraded = false;
+      }
+      return {
+        success: true,
+        command: `zpool clear ${pool as string}${typeof device === 'string' ? ` ${device}` : ''}`,
+        output: '',
+      };
+    },
+  );
+
   app.post('/truenas/__degrade', async () => {
     state.degraded = true;
     return { ok: true };

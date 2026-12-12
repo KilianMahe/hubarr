@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../src/app';
 import type { AppDatabase as Database } from '../../../src/db/client';
 import { notificationLog } from '../../../src/db/schema';
+import { findChannel } from '../../../src/modules/notifications/channels';
 import { NOTIFICATION_RETENTION_MS } from '../../../src/modules/notifications/notifier';
 import { getSetting, setSetting, SETTING_KEYS } from '../../../src/modules/settings/settings';
 import { TestBrowser, UNUSED_DATA_DIR, createTestDatabase, createUser } from '../../helpers';
@@ -461,6 +462,47 @@ describe('bus d’événements', () => {
       'sent',
     );
     expect(published).toHaveLength(2);
+  });
+
+  it('destinataires imposés par l’émetteur et image jointe (imports, #458)', async () => {
+    const id = await addNtfy();
+    ntfyReplies(200);
+    // L'événement n'est pas coché sur le canal : seuls les destinataires imposés comptent.
+    const channel = findChannel(database.db, id);
+    expect(channel?.events.media_imported.enabled).toBe(false);
+    const image = 'https://image.tmdb.org/t/p/original/dune.jpg';
+    const values = {
+      kind: 'movie',
+      upgrade: 'no',
+      title: 'Dune (2021)',
+      count: 1,
+      episode: 'none',
+      season: 'none',
+      quality: 'Bluray-1080p',
+      instance: 'Radarr · Films',
+    };
+    expect(
+      await app.notifications.emit('media_imported', {
+        key: 'radarr:films:movie:1:DL',
+        values,
+        image,
+        recipients: { channels: [], devices: [] },
+      }),
+    ).toBe('skipped');
+    expect(
+      await app.notifications.emit('media_imported', {
+        key: 'radarr:films:movie:1:DL',
+        values,
+        image,
+        recipients: { channels: channel === null ? [] : [channel], devices: [] },
+      }),
+    ).toBe('sent');
+    expect(published[0]?.body).toMatchObject({
+      title: 'New movie: Dune (2021)',
+      message: 'Bluray-1080p · Radarr · Films',
+      attach: image,
+      tags: ['clapper'],
+    });
   });
 
   it('anti-répétition par canal : un canal ajouté reçoit l’événement déjà envoyé ailleurs', async () => {

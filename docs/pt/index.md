@@ -16,7 +16,7 @@ hero:
       link: /pt/apresentacao
 features:
   - title: Uma só interface
-    details: 21 serviços geridos através das respetivas API, um só início de sessão, a mesma navegação em todo o lado. Os seus serviços ficam como estão.
+    details: 22 serviços geridos através das respetivas API, um só início de sessão, a mesma navegação em todo o lado. Os seus serviços ficam como estão.
   - title: Pensado para o telemóvel
     details: Dock flutuante, toque prolongado, puxar para atualizar, instalável como aplicação (PWA).
   - title: A visão de conjunto

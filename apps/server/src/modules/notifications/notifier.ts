@@ -75,6 +75,15 @@ export interface NotificationPayload {
   values?: MessageValues;
   /** Page de Hubarr ouverte au clic (`/telechargements`), relative à l'adresse publique. */
   path?: string;
+  /** Image publique jointe par les canaux qui le permettent (`NotifyMessage.image`). */
+  image?: string;
+  /** Lien externe public (« Ouvrir sur Audible ») : URL et clé i18n de son libellé. */
+  link?: { url: string; labelKey: string };
+  /**
+   * Destinataires choisis par l'émetteur (imports, #458 : sources cochées et
+   * éléments suivis) ; absent : canaux et appareils qui ont coché l'événement.
+   */
+  recipients?: { channels: ChannelRow[]; devices: DeviceRow[] };
 }
 
 export type EmitOutcome = 'sent' | 'failed' | 'skipped';
@@ -119,6 +128,8 @@ interface Content {
   title: string;
   message: string;
   click: string | undefined;
+  image?: string | undefined;
+  link?: { label: string; url: string } | undefined;
 }
 
 export class Notifier {
@@ -170,14 +181,19 @@ export class Notifier {
   }
 
   async #emit(event: NotificationEvent, payload: NotificationPayload): Promise<EmitOutcome> {
-    const channels = this.#channelsFor(event);
-    const devices = recipients(this.#db, event);
+    const channels = payload.recipients?.channels ?? this.#channelsFor(event);
+    const devices = payload.recipients?.devices ?? recipients(this.#db, event);
     if (channels.length === 0 && devices.length === 0) return 'skipped';
     const t = await this.#translate();
     const content: Content = {
       title: t(`notifications.ntfy.${event}.title`, payload.values),
       message: t(`notifications.ntfy.${event}.message`, payload.values),
       click: clickUrl(readGeneral(this.#db).publicUrl, payload.path),
+      image: payload.image,
+      link:
+        payload.link === undefined
+          ? undefined
+          : { label: t(payload.link.labelKey), url: payload.link.url },
     };
     const key = `${event}:${payload.key}`;
     const outcomes = await Promise.all([
@@ -400,6 +416,8 @@ export class Notifier {
       severity: spec?.severity ?? 'info',
       tags: spec?.tags ?? ['bell'],
       click: content.click,
+      image: content.image,
+      link: content.link,
       at: new Date(this.#now()),
     };
   }

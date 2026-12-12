@@ -40,6 +40,10 @@ export function sendNtfy(
     priority: message.priority,
     tags: [...message.tags],
     ...(message.click === undefined ? {} : { click: message.click }),
+    ...(message.image === undefined ? {} : { attach: message.image }),
+    ...(message.link === undefined
+      ? {}
+      : { actions: [{ action: 'view', label: message.link.label, url: message.link.url }] }),
   };
   return postJson(
     `${target.serverUrl.replace(/\/+$/, '')}/`,

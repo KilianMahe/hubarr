@@ -39,6 +39,7 @@ import {
   type ChannelRow,
 } from './channels';
 import { readGeneral, saveGeneral } from './config';
+import { importSourcesFor } from '../media-imports/sources';
 
 const BASE = '/api/admin/settings/notifications';
 const idParams = z.object({ id: z.coerce.number().int().positive() });
@@ -64,6 +65,7 @@ export const notificationRoutes: FastifyPluginAsync = async (instance) => {
     publicUrl: readGeneral(app.db).publicUrl,
     digest: { ...readGeneral(app.db).digest, nextAt: app.weeklyDigest.nextAt().toISOString() },
     channels: listChannels(app.db).map(toPublicChannel),
+    importSources: importSourcesFor(app.db, null),
     log: app.notifications.log(),
   });
   const channelResponse = (id: number, secret: string | null): NotificationChannelResponse => ({

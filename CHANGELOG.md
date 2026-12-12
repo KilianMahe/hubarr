@@ -4,6 +4,20 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-12
+
+### Added
+
+- **Import notifications**: a new **Media imported** event (disabled by default) notifies when Radarr, Sonarr, Lidarr or Chaptarr imports a movie, episodes, an album or a book, read from each instance's history every 2 minutes. Several episodes from one download make a single notification, music is notified per album, and quality upgrades are notified too and flagged as such. The message carries the quality, the instance, a link to the item and, on ntfy, Discord and webhooks, the poster. The first pass sends nothing and a restart does not replay old imports (catch-up limited to 24 hours).
+- **Per instance**: once **Media imported** is ticked, a notification channel (**Settings → Notifications**) or a web push device (**Profile → Notifications**) chooses the instances it follows. Channels and devices gain `importSources` (`radarr:<slug>`, `sonarr:<slug>`, `lidarr:<slug>`, `chaptarr`), and `GET /api/admin/settings/notifications` and `GET /api/profil/notifications` list the available `importSources`. Web push goes to every account with **Read** access to the instance, checked again at each send.
+- **Follow an item**: a bell button on the movie, series, artist, album and book pages (**More** menu on mobile) turns on **Notify me of releases** for that item only, even when its instance is not ticked, without duplicates. Followed items are listed, and can be removed, under **Profile → Followed items**; items deleted from their service are cleaned up daily. New routes: `GET /api/profil/suivis`, `GET /api/profil/suivis/etat`, `POST /api/profil/suivis/add`, `POST /api/profil/suivis/remove` and `POST /api/profil/suivis/:id/delete` (500 items per account).
+- **Webhook**: the JSON payload gains an `image` field (poster URL, or `null`).
+- **Audible**: a new keyless **Audible** service (off by default, **Settings → External services**) follows series and audiobooks on the public Audible catalog, per account, from a new **Audible** page (Libraries section). Search by title, author, series, ASIN or pasted Audible link on any of ten marketplaces, follow a series or a book, see your follows as a cover grid like the Series library (books released out of known, next announced book) with each follow's books and last check, and a **Releases** tab with the latest 15 books released among your follows. Follows are checked every 1 to 24 hours (6 by default, one catalog request per followed item whatever the number of followers); adding a follow notifies nothing. Covers are served through Hubarr. With Chaptarr, each book shows **In Chaptarr** (by ASIN, else title and author) or **Add to Chaptarr**, which opens the usual add window prefilled. New routes: `GET /api/audible`, `GET /api/audible/recherche`, `POST /api/audible/add`, `POST /api/audible/check`, `POST /api/audible/:id/check`, `POST /api/audible/:id/delete` and `GET /api/audible/images/:file`; settings gain `audible` (`market`, `intervalHours`).
+- **Audible release notifications**: a new **Audible release** event (book announced, available, or release date changed) goes to the browser notifications of the account that follows the item, and, for administrators' follows, to the channels that ticked it. Notifications carry the cover and an **Open on Audible** button: ntfy action, Discord link, Pushover URL, and a new `link` field (`label`, `url`) in the webhook payload.
+- **Chaptarr**: books gain `asin` (Audible ASIN known to Chaptarr, or `null`).
+- **Follow on Audible from Chaptarr**: a book's page offers **Follow on Audible** (in **More** on mobile), which finds the book on the default marketplace (changeable) by the ASIN Chaptarr knows, else by title and author, and follows the book or its series; once followed, alone or through its series, the button becomes **Unfollow on Audible**. An author's page lists the author's series found on Audible, to tick and follow at once. Shown only when Audible is on and the account can read Audible and Chaptarr. New routes: `GET /api/audible/chaptarr/livres/:id` and `GET /api/audible/chaptarr/auteurs/:id`.
+- **Audible in the calendar**: the dated books of your own Audible follows show up in the **Calendar** (new **Audible** type chip, dot and legend, **Audible** in the instance filter) and in the iCal feed, read from what Hubarr already knows, without querying Audible. Each card gives the series and book number and the marketplace, with an **Announced** or **Available** badge, and opens the follow on the Audible page (`/audible?suivi=<id>`). Books with an unknown date are left out, and nothing shows up when the service is off or the account follows nothing. `GET /api/calendrier` gains `totalAudible` and `audibleConfigured`; events gain the `audible` type and the `asin`, `sequence`, `market` and `audibleState` fields.
+
 ## [2.3.0] - 2026-12-11
 
 ### Added
@@ -456,7 +470,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.3.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.4.0...main
+[2.4.0]: https://github.com/KilianMahe/hubarr/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/KilianMahe/hubarr/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/KilianMahe/hubarr/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/KilianMahe/hubarr/compare/v2.0.0...v2.1.0

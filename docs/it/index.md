@@ -16,7 +16,7 @@ hero:
       link: /it/panoramica
 features:
   - title: Un'unica interfaccia
-    details: 21 servizi gestiti tramite le loro API, un solo accesso, la stessa navigazione ovunque. I tuoi servizi restano come sono.
+    details: 22 servizi gestiti tramite le loro API, un solo accesso, la stessa navigazione ovunque. I tuoi servizi restano come sono.
   - title: Pensato per il mobile
     details: Dock flottante, pressione prolungata, trascina per aggiornare, installabile come app (PWA).
   - title: Il quadro d'insieme

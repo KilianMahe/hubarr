@@ -79,6 +79,7 @@ export function normalizeBook(
     narrator: text(raw.narrator),
     cover: coverFile(raw.images, ['cover', 'poster']),
     foreignBookId: text(raw.foreignBookId),
+    asin: text(raw.audibleASIN) ?? text(raw.asin),
     bookFileCount: count(stats?.bookFileCount),
     sizeOnDisk: count(stats?.sizeOnDisk),
     grabbed: raw.grabbed ?? false,

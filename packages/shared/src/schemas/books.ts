@@ -56,6 +56,8 @@ export const bookSchema = z.object({
   cover: nullableString,
   /** Identifiant du fournisseur (durable). */
   foreignBookId: nullableString,
+  /** ASIN Audible du livre audio, si Chaptarr le connaît (#459 : badge « Dans Chaptarr »). */
+  asin: nullableString.optional(),
   bookFileCount: z.number().int(),
   sizeOnDisk: z.number(),
   /** Téléchargement en cours (Chaptarr l'a envoyé à un client). */

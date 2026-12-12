@@ -2,15 +2,19 @@
 // Contrats du calendrier (P4.2) : sorties Radarr (cinéma, numérique,
 // physique), épisodes Sonarr, sorties d'albums Lidarr (lot 35c) et de livres
 // Chaptarr (lot 36c) de toutes
-// les instances actives, dédoublonnés
+// les instances actives, et tomes annoncés des suivis Audible du compte
+// (#460), dédoublonnés
 // entre instances (lot 32 : une sortie suivie en 1080p et en 4K n'apparaît
 // qu'une fois, avec la liste de ses instances).
 
 import { z } from 'zod';
+import { audibleMarketSchema } from './audible';
 import { bookMediaTypeSchema } from './books';
 
 /** Chaptarr, instance unique (lot 36c) : repère de ses sorties (slug, filtre « Instances »). */
 export const CHAPTARR_CALENDAR_SLUG = 'chaptarr';
+/** Audible, service sans instance (#460) : repère de ses tomes (slug, filtre « Instances »). */
+export const AUDIBLE_CALENDAR_SLUG = 'audible';
 
 const nullableString = z.string().nullable();
 const nullableNumber = z.number().nullable();
@@ -23,6 +27,7 @@ export const CALENDAR_RELEASE_TYPES = [
   'episode',
   'album',
   'book',
+  'audible',
 ] as const;
 export type CalendarReleaseType = (typeof CALENDAR_RELEASE_TYPES)[number];
 
@@ -59,7 +64,7 @@ export const calendarEventInstanceSchema = z.object({
 export type CalendarEventInstance = z.infer<typeof calendarEventInstanceSchema>;
 
 export const calendarEventSchema = z.object({
-  type: z.enum(['film', 'episode', 'album', 'book']),
+  type: z.enum(['film', 'episode', 'album', 'book', 'audible']),
   releaseType: z.enum(CALENDAR_RELEASE_TYPES),
   /** Jour de l'événement (« AAAA-MM-JJ ») ; `null` pour un film sans date. */
   date: nullableString,
@@ -73,6 +78,15 @@ export const calendarEventSchema = z.object({
   /** Auteur et format d'un livre (Chaptarr, lot 36c). */
   authorName: nullableString.optional(),
   mediaType: bookMediaTypeSchema.nullable().optional(),
+  /**
+   * Tome d'un suivi Audible (#460) : numéro dans la série, marché, et état
+   * « annoncé » (date à venir) ou « disponible » (date atteinte). Le titre de
+   * la série suivie est dans `seriesTitle`, l'id du suivi dans `id`.
+   */
+  asin: nullableString.optional(),
+  sequence: nullableString.optional(),
+  market: audibleMarketSchema.optional(),
+  audibleState: z.enum(['announced', 'released']).optional(),
   season: nullableNumber,
   episode: nullableNumber,
   year: nullableNumber,
@@ -83,7 +97,10 @@ export const calendarEventSchema = z.object({
   hasFile: z.boolean(),
   monitored: z.boolean(),
   downloadStatus: z.enum(CALENDAR_DOWNLOAD_STATUSES),
-  /** Id du film (Radarr), de la série (Sonarr), de l'album (Lidarr) ou du livre (Chaptarr) dans l'instance. */
+  /**
+   * Id du film (Radarr), de la série (Sonarr), de l'album (Lidarr) ou du livre
+   * (Chaptarr) dans l'instance ; id du suivi pour un tome Audible.
+   */
   id: nullableNumber,
   /** Identifiants externes du film ou de la série (« Vu », lot 30). */
   tmdbId: nullableNumber,
@@ -113,6 +130,8 @@ export const calendarResponseSchema = z.object({
   totalAlbums: z.number().optional(),
   /** Livres (Chaptarr, lot 36c). */
   totalBooks: z.number().optional(),
+  /** Tomes Audible des suivis du compte (#460). */
+  totalAudible: z.number().optional(),
   radarrFailed: z.boolean(),
   sonarrFailed: z.boolean(),
   lidarrFailed: z.boolean().optional(),
@@ -121,5 +140,7 @@ export const calendarResponseSchema = z.object({
   sonarrConfigured: z.boolean(),
   lidarrConfigured: z.boolean().optional(),
   chaptarrConfigured: z.boolean().optional(),
+  /** Service Audible activé et lisible par le compte, avec au moins un suivi. */
+  audibleConfigured: z.boolean().optional(),
 });
 export type CalendarResponse = z.infer<typeof calendarResponseSchema>;

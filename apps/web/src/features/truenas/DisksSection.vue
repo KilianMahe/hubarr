@@ -4,15 +4,23 @@
 // rotation, SSD), modèle, numéro de série, taille, pool, température (point
 // orange puis rouge au-delà des seuils du type de disque, valeur écrite),
 // état dans son pool et erreurs. Tableau défilant sur grand écran, une carte
-// par disque sur mobile.
+// par disque sur mobile. `canClear` (admin, API d'effacement configurée,
+// #456) : un disque en erreur propose « Effacer les erreurs » (`clear`).
 import type { TrueNasDiskDetail } from '@hubarr/shared';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { useFormat } from '../../app/format';
 import StatusDot from '../../components/ds/StatusDot.vue';
+import { msRestartAlt } from '../../components/symbols';
 import { diskTemperatureTone, diskTone } from './truenas-api';
 
-defineProps<{ disks: TrueNasDiskDetail[] }>();
+const props = withDefaults(
+  defineProps<{ disks: TrueNasDiskDetail[]; canClear?: boolean; clearing?: boolean }>(),
+  { canClear: false, clearing: false },
+);
+const emit = defineEmits<{ clear: [disk: TrueNasDiskDetail] }>();
+const clearable = (disk: TrueNasDiskDetail) =>
+  props.canClear && disk.pool !== null && (disk.errors ?? 0) > 0;
 const i18n = useI18n();
 const { t } = i18n;
 const { smAndDown } = useDisplay();
@@ -68,6 +76,17 @@ const temperatureText = (disk: TrueNasDiskDetail) =>
             <dd class="text-warning">{{ t('truenas.pool.errors', { count: disk.errors }) }}</dd>
           </template>
         </dl>
+        <v-btn
+          v-if="clearable(disk)"
+          class="mt-3"
+          block
+          variant="outlined"
+          :prepend-icon="msRestartAlt"
+          :disabled="clearing"
+          data-test="truenas-disk-clear"
+          @click="emit('clear', disk)"
+          >{{ t('truenas.clear.action') }}</v-btn
+        >
       </v-card>
     </div>
     <v-card v-else class="hb-table-card">
@@ -114,6 +133,18 @@ const temperatureText = (disk: TrueNasDiskDetail) =>
                 <span v-if="disk.errors" class="text-body-small text-warning">{{
                   t('truenas.pool.errors', { count: disk.errors })
                 }}</span>
+                <v-btn
+                  v-if="clearable(disk)"
+                  :icon="msRestartAlt"
+                  size="small"
+                  variant="text"
+                  density="comfortable"
+                  :disabled="clearing"
+                  :aria-label="t('truenas.clear.action_disk', { disk: disk.name })"
+                  :title="t('truenas.clear.action_disk', { disk: disk.name })"
+                  data-test="truenas-disk-clear"
+                  @click="emit('clear', disk)"
+                />
               </span>
             </td>
           </tr>

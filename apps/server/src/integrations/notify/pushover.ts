@@ -49,7 +49,11 @@ export function pushoverPayload(target: PushoverTarget, message: NotifyMessage):
     priority: pushoverPriority(message.priority),
     timestamp: Math.floor(message.at.getTime() / 1000),
     ...(target.device === '' ? {} : { device: target.device }),
-    ...(message.click === undefined ? {} : { url: message.click, url_title: 'Hubarr' }),
+    ...(message.click !== undefined
+      ? { url: message.click, url_title: 'Hubarr' }
+      : message.link === undefined
+        ? {}
+        : { url: message.link.url, url_title: message.link.label }),
   };
 }
 

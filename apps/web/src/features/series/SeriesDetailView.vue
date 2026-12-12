@@ -39,6 +39,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { historyState } from '../../app/router/history-state';
 import { useDisplay } from 'vuetify';
 import { ApiError } from '../../app/api/client';
 import { useLiveQuery } from '../../app/live';
@@ -49,6 +50,8 @@ import EmptyState from '../../components/EmptyState.vue';
 import OpenInPlexLink from '../../components/OpenInPlexLink.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
+import ImportFollowButton from '../../components/ImportFollowButton.vue';
+import { importFollowAction, useImportFollow } from '../profile/import-follows';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailFacts from '../../components/ds/DetailFacts.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
@@ -114,7 +117,7 @@ function emitChanged(): void {
 /** Retour à la bibliothèque : arrière si on en vient, sinon navigation. */
 function goBack(): void {
   const library = router.resolve({ name: 'sonarr', params: { slug: props.value.slug } });
-  const back = (router.options.history.state as { back?: unknown } | null)?.back;
+  const back = (historyState(router) as { back?: unknown } | null)?.back;
   if (typeof back === 'string' && back.startsWith(library.path)) router.back();
   else void router.push(library);
 }
@@ -242,6 +245,12 @@ const notFound = computed(
   () => detail.error.value instanceof ApiError && detail.error.value.status === 404,
 );
 const title = computed(() => series.value?.title ?? preview.value?.title ?? '');
+// « Me notifier des sorties » (#458) : épisodes importés de cette série.
+const importFollow = useImportFollow(() =>
+  series.value
+    ? { kind: 'series', slug: props.value.slug, itemId: series.value.id, title: title.value }
+    : null,
+);
 const year = computed(() => series.value?.year ?? preview.value?.year ?? null);
 const fanart = computed(() => posterUrl(series.value?.fanart ?? null, 'w1280'));
 const poster = computed(() =>
@@ -663,6 +672,7 @@ useActionBar(() =>
           },
         ],
         more: [
+          ...importFollowAction(importFollow, t),
           {
             icon: msRefresh,
             label: t('media.series.detail.refresh_scan'),
@@ -799,6 +809,7 @@ useActionBar(() =>
           data-test="series-refresh"
           @click="refresh"
         />
+        <ImportFollowButton :follow="importFollow" />
       </template>
 
       <template v-if="series" #tabs>

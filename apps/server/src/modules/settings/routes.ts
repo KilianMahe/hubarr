@@ -56,6 +56,7 @@ import {
   readAllServiceConfigs,
 } from '../services/config';
 import { diagnose } from '../services/diagnose';
+import { readAudibleSettings, saveAudibleSettings } from '../audible/settings';
 import { applyImport, buildExport, exportCounts, parseImport } from './backup';
 import { loadLanguages, saveLanguages } from './languages';
 import {
@@ -95,7 +96,7 @@ function flatServiceStates(db: Db): Record<FlatServiceId, FlatServiceState> {
   ][]) {
     const spec = SERVICE_SETTINGS[id];
     out[id] = {
-      saved: isSaved(config),
+      saved: isSaved(config, id),
       configured: (!spec.toggleable || config.enabled) && hasRequiredFields(id, config),
       enabled: config.enabled,
       url: config.url,
@@ -137,6 +138,7 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
     timezones: listTimezones(),
     dashboard: readDashboardLayout(app.db),
     backup: exportCounts(app.db),
+    audible: readAudibleSettings(app.db),
   });
 
   app.get(
@@ -155,7 +157,7 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
       schema: { body: settingsSaveRequestSchema, response: { 200: settingsResponseSchema } },
     },
     async (request) => {
-      const { services = {}, sidebar = {}, display, dashboard } = request.body;
+      const { services = {}, sidebar = {}, display, dashboard, audible } = request.body;
       // Sections et services modifiés, jamais les valeurs (clés d'API, mots de passe).
       auditDetails(request, {
         sections: Object.keys(request.body),
@@ -175,7 +177,9 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
         }
         if (display !== undefined) applyDisplayPatch(tx, display);
         if (dashboard !== undefined) saveDashboardLayout(tx, dashboard);
+        if (audible !== undefined) saveAudibleSettings(tx, audible);
       });
+      if (audible?.intervalHours !== undefined) app.audible.reschedule();
       // Nouvelle configuration : états de santé et disjoncteurs à refaire.
       app.serviceHealth.invalidate();
       return snapshot();

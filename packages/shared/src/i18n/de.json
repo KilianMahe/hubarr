@@ -106,7 +106,8 @@
       "music": "Musik",
       "books": "Bücher",
       "weekly_digest": "Wochenbericht",
-      "glances": "Glances"
+      "glances": "Glances",
+      "audible": "Audible"
     },
     "mobile": {
       "more": "Mehr",
@@ -1406,6 +1407,29 @@
       "error": {
         "subscribe": "Benachrichtigungen konnten in diesem Browser nicht eingeschaltet werden.",
         "invalid_subscription": "Ungültiges Browser-Abonnement."
+      },
+      "import_sources": {
+        "title": "Instanzen der Importe",
+        "hint": "Importe dieser Instanzen werden empfangen, zusätzlich zu deinen verfolgten Einträgen."
+      }
+    },
+    "follows": {
+      "title": "Verfolgte Einträge",
+      "hint": "Jeder Import dieser Einträge wird an alle deine abonnierten Geräte gesendet, auch wenn seine Instanz nicht angehakt ist.",
+      "empty": "Kein verfolgter Eintrag. Nutze „Über Veröffentlichungen benachrichtigen“ auf der Seite eines Films, einer Serie, eines Künstlers, eines Albums oder eines Buchs.",
+      "remove": "Nicht mehr benachrichtigen",
+      "removed": "Eintrag wird nicht mehr verfolgt.",
+      "kind": {
+        "movie": "Film",
+        "series": "Serie",
+        "artist": "Künstler",
+        "album": "Album",
+        "book": "Buch"
+      },
+      "error": {
+        "limit": "Du verfolgst bereits die maximale Anzahl an Einträgen.",
+        "instance": "Instanz nicht gefunden oder deaktiviert.",
+        "not_found": "Verfolgter Eintrag nicht gefunden."
       }
     },
     "plex_languages": {
@@ -1576,7 +1600,8 @@
         "jellyfin": "Jellyfin, aktuelle Wiedergaben",
         "plex": "Aktuelle Wiedergaben, Bibliotheken und zuletzt hinzugefügt",
         "truenas": "Speicher und System (über TrueNAS SCALE)",
-        "glances": "System und Container (über Glances)"
+        "glances": "System und Container (über Glances)",
+        "audible": "Hörbuch-Veröffentlichungen verfolgen (öffentlicher Katalog, ohne Schlüssel)"
       },
       "sidebar_toggle": "Menü",
       "sidebar_toggle_title": "In der Seitenleiste anzeigen",
@@ -1903,6 +1928,12 @@
       },
       "glances": {
         "user": "Benutzername (optional, standardmäßig „glances“)"
+      },
+      "audible": {
+        "market": "Standard-Marktplatz",
+        "market_hint": "Wird bei der Suche vorgeschlagen; jedes Abo behält seinen Marktplatz.",
+        "interval": "Abos prüfen",
+        "interval_option": "{hours, plural, one {Jede Stunde} other {Alle # Stunden}}"
       }
     },
     "internal": {
@@ -2115,6 +2146,11 @@
       "public_url_placeholder": "https://hubarr.example.com",
       "public_url_hint": "Optional: Ein Klick auf die Benachrichtigung öffnet die betreffende Seite (einschließlich Pfadpräfix, zum Beispiel https://example.com/hubarr).",
       "events_hint": "Wähle die zu sendenden Ereignisse und ihre Priorität. Dasselbe Ereignis wird nicht ständig wiederholt: Es wartet seine Wiederholungsverzögerung ab.",
+      "import_sources": {
+        "title": "Instanzen der Importe",
+        "hint": "Importe dieser Instanzen werden gesendet. Von einem Admin verfolgte Einträge („Über Veröffentlichungen benachrichtigen“) werden zusätzlich gesendet.",
+        "none": "Keine Radarr-, Sonarr-, Lidarr- oder Chaptarr-Instanz."
+      },
       "priority_label": "Priorität",
       "priority": {
         "p1": "Minimal",
@@ -2164,6 +2200,10 @@
           "label": "Download abgeschlossen",
           "hint": "Ein Download hat 100 % erreicht."
         },
+        "media_imported": {
+          "label": "Medium importiert",
+          "hint": "Ein Film, eine Episode, ein Album oder ein Buch wurde von Radarr, Sonarr, Lidarr oder Chaptarr importiert."
+        },
         "playback_alert": {
           "label": "Wiedergabe-Warnung",
           "hint": "Zu viele Transkodierungen, Bandbreite überschritten oder eine 4K-Datei transkodiert (Einstellungen › Wiedergabe-Warnungen)."
@@ -2183,6 +2223,10 @@
         "oidc_pending": {
           "label": "Konto wartet auf Freigabe",
           "hint": "Ein unbekanntes Konto hat sich per Single Sign-on angemeldet und wartet auf deine Freigabe (Einstellungen › Benutzer)."
+        },
+        "audible_release": {
+          "label": "Audible-Veröffentlichung",
+          "hint": "Ein Band einer Serie oder ein Hörbuch, dem Sie auf der Audible-Seite folgen, wird angekündigt, erscheint oder ändert sein Erscheinungsdatum."
         }
       },
       "saved": "Kanal gespeichert",
@@ -5403,7 +5447,15 @@
         "episodes": "{count, plural, one {# Episode betroffen} other {# Episoden betroffen}}"
       }
     },
-    "open_in_plex": "In Plex öffnen"
+    "open_in_plex": "In Plex öffnen",
+    "import_follow": {
+      "follow": "Über Veröffentlichungen benachrichtigen",
+      "unfollow": "Nicht mehr benachrichtigen",
+      "followed": "Du wirst über die nächsten Importe benachrichtigt.",
+      "unfollowed": "Du wirst nicht mehr über Importe dieses Eintrags benachrichtigt.",
+      "no_device": "Kein abonniertes Gerät: Aktiviere die Benachrichtigungen in deinem Profil, um sie zu erhalten.",
+      "error": "Die Verfolgung konnte nicht geändert werden."
+    }
   },
   "qbittorrent": {
     "page_title": "Downloads",
@@ -7147,7 +7199,8 @@
       "episodes": "{count, plural, one {# Episode} other {# Episoden}}",
       "group": "{count, plural, one {# Episode, Details anzeigen} other {# Episoden, Details anzeigen}}",
       "albums": "{count, plural, one {# Album} other {# Alben}}",
-      "books": "{count, plural, one {# Buch} other {# Bücher}}"
+      "books": "{count, plural, one {# Buch} other {# Bücher}}",
+      "audible": "{count, plural, one {# Audible-Hörbuch} other {# Audible-Hörbücher}}"
     },
     "legend": {
       "film": "Filme",
@@ -7155,7 +7208,8 @@
       "premiere": "Neue Staffel",
       "premiere_hint": "erste Episode einer Staffel",
       "album": "Alben",
-      "book": "Bücher"
+      "book": "Bücher",
+      "audible": "Audible"
     }
   },
   "flash": {
@@ -7703,6 +7757,10 @@
         "title": "Download abgeschlossen",
         "message": "{name} ist fertig ({client})."
       },
+      "media_imported": {
+        "title": "{kind, select, movie {{upgrade, select, yes {Film verbessert} other {Neuer Film}}} series {{upgrade, select, yes {{count, plural, one {Episode verbessert} other {Episoden verbessert}}} other {{count, plural, one {Neue Episode} other {Neue Episoden}}}}} album {{upgrade, select, yes {Album verbessert} other {Neues Album}}} other {{upgrade, select, yes {Buch verbessert} other {Neues Buch}}}}: {title}",
+        "message": "{kind, select, series {{count, plural, one {{episode, select, none {} other {{episode} · }}} other {# Episoden{season, select, none {} other {, Staffel {season}}} · }}} album {{count, plural, one {# Titel} other {# Titel}} · } other {}}{quality, select, none {} other {{quality} · }}{instance}"
+      },
       "playback_alert": {
         "title": "Wiedergabe-Warnung",
         "message": "{message}"
@@ -7718,6 +7776,10 @@
       "oidc_pending": {
         "title": "Konto wartet auf Freigabe",
         "message": "{name} hat sich mit {provider} angemeldet und wartet auf deine Freigabe."
+      },
+      "audible_release": {
+        "title": "{variant, select, announced {{kind, select, series {{series}: {sequence, select, none {neuer Band} other {Band {sequence}}} angekündigt} other {Hörbuch angekündigt: {title}}}} released {{kind, select, series {{series}: {sequence, select, none {neuer Band} other {Band {sequence}}} erhältlich} other {Erhältlich: {title}}}} other {Erscheinungsdatum geändert: {title}}}",
+        "message": "{variant, select, announced {{title}\nGeplante Veröffentlichung: {dated, select, yes {{date, date, long}} other {Datum unbekannt}}} released {{title}\nJetzt bei Audible erhältlich.} other {{title}\n{previousDated, select, yes {{previous, date, long}} other {Datum unbekannt}} → {date, date, long}}}"
       }
     },
     "actions": {
@@ -7746,6 +7808,9 @@
       "episodes": "{count, plural, one {# Episode} other {# Episoden}}",
       "albums": "{count, plural, one {# Album} other {# Alben}}",
       "books": "{count, plural, one {# Buch} other {# Bücher}}"
+    },
+    "link": {
+      "audible": "Bei Audible öffnen"
     }
   },
   "monitoring": {
@@ -7982,7 +8047,33 @@
       "hide": "{name} ausblenden",
       "hidden": "{name} ausgeblendet (wieder einblendbar in den TrueNAS-Einstellungen)"
     },
-    "uptime": "läuft seit {days} T {hours} Std. {minutes} Min."
+    "uptime": "läuft seit {days} T {hours} Std. {minutes} Min.",
+    "clear_api": {
+      "title": "Löschen der Festplattenfehler",
+      "description": "Adresse und Token der API, die „zpool clear“ auf dem NAS ausführt. Sobald sie eingetragen sind, bieten Festplatten mit Fehlern „Fehler löschen“ an.",
+      "url": "API-Adresse",
+      "token": "Token",
+      "clear_token": "Token löschen",
+      "url_invalid": "Erwartet wird eine http://- oder https://-Adresse.",
+      "result": {
+        "ok": "Verbindung erfolgreich",
+        "unconfigured": "Geben Sie Adresse und Token ein.",
+        "network": "Die API antwortet nicht.",
+        "auth": "Token von der API abgelehnt.",
+        "unknown": "Unerwartete Antwort der API."
+      }
+    },
+    "clear": {
+      "action": "Fehler löschen",
+      "action_disk": "Fehler von {disk} löschen",
+      "confirm": "Die Fehlerzähler von {disk} zurücksetzen (zpool clear)? Prüfen Sie zuerst den SMART-Status der Festplatte: Das Löschen der Fehler repariert nichts.",
+      "done": "Fehler von {disk} gelöscht",
+      "not_configured": "Die API zum Löschen der Fehler ist nicht konfiguriert.",
+      "disk_unknown": "Diese Festplatte gehört zu keinem Pool.",
+      "unreachable": "Die API zum Löschen der Fehler antwortet nicht.",
+      "forbidden": "Token von der API zum Löschen der Fehler abgelehnt.",
+      "failed": "Das Löschen der Fehler ist fehlgeschlagen."
+    }
   },
   "host": {
     "title": "Host",
@@ -8171,7 +8262,8 @@
       "auth_oidc_login": "Single Sign-on",
       "profile_oidc_link": "Identitätsanbieter verknüpft",
       "user_oidc_approve": "Kontofreigabe (Single Sign-on)",
-      "user_oidc_refuse": "Konto abgelehnt (Single Sign-on)"
+      "user_oidc_refuse": "Konto abgelehnt (Single Sign-on)",
+      "truenas_disk_clear": "Fehler einer TrueNAS-Festplatte gelöscht"
     }
   },
   "cleanup": {
@@ -8879,6 +8971,95 @@
         "fs_percent": "Volume",
         "other": "{plugin} · {field}"
       }
+    }
+  },
+  "audible": {
+    "title": "Audible",
+    "subtitle": "Gefolgte Serien und Hörbücher: angekündigte Bände und Veröffentlichungen",
+    "push_hint": "Noch keines Ihrer Geräte erhält Benachrichtigungen. Abonnieren Sie dieses Gerät und aktivieren Sie „Audible-Veröffentlichung“ unter",
+    "push_link": "Profil › Benachrichtigungen",
+    "kind": {
+      "series": "Serie",
+      "book": "Buch"
+    },
+    "action": {
+      "follow": "Folgen",
+      "following": "Gefolgt",
+      "follow_series": "Der Serie folgen",
+      "follow_book": "Dem Buch folgen",
+      "unfollow": "Nicht mehr folgen",
+      "check": "Prüfen",
+      "check_all": "Alle prüfen",
+      "open": "Bei Audible öffnen",
+      "add_chaptarr": "Zu Chaptarr hinzufügen"
+    },
+    "empty": {
+      "title": "Keine Abos",
+      "text": "Folgen Sie einer Serie oder einem Hörbuch, um über angekündigte Bände, Veröffentlichungen und Terminänderungen informiert zu werden."
+    },
+    "follow": {
+      "books": "{count, plural, one {# Band} other {# Bände}}",
+      "next": "Nächster: {sequence, select, none {} other {Band {sequence} · }}{title} · {date}",
+      "no_next": "Kein Band angekündigt",
+      "checked": "Geprüft am {date}",
+      "never": "Noch nicht geprüft",
+      "next_short": "{sequence, select, none {{date}} other {Band {sequence} · {date}}}",
+      "released": "{released} von {total} Bänden erhältlich",
+      "error_short": "Fehler"
+    },
+    "book": {
+      "sequence": "Band {sequence}",
+      "in_chaptarr": "In Chaptarr",
+      "state": {
+        "released": "Erhältlich",
+        "announced": "Angekündigt",
+        "unknown": "Datum unbekannt"
+      }
+    },
+    "search": {
+      "title": "Bei Audible folgen",
+      "market": "Marktplatz",
+      "label": "Titel, Autor, Serie, ASIN oder Audible-Link",
+      "submit": "Suchen",
+      "empty": "Keine Ergebnisse auf diesem Marktplatz.",
+      "in_series": "{series}{sequence, select, none {} other {, Band {sequence}}}"
+    },
+    "flash": {
+      "followed": "Sie folgen jetzt „{title}“.",
+      "unfollowed": "Sie folgen „{title}“ nicht mehr.",
+      "checked": "Prüfung abgeschlossen."
+    },
+    "unfollow_confirm": "„{title}“ nicht mehr folgen?",
+    "error": {
+      "not_found": "Auf diesem Audible-Marktplatz nicht gefunden.",
+      "unreachable": "Audible antwortet nicht.",
+      "failed": "Die Prüfung bei Audible ist fehlgeschlagen.",
+      "limit": "Höchstzahl an Abos erreicht.",
+      "follow_not_found": "Dieses Abo existiert nicht mehr."
+    },
+    "tabs": {
+      "follows": "Abos",
+      "releases": "Veröffentlichungen"
+    },
+    "releases": {
+      "title": "Neueste Veröffentlichungen",
+      "empty": "Noch kein Band deiner Abos ist erschienen."
+    },
+    "chaptarr": {
+      "follow": "Auf Audible folgen",
+      "unfollow": "Auf Audible entfolgen",
+      "unfollow_confirm": "„{titles}“ auf Audible nicht mehr folgen?",
+      "book_title": "„{title}“ auf Audible folgen",
+      "author_title": "Reihen von {name} auf Audible",
+      "by_asin": "Über die ASIN gefunden, die Chaptarr kennt.",
+      "by_title": "{count, plural, one {Über Titel und Autor gefunden.} other {# Ausgaben über Titel und Autor gefunden: wähle die richtige.}}",
+      "none_book": "Buch in diesem Markt nicht gefunden. Versuche einen anderen oder die Suche auf der Audible-Seite.",
+      "none_author": "Keine Reihe dieses Autors in diesem Markt.",
+      "follow_series": "Reihe {series} folgen{sequence, select, none {} other { (Band {sequence})}}",
+      "series_following": "Reihe {series} gefolgt",
+      "series_books": "{count, plural, one {# Band gefunden} other {# Bände gefunden}}",
+      "follow_selected": "{count, plural, =0 {Folgen} one {# Reihe folgen} other {# Reihen folgen}}",
+      "followed_many": "{count, plural, one {# Reihe gefolgt.} other {# Reihen gefolgt.}}"
     }
   }
 }

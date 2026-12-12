@@ -29,11 +29,17 @@ export function discordPayload(message: NotifyMessage): object {
     embeds: [
       {
         title: truncate(message.title, TITLE_MAX),
-        description: truncate(message.message, DESCRIPTION_MAX),
+        description: truncate(
+          message.link === undefined
+            ? message.message
+            : `${message.message}\n[${message.link.label}](${message.link.url})`,
+          DESCRIPTION_MAX,
+        ),
         color: discordColor(message.severity),
         timestamp: message.at.toISOString(),
         footer: { text: 'Hubarr' },
         ...(message.click === undefined ? {} : { url: message.click }),
+        ...(message.image === undefined ? {} : { thumbnail: { url: message.image } }),
       },
     ],
   };

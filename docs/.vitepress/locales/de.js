@@ -60,6 +60,7 @@ export default {
           { text: 'Radarr/Sonarr-Verwaltung', link: '/arr-verwaltung' },
           { text: 'Lidarr verbinden', link: '/lidarr' },
           { text: 'Chaptarr verbinden', link: '/chaptarr' },
+          { text: 'Audible-Veröffentlichungen folgen', link: '/audible' },
           { text: 'Prowlarr verbinden', link: '/prowlarr' },
           { text: 'Bazarr verbinden', link: '/bazarr' },
           { text: 'qBittorrent verbinden', link: '/qbittorrent' },

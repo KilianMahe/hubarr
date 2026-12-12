@@ -17,7 +17,7 @@
 
 ARG NODE_VERSION=24.22.3
 ARG PNPM_VERSION=12.21.0
-ARG PLAYWRIGHT_VERSION=1.65.1
+ARG PLAYWRIGHT_VERSION=1.66.0
 
 # ---------------------------------------------------------------------------
 # base : Node + pnpm (corepack), commun à toutes les cibles Node

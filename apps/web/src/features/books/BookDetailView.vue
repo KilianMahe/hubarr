@@ -2,12 +2,14 @@
 <script setup lang="ts">
 // Fiche d'un livre Chaptarr (lot 36, `/livres/:id`) : bandeau (couverture,
 // état, type de média, auteur, date, série, pages ou durée, narrateur),
-// actions (rechercher, suivi, supprimer), résumé, puis fichiers présents
-// (chemin, qualité, taille). Le fil d'Ariane passe par la fiche de l'auteur.
+// actions (rechercher, suivi, supprimer, « Suivre sur Audible » #461),
+// résumé, puis fichiers présents (chemin, qualité, taille). Le fil d'Ariane
+// passe par la fiche de l'auteur.
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { historyState } from '../../app/router/history-state';
 import { useDisplay } from 'vuetify';
 import { pageReadOnly, vWrite } from '../../app/access';
 import { ApiError } from '../../app/api/client';
@@ -16,8 +18,11 @@ import { useFormat } from '../../app/format';
 import { useActionBar } from '../../app/service-chrome';
 import { useNotifyStore } from '../../app/stores/notify';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
+import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
+import ImportFollowButton from '../../components/ImportFollowButton.vue';
+import { importFollowAction, readOnlyBar, useImportFollow } from '../profile/import-follows';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
@@ -29,8 +34,12 @@ import {
   msDelete,
   msDescription,
   msError,
+  msHeadphones,
   msSearch,
 } from '../../components/symbols';
+import AudibleBookMatchDialog from '../audible/AudibleBookMatchDialog.vue';
+import { useAudibleActions } from '../audible/audible-api';
+import { audibleChaptarrAction, useAudibleChaptarr } from '../audible/audible-chaptarr';
 import { bookImageUrl, booksApi, booksKeys } from './books-api';
 import { BOOK_STATE_COLORS, bookState, formatBookDuration } from './books';
 import MediaTypeChip from './MediaTypeChip.vue';
@@ -60,6 +69,23 @@ const notFound = computed(
 );
 
 const title = computed(() => book.value?.title ?? '');
+// « Me notifier des sorties » (#458) : import de ce livre.
+const importFollow = useImportFollow(() =>
+  book.value ? { kind: 'book', slug: null, itemId: book.value.id, title: title.value } : null,
+);
+// « Suivre sur Audible » (#461) : livre ou série ; « Ne plus suivre » si déjà suivi.
+const audible = useAudibleChaptarr('book', book);
+const { unfollow } = useAudibleActions();
+const audibleTitles = computed(() => audible.linked.value.map((follow) => follow.title).join(', '));
+async function audibleUnfollow(): Promise<void> {
+  const titles = audibleTitles.value;
+  try {
+    for (const follow of audible.linked.value) await unfollow.mutateAsync(follow.id);
+    notify.success('audible.flash.unfollowed', { title: titles });
+  } catch (error) {
+    notifyError(notify, error, t, 'audible.error.failed');
+  }
+}
 const cover = computed(() =>
   book.value ? bookImageUrl('book', book.value.id, book.value.cover, 500) : null,
 );
@@ -88,7 +114,7 @@ const meta = computed(() => {
 
 function goBack(): void {
   const target = router.resolve(authorTo.value ?? { name: 'chaptarr' });
-  const back = (router.options.history.state as { back?: unknown } | null)?.back;
+  const back = (historyState(router) as { back?: unknown } | null)?.back;
   const library = router.resolve({ name: 'chaptarr' });
   if (typeof back === 'string' && (back === target.fullPath || back.startsWith(library.path)))
     router.back();
@@ -142,36 +168,40 @@ async function confirmDelete(deleteFiles: boolean, addImportExclusion: boolean):
 }
 
 useActionBar(() =>
-  smAndDown.value && book.value && !pageReadOnly.value
-    ? {
-        primary: {
-          icon: msSearch,
-          label: t('books.actions.search'),
-          testId: 'book-search',
-          loading: busy.search,
-          onClick: () => void search(),
-        },
-        items: [
-          {
-            icon: book.value.monitored ? msBookmarkFill : msBookmark,
-            label: t(book.value.monitored ? 'books.actions.unmonitor' : 'books.actions.monitor'),
-            testId: 'book-monitor',
-            loading: busy.monitor,
-            pressed: book.value.monitored,
-            onClick: () => void toggleMonitor(),
+  smAndDown.value && book.value && pageReadOnly.value
+    ? readOnlyBar([...audibleChaptarrAction(audible, t), ...importFollowAction(importFollow, t)])
+    : smAndDown.value && book.value
+      ? {
+          primary: {
+            icon: msSearch,
+            label: t('books.actions.search'),
+            testId: 'book-search',
+            loading: busy.search,
+            onClick: () => void search(),
           },
-        ],
-        more: [
-          {
-            icon: msDelete,
-            label: t('books.actions.delete'),
-            testId: 'book-delete',
-            color: 'error',
-            onClick: () => (deleteOpen.value = true),
-          },
-        ],
-      }
-    : null,
+          items: [
+            {
+              icon: book.value.monitored ? msBookmarkFill : msBookmark,
+              label: t(book.value.monitored ? 'books.actions.unmonitor' : 'books.actions.monitor'),
+              testId: 'book-monitor',
+              loading: busy.monitor,
+              pressed: book.value.monitored,
+              onClick: () => void toggleMonitor(),
+            },
+          ],
+          more: [
+            ...audibleChaptarrAction(audible, t),
+            ...importFollowAction(importFollow, t),
+            {
+              icon: msDelete,
+              label: t('books.actions.delete'),
+              testId: 'book-delete',
+              color: 'error',
+              onClick: () => (deleteOpen.value = true),
+            },
+          ],
+        }
+      : null,
 );
 </script>
 
@@ -233,6 +263,16 @@ useActionBar(() =>
           >{{ t(book.monitored ? 'books.actions.unmonitor' : 'books.actions.monitor') }}</v-btn
         >
         <v-btn
+          v-if="audible.ready.value"
+          :prepend-icon="msHeadphones"
+          variant="outlined"
+          :color="audible.linked.value.length > 0 ? 'primary' : undefined"
+          :loading="unfollow.isPending.value"
+          data-test="audible-chaptarr"
+          @click="audible.trigger()"
+          >{{ t(audible.labelKey.value) }}</v-btn
+        >
+        <v-btn
           v-write
           :icon="msDelete"
           variant="outlined"
@@ -242,6 +282,7 @@ useActionBar(() =>
           data-test="book-delete"
           @click="deleteOpen = true"
         />
+        <ImportFollowButton :follow="importFollow" />
       </template>
 
       <EmptyState v-if="notFound" :icon="msError" :title="t('books.errors.book_not_found')" />
@@ -299,6 +340,16 @@ useActionBar(() =>
       i18n-prefix="books.delete"
       @confirm="confirmDelete"
     />
+    <template v-if="audible.ready.value && book">
+      <AudibleBookMatchDialog v-model="audible.dialog.value" :book-id="book.id" :title="title" />
+      <ConfirmDialog
+        v-model="audible.confirm.value"
+        :message="t('audible.chaptarr.unfollow_confirm', { titles: audibleTitles })"
+        :confirm-label="t('audible.action.unfollow')"
+        danger
+        @confirm="audibleUnfollow"
+      />
+    </template>
   </div>
 </template>
 

@@ -323,7 +323,7 @@ export type ArrCommandStatus = z.infer<typeof arrCommandStatusSchema>;
 
 const movieIds = z
   .array(z.number().int().positive())
-  .min(1, { message: 'media.api.no_movies_selected' })
+  .min(1, { error: 'media.api.no_movies_selected' })
   .max(10_000);
 
 export const movieIdsRequestSchema = z.object({ movieIds });

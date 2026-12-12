@@ -188,6 +188,7 @@ export {
   SERVICE_SETTINGS,
   SETTINGS_SERVICE_GROUPS,
   isInstanceType,
+  isKeylessService,
   isSecretField,
   type DiagnosisCategory,
   type FlatServiceId,
@@ -387,12 +388,14 @@ export * from './schemas/search';
 export * from './schemas/dashboard';
 export * from './schemas/home-layout';
 export * from './schemas/glances';
+export * from './schemas/audible';
 export * from './schemas/host';
 export * from './schemas/logs';
 export * from './schemas/audit';
 export * from './schemas/tasks';
 export * from './schemas/notifications';
 export * from './schemas/web-push';
+export * from './schemas/media-imports';
 export * from './schemas/monitoring';
 export * from './schemas/storage-forecast';
 export * from './schemas/weekly-digest';

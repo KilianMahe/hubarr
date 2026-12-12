@@ -6,18 +6,24 @@
 // « heure · code · titre de l'épisode » et instances, badge d'état avec son
 // fond). Films d'abord,
 // puis albums (lot 35c : titre de l'album, artiste en sous-titre), livres
-// (lot 36c : auteur et format en sous-titre), puis
+// (lot 36c : auteur et format en sous-titre), tomes Audible (#460 : série,
+// numéro et marché en sous-titre, état « annoncé » ou « disponible »), puis
 // épisodes par heure, toutes affichées. Les épisodes d'une même série
 // forment une carte (« 3x01 – 3x04 », nombre d'épisodes) qui déplie leur
 // détail. La première d'une saison porte la mention « Nouvelle saison ». Une
 // carte d'épisode ou de film ouvre l'aperçu rapide de sa bibliothèque, celle
-// d'un album ou d'un livre sa fiche.
+// d'un album ou d'un livre sa fiche, celle d'un tome Audible son suivi.
 // Sorties déjà vues par le compte (« Vu », lot 30) : atténuées, avec une coche
 // (un groupe l'est quand tous ses épisodes sont vus).
 // Sortie suivie par plusieurs instances (lot 32) : une pastille par instance
 // (repère et nom sur ordinateur, repères seuls sur mobile), l'état de chacune
 // en infobulle ; la pastille d'état est celle de la plus avancée.
-import type { CalendarDownloadStatus, CalendarEvent, CalendarEventInstance } from '@hubarr/shared';
+import {
+  AUDIBLE_CALENDAR_SLUG,
+  type CalendarDownloadStatus,
+  type CalendarEvent,
+  type CalendarEventInstance,
+} from '@hubarr/shared';
 import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
@@ -28,6 +34,7 @@ import { STATUS_COLORS } from '../../components/ds/status';
 import { useFormat } from '../../app/format';
 import { useSessionStore } from '../../app/stores/session';
 import { episodeKey, showEpisodes, useWatched } from '../activity/watched';
+import { marketLabel } from '../audible/audible-api';
 import {
   dayHeading,
   episodeCode,
@@ -56,7 +63,7 @@ const { smAndDown } = useDisplay();
 
 const watched = useWatched();
 function isWatched(ev: CalendarEvent): boolean {
-  if (ev.type === 'album' || ev.type === 'book') return false;
+  if (ev.type === 'album' || ev.type === 'book' || ev.type === 'audible') return false;
   if (ev.type === 'film') return ev.tmdbId !== null && watched.value.movies.has(ev.tmdbId);
   if (ev.season === null || ev.episode === null) return false;
   const episodes = showEpisodes(watched.value, { tvdbId: ev.tvdbId, tmdbId: ev.tmdbId });
@@ -114,8 +121,11 @@ function rowInstances(row: Row): CalendarEventInstance[] {
     for (const i of ev.instances) if (!bySlug.has(i.slug)) bySlug.set(i.slug, i);
   return [...bySlug.values()];
 }
+/** Bulle d'une instance : son nom et son état (Audible : le nom seul, l'état est dans le badge). */
 const instanceTitle = (i: CalendarEventInstance) =>
-  `${i.name} · ${t(`calendar.status.${i.downloadStatus}`)}`;
+  i.slug === AUDIBLE_CALENDAR_SLUG
+    ? i.name
+    : `${i.name} · ${t(`calendar.status.${i.downloadStatus}`)}`;
 const rowSubtitle = (row: Row) =>
   row.kind === 'group' ? episodeRange(row.events) : subtitleOf(row.event);
 
@@ -128,6 +138,7 @@ const summary = computed(() => {
   if (s.films > 0) counts.push(t('calendar.day.films', { count: s.films }));
   if (s.albums > 0) counts.push(t('calendar.day.albums', { count: s.albums }));
   if (s.books > 0) counts.push(t('calendar.day.books', { count: s.books }));
+  if (s.audible > 0) counts.push(t('calendar.day.audible', { count: s.audible }));
   if (s.episodes > 0) counts.push(t('calendar.day.episodes', { count: s.episodes }));
   if (counts.length > 0) parts.push(counts.join(', '));
   return parts.join(' · ');
@@ -135,6 +146,11 @@ const summary = computed(() => {
 
 /** Badge d'état : téléchargé vert, en cours et à venir bleus, manquant orange, non suivi neutre. */
 const statusColor = (status: CalendarDownloadStatus) => STATUS_COLORS[status];
+/** Libellé d'état : « Annoncé » ou « Disponible » pour un tome Audible, sinon le statut de téléchargement. */
+const statusLabel = (ev: CalendarEvent) =>
+  ev.audibleState === undefined
+    ? t(`calendar.status.${ev.downloadStatus}`)
+    : t(`audible.book.state.${ev.audibleState}`);
 
 const titleOf = (ev: CalendarEvent) => (ev.type === 'episode' ? (ev.seriesTitle ?? '') : ev.title);
 function subtitleOf(ev: CalendarEvent): string {
@@ -144,6 +160,17 @@ function subtitleOf(ev: CalendarEvent): string {
     // Livre (lot 36c) : auteur et format.
     const media = t(`books.media.${ev.mediaType ?? 'ebook'}`);
     return ev.authorName ? `${ev.authorName} · ${media}` : media;
+  }
+  if (ev.type === 'audible') {
+    // Tome Audible (#460) : série et numéro (sinon l'auteur), puis le marché.
+    const series =
+      ev.seriesTitle === null
+        ? ev.authorName
+        : ev.sequence == null
+          ? ev.seriesTitle
+          : `${ev.seriesTitle} · ${t('audible.book.sequence', { sequence: ev.sequence })}`;
+    const market = ev.market === undefined ? null : marketLabel(ev.market);
+    return [series, market].filter((v) => v != null && v !== '').join(' · ');
   }
   return ev.title ? `${episodeCode(ev)} · ${ev.title}` : episodeCode(ev);
 }
@@ -253,7 +280,7 @@ const timeOf = (ev: CalendarEvent) => (ev.airDateUtc ? format.time(ev.airDateUtc
             v-else
             class="agenda-item__status"
             :color="statusColor(row.event.downloadStatus)"
-            :label="t(`calendar.status.${row.event.downloadStatus}`)"
+            :label="statusLabel(row.event)"
             data-test="calendar-event-status"
           />
         </button>

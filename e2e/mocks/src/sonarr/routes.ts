@@ -642,11 +642,17 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
       });
     return paged(records, request);
   });
-  // Événements depuis une date (résumé de la semaine, lot 39) : chaque fichier
-  // d'épisode est un import à sa date d'ajout ; de l'historique, les autres
-  // événements seulement (ses imports sont déjà des fichiers).
+  // Événements depuis une date (résumé de la semaine, lot 39 ; notifications
+  // d'import, #458) : chaque fichier d'épisode est un import à sa date d'ajout ;
+  // de l'historique, les autres événements seulement (ses imports sont déjà des
+  // fichiers). `includeSeries` et `includeEpisode` joignent série et épisode.
   app.get('/api/v3/history/since', async (request) => {
-    const { date, eventType } = request.query as { date?: string; eventType?: string };
+    const { date, eventType, includeSeries, includeEpisode } = request.query as {
+      date?: string;
+      eventType?: string;
+      includeSeries?: string;
+      includeEpisode?: string;
+    };
     const since = Date.parse(date ?? '');
     const imports = state.files.map((file) => ({
       id: 10_000 + file.id,
@@ -658,11 +664,22 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
       quality: file.quality,
     }));
     const others = state.history.filter((event) => event.eventType !== 'downloadFolderImported');
-    return [...imports, ...others].filter(
-      (event) =>
-        (Number.isNaN(since) || Date.parse(String(event.date)) >= since) &&
-        (eventType === undefined || event.eventType === eventType),
-    );
+    return [...imports, ...others]
+      .filter(
+        (event) =>
+          (Number.isNaN(since) || Date.parse(String(event.date)) >= since) &&
+          (eventType === undefined || event.eventType === eventType),
+      )
+      .map((event) => {
+        const series = findSeries(Number(event.seriesId));
+        return {
+          ...event,
+          ...(includeSeries === 'true' && series !== undefined
+            ? { series: { title: series.title } }
+            : {}),
+          ...(includeEpisode === 'true' ? { episode: episodeRef(Number(event.episodeId)) } : {}),
+        };
+      });
   });
   app.get('/api/v3/blocklist', async (request) => paged(state.blocklist, request));
   app.delete('/api/v3/blocklist/:id', async (request) => {

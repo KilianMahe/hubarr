@@ -9,13 +9,19 @@
 // instances : id TMDB (repli titre + année) pour les films, id TheTVDB + saison
 // + épisode (repli titre de la série) pour les épisodes, id MusicBrainz (repli
 // artiste + titre) pour les albums, id du fournisseur et format pour les
-// livres. Chaque sortie porte
+// livres. Tomes Audible (#460) : ceux des suivis **du compte**, lus en base
+// (aucun appel à Audible), date connue seulement, clé ASIN + marché. Chaque
+// sortie porte
 // son statut de téléchargement (`downloadStatus`), qui donne sa couleur.
 // Fonctions pures.
 
 import {
+  AUDIBLE_CALENDAR_SLUG,
+  audibleDateKnown,
+  audibleReleased,
   bookImagePath,
   calendarStatusRank,
+  type AudibleFollow,
   type Book,
   type CalendarDownloadStatus,
   type CalendarEpisode,
@@ -331,6 +337,73 @@ export function bookEvents(sources: FromInstance<Book>[], now = new Date()): Cal
           certification: null,
           instanceSlug: slug,
           instanceName: name,
+        },
+      });
+    }
+  }
+  return mergeEvents(keyed);
+}
+
+/** Couverture Audible servie par le proxy de Hubarr (chemin relatif). */
+const audiblePoster = (file: string | null) =>
+  file === null ? null : `api/audible/images/${encodeURIComponent(file)}`;
+
+/**
+ * Tomes des suivis Audible du compte (#460) dont la date est connue et comprise
+ * entre `from` et `to` (« AAAA-MM-JJ », inclus). Un même tome suivi deux fois
+ * (sa série et lui-même) n'apparaît qu'une fois, sous le suivi de sa série
+ * (titre de la série et numéro du tome). État :
+ * « disponible » (date atteinte, statut `downloaded`) ou « annoncé » (`upcoming`).
+ */
+export function audibleEvents(
+  follows: readonly AudibleFollow[],
+  range: { from: string; to: string; today: string },
+): CalendarEvent[] {
+  const keyed: { key: string; event: Single }[] = [];
+  // Séries d'abord (tri stable) : elles gardent un tome suivi aussi seul.
+  const ordered = [...follows].sort(
+    (a, b) => Number(a.kind !== 'series') - Number(b.kind !== 'series'),
+  );
+  for (const follow of ordered) {
+    for (const book of follow.books) {
+      if (!audibleDateKnown(book.releaseDate)) continue;
+      const date = book.releaseDate.slice(0, 10);
+      if (date < range.from || date > range.to) continue;
+      const released = audibleReleased(date, range.today);
+      keyed.push({
+        key: `a:${follow.market}:${book.asin}`,
+        event: {
+          type: 'audible',
+          releaseType: 'audible',
+          date,
+          airDateUtc: null,
+          title: book.title,
+          seriesTitle: follow.kind === 'series' ? follow.title : null,
+          authorName: follow.authors === '' ? null : follow.authors,
+          asin: book.asin,
+          sequence: book.sequence,
+          market: follow.market,
+          audibleState: released ? 'released' : 'announced',
+          season: null,
+          episode: null,
+          year: Number(date.slice(0, 4)) || null,
+          poster: audiblePoster(book.image ?? follow.image),
+          fanart: null,
+          overview: book.subtitle,
+          status: null,
+          hasFile: false,
+          monitored: true,
+          downloadStatus: released ? 'downloaded' : 'upcoming',
+          id: follow.id,
+          tmdbId: null,
+          tvdbId: null,
+          runtime: null,
+          studio: null,
+          network: null,
+          genres: [],
+          certification: null,
+          instanceSlug: AUDIBLE_CALENDAR_SLUG,
+          instanceName: 'Audible',
         },
       });
     }

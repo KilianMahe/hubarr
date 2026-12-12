@@ -2,7 +2,8 @@
 // Module Calendrier (P4.2, P4.3) : `CalendrierController`, ouvert à tout
 // utilisateur connecté (`ROLE_USER`), limité aux instances qu'il peut lire
 // (Radarr, Sonarr et, depuis le lot 35c, Lidarr), plus Chaptarr (lot 36c,
-// instance unique) s'il est lisible.
+// instance unique) s'il est lisible, et les tomes des suivis Audible du compte
+// (#460, lus en base : jamais injoignables) si le service est lisible.
 //
 //   GET /api/calendrier        données de la page `/calendrier` (n° 29) :
 //                              ±90 jours, toutes instances, dédoublonnés
@@ -27,6 +28,7 @@ import {
 } from '@hubarr/shared';
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { translator } from '../../i18n/translator';
+import { localDay } from '../audible/service';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { InstanceRow } from '../instances/instances';
 import { chaptarrClient, lidarrClient, radarrClient, sonarrClient } from '../services/clients';
@@ -34,6 +36,7 @@ import { readResolvedPreferences } from '../settings/preferences';
 import type { AccessScope } from '../users/access-scope';
 import {
   albumEvents,
+  audibleEvents,
   bookEvents,
   episodeEvents,
   movieEvents,
@@ -141,6 +144,19 @@ export const calendarRoutes: FastifyPluginAsync<CalendarRoutesOptions> = async (
     ]);
   };
 
+  /** Tomes Audible du compte entre −`before` et +`ahead` jours ; vide sans accès au service. */
+  const audibleOf = (request: FastifyRequest, ahead: number, before: number) => {
+    if (request.user === null || !request.access.configured('audible')) return null;
+    const at = now().getTime();
+    const follows = instance.audible.follows(request.user.id, null);
+    if (follows.length === 0) return null;
+    return audibleEvents(follows, {
+      from: localDay(at - before * 86_400_000),
+      to: localDay(at + ahead * 86_400_000),
+      today: localDay(at),
+    });
+  };
+
   app.get(
     '/api/calendrier',
     { config: { access: 'user' }, schema: { response: { 200: calendarResponseSchema } } },
@@ -151,16 +167,18 @@ export const calendarRoutes: FastifyPluginAsync<CalendarRoutesOptions> = async (
       const episodes = episodeEvents(sonarr.sources, now());
       const albums = albumEvents(lidarr.sources, now());
       const books = bookEvents(chaptarr.sources, now());
+      const audible = audibleOf(request, 90, 90);
       const radarrConfigured = scope.instances('radarr').length > 0;
       const sonarrConfigured = scope.instances('sonarr').length > 0;
       const lidarrConfigured = scope.instances('lidarr').length > 0;
       const chaptarrConfigured = scope.configured('chaptarr');
       return {
-        events: sortEvents([...films, ...episodes, ...albums, ...books]),
+        events: sortEvents([...films, ...episodes, ...albums, ...books, ...(audible ?? [])]),
         totalFilms: films.length,
         totalEpisodes: episodes.length,
         totalAlbums: albums.length,
         totalBooks: books.length,
+        totalAudible: audible?.length ?? 0,
         radarrFailed: radarrConfigured && radarr.failed,
         sonarrFailed: sonarrConfigured && sonarr.failed,
         lidarrFailed: lidarrConfigured && lidarr.failed,
@@ -169,6 +187,7 @@ export const calendarRoutes: FastifyPluginAsync<CalendarRoutesOptions> = async (
         sonarrConfigured,
         lidarrConfigured,
         chaptarrConfigured,
+        audibleConfigured: audible !== null,
       };
     },
   );
@@ -180,11 +199,19 @@ export const calendarRoutes: FastifyPluginAsync<CalendarRoutesOptions> = async (
       ICAL_DAYS_BEFORE,
     );
     const prefs = readResolvedPreferences(instance.db);
-    const body = buildIcal(radarr.sources, sonarr.sources, lidarr.sources, chaptarr.sources, {
-      now: now(),
-      timezone: prefs.display_timezone,
-      t: await translator(prefs.display_language),
-    });
+    const audible = audibleOf(request, ICAL_DAYS_AHEAD, ICAL_DAYS_BEFORE) ?? [];
+    const body = buildIcal(
+      radarr.sources,
+      sonarr.sources,
+      lidarr.sources,
+      chaptarr.sources,
+      audible,
+      {
+        now: now(),
+        timezone: prefs.display_timezone,
+        t: await translator(prefs.display_language),
+      },
+    );
     return reply
       .type('text/calendar; charset=utf-8')
       .header('content-disposition', 'attachment; filename="hubarr.ics"')

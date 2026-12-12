@@ -12,6 +12,7 @@ import {
   notificationEventSchema,
   type NotificationEvent,
 } from './notifications';
+import { IMPORT_SERVICES, importSourceListSchema, importSourceSchema } from './media-imports';
 import { hasAccess, type AccessLevel, type AccessSubject } from './users';
 
 /** Qui peut recevoir un type d'événement : les admins, ou l'accès à l'un des services. */
@@ -33,6 +34,8 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   auto_action: 'admin',
   download_stalled: { services: DOWNLOAD_CLIENTS, level: 'read' },
   download_completed: { services: DOWNLOAD_CLIENTS, level: 'read' },
+  // Imports : chaque source est en plus filtrée par le droit sur son instance.
+  media_imported: { services: IMPORT_SERVICES, level: 'read' },
   truenas_alert: { services: ['truenas'], level: 'read' },
   // Machine qui héberge Hubarr : supervision.
   host_alert: 'admin',
@@ -44,6 +47,8 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   weekly_digest: 'admin',
   // Validation des comptes : administration.
   oidc_pending: 'admin',
+  // Sorties Audible (#459) : seulement les suivis du compte, avec l'accès au service.
+  audible_release: { services: ['audible'], level: 'read' },
 };
 
 /** Types d'événements qu'un compte peut recevoir sur ses appareils. */
@@ -67,7 +72,7 @@ const base64url = (bytes: number) =>
     .string()
     .regex(/^[A-Za-z0-9_-]+={0,2}$/)
     .refine((value) => Math.floor((value.replace(/=+$/, '').length * 3) / 4) === bytes, {
-      message: 'profile.push.error.invalid_subscription',
+      error: 'profile.push.error.invalid_subscription',
     });
 
 /** Abonnement renvoyé par `PushManager.subscribe`, avec les événements choisis. */
@@ -77,11 +82,15 @@ export const webPushSubscribeSchema = z.object({
   /** Nom de l'appareil (navigateur et système), proposé par le navigateur. */
   label: z.string().trim().max(120).default(''),
   events: z.array(notificationEventSchema).max(NOTIFICATION_EVENTS.length),
+  /** Sources dont les imports sont reçus (`media_imported`, #458). */
+  importSources: importSourceListSchema.default([]),
 });
 export type WebPushSubscribe = z.input<typeof webPushSubscribeSchema>;
 
 export const webPushUpdateSchema = z.object({
   events: z.array(notificationEventSchema).max(NOTIFICATION_EVENTS.length),
+  /** Absent : inchangées. */
+  importSources: importSourceListSchema.optional(),
 });
 export type WebPushUpdate = z.infer<typeof webPushUpdateSchema>;
 
@@ -91,6 +100,7 @@ export const webPushDeviceSchema = z.object({
   /** Adresse du service de push : le navigateur y reconnaît son propre abonnement. */
   endpoint: z.string(),
   events: z.array(notificationEventSchema),
+  importSources: z.array(z.string()),
   createdAt: z.iso.datetime(),
   /** Dernier envoi accepté par le service de push. */
   lastSuccessAt: z.iso.datetime().nullable(),
@@ -102,6 +112,8 @@ export const webPushResponseSchema = z.object({
   publicKey: z.string(),
   /** Types d'événements que le compte peut recevoir. */
   events: z.array(notificationEventSchema),
+  /** Sources d'import que le compte peut lire (#458). */
+  importSources: z.array(importSourceSchema),
   devices: z.array(webPushDeviceSchema),
 });
 export type WebPushResponse = z.infer<typeof webPushResponseSchema>;

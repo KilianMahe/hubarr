@@ -2,7 +2,8 @@
 // Flux iCalendar (`CalendrierController::ical`) pour les applications de
 // calendrier abonnées : chaque sortie Radarr (cinéma, numérique, physique),
 // chaque épisode Sonarr, chaque sortie d'album Lidarr (lot 35c) et de livre
-// Chaptarr (lot 36c) devient un VEVENT à l'UID **stable entre instances** (id
+// Chaptarr (lot 36c), et chaque tome annoncé des suivis Audible du compte
+// (#460, UID par marché et ASIN), devient un VEVENT à l'UID **stable entre instances** (id
 // TMDB, TheTVDB, MusicBrainz ou du fournisseur du livre),
 // pour que le client mette à jour l'événement au lieu de
 // le dupliquer. Dédoublonné comme le calendrier.
@@ -12,7 +13,14 @@
 // `X-WR-TIMEZONE` pris dans la préférence d'affichage (fixé à Europe/Paris
 // dans l'original).
 
-import type { Book, CalendarEpisode, Movie, MusicAlbum } from '@hubarr/shared';
+import {
+  audibleWebUrl,
+  type Book,
+  type CalendarEpisode,
+  type CalendarEvent,
+  type Movie,
+  type MusicAlbum,
+} from '@hubarr/shared';
 import type { Translate } from '../../i18n/translator';
 import { albumKey, bookKey, dayOf, episodeKey, movieKey, type FromInstance } from './events';
 
@@ -71,6 +79,7 @@ export function buildIcal(
   episodes: FromInstance<CalendarEpisode>[],
   albums: FromInstance<MusicAlbum>[],
   books: FromInstance<Book>[],
+  audible: readonly CalendarEvent[],
   { now, timezone, t }: IcalOptions,
 ): string {
   const stamp = stampOf(now);
@@ -200,6 +209,32 @@ export function buildIcal(
         'END:VEVENT',
       );
     }
+  }
+
+  // Tomes Audible (#460) : déjà dédoublonnés et datés par `audibleEvents`.
+  const audibleLabel = t('calendar.legend.audible');
+  for (const ev of audible) {
+    if (ev.date === null || ev.market === undefined || ev.asin == null) continue;
+    const series =
+      ev.seriesTitle === null
+        ? null
+        : ev.sequence == null
+          ? ev.seriesTitle
+          : `${ev.seriesTitle} · ${t('audible.book.sequence', { sequence: ev.sequence })}`;
+    const title = ev.authorName ? `${ev.authorName} — ${ev.title}` : ev.title;
+    const details = [series, ev.overview].filter((v): v is string => v !== null && v !== '');
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:audible-${ev.market}-${ev.asin}@hubarr.local`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${ymd(ev.date)}`,
+      `DTEND;VALUE=DATE:${nextDay(ev.date)}`,
+      `SUMMARY:${escapeIcal(`🎧 ${title}`)}`,
+      `DESCRIPTION:${escapeIcal(details.join('\n'))}`,
+      `URL:${audibleWebUrl(ev.market, ev.asin)}`,
+      `CATEGORIES:Hubarr,${escapeIcal(audibleLabel)}`,
+      'END:VEVENT',
+    );
   }
 
   lines.push('END:VCALENDAR');

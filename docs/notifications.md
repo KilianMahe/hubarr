@@ -47,19 +47,22 @@ Hubarr sends a `POST` request with a JSON body to the **Receiving address** for 
   "title": "Radarr unreachable",
   "message": "Radarr has not answered for 5 minutes.",
   "url": "https://example.com/hubarr/",
+  "image": null,
   "timestamp": "2026-12-01T12:00:00.000Z"
 }
 ```
 
-| Field       | Content                                                                                                                                                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`   | Version of the body, `1`. It changes only if a field is removed or changes meaning.                                                                                                                                                                                                |
-| `id`        | Unique identifier of the send, to ignore a duplicate.                                                                                                                                                                                                                              |
-| `event`     | `service_down`, `service_up`, `update_available`, `hubarr_update`, `download_stalled`, `auto_action`, `truenas_alert`, `host_alert`, `seerr_request`, `download_completed`, `playback_alert`, `storage_full`, `weekly_digest`, `oidc_pending`, or `test` (**Send a test** button). |
-| `severity`  | `error`, `warning`, `success` or `info`.                                                                                                                                                                                                                                           |
-| `priority`  | From `1` (min) to `5` (urgent), as chosen for the event.                                                                                                                                                                                                                           |
-| `url`       | The Hubarr page concerned, or `null` without a public address.                                                                                                                                                                                                                     |
-| `timestamp` | Time of the event (ISO 8601).                                                                                                                                                                                                                                                      |
+| Field       | Content                                                                                                                                                                                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`   | Version of the body, `1`. It changes only if a field is removed or changes meaning.                                                                                                                                                                                                                                     |
+| `id`        | Unique identifier of the send, to ignore a duplicate.                                                                                                                                                                                                                                                                   |
+| `event`     | `service_down`, `service_up`, `update_available`, `hubarr_update`, `download_stalled`, `auto_action`, `truenas_alert`, `host_alert`, `seerr_request`, `download_completed`, `media_imported`, `playback_alert`, `storage_full`, `weekly_digest`, `oidc_pending`, `audible_release`, or `test` (**Send a test** button). |
+| `severity`  | `error`, `warning`, `success` or `info`.                                                                                                                                                                                                                                                                                |
+| `priority`  | From `1` (min) to `5` (urgent), as chosen for the event.                                                                                                                                                                                                                                                                |
+| `url`       | The Hubarr page concerned, or `null` without a public address.                                                                                                                                                                                                                                                          |
+| `image`     | Public picture of the imported movie, series, album or book (TMDB poster, cover) for **Media imported**, or the cover of the book for **Audible release**, `null` otherwise.                                                                                                                                            |
+| `timestamp` | Time of the event (ISO 8601).                                                                                                                                                                                                                                                                                           |
+| `link`      | Only for **Audible release**: `{ "label": "Open on Audible", "url": "https://www.audible.com/pd/…" }`.                                                                                                                                                                                                                  |
 
 Headers:
 
@@ -131,14 +134,26 @@ In the **Events** tab of each channel, every type of event is ticked or not, wit
 | Host alert                | on, high     | 6 hours           |
 | New Seerr request         | off, default | once per request  |
 | Download finished         | off, low     | once per download |
+| Media imported            | off, low     | once per import   |
 | Playback alert            | on, default  | 1 hour            |
 | Storage almost full       | on, high     | 1 week per volume |
 | Weekly digest             | off, low     | once per week     |
 | Account awaiting approval | on, default  | once per account  |
 
-The events are produced by the features that watch them, as they become available: [service monitoring](./monitoring.md) sends **Service unreachable** (after the alert delay set in **Settings → Automation → Monitoring**, 5 minutes by default), **Service back** and **Update available**, and **New Hubarr version** when a new version of Hubarr is published ([New version notice](./first-start.md#new-version-notice)); [stalled downloads](./stalled-downloads.md) send **Stalled download** and, for automatic replacements, **Automatic action**; the automatic import of Radarr and Sonarr downloads sends **Automatic action**; the download clients (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet) send **Download finished** when a download reaches 100 %, checked every 2 minutes; [Seerr](./seerr.md) sends **New Seerr request** for each new request, checked every 2 minutes; [TrueNAS](./truenas.md) sends **TrueNAS alert** (unhealthy pool, critical alert, CPU or memory above its threshold); the [Host](./host.md) page sends **Host alert** (CPU, memory or temperature above its threshold, volume nearly full); [playback alerts](./playback-alerts.md) send **Playback alert** (too many transcodes, bandwidth exceeded, 4K file transcoded); the [storage forecast](./monitoring.md#storage-forecast) sends **Storage almost full** when a disk or pool will be full sooner than the storage alert (30 days by default); the [weekly digest](./weekly-digest.md) sends **Weekly digest** once a week, on the day and at the time set in the **Weekly digest** card of **Settings → Notifications** (Monday, 9:00 by default); [single sign-on](./users.md#approve-accounts) sends **Account awaiting approval** when an unknown person signs in through the OpenID Connect provider.
+The events are produced by the features that watch them, as they become available: [service monitoring](./monitoring.md) sends **Service unreachable** (after the alert delay set in **Settings → Automation → Monitoring**, 5 minutes by default), **Service back** and **Update available**, and **New Hubarr version** when a new version of Hubarr is published ([New version notice](./first-start.md#new-version-notice)); [stalled downloads](./stalled-downloads.md) send **Stalled download** and, for automatic replacements, **Automatic action**; the automatic import of Radarr and Sonarr downloads sends **Automatic action**; the download clients (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet) send **Download finished** when a download reaches 100 %, checked every 2 minutes; [Seerr](./seerr.md) sends **New Seerr request** for each new request, checked every 2 minutes; [TrueNAS](./truenas.md) sends **TrueNAS alert** (unhealthy pool, critical alert, CPU or memory above its threshold); the [Host](./host.md) page sends **Host alert** (CPU, memory or temperature above its threshold, volume nearly full); [playback alerts](./playback-alerts.md) send **Playback alert** (too many transcodes, bandwidth exceeded, 4K file transcoded); the [storage forecast](./monitoring.md#storage-forecast) sends **Storage almost full** when a disk or pool will be full sooner than the storage alert (30 days by default); the [weekly digest](./weekly-digest.md) sends **Weekly digest** once a week, on the day and at the time set in the **Weekly digest** card of **Settings → Notifications** (Monday, 9:00 by default); [single sign-on](./users.md#approve-accounts) sends **Account awaiting approval** when an unknown person signs in through the OpenID Connect provider. The [Audible](./audible.md) page sends **Audible release** for the series and books each account follows (only the follows of administrators reach the channels).
 
 For these two events Hubarr remembers what it has already seen: the first check of a client or of Seerr only records where things stand, nothing from the past is sent, and after a restart the requests and downloads finished while Hubarr was stopped are sent once, without a burst of old ones. A torrent added on data already present (cross-seed, for example) is not a finished download. While a client or Seerr is unreachable nothing is sent and nothing is forgotten.
+
+## Imports
+
+**Media imported** tells you when Radarr, Sonarr, Lidarr or Chaptarr has imported a movie, an episode, an album or a book, checked every 2 minutes. It is set at two levels, which add up (an import is sent only once per channel and per device):
+
+- **By instance**: once the event is ticked on a channel (**Settings → Notifications**, **Events** tab) or on a device (**Profile → Notifications**), the **Import instances** list appears below it: every import of the ticked instances is sent. A new channel or device starts with every instance ticked.
+- **By item**: the bell button **Notify me of releases** on the page of a movie, a series, an artist, an album or a book follows that item alone, for your account: the movie once available, each new episode of the series, each new album of the artist, the album or the book once imported. On a phone, the button is in the **More** menu of the action bar. It is sent to all your subscribed devices even when the event or the instance is not ticked there: turn notifications on for a device first (**Profile → Notifications**). **Stop notifying me**, on the same button or in the **Followed items** card of your profile, stops it. Items followed by an administrator are also sent to the channels that ticked **Media imported**.
+
+The episodes of one download (a season pack) make a single notification ("New episodes: Severance", "3 episodes, season 2"), and the tracks of an album too: one notification per album. Quality upgrades are notified as well, marked as such. The message gives the quality and the instance, and clicking it opens the page of the item. ntfy, Discord and webhooks also show the poster or cover: a public picture (TMDB…), never an address of your own services.
+
+As for downloads, the first check of an instance only records where things stand; after a restart, the imports made while Hubarr was stopped are sent once (those of the last 24 hours). An account only gets imports from the instances it can read. A followed item whose instance was deleted, or that was removed from its instance, is forgotten automatically (checked once a day).
 
 ## Browser notifications (web push)
 
@@ -146,15 +161,17 @@ Besides the channels, **every account** can get notifications straight in its br
 
 An account only gets the events its access allows, checked again at every send (an access removed stops the matching notifications at once):
 
-| Event                               | Who can get it                                             |
-| ----------------------------------- | ---------------------------------------------------------- |
-| Service unreachable, back, update   | administrators                                             |
-| Automatic action, playback alert    | administrators                                             |
-| Storage almost full, weekly digest  | administrators                                             |
-| Host alert                          | administrators                                             |
-| Stalled download, download finished | access to at least one download client                     |
-| TrueNAS alert                       | access to TrueNAS                                          |
-| New Seerr request                   | **Write** access to Seerr (those who approve the requests) |
+| Event                               | Who can get it                                                       |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| Service unreachable, back, update   | administrators                                                       |
+| Automatic action, playback alert    | administrators                                                       |
+| Storage almost full, weekly digest  | administrators                                                       |
+| Host alert                          | administrators                                                       |
+| Stalled download, download finished | access to at least one download client                               |
+| Media imported                      | **Read** access to the instance (Radarr, Sonarr, Lidarr or Chaptarr) |
+| TrueNAS alert                       | access to TrueNAS                                                    |
+| New Seerr request                   | **Write** access to Seerr (those who approve the requests)           |
+| Audible release                     | access to Audible (the account's own follows)                        |
 
 Requirements:
 

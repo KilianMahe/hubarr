@@ -6,7 +6,10 @@
 // un champ vide les conserve. Plex : « Se connecter à Plex » remplit l'URL et
 // le jeton d'un serveur du compte (lot 7.4), puis lance le test.
 import {
+  AUDIBLE_CHECK_INTERVALS,
+  AUDIBLE_MARKETS,
   SERVICE_SETTINGS,
+  type AudibleSettings,
   type FlatServiceId,
   type FlatServiceState,
   type ServiceOptionKey,
@@ -28,6 +31,7 @@ import { SETTINGS_KEY, saveSettings, testService } from './settings-api';
 import ServiceLogo from './ServiceLogo.vue';
 import ServiceStatusChip from './ServiceStatusChip.vue';
 import { isAdministered, serviceSettingsEntry } from '../../app/service-admin';
+import { marketLabel } from '../audible/audible-api';
 import type { HealthState } from './service-status';
 
 const props = defineProps<{
@@ -36,6 +40,8 @@ const props = defineProps<{
   sidebarVisible: boolean;
   health: HealthState;
   latency?: number | null | undefined;
+  /** Réglages propres à Audible (#459) : marché par défaut, intervalle du relevé. */
+  audible?: AudibleSettings | undefined;
 }>();
 
 const { t } = useI18n();
@@ -60,6 +66,22 @@ const result = ref<ServiceTestResponse | null>(null);
 const confirmRemove = ref(false);
 /** URL et jeton remplis depuis le compte Plex, pas encore enregistrés. */
 const plexFilled = ref(false);
+
+const audibleForm = reactive<AudibleSettings>({ market: 'us', intervalHours: 6 });
+watch(
+  () => props.audible,
+  (value) => {
+    if (value !== undefined) Object.assign(audibleForm, value);
+  },
+  { immediate: true },
+);
+const audibleMarkets = AUDIBLE_MARKETS.map((value) => ({ value, title: marketLabel(value) }));
+const audibleIntervals = computed(() =>
+  AUDIBLE_CHECK_INTERVALS.map((value) => ({
+    value,
+    title: t('admin.field.audible.interval_option', { hours: value }),
+  })),
+);
 
 function reset(state: FlatServiceState): void {
   Object.assign(form, {
@@ -176,7 +198,12 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
       <form
         class="service-card__form"
         autocomplete="off"
-        @submit.prevent="save.mutate({ services: { [id]: patch() } })"
+        @submit.prevent="
+          save.mutate({
+            services: { [id]: patch() },
+            ...(audible === undefined ? {} : { audible: { ...audibleForm } }),
+          })
+        "
       >
         <PlexServerPicker v-if="id === 'plex'" @select="usePlexServer" />
         <div v-for="field in spec.fields" :key="field.key" class="d-flex align-start ga-2">
@@ -216,6 +243,25 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           >
         </div>
 
+        <!-- Audible (#459) : ni URL ni clé, marché par défaut et intervalle du relevé. -->
+        <div v-if="audible !== undefined" class="d-flex flex-wrap ga-3">
+          <v-select
+            v-model="audibleForm.market"
+            :items="audibleMarkets"
+            :label="t('admin.field.audible.market')"
+            :hint="t('admin.field.audible.market_hint')"
+            persistent-hint
+            class="flex-grow-1"
+            data-test="audible-setting-market"
+          />
+          <v-select
+            v-model="audibleForm.intervalHours"
+            :items="audibleIntervals"
+            :label="t('admin.field.audible.interval')"
+            class="flex-grow-1"
+            data-test="audible-setting-interval"
+          />
+        </div>
         <v-checkbox
           v-if="options.includes('allowSelfSigned')"
           v-model="form.allowSelfSigned"

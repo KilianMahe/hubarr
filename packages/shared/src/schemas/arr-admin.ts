@@ -180,7 +180,7 @@ export const providerListSchema = z.array(providerSchema);
 
 /** Ressource à enregistrer ou à tester (`collectPayload` du dialogue de l'original). */
 export const providerSaveRequestSchema = z.looseObject({
-  name: z.string().trim().min(1, { message: 'media.arr_admin.schema_modal.error_name_required' }),
+  name: z.string().trim().min(1, { error: 'media.arr_admin.schema_modal.error_name_required' }),
   implementation: z.string().min(1),
   configContract: z.string().min(1),
   implementationName: optionalNullableString,
@@ -246,7 +246,7 @@ export const qualityProfileSchema = z.looseObject({
 export type QualityProfile = z.infer<typeof qualityProfileSchema>;
 
 export const qualityProfileSaveSchema = qualityProfileSchema.extend({
-  name: z.string().trim().min(1, { message: 'media.arr_admin.quality.error_name_required' }),
+  name: z.string().trim().min(1, { error: 'media.arr_admin.quality.error_name_required' }),
 });
 export type QualityProfileSave = z.infer<typeof qualityProfileSaveSchema>;
 
@@ -314,7 +314,7 @@ export const metadataProfileSaveSchema = metadataProfileSchema.extend({
   name: z
     .string()
     .trim()
-    .min(1, { message: 'media.arr_admin.metadata_profiles.error_name_required' }),
+    .min(1, { error: 'media.arr_admin.metadata_profiles.error_name_required' }),
 });
 export type MetadataProfileSave = z.infer<typeof metadataProfileSaveSchema>;
 
@@ -358,7 +358,7 @@ export const bookMetadataProfileSaveSchema = bookMetadataProfileSchema.extend({
   name: z
     .string()
     .trim()
-    .min(1, { message: 'media.arr_admin.book_metadata_profiles.error_name_required' }),
+    .min(1, { error: 'media.arr_admin.book_metadata_profiles.error_name_required' }),
 });
 export type BookMetadataProfileSave = z.infer<typeof bookMetadataProfileSaveSchema>;
 
@@ -454,7 +454,7 @@ export const customFormatSchema = z.looseObject({
 });
 export type CustomFormat = z.infer<typeof customFormatSchema>;
 export const customFormatSaveSchema = customFormatSchema.extend({
-  name: z.string().trim().min(1, { message: 'media.arr_admin.custom_formats.error_name_required' }),
+  name: z.string().trim().min(1, { error: 'media.arr_admin.custom_formats.error_name_required' }),
 });
 
 export const autoTagSchema = z.looseObject({
@@ -466,7 +466,7 @@ export const autoTagSchema = z.looseObject({
 });
 export type AutoTag = z.infer<typeof autoTagSchema>;
 export const autoTagSaveSchema = autoTagSchema.extend({
-  name: z.string().trim().min(1, { message: 'media.arr_admin.auto_tags.err_name_required' }),
+  name: z.string().trim().min(1, { error: 'media.arr_admin.auto_tags.err_name_required' }),
 });
 
 /** Page des auto-tags : règles, modèles de conditions et étiquettes (noms des ids). */
@@ -488,7 +488,7 @@ export const arrTagUsageSchema = z.object({
 export type ArrTagUsage = z.infer<typeof arrTagUsageSchema>;
 
 export const tagLabelRequestSchema = z.object({
-  label: z.string().trim().min(1, { message: 'media.api.label_required' }).max(100),
+  label: z.string().trim().min(1, { error: 'media.api.label_required' }).max(100),
 });
 export const arrTagItemSchema = z.object({ id: z.number(), label: z.string() });
 export type ArrTagItem = z.infer<typeof arrTagItemSchema>;
@@ -538,7 +538,7 @@ export const rootFolderSchema = z.object({
 });
 export type RootFolder = z.infer<typeof rootFolderSchema>;
 export const rootFolderAddRequestSchema = z.object({
-  path: z.string().trim().min(1, { message: 'media.api.path_required' }).max(4096),
+  path: z.string().trim().min(1, { error: 'media.api.path_required' }).max(4096),
   /** Lidarr : nom du dossier (dernier segment du chemin s'il est omis) et profils par défaut. */
   name: z.string().trim().max(200).optional(),
   defaultQualityProfileId: z.number().int().positive().optional(),
@@ -578,7 +578,7 @@ export const customFilterSchema = z.looseObject({
 export type CustomFilter = z.infer<typeof customFilterSchema>;
 export const customFilterSaveSchema = customFilterSchema.extend({
   type: z.string().trim().min(1),
-  label: z.string().trim().min(1, { message: 'media.api.label_required' }),
+  label: z.string().trim().min(1, { error: 'media.api.label_required' }),
 });
 
 // ── Configurations (hôte, interface, nommage, gestion des médias…) ──────────
@@ -617,7 +617,7 @@ export type NamingExamples = z.infer<typeof namingExamplesSchema>;
 export const moviesBulkUpdateRequestSchema = z.looseObject({
   movieIds: z
     .array(z.number().int().positive())
-    .min(1, { message: 'media.api.no_movies_selected' })
+    .min(1, { error: 'media.api.no_movies_selected' })
     .max(10_000),
 });
 export type MoviesBulkUpdateRequest = z.infer<typeof moviesBulkUpdateRequestSchema>;
@@ -671,7 +671,7 @@ export const taskRunRequestSchema = z.object({
   commandName: z
     .string()
     .trim()
-    .min(1, { message: 'media.api.command_name_required' })
+    .min(1, { error: 'media.api.command_name_required' })
     .max(200)
     .regex(/^[A-Za-z0-9]+$/),
 });
@@ -755,7 +755,7 @@ export const libraryImportPageSchema = z.object({
 });
 export type LibraryImportPage = z.infer<typeof libraryImportPageSchema>;
 export const libraryImportScanRequestSchema = z.object({
-  folder: z.string().trim().min(1, { message: 'media.api.path_required' }).max(4096),
+  folder: z.string().trim().min(1, { error: 'media.api.path_required' }).max(4096),
 });
 export const libraryImportScanSchema = z.object({
   folders: z.array(z.object({ name: z.string(), path: z.string(), size: z.number().nullable() })),

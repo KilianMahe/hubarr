@@ -471,7 +471,7 @@ export type WatchlistItem = z.infer<typeof watchlistItemSchema>;
 export const watchlistResponseSchema = z.object({ items: z.array(watchlistItemSchema) });
 
 export const watchlistToggleRequestSchema = z.object({
-  tmdbId: z.number().int().positive({ message: 'decouverte.error.invalid_params' }),
+  tmdbId: z.number().int().positive({ error: 'decouverte.error.invalid_params' }),
   type: tmdbMediaTypeSchema,
   title: z.string().trim().max(500).optional(),
   posterPath: z.string().max(500).nullable().optional(),

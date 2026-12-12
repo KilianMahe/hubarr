@@ -82,6 +82,7 @@ export const MENU_ENTRY_KEY: Record<ServiceId | (typeof INTERNAL_FEATURES)[numbe
   bazarr: 'sidebar.nav.subtitles',
   truenas: 'sidebar.nav.truenas',
   glances: 'sidebar.nav.glances',
+  audible: 'sidebar.nav.audible',
   calendar: 'sidebar.nav.calendar',
 };
 

@@ -37,6 +37,8 @@ export interface MockBook {
   overview: string;
   genres: string[];
   added: string;
+  /** ASIN Audible du livre audio (#461 : « Suivre sur Audible » par ASIN). */
+  audibleASIN?: string;
 }
 
 export interface MockBookFile {
@@ -153,6 +155,7 @@ export function seedLibrary(): {
     book(12, 1, 'Les Marées de septembre', 'audiobook', {
       foreignBookId: 'hc:8011',
       seriesTitle: 'Saga des côtes #1',
+      audibleASIN: 'B0COTES101',
     }),
     book(13, 1, 'Le Phare des brumes', 'ebook', {
       seriesTitle: 'Saga des côtes #2',

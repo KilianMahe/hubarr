@@ -15,6 +15,7 @@ import { setPlexTvOrigin } from './integrations/plex-tv/client';
 import { setPushoverApiOrigin } from './integrations/notify/pushover';
 import { setWebPushAllowHttp } from './integrations/notify/webpush';
 import { setTmdbApiOrigin } from './integrations/tmdb/origin';
+import { setAudibleApiOrigin } from './integrations/audible/origin';
 
 async function start() {
   const env = loadEnv();
@@ -40,6 +41,7 @@ const existing = (relative: string): string | undefined => {
   return existsSync(path) ? path : undefined;
 };
 setTmdbApiOrigin(env.HUBARR_TMDB_API_URL);
+setAudibleApiOrigin(env.HUBARR_AUDIBLE_API_URL);
 setGithubApiOrigin(env.HUBARR_GITHUB_API_URL);
 setPlexTvOrigin(env.HUBARR_PLEX_TV_URL);
 setPushoverApiOrigin(env.HUBARR_PUSHOVER_API_URL);
@@ -67,10 +69,13 @@ const app = buildApp({
   hostMetrics: true,
   stalledWatch: true,
   seerrWatch: true,
+  mediaImports: true,
+  audible: true,
   playbackAlerts: true,
   plexLanguages: true,
   weeklyDigest: true,
   activityHistoryCheck: true,
+  truenasZpoolClear: env.HUBARR_TRUENAS_ZPOOL_CLEAR === true,
   ...(webRoot === undefined ? {} : { webRoot }),
   ...(docsRoot === undefined ? {} : { docsRoot }),
 });

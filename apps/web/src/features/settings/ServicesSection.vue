@@ -145,6 +145,7 @@ const flat = (id: ServiceId) => id as FlatServiceId;
             :sidebar-visible="settings.sidebar[id] ?? true"
             :health="healthOf(id)"
             :latency="health.data.value?.latency?.[id]"
+            :audible="id === 'audible' ? settings.audible : undefined"
           />
         </template>
       </v-expansion-panels>

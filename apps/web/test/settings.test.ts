@@ -3,6 +3,7 @@
 
 import {
   DASHBOARD_SECTIONS,
+  DEFAULT_AUDIBLE_SETTINGS,
   NOTIFICATION_EVENTS,
   SERVICE_IDS,
   defaultDisplayValues,
@@ -68,6 +69,7 @@ function settingsOf(
     timezones: ['Europe/Paris', 'UTC'],
     dashboard: DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
     backup: { exportable: 0, skipped: 0 },
+    audible: { ...DEFAULT_AUDIBLE_SETTINGS },
   };
 }
 
@@ -182,6 +184,22 @@ describe('paramètres : services', () => {
         truenas: { url: 'https://nas', apiKey: '', user: '', allowSelfSigned: true },
       },
     });
+  });
+
+  it('Audible : sans champ de connexion, marché et intervalle enregistrés', async () => {
+    const settings = settingsOf({ audible: { saved: true, enabled: true } });
+    settings.audible = { market: 'fr', intervalHours: 12 };
+    const { wrapper, fake } = await open(settings, {
+      'POST /api/admin/settings': () => ({ body: settings }),
+    });
+    const card = wrapper.get('[data-service-card="audible"]');
+    expect(card.find('input[name="audible-url"]').exists()).toBe(false);
+    expect(card.get('[data-test="audible-setting-market"]').text()).toContain('audible.fr');
+    await card.get('form').trigger('submit');
+    await settle();
+    expect(
+      fake.calls.find((item) => item.method === 'POST' && item.url === '/api/admin/settings')?.body,
+    ).toEqual({ services: { audible: {} }, audible: { market: 'fr', intervalHours: 12 } });
   });
 
   it('« Tester » affiche la catégorie traduite', async () => {
@@ -642,6 +660,7 @@ describe('paramètres : notifications', () => {
     ready: true,
     config: NTFY_CONFIG,
     events: EVENTS,
+    importSources: [],
   };
   const DISCORD: NotificationChannel = {
     id: 2,
@@ -651,6 +670,7 @@ describe('paramètres : notifications', () => {
     ready: true,
     config: { type: 'discord', hasWebhookUrl: true },
     events: EVENTS,
+    importSources: [],
   };
   const LOG: NotificationLogEntry[] = [
     {
@@ -668,6 +688,7 @@ describe('paramètres : notifications', () => {
     publicUrl: '',
     digest: { day: 1, hour: 9, nextAt: '2026-11-23T09:00:00.000Z' },
     channels,
+    importSources: [{ id: 'radarr:films', service: 'radarr' as const, label: 'Radarr · Films' }],
     log,
   });
   /** Formulaire de la fenêtre du canal. */
@@ -800,6 +821,7 @@ describe('paramètres : notifications', () => {
       ready: true,
       config: { type: 'webhook', url: 'https://hooks.example/in', hasSecret: true },
       events: EVENTS,
+      importSources: [],
     };
     const { wrapper, fake } = await open(
       settingsOf(),
@@ -834,6 +856,51 @@ describe('paramètres : notifications', () => {
       must(document.body.querySelector('[data-test="webhook-secret-value"]')).textContent,
     ).toBe('whsec_abc');
     expect(wrapper.findAll('[data-test="channel-row"]')).toHaveLength(1);
+  });
+
+  it('imports (#458) : instances cochées sous l’événement, envoyées avec le canal', async () => {
+    const { wrapper, fake } = await open(
+      settingsOf(),
+      {
+        [`GET ${URL}`]: () => ({ body: snapshot([NTFY]) }),
+        [`POST ${URL}/channels/1/edit`]: () => ({
+          body: { ...snapshot([NTFY]), channelId: 1, secret: null },
+        }),
+      },
+      '#section-notifications',
+    );
+    await wrapper.findAll('[data-test="channel-row"]')[0]?.trigger('click');
+    await settle();
+    must(document.body.querySelector<HTMLElement>('[data-test="channel-tab-events"]')).click();
+    await settle();
+    const event = () => must(dialog().querySelector<HTMLElement>('[data-event="media_imported"]'));
+    const toggle = () => {
+      must(
+        event().querySelector<HTMLInputElement>('[data-test="channel-event-enabled"] input'),
+      ).click();
+    };
+    // Événement coché : liste des instances ; décoché : aucune.
+    const sources = () => dialog().querySelector('[data-test="channel-import-sources"]');
+    expect(sources()).not.toBeNull();
+    toggle();
+    await settle();
+    expect(sources()).toBeNull();
+    toggle();
+    await settle();
+    const source = must(
+      dialog().querySelector<HTMLInputElement>('[data-source="radarr:films"] input'),
+    );
+    expect(source.closest('[data-test="channel-import-source"]')?.textContent).toContain(
+      'Radarr · Films',
+    );
+    source.click();
+    await settle();
+    dialog().dispatchEvent(new Event('submit'));
+    await settle();
+    expect(fake.calls.find((item) => item.url === `${URL}/channels/1/edit`)?.body).toMatchObject({
+      events: { media_imported: { enabled: true } },
+      importSources: ['radarr:films'],
+    });
   });
 
   it('Discord : événements sans priorité', async () => {
@@ -954,23 +1021,23 @@ describe('paramètres : Affichage (lot 13)', () => {
     );
     const card = wrapper.get('[data-display-card="sidebar"]');
     const count = () => card.get('[data-test="sidebar-count"]').text();
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 22, total: 22 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 23, total: 23 }));
     const preview = () => card.get('[data-test="menu-preview"]');
     expect(
       preview().find('[data-preview-entry="calendar"]').attributes('data-hidden'),
     ).toBeUndefined();
 
     await card.get('[data-test="sidebar-toggle-calendar"]').trigger('click');
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 21, total: 22 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 22, total: 23 }));
     expect(card.get('[data-test="sidebar-toggle-calendar"]').attributes('aria-pressed')).toBe(
       'false',
     );
     expect(preview().get('[data-preview-entry="calendar"]').attributes('data-hidden')).toBe('true');
 
     await card.get('[data-test="sidebar-hide-all"]').trigger('click');
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 0, total: 22 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 0, total: 23 }));
     await card.get('[data-test="sidebar-show-all"]').trigger('click');
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 22, total: 22 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 23, total: 23 }));
     await card.get('[data-test="sidebar-toggle-sonarr"]').trigger('click');
 
     // Enregistrement immédiat : les changements rapprochés partent ensemble,
@@ -1037,7 +1104,7 @@ describe('paramètres : Affichage (lot 13)', () => {
     const lidarr = wrapper.get('[data-sidebar-toggle="lidarr"]');
     expect(lidarr.find('input').element.disabled).toBe(true);
     const rows = wrapper.findAll('[data-display-card="sidebar"] .hb-setting-row');
-    expect(rows).toHaveLength(22);
+    expect(rows).toHaveLength(23);
     const indexers = rows.find((row) => row.text().includes(t('sidebar.nav.indexers')));
     expect(indexers?.text()).toContain('Prowlarr');
     expect(wrapper.text()).toContain(t('admin.display.sidebar.inactive', { service: 'Lidarr' }));

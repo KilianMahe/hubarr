@@ -133,6 +133,8 @@ SQLite im WAL-Modus in `HUBARR_DATA_DIR` (`/data/hubarr.db`). Wichtigste Tabelle
 | `host_metric_hourly`    | Stundenmittel von `host_metric`, 30 Tage aufbewahrt                                                                                                                 |
 | `glances_metric`        | Messwerte des über Glances gelesenen Rechners (CPU, Last, Speicher, Temperatur, Netzwerk, alle Container), einer pro Monitoring-Prüfung, 48 Stunden aufbewahrt      |
 | `glances_metric_hourly` | Stundenmittel von `glances_metric`, 30 Tage aufbewahrt                                                                                                              |
+| `audible_follow`        | Audible-Serien und -Bücher, denen jedes Konto folgt: Art, ASIN, Marktplatz, Titel, letzte Prüfung und ihr Fehler                                                    |
+| `audible_book`          | Bekannte Bände jedes Abos: ASIN, Nummer, Erscheinungsdatum, Cover, Veröffentlichung bereits gemeldet                                                                |
 | `stalled_download`      | Als blockiert erkannte Downloads: erstmals gesehen, benachrichtigt, ignoriert, automatische Aktion ausgeführt                                                       |
 | `storage_sample`        | Volume-Belegung (Volume, Name, Quelle, belegte und gesamte Bytes), ein Messwert pro Stunde, 90 Tage aufbewahrt                                                      |
 | `service_sample_hourly` | Monitoring-Prüfungen, die älter als 48 Stunden sind, stundenweise zusammengefasst, 90 Tage aufbewahrt                                                               |

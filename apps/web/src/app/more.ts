@@ -2,7 +2,7 @@
 // Contenu de la page Plus du mobile (design/cinema/DESIGN.md §3,
 // `captures/B2-Menu-Complet-*.png`, `B2-Menu-Minimal-*.png`), tiré des entrées
 // de la barre latérale (`buildDrawerSections`) :
-// - BIBLIOTHÈQUES : Films, Séries, Musique, Livres (une ligne par instance),
+// - BIBLIOTHÈQUES : Films, Séries, Musique, Livres, Audible (une ligne par instance),
 //   Maintenance pour les admins ;
 // - PIPELINE : Téléchargements, Indexeurs, Sous-titres, Activité ;
 // - INFRASTRUCTURE : TrueNAS, Glances, Hôte et Services (admins) ;

@@ -46,6 +46,8 @@ export const TMDB_KEY = 'e2e-tmdb-key';
 export const NTFY_TOKEN = 'tk_e2e_ntfy';
 /** Clé du faux TrueNAS (`e2e/mocks/src/truenas/routes.ts`). */
 export const TRUENAS_KEY = '1-e2etruenaskey';
+/** Token de la fausse API zpool-clear (#456), comme `e2e/mocks`. */
+export const ZPOOL_CLEAR_TOKEN = 'e2e-zpool-clear-token';
 /** Mot de passe du faux Glances (`e2e/mocks/src/glances/routes.ts`), utilisateur par défaut. */
 export const GLANCES_PASSWORD = 'e2e-glances-pass';
 /** Faux canaux de notification (`e2e/mocks/src/notify/routes.ts`). */

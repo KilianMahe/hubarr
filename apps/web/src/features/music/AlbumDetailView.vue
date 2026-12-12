@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { historyState } from '../../app/router/history-state';
 import { useDisplay } from 'vuetify';
 import { pageReadOnly, vWrite } from '../../app/access';
 import { ApiError } from '../../app/api/client';
@@ -19,6 +20,8 @@ import { useActionBar } from '../../app/service-chrome';
 import { useNotifyStore } from '../../app/stores/notify';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
+import ImportFollowButton from '../../components/ImportFollowButton.vue';
+import { importFollowAction, readOnlyBar, useImportFollow } from '../profile/import-follows';
 import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
@@ -61,6 +64,12 @@ const notFound = computed(
 );
 
 const title = computed(() => album.value?.title ?? '');
+// « Me notifier des sorties » (#458) : import de cet album.
+const importFollow = useImportFollow(() =>
+  album.value
+    ? { kind: 'album', slug: slug.value, itemId: album.value.id, title: title.value }
+    : null,
+);
 const cover = computed(() =>
   album.value ? musicImageUrl(slug.value, 'album', album.value.id, album.value.cover, 500) : null,
 );
@@ -99,7 +108,7 @@ function goBack(): void {
     return;
   }
   const target = router.resolve(artistTo.value);
-  const back = (router.options.history.state as { back?: unknown } | null)?.back;
+  const back = (historyState(router) as { back?: unknown } | null)?.back;
   if (typeof back === 'string' && back === target.fullPath) router.back();
   else void router.push(target);
 }
@@ -134,27 +143,30 @@ async function search(): Promise<void> {
 }
 
 useActionBar(() =>
-  smAndDown.value && album.value && !pageReadOnly.value
-    ? {
-        primary: {
-          icon: msSearch,
-          label: t('music.actions.search_album'),
-          testId: 'album-search',
-          loading: busy.search,
-          onClick: () => void search(),
-        },
-        items: [
-          {
-            icon: album.value.monitored ? msBookmarkFill : msBookmark,
-            label: t(album.value.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor'),
-            testId: 'album-monitor',
-            loading: busy.monitor,
-            pressed: album.value.monitored,
-            onClick: () => void toggleMonitor(),
+  smAndDown.value && album.value && pageReadOnly.value
+    ? readOnlyBar(importFollowAction(importFollow, t))
+    : smAndDown.value && album.value
+      ? {
+          primary: {
+            icon: msSearch,
+            label: t('music.actions.search_album'),
+            testId: 'album-search',
+            loading: busy.search,
+            onClick: () => void search(),
           },
-        ],
-      }
-    : null,
+          items: [
+            {
+              icon: album.value.monitored ? msBookmarkFill : msBookmark,
+              label: t(album.value.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor'),
+              testId: 'album-monitor',
+              loading: busy.monitor,
+              pressed: album.value.monitored,
+              onClick: () => void toggleMonitor(),
+            },
+          ],
+          more: importFollowAction(importFollow, t),
+        }
+      : null,
 );
 </script>
 
@@ -215,6 +227,7 @@ useActionBar(() =>
           @click="toggleMonitor"
           >{{ t(album.monitored ? 'music.actions.unmonitor' : 'music.actions.monitor') }}</v-btn
         >
+        <ImportFollowButton :follow="importFollow" />
       </template>
 
       <EmptyState v-if="notFound" :icon="msError" :title="t('music.errors.album_not_found')" />

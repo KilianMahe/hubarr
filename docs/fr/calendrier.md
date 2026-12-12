@@ -1,6 +1,6 @@
 # Calendrier
 
-Le calendrier (`/calendrier`, onglet **Calendrier** de l'[**Accueil**](./premier-demarrage.md#accueil)) réunit les sorties de films (cinéma, numérique, physique) de toutes vos instances Radarr, les épisodes de toutes vos instances Sonarr, les sorties d'albums de toutes vos instances [Lidarr](./lidarr.md) et les sorties de livres et de livres audio de [Chaptarr](./chaptarr.md), sur 90 jours avant et après aujourd'hui. Un même film ou épisode suivi par plusieurs instances (1080p et 4K, par exemple) n'apparaît qu'une fois, avec les instances qui le suivent et l'état de la plus avancée (téléchargé avant en cours, manquant, à venir).
+Le calendrier (`/calendrier`, onglet **Calendrier** de l'[**Accueil**](./premier-demarrage.md#accueil)) réunit les sorties de films (cinéma, numérique, physique) de toutes vos instances Radarr, les épisodes de toutes vos instances Sonarr, les sorties d'albums de toutes vos instances [Lidarr](./lidarr.md) et les sorties de livres et de livres audio de [Chaptarr](./chaptarr.md), ainsi que les tomes datés de vos propres suivis [Audible](./audible.md), sur 90 jours avant et après aujourd'hui. Un même film ou épisode suivi par plusieurs instances (1080p et 4K, par exemple) n'apparaît qu'une fois, avec les instances qui le suivent et l'état de la plus avancée (téléchargé avant en cours, manquant, à venir).
 
 ## Mois et liste du jour
 
@@ -13,7 +13,7 @@ Le calendrier (`/calendrier`, onglet **Calendrier** de l'[**Accueil**](./premier
 
 ## Filtres
 
-- Puces **Tout · Films · Épisodes · Albums · Livres**, en haut de la page (**Films** quand vous pouvez lire Radarr, **Épisodes** quand vous pouvez lire Sonarr, **Albums** quand une instance Lidarr est configurée, **Livres** quand vous pouvez lire Chaptarr).
+- Puces **Tout · Films · Épisodes · Albums · Livres · Audible**, en haut de la page (**Films** quand vous pouvez lire Radarr, **Épisodes** quand vous pouvez lire Sonarr, **Albums** quand une instance Lidarr est configurée, **Livres** quand vous pouvez lire Chaptarr, **Audible** quand vous pouvez lire Audible et suivez au moins un élément).
 - **Filtres** ouvre un panneau avec les **statuts**, les **instances** (si vous en avez plusieurs, Chaptarr compris ; une sortie suivie par plusieurs instances prend alors l'état de la plus avancée de celles choisies), **Masquer les non suivis** (interrupteur, activé par défaut) et les **sorties de films** (cinéma, numérique, physique). Le bouton indique le nombre de filtres actifs (**Filtres · 1**) ; **Réinitialiser** revient aux réglages par défaut. Le navigateur mémorise vos filtres.
 - Sur mobile, le bouton rond de filtre à côté du titre, avec une pastille qui compte les filtres actifs, ouvre une feuille du bas avec le type, les filtres et l'adresse iCal.
 
@@ -31,9 +31,13 @@ Chaque sortie affiche son **statut de téléchargement**, par un badge à son li
 | Bleu    | À venir    | Suivi, pas encore sorti.                                                                                                                                                                                                |
 | Gris    | Non suivi  | Non suivi et sans fichier (masqué par défaut).                                                                                                                                                                          |
 
+### Tomes Audible
+
+Chaque compte voit les tomes de **ses propres** suivis [Audible](./audible.md), lus dans ce que Hubarr connaît déjà (le calendrier n'interroge jamais Audible). Seuls les tomes à date de sortie connue apparaissent ; un tome à date inconnue, non. Une carte donne le titre du tome, la série suivie et le numéro du tome (sinon l'auteur) et le marché, et le badge indique **Annoncé** (bleu, date à venir) ou **Disponible** (vert, date atteinte) ; pour le filtre des statuts, ils comptent comme **À venir** et **Téléchargé**. Un tome suivi deux fois (sa série et lui-même) n'apparaît qu'une fois. Un clic ouvre le suivi sur la page Audible. Rien n'apparaît si le service Audible est désactivé ou si vous ne suivez rien.
+
 ## Abonnement iCal
 
-Le bouton **iCal** donne l'adresse du flux : `https://votre-hubarr/calendrier.ics`. Ajoutez-la comme calendrier abonné dans votre application (Apple Calendrier, Thunderbird…). Le flux couvre 30 jours passés et 180 jours à venir, albums et livres compris ; chaque événement garde le même identifiant d'une instance à l'autre, l'application le met donc à jour au lieu de le dupliquer.
+Le bouton **iCal** donne l'adresse du flux : `https://votre-hubarr/calendrier.ics`. Ajoutez-la comme calendrier abonné dans votre application (Apple Calendrier, Thunderbird…). Le flux couvre 30 jours passés et 180 jours à venir, albums, livres et vos tomes Audible compris (avec un lien vers le livre sur Audible) ; chaque événement garde le même identifiant d'une instance à l'autre, l'application le met donc à jour au lieu de le dupliquer.
 
 ::: warning Session requise
 Le flux exige une session Hubarr : il fonctionne dans un navigateur connecté, mais pas encore dans les applications qui ne transmettent pas le cookie de session.

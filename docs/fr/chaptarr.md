@@ -34,11 +34,11 @@ Chaptarr peut répondre à un ajout de plusieurs façons, que Hubarr montre tell
 
 ## Fiche d'un livre
 
-Un clic sur un livre ouvre sa fiche, à `/livres/<id>` : couverture, état, format, auteur (lien vers sa fiche, repris dans le fil d'Ariane), date de parution, série, nombre de pages ou durée, narrateur, taille et genres, puis **Rechercher ce livre**, **Suivre** et **Supprimer le livre** (avec ou sans ses fichiers, et au besoin ajouté à la liste d'exclusion d'import). Le résumé suit, puis les fichiers présents avec leur chemin, leur qualité et leur taille. Sur mobile, une barre fixée en bas reprend les actions.
+Un clic sur un livre ouvre sa fiche, à `/livres/<id>` : couverture, état, format, auteur (lien vers sa fiche, repris dans le fil d'Ariane), date de parution, série, nombre de pages ou durée, narrateur, taille et genres, puis **Rechercher ce livre**, **Suivre** et **Supprimer le livre** (avec ou sans ses fichiers, et au besoin ajouté à la liste d'exclusion d'import). Le résumé suit, puis les fichiers présents avec leur chemin, leur qualité et leur taille. Sur mobile, une barre fixée en bas reprend les actions. Sur la fiche d'un livre, **Suivre sur Audible** suit le livre ou sa série sur [Audible](./audible.md#suivre-depuis-chaptarr) quand ce service est activé.
 
 ## Auteurs
 
-L'onglet **Auteurs** (`/livres/auteurs`) montre chaque auteur avec son portrait, les livres présents sur les livres connus et son nombre de livres ; un champ de recherche filtre la liste. La fiche d'un auteur (`/livres/auteurs/<id>`) montre la biographie, les genres et les liens, le suivi de **chaque format** configuré pour l'auteur (livres, livres audio), **Rechercher les livres suivis**, **Actualiser et scanner** et **Supprimer l'auteur** (tous ses livres, dans les deux formats), puis ses livres du plus récent au plus ancien, chacun avec son format, son état, sa recherche et son suivi.
+L'onglet **Auteurs** (`/livres/auteurs`) montre chaque auteur avec son portrait, les livres présents sur les livres connus et son nombre de livres ; un champ de recherche filtre la liste. La fiche d'un auteur (`/livres/auteurs/<id>`) montre la biographie, les genres et les liens, le suivi de **chaque format** configuré pour l'auteur (livres, livres audio), **Rechercher les livres suivis**, **Actualiser et scanner** et **Supprimer l'auteur** (tous ses livres, dans les deux formats), puis ses livres du plus récent au plus ancien, chacun avec son format, son état, sa recherche et son suivi. Sur la fiche d'un auteur, **Suivre sur Audible** propose ses séries trouvées sur [Audible](./audible.md#suivre-depuis-chaptarr).
 
 ## Sorties et file d'attente
 

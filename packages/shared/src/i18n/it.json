@@ -106,7 +106,8 @@
       "music": "Musica",
       "books": "Libri",
       "weekly_digest": "Riepilogo settimanale",
-      "glances": "Glances"
+      "glances": "Glances",
+      "audible": "Audible"
     },
     "mobile": {
       "more": "Altro",
@@ -1406,6 +1407,29 @@
       "error": {
         "subscribe": "Impossibile attivare le notifiche in questo browser.",
         "invalid_subscription": "Iscrizione del browser non valida."
+      },
+      "import_sources": {
+        "title": "Istanze delle importazioni",
+        "hint": "Importazioni ricevute per queste istanze, oltre agli elementi che segui."
+      }
+    },
+    "follows": {
+      "title": "Elementi seguiti",
+      "hint": "Ogni importazione di questi elementi viene inviata a tutti i tuoi dispositivi iscritti, anche se la sua istanza non è selezionata.",
+      "empty": "Nessun elemento seguito. Usa «Avvisami delle uscite» nella pagina di un film, una serie, un artista, un album o un libro.",
+      "remove": "Non avvisarmi più",
+      "removed": "Elemento non più seguito.",
+      "kind": {
+        "movie": "Film",
+        "series": "Serie",
+        "artist": "Artista",
+        "album": "Album",
+        "book": "Libro"
+      },
+      "error": {
+        "limit": "Segui già il numero massimo di elementi.",
+        "instance": "Istanza non trovata o disattivata.",
+        "not_found": "Elemento seguito non trovato."
       }
     },
     "plex_languages": {
@@ -1576,7 +1600,8 @@
         "jellyfin": "In riproduzione su Jellyfin",
         "plex": "In riproduzione, librerie e aggiunti di recente",
         "truenas": "Storage e sistema (tramite TrueNAS SCALE)",
-        "glances": "Sistema e container (tramite Glances)"
+        "glances": "Sistema e container (tramite Glances)",
+        "audible": "Monitoraggio delle uscite di audiolibri (catalogo pubblico, senza chiave)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Mostra nella barra laterale",
@@ -1903,6 +1928,12 @@
       },
       "glances": {
         "user": "Nome utente (facoltativo, “glances” per impostazione predefinita)"
+      },
+      "audible": {
+        "market": "Mercato predefinito",
+        "market_hint": "Proposto nella ricerca; ogni elemento seguito mantiene il suo mercato.",
+        "interval": "Controllo degli elementi seguiti",
+        "interval_option": "{hours, plural, one {Ogni ora} other {Ogni # ore}}"
       }
     },
     "internal": {
@@ -2115,6 +2146,11 @@
       "public_url_placeholder": "https://hubarr.example.com",
       "public_url_hint": "Facoltativo: cliccando sulla notifica si apre la pagina interessata (prefisso di percorso incluso, ad esempio https://example.com/hubarr).",
       "events_hint": "Seleziona gli eventi da inviare e scegli la loro priorità. Lo stesso evento non viene inviato di continuo: attende il suo intervallo di ripetizione.",
+      "import_sources": {
+        "title": "Istanze delle importazioni",
+        "hint": "Vengono inviate le importazioni di queste istanze. Gli elementi seguiti da un amministratore («Avvisami delle uscite») vengono inviati in aggiunta.",
+        "none": "Nessuna istanza di Radarr, Sonarr, Lidarr o Chaptarr."
+      },
       "priority_label": "Priorità",
       "priority": {
         "p1": "Minima",
@@ -2164,6 +2200,10 @@
           "label": "Download completato",
           "hint": "Un download ha raggiunto il 100 %."
         },
+        "media_imported": {
+          "label": "Media importato",
+          "hint": "Radarr, Sonarr, Lidarr o Chaptarr ha importato un film, un episodio, un album o un libro."
+        },
         "playback_alert": {
           "label": "Avviso di riproduzione",
           "hint": "Troppe transcodifiche, banda superata o un file 4K transcodificato (Impostazioni › Avvisi di riproduzione)."
@@ -2183,6 +2223,10 @@
         "oidc_pending": {
           "label": "Account in attesa di approvazione",
           "hint": "Un account sconosciuto ha effettuato l'accesso tramite single sign-on ed è in attesa della tua approvazione (Impostazioni › Utenti)."
+        },
+        "audible_release": {
+          "label": "Uscita Audible",
+          "hint": "Un volume di una serie o un audiolibro che segui nella pagina Audible viene annunciato, esce o cambia data di uscita."
         }
       },
       "saved": "Canale salvato",
@@ -5403,7 +5447,15 @@
         "episodes": "{count, plural, one {# episodio interessato} other {# episodi interessati}}"
       }
     },
-    "open_in_plex": "Apri in Plex"
+    "open_in_plex": "Apri in Plex",
+    "import_follow": {
+      "follow": "Avvisami delle uscite",
+      "unfollow": "Non avvisarmi più",
+      "followed": "Riceverai un avviso per le prossime importazioni.",
+      "unfollowed": "Non riceverai più avvisi per le importazioni di questo elemento.",
+      "no_device": "Nessun dispositivo iscritto: attiva le notifiche nel tuo profilo per riceverle.",
+      "error": "Impossibile modificare il seguito."
+    }
   },
   "qbittorrent": {
     "page_title": "Download",
@@ -7147,7 +7199,8 @@
       "episodes": "{count, plural, one {# episodio} other {# episodi}}",
       "group": "{count, plural, one {# episodio, mostra i dettagli} other {# episodi, mostra i dettagli}}",
       "albums": "{count, plural, one {# album} other {# album}}",
-      "books": "{count, plural, one {# libro} other {# libri}}"
+      "books": "{count, plural, one {# libro} other {# libri}}",
+      "audible": "{count, plural, one {# libro Audible} other {# libri Audible}}"
     },
     "legend": {
       "film": "Film",
@@ -7155,7 +7208,8 @@
       "premiere": "Nuova stagione",
       "premiere_hint": "primo episodio di una stagione",
       "album": "Album",
-      "book": "Libri"
+      "book": "Libri",
+      "audible": "Audible"
     }
   },
   "flash": {
@@ -7703,6 +7757,10 @@
         "title": "Download completato",
         "message": "{name} è completato ({client})."
       },
+      "media_imported": {
+        "title": "{kind, select, movie {{upgrade, select, yes {Film migliorato} other {Nuovo film}}} series {{upgrade, select, yes {{count, plural, one {Episodio migliorato} other {Episodi migliorati}}} other {{count, plural, one {Nuovo episodio} other {Nuovi episodi}}}}} album {{upgrade, select, yes {Album migliorato} other {Nuovo album}}} other {{upgrade, select, yes {Libro migliorato} other {Nuovo libro}}}}: {title}",
+        "message": "{kind, select, series {{count, plural, one {{episode, select, none {} other {{episode} · }}} other {# episodi{season, select, none {} other {, stagione {season}}} · }}} album {{count, plural, one {# traccia} other {# tracce}} · } other {}}{quality, select, none {} other {{quality} · }}{instance}"
+      },
       "playback_alert": {
         "title": "Avviso di riproduzione",
         "message": "{message}"
@@ -7718,6 +7776,10 @@
       "oidc_pending": {
         "title": "Account in attesa di approvazione",
         "message": "{name} ha effettuato l'accesso con {provider} e attende la tua approvazione."
+      },
+      "audible_release": {
+        "title": "{variant, select, announced {{kind, select, series {{series}: {sequence, select, none {nuovo volume} other {volume {sequence}}} annunciato} other {Audiolibro annunciato: {title}}}} released {{kind, select, series {{series}: {sequence, select, none {nuovo volume} other {volume {sequence}}} disponibile} other {Disponibile: {title}}}} other {Data di uscita modificata: {title}}}",
+        "message": "{variant, select, announced {{title}\nUscita prevista: {dated, select, yes {{date, date, long}} other {data sconosciuta}}} released {{title}\nOra disponibile su Audible.} other {{title}\n{previousDated, select, yes {{previous, date, long}} other {data sconosciuta}} → {date, date, long}}}"
       }
     },
     "actions": {
@@ -7746,6 +7808,9 @@
       "episodes": "{count, plural, one {# episodio} other {# episodi}}",
       "albums": "{count, plural, one {# album} other {# album}}",
       "books": "{count, plural, one {# libro} other {# libri}}"
+    },
+    "link": {
+      "audible": "Apri su Audible"
     }
   },
   "monitoring": {
@@ -7982,7 +8047,33 @@
       "hide": "Nascondi {name}",
       "hidden": "{name} nascosta (di nuovo visibile dalle impostazioni TrueNAS)"
     },
-    "uptime": "attivo da {days} g {hours} h {minutes} min"
+    "uptime": "attivo da {days} g {hours} h {minutes} min",
+    "clear_api": {
+      "title": "Cancellazione degli errori dei dischi",
+      "description": "Indirizzo e token dell'API che esegue «zpool clear» sul NAS. Una volta inseriti, i dischi con errori offrono «Cancella errori».",
+      "url": "Indirizzo dell'API",
+      "token": "Token",
+      "clear_token": "Cancella il token",
+      "url_invalid": "Atteso un indirizzo http:// o https://.",
+      "result": {
+        "ok": "Connessione riuscita",
+        "unconfigured": "Inserisci l'indirizzo e il token.",
+        "network": "L'API non risponde.",
+        "auth": "Token rifiutato dall'API.",
+        "unknown": "Risposta inattesa dall'API."
+      }
+    },
+    "clear": {
+      "action": "Cancella errori",
+      "action_disk": "Cancella gli errori di {disk}",
+      "confirm": "Azzerare i contatori di errori di {disk} (zpool clear)? Controlla prima lo stato SMART del disco: cancellare gli errori non ripara nulla.",
+      "done": "Errori di {disk} cancellati",
+      "not_configured": "L'API di cancellazione degli errori non è configurata.",
+      "disk_unknown": "Questo disco non fa parte di alcun pool.",
+      "unreachable": "L'API di cancellazione degli errori non risponde.",
+      "forbidden": "Token rifiutato dall'API di cancellazione degli errori.",
+      "failed": "Cancellazione degli errori non riuscita."
+    }
   },
   "host": {
     "title": "Host",
@@ -8171,7 +8262,8 @@
       "auth_oidc_login": "Single sign-on",
       "profile_oidc_link": "Provider di identità collegato",
       "user_oidc_approve": "Approvazione account (single sign-on)",
-      "user_oidc_refuse": "Rifiuto account (single sign-on)"
+      "user_oidc_refuse": "Rifiuto account (single sign-on)",
+      "truenas_disk_clear": "Errori di un disco TrueNAS cancellati"
     }
   },
   "cleanup": {
@@ -8879,6 +8971,95 @@
         "fs_percent": "Volume",
         "other": "{plugin} · {field}"
       }
+    }
+  },
+  "audible": {
+    "title": "Audible",
+    "subtitle": "Serie e audiolibri seguiti: volumi annunciati e uscite",
+    "push_hint": "Nessuno dei tuoi dispositivi riceve ancora le notifiche. Iscrivi questo dispositivo e seleziona «Uscita Audible» in",
+    "push_link": "Profilo › Notifiche",
+    "kind": {
+      "series": "Serie",
+      "book": "Libro"
+    },
+    "action": {
+      "follow": "Segui",
+      "following": "Seguito",
+      "follow_series": "Segui la serie",
+      "follow_book": "Segui il libro",
+      "unfollow": "Non seguire più",
+      "check": "Controlla",
+      "check_all": "Controlla tutto",
+      "open": "Apri su Audible",
+      "add_chaptarr": "Aggiungi a Chaptarr"
+    },
+    "empty": {
+      "title": "Nessun elemento seguito",
+      "text": "Segui una serie o un audiolibro per essere avvisato dei volumi annunciati, delle uscite e dei cambi di data."
+    },
+    "follow": {
+      "books": "{count, plural, one {# volume} other {# volumi}}",
+      "next": "Prossimo: {sequence, select, none {} other {volume {sequence} · }}{title} · {date}",
+      "no_next": "Nessun volume annunciato",
+      "checked": "Controllato il {date}",
+      "never": "Non ancora controllato",
+      "next_short": "{sequence, select, none {{date}} other {Volume {sequence} · {date}}}",
+      "released": "{released} volumi disponibili su {total}",
+      "error_short": "Errore"
+    },
+    "book": {
+      "sequence": "Volume {sequence}",
+      "in_chaptarr": "In Chaptarr",
+      "state": {
+        "released": "Disponibile",
+        "announced": "Annunciato",
+        "unknown": "Data sconosciuta"
+      }
+    },
+    "search": {
+      "title": "Segui su Audible",
+      "market": "Mercato",
+      "label": "Titolo, autore, serie, ASIN o link Audible",
+      "submit": "Cerca",
+      "empty": "Nessun risultato su questo mercato.",
+      "in_series": "{series}{sequence, select, none {} other {, volume {sequence}}}"
+    },
+    "flash": {
+      "followed": "Ora segui «{title}».",
+      "unfollowed": "Non segui più «{title}».",
+      "checked": "Controllo completato."
+    },
+    "unfollow_confirm": "Non seguire più «{title}»?",
+    "error": {
+      "not_found": "Non trovato su questo mercato Audible.",
+      "unreachable": "Audible non risponde.",
+      "failed": "Il controllo su Audible non è riuscito.",
+      "limit": "Numero massimo di elementi seguiti raggiunto.",
+      "follow_not_found": "Questo elemento seguito non esiste più."
+    },
+    "tabs": {
+      "follows": "Seguiti",
+      "releases": "Uscite"
+    },
+    "releases": {
+      "title": "Ultime uscite",
+      "empty": "Nessun volume dei tuoi elementi seguiti è ancora uscito."
+    },
+    "chaptarr": {
+      "follow": "Segui su Audible",
+      "unfollow": "Non seguire più su Audible",
+      "unfollow_confirm": "Non seguire più «{titles}» su Audible?",
+      "book_title": "Segui «{title}» su Audible",
+      "author_title": "Serie di {name} su Audible",
+      "by_asin": "Trovato tramite l’ASIN noto a Chaptarr.",
+      "by_title": "{count, plural, one {Trovato per titolo e autore.} other {# edizioni trovate per titolo e autore: scegli quella giusta.}}",
+      "none_book": "Libro non trovato in questo mercato. Provane un altro, o la ricerca della pagina Audible.",
+      "none_author": "Nessuna serie di questo autore in questo mercato.",
+      "follow_series": "Segui la serie {series}{sequence, select, none {} other { (volume {sequence})}}",
+      "series_following": "Serie {series} seguita",
+      "series_books": "{count, plural, one {# volume trovato} other {# volumi trovati}}",
+      "follow_selected": "{count, plural, =0 {Segui} one {Segui # serie} other {Segui # serie}}",
+      "followed_many": "{count, plural, one {# serie seguita.} other {# serie seguite.}}"
     }
   }
 }

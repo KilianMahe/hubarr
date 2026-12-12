@@ -9,6 +9,7 @@
 
 import {
   isInstanceType,
+  isKeylessService,
   SERVICE_SETTINGS,
   type FlatServiceId,
   type ServiceId,
@@ -55,7 +56,8 @@ function rowFor(db: DbExecutor, id: FlatServiceId) {
 /** Configuration enregistrée (valeurs vides si le service n'a jamais été configuré). */
 export function readServiceConfig(db: DbExecutor, id: FlatServiceId): FlatServiceConfig {
   const row = rowFor(db, id);
-  if (row === undefined) return { ...EMPTY };
+  // Service sans clé (Audible) : désactivé tant qu'il n'a pas été activé.
+  if (row === undefined) return { ...EMPTY, enabled: !isKeylessService(id) };
   return {
     url: row.url,
     apiKey: str(row.credentials.apiKey),
@@ -88,8 +90,12 @@ export function mergeConfig(
   };
 }
 
-/** Une URL ou une clé est enregistrée : le service apparaît « connecté » dans les paramètres. */
-export function isSaved(config: FlatServiceConfig): boolean {
+/**
+ * Une URL ou une clé est enregistrée : le service apparaît « connecté » dans
+ * les paramètres ; un service sans clé (Audible) l'est une fois activé.
+ */
+export function isSaved(config: FlatServiceConfig, id?: FlatServiceId): boolean {
+  if (id !== undefined && isKeylessService(id)) return config.enabled;
   return config.url !== '' || config.apiKey !== '';
 }
 
@@ -126,7 +132,7 @@ export function applyServicePatch(db: DbExecutor, id: FlatServiceId, patch: Serv
     db.delete(serviceInstances)
       .where(and(eq(serviceInstances.type, id), eq(serviceInstances.slug, id)))
       .run();
-    return isSaved(before) || !before.enabled;
+    return isSaved(before, id) || !before.enabled;
   }
 
   const allowed = new Set<string>(SERVICE_SETTINGS[id].fields.map((field) => field.key));

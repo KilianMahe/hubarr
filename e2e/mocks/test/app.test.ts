@@ -87,6 +87,7 @@ describe('buildMocks', () => {
         'oidc',
         'truenas',
         'glances',
+        'audible',
       ],
     });
   });
@@ -1074,11 +1075,10 @@ describe('faux fournisseur OpenID Connect', () => {
   });
 
   it('code à usage unique, PKCE vérifié, ID token et userinfo du compte choisi', async () => {
-    await app.inject({
-      method: 'POST',
-      url: '/oidc/__login-as',
-      payload: { sub: 'x1', name: 'Xavier', email: 'x@oidc.test', email_verified: false },
-    });
+    // Objet sorti du payload : typé par inject, sa clé `sub` serait prise pour
+    // String.prototype.sub (dépréciée) par la règle no-deprecated.
+    const account = { sub: 'x1', name: 'Xavier', email: 'x@oidc.test', email_verified: false };
+    await app.inject({ method: 'POST', url: '/oidc/__login-as', payload: account });
     const back = await authorize();
     expect(back.searchParams.get('state')).toBe('s1');
     const code = back.searchParams.get('code') ?? '';
@@ -1137,5 +1137,49 @@ describe('faux Glances (API v5)', () => {
   it("Glances 4 : pas d'API v5", async () => {
     expect((await get('/glances-v4/api/5/version')).statusCode).toBe(404);
     expect((await get('/glances-v4/api/4/version')).statusCode).toBe(200);
+  });
+});
+
+describe('faux catalogue Audible', () => {
+  const audible = (url: string) => app.inject({ method: 'GET', url: `/audible${url}` });
+
+  it('série avec ses tomes, fiche fantôme et 404', async () => {
+    await app.inject({ method: 'POST', url: '/audible/__reset' });
+    const series = (
+      await audible('/fr/1.0/catalog/products/B0PHARE001?response_groups=relationships')
+    ).json<{ product: { relationships: { asin: string }[] } }>();
+    expect(series.product.relationships.map((r) => r.asin)).toContain('B0PHARE199');
+    expect((await audible('/fr/1.0/catalog/products/B0INCONNU1')).statusCode).toBe(404);
+    const batch = (await audible('/fr/1.0/catalog/products?asins=B0PHARE101,B0PHARE102')).json<{
+      products: unknown[];
+    }>();
+    expect(batch.products).toHaveLength(2);
+  });
+
+  it('recherche, tome annoncé et couverture', async () => {
+    await app.inject({ method: 'POST', url: '/audible/__state', payload: { tome4: true } });
+    const found = (await audible('/us/1.0/catalog/products?keywords=marée%20haute')).json<{
+      products: { asin: string }[];
+    }>();
+    expect(found.products.map((p) => p.asin)).toEqual(['B0PHARE104']);
+    expect((await audible('/images/I/B0PHARE101._SL500_.jpg')).headers['content-type']).toBe(
+      'image/png',
+    );
+    await app.inject({ method: 'POST', url: '/audible/__reset' });
+  });
+
+  it('livre du faux Chaptarr par titre et auteur, séries d’une autrice (#461)', async () => {
+    const asins = async (query: string) =>
+      (await audible(`/fr/1.0/catalog/products?${query}`))
+        .json<{ products: { asin: string }[] }>()
+        .products.map((p) => p.asin);
+    expect(
+      await asins(`keywords=${encodeURIComponent('Les Marées de septembre Adèle Marronnier')}`),
+    ).toEqual(['B0COTES101']);
+    expect(await asins(`author=${encodeURIComponent('Adele Marronnier')}`)).toEqual([
+      'B0COTES001',
+      'B0COTES101',
+      'B0COTES102',
+    ]);
   });
 });

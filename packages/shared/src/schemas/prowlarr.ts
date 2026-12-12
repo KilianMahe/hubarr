@@ -214,7 +214,7 @@ export const prowlarrCommandRequestSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, { message: 'media.api.command_name_required' })
+    .min(1, { error: 'media.api.command_name_required' })
     .max(200)
     .regex(/^[A-Za-z0-9]+$/),
 });
@@ -267,7 +267,7 @@ export const prowlarrGrabRequestSchema = z.object({
 
 /** Profil d'application à enregistrer (`modal-profile` de `prowlarr/apps.html.twig`). */
 export const prowlarrAppProfileRequestSchema = z.object({
-  name: z.string().trim().min(1, { message: 'media.arr_admin.schema_modal.error_name_required' }),
+  name: z.string().trim().min(1, { error: 'media.arr_admin.schema_modal.error_name_required' }),
   enableRss: z.boolean(),
   enableAutomaticSearch: z.boolean(),
   enableInteractiveSearch: z.boolean(),

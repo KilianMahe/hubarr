@@ -97,6 +97,35 @@ test('fiche : suggestions TMDB, fiche TMDB ou fiche Hubarr', async ({ page }) =>
   await expect(detail.getByTestId('movie-title')).toHaveText('Orbite Basse (2019)');
 });
 
+test('fiche : « Me notifier des sorties », suivi listé dans le Profil (#458)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto(`${LIBRARY}/7`);
+  const detail = page.getByTestId('movie-detail');
+  await expect(detail.getByTestId('movie-title')).toHaveText('Minuit à Valparaíso (2023)');
+  // Grand écran : cloche de la rangée d'actions ; mobile : menu « Plus » de la barre.
+  const bell = async () => {
+    if (isMobile) await page.getByTestId('action-bar-more').click();
+    return page.getByTestId('import-follow').last();
+  };
+  await (await bell()).click();
+  await expect(page.getByTestId('toast-region')).toContainText(
+    /Aucun appareil abonné|Vous serez notifié/,
+  );
+  if (!isMobile) {
+    await expect(detail.getByTestId('import-follow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(detail.getByTestId('import-follow')).toHaveAccessibleName('Ne plus me notifier');
+  }
+
+  await page.goto('/profil');
+  const follows = page.getByTestId('profile-follows');
+  const row = follows.getByTestId('profile-follow').filter({ hasText: 'Minuit à Valparaíso' });
+  await expect(row).toContainText('Film');
+  await row.getByTestId('profile-follow-delete').click();
+  await expect(follows.getByTestId('profile-follows-empty')).toBeVisible();
+});
+
 test('ajout d’un film depuis la recherche', async ({ page, isMobile }) => {
   await openLibrary(page);
   await page.getByTestId('movies-add').click();

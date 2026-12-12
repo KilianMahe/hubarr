@@ -75,6 +75,8 @@ import { monitoringRoutes } from './modules/monitoring/routes';
 import { ServiceMonitor } from './modules/monitoring/monitor';
 import { notificationRoutes } from './modules/notifications/routes';
 import { pushRoutes } from './modules/notifications/push-routes';
+import { mediaImportRoutes } from './modules/media-imports/routes';
+import { MediaImportWatcher } from './modules/media-imports/watcher';
 import { stalledActionRoutes, stalledSettingsRoutes } from './modules/stalled/routes';
 import { StalledWatcher } from './modules/stalled/watcher';
 import { DownloadCompletionTracker } from './modules/downloads-done/tracker';
@@ -93,6 +95,8 @@ import {
 import { PlexLanguageService } from './modules/plex-languages/service';
 import { OrphanService } from './modules/orphans/service';
 import { glancesRoutes } from './modules/glances/routes';
+import { audibleRoutes } from './modules/audible/routes';
+import { AudibleService } from './modules/audible/service';
 import { GlancesService } from './modules/glances/service';
 import { hostRoutes } from './modules/host/routes';
 import { HostService } from './modules/host/service';
@@ -146,6 +150,9 @@ declare module 'fastify' {
     downloadsDone: DownloadCompletionTracker;
     /** Nouvelles demandes Seerr : notification `seerr_request` (#356). */
     seerrWatch: SeerrRequestWatcher;
+    mediaImports: MediaImportWatcher;
+    /** Service Audible : suivis par compte, relevé périodique, notifications (#459). */
+    audible: AudibleService;
     /** Alertes de lecture : sondeur des sessions, dernier relevé. */
     playbackAlerts: PlaybackAlertWatcher;
     /** Import automatique des téléchargements non importés (Radarr/Sonarr). */
@@ -212,6 +219,12 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
   stalledWatch?: boolean;
   /** Démarre le sondeur des demandes Seerr (serveur réel) ; les tests appellent `tick()`. */
   seerrWatch?: boolean;
+  /** Démarre le sondeur des imports des *arr (serveur réel) ; les tests appellent `tick()`. */
+  mediaImports?: boolean;
+  /** Planifie le relevé des suivis Audible (serveur réel) ; les tests appellent `checkAll()`. */
+  audible?: boolean;
+  /** Pause entre deux éléments relevés sur Audible (tests : immédiate). */
+  audibleSleep?: (ms: number) => Promise<void>;
   /** Démarre le sondeur des alertes de lecture (serveur réel) ; les tests appellent `tick()`. */
   playbackAlerts?: boolean;
   /** Démarre l'écoute de Plex des langues automatiques (serveur réel) ; les tests appellent `tick()`. */
@@ -224,6 +237,11 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
   notificationSleep?: Sleep;
   /** Battement des flux temps réel, avec relecture de la session (15 s ; tests : court). */
   eventsHeartbeatMs?: number;
+  /**
+   * Effacement des erreurs ZFS des disques TrueNAS (`HUBARR_TRUENAS_ZPOOL_CLEAR`,
+   * #456) : sans lui, ni réglages ni routes.
+   */
+  truenasZpoolClear?: boolean;
   /** Routes supplémentaires, enregistrées après les plugins (tests). */
   routes?: FastifyPluginAsync[];
 };
@@ -299,6 +317,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     new TrueNasService(app, {
       ...(options.now ? { now: options.now } : {}),
       resolve: options.resolve,
+      zpoolClear: options.truenasZpoolClear === true,
     }),
   );
   app.decorate(
@@ -315,6 +334,20 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const stopStalled = options.stalledWatch === true ? app.stalled.start() : () => undefined;
   app.decorate('seerrWatch', new SeerrRequestWatcher(app));
   const stopSeerrWatch = options.seerrWatch === true ? app.seerrWatch.start() : () => undefined;
+  app.decorate(
+    'mediaImports',
+    new MediaImportWatcher(app, options.now ? { now: options.now } : {}),
+  );
+  const stopMediaImports =
+    options.mediaImports === true ? app.mediaImports.start() : () => undefined;
+  app.decorate(
+    'audible',
+    new AudibleService(app, {
+      ...(options.now ? { now: options.now } : {}),
+      ...(options.audibleSleep ? { sleep: options.audibleSleep } : {}),
+    }),
+  );
+  const stopAudible = options.audible === true ? app.audible.start() : () => undefined;
   app.decorate(
     'playbackAlerts',
     new PlaybackAlertWatcher(app, options.now ? { now: options.now } : {}),
@@ -342,12 +375,16 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     stopMonitoring();
     stopStalled();
     stopSeerrWatch();
+    stopMediaImports();
+    stopAudible();
     stopPlayback();
     stopPlexLanguages();
     stopWeeklyDigest();
     await app.monitoring.idle();
     await app.stalled.idle();
     await app.seerrWatch.idle();
+    await app.mediaImports.idle();
+    await app.audible.idle();
     await app.playbackAlerts.idle();
     await app.autoImport.idle();
     await app.plexLanguages.idle();
@@ -394,6 +431,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(taskRoutes);
   void app.register(notificationRoutes);
   void app.register(pushRoutes);
+  void app.register(mediaImportRoutes);
   void app.register(monitoringRoutes, now);
   void app.register(appUpdateRoutes);
   void app.register(stalledSettingsRoutes);
@@ -402,6 +440,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(trueNasRoutes);
   void app.register(hostRoutes);
   void app.register(glancesRoutes);
+  void app.register(audibleRoutes);
   void app.register(logsRoutes);
   void app.register(auditAdminRoutes);
   void app.register(auditProfileRoutes);

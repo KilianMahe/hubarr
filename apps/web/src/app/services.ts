@@ -42,6 +42,7 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   seerr: { route: 'seerr', labelKey: 'sidebar.nav.jellyseerr' },
   truenas: { route: 'truenas' },
   glances: { route: 'glances' },
+  audible: { route: 'audible' },
 };
 
 export function serviceLabel(id: ServiceId): string {

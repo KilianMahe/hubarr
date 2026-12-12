@@ -31,6 +31,7 @@ import {
 } from '../../integrations/notify/webpush';
 import { getSetting, setSetting, SETTING_KEYS } from '../settings/settings';
 import { readUserPermissions } from '../users/users';
+import { readImportSources } from './channels';
 
 const vapidSchema = z.object({
   publicKey: z.string().regex(/^[A-Za-z0-9_-]{87}$/),
@@ -54,6 +55,8 @@ export interface DeviceRow {
   auth: string;
   label: string;
   events: NotificationEvent[];
+  /** Sources dont les imports sont reçus (`media_imported`, #458). */
+  importSources: string[];
   lastSuccessAt: Date | null;
   createdAt: Date;
 }
@@ -73,6 +76,7 @@ function toRow(row: typeof pushSubscription.$inferSelect): DeviceRow {
     auth: row.auth,
     label: row.label,
     events: readEventList(row.events),
+    importSources: readImportSources(row.importSources),
     lastSuccessAt: row.lastSuccessAt,
     createdAt: row.createdAt,
   };
@@ -84,6 +88,7 @@ export function toPublicDevice(row: DeviceRow): WebPushDevice {
     label: row.label,
     endpoint: row.endpoint,
     events: row.events,
+    importSources: row.importSources,
     createdAt: row.createdAt.toISOString(),
     lastSuccessAt: row.lastSuccessAt?.toISOString() ?? null,
   };
@@ -125,7 +130,10 @@ export function findDevice(db: DbExecutor, userId: number, id: number): DeviceRo
 export function subscribeDevice(
   db: DbExecutor,
   userId: number,
-  input: Required<Pick<WebPushSubscribe, 'endpoint' | 'keys' | 'events'>> & { label: string },
+  input: Required<Pick<WebPushSubscribe, 'endpoint' | 'keys' | 'events'>> & {
+    label: string;
+    importSources?: readonly string[] | undefined;
+  },
 ): DeviceRow {
   const events = only(input.events, allowedEvents(db, userId));
   const values = {
@@ -134,6 +142,7 @@ export function subscribeDevice(
     auth: input.keys.auth,
     label: input.label,
     events,
+    importSources: readImportSources(input.importSources ?? []),
   };
   const [updated] = db
     .update(pushSubscription)
@@ -172,11 +181,20 @@ export function updateDeviceEvents(
   db: DbExecutor,
   device: DeviceRow,
   events: readonly NotificationEvent[],
+  importSources?: readonly string[],
 ): void {
   db.update(pushSubscription)
-    .set({ events: only(events, allowedEvents(db, device.userId)) })
+    .set({
+      events: only(events, allowedEvents(db, device.userId)),
+      ...(importSources === undefined ? {} : { importSources: readImportSources(importSources) }),
+    })
     .where(eq(pushSubscription.id, device.id))
     .run();
+}
+
+/** Tous les appareils abonnés (destinataires des imports, #458). */
+export function listAllDevices(db: DbExecutor): DeviceRow[] {
+  return db.select().from(pushSubscription).all().map(toRow);
 }
 
 export function deleteDevice(db: DbExecutor, id: number): void {

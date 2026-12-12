@@ -1474,6 +1474,7 @@ describe('widget TrueNAS en S (#374)', () => {
       disks: [],
       alerts: [],
       settings: { cpuPercent: 90, memoryPercent: 90, minutes: 10, hiddenInterfaces: [] },
+      clearErrors: 'off',
     };
   }
   async function mountWith(pools: Parameters<typeof overview>[0]) {

@@ -35,6 +35,8 @@ import { yearOf } from './books';
 import MediaTypeChip from './MediaTypeChip.vue';
 
 const open = defineModel<boolean>({ required: true });
+/** Recherche et type préremplis à l'ouverture (« Ajouter à Chaptarr » d'Audible, #459). */
+const props = defineProps<{ initialTerm?: string; initialMediaType?: BookMediaType }>();
 const emit = defineEmits<{ added: [id: number | null]; show: [id: number] }>();
 const { t } = useI18n();
 const notify = useNotifyStore();
@@ -87,8 +89,9 @@ const saving = ref(false);
 
 watch(open, (value) => {
   if (!value) return;
-  term.value = '';
-  debounced.value = '';
+  if (props.initialMediaType !== undefined) mediaType.value = props.initialMediaType;
+  term.value = props.initialTerm ?? '';
+  debounced.value = term.value.trim();
   chosen.value = null;
   candidates.value = null;
   refused.value = null;

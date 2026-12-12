@@ -3,7 +3,8 @@
 // Fiche d'un auteur Chaptarr (lot 36, `/livres/auteurs/:id`) : bandeau
 // (portrait, livres présents, statut, genres, liens), actions (rechercher les
 // livres suivis, suivi par format — livres et livres audio —, actualiser,
-// supprimer), biographie, puis livres de l'auteur du plus récent au plus
+// supprimer, « Suivre sur Audible » #461 : séries de l'auteur à cocher),
+// biographie, puis livres de l'auteur du plus récent au plus
 // ancien : couverture, année, type de média, état, suivi et recherche par
 // livre. Un livre ouvre sa fiche.
 import type { Book, BookMediaType } from '@hubarr/shared';
@@ -11,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { historyState } from '../../app/router/history-state';
 import { useDisplay } from 'vuetify';
 import { pageReadOnly, vWrite } from '../../app/access';
 import { ApiError } from '../../app/api/client';
@@ -38,6 +40,9 @@ import {
   msRefresh,
   msSearch,
 } from '../../components/symbols';
+import AudibleAuthorMatchDialog from '../audible/AudibleAuthorMatchDialog.vue';
+import { audibleChaptarrAction, useAudibleChaptarr } from '../audible/audible-chaptarr';
+import { readOnlyBar } from '../profile/import-follows';
 import { bookImageUrl, booksApi, booksKeys } from './books-api';
 import { BOOK_STATE_COLORS, bookState, yearOf } from './books';
 import MediaTypeChip from './MediaTypeChip.vue';
@@ -72,6 +77,8 @@ const books = computed(() => {
 });
 
 const title = computed(() => author.value?.name ?? '');
+// « Suivre sur Audible » (#461) : séries de l'auteur sur Audible.
+const audible = useAudibleChaptarr('author');
 const poster = computed(() =>
   author.value ? bookImageUrl('author', author.value.id, author.value.poster, 500) : null,
 );
@@ -105,7 +112,7 @@ const formats = computed(() => {
 function goBack(): void {
   const authors = router.resolve({ name: 'chaptarr-authors' });
   const library = router.resolve({ name: 'chaptarr' });
-  const back = (router.options.history.state as { back?: unknown } | null)?.back;
+  const back = (historyState(router) as { back?: unknown } | null)?.back;
   if (typeof back === 'string' && back.startsWith(library.path)) router.back();
   else void router.push(authors);
 }
@@ -199,40 +206,43 @@ const formatLabel = (mediaType: BookMediaType, monitored: boolean) =>
 
 // Barre d'actions fixe (mobile).
 useActionBar(() =>
-  smAndDown.value && author.value && !pageReadOnly.value
-    ? {
-        primary: {
-          icon: msSearch,
-          label: t('books.actions.search_monitored'),
-          testId: 'author-search',
-          loading: busy.search,
-          onClick: () => void search(),
-        },
-        items: formats.value.map((item) => ({
-          icon: item.icon,
-          label: formatLabel(item.mediaType, item.monitored),
-          testId: `author-monitor-${item.mediaType}`,
-          loading: formatBusy.has(item.mediaType),
-          pressed: item.monitored,
-          onClick: () => void toggleFormat(item.mediaType, item.monitored),
-        })),
-        more: [
-          {
-            icon: msRefresh,
-            label: t('books.actions.refresh'),
-            testId: 'author-refresh',
-            onClick: () => void refresh(),
+  smAndDown.value && author.value && pageReadOnly.value
+    ? readOnlyBar(audibleChaptarrAction(audible, t))
+    : smAndDown.value && author.value
+      ? {
+          primary: {
+            icon: msSearch,
+            label: t('books.actions.search_monitored'),
+            testId: 'author-search',
+            loading: busy.search,
+            onClick: () => void search(),
           },
-          {
-            icon: msDelete,
-            label: t('books.actions.delete_author'),
-            testId: 'author-delete',
-            color: 'error',
-            onClick: () => (deleteOpen.value = true),
-          },
-        ],
-      }
-    : null,
+          items: formats.value.map((item) => ({
+            icon: item.icon,
+            label: formatLabel(item.mediaType, item.monitored),
+            testId: `author-monitor-${item.mediaType}`,
+            loading: formatBusy.has(item.mediaType),
+            pressed: item.monitored,
+            onClick: () => void toggleFormat(item.mediaType, item.monitored),
+          })),
+          more: [
+            ...audibleChaptarrAction(audible, t),
+            {
+              icon: msRefresh,
+              label: t('books.actions.refresh'),
+              testId: 'author-refresh',
+              onClick: () => void refresh(),
+            },
+            {
+              icon: msDelete,
+              label: t('books.actions.delete_author'),
+              testId: 'author-delete',
+              color: 'error',
+              onClick: () => (deleteOpen.value = true),
+            },
+          ],
+        }
+      : null,
 );
 </script>
 
@@ -313,6 +323,14 @@ useActionBar(() =>
           :data-test="`author-monitor-${item.mediaType}`"
           @click="toggleFormat(item.mediaType, item.monitored)"
           >{{ formatLabel(item.mediaType, item.monitored) }}</v-btn
+        >
+        <v-btn
+          v-if="audible.ready.value"
+          :prepend-icon="msHeadphones"
+          variant="outlined"
+          data-test="audible-chaptarr"
+          @click="audible.trigger()"
+          >{{ t(audible.labelKey.value) }}</v-btn
         >
         <v-btn
           v-write
@@ -440,6 +458,12 @@ useActionBar(() =>
       :loading="busy.deleting"
       i18n-prefix="books.delete_author"
       @confirm="confirmDelete"
+    />
+    <AudibleAuthorMatchDialog
+      v-if="audible.ready.value && author"
+      v-model="audible.dialog.value"
+      :author-id="author.id"
+      :name="title"
     />
   </div>
 </template>

@@ -247,6 +247,8 @@ export const notificationChannel = sqliteTable('notification_channel', {
   config: text('config', { mode: 'json' }).$type<unknown>().notNull(),
   /** Types d'événements cochés et leur priorité (`NotificationEventConfigs`). */
   events: text('events', { mode: 'json' }).$type<unknown>().notNull(),
+  /** Sources dont les imports sont envoyés (`media_imported`, #458), `string[]`. */
+  importSources: text('import_sources', { mode: 'json' }).$type<unknown>().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -271,6 +273,8 @@ export const pushSubscription = sqliteTable(
     label: text('label').notNull().default(''),
     /** Types d'événements choisis (`NotificationEvent[]`). */
     events: text('events', { mode: 'json' }).$type<unknown>().notNull(),
+    /** Sources dont les imports sont reçus (`media_imported`, #458), `string[]`. */
+    importSources: text('import_sources', { mode: 'json' }).$type<unknown>().notNull().default([]),
     lastSuccessAt: integer('last_success_at', { mode: 'timestamp_ms' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -312,6 +316,90 @@ export const notificationLog = sqliteTable(
     index('notification_log_created_idx').on(table.createdAt),
     index('notification_log_dedup_idx').on(table.channelId, table.dedupKey, table.createdAt),
   ],
+);
+
+/**
+ * Éléments suivis pour leurs imports (#458) : bouton « Me notifier des
+ * sorties » d'un film, d'une série, d'un artiste, d'un album ou d'un livre,
+ * propre à chaque compte (supprimé avec lui). Une ligne dont l'instance ou
+ * l'élément a disparu est supprimée par le nettoyage quotidien.
+ */
+export const mediaFollow = sqliteTable(
+  'media_follow',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** `ImportFollowKind`. */
+    kind: text('kind').notNull(),
+    /** Source (`radarr:films`, `chaptarr`) : clé de droit de l'instance. */
+    source: text('source').notNull(),
+    /** Instance (`null` pour Chaptarr, service unique). */
+    slug: text('slug'),
+    /** Identifiant de l'élément dans le *arr. */
+    itemId: integer('item_id').notNull(),
+    /** Titre affiché dans le Profil, copié au moment du suivi. */
+    title: text('title').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('media_follow_uq').on(table.userId, table.kind, table.source, table.itemId),
+    index('media_follow_source_idx').on(table.source, table.kind, table.itemId),
+  ],
+);
+
+/**
+ * Suivis Audible (#459) : une série ou un livre du catalogue d'Audible suivi
+ * par un compte, sur un marché. Dernier relevé et son motif d'échec.
+ */
+export const audibleFollow = sqliteTable(
+  'audible_follow',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** `series` ou `book`. */
+    kind: text('kind').notNull(),
+    asin: text('asin').notNull(),
+    /** Marché (`us`, `fr`…). */
+    market: text('market').notNull(),
+    title: text('title').notNull(),
+    authors: text('authors').notNull().default(''),
+    /** Fichier de la couverture (proxy), `null` sans image. */
+    image: text('image'),
+    lastCheckedAt: integer('last_checked_at', { mode: 'timestamp_ms' }),
+    /** Motif du dernier relevé en échec (`audible.error.<code>`). */
+    lastError: text('last_error'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('audible_follow_uq').on(table.userId, table.kind, table.asin, table.market),
+    index('audible_follow_item_idx').on(table.kind, table.asin, table.market),
+  ],
+);
+
+/** Tomes connus d'un suivi Audible (#459) : date, numéro, sortie déjà notifiée. */
+export const audibleBook = sqliteTable(
+  'audible_book',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    followId: integer('follow_id')
+      .notNull()
+      .references(() => audibleFollow.id, { onDelete: 'cascade' }),
+    asin: text('asin').notNull(),
+    title: text('title').notNull(),
+    subtitle: text('subtitle'),
+    sequence: text('sequence'),
+    /** `AAAA-MM-JJ` ; `2200-01-01` : date inconnue. */
+    releaseDate: text('release_date'),
+    image: text('image'),
+    authors: text('authors').notNull().default(''),
+    /** Sortie déjà notifiée (ou déjà sortie au premier relevé). */
+    releasedNotified: integer('released_notified', { mode: 'boolean' }).notNull().default(false),
+  },
+  (table) => [uniqueIndex('audible_book_uq').on(table.followId, table.asin)],
 );
 
 /**

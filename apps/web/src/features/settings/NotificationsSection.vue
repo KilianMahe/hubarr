@@ -434,6 +434,7 @@ const eventLabel = (event: NotificationLogEntry['event']) =>
       v-model="dialog"
       :channel="editing"
       :type="newType"
+      :import-sources="query.data.value?.importSources ?? []"
       @saved="store"
       @tested="refresh"
     />
