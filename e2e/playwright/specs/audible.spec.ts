@@ -2,7 +2,7 @@
 // Page Audible (ticket #459), desktop et mobile, sur le faux catalogue
 // (`e2e/mocks/src/audible/routes.ts`) : recherche dans le marché par défaut,
 // suivi d'une série (état initial, sans notification), détail des tomes (fiche
-// fantôme écartée, onglet « Sorties », prochain tome annoncé, « Ajouter à Chaptarr » pré-rempli),
+// fantôme écartée, onglets « À venir » et « Sorties », prochain tome annoncé, « Ajouter à Chaptarr » pré-rempli),
 // tome annoncé dans le Calendrier (#460) qui ramène au suivi, vérification,
 // puis fin du suivi (le test se rejoue d'un projet à l'autre).
 
@@ -47,6 +47,12 @@ test('Audible : rechercher, suivre une série, tomes et Chaptarr, vérifier, ne 
   await linked.getByTestId('dialog-close').click();
   await expect(page).toHaveURL(/\/audible$/);
 
+  // Onglet « À venir » (#482) : le tome 3 annoncé.
+  await page.getByTestId('detail-tab-upcoming').click();
+  await expect(page).toHaveURL(/onglet=upcoming/);
+  const upcoming = page.getByTestId('audible-upcoming');
+  await expect(upcoming).toHaveCount(1);
+  await expect(upcoming).toContainText('Tome 3 · Le Dernier Gardien');
   // Onglet « Sorties » : les deux tomes sortis, le plus récent d'abord.
   await page.getByTestId('detail-tab-releases').click();
   await expect(page).toHaveURL(/onglet=releases/);

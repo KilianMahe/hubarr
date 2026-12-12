@@ -7,7 +7,8 @@
 // Ticket #413 : en lecture seule partout, « À faire » n'est pas proposé ; ses
 // lignes sont cliquables sur toute leur largeur.
 
-import { expect, test, type BrowserContextOptions } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { freshContext } from './nav';
 
 const ADMIN_WIDGETS = [
   'updates',
@@ -47,14 +48,7 @@ test('accueil d’un compte user : aucun widget ni appel réservé aux admins, n
   });
   expect(created.ok()).toBe(true);
 
-  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const context = await freshContext(browser, info);
   const user = await context.newPage();
   await user.goto('/login');
   await user.getByTestId('login-email').locator('input').fill(email);

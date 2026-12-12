@@ -6,8 +6,9 @@
 // n'atteint ni Prowlarr, ni la page Système, ni les paramètres. Un compte par projet (desktop, mobile) : la base est commune
 // aux deux passages.
 
-import { expect, test, type BrowserContextOptions } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { LIBRARY } from './env';
+import { freshContext } from './nav';
 
 test('utilisateurs : compte en lecture seule sur une instance', async ({
   page,
@@ -31,14 +32,7 @@ test('utilisateurs : compte en lecture seule sur une instance', async ({
   await expect(row).toContainText('Lecture : 1');
 
   // Nouveau contexte, sans la session de l'admin, aux réglages du projet.
-  const { baseURL, locale, viewport, isMobile: mobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile: mobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const context = await freshContext(browser, info);
   const reader = await context.newPage();
   await reader.goto('/login');
   await reader.getByTestId('login-email').locator('input').fill(email);

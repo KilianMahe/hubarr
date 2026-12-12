@@ -117,3 +117,19 @@ export function importFollowPath(ref: ImportFollowRef): string {
       return `/livres/${id}`;
   }
 }
+
+/** Élément qu'un *arr télécharge et importe : film, série, album (Lidarr) ou livre. */
+const SERVICE_ITEM_KIND: Record<ImportService, ImportFollowKind> = {
+  radarr: 'movie',
+  sonarr: 'series',
+  lidarr: 'album',
+  chaptarr: 'book',
+};
+
+/**
+ * Page de Hubarr d'un élément de file ou d'import d'un *arr (lien des
+ * notifications, #488) : fiche du film, de la série, de l'album ou du livre.
+ */
+export function arrItemPath(service: ImportService, slug: string | null, itemId: number): string {
+  return importFollowPath({ kind: SERVICE_ITEM_KIND[service], slug, itemId });
+}

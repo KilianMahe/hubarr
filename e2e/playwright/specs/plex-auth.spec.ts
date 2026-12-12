@@ -5,24 +5,12 @@
 // refusée avec un message explicite. La base est commune aux deux projets :
 // l'import est idempotent (mise à jour au second passage).
 
-import {
-  expect,
-  test,
-  type Browser,
-  type BrowserContextOptions,
-  type TestInfo,
-} from '@playwright/test';
+import { expect, test, type Browser, type TestInfo } from '@playwright/test';
 import { MOCKS_URL } from './env';
+import { freshContext } from './nav';
 
 async function anonymousPage(browser: Browser, info: TestInfo) {
-  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const context = await freshContext(browser, info);
   return { context, page: await context.newPage() };
 }
 

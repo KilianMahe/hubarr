@@ -9,8 +9,9 @@
 // et la demande part au nom de bob avec ces choix. Un compte par projet
 // (desktop, mobile) : la base est commune aux deux passages.
 
-import { expect, test, type BrowserContextOptions } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { MOCKS_URL } from './env';
+import { freshContext } from './nav';
 
 const SEERR_API_KEY = 'e2e-seerr-key';
 
@@ -57,14 +58,7 @@ test('demande Seerr : compte « Demande », série demandée au nom de l’utili
   await dialog.getByTestId('user-submit').click();
   await expect(dialog).toBeHidden();
 
-  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const context = await freshContext(browser, info);
   const user = await context.newPage();
   await user.goto('/login');
   await user.getByTestId('login-email').locator('input').fill(email);

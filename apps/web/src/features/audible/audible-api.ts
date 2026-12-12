@@ -189,7 +189,7 @@ export function followColor(follow: AudibleFollow): string {
   return follow.nextAsin === null ? 'success' : 'info';
 }
 
-/** Sorties montrées dans l'onglet « Sorties ». */
+/** Tomes montrés par section de l'onglet « Sorties » (à venir, puis récentes). */
 export const AUDIBLE_RELEASES_LIMIT = 15;
 
 export interface AudibleRelease {
@@ -198,26 +198,51 @@ export interface AudibleRelease {
 }
 
 /**
- * Derniers tomes sortis des suivis du compte, du plus récent au plus ancien ;
- * un tome suivi deux fois (sa série et lui-même) n'apparaît qu'une fois.
+ * Tomes des suivis retenus par `keep` ; un tome suivi deux fois (sa série et
+ * lui-même) n'apparaît qu'une fois.
  */
-export function latestReleases(
+function collectBooks(
   follows: readonly AudibleFollow[],
-  limit = AUDIBLE_RELEASES_LIMIT,
+  keep: (book: AudibleBook) => boolean,
 ): AudibleRelease[] {
   const seen = new Set<string>();
   const releases: AudibleRelease[] = [];
   for (const follow of follows) {
     for (const book of follow.books) {
       const key = `${follow.market}:${book.asin}`;
-      if (book.state !== 'released' || book.releaseDate === null || seen.has(key)) continue;
+      if (!keep(book) || seen.has(key)) continue;
       seen.add(key);
       releases.push({ follow, book });
     }
   }
-  return releases
+  return releases;
+}
+
+/** Derniers tomes sortis des suivis du compte, du plus récent au plus ancien. */
+export function latestReleases(
+  follows: readonly AudibleFollow[],
+  limit = AUDIBLE_RELEASES_LIMIT,
+): AudibleRelease[] {
+  return collectBooks(follows, (book) => book.state === 'released' && book.releaseDate !== null)
     .sort((a, b) => (b.book.releaseDate ?? '').localeCompare(a.book.releaseDate ?? ''))
     .slice(0, limit);
+}
+
+/**
+ * Prochaines sorties des suivis du compte (#482) : tomes annoncés, du plus
+ * proche au plus lointain, puis tomes à date inconnue (dans l'ordre des
+ * suivis et des tomes).
+ */
+export function upcomingReleases(
+  follows: readonly AudibleFollow[],
+  limit = AUDIBLE_RELEASES_LIMIT,
+): AudibleRelease[] {
+  const books = collectBooks(follows, (book) => book.state !== 'released');
+  const dated = books
+    .filter(({ book }) => book.state === 'announced')
+    .sort((a, b) => (a.book.releaseDate ?? '').localeCompare(b.book.releaseDate ?? ''));
+  const undated = books.filter(({ book }) => book.state === 'unknown');
+  return [...dated, ...undated].slice(0, limit);
 }
 
 /** Couleur du badge d'état d'un tome. */

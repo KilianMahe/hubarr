@@ -9047,11 +9047,14 @@
     },
     "tabs": {
       "follows": "Acompanhamentos",
+      "upcoming": "Brevemente",
       "releases": "Lançamentos"
     },
     "releases": {
       "title": "Últimos lançamentos",
-      "empty": "Ainda não saiu nenhum volume dos seus acompanhamentos."
+      "empty": "Ainda não saiu nenhum volume dos seus acompanhamentos.",
+      "upcoming": "Próximos lançamentos",
+      "upcoming_empty": "Nenhum volume anunciado nos seus acompanhamentos."
     },
     "chaptarr": {
       "follow": "Seguir no Audible",

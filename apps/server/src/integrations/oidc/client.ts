@@ -20,12 +20,15 @@ import {
   createPublicKey,
   randomBytes,
   verify,
-  type JsonWebKey,
   type KeyObject,
+  type webcrypto,
 } from 'node:crypto';
 import { request, type Dispatcher } from 'undici';
 import { defaultDispatcher } from '../http/base-client';
 import { readCappedText } from '../http/body-limit';
+
+// Depuis @types/node 26, le type n'existe plus que sous `webcrypto`.
+type JsonWebKey = webcrypto.JsonWebKey;
 
 export const OIDC_TIMEOUT_MS = 8_000;
 /** Durée de vie du cache de découverte et des clés. */

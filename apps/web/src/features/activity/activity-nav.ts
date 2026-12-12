@@ -3,9 +3,9 @@
 // les onglets communs (Résumé, En cours, Statistiques, Historique) fusionnent
 // les sources que le compte peut lire ; les onglets propres à une
 // application n'apparaissent que si elle est là : « Mon Plex » / « Mon Emby »
-// / « Mon Jellyfin » (suivi de lecture du compte, seuls onglets d'un compte
-// au niveau `personal`, qui n'a alors aucun accès à Tracearr ni à Tautulli,
-// #418), « Utilisateurs » (fiches Tracearr et suivi de tous les utilisateurs
+// / « Mon Jellyfin » (suivi de lecture du compte, juste après « En cours »,
+// #490 ; seuls onglets d'un compte au niveau `personal`, qui n'a alors aucun
+// accès à Tracearr ni à Tautulli, #418), « Utilisateurs » (fiches Tracearr et suivi de tous les utilisateurs
 // d'un serveur média, réservés au droit d'écriture sur la source, #418),
 // « Comparaison » (Tracearr), « Tautulli »
 // (statistiques détaillées et bibliothèques). Sans historique (Emby ou
@@ -23,18 +23,18 @@ export const MEDIA_SERVERS: readonly MediaServerId[] = ['plex', 'emby', 'jellyfi
 export const ACTIVITY_SECTIONS = [
   'summary',
   'now',
-  'stats',
-  'history',
   'mine-plex',
   'mine-emby',
   'mine-jellyfin',
+  'stats',
+  'history',
   'users',
   'compare',
   'tautulli',
 ] as const;
 export type ActivitySection = (typeof ACTIVITY_SECTIONS)[number];
 
-/** Onglets communs, qui fusionnent les sources (filtre par serveur). */
+/** Onglets communs, qui fusionnent les sources (filtre par serveur ; pas dans l'ordre des onglets). */
 export const MERGED_SECTIONS: readonly ActivitySection[] = ['summary', 'now', 'stats', 'history'];
 
 export const ACTIVITY_ROUTES: Record<ActivitySection, { name: string; path: string }> = {

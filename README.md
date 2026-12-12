@@ -134,7 +134,7 @@ The documentation is embedded in the image and served by Hubarr at **`/docs`** (
 
 ## Under the hood
 
-Node.js 24, Fastify 5, zod, Drizzle ORM and SQLite on the server; Vue 3, Vuetify 4, TanStack Query and vue-i18n in the interface; strict TypeScript end to end, with contracts shared between server and interface. Vitest and Playwright tests (desktop and mobile) against the production image. Details in the [technical architecture](docs/architecture.md).
+Node.js 26, Fastify 5, zod, Drizzle ORM and SQLite on the server; Vue 3, Vuetify 4, TanStack Query and vue-i18n in the interface; strict TypeScript end to end, with contracts shared between server and interface. Vitest and Playwright tests (desktop and mobile) against the production image. Details in the [technical architecture](docs/architecture.md).
 
 ## A personal project
 

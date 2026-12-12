@@ -25,7 +25,7 @@ import type {
   MusicQueueItem,
   SeriesQueueItem,
 } from '@hubarr/shared';
-import { autoImportRunSchema } from '@hubarr/shared';
+import { arrItemPath, autoImportRunSchema } from '@hubarr/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { serviceInstances } from '../../db/schema';
@@ -299,9 +299,24 @@ export class AutoImporter {
       void this.#app.notifications.emit('auto_action', {
         key: `auto_import:${keyOf(target)}:${item.downloadId}`,
         values: { action: t('notifications.actions.auto_imported'), name: item.title },
-        // Réglage et aperçu de l'import automatique : carte de la tâche.
-        path: '/admin/settings/automation/tasks',
+        path: importedItemPath(target, item),
       });
     }
   }
+}
+
+/** Repli du lien d'un import : réglage et aperçu de l'import automatique (carte de la tâche). */
+export const AUTO_IMPORT_TASKS_PATH = '/admin/settings/automation/tasks';
+
+/**
+ * Lien de la notification d'un import (#488) : fiche du film, de la série, de
+ * l'album ou du livre importé ; plusieurs cibles ou aucune : onglet Tâches.
+ */
+export function importedItemPath(target: AutoImportTarget, item: AutoImportItem): string {
+  const ids = new Set(
+    item.files.flatMap((file) => (file.import && file.target !== null ? [file.target.id] : [])),
+  );
+  const [id] = ids;
+  if (ids.size !== 1 || id === undefined) return AUTO_IMPORT_TASKS_PATH;
+  return arrItemPath(target.service, target.row?.slug ?? null, id);
 }

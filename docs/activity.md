@@ -4,14 +4,14 @@ The **Activity** page (`/activite`) brings together everything your media server
 
 ## One page, merged data
 
-The page has tabs, at the top on a computer and in a row under the title on a phone. The first four tabs merge every source your account can read:
+The page has tabs, at the top on a computer and in a row under the title on a phone. Four tabs merge every source your account can read:
 
 - **Summary** (`/activite`): six tiles (plays, watch time and viewers today, plays and viewers over the last 30 days, then Tracearr's alerts over 7 days, or the current streams without Tracearr), the current streams with **See all**, the watching summary over a **week**, a **month** or a **year** (watch time, plays, viewers, transcoded share, top viewers, movies, shows and clients) and the latest plays with **See all**.
 - **Now playing** (`/activite/en-cours`): one card per stream, refreshed every 10 seconds, then the latest additions of each media server (and Plex's libraries).
 - **Statistics** (`/activite/statistiques`): over a week, a month or a year, for every viewer or one of them. Six tiles (plays, watch time, viewers, transcoded share, peak of concurrent streams, busiest day), then plays by day (by week over a year), by hour, by day of the week, by platform, the daily peak of concurrent streams, plays by viewer, the split between Direct Play, Direct Stream and transcode, and the top viewers, movies, shows and clients.
 - **History** (`/activite/historique`): every play, most recent first, 25 at a time with **Load more**. A play opens its details: viewer (a link to their Tracearr profile when Tracearr knows them), sources, server, player and device, start and end, time watched out of the length, progress, **Watched**, quality, playback mode and bitrate when a source gives them; **Open the title** opens its quick look.
 
-The other tabs belong to one application and only show when it is there:
+The other tabs belong to one application and only show when it is there. **My Plex**, **My Emby** and **My Jellyfin** come right after **Now playing**, the others after **History**:
 
 - **My Plex**, **My Emby**, **My Jellyfin**: your own watch progress on each server (see [Plex](./plex.md#my-plex)).
 - **Users**: Tracearr's users, with their profile, then the watch progress of every user of Plex, Emby and Jellyfin, for accounts with **Write** access to that source.

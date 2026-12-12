@@ -9039,11 +9039,14 @@
     },
     "tabs": {
       "follows": "Suivis",
+      "upcoming": "À venir",
       "releases": "Sorties"
     },
     "releases": {
       "title": "Dernières sorties",
-      "empty": "Aucun tome de vos suivis n’est encore sorti."
+      "empty": "Aucun tome de vos suivis n’est encore sorti.",
+      "upcoming": "Prochaines sorties",
+      "upcoming_empty": "Aucun tome annoncé dans vos suivis."
     },
     "chaptarr": {
       "follow": "Suivre sur Audible",

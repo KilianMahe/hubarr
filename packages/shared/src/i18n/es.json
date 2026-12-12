@@ -9039,11 +9039,14 @@
     },
     "tabs": {
       "follows": "Seguimientos",
+      "upcoming": "Próximamente",
       "releases": "Lanzamientos"
     },
     "releases": {
       "title": "Últimos lanzamientos",
-      "empty": "Aún no ha salido ningún volumen de tus seguimientos."
+      "empty": "Aún no ha salido ningún volumen de tus seguimientos.",
+      "upcoming": "Próximos lanzamientos",
+      "upcoming_empty": "Ningún volumen anunciado en tus seguimientos."
     },
     "chaptarr": {
       "follow": "Seguir en Audible",

@@ -6,6 +6,7 @@
 // relié à Plex.
 import { computed, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import SettingRow from '../../components/ds/SettingRow.vue';
 import SettingsCard from '../../components/ds/SettingsCard.vue';
@@ -17,19 +18,22 @@ const { t } = useI18n();
 const notify = useNotifyStore();
 const query = usePlexLanguagesProfile(toRef(props, 'plexAccount'));
 const save = usePlexLanguagesProfileSave();
+const enabledToggle = useOptimisticToggle<'enabled'>();
 const visible = computed(() => props.plexAccount && query.data.value?.available === true);
 
 function toggle(enabled: boolean | null): void {
-  save.mutate(enabled === true, {
-    onSuccess: (data) => {
-      notify.success(
-        data.enabled ? 'profile.plex_languages.saved_on' : 'profile.plex_languages.saved_off',
-      );
-    },
-    onError: () => {
-      notify.error('error.generic.message');
-    },
-  });
+  enabledToggle.run('enabled', enabled === true, () =>
+    save.mutateAsync(enabled === true, {
+      onSuccess: (data) => {
+        notify.success(
+          data.enabled ? 'profile.plex_languages.saved_on' : 'profile.plex_languages.saved_off',
+        );
+      },
+      onError: () => {
+        notify.error('error.generic.message');
+      },
+    }),
+  );
 }
 </script>
 
@@ -43,7 +47,7 @@ function toggle(enabled: boolean | null): void {
   >
     <SettingRow v-slot="{ labelId }" :title="t('profile.plex_languages.enabled')" inline>
       <v-switch
-        :model-value="query.data.value?.enabled ?? false"
+        :model-value="enabledToggle.value('enabled', query.data.value?.enabled ?? false)"
         :aria-labelledby="labelId"
         hide-details
         :loading="save.isPending.value"

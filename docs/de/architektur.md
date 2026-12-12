@@ -9,7 +9,7 @@ Diese Seite beschreibt, **wie Hubarr aufgebaut ist**: Komponenten, Abläufe, Dat
                        │  HTTPS (through your reverse proxy)
                        ▼
    ┌───────────────── hubarr container ─────────────────┐
-   │  Node.js 24 · Fastify 5                            │
+   │  Node.js 26 · Fastify 5                            │
    │  ├─ /            built front end (Vite) + index.html│
    │  ├─ /docs        documentation (VitePress)          │
    │  ├─ /api/*       JSON API, SSE stream /api/events   │
@@ -28,11 +28,11 @@ Ein **einziger Node-Prozess** liefert das Frontend, die Dokumentation und die AP
 
 | Schicht       | Auswahl                                                                                                                                                           |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server        | Node.js 24, **Fastify 5**, **zod 4** (Validierung und Serialisierung), **Drizzle ORM** + **better-sqlite3**, **argon2id** (Passwörter), undici (ausgehendes HTTP) |
+| Server        | Node.js 26, **Fastify 5**, **zod 4** (Validierung und Serialisierung), **Drizzle ORM** + **better-sqlite3**, **argon2id** (Passwörter), undici (ausgehendes HTTP) |
 | Frontend      | **Vue 3.5** + Vite, **Vuetify 4** (Material), Vue Router, Pinia, **TanStack Query**, vue-i18n mit ICU-Nachrichten (`intl-messageformat`)                          |
 | Dokumentation | VitePress, mehrsprachig, im Image enthalten                                                                                                                       |
 | Sprache       | Überall striktes TypeScript (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)                                                                  |
-| Paketierung   | Ein einziges Docker-Image (`node:24-alpine`, `tini`, Server unter `PUID:PGID`, nie als root)                                                                      |
+| Paketierung   | Ein einziges Docker-Image (`node:26-alpine`, `tini`, Server unter `PUID:PGID`, nie als root)                                                                      |
 
 ## Repository-Aufbau
 
@@ -173,7 +173,7 @@ Das mehrstufige `docker/Dockerfile` erzeugt das finale Image:
 
 1. **build**: gesperrte Abhängigkeiten installieren, das Frontend (Vite), den Server (tsup) und die Dokumentation (VitePress) bauen;
 2. **prune**: `pnpm deploy --prod` behält nur Laufzeitabhängigkeiten; native Binärdateien (SQLite, argon2) werden während des Builds geladen, der fehlschlägt, wenn sie fehlen;
-3. **runtime**: `node:24-alpine`, `tini`, Volume `/data`, Port 7070, `HEALTHCHECK` auf `/api/health`. Der Entrypoint übergibt `/data` an `PUID:PGID` (standardmäßig 1000) und startet dann Hubarr mit `su-exec` unter dieser Identität: Der Server läuft nie als root, und der Anwendungscode gehört root, für den Server schreibgeschützt.
+3. **runtime**: `node:26-alpine`, `tini`, Volume `/data`, Port 7070, `HEALTHCHECK` auf `/api/health`. Der Entrypoint übergibt `/data` an `PUID:PGID` (standardmäßig 1000) und startet dann Hubarr mit `su-exec` unter dieser Identität: Der Server läuft nie als root, und der Anwendungscode gehört root, für den Server schreibgeschützt.
 
 Das Image wird auf Docker Hub (`naroner/hubarr`) als Multi-Architektur-Manifest für **amd64** und **arm64** veröffentlicht; `make build` baut es aus dem Quellcode für die Architektur des Rechners. Das JavaScript wird einmal auf der Plattform des Build-Rechners gebaut; better-sqlite3 und argon2 liefern vorkompilierte musl-Binärdateien für beide Architekturen, und das Image behält nur die des Ziels, sodass arm64 unter Emulation nie etwas kompiliert. Die gesamte Konfiguration läuft über Umgebungsvariablen (siehe [Installation](./installation.md#umgebungsvariablen)). Protokolle gehen auf die Standardausgabe (Level `HUBARR_LOG_LEVEL`), Geheimnisse maskiert; die letzten 1.000 Einträge werden außerdem für die Seite **Protokolle** im Speicher gehalten (`GET /api/admin/logs`, Level `HUBARR_LOG_BUFFER_LEVEL`).
 

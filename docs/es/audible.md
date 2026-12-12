@@ -28,13 +28,13 @@ Al añadir un seguimiento, Hubarr registra los volúmenes ya conocidos **sin not
 
 ## La página
 
-La página tiene dos pestañas, conservadas en la dirección: **Seguimientos** y **Lanzamientos**.
+La página tiene tres pestañas, conservadas en la dirección: **Seguimientos**, **Próximamente** y **Lanzamientos**.
 
 Los seguimientos se muestran en una cuadrícula de portadas, como la biblioteca de Series. En cada portada, la insignia indica los volúmenes disponibles de los conocidos de una serie (con una barra de progreso), o el estado de un libro seguido solo; bajo la portada, el título y el próximo volumen anunciado con su fecha (si no, el autor). Si la última comprobación falló, la insignia indica **Error** (el motivo está en el detalle); el seguimiento se comprueba de nuevo en la siguiente pasada.
 
 Un clic en una portada abre el detalle: autor, mercado, próximo volumen anunciado, hora de la última comprobación y los volúmenes, ordenados por número, cada uno con su estado: **Disponible**, **Anunciado** (fecha futura) o **Fecha desconocida**. **Abrir en Audible** abre la página del libro. **Comprobar** comprueba este seguimiento al instante; **Dejar de seguir** lo elimina. **Comprobar todo**, en la cabecera, comprueba todos tus seguimientos.
 
-La pestaña **Lanzamientos** lista los 15 últimos volúmenes salidos de tus seguimientos, del más reciente al más antiguo, con la serie, el autor y la fecha de salida; un clic abre el seguimiento, la flecha abre el libro en Audible.
+La pestaña **Próximamente** lista los 15 próximos volúmenes anunciados de tus seguimientos, del más cercano al más lejano; los que Audible aún no fecha van al final, con **Fecha desconocida**. La pestaña **Lanzamientos** lista los 15 últimos volúmenes salidos de tus seguimientos, del más reciente al más antiguo. Ambas muestran la serie, el autor y la fecha de salida; un clic abre el seguimiento, la flecha abre el libro en Audible.
 
 ### Chaptarr
 

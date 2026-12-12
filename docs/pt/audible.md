@@ -28,13 +28,13 @@ Ao adicionar um acompanhamento, o Hubarr regista os volumes já conhecidos **sem
 
 ## A página
 
-A página tem dois separadores, mantidos no endereço: **Acompanhamentos** e **Lançamentos**.
+A página tem três separadores, mantidos no endereço: **Acompanhamentos**, **Brevemente** e **Lançamentos**.
 
 Os acompanhamentos aparecem numa grelha de capas, como a biblioteca de Séries. Em cada capa, o distintivo indica os volumes disponíveis dos volumes conhecidos de uma série (com uma barra de progresso), ou o estado de um livro acompanhado sozinho; sob a capa, o título e o próximo volume anunciado com a sua data (senão o autor). Se a última verificação falhou, o distintivo indica **Erro** (o motivo está no detalhe); o acompanhamento é verificado de novo na passagem seguinte.
 
 Um clique numa capa abre o detalhe: autor, mercado, próximo volume anunciado, hora da última verificação e os volumes, ordenados por número, cada um com o seu estado: **Disponível**, **Anunciado** (data futura) ou **Data desconhecida**. **Abrir na Audible** abre a página do livro. **Verificar** verifica este acompanhamento de imediato; **Deixar de acompanhar** remove-o. **Verificar tudo**, no cabeçalho, verifica todos os seus acompanhamentos.
 
-O separador **Lançamentos** lista os 15 últimos volumes lançados dos seus acompanhamentos, do mais recente para o mais antigo, com a série, o autor e a data de lançamento; um clique abre o acompanhamento, a seta abre o livro na Audible.
+O separador **Brevemente** lista os 15 próximos volumes anunciados dos seus acompanhamentos, do mais próximo para o mais distante; os que a Audible ainda não data ficam no fim, com **Data desconhecida**. O separador **Lançamentos** lista os 15 últimos volumes lançados dos seus acompanhamentos, do mais recente para o mais antigo. Ambos mostram a série, o autor e a data de lançamento; um clique abre o acompanhamento, a seta abre o livro na Audible.
 
 ### Chaptarr
 

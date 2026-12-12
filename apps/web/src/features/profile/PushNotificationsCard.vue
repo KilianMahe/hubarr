@@ -18,6 +18,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SettingsCard from '../../components/ds/SettingsCard.vue';
 import { api } from '../../app/api/client';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import { msDelete, msNotificationsActive, msSend, msNotifications } from '../../components/symbols';
 import {
@@ -115,6 +116,9 @@ const edit = useMutation({
   },
 });
 
+// Cases des événements et des imports : bascule immédiate, état du serveur au retour.
+const checks = useOptimisticToggle<string>();
+
 function toggle(event: NotificationEvent, on: boolean | null): void {
   const device = thisDevice.value;
   if (device === null) return;
@@ -124,7 +128,13 @@ function toggle(event: NotificationEvent, on: boolean | null): void {
     event === 'media_imported' && on === true && device.importSources.length === 0
       ? importSourceList.value.map((source) => source.id)
       : undefined;
-  edit.mutate({ device, events: next, ...(importSources === undefined ? {} : { importSources }) });
+  checks.run(`event:${event}`, on === true, () =>
+    edit.mutateAsync({
+      device,
+      events: next,
+      ...(importSources === undefined ? {} : { importSources }),
+    }),
+  );
 }
 
 function toggleSource(source: string, on: boolean | null): void {
@@ -134,7 +144,9 @@ function toggleSource(source: string, on: boolean | null): void {
     on === true
       ? [...device.importSources, source]
       : device.importSources.filter((id) => id !== source);
-  edit.mutate({ device, events: device.events, importSources });
+  checks.run(`source:${source}`, on === true, () =>
+    edit.mutateAsync({ device, events: device.events, importSources }),
+  );
 }
 
 const removing = ref<number | null>(null);
@@ -230,7 +242,7 @@ const dateOf = (iso: string) =>
           <v-checkbox
             v-for="event in events"
             :key="event"
-            :model-value="thisDevice.events.includes(event)"
+            :model-value="checks.value(`event:${event}`, thisDevice.events.includes(event))"
             :label="t(`admin.notifications.events.${event}.label`)"
             :hint="t(`admin.notifications.events.${event}.hint`)"
             :disabled="edit.isPending.value"
@@ -254,7 +266,9 @@ const dateOf = (iso: string) =>
             <v-checkbox
               v-for="source in importSourceList"
               :key="source.id"
-              :model-value="thisDevice.importSources.includes(source.id)"
+              :model-value="
+                checks.value(`source:${source.id}`, thisDevice.importSources.includes(source.id))
+              "
               :label="source.label"
               :disabled="edit.isPending.value"
               density="compact"

@@ -4,14 +4,14 @@ La page **Activité** (`/activite`) réunit tout ce que rapportent vos serveurs 
 
 ## Une page, des données fusionnées
 
-La page a des onglets, en haut sur ordinateur et en rangée sous le titre sur téléphone. Les quatre premiers fusionnent toutes les sources que votre compte peut lire :
+La page a des onglets, en haut sur ordinateur et en rangée sous le titre sur téléphone. Quatre d'entre eux fusionnent toutes les sources que votre compte peut lire :
 
 - **Résumé** (`/activite`) : six tuiles (lectures, temps de visionnage et spectateurs du jour, lectures et spectateurs des 30 derniers jours, puis les alertes Tracearr des 7 derniers jours, ou les lectures en cours sans Tracearr), les lectures en cours avec **Tout voir**, le résumé du visionnage sur une **semaine**, un **mois** ou une **année** (temps de visionnage, lectures, spectateurs, part transcodée, spectateurs, films, séries et clients les plus actifs) et les dernières lectures avec **Tout voir**.
 - **En cours** (`/activite/en-cours`) : une carte par lecture, relue toutes les 10 secondes, puis les derniers ajouts de chaque serveur multimédia (et les bibliothèques de Plex).
 - **Statistiques** (`/activite/statistiques`) : sur une semaine, un mois ou une année, pour tous les spectateurs ou l'un d'eux. Six tuiles (lectures, temps de visionnage, spectateurs, part transcodée, pic de lectures simultanées, jour le plus chargé), puis les lectures par jour (par semaine sur une année), par heure, par jour de la semaine, par plateforme, le pic quotidien de lectures simultanées, les lectures par spectateur, la répartition Direct Play, Direct Stream et transcodage, et les classements des spectateurs, films, séries et clients.
 - **Historique** (`/activite/historique`) : toutes les lectures, les plus récentes d'abord, 25 à la fois avec **Charger plus**. Une lecture ouvre son détail : spectateur (lien vers sa fiche Tracearr quand Tracearr le connaît), sources, serveur, lecteur et appareil, début et fin, temps vu sur la durée, progression, **Vu**, qualité, mode de lecture et débit quand une source les donne ; **Voir la fiche** ouvre son aperçu.
 
-Les autres onglets appartiennent à une application et n'apparaissent que si elle est là :
+Les autres onglets appartiennent à une application et n'apparaissent que si elle est là. **Mon Plex**, **Mon Emby** et **Mon Jellyfin** viennent juste après **En cours**, les autres après **Historique** :
 
 - **Mon Plex**, **Mon Emby**, **Mon Jellyfin** : votre propre suivi de lecture sur chaque serveur (voir [Plex](./plex.md#mon-plex)).
 - **Utilisateurs** : les utilisateurs de Tracearr, avec leur fiche, puis le suivi de lecture de chaque utilisateur de Plex, d'Emby et de Jellyfin, pour les comptes qui ont l'**Écriture** sur cette source.

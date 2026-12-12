@@ -2,7 +2,7 @@
 // Fins de téléchargement (#356) : repères torrent et Usenet (premier passage
 // sans notification, fin notifiée une fois, ajout déjà terminé, cross-seed
 // ignoré, redémarrage sans rafale), client injoignable ou retiré, branchement
-// sur le sondeur des téléchargements bloqués.
+// sur le sondeur des téléchargements bloqués ; lien vers la fiche Radarr/Sonarr (#488).
 
 import type { NotificationEvent, Torrent, UsenetDownload } from '@hubarr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,8 +11,10 @@ import {
   diffUsenet,
   DOWNLOADS_PATH,
 } from '../../../src/modules/downloads-done/tracker';
+import { createInstance } from '../../../src/modules/instances/instances';
 import { applyServicePatch } from '../../../src/modules/services/config';
 import { getSetting, SETTING_KEYS } from '../../../src/modules/settings/settings';
+import { noDns } from '../movies/radarr-env';
 import { torrentEnv, type TorrentEnv } from '../torrents/torrent-env';
 
 function torrent(hash: string, overrides: Partial<Torrent> = {}): Torrent {
@@ -211,6 +213,83 @@ describe('suivi', () => {
     await env.app.downloadsDone.observe([]);
     expect(getSetting(env.database.db, SETTING_KEYS.downloadsCompleted)).toMatchObject({
       torrents: {},
+    });
+  });
+
+  it('lien : fiche du film ou de la série retrouvée par le grab, sinon Téléchargements', async () => {
+    const { env, emitted, setHistory } = await open();
+    await createInstance(
+      env.database.db,
+      'radarr',
+      { name: 'Films', url: 'http://radarr.test', apiKey: 'k' },
+      noDns,
+    );
+    await createInstance(
+      env.database.db,
+      'sonarr',
+      { name: 'Séries', url: 'http://sonarr.test', apiKey: 'k' },
+      noDns,
+    );
+    const grabs = (origin: string, field: string, ids: Record<string, number>) =>
+      env.agent
+        .get(origin)
+        .intercept({ path: (p) => p.startsWith('/api/v3/history'), method: 'GET' })
+        .reply((options) => {
+          const query = new URL(options.path, origin).searchParams;
+          const id = ids[query.get('downloadId') ?? ''];
+          return {
+            statusCode: 200,
+            data: JSON.stringify({
+              records:
+                id === undefined
+                  ? []
+                  : [{ eventType: 'grabbed', downloadId: query.get('downloadId'), [field]: id }],
+            }),
+            responseOptions: { headers: { 'content-type': 'application/json' } },
+          };
+        })
+        .persist();
+    grabs('http://radarr.test', 'movieId', { FILM: 7 });
+    grabs('http://sonarr.test', 'seriesId', { SABnzbd_nzo_tv: 4 });
+    setHistory([]);
+    await env.app.downloadsDone.observe([
+      {
+        client: 'transmission',
+        torrents: [
+          torrent('film', { category: 'radarr' }),
+          torrent('inconnu', { category: 'films' }),
+          torrent('autre'),
+        ],
+      },
+    ]);
+    setHistory([
+      {
+        nzo_id: 'SABnzbd_nzo_tv',
+        name: 'Série',
+        status: 'Completed',
+        bytes: 1,
+        completed: 10,
+        category: 'tv',
+      },
+    ]);
+    await env.app.downloadsDone.observe([
+      {
+        client: 'transmission',
+        torrents: [
+          done('film', { category: 'radarr' }),
+          done('inconnu', { category: 'films' }),
+          done('autre'),
+        ],
+      },
+    ]);
+    await vi.waitFor(() => {
+      expect(emitted).toHaveLength(4);
+    });
+    expect(Object.fromEntries(emitted.map((entry) => [entry.key, entry.path]))).toEqual({
+      'torrent:transmission:film': '/medias/films/films/7',
+      'torrent:transmission:inconnu': DOWNLOADS_PATH,
+      'torrent:transmission:autre': DOWNLOADS_PATH,
+      'usenet:sabnzbd:SABnzbd_nzo_tv': '/medias/series/series/4',
     });
   });
 

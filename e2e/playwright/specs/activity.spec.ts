@@ -9,9 +9,10 @@
 // « Ouvrir dans Plex » (lot 6 des évolutions 1.5) ; suivi de lecture de Plex,
 // d'Emby et de Jellyfin (lot 8.2) ; « Vu » depuis le serveur média relié (lot 30).
 
-import { expect, test, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ADMIN, LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
 import { setTracearrLink } from './tracearr';
+import { freshContext } from './nav';
 
 /** Onglet de la page Activité : en haut sur desktop, rangée d'onglets sous le titre sur mobile. */
 async function goTab(page: Page, isMobile: boolean, label: string): Promise<void> {
@@ -33,11 +34,11 @@ test('Activité : une seule page, une lecture vue par trois sources n’y figure
     await expect(page.getByTestId('activity-nav').getByRole('tab')).toHaveText([
       'Résumé',
       'En cours',
-      'Statistiques',
-      'Historique',
       'Mon Plex',
       'Mon Emby',
       'Mon Jellyfin',
+      'Statistiques',
+      'Historique',
       'Utilisateurs',
       'Comparaison',
       'Tautulli',
@@ -467,14 +468,7 @@ test('niveau personnel : « Mon Plex » et « Mon Emby » seuls, sans rien d’a
   await linkEmby(/^alice$/);
 
   try {
-    const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-    const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-    const context = await browser.newContext({
-      ...(Object.fromEntries(
-        Object.entries(settings).filter(([, value]) => value !== undefined),
-      ) as BrowserContextOptions),
-      storageState: { cookies: [], origins: [] },
-    });
+    const context = await freshContext(browser, info);
     const user = await context.newPage();
     await user.goto('/login');
     await user.getByTestId('login-email').locator('input').fill(email);
@@ -535,14 +529,8 @@ test('lecture seule : ni « Utilisateurs » ni fiches, « Comparaison » sans li
   await dialog.getByTestId('user-submit').click();
   await expect(dialog).toBeHidden();
 
-  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const { isMobile } = info.project.use;
+  const context = await freshContext(browser, info);
   const user = await context.newPage();
   await user.goto('/login');
   await user.getByTestId('login-email').locator('input').fill(email);

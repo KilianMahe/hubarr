@@ -22,6 +22,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
 import { useFormat } from '../../app/format';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import SettingRow from '../../components/ds/SettingRow.vue';
 import SettingsCard from '../../components/ds/SettingsCard.vue';
@@ -107,6 +108,11 @@ function saveTime(task: ScheduledTask, value: string): void {
   save.mutate({ id: task.id, patch: { dailyTime: value } });
 }
 
+const enabledToggle = useOptimisticToggle<ScheduledTaskId>();
+function setEnabled(id: ScheduledTaskId, enabled: boolean): void {
+  enabledToggle.run(id, enabled, () => save.mutateAsync({ id, patch: { enabled } }));
+}
+
 const isSaving = (id: ScheduledTaskId) => save.isPending.value && save.variables.value?.id === id;
 const isRunning = (task: ScheduledTask) =>
   task.running || (run.isPending.value && run.variables.value === task.id);
@@ -134,14 +140,12 @@ const isRunning = (task: ScheduledTask) =>
       >
         <template #actions>
           <v-switch
-            :model-value="task.enabled"
+            :model-value="enabledToggle.value(task.id, task.enabled)"
             :label="t('admin.tasks.enabled')"
             :loading="isSaving(task.id)"
             hide-details
             data-test="task-enabled"
-            @update:model-value="
-              (value) => save.mutate({ id: task.id, patch: { enabled: value === true } })
-            "
+            @update:model-value="(value) => setEnabled(task.id, value === true)"
           />
         </template>
         <SettingRow :title="t('admin.tasks.mode_label')">

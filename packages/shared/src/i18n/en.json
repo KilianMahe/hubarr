@@ -9039,11 +9039,14 @@
     },
     "tabs": {
       "follows": "Following",
+      "upcoming": "Upcoming",
       "releases": "Releases"
     },
     "releases": {
       "title": "Latest releases",
-      "empty": "No book of your follows has come out yet."
+      "empty": "No book of your follows has come out yet.",
+      "upcoming": "Upcoming releases",
+      "upcoming_empty": "No announced book in your follows."
     },
     "chaptarr": {
       "follow": "Follow on Audible",

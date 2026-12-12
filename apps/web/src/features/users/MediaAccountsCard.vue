@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { serviceLabel } from '../../app/services';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import SettingRow from '../../components/ds/SettingRow.vue';
 import SettingsCard from '../../components/ds/SettingsCard.vue';
@@ -26,6 +27,7 @@ const settings = useQuery({
   queryKey: computed(() => mediaAuthKey(props.service)),
   queryFn: ({ signal }) => usersApi.mediaSettings(props.service, signal),
 });
+const loginToggle = useOptimisticToggle<'login'>();
 const save = useMutation({
   mutationFn: (loginEnabled: boolean) =>
     usersApi.saveMediaSettings(props.service, { loginEnabled }),
@@ -74,7 +76,7 @@ async function onImported(result: MediaImportResponse): Promise<void> {
       inline
     >
       <v-switch
-        :model-value="settings.data.value?.loginEnabled ?? false"
+        :model-value="loginToggle.value('login', settings.data.value?.loginEnabled ?? false)"
         :loading="settings.isPending.value || save.isPending.value"
         :disabled="settings.isPending.value"
         :aria-labelledby="labelId"
@@ -83,7 +85,10 @@ async function onImported(result: MediaImportResponse): Promise<void> {
         inset
         hide-details
         :data-test="`users-${service}-login`"
-        @update:model-value="(value) => save.mutate(value === true)"
+        @update:model-value="
+          (value) =>
+            loginToggle.run('login', value === true, () => save.mutateAsync(value === true))
+        "
       />
     </SettingRow>
     <MediaImportDialog v-model="importOpen" :service="service" @imported="onImported" />

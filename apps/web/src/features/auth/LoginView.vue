@@ -3,7 +3,8 @@
 // Écran de connexion (`security/login.html.twig`) : e-mail, mot de passe
 // masquable, « Se souvenir de moi » (coché par défaut, comme l'original),
 // erreurs `invalid` / `throttled` / `generic`, indication « mot de passe
-// oublié », bascule de thème. Toujours vers l'accueil après connexion.
+// oublié », bascule de thème. Après connexion, la page demandée
+// (`login?redirect=…`, #488, gardée pendant l'aller-retour OIDC) ou l'accueil.
 // « Se connecter avec Plex » (lot 7) sous le formulaire, si l'admin l'a activé.
 // « Se connecter avec Emby / Jellyfin » (lot 29) : formulaire du serveur
 // média à la place du formulaire local, dans la même carte.
@@ -18,6 +19,13 @@ import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useInitialFocus, type Focusable } from '../../app/initial-focus';
+import {
+  afterLoginLocation,
+  LOGIN_REDIRECT_QUERY,
+  safeRedirect,
+  storeRedirect,
+  takeStoredRedirect,
+} from '../../app/login-redirect';
 import { serviceLabel } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import AuthScreen from '../../components/AuthScreen.vue';
@@ -38,9 +46,12 @@ const submitting = ref(false);
 // Focus initial sur l'e-mail, sans le reprendre à un champ déjà choisi (#311).
 useInitialFocus(useTemplateRef<Focusable>('emailField'));
 
+/** Page demandée avant la connexion (chemin interne), sinon l'accueil. */
+const redirect = ref(safeRedirect(route.query[LOGIN_REDIRECT_QUERY]));
+
 async function signedIn(response: LoginResponse): Promise<void> {
   await session.signedIn(response);
-  await router.replace({ name: 'home' });
+  await router.replace(afterLoginLocation(redirect.value));
 }
 
 const plex = usePlexLogin(signedIn);
@@ -62,6 +73,7 @@ const methodError = computed(() => plex.error.value ?? oidc.error.value);
 // Retour du fournisseur d'identité : paramètre retiré de l'adresse, puis échange.
 onMounted(() => {
   if (route.query[OIDC_RETURN_QUERY] === undefined) return;
+  redirect.value = takeStoredRedirect();
   void router.replace({ name: 'login' });
   void oidc.complete();
 });
@@ -84,6 +96,7 @@ async function signInWithPlex(): Promise<void> {
 async function signInWithOidc(): Promise<void> {
   error.value = null;
   plex.cancel();
+  storeRedirect(redirect.value);
   await oidc.start(form.remember);
 }
 
@@ -93,7 +106,7 @@ async function submit(): Promise<void> {
   error.value = null;
   try {
     await session.login({ email: form.email, password: form.password, remember: form.remember });
-    await router.replace({ name: 'home' });
+    await router.replace(afterLoginLocation(redirect.value));
   } catch (failure) {
     error.value = loginErrorKey(failure);
     form.password = '';

@@ -105,6 +105,8 @@ for (const [name, path, ready] of [
   // Ticket #459.
   ['Audible', '/audible', 'audible-follows'],
   ['Audible, sorties', '/audible?onglet=releases', 'audible-releases'],
+  // Ticket #482.
+  ['Audible, à venir', '/audible?onglet=upcoming', 'audible-releases'],
   // Refonte Cinéma, lot 14B.
   ['résumé de la semaine', '/resume-semaine', 'weekly-digest-totals'],
   // Refonte Cinéma, lot 14C.

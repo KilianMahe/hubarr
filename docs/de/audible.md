@@ -28,13 +28,13 @@ Beim Hinzufügen eines Abos speichert Hubarr die bereits bekannten Bände, **ohn
 
 ## Die Seite
 
-Die Seite hat zwei Tabs, die in der Adresse erhalten bleiben: **Abos** und **Veröffentlichungen**.
+Die Seite hat drei Tabs, die in der Adresse erhalten bleiben: **Abos**, **Demnächst** und **Veröffentlichungen**.
 
 Die Abos erscheinen als Cover-Raster wie die Serien-Bibliothek. Auf jedem Cover zeigt das Abzeichen die erhältlichen von den bekannten Bänden einer Serie (mit Fortschrittsbalken) oder den Status eines einzeln gefolgten Buchs; unter dem Cover stehen Titel und nächster angekündigter Band mit Datum (sonst der Autor). Ist die letzte Prüfung fehlgeschlagen, zeigt das Abzeichen **Fehler** (der Grund steht im Detail); das Abo wird beim nächsten Durchlauf erneut geprüft.
 
 Ein Klick auf ein Cover öffnet das Detail: Autor, Marktplatz, nächster angekündigter Band, Zeit der letzten Prüfung und die Bände, nach Nummer sortiert, jeweils mit Status: **Erhältlich**, **Angekündigt** (Datum in der Zukunft) oder **Datum unbekannt**. **Bei Audible öffnen** öffnet die Buchseite. **Prüfen** prüft dieses Abo sofort; **Nicht mehr folgen** entfernt es. **Alle prüfen** im Kopfbereich prüft alle deine Abos.
 
-Der Tab **Veröffentlichungen** listet die letzten 15 erschienenen Bände deiner Abos, die neuesten zuerst, mit Serie, Autor und Erscheinungsdatum; ein Klick öffnet das Abo, der Pfeil öffnet das Buch bei Audible.
+Der Tab **Demnächst** listet die nächsten 15 angekündigten Bände deiner Abos, die nächsten zuerst; Bände, für die Audible noch kein Datum nennt, stehen am Ende, mit **Datum unbekannt**. Der Tab **Veröffentlichungen** listet die letzten 15 erschienenen Bände deiner Abos, die neuesten zuerst. Beide zeigen Serie, Autor und Erscheinungsdatum; ein Klick öffnet das Abo, der Pfeil öffnet das Buch bei Audible.
 
 ### Chaptarr
 

@@ -15,8 +15,11 @@
 # (`$TARGETARCH`) ; seule `runtime` s'exécute sous la plateforme cible (QEMU
 # pour une autre architecture : quelques commandes courtes).
 
-ARG NODE_VERSION=24.22.3
-ARG PNPM_VERSION=12.21.0
+ARG NODE_VERSION=26.15.0
+ARG PNPM_VERSION=12.29.0
+# Node ne livre plus corepack depuis la 25 : installé depuis npm, version figée
+# (à garder alignée sur `.forgejo/workflows/check.yml`).
+ARG COREPACK_VERSION=0.37.0
 ARG PLAYWRIGHT_VERSION=1.66.0
 
 # ---------------------------------------------------------------------------
@@ -24,10 +27,13 @@ ARG PLAYWRIGHT_VERSION=1.66.0
 # ---------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS base
 ARG PNPM_VERSION
+ARG COREPACK_VERSION
 ENV COREPACK_HOME=/opt/corepack \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     PNPM_HOME=/opt/pnpm
-RUN corepack enable \
+RUN npm install --global --no-fund --no-audit "corepack@${COREPACK_VERSION}" \
+ && npm cache clean --force \
+ && corepack enable \
  && corepack prepare "pnpm@${PNPM_VERSION}" --activate \
  && pnpm --version \
  && chmod -R a+rX "${COREPACK_HOME}"

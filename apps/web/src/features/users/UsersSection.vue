@@ -21,6 +21,7 @@ import { useI18n } from 'vue-i18n';
 import { ApiError } from '../../app/api/client';
 import { useFormat } from '../../app/format';
 import { isConfigured, serviceLabel } from '../../app/services';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
@@ -52,6 +53,7 @@ const plexSettings = useQuery({
   queryFn: ({ signal }) => usersApi.plexSettings(signal),
   enabled: plexConfigured,
 });
+const plexLoginToggle = useOptimisticToggle<'login'>();
 const savePlexSettings = useMutation({
   mutationFn: (loginEnabled: boolean) => usersApi.savePlexSettings({ loginEnabled }),
   onSuccess: (settings) => {
@@ -286,7 +288,9 @@ function summary(user: ManagedUser): string {
           inline
         >
           <v-switch
-            :model-value="plexSettings.data.value?.loginEnabled ?? false"
+            :model-value="
+              plexLoginToggle.value('login', plexSettings.data.value?.loginEnabled ?? false)
+            "
             :loading="plexSettings.isPending.value || savePlexSettings.isPending.value"
             :disabled="plexSettings.isPending.value"
             :aria-labelledby="labelId"
@@ -296,7 +300,12 @@ function summary(user: ManagedUser): string {
             hide-details
             data-test="users-plex-login"
             data-setting="plex-login"
-            @update:model-value="(value) => savePlexSettings.mutate(value === true)"
+            @update:model-value="
+              (value) =>
+                plexLoginToggle.run('login', value === true, () =>
+                  savePlexSettings.mutateAsync(value === true),
+                )
+            "
           />
         </SettingRow>
       </SettingsCard>

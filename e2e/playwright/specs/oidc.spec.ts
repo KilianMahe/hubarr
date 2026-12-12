@@ -8,29 +8,16 @@
 // (desktop, mobile) : la base est commune aux deux. La connexion est
 // désactivée à la fin, pour ne pas changer l'écran de connexion des autres tests.
 
-import {
-  expect,
-  test,
-  type Browser,
-  type BrowserContextOptions,
-  type Page,
-  type TestInfo,
-} from '@playwright/test';
+import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { MOCKS_URL } from './env';
+import { freshContext } from './nav';
 
 const CLIENT_ID = 'hubarr-e2e';
 const CLIENT_SECRET = 'e2e-oidc-secret';
 const PROVIDER = 'Pocket ID';
 
 async function anonymousPage(browser: Browser, info: TestInfo) {
-  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const context = await freshContext(browser, info);
   return { context, page: await context.newPage() };
 }
 

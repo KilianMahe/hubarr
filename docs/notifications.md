@@ -118,6 +118,22 @@ Hubarr sends an event to every active channel that ticked it, all at once. A tem
 
 **Hubarr public address** is optional and common to every channel: the address you open Hubarr with from outside, path prefix included (for example `https://example.com/hubarr`). Clicking a notification (or the title of a Discord embed, or the link of a Pushover message) then opens the page concerned; a webhook gets it in `url`.
 
+The link leads to the item itself whenever Hubarr can tell which one it is:
+
+| Event                                                 | Page opened                                                                                                                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Media imported                                        | The page of the movie, series, album or book                                                                                                                                                                                |
+| Automatic action (automatic import)                   | The page of the imported movie, series, album or book; **Settings → Automation → Tasks** when one download held several                                                                                                     |
+| Download finished                                     | The page of the movie or series when the download came from Radarr or Sonarr (category of the torrent or of the SABnzbd item, found in the grab history of the instance); **Downloads** otherwise                           |
+| Stalled download, Automatic action (stalled download) | The page of the movie, series, album or book the queue item follows; **Downloads** otherwise                                                                                                                                |
+| Playback alert                                        | **Activity → Now playing**                                                                                                                                                                                                  |
+| New Seerr request                                     | The Seerr requests (pending first, with the approval buttons)                                                                                                                                                               |
+| Service unreachable, Service back, Update available   | **Monitoring**, which shows the state, history and update of every service                                                                                                                                                  |
+| Storage almost full                                   | **Monitoring**                                                                                                                                                                                                              |
+| Other events                                          | Their own page: **TrueNAS**, **Host**, **Audible**, **Weekly digest**, **About** (new Hubarr version), **Settings → Users** (account awaiting approval), **Settings → Automation → Automatic languages** (automatic action) |
+
+Opened without a session (a phone that is not signed in, an expired session), the link goes through the sign-in screen and then opens the page asked for, whatever the sign-in method (password, Plex, Emby, Jellyfin or single sign-on).
+
 ## Events
 
 In the **Events** tab of each channel, every type of event is ticked or not, with its priority (from **Min** to **Urgent**; Discord has none). The same event (same service, same download…) is not sent over and over to a channel: it is sent again only after its repeat delay, even if Hubarr restarts in between. A channel added later still gets the events already sent elsewhere.

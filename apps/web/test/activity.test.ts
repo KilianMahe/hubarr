@@ -282,15 +282,16 @@ describe('page Activité', () => {
     expect(
       document.querySelector('[data-test="activity-page"]')?.getAttribute('data-section'),
     ).toBe('summary');
-    // Une seule page : onglets communs, « Mon Plex » / « Mon Emby », puis ceux
-    // d'une application ; « Utilisateurs » exige l'écriture (#418).
+    // Une seule page : « Mon Plex » / « Mon Emby » juste après « En cours »
+    // (#490), puis Statistiques, Historique et les onglets d'une application ;
+    // « Utilisateurs » exige l'écriture (#418).
     expect(tabs()).toEqual([
       'Summary',
       'Now playing',
-      'Statistics',
-      'History',
       'My Plex',
       'My Emby',
+      'Statistics',
+      'History',
       'Comparison',
       'Tautulli',
     ]);

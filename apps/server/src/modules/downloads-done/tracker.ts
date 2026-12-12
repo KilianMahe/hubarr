@@ -19,8 +19,12 @@
 // - Client injoignable : ni émission ni oubli de son repère ; un client qui
 //   n'est plus configuré perd le sien (une nouvelle configuration repart d'un
 //   premier passage).
+// - Lien (#488) : un torrent ou un élément SABnzbd d'une catégorie Radarr ou
+//   Sonarr ouvre la fiche du film ou de la série, retrouvée par l'historique de
+//   grab de chaque instance (son `downloadId`) ; sinon la page Téléchargements.
 
 import {
+  arrItemPath,
   SERVICE_SETTINGS,
   TORRENT_CLIENTS,
   USENET_CLIENTS,
@@ -28,14 +32,17 @@ import {
   type TorrentClientId,
   type UsenetClientId,
   type UsenetDownload,
+  torrentPipelineOf,
 } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { listEnabledInstances } from '../instances/instances';
+import { radarrClient, sonarrClient } from '../services/clients';
 import { isServiceConfigured } from '../services/config';
 import { getSetting, setSetting, SETTING_KEYS } from '../settings/settings';
 import { usenetClient } from '../usenet/routes';
 
-/** Page de Hubarr ouverte au clic sur la notification. */
+/** Page de Hubarr ouverte au clic sur la notification, faute de fiche. */
 export const DOWNLOADS_PATH = '/telechargements';
 /** Éléments de l'historique Usenet relus à chaque passage. */
 export const USENET_HISTORY_DEPTH = 50;
@@ -131,10 +138,10 @@ export class DownloadCompletionTracker {
       const { completed, next } = diffTorrents(state.torrents[client], torrents);
       state.torrents[client] = next;
       for (const torrent of completed) {
-        void app.notifications.emit('download_completed', {
-          key: `torrent:${client}:${torrent.hash}`,
-          values: { name: torrent.name, client: SERVICE_SETTINGS[client].label },
-          path: DOWNLOADS_PATH,
+        void this.#emit(`torrent:${client}:${torrent.hash}`, torrent.name, client, {
+          category: torrent.category,
+          // Radarr/Sonarr gardent l'empreinte en majuscules (filtre sensible à la casse).
+          downloadId: torrent.hash.toUpperCase(),
         });
       }
     }
@@ -165,12 +172,24 @@ export class DownloadCompletionTracker {
     const { completed, next } = diffUsenet(state.usenet[client], items);
     state.usenet[client] = next;
     for (const item of completed) {
-      void this.#app.notifications.emit('download_completed', {
-        key: `usenet:${client}:${item.id}`,
-        values: { name: item.name, client: SERVICE_SETTINGS[client].label },
-        path: DOWNLOADS_PATH,
-      });
+      // NZBGet : identifiant propre, sans correspondance côté Radarr/Sonarr.
+      const arr = client === 'sabnzbd' ? { category: item.category, downloadId: item.id } : null;
+      void this.#emit(`usenet:${client}:${item.id}`, item.name, client, arr);
     }
+  }
+
+  /** Notification d'une fin, avec la fiche du film ou de la série si elle est retrouvée. */
+  async #emit(
+    key: string,
+    name: string,
+    client: TorrentClientId | UsenetClientId,
+    arr: DownloadRef | null,
+  ): Promise<void> {
+    await this.#app.notifications.emit('download_completed', {
+      key,
+      values: { name, client: SERVICE_SETTINGS[client].label },
+      path: arr === null ? DOWNLOADS_PATH : await completedPath(this.#app, arr),
+    });
   }
 
   #read(): Stored {
@@ -179,4 +198,34 @@ export class DownloadCompletionTracker {
     );
     return parsed.success ? parsed.data : { torrents: {}, usenet: {} };
   }
+}
+
+/** Téléchargement à rapprocher de Radarr ou Sonarr. */
+export interface DownloadRef {
+  category: string;
+  /** `downloadId` côté Radarr/Sonarr (empreinte en majuscules, identifiant SABnzbd). */
+  downloadId: string;
+}
+
+/**
+ * Fiche du film ou de la série d'un téléchargement terminé (#488) : catégorie
+ * de Radarr ou de Sonarr, puis historique de grab de chaque instance active ;
+ * sinon la page Téléchargements. Ne lève jamais (instance injoignable ignorée).
+ */
+export async function completedPath(app: FastifyInstance, ref: DownloadRef): Promise<string> {
+  const kind = torrentPipelineOf(ref.category);
+  if (kind === null) return DOWNLOADS_PATH;
+  for (const row of listEnabledInstances(app.db, kind)) {
+    try {
+      const ids =
+        kind === 'radarr'
+          ? (await radarrClient(app, row).grabHistory(ref.downloadId)).map((grab) => grab.movieId)
+          : (await sonarrClient(app, row).grabHistory(ref.downloadId)).map((grab) => grab.seriesId);
+      const id = ids.find((value): value is number => typeof value === 'number' && value > 0);
+      if (id !== undefined) return arrItemPath(kind, row.slug, id);
+    } catch {
+      // Instance injoignable : instance suivante, ou page Téléchargements.
+    }
+  }
+  return DOWNLOADS_PATH;
 }

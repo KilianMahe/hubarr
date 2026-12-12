@@ -29,6 +29,8 @@ import { anyRuleEnabled, readPlaybackAlertSettings } from './settings';
 
 export const PLAYBACK_INTERVAL_MS = 60_000;
 export const PLAYBACK_START_DELAY_MS = 20_000;
+/** Lien des alertes (#488) : onglet « En cours » de la page Activité, lectures de tous les serveurs. */
+export const PLAYBACK_PATH = '/activite/en-cours';
 
 /** Condition notifiée d'un fichier 4K transcodé : une par lecture. */
 function readingKey(item: SourcedSession): string {
@@ -143,14 +145,14 @@ export class PlaybackAlertWatcher {
     };
     const t = await translator(readResolvedPreferences(app.db).display_language);
     if (result.breached.includes('transcodes'))
-      raise('transcodes', '/', () =>
+      raise('transcodes', PLAYBACK_PATH, () =>
         t('notifications.playback.transcodes', {
           count: result.transcodes,
           max: settings.transcodesMax,
         }),
       );
     if (result.breached.includes('bandwidth'))
-      raise('bandwidth', '/', () =>
+      raise('bandwidth', PLAYBACK_PATH, () =>
         t('notifications.playback.bandwidth', {
           value: result.bandwidthMbps,
           max: settings.bandwidthMaxMbps,
@@ -158,7 +160,7 @@ export class PlaybackAlertWatcher {
       );
     if (result.breached.includes('transcode_4k'))
       for (const item of result.transcoded4k)
-        raise(readingKey(item), `/${item.service}`, () =>
+        raise(readingKey(item), PLAYBACK_PATH, () =>
           t('notifications.playback.transcode_4k', {
             title: item.session.title ?? '?',
             user: item.session.userDisplayName ?? '?',

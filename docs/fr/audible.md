@@ -28,13 +28,13 @@ Chaque résultat se suit tel quel : une **série**, ou un **livre** seul. Un liv
 
 ## La page
 
-La page a deux onglets, gardés dans l'adresse : **Suivis** et **Sorties**.
+La page a trois onglets, gardés dans l'adresse : **Suivis**, **À venir** et **Sorties**.
 
 Les suivis s'affichent en grille de couvertures, comme la bibliothèque des Séries. Sur chaque couverture, la puce indique les tomes disponibles sur les tomes connus d'une série (avec une barre de progression), ou l'état d'un livre suivi seul ; sous la couverture, le titre et le prochain tome annoncé avec sa date (sinon l'auteur). Si la dernière vérification a échoué, la puce indique **Erreur** (le motif est dans le détail) ; le suivi est vérifié de nouveau au passage suivant.
 
 Un clic sur une couverture ouvre le détail : auteur, marché, prochain tome annoncé, heure de la dernière vérification, et les tomes, triés par numéro, chacun avec son état : **Disponible**, **Annoncé** (date à venir) ou **Date inconnue**. **Ouvrir sur Audible** ouvre la page du livre sur son marché. **Vérifier** vérifie ce suivi tout de suite ; **Ne plus suivre** le supprime. **Tout vérifier**, dans l'en-tête, vérifie tous vos suivis.
 
-L'onglet **Sorties** liste les 15 derniers tomes sortis de vos suivis, du plus récent au plus ancien, avec la série, l'auteur et la date de sortie ; un clic ouvre le suivi, la flèche ouvre le livre sur Audible.
+L'onglet **À venir** liste les 15 prochains tomes annoncés de vos suivis, du plus proche au plus lointain ; ceux dont Audible ne donne pas encore la date viennent à la fin, avec **Date inconnue**. L'onglet **Sorties** liste les 15 derniers tomes sortis de vos suivis, du plus récent au plus ancien. Les deux donnent la série, l'auteur et la date de sortie ; un clic ouvre le suivi, la flèche ouvre le livre sur Audible.
 
 ### Chaptarr
 

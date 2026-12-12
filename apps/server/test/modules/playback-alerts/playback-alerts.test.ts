@@ -245,7 +245,7 @@ describe('sondeur', () => {
         event: 'playback_alert',
         key: 'playback:transcodes',
         values: { message: '2 simultaneous transcodes (limit: 1).' },
-        path: '/',
+        path: '/activite/en-cours',
       },
     ]);
     expect(app.playbackAlerts.snapshot()).toMatchObject({
@@ -278,7 +278,7 @@ describe('sondeur', () => {
         event: 'playback_alert',
         key: 'playback:transcode_4k:plex:1',
         values: { message: 'alice is watching Dune as transcoded 4K (Salon).' },
-        path: '/plex',
+        path: '/activite/en-cours',
       },
     ]);
     expect(app.playbackAlerts.snapshot()?.sources).toEqual(['plex']);

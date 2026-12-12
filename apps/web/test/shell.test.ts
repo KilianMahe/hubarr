@@ -42,10 +42,16 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function to(meta: RouteLocationNormalized['meta'], setup = false): RouteLocationNormalized {
+function to(
+  meta: RouteLocationNormalized['meta'],
+  setup = false,
+  location: { fullPath?: string; query?: Record<string, string> } = {},
+): RouteLocationNormalized {
   return {
     meta,
     matched: [{ meta: setup ? { setup: true } : {} }],
+    fullPath: location.fullPath ?? '/',
+    query: location.query ?? {},
   } as unknown as RouteLocationNormalized;
 }
 
@@ -75,6 +81,20 @@ describe('resolveNavigation', () => {
     expect(resolveNavigation(to({ guestOnly: true, public: true }), anon)).toBe(true);
     expect(resolveNavigation(to({}), anon)).toEqual({ name: 'login' });
     expect(resolveNavigation(to({}), user)).toBe(true);
+  });
+
+  it('ramène à la page demandée après la connexion (#488), chemin interne seulement', () => {
+    const page = to({}, false, { fullPath: '/medias/films/films/7?onglet=fichiers' });
+    expect(resolveNavigation(page, anon)).toEqual({
+      name: 'login',
+      query: { redirect: '/medias/films/films/7?onglet=fichiers' },
+    });
+    const login = (redirect: string) =>
+      to({ guestOnly: true, public: true }, false, { query: { redirect } });
+    expect(resolveNavigation(login('/medias/films/films/7'), user)).toBe('/medias/films/films/7');
+    expect(resolveNavigation(login('//evil.test/x'), user)).toEqual({ name: 'home' });
+    expect(resolveNavigation(login('https://evil.test'), user)).toEqual({ name: 'home' });
+    expect(resolveNavigation(login('/login'), user)).toEqual({ name: 'home' });
   });
 
   it('réserve les écrans d’administration au rôle admin', () => {
@@ -216,6 +236,23 @@ describe('connexion', () => {
     expect(router.currentRoute.value.name).toBe('login');
   });
 
+  it('page ouverte sans session (lien d’une notification) : rouverte après la connexion', async () => {
+    fakeFetch({
+      'POST /api/auth/login': () => ({ body: { user: ADMIN, csrfToken: 'csrf-2' } }),
+      'GET /api/bootstrap': () => ({ body: bootstrapOf({ user: ADMIN }) }),
+    });
+    const { wrapper, router } = await mountApp('/a-propos?depuis=ntfy');
+    await settle();
+    expect(router.currentRoute.value.name).toBe('login');
+    expect(router.currentRoute.value.query).toEqual({ redirect: '/a-propos?depuis=ntfy' });
+    await wrapper.get('[data-test="login-email"] input').setValue('admin@example.com');
+    await wrapper.get('[data-test="login-password"] input').setValue('password-1');
+    await wrapper.get('form').trigger('submit');
+    await settle();
+    expect(router.currentRoute.value.name).toBe('about');
+    expect(router.currentRoute.value.query).toEqual({ depuis: 'ntfy' });
+  });
+
   it('traduit les échecs : identifiants, trop de tentatives, autre', async () => {
     fakeFetch({
       'POST /api/auth/login': () => ({ status: 401, body: { code: 'INVALID_CREDENTIALS' } }),
@@ -349,6 +386,7 @@ describe('shell connecté', () => {
     };
     expect(handleSessionError(new ApiError(401, 'UNAUTHENTICATED'), router)).toBe(true);
     expect(await lastNavigation()).toBe('login');
+    expect(router.currentRoute.value.query).toEqual({ redirect: '/profil' });
     expect(session.user).toBeNull();
     expect(handleSessionError(new ApiError(409, 'SETUP_REQUIRED'), router)).toBe(true);
     expect(await lastNavigation()).toBe('setup-welcome');

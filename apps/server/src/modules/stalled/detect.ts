@@ -34,6 +34,8 @@ export interface ArrLink {
   slug: string;
   instance: string;
   queueId: number;
+  /** Film, série, album ou livre de l'élément de file (lien de la notification, #488). */
+  itemId: number | null;
 }
 
 export interface Candidate {
@@ -80,6 +82,13 @@ const isBook = (item: QueueItem): item is BookQueueItem => 'bookTitle' in item;
 /** Files v1 (Lidarr, Chaptarr) : champs `trackedDownload*`, messages aplatis. */
 const isV1 = (item: QueueItem): item is MusicQueueItem | BookQueueItem =>
   isMusic(item) || isBook(item);
+
+/** Film, série, album ou livre suivi par l'élément de file. */
+function itemIdOf(item: QueueItem): number | null {
+  if (isMusic(item)) return item.albumId;
+  if (isBook(item)) return item.bookId;
+  return 'movieId' in item ? item.movieId : item.seriesId;
+}
 
 /** État suivi de l'élément (noms des champs propres à Lidarr et Chaptarr). */
 function trackedOf(item: QueueItem): { status: string; state: string } {
@@ -128,11 +137,12 @@ export function detectStalled(
       queued.set(id, { item, source, queueId: item.id });
     }
   }
-  const link = (entry: { source: QueueSource; queueId: number }): ArrLink => ({
+  const link = (entry: { item: QueueItem; source: QueueSource; queueId: number }): ArrLink => ({
     service: entry.source.service,
     slug: entry.source.slug,
     instance: entry.source.instance,
     queueId: entry.queueId,
+    itemId: itemIdOf(entry.item),
   });
 
   const result: Candidate[] = [];
@@ -173,7 +183,7 @@ export function detectStalled(
         client: null,
         sourceName: source.instance,
         downloadId: id,
-        arr: link({ source, queueId: item.id }),
+        arr: link({ item, source, queueId: item.id }),
       });
     }
   }

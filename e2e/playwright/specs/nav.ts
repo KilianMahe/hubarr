@@ -13,6 +13,23 @@ import {
 } from '@playwright/test';
 
 /**
+ * Nouveau contexte sans session, aux réglages du projet (URL, langue, écran,
+ * tactile) et avec son en-tête `X-Forwarded-For` : un `browser.newContext()`
+ * nu ne reprend pas les `use` du projet, et ses connexions entameraient le
+ * quota par IP partagé avec l'autre projet (`playwright.config.ts`).
+ */
+export async function freshContext(browser: Browser, info: TestInfo) {
+  const { baseURL, locale, viewport, isMobile, hasTouch, extraHTTPHeaders } = info.project.use;
+  const settings = { baseURL, locale, viewport, isMobile, hasTouch, extraHTTPHeaders };
+  return browser.newContext({
+    ...(Object.fromEntries(
+      Object.entries(settings).filter(([, value]) => value !== undefined),
+    ) as BrowserContextOptions),
+    storageState: { cookies: [], origins: [] },
+  });
+}
+
+/**
  * Champ de recherche de la bibliothèque (`movies-search`, `series-search`…) ;
  * sur mobile, celui de l'en-tête de la page, déplié par son bouton rond.
  */
@@ -138,14 +155,7 @@ export async function userPage(
   });
   expect(created.ok()).toBe(true);
 
-  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const context = await freshContext(browser, info);
   const user = await context.newPage();
   await user.goto('/login');
   await user.getByTestId('login-email').locator('input').fill(email);

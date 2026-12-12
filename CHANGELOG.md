@@ -4,6 +4,23 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-13
+
+### Added
+
+- **Upcoming Audible books**: a new **Upcoming** tab on the Audible page lists the next 15 books announced among your follows, soonest first, with books of unknown release date last. A click opens the follow, the arrow opens the book on Audible.
+
+### Changed
+
+- **Activity tabs**: **My Plex**, **My Emby** and **My Jellyfin** now come right after **Now playing**, before **Statistics** and **History**, on a computer and on a phone. Which tabs an account sees is unchanged.
+- **Notification links open the item**: clicking a notification (ntfy, web push, Pushover, Discord, webhook `url`) now opens the page of the item concerned whenever Hubarr knows it. An automatic import opens the imported movie, series, album or book (instead of the **Tasks** settings). A finished download coming from Radarr or Sonarr opens its movie or series, found in the instance's grab history (instead of **Downloads**). A stalled download and its automatic replacement open the item followed by the queue (instead of the dashboard; **Downloads** otherwise). Playback alerts open **Activity → Now playing** (instead of the dashboard or the old Plex page). Seerr requests, service monitoring, storage and the other events keep their own page. The full list is in the documentation (**Notifications → Notification link**).
+- **Back to the requested page after signing in**: a page opened without a session (a notification link, a bookmark, an expired session) now goes through the sign-in screen (`/login?redirect=<path>`) and then opens that page, with a password, Plex, Emby, Jellyfin or single sign-on (kept across the round trip to the provider). Only paths inside Hubarr are followed; otherwise, as before, the home page.
+- **Node.js 26**: the image now runs on Node.js 26 (`node:26-alpine`), the current LTS line, instead of Node.js 24, which left active support for maintenance on 20 October 2026. Nothing changes for users: same data, same settings, same `amd64` and `arm64` images.
+
+### Security
+
+- **Hidden files never served**: the server of the interface and of the embedded documentation (`/docs`) now refuses every path with a hidden file or folder (a name starting with a dot, such as `.env` or `.git/`). Under a path prefix (`HUBARR_BASE_PATH` or `X-Forwarded-Prefix`), a hidden text file of the documentation folder could be served; the built image contains none. The static file library `@fastify/static` is updated to 11.0.0, which ignores such files by default.
+
 ## [2.4.0] - 2026-12-12
 
 ### Added
@@ -470,7 +487,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.4.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.5.0...main
+[2.5.0]: https://github.com/KilianMahe/hubarr/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/KilianMahe/hubarr/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/KilianMahe/hubarr/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/KilianMahe/hubarr/compare/v2.1.0...v2.2.0

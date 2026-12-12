@@ -7,28 +7,15 @@
 // La base est commune aux deux projets : l'import est idempotent, et la
 // connexion est désactivée à la fin pour laisser l'écran de connexion intact.
 
-import {
-  expect,
-  test,
-  type Browser,
-  type BrowserContextOptions,
-  type Page,
-  type TestInfo,
-} from '@playwright/test';
+import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { MOCKS_URL } from './env';
+import { freshContext } from './nav';
 
 const EMBY_BOB = 'b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0';
 const JELLYFIN_DAVE = 'd00dd00dd00dd00dd00dd00dd00dd00d';
 
 async function anonymousPage(browser: Browser, info: TestInfo) {
-  const { baseURL, locale, viewport, isMobile, hasTouch } = info.project.use;
-  const settings = { baseURL, locale, viewport, isMobile, hasTouch };
-  const context = await browser.newContext({
-    ...(Object.fromEntries(
-      Object.entries(settings).filter(([, value]) => value !== undefined),
-    ) as BrowserContextOptions),
-    storageState: { cookies: [], origins: [] },
-  });
+  const context = await freshContext(browser, info);
   return { context, page: await context.newPage() };
 }
 

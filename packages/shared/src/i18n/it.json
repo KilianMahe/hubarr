@@ -9039,11 +9039,14 @@
     },
     "tabs": {
       "follows": "Seguiti",
+      "upcoming": "In arrivo",
       "releases": "Uscite"
     },
     "releases": {
       "title": "Ultime uscite",
-      "empty": "Nessun volume dei tuoi elementi seguiti è ancora uscito."
+      "empty": "Nessun volume dei tuoi elementi seguiti è ancora uscito.",
+      "upcoming": "Prossime uscite",
+      "upcoming_empty": "Nessun volume annunciato tra i tuoi elementi seguiti."
     },
     "chaptarr": {
       "follow": "Segui su Audible",

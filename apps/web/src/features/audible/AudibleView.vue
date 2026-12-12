@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Page Audible (#459, `/audible`) : deux onglets gardés dans l'URL
+// Page Audible (#459, `/audible`) : trois onglets gardés dans l'URL
 // (`?onglet=`). Suivis : séries et livres suivis par le compte, en grille
 // d'affiches comme la bibliothèque des Séries (couverture carrée, puce tomes
 // sortis / connus ou état du livre, barre des tomes sortis, prochain tome et
-// sa date sous l'affiche). Sorties : les 15 derniers tomes sortis des suivis
-// (liste en carte Cinéma, design/cinema/DESIGN.md §4 bis). Une affiche ou une
-// sortie ouvre le détail du suivi. En tête : « Suivre » (recherche) et « Tout
+// sa date sous l'affiche). À venir (#482) : les 15 prochains tomes annoncés des
+// suivis, les plus proches d'abord et ceux à date inconnue à la fin. Sorties :
+// les 15 derniers tomes sortis. Ces deux listes en carte Cinéma
+// (design/cinema/DESIGN.md §4 bis). Une affiche ou une sortie ouvre le détail
+// du suivi. En tête : « Suivre » (recherche) et « Tout
 // vérifier » ; rappel vers le Profil tant qu'aucun appareil ne reçoit les
 // notifications. `?suivi=<id>` ouvre le détail d'un suivi (lien du Calendrier,
 // #460), retiré de l'URL à la fermeture.
@@ -27,6 +29,7 @@ import PosterCard from '../../components/ds/PosterCard.vue';
 import SubPageHead from '../../components/ds/SubPageHead.vue';
 import {
   msAdd,
+  msEventUpcoming,
   msHeadphones,
   msHistory,
   msOpenInNew,
@@ -41,6 +44,7 @@ import {
   latestReleases,
   nextBook,
   releasedCount,
+  upcomingReleases,
   type AudibleRelease,
   useAudibleActions,
   useAudibleFollows,
@@ -121,10 +125,27 @@ function cardSubtitle(follow: AudibleFollow): string {
   });
 }
 
-const TABS = ['follows', 'releases'] as const;
+const TABS = ['follows', 'upcoming', 'releases'] as const;
 const tab = useDetailTab(TABS);
 const tabs = computed(() => TABS.map((value) => ({ value, label: t(`audible.tabs.${value}`) })));
-const releases = computed(() => latestReleases(list.value));
+/** Liste des onglets « À venir » et « Sorties ». */
+const releaseSection = computed(() =>
+  tab.value === 'upcoming'
+    ? {
+        key: 'upcoming',
+        title: t('audible.releases.upcoming'),
+        empty: t('audible.releases.upcoming_empty'),
+        icon: msEventUpcoming,
+        items: upcomingReleases(list.value),
+      }
+    : {
+        key: 'recent',
+        title: t('audible.releases.title'),
+        empty: t('audible.releases.empty'),
+        icon: msHistory,
+        items: latestReleases(list.value),
+      },
+);
 
 /** Ligne d'une sortie : « Tome 3 · titre », ou le titre seul. */
 function releaseTitle(release: AudibleRelease): string {
@@ -132,6 +153,13 @@ function releaseTitle(release: AudibleRelease): string {
   return book.sequence === null
     ? book.title
     : `${t('audible.book.sequence', { sequence: book.sequence })} · ${book.title}`;
+}
+
+/** Date d'une sortie, ou « Date inconnue » pour un tome annoncé sans date. */
+function releaseDate(release: AudibleRelease): string {
+  const { book } = release;
+  const date = book.state === 'unknown' ? null : format.date(book.releaseDate);
+  return date ?? t('audible.book.state.unknown');
 }
 </script>
 
@@ -223,21 +251,27 @@ function releaseTitle(release: AudibleRelease): string {
         </div>
       </section>
 
-      <!-- Sorties : les 15 derniers tomes sortis des suivis, du plus récent au plus ancien. -->
-      <section v-else class="mb-6" data-test="audible-releases">
-        <SubPageHead :title="t('audible.releases.title')" :count="releases.length" />
+      <!-- À venir : prochains tomes annoncés ; Sorties : derniers tomes sortis (15 chacun). -->
+      <section
+        v-else
+        :key="releaseSection.key"
+        class="mb-6"
+        data-test="audible-releases"
+        :data-section="releaseSection.key"
+      >
+        <SubPageHead :title="releaseSection.title" :count="releaseSection.items.length" />
         <EmptyState
-          v-if="releases.length === 0"
+          v-if="releaseSection.items.length === 0"
           inline
-          :icon="msHistory"
-          :title="t('audible.releases.empty')"
+          :icon="releaseSection.icon"
+          :title="releaseSection.empty"
         />
         <ul v-else class="hb-list-card">
           <li
-            v-for="release in releases"
+            v-for="release in releaseSection.items"
             :key="`${release.follow.market}:${release.book.asin}`"
             class="hb-list-card__row hb-list-card__row--clickable"
-            data-test="audible-release"
+            :data-test="releaseSection.key === 'upcoming' ? 'audible-upcoming' : 'audible-release'"
             @click="openedId = release.follow.id"
           >
             <span class="hb-list-card__thumb hb-list-card__thumb--cover" aria-hidden="true">
@@ -274,7 +308,7 @@ function releaseTitle(release: AudibleRelease): string {
               <div class="hb-list-card__line hb-list-card__line--wrap mt-1 audible-muted">
                 <span v-if="release.follow.kind === 'series'">{{ release.follow.title }}</span>
                 <span v-if="release.follow.authors">{{ release.follow.authors }}</span>
-                <span class="num">{{ format.date(release.book.releaseDate ?? '') }}</span>
+                <span class="num" data-test="audible-release-date">{{ releaseDate(release) }}</span>
               </div>
             </div>
           </li>

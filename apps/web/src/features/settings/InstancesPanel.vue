@@ -17,6 +17,7 @@ import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import InstanceDialog from './InstanceDialog.vue';
@@ -107,11 +108,14 @@ function openDialog(row: ServiceInstance | null): void {
   dialogOpen.value = true;
 }
 
+const menuToggle = useOptimisticToggle<number>();
 function setMenu(row: ServiceInstance, visible: boolean): void {
-  action.mutate({
-    run: () => instanceActions.menu(row.id, visible),
-    flash: 'admin.flash.saved',
-  });
+  menuToggle.run(row.id, visible, () =>
+    action.mutateAsync({
+      run: () => instanceActions.menu(row.id, visible),
+      flash: 'admin.flash.saved',
+    }),
+  );
 }
 
 function setDefault(row: ServiceInstance): void {
@@ -221,7 +225,7 @@ function remove(row: ServiceInstance): void {
             :latency="latency?.[row.slug]"
           />
           <v-checkbox
-            :model-value="row.inMenu !== false"
+            :model-value="menuToggle.value(row.id, row.inMenu !== false)"
             :label="t('admin.instances.in_menu')"
             :title="t('admin.services.sidebar_toggle_title')"
             density="compact"
@@ -300,7 +304,7 @@ function remove(row: ServiceInstance): void {
           </div>
           <div class="inst-card__actions">
             <v-switch
-              :model-value="row.inMenu !== false"
+              :model-value="menuToggle.value(row.id, row.inMenu !== false)"
               :label="t('admin.instances.in_menu')"
               hide-details
               class="flex-grow-0"

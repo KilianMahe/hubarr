@@ -12,7 +12,7 @@ export default defineConfig({
   entry: { main: 'src/main.ts', cli: 'src/cli/main.ts', healthcheck: 'src/healthcheck.ts' },
   format: 'esm',
   platform: 'node',
-  target: 'node24',
+  target: 'node26',
   outDir: 'dist',
   clean: true,
   sourcemap: true,

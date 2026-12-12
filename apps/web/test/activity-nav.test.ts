@@ -58,13 +58,28 @@ describe('onglets', () => {
     ).toEqual([...ACTIVITY_SECTIONS]);
   });
 
+  it('« Mon Plex / Emby / Jellyfin » juste après « En cours » (#490)', () => {
+    expect([...ACTIVITY_SECTIONS]).toEqual([
+      'summary',
+      'now',
+      'mine-plex',
+      'mine-emby',
+      'mine-jellyfin',
+      'stats',
+      'history',
+      'users',
+      'compare',
+      'tautulli',
+    ]);
+  });
+
   it('Plex seul, lecteur : onglets communs et « Mon Plex », ni Utilisateurs ni Tautulli', () => {
     expect(activitySections(viewer(['plex'], false))).toEqual([
       'summary',
       'now',
+      'mine-plex',
       'stats',
       'history',
-      'mine-plex',
     ]);
   });
 
@@ -93,7 +108,7 @@ describe('onglets', () => {
       activitySections(
         viewer([...ids, 'emby'], false, { plex: 'read', emby: 'personal', tracearr: 'read' }),
       ),
-    ).toEqual(['summary', 'now', 'stats', 'history', 'mine-plex', 'mine-emby']);
+    ).toEqual(['summary', 'now', 'mine-plex', 'mine-emby', 'stats', 'history']);
   });
 
   it('Emby ou Jellyfin seul : ni résumé, ni statistiques, ni historique', () => {

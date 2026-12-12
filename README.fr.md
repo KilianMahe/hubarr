@@ -136,7 +136,7 @@ La documentation est embarquée dans l'image et servie par Hubarr sur **`/docs`*
 
 ## Sous le capot
 
-Node.js 24, Fastify 5, zod, Drizzle ORM et SQLite côté serveur ; Vue 3, Vuetify 4, TanStack Query et vue-i18n côté interface ; TypeScript strict de bout en bout, contrats partagés entre serveur et interface. Tests Vitest et Playwright (desktop et mobile) contre l'image de production. Détails dans l'[architecture technique](docs/fr/architecture.md).
+Node.js 26, Fastify 5, zod, Drizzle ORM et SQLite côté serveur ; Vue 3, Vuetify 4, TanStack Query et vue-i18n côté interface ; TypeScript strict de bout en bout, contrats partagés entre serveur et interface. Tests Vitest et Playwright (desktop et mobile) contre l'image de production. Détails dans l'[architecture technique](docs/fr/architecture.md).
 
 ## Un projet personnel
 

@@ -4,9 +4,10 @@
 // reste l'autorité : chaque appel d'API est contrôlé) :
 // 1. installation à faire → l'assistant, et lui seul ;
 // 2. installation faite → l'assistant renvoie vers l'accueil (ou la connexion) ;
-// 3. connexion réservée aux visiteurs ; après connexion, toujours l'accueil
-//    (`always_use_default_target_path`) ;
-// 4. le reste exige une session, et `requiresAdmin` le rôle admin ;
+// 3. connexion réservée aux visiteurs ; après connexion, la page demandée
+//    (`login?redirect=…`, #488) ou l'accueil ;
+// 4. le reste exige une session (sinon la connexion, qui y ramènera), et
+//    `requiresAdmin` le rôle admin ;
 // 5. pages d'un service : désactivé → accueil (message) ; instance inconnue →
 //    page introuvable ; instance désactivée → accueil (message) ; non configuré
 //    → services des paramètres (admin) ou accueil (message) ; injoignable et
@@ -25,6 +26,12 @@ import { isServiceId } from '@hubarr/shared';
 import type { Pinia } from 'pinia';
 import type { RouteLocationNormalized, RouteLocationRaw, Router } from 'vue-router';
 import { installAdminReturn } from '../admin-return';
+import {
+  afterLoginLocation,
+  loginLocation,
+  LOGIN_REDIRECT_QUERY,
+  safeRedirect,
+} from '../login-redirect';
 import { installLastVisited, readLastRoute, resolveHome } from '../home';
 import { instancesOf, isConfigured, serviceIndexLocation, serviceLabel } from '../services';
 import { useNotifyStore } from '../stores/notify';
@@ -48,9 +55,12 @@ export function resolveNavigation(
   const isSetup = to.matched.some((record) => record.meta.setup === true);
   if (session.setupRequired) return isSetup ? true : { name: 'setup-welcome' };
   if (isSetup) return { name: session.authenticated ? 'home' : 'login' };
-  if (to.meta.guestOnly === true) return session.authenticated ? { name: 'home' } : true;
+  if (to.meta.guestOnly === true)
+    return session.authenticated
+      ? afterLoginLocation(safeRedirect(to.query[LOGIN_REDIRECT_QUERY]))
+      : true;
   if (to.meta.public === true) return true;
-  if (!session.authenticated) return { name: 'login' };
+  if (!session.authenticated) return loginLocation(to);
   if (to.name === 'configure-services') {
     return session.isAdmin ? { name: 'settings-services' } : { name: 'home' };
   }

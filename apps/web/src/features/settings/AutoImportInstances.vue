@@ -15,6 +15,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from '../../app/api/client';
 import { useFormat } from '../../app/format';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import { msVisibility } from '../../components/symbols';
 import AutoImportPreviewDialog from './AutoImportPreviewDialog.vue';
@@ -51,6 +52,10 @@ const save = useMutation({
 
 const list = computed(() => instances.data.value?.instances ?? []);
 const keyOf = (instance: AutoImportInstance) => `${instance.service}:${instance.slug}`;
+const enabledToggle = useOptimisticToggle<string>();
+function toggle(instance: AutoImportInstance): void {
+  enabledToggle.run(keyOf(instance), !instance.enabled, () => save.mutateAsync(instance));
+}
 /** Service de l'instance, omis quand il porte le même nom (Chaptarr). */
 const serviceLabel = (instance: AutoImportInstance) => SERVICE_SETTINGS[instance.service].label;
 
@@ -81,12 +86,12 @@ function openPreview(instance: AutoImportInstance): void {
         :data-test="`auto-import-instance-${keyOf(instance)}`"
       >
         <v-checkbox-btn
-          :model-value="instance.enabled"
+          :model-value="enabledToggle.value(keyOf(instance), instance.enabled)"
           :aria-label="instance.name"
           :disabled="save.isPending.value"
           class="flex-grow-0"
           data-test="auto-import-instance-enabled"
-          @update:model-value="save.mutate(instance)"
+          @update:model-value="toggle(instance)"
         />
         <div class="hb-list-card__main">
           <div class="hb-list-card__title">{{ instance.name }}</div>

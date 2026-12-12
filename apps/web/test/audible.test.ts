@@ -19,6 +19,7 @@ import {
   linkedFollows,
   marketLabel,
   nextBook,
+  upcomingReleases,
 } from '../src/features/audible/audible-api';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle, type FakeCall } from './helpers';
 
@@ -131,6 +132,37 @@ describe('fonctions pures', () => {
     expect(latestReleases([series], 2)).toHaveLength(2);
   });
 
+  it('à venir : annoncés du plus proche au plus lointain, date inconnue à la fin, sans doublon', () => {
+    const [, announced] = SERIES.books;
+    if (announced === undefined) throw new Error('fixture sans tome annoncé');
+    const book = (asin: string, releaseDate: string | null, state: 'announced' | 'unknown') => ({
+      ...announced,
+      asin,
+      releaseDate,
+      state,
+    });
+    const series = {
+      ...SERIES,
+      books: [
+        ...SERIES.books,
+        book('B0A0000010', null, 'unknown'),
+        book('B0A0000011', '2026-12-20', 'announced'),
+      ],
+    };
+    // Le même tome suivi seul n'apparaît qu'une fois ; les tomes sortis sont écartés.
+    const single = { ...BOOK, books: [book('B0A0000011', '2026-12-20', 'announced')] };
+    expect(upcomingReleases([series, single]).map((r) => r.book.asin)).toEqual([
+      'B0A0000011',
+      'B0PHARE103',
+      'B0A0000010',
+    ]);
+    expect(upcomingReleases([series], 2).map((r) => r.book.asin)).toEqual([
+      'B0A0000011',
+      'B0PHARE103',
+    ]);
+    expect(upcomingReleases([BOOK])).toEqual([]);
+  });
+
   it('suivis liés à un livre de Chaptarr : livre suivi, ou série qui le contient', () => {
     const ids = (book: { id: number; asin: string | null }) =>
       linkedFollows([SERIES, BOOK], book).map((follow) => follow.id);
@@ -216,15 +248,48 @@ describe('écran', () => {
     expect(cards[1]?.attributes('data-error')).toBe('unreachable');
     expect(cards[1]?.text()).toContain('Error');
     expect(wrapper.find('[data-test="audible-push-hint"]').exists()).toBe(true);
-    // Onglet « Sorties », gardé dans l'URL : tomes sortis, du plus récent au plus ancien.
+    // Onglet « À venir » (#482), gardé dans l'URL : le tome annoncé de la série.
+    await wrapper.get('[data-test="detail-tab-upcoming"]').trigger('click');
+    await settle();
+    expect(wrapper.vm.$route.query.onglet).toBe('upcoming');
+    expect(wrapper.find('[data-test="audible-follows"]').exists()).toBe(false);
+    const upcoming = wrapper.findAll('[data-test="audible-upcoming"]');
+    expect(upcoming).toHaveLength(1);
+    expect(upcoming[0]?.text()).toContain('Book 3 · Le Dernier Gardien');
+    expect(upcoming[0]?.text()).toContain('Les Chroniques du Phare');
+    expect(wrapper.find('[data-test="audible-release"]').exists()).toBe(false);
+    // Onglet « Sorties » : tomes sortis, du plus récent au plus ancien.
     await wrapper.get('[data-test="detail-tab-releases"]').trigger('click');
     await settle();
     expect(wrapper.vm.$route.query.onglet).toBe('releases');
-    expect(wrapper.find('[data-test="audible-follows"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="audible-upcoming"]').exists()).toBe(false);
     const releases = wrapper.findAll('[data-test="audible-release"]');
     expect(releases).toHaveLength(1);
     expect(releases[0]?.text()).toContain('Book 1 · La Lanterne');
     expect(releases[0]?.text()).toContain('Les Chroniques du Phare');
+  });
+
+  it('« Date inconnue » pour un tome sans date, état vide de chaque onglet', async () => {
+    const [, announced] = SERIES.books;
+    if (announced === undefined) throw new Error('fixture sans tome annoncé');
+    const unknown = { ...announced, releaseDate: null, state: 'unknown' as const };
+    routes([], { ...RESPONSE, follows: [{ ...SERIES, books: [unknown] }] });
+    const { wrapper } = await mountApp(
+      '/audible?onglet=upcoming',
+      bootstrapOf({ user: ADMIN, services }),
+    );
+    mounted.push(wrapper);
+    await settle();
+    const upcoming = wrapper.findAll('[data-test="audible-upcoming"]');
+    expect(upcoming).toHaveLength(1);
+    expect(upcoming[0]?.get('[data-test="audible-release-date"]').text()).toBe('Unknown date');
+    expect(wrapper.find('[data-test="empty-state"]').exists()).toBe(false);
+    // Aucun tome sorti : état vide de l'onglet « Sorties ».
+    await wrapper.get('[data-test="detail-tab-releases"]').trigger('click');
+    await settle();
+    expect(wrapper.get('[data-test="empty-state"]').text()).toContain(
+      'No book of your follows has come out yet.',
+    );
   });
 
   it('recherche dans le marché par défaut, suivi du livre ou de sa série', async () => {

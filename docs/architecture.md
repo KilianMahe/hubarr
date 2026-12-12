@@ -9,7 +9,7 @@ This page describes **how Hubarr is built**: components, flows, data, security a
                        │  HTTPS (through your reverse proxy)
                        ▼
    ┌───────────────── hubarr container ─────────────────┐
-   │  Node.js 24 · Fastify 5                            │
+   │  Node.js 26 · Fastify 5                            │
    │  ├─ /            built front end (Vite) + index.html│
    │  ├─ /docs        documentation (VitePress)          │
    │  ├─ /api/*       JSON API, SSE stream /api/events   │
@@ -28,11 +28,11 @@ A **single Node process** serves the front end, the documentation and the API. T
 
 | Layer         | Choice                                                                                                                                                      |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server        | Node.js 24, **Fastify 5**, **zod 4** (validation and serialization), **Drizzle ORM** + **better-sqlite3**, **argon2id** (passwords), undici (outgoing HTTP) |
+| Server        | Node.js 26, **Fastify 5**, **zod 4** (validation and serialization), **Drizzle ORM** + **better-sqlite3**, **argon2id** (passwords), undici (outgoing HTTP) |
 | Front end     | **Vue 3.5** + Vite, **Vuetify 4** (Material), Vue Router, Pinia, **TanStack Query**, vue-i18n with ICU messages (`intl-messageformat`)                      |
 | Documentation | VitePress, multilingual, embedded in the image                                                                                                              |
 | Language      | Strict TypeScript everywhere (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)                                                           |
-| Packaging     | Single Docker image (`node:24-alpine`, `tini`, server under `PUID:PGID`, never root)                                                                        |
+| Packaging     | Single Docker image (`node:26-alpine`, `tini`, server under `PUID:PGID`, never root)                                                                        |
 
 ## Repository layout
 
@@ -173,7 +173,7 @@ The multi-stage `docker/Dockerfile` produces the final image:
 
 1. **build**: install locked dependencies, build the front end (Vite), the server (tsup) and the documentation (VitePress);
 2. **prune**: `pnpm deploy --prod` keeps runtime dependencies only; native binaries (SQLite, argon2) are loaded during the build, which fails if they are missing;
-3. **runtime**: `node:24-alpine`, `tini`, `/data` volume, port 7070, `HEALTHCHECK` on `/api/health`. The entrypoint hands `/data` to `PUID:PGID` (1000 by default) then starts Hubarr under that identity with `su-exec`: the server never runs as root, and the application code belongs to root, read-only for the server.
+3. **runtime**: `node:26-alpine`, `tini`, `/data` volume, port 7070, `HEALTHCHECK` on `/api/health`. The entrypoint hands `/data` to `PUID:PGID` (1000 by default) then starts Hubarr under that identity with `su-exec`: the server never runs as root, and the application code belongs to root, read-only for the server.
 
 The image is published on Docker Hub (`naroner/hubarr`) as a multi-architecture manifest, **amd64** and **arm64**; `make build` builds it from source for the machine's architecture. The JavaScript is built once on the build machine's platform; better-sqlite3 and argon2 ship precompiled musl binaries for both architectures, and the image keeps only the target's, so arm64 never compiles anything under emulation. All configuration goes through environment variables (see [Installation](./installation.md#environment-variables)). Logs go to standard output (level `HUBARR_LOG_LEVEL`), secrets masked; the last 1,000 entries are also kept in memory for the **Logs** page (`GET /api/admin/logs`, level `HUBARR_LOG_BUFFER_LEVEL`).
 

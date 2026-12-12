@@ -37,6 +37,11 @@ function fixtures() {
   writeFileSync(join(docsRoot, 'en', 'index.html'), '<title>docs en</title>');
   writeFileSync(join(docsRoot, '404.html'), '<title>docs 404</title>');
   writeFileSync(join(docsRoot, 'assets', 'app.abc.js'), '1');
+  // Fichiers cachés : jamais servis (défaut `dotfiles: 'ignore'` de @fastify/static 11).
+  writeFileSync(join(webRoot, '.env'), 'hidden-web');
+  mkdirSync(join(webRoot, '.git'));
+  writeFileSync(join(webRoot, '.git', 'config'), 'hidden-git');
+  writeFileSync(join(docsRoot, '.hidden.html'), 'hidden-docs');
   return { root: tmp.path, webRoot, docsRoot };
 }
 
@@ -101,6 +106,20 @@ describe('front buildé', () => {
       expect(response.body, url).not.toContain('secret');
     }
     await app.close();
+  });
+
+  it('ne sert aucun fichier caché, ni du front ni de la doc', async () => {
+    for (const extra of [{}, { basePath: '/hubarr' }]) {
+      const { app } = await setup(true, extra);
+      const prefix = 'basePath' in extra ? extra.basePath : '';
+      // Hors doc, un chemin sans extension retombe sur la SPA comme tout chemin inconnu.
+      for (const url of ['/.env', '/.git/config', '/docs/.hidden.html', '/docs/.hidden']) {
+        const response = await app.inject({ method: 'GET', url: `${prefix}${url}` });
+        expect(response.body, `${prefix}${url}`).not.toContain('hidden-');
+        if (url.startsWith('/docs/')) expect(response.statusCode, `${prefix}${url}`).toBe(404);
+      }
+      await app.close();
+    }
   });
 
   it('pose la CSP stricte de l’application sur la SPA', async () => {
@@ -212,8 +231,12 @@ describe('préfixe de chemin (reverse proxy, matrice n° 65)', () => {
 });
 
 describe('resolveStaticFile', () => {
-  it('refuse les chemins qui remontent et accepte les dossiers à index', async () => {
+  it('refuse les chemins qui remontent ou cachés et accepte les dossiers à index', async () => {
     const { webRoot, docsRoot } = fixtures();
+    expect(await resolveStaticFile(webRoot, '.env')).toBeNull();
+    expect(await resolveStaticFile(webRoot, '/.git/config')).toBeNull();
+    expect(await resolveStaticFile(docsRoot, '.hidden', true)).toBeNull();
+    expect(await resolveStaticFile(docsRoot, '/')).toBe('index.html');
     expect(await resolveStaticFile(webRoot, '../secret.txt')).toBeNull();
     expect(await resolveStaticFile(webRoot, 'assets/../../secret.txt')).toBeNull();
     expect(await resolveStaticFile(webRoot, '')).toBe('index.html');

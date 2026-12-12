@@ -29,7 +29,7 @@ import {
 } from '../../../src/modules/stalled/detect';
 import { saveStalledSettings } from '../../../src/modules/stalled/settings';
 import { accessScope } from '../../../src/modules/users/access-scope';
-import { StalledWatcher } from '../../../src/modules/stalled/watcher';
+import { StalledWatcher, stalledPath } from '../../../src/modules/stalled/watcher';
 import {
   TestBrowser,
   UNUSED_DATA_DIR,
@@ -165,7 +165,7 @@ describe('détection', () => {
         key: `torrent:transmission:${HASH}`,
         reason: 'no_peers',
         message: 'Aucune source',
-        arr: { service: 'radarr', slug: 'films', instance: 'Films', queueId: 7 },
+        arr: { service: 'radarr', slug: 'films', instance: 'Films', queueId: 7, itemId: 1 },
       }),
       expect.objectContaining({
         key: 'arr:radarr:films:zz',
@@ -206,6 +206,25 @@ function bookItem(overrides: Partial<BookQueueItem> = {}): BookQueueItem {
   };
 }
 
+describe('lien des notifications (#488)', () => {
+  const link = { instance: 'X', queueId: 1 };
+  it('fiche de l’élément de file, sinon page Téléchargements', () => {
+    expect(stalledPath({ arr: { ...link, service: 'sonarr', slug: 'series', itemId: 4 } })).toBe(
+      '/medias/series/series/4',
+    );
+    expect(stalledPath({ arr: { ...link, service: 'lidarr', slug: 'musique', itemId: 2 } })).toBe(
+      '/medias/musique/musique/albums/2',
+    );
+    expect(
+      stalledPath({ arr: { ...link, service: 'chaptarr', slug: 'chaptarr', itemId: 3 } }),
+    ).toBe('/livres/3');
+    expect(stalledPath({ arr: { ...link, service: 'radarr', slug: 'films', itemId: null } })).toBe(
+      '/telechargements',
+    );
+    expect(stalledPath({ arr: null })).toBe('/telechargements');
+  });
+});
+
 describe('détection Chaptarr (lot 36c)', () => {
   it('avertissement de la file : auteur · livre, lien vers la file Chaptarr', () => {
     expect(isQueueItemStalled(bookItem())).toBe(true);
@@ -220,7 +239,13 @@ describe('détection Chaptarr (lot 36c)', () => {
         name: 'Ursula Le Guin · Terremer',
         progress: 50,
         message: 'Le.Guin-Terremer-M4B',
-        arr: { service: 'chaptarr', slug: 'chaptarr', instance: 'Chaptarr', queueId: 11 },
+        arr: {
+          service: 'chaptarr',
+          slug: 'chaptarr',
+          instance: 'Chaptarr',
+          queueId: 11,
+          itemId: 3,
+        },
       }),
     ]);
   });
@@ -241,7 +266,7 @@ describe('détection Lidarr (lot 35c)', () => {
         name: 'Artiste · Album',
         progress: 25,
         message: 'Artiste-Album-FLAC',
-        arr: { service: 'lidarr', slug: 'musique', instance: 'Musique', queueId: 9 },
+        arr: { service: 'lidarr', slug: 'musique', instance: 'Musique', queueId: 9, itemId: 2 },
       }),
     ]);
   });
@@ -259,7 +284,7 @@ let radarr: FakeRadarr;
 let transmission: FakeRadarr;
 /** Lectures partagées simulées (`torrents.transmission`, `queue.radarr.films`). */
 let shared: Map<string, unknown>;
-let emitted: { event: string; key: string; values: unknown }[];
+let emitted: { event: string; key: string; values: unknown; path: string | undefined }[];
 
 function build(): FastifyInstance {
   const instance = buildApp({
@@ -279,7 +304,7 @@ function build(): FastifyInstance {
     },
   );
   vi.spyOn(instance.notifications, 'emit').mockImplementation((event, payload) => {
-    emitted.push({ event, key: payload.key, values: payload.values });
+    emitted.push({ event, key: payload.key, values: payload.values, path: payload.path });
     return Promise.resolve('sent');
   });
   return instance;
@@ -350,6 +375,8 @@ describe('sondeur', () => {
       minutes: 30,
       client: 'Transmission',
     });
+    // Lien (#488) : fiche du film suivi par la file Radarr.
+    expect(notified[0]?.path).toBe('/medias/films/films/1');
   });
 
   it('le premier constat survit au redémarrage ; la ligne disparaît au retour', async () => {
@@ -545,6 +572,7 @@ describe('action automatique', () => {
           action: 'Removed, blocklisted and searched again',
           name: 'Film.2026.1080p',
         },
+        path: '/medias/films/films/1',
       },
     ]);
     // Consignée au journal d'activité, au nom de Hubarr.

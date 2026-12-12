@@ -24,11 +24,23 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  // Une adresse client par projet (`X-Forwarded-For`, accepté du réseau Docker
+  // par la confiance par défaut) : chaque projet a son propre quota de
+  // connexions par IP (`LOGIN_THROTTLE.maxAttemptsPerIp`), qu'une suite
+  // complète dépasserait sinon en fin de passage mobile. Les contextes créés
+  // dans un test passent par `freshContext` (specs/nav.ts) pour le garder.
   projects: [
     {
       name: 'desktop',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        extraHTTPHeaders: { 'x-forwarded-for': '10.250.0.1' },
+      },
     },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'], extraHTTPHeaders: { 'x-forwarded-for': '10.250.0.2' } },
+    },
   ],
 });

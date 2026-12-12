@@ -9039,11 +9039,14 @@
     },
     "tabs": {
       "follows": "Abos",
+      "upcoming": "Demnächst",
       "releases": "Veröffentlichungen"
     },
     "releases": {
       "title": "Neueste Veröffentlichungen",
-      "empty": "Noch kein Band deiner Abos ist erschienen."
+      "empty": "Noch kein Band deiner Abos ist erschienen.",
+      "upcoming": "Kommende Veröffentlichungen",
+      "upcoming_empty": "Kein angekündigter Band in deinen Abos."
     },
     "chaptarr": {
       "follow": "Auf Audible folgen",

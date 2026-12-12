@@ -17,6 +17,7 @@
 // que le téléchargement ne soit plus bloqué).
 
 import {
+  arrItemPath,
   CHAPTARR_CALENDAR_SLUG,
   SERVICE_SETTINGS,
   TORRENT_CLIENTS,
@@ -29,6 +30,7 @@ import { stalledDownloads } from '../../db/schema';
 import { ApiError, toApiError } from '../../http/errors';
 import type { AuditTarget } from '../../plugins/audit';
 import { translator } from '../../i18n/translator';
+import { DOWNLOADS_PATH } from '../downloads-done/tracker';
 import { getInstanceBySlug, listEnabledInstances } from '../instances/instances';
 import {
   sharedBookQueue,
@@ -46,6 +48,17 @@ import { detectStalled, type ArrLink, type Candidate, type QueueSource } from '.
 import { readStalledSettings } from './settings';
 
 const MINUTE = 60_000;
+
+/**
+ * Lien des notifications d'un téléchargement bloqué (#488) : fiche du film, de
+ * la série, de l'album ou du livre suivi par la file, sinon page Téléchargements.
+ */
+export function stalledPath(candidate: Pick<Candidate, 'arr'>): string {
+  const arr = candidate.arr;
+  const itemId = arr?.itemId ?? null;
+  if (arr === null || itemId === null) return DOWNLOADS_PATH;
+  return arrItemPath(arr.service, arr.service === 'chaptarr' ? null : arr.slug, itemId);
+}
 
 export const STALLED_INTERVAL_MS = 2 * MINUTE;
 export const STALLED_START_DELAY_MS = 15_000;
@@ -371,7 +384,7 @@ export class StalledWatcher {
             minutes: Math.floor(elapsed / MINUTE),
             client: candidate.sourceName,
           },
-          path: '/',
+          path: stalledPath(candidate),
         });
       }
       if (
@@ -412,7 +425,7 @@ export class StalledWatcher {
     void app.notifications.emit('auto_action', {
       key: `stalled:${candidate.key}`,
       values: { action: t('notifications.actions.stalled_replaced'), name: candidate.name },
-      path: '/',
+      path: stalledPath(candidate),
     });
   }
 

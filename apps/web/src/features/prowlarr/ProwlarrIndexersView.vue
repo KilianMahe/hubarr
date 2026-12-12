@@ -57,6 +57,7 @@ import {
 import { prowlarrApi, prowlarrKeys } from './prowlarr-api';
 import StatusDot from '../../components/ds/StatusDot.vue';
 import type { StatusKind } from '../../components/ds/status';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useSessionStore } from '../../app/stores/session';
 import { vWrite } from '../../app/access';
 
@@ -132,6 +133,8 @@ async function testIndexer(indexer: ProwlarrIndexer): Promise<void> {
 }
 
 const toggling = ref<number | null>(null);
+// Interrupteur de l'indexeur : bascule immédiate, état de Prowlarr au retour.
+const enabledToggle = useOptimisticToggle<number>();
 async function toggleIndexer(indexer: ProwlarrIndexer): Promise<void> {
   toggling.value = indexer.id;
   try {
@@ -722,7 +725,7 @@ const testColor = (id: number) =>
             </div>
             <v-switch
               v-write
-              :model-value="indexer.enabled"
+              :model-value="enabledToggle.value(indexer.id, indexer.enabled)"
               :loading="toggling === indexer.id"
               :aria-label="
                 t(
@@ -736,7 +739,9 @@ const testColor = (id: number) =>
               hide-details
               class="flex-grow-0"
               data-test="prowlarr-indexer-toggle"
-              @update:model-value="toggleIndexer(indexer)"
+              @update:model-value="
+                enabledToggle.run(indexer.id, !indexer.enabled, () => toggleIndexer(indexer))
+              "
             />
           </div>
           <div v-write class="idx-card__actions">

@@ -28,13 +28,13 @@ When you add a follow, Hubarr records the books already known **without notifyin
 
 ## The page
 
-The page has two tabs, kept in the address: **Following** and **Releases**.
+The page has three tabs, kept in the address: **Following**, **Upcoming** and **Releases**.
 
 Follows are shown as a cover grid, like the Series library. On each cover, the badge gives the books available out of the books known for a series (with a progress bar), or the state of a book followed alone; under the cover, the title and the next announced book with its date (otherwise the author). If the last check failed, the badge says **Error** (the reason is in the detail); the follow is checked again at the next pass.
 
 Clicking a cover opens the detail: author, marketplace, next announced book, time of the last check, and the books, sorted by number, each with its state: **Available**, **Announced** (a date in the future) or **Unknown date**. **Open on Audible** opens the book page on its marketplace. **Check** checks this follow at once; **Unfollow** removes it. **Check all**, in the header, checks all your follows.
 
-The **Releases** tab lists the last 15 books released among your follows, newest first, with the series, author and release date; a click opens the follow, the arrow opens the book on Audible.
+The **Upcoming** tab lists the next 15 books announced among your follows, soonest first; books whose release date Audible does not give yet come last, marked **Unknown date**. The **Releases** tab lists the last 15 books released among your follows, newest first. Both show the series, author and release date; a click opens the follow, the arrow opens the book on Audible.
 
 ### Chaptarr
 

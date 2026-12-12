@@ -9,7 +9,7 @@ Cette page décrit **comment Hubarr est construit** : composants, flux, données
                        │  HTTPS (via votre reverse proxy)
                        ▼
    ┌───────────────── Conteneur hubarr ─────────────────┐
-   │  Node.js 24 · Fastify 5                            │
+   │  Node.js 26 · Fastify 5                            │
    │  ├─ /            front buildé (Vite) + index.html   │
    │  ├─ /docs        documentation (VitePress)          │
    │  ├─ /api/*       API JSON, flux SSE /api/events     │
@@ -28,11 +28,11 @@ Un **seul processus Node** sert le front, la documentation et l'API. Il n'y a ni
 
 | Couche          | Choix                                                                                                                                                         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Serveur         | Node.js 24, **Fastify 5**, **zod 4** (validation et sérialisation), **Drizzle ORM** + **better-sqlite3**, **argon2id** (mots de passe), undici (HTTP sortant) |
+| Serveur         | Node.js 26, **Fastify 5**, **zod 4** (validation et sérialisation), **Drizzle ORM** + **better-sqlite3**, **argon2id** (mots de passe), undici (HTTP sortant) |
 | Front           | **Vue 3.5** + Vite, **Vuetify 4** (Material), Vue Router, Pinia, **TanStack Query**, vue-i18n avec messages ICU (`intl-messageformat`)                        |
 | Documentation   | VitePress, multilingue, embarquée dans l'image                                                                                                                |
 | Langage         | TypeScript strict partout (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)                                                                |
-| Conditionnement | Image Docker unique (`node:24-alpine`, `tini`, serveur sous `PUID:PGID`, jamais root)                                                                         |
+| Conditionnement | Image Docker unique (`node:26-alpine`, `tini`, serveur sous `PUID:PGID`, jamais root)                                                                         |
 
 ## Organisation du dépôt
 
@@ -173,7 +173,7 @@ Le `docker/Dockerfile` multi-étapes produit l'image finale :
 
 1. **build** : installation des dépendances verrouillées, build du front (Vite), du serveur (tsup) et de la documentation (VitePress) ;
 2. **prune** : `pnpm deploy --prod` ne garde que les dépendances d'exécution ; les binaires natifs (SQLite, argon2) sont chargés pendant le build, qui échoue s'ils sont absents ;
-3. **runtime** : `node:24-alpine`, `tini`, volume `/data`, port 7070, `HEALTHCHECK` sur `/api/health`. Le point d'entrée attribue `/data` à `PUID:PGID` (1000 par défaut) puis lance Hubarr sous cette identité avec `su-exec` : le serveur ne tourne jamais en root, et le code de l'application appartient à root, en lecture seule pour le serveur.
+3. **runtime** : `node:26-alpine`, `tini`, volume `/data`, port 7070, `HEALTHCHECK` sur `/api/health`. Le point d'entrée attribue `/data` à `PUID:PGID` (1000 par défaut) puis lance Hubarr sous cette identité avec `su-exec` : le serveur ne tourne jamais en root, et le code de l'application appartient à root, en lecture seule pour le serveur.
 
 L'image est publiée sur Docker Hub (`naroner/hubarr`) sous forme de manifeste multi-architecture, **amd64** et **arm64** ; `make build` la construit depuis les sources pour l'architecture de la machine. Le JavaScript est construit une seule fois sur la plateforme de la machine de build ; better-sqlite3 et argon2 embarquent leurs binaires musl précompilés pour les deux architectures, et l'image ne garde que ceux de la cible : arm64 ne compile rien sous émulation. Toute la configuration passe par des variables d'environnement (voir [Installation](./installation.md#variables-d-environnement)). Les journaux sortent sur la sortie standard (niveau `HUBARR_LOG_LEVEL`), secrets masqués ; les 1 000 dernières entrées sont aussi gardées en mémoire pour la page **Journaux** (`GET /api/admin/logs`, niveau `HUBARR_LOG_BUFFER_LEVEL`).
 

@@ -23,6 +23,7 @@ import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
+import { useOptimisticToggle } from '../../app/optimistic-toggle';
 import { useNotifyStore } from '../../app/stores/notify';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PasswordField from '../../components/PasswordField.vue';
@@ -118,6 +119,17 @@ const save = useMutation({
     notify.error('error.generic.message');
   },
 });
+
+// Interrupteurs « Activé » et « Dans le menu » : bascule immédiate, état du serveur au retour.
+const toggles = useOptimisticToggle<'enabled' | 'sidebar'>();
+function setEnabled(enabled: boolean): void {
+  toggles.run('enabled', enabled, () =>
+    save.mutateAsync({ services: { [props.id]: { enabled } } }),
+  );
+}
+function setSidebar(visible: boolean): void {
+  toggles.run('sidebar', visible, () => save.mutateAsync({ sidebar: { [props.id]: visible } }));
+}
 
 const test = useMutation({
   mutationFn: () => {
@@ -340,21 +352,19 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           <div class="service-card__toggles">
             <v-switch
               v-if="spec.toggleable"
-              :model-value="state.enabled"
+              :model-value="toggles.value('enabled', state.enabled)"
               :label="t('admin.services.enabled')"
               :title="t('admin.services.enabled_title')"
               hide-details
               data-test="service-enabled"
-              @update:model-value="
-                (value) => save.mutate({ services: { [id]: { enabled: value === true } } })
-              "
+              @update:model-value="(value) => setEnabled(value === true)"
             />
             <v-switch
-              :model-value="sidebarVisible"
+              :model-value="toggles.value('sidebar', sidebarVisible)"
               :label="t('admin.services.sidebar_toggle')"
               :title="t('admin.services.sidebar_toggle_title')"
               hide-details
-              @update:model-value="(value) => save.mutate({ sidebar: { [id]: value === true } })"
+              @update:model-value="(value) => setSidebar(value === true)"
             />
             <v-btn
               v-if="state.saved"

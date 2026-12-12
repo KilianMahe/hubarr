@@ -63,7 +63,9 @@ export function prefixDocsLinks(content: string, prefix: string): string {
 /**
  * Chemin relatif sûr d'un fichier existant sous `root`, ou `null`. Un dossier
  * renvoie son `index.html` ; `withHtml` essaie aussi `<chemin>.html` (liens
- * VitePress sans extension).
+ * VitePress sans extension). Aucun élément du chemin ne peut commencer par un
+ * point : ni remontée (`..`), ni fichier ou dossier caché (`.env`, `.git/`),
+ * y compris pour les fichiers de la doc lus sans passer par `sendFile`.
  */
 export async function resolveStaticFile(
   root: string,
@@ -71,7 +73,11 @@ export async function resolveStaticFile(
   withHtml = false,
 ): Promise<string | null> {
   const cleaned = normalize(relative).replace(/^([/\\])+/, '');
-  if (cleaned === '..' || cleaned.startsWith(`..${sep}`) || cleaned.includes('\0')) return null;
+  // `normalize('')` vaut `.` (la racine) : seul élément « pointé » admis.
+  const hidden = cleaned.split(sep).some((part) => part !== '.' && part.startsWith('.'));
+  if (hidden || cleaned.includes('\0')) {
+    return null;
+  }
   const candidates = [cleaned, join(cleaned, 'index.html')];
   if (withHtml && extname(cleaned) === '') candidates.push(`${cleaned}.html`);
   for (const candidate of candidates) {
@@ -126,6 +132,8 @@ const webRoutes: FastifyPluginAsync<WebRoutesOptions> = async (app, options) => 
     decorateReply: true,
     index: false,
     cacheControl: false,
+    // Défaut de la v11, gardé explicite : `resolveStaticFile` écarte déjà ces chemins.
+    dotfiles: 'ignore',
   });
 
   const send = (reply: FastifyReply, root: string, file: string, cacheControl: string) =>

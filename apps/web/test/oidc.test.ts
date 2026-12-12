@@ -12,6 +12,7 @@ import { ApiError } from '../src/app/api/client';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { oidcLoginErrorKey, oidcNavigation } from '../src/features/auth/oidc-login';
 import { oidcLinkErrorKey } from '../src/features/profile/oidc-link';
+import { LOGIN_REDIRECT_STORAGE_KEY } from '../src/app/login-redirect';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, settingsOf, settle } from './helpers';
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
@@ -71,6 +72,33 @@ describe('écran de connexion', () => {
     await settle();
     expect(calls.some((call) => call.url === '/api/auth/oidc/complete')).toBe(true);
     expect(router.currentRoute.value.name).toBe('dashboard');
+  });
+
+  it('page demandée gardée pendant l’aller-retour (#488)', async () => {
+    vi.spyOn(oidcNavigation, 'assign').mockImplementation(() => undefined);
+    fakeFetch({
+      'POST /api/auth/oidc/start': () => ({ body: { authUrl: 'https://auth.example.com/a' } }),
+    });
+    const first = await mountApp(
+      '/login?redirect=/a-propos',
+      bootstrapOf({ user: null, oidcLogin: 'SSO' }),
+    );
+    await first.wrapper.get('[data-test="login-oidc"]').trigger('click');
+    await settle();
+    expect(sessionStorage.getItem(LOGIN_REDIRECT_STORAGE_KEY)).toBe('/a-propos');
+    first.wrapper.unmount();
+
+    fakeFetch({
+      'POST /api/auth/oidc/complete': () => ({ body: { user: ADMIN, csrfToken: 'csrf-2' } }),
+      'GET /api/bootstrap': () => ({ body: bootstrapOf({ user: ADMIN }) }),
+    });
+    const { router } = await mountApp(
+      '/login?oidc=1',
+      bootstrapOf({ user: null, version: '', oidcLogin: 'SSO' }),
+    );
+    await settle();
+    expect(router.currentRoute.value.name).toBe('about');
+    expect(sessionStorage.getItem(LOGIN_REDIRECT_STORAGE_KEY)).toBeNull();
   });
 
   it('retour : compte en attente de validation', async () => {

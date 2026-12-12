@@ -1,6 +1,6 @@
 {
   "name": "@hubarr/server",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "description": "API Fastify de Hubarr ; sert aussi le front buildé.",
   "license": "AGPL-3.0-or-later",
@@ -16,12 +16,12 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
-    "@fastify/static": "10.1.12",
+    "@fastify/static": "11.0.0",
     "argon2": "^0.45.2",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
-    "fastify-plugin": "^5.1.0",
+    "fastify-plugin": "^6.0.1",
     "proxy-addr": "^2.0.8",
     "undici": "8.14.1",
     "zod": "^4.6.7"

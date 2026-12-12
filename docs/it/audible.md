@@ -28,13 +28,13 @@ All'aggiunta, Hubarr registra i volumi già noti **senza notificare nulla**: ven
 
 ## La pagina
 
-La pagina ha due schede, conservate nell'indirizzo: **Seguiti** e **Uscite**.
+La pagina ha tre schede, conservate nell'indirizzo: **Seguiti**, **In arrivo** e **Uscite**.
 
 Gli elementi seguiti appaiono in una griglia di copertine, come la libreria delle Serie. Su ogni copertina, il badge indica i volumi disponibili su quelli noti di una serie (con una barra di avanzamento), o lo stato di un libro seguito da solo; sotto la copertina, il titolo e il prossimo volume annunciato con la sua data (altrimenti l'autore). Se l'ultimo controllo è fallito, il badge indica **Errore** (il motivo è nel dettaglio); l'elemento viene ricontrollato al passaggio successivo.
 
 Un clic su una copertina apre il dettaglio: autore, mercato, prossimo volume annunciato, ora dell'ultimo controllo e i volumi, ordinati per numero, ciascuno con il suo stato: **Disponibile**, **Annunciato** (data futura) o **Data sconosciuta**. **Apri su Audible** apre la pagina del libro. **Controlla** controlla subito questo elemento; **Non seguire più** lo rimuove. **Controlla tutto**, nell'intestazione, controlla tutti i tuoi elementi.
 
-La scheda **Uscite** elenca gli ultimi 15 volumi usciti dei tuoi elementi seguiti, dal più recente, con la serie, l'autore e la data di uscita; un clic apre l'elemento seguito, la freccia apre il libro su Audible.
+La scheda **In arrivo** elenca i prossimi 15 volumi annunciati dei tuoi elementi seguiti, dal più vicino al più lontano; quelli di cui Audible non dà ancora la data vengono per ultimi, con **Data sconosciuta**. La scheda **Uscite** elenca gli ultimi 15 volumi usciti dei tuoi elementi seguiti, dal più recente. Entrambe mostrano la serie, l'autore e la data di uscita; un clic apre l'elemento seguito, la freccia apre il libro su Audible.
 
 ### Chaptarr
 
