@@ -5,6 +5,7 @@
 // barre d'avancement d'un titre commencé (suivi de lecture, lot 8.2). État
 // de téléchargement (Sorties du jour, ticket #430) : badge teinté du ton de
 // l'état comme sur les affiches de Découvrir, en haut à gauche de l'affiche.
+// `passive` : vignette qui n'ouvre rien.
 import { useI18n } from 'vue-i18n';
 import StatusChip from '../../../components/ds/StatusChip.vue';
 import { msMovie, msStarFill, msTv } from '../../../components/symbols';
@@ -30,13 +31,20 @@ defineProps<{
   detail?: string | null | undefined;
   /** État de téléchargement (couleur du thème et libellé). */
   status?: { color: string; label: string } | null | undefined;
+  /** Vignette sans ouverture (rien à ouvrir pour ce compte) : ni lien ni clic. */
+  passive?: boolean | undefined;
 }>();
 const { t } = useI18n();
 const emit = defineEmits<{ open: [] }>();
 </script>
 
 <template>
-  <v-card width="140" rounded="lg" class="poster-tile flex-shrink-0" @click="emit('open')">
+  <v-card
+    width="140"
+    rounded="lg"
+    class="poster-tile flex-shrink-0"
+    v-on="passive ? {} : { click: () => emit('open') }"
+  >
     <v-img :src="poster ?? ''" :aspect-ratio="2 / 3" cover class="bg-surface-alt">
       <template #error>
         <div class="d-flex align-center justify-center fill-height">

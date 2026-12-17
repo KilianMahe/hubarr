@@ -5,19 +5,33 @@
 // au survol, la version, le client et la date, le motif d'un échec, celui
 // d'un import dans BookOrbit raté ou le nombre de fichiers importés (#511).
 // Pendant le téléchargement, la progression lue par la file d'attente (#539),
-// pour un compte qui la lit ; la fin du transfert relit les suivis.
+// pour un compte qui la lit ; la fin du transfert relit les suivis. En échec,
+// « Effacer l'échec » (#582) pour un compte qui peut envoyer au client, quand
+// le tome est donné (`followId`, `asin`).
 import type { AudiobookDownload } from '@hubarr/shared';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { notifyError } from '../../app/api/error-toast';
 import { useFormat } from '../../app/format';
+import { useNotifyStore } from '../../app/stores/notify';
 import { serviceLabel } from '../../app/services';
 import StatusChip from '../../components/ds/StatusChip.vue';
-import { msDownload, msError } from '../../components/symbols';
-import { AUDIBLE_KEY, DOWNLOAD_STATE_COLORS, useAudibleFollows } from './audible-api';
+import { msClose, msDownload, msError } from '../../components/symbols';
+import {
+  AUDIBLE_KEY,
+  DOWNLOAD_STATE_COLORS,
+  useAudibleFollows,
+  useAudiobookDismiss,
+} from './audible-api';
 import { audiobookQueueOptions, transferProgress } from './audiobook-queue';
 
-const props = defineProps<{ download: AudiobookDownload }>();
+const props = defineProps<{
+  download: AudiobookDownload;
+  /** Tome du téléchargement : « Effacer l'échec » proposé. */
+  followId?: number;
+  asin?: string;
+}>();
 const { t } = useI18n();
 const format = useFormat();
 const client = useQueryClient();
@@ -50,6 +64,30 @@ const label = computed(() => {
     : t('audiobooks.download.state_progress', { state, percent: progress.value });
 });
 
+const notify = useNotifyStore();
+const dismiss = useAudiobookDismiss();
+const dismissable = computed(
+  () =>
+    props.download.state === 'failed' &&
+    props.followId !== undefined &&
+    props.asin !== undefined &&
+    follows.data.value?.audiobooksDownload === true,
+);
+function onDismiss(): void {
+  if (props.followId === undefined || props.asin === undefined) return;
+  dismiss.mutate(
+    { followId: props.followId, asin: props.asin },
+    {
+      onSuccess: () => {
+        notify.success('audiobooks.download.dismissed');
+      },
+      onError: (error) => {
+        notifyError(notify, error, t, 'audiobooks.download.dismiss_failed');
+      },
+    },
+  );
+}
+
 const hint = computed(() => {
   const download = props.download;
   const summary = t('audiobooks.download.state_hint', {
@@ -68,13 +106,35 @@ const hint = computed(() => {
 </script>
 
 <template>
-  <StatusChip
-    :label="label"
-    :color="DOWNLOAD_STATE_COLORS[download.state]"
-    :icon="download.state === 'failed' || download.importError != null ? msError : msDownload"
-    :title="hint"
-    data-test="audiobook-download-state"
-    :data-state="download.state"
-    :data-progress="progress ?? undefined"
-  />
+  <span class="audiobook-download">
+    <StatusChip
+      :label="label"
+      :color="DOWNLOAD_STATE_COLORS[download.state]"
+      :icon="download.state === 'failed' || download.importError != null ? msError : msDownload"
+      :title="hint"
+      data-test="audiobook-download-state"
+      :data-state="download.state"
+      :data-progress="progress ?? undefined"
+    />
+    <v-btn
+      v-if="dismissable"
+      :icon="msClose"
+      size="x-small"
+      variant="text"
+      density="comfortable"
+      :loading="dismiss.isPending.value"
+      :aria-label="t('audiobooks.download.dismiss')"
+      :title="t('audiobooks.download.dismiss')"
+      data-test="audiobook-download-dismiss"
+      @click="onDismiss"
+    />
+  </span>
 </template>
+
+<style scoped>
+.audiobook-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+</style>

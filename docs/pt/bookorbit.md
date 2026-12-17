@@ -1,6 +1,6 @@
 # Ligar o BookOrbit
 
-O [BookOrbit](https://github.com/bookorbit/bookorbit) é um servidor de leitura auto-alojado para ebooks e audiolivros. O Hubarr lê-o para percorrer as suas bibliotecas nas suas páginas de **Livros**, para mostrar os seus livros mais recentes e as suas leituras em curso na [página inicial](./painel.md), e acompanha o seu estado e as suas atualizações na página [Monitorização](./monitorizacao.md). A sua página em **Pedidos** lista os pedidos de livros dos seus utilizadores do BookOrbit e permite aprová-los ou recusá-los: é a única alteração que o Hubarr faz no BookOrbit. É suportado o BookOrbit **3.12 e posteriores**. Com a sua própria chave de API pessoal, cada conta vê as suas estatísticas de leitura no separador **O meu BookOrbit** da página [Atividade](./atividade.md#uma-pagina-dados-combinados).
+O [BookOrbit](https://github.com/bookorbit/bookorbit) é um servidor de leitura auto-alojado para ebooks e audiolivros. O Hubarr lê-o para percorrer as suas bibliotecas nas suas páginas de **Livros**, para mostrar os seus livros mais recentes e as suas leituras em curso na [página inicial](./painel.md), e acompanha o seu estado e as suas atualizações na página [Monitorização](./monitorizacao.md). A sua página em **Pedidos** lista os pedidos de livros dos seus utilizadores do BookOrbit e permite aprová-los ou recusá-los: é a única alteração que o Hubarr faz no BookOrbit. É suportado o BookOrbit **3.13 e posteriores**. Com a sua própria chave de API pessoal, cada conta vê as suas estatísticas de leitura, os seus livros em curso e o seu histórico no separador **O meu BookOrbit** da página [Atividade](./atividade.md#uma-pagina-dados-combinados).
 
 ## Configurar o serviço
 
@@ -54,6 +54,8 @@ Fora os pedidos, o Hubarr só lê o BookOrbit: ler, alterar o progresso ou um es
 
 No menu, **Pedidos** funciona como **Livros**: com o [Seerr](./seerr.md) também mostrado, é um grupo com uma linha **Seerr** e uma linha **BookOrbit**; com apenas um dos dois, **Pedidos** abre-o diretamente. A página de pedidos do BookOrbit (`/demandes/bookorbit`) tem o título **Pedidos**, com o BookOrbit e o número de pedidos por tratar sob o título, como os pedidos do Seerr; quando ambos são mostrados, um seletor alterna aí entre o Seerr e o BookOrbit (no telemóvel, sob o título).
 
+Os pedidos ficam ativos assim que o BookOrbit é configurado. Para os ocultar, desmarque **Pedidos de livros** em **Definições → Serviços → BookOrbit** e guarde: o BookOrbit sai do menu e do seletor **Pedidos**, a sua página de pedidos deixa de abrir, e os seus pedidos deixam de ser verificados e notificados. As outras páginas e widgets do BookOrbit continuam disponíveis.
+
 A página mostra a fila de aprovação do BookOrbit em quatro secções, cada uma com o seu número de pedidos: **Por tratar** (pedidos pendentes, o mais antigo primeiro, pedidos aprovados ainda não pesquisados e pedidos que falharam ou que é preciso verificar no BookOrbit), **Em curso** (pesquisa, transferência com o seu progresso, importação), **Disponíveis** e **Fechados** (recusados ou cancelados); as três últimas mostram o mais recente primeiro. Um campo de pesquisa (título ou autor; no topo do ecrã no telemóvel) e o **tipo de multimédia** (**Todos**, **Livros**, **Audiolivros**) restringem a lista, 20 pedidos por página.
 
 Cada pedido mostra o título, os autores, a série, o ano, o formato, quem o fez e quando, e a nota do requerente. Um pedido que chegou à sua biblioteca abre a página do livro.
@@ -76,11 +78,29 @@ O separador **O meu BookOrbit** da página [Atividade](./atividade.md) (`/activi
 
 Para adicionar a sua chave, crie uma chave de API no BookOrbit com sessão iniciada na **sua própria** conta do BookOrbit (basta uma chave **só de leitura**), cole-a no cartão **BookOrbit** do seu **perfil** e clique em **Guardar**. O Hubarr verifica-a primeiro junto do BookOrbit: uma chave que o BookOrbit recusa não é guardada. O cartão mostra depois a conta do BookOrbit da chave; a própria chave nunca mais é mostrada. **Remover a chave** apaga-a, e o separador e o widget desaparecem.
 
-O separador mostra:
+O separador mostra primeiro onde está agora:
 
 - seis mosaicos: o tempo de leitura de hoje e dos últimos 7 dias (com a evolução face aos 7 dias anteriores), a série atual de dias de leitura (com a mais longa do ano), o número de dias de leitura no ano, os livros terminados (com os livros em curso) e o progresso médio dos livros abertos;
-- o tempo de leitura por dia dos últimos 30 dias;
-- um mapa de calor do ano, um quadrado por dia, tanto mais escuro quanto mais se leu nesse dia; ao passar sobre um dia veem-se o seu tempo de leitura e o número de sessões.
+- o tempo de leitura por dia dos últimos 30 dias.
+
+Depois, em **No período**, um seletor escolhe os **últimos 12 meses** (por predefinição) ou um dos anos em que leu no BookOrbit, e o resto do separador segue-o:
+
+- quatro mosaicos de balanço: o tempo de leitura (com a evolução face ao período anterior, da mesma duração), os livros terminados (com o seu objetivo de leitura do BookOrbit, ou o dia em que o atingiu), os dias de leitura sobre os dias do período e a maior série de dias de leitura (com o dia em que terminou);
+- um calendário do período, um quadrado por dia, tanto mais escuro quanto mais se leu nesse dia; ao passar sobre um dia veem-se o seu tempo de leitura e o número de sessões;
+- **Ritmo de leitura**: uma linha por dia da semana e um quadrado por hora, tanto mais escuro quanto mais lê a essa hora, com o momento de mais leitura;
+- **Duração das sessões**: a sua sessão típica (metade do seu tempo de leitura passou-se em sessões desta duração ou menos), as sessões por duração (menos de 15 min, 15 a 30 min, 30 min a 1 h, 1 h ou mais) e a sessão típica de cada semana;
+- **Géneros e autores**: os seis géneros que mais lê (cada livro conta no seu género principal), a sua parte do seu tempo de leitura e os seus principais autores;
+- **Onde param os seus livros**: dos livros começados no período, quantos passaram dos 25, 50 e 75 % e quantos terminou, para todos os livros, a leitura ou a audição, ao lado do período anterior.
+
+Estes números vêm do BookOrbit, que conta os dias no seu fuso horário do BookOrbit.
+
+O separador lista também os seus livros, lidos com a mesma chave:
+
+- **Em curso**, por baixo dos mosaicos: os cinco livros lidos mais recentemente, depois todos (no máximo 25; o BookOrbit mostra os restantes), com o avanço, o tempo restante estimado ao seu ritmo, a última leitura, leitura ou audição, e **Posto de lado** para um livro não aberto há mais de 14 dias;
+- **Continuar as séries**: o volume seguinte de cada série começada, numa fila de capas;
+- **Histórico**, no fim: as suas leituras concluídas, de todos os anos ou de um só, com um balanço (leituras terminadas e o seu objetivo de leitura do BookOrbit ou as releituras, tempo de leitura, páginas lidas, classificação média) e um filtro segundo o fim da leitura (**Terminadas**, **Folheadas**, **Abandonadas**, com o seu número). As leituras são agrupadas por mês, 50 de cada vez (**Carregar mais** para as seguintes), com as datas, o número de uma releitura, o avanço de uma leitura interrompida, a duração, as sessões e a classificação.
+
+O Hubarr serve as capas com a sua chave. Com acesso de **Leitura** ao BookOrbit, um livro abre a sua página do BookOrbit no Hubarr; um livro retirado da sua biblioteca entretanto mantém a sua linha, sem capa.
 
 Um widget **Estatísticas de leitura**, no grupo **Livros** de **Adicionar um widget**, mostra a série atual, o tempo de leitura dos últimos 7 dias e a leitura por dia em 30 dias (só o gráfico num widget de uma linha); a sua ligação abre o separador.
 
@@ -88,7 +108,7 @@ Alguns pormenores:
 
 - o cartão **BookOrbit** do perfil é proposto às contas com pelo menos o nível de acesso [**Pessoal**](./utilizadores.md#niveis-de-acesso) no BookOrbit; o separador e o widget só aparecem depois de guardada uma chave pessoal. **Pessoal** não dá mais nada: as páginas **Livros** e **Pedidos** do BookOrbit requerem acesso de **Leitura**. Quando é o único separador, a página **Atividade** mostra-o sozinho;
 - os dias seguem o calendário do BookOrbit; a série atual conta a partir de hoje, ou de ontem enquanto nada tiver sido lido hoje;
-- o BookOrbit é lido no máximo uma vez por minuto;
+- o BookOrbit é lido no máximo uma vez por minuto, exceto o histórico, lido ao abri-lo e a cada «Carregar mais»;
 - sem nenhuma leitura no ano, o separador indica-o em vez de mostrar gráficos vazios.
 
 ## Monitorização

@@ -14,7 +14,7 @@ A página tem separadores, no topo num computador e numa fila por baixo do títu
 Os outros separadores pertencem a uma aplicação e só aparecem quando esta existe:
 
 - **O meu Plex**, **O meu Emby**, **O meu Jellyfin**: o seu próprio progresso de visualização em cada servidor (ver [Plex](./plex.md#o-meu-plex)).
-- **O meu BookOrbit** (`/activite/mon-bookorbit`): as suas estatísticas de leitura no BookOrbit, lidas com a chave de API pessoal do seu perfil (ver [BookOrbit](./bookorbit.md#estatisticas-de-leitura)). Quando é o único separador, a página mostra-o sozinho.
+- **O meu BookOrbit** (`/activite/mon-bookorbit`): as suas estatísticas de leitura no BookOrbit, atuais e dos últimos 12 meses ou do ano que escolher, os seus livros em curso, a continuação das suas séries e o seu histórico de leitura, lidas com a chave de API pessoal do seu perfil (ver [BookOrbit](./bookorbit.md#estatisticas-de-leitura)). Quando é o único separador, a página mostra-o sozinho.
 - **Utilizadores**: os utilizadores do Tracearr, com o seu perfil e, depois, o progresso de visualização de todos os utilizadores do Plex, Emby e Jellyfin, para as contas com acesso de **Escrita** a essa fonte.
 - **Comparação**: a comparação de utilizadores do Tracearr (ver [Tracearr](./tracearr.md#comparacao)).
 - **Tautulli**: as estatísticas detalhadas, gráficos, histórico, bibliotecas e utilizadores do Tautulli (ver [Tautulli](./tautulli.md#o-separador-tautulli)).

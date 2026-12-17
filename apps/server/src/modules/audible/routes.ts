@@ -49,6 +49,7 @@ import {
   AUDIBLE_IMAGE_FILE,
   audibleAsinSchema,
   audibleAuthorMatchResponseSchema,
+  audiobookDismissResponseSchema,
   audiobookDownloadRequestSchema,
   audiobookQueueRemoveResponseSchema,
   audiobookQueueRemoveSchema,
@@ -79,7 +80,12 @@ import type { ZodTypeProvider } from '../../http/zod';
 import { assertServiceAccess, guardServiceModule } from '../../plugins/access';
 import { auditDetails, auditTarget } from '../../plugins/audit';
 import { autoSearchActive } from '../audiobooks/auto-search';
-import { bookKey, latestDownloads, toApiDownload } from '../audiobooks/download-store';
+import {
+  bookKey,
+  dismissFailedDownloads,
+  latestDownloads,
+  toApiDownload,
+} from '../audiobooks/download-store';
 import { downloadRelease, searchKey } from '../audiobooks/downloads';
 import { importErrorOf, startImport } from '../audiobooks/import';
 import {
@@ -543,6 +549,34 @@ export const audibleRoutes: FastifyPluginAsync = async (instance) => {
         }
         throw error;
       }
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/:id/livres/:asin/effacer-echec`,
+    {
+      config: { ...read, audit: { action: 'audiobook.dismiss' } },
+      schema: { params: bookParams, response: { 200: audiobookDismissResponseSchema } },
+    },
+    async (request) => {
+      const { follow, book } = audiobookTarget(request, request.params.id, request.params.asin);
+      const client = readAudiobookSettings(app.db).client;
+      if (!audiobooksAvailable(app, request.user) || client === null) {
+        throw new ApiError(409, 'SERVICE_NOT_CONFIGURED', {
+          message: 'audiobooks.error.not_configured',
+        });
+      }
+      if (!audiobookDownloadAllowed(app, request.user)) {
+        throw new ApiError(403, 'FORBIDDEN', { service: client, details: { level: 'write' } });
+      }
+      const dismissed = dismissFailedDownloads(app.db, follow.market, book.asin);
+      auditTarget(request, {
+        id: book.asin,
+        label: book.title,
+        service: dismissed?.client ?? client,
+      });
+      if (dismissed !== null) auditDetails(request, { release: dismissed.release });
+      return { dismissed: dismissed !== null };
     },
   );
 

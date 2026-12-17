@@ -30,6 +30,8 @@ export interface FlatServiceConfig {
   enabled: boolean;
   /** Certificat TLS accepté sans vérification (`options.allowSelfSigned`, TrueNAS). */
   allowSelfSigned: boolean;
+  /** Demandes de livres affichées (`options.requests`, BookOrbit, #576) : vrai par défaut. */
+  requests: boolean;
 }
 
 const EMPTY: FlatServiceConfig = {
@@ -39,6 +41,7 @@ const EMPTY: FlatServiceConfig = {
   password: '',
   enabled: true,
   allowSelfSigned: false,
+  requests: true,
 };
 
 function str(value: unknown): string {
@@ -65,6 +68,7 @@ export function readServiceConfig(db: DbExecutor, id: FlatServiceId): FlatServic
     password: str(row.credentials.password),
     enabled: row.enabled,
     allowSelfSigned: row.options.allowSelfSigned === true,
+    requests: row.options.requests !== false,
   };
 }
 
@@ -156,6 +160,9 @@ export function applyServicePatch(db: DbExecutor, id: FlatServiceId, patch: Serv
   if (patch.allowSelfSigned !== undefined && options.includes('allowSelfSigned')) {
     next.allowSelfSigned = patch.allowSelfSigned;
   }
+  if (patch.requests !== undefined && options.includes('requests')) {
+    next.requests = patch.requests;
+  }
 
   const changed = (Object.keys(next) as (keyof FlatServiceConfig)[]).some(
     (key) => next[key] !== before[key],
@@ -173,6 +180,22 @@ export function clearServiceSecrets(db: DbExecutor, id: FlatServiceId): boolean 
   return true;
 }
 
+/**
+ * Demandes de livres de BookOrbit utilisables (#576) : BookOrbit configuré et
+ * actif, option « Demandes de livres » cochée.
+ */
+export function isBookorbitRequestsEnabled(db: DbExecutor): boolean {
+  return isServiceConfigured(db, 'bookorbit') && readServiceConfig(db, 'bookorbit').requests;
+}
+
+/** Options enregistrées : seulement celles qui s'écartent de leur valeur par défaut. */
+function storedOptions(config: FlatServiceConfig): Record<string, boolean> {
+  return {
+    ...(config.allowSelfSigned ? { allowSelfSigned: true } : {}),
+    ...(config.requests ? {} : { requests: false }),
+  };
+}
+
 function writeServiceConfig(db: DbExecutor, id: FlatServiceId, config: FlatServiceConfig): void {
   const credentials: Record<string, string> = {};
   if (config.apiKey !== '') credentials.apiKey = config.apiKey;
@@ -185,7 +208,7 @@ function writeServiceConfig(db: DbExecutor, id: FlatServiceId, config: FlatServi
       name: SERVICE_SETTINGS[id].label,
       url: config.url,
       credentials,
-      options: config.allowSelfSigned ? { allowSelfSigned: true } : {},
+      options: storedOptions(config),
       enabled: config.enabled,
       isDefault: true,
     })
@@ -194,7 +217,7 @@ function writeServiceConfig(db: DbExecutor, id: FlatServiceId, config: FlatServi
       set: {
         url: config.url,
         credentials,
-        options: config.allowSelfSigned ? { allowSelfSigned: true } : {},
+        options: storedOptions(config),
         enabled: config.enabled,
         updatedAt: new Date(),
       },

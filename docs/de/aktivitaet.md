@@ -14,7 +14,7 @@ Die Seite hat Tabs, am Computer oben und auf dem Handy in einer Reihe unter dem 
 Die übrigen Tabs gehören zu einer einzelnen Anwendung und erscheinen nur, wenn sie vorhanden ist:
 
 - **Mein Plex**, **Mein Emby**, **Mein Jellyfin**: dein eigener Wiedergabefortschritt auf jedem Server (siehe [Plex](./plex.md#mein-plex)).
-- **Mein BookOrbit** (`/activite/mon-bookorbit`): deine Lesestatistiken in BookOrbit, gelesen mit dem persönlichen API-Schlüssel deines Profils (siehe [BookOrbit](./bookorbit.md#lesestatistiken)). Ist es der einzige Tab, zeigt die Seite ihn allein.
+- **Mein BookOrbit** (`/activite/mon-bookorbit`): deine Lesestatistiken in BookOrbit, aktuell und über die letzten 12 Monate oder ein Jahr deiner Wahl, deine gerade gelesenen Bücher, die nächsten Bände deiner Reihen und dein Leseverlauf, gelesen mit dem persönlichen API-Schlüssel deines Profils (siehe [BookOrbit](./bookorbit.md#lesestatistiken)). Ist es der einzige Tab, zeigt die Seite ihn allein.
 - **Benutzer**: die Benutzer von Tracearr mit ihrem Profil, dann der Wiedergabefortschritt jedes Benutzers von Plex, Emby und Jellyfin, für Konten mit **Schreibzugriff** auf diese Quelle.
 - **Vergleich**: der Benutzervergleich von Tracearr (siehe [Tracearr](./tracearr.md#vergleich)).
 - **Tautulli**: die detaillierten Statistiken, Diagramme, der Verlauf, die Bibliotheken und Benutzer von Tautulli (siehe [Tautulli](./tautulli.md#der-tab-tautulli)).

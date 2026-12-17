@@ -194,8 +194,11 @@ export function missingBooks(
       if (matches?.[position] != null) return false;
       const download = latest.get(key);
       if (download !== undefined && download.state !== 'failed') return false;
-      // Retiré de la file sans nouvelle recherche (#539) : sur demande seulement.
-      if (options.due && download?.error === 'removed') return false;
+      // Retiré de la file sans nouvelle recherche (#539), ou supprimé du client
+      // (#582) : sur demande seulement.
+      if (options.due && (download?.error === 'removed' || download?.error === 'missing')) {
+        return false;
+      }
       const search = searches.get(key);
       if (
         options.due &&

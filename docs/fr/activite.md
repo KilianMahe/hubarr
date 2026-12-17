@@ -14,7 +14,7 @@ La page a des onglets, en haut sur ordinateur et en rangée sous le titre sur t�
 Les autres onglets appartiennent à une application et n'apparaissent que si elle est là. **Mon Plex**, **Mon Emby**, **Mon Jellyfin** et **Mon BookOrbit** viennent juste après **En cours**, les autres après **Historique** :
 
 - **Mon Plex**, **Mon Emby**, **Mon Jellyfin** : votre propre suivi de lecture sur chaque serveur (voir [Plex](./plex.md#mon-plex)).
-- **Mon BookOrbit** (`/activite/mon-bookorbit`) : vos statistiques de lecture sur BookOrbit, lues avec la clé d'API personnelle de votre profil (voir [BookOrbit](./bookorbit.md#statistiques-de-lecture)). Quand c'est le seul onglet, la page l'affiche seul.
+- **Mon BookOrbit** (`/activite/mon-bookorbit`) : vos statistiques de lecture sur BookOrbit, du moment et sur les 12 derniers mois ou l'année de votre choix, vos livres en cours, la suite de vos séries et votre historique de lecture, lues avec la clé d'API personnelle de votre profil (voir [BookOrbit](./bookorbit.md#statistiques-de-lecture)). Quand c'est le seul onglet, la page l'affiche seul.
 - **Utilisateurs** : les utilisateurs de Tracearr, avec leur fiche, puis le suivi de lecture de chaque utilisateur de Plex, d'Emby et de Jellyfin, pour les comptes qui ont l'**Écriture** sur cette source.
 - **Comparaison** : la comparaison des utilisateurs de Tracearr (voir [Tracearr](./tracearr.md#comparaison)).
 - **Tautulli** : les statistiques détaillées, graphiques, historique, bibliothèques et utilisateurs de Tautulli (voir [Tautulli](./tautulli.md#l-onglet-tautulli)).

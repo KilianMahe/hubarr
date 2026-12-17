@@ -14,6 +14,7 @@ import {
   audibleFollowsResponseSchema,
   audibleMissingSearchResponseSchema,
   audibleSearchResponseSchema,
+  audiobookDismissResponseSchema,
   audiobookDownloadSchema,
   audiobookSearchResponseSchema,
   type AudiobookDownloadRequest,
@@ -124,6 +125,26 @@ export function useAudiobookImport() {
         audiobookDownloadSchema,
       ),
     onSettled: () => client.invalidateQueries({ queryKey: AUDIBLE_KEY, exact: true }),
+  });
+}
+
+/**
+ * « Effacer l'échec » du dernier téléchargement d'un tome (#582) : ses
+ * téléchargements en échec sont supprimés, les suivis relus.
+ */
+export function useAudiobookDismiss() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { followId: number; asin: string }) =>
+      api.post(
+        `/api/audible/${String(input.followId)}/livres/${encodeURIComponent(input.asin)}/effacer-echec`,
+        {},
+        audiobookDismissResponseSchema,
+      ),
+    // Relecture non attendue : la puce disparaît avec elle, après le toast.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: AUDIBLE_KEY, exact: true });
+    },
   });
 }
 

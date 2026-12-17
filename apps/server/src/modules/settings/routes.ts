@@ -39,6 +39,7 @@ import {
   type FlatServiceState,
   type InstanceType,
   type ServiceId,
+  type ServiceSettingsSpec,
   type SettingsResponse,
 } from '@hubarr/shared';
 import type { ServiceTestWarning } from '@hubarr/shared';
@@ -97,7 +98,8 @@ function flatServiceStates(db: Db): Record<FlatServiceId, FlatServiceState> {
     FlatServiceId,
     (typeof configs)[FlatServiceId],
   ][]) {
-    const spec = SERVICE_SETTINGS[id];
+    const spec: ServiceSettingsSpec = SERVICE_SETTINGS[id];
+    const options: readonly string[] = spec.options ?? [];
     out[id] = {
       saved: isSaved(config, id),
       configured: (!spec.toggleable || config.enabled) && hasRequiredFields(id, config),
@@ -106,7 +108,8 @@ function flatServiceStates(db: Db): Record<FlatServiceId, FlatServiceState> {
       user: config.user,
       hasApiKey: config.apiKey !== '',
       hasPassword: config.password !== '',
-      ...('options' in spec ? { allowSelfSigned: config.allowSelfSigned } : {}),
+      ...(options.includes('allowSelfSigned') ? { allowSelfSigned: config.allowSelfSigned } : {}),
+      ...(options.includes('requests') ? { requests: config.requests } : {}),
     };
   }
   return out;

@@ -396,6 +396,7 @@ export * from './schemas/glances';
 export * from './schemas/bookorbit';
 export * from './schemas/bookorbit-requests';
 export * from './schemas/bookorbit-stats';
+export * from './schemas/bookorbit-mine';
 export * from './schemas/audible';
 export * from './schemas/audiobooks';
 export * from './schemas/host';

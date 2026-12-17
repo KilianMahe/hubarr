@@ -14,7 +14,7 @@ The page has tabs, at the top on a computer and in a row under the title on a ph
 The other tabs belong to one application and only show when it is there. **My Plex**, **My Emby**, **My Jellyfin** and **My BookOrbit** come right after **Now playing**, the others after **History**:
 
 - **My Plex**, **My Emby**, **My Jellyfin**: your own watch progress on each server (see [Plex](./plex.md#my-plex)).
-- **My BookOrbit** (`/activite/mon-bookorbit`): your reading statistics on BookOrbit, read with the personal API key of your profile (see [BookOrbit](./bookorbit.md#reading-statistics)). With only this tab, the page shows it alone.
+- **My BookOrbit** (`/activite/mon-bookorbit`): your reading statistics on BookOrbit, now and over the last 12 months or a year of your choice, your books in progress, the next books of your series and your reading history, read with the personal API key of your profile (see [BookOrbit](./bookorbit.md#reading-statistics)). With only this tab, the page shows it alone.
 - **Users**: Tracearr's users, with their profile, then the watch progress of every user of Plex, Emby and Jellyfin, for accounts with **Write** access to that source.
 - **Comparison**: Tracearr's user comparison (see [Tracearr](./tracearr.md#comparison)).
 - **Tautulli**: Tautulli's detailed statistics, charts, history, libraries and users (see [Tautulli](./tautulli.md#the-tautulli-tab)).

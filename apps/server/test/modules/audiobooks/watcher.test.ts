@@ -197,13 +197,14 @@ describe('passage d’état et import automatique', () => {
       expect.objectContaining({ key: `${String(current.row.id)}:download_failed` }),
     );
 
-    // Nouvelle version, que le client ne connaît plus.
+    // Nouvelle version, supprimée du client hors de Hubarr (#582) : en échec.
     const again = resend(env.database.db, current.row, HASH);
     qbit.on('GET /api/v2/torrents/info', { body: [] });
     await env.app.audiobookImports.tick();
     expect(latestDownload(env.database.db, 'us', BOOK_ASIN)).toMatchObject({
       id: again.id,
-      state: 'downloading',
+      state: 'failed',
+      error: 'missing',
       importError: 'download_missing',
     });
     const before = qbit.calls.length;
@@ -256,7 +257,11 @@ describe('activation et périmètre', () => {
     // Disparu du client : motif consigné, sans notification d'import.
     resend(env.database.db, row, 'cd'.repeat(20));
     await env.app.audiobookImports.tick();
-    expect(latestDownload(env.database.db, 'us', BOOK_ASIN)?.importError).toBe('download_missing');
+    expect(latestDownload(env.database.db, 'us', BOOK_ASIN)).toMatchObject({
+      state: 'failed',
+      error: 'missing',
+      importError: 'download_missing',
+    });
     expect(emit).not.toHaveBeenCalled();
   });
 

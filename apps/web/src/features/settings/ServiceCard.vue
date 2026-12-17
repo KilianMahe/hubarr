@@ -53,8 +53,15 @@ const queryClient = useQueryClient();
 const spec = computed(() => SERVICE_SETTINGS[props.id]);
 const administered = computed(() => (isAdministered(props.id) ? props.id : null));
 
-const form = reactive({ url: '', apiKey: '', user: '', password: '', allowSelfSigned: false });
-/** Options en cases à cocher (`allowSelfSigned` : TrueNAS). */
+const form = reactive({
+  url: '',
+  apiKey: '',
+  user: '',
+  password: '',
+  allowSelfSigned: false,
+  requests: true,
+});
+/** Options en cases à cocher (`allowSelfSigned` : TrueNAS ; `requests` : BookOrbit, #576). */
 const options = computed<readonly ServiceOptionKey[]>(() => {
   const value: ServiceSettingsSpec = spec.value;
   return value.options ?? [];
@@ -92,6 +99,7 @@ function reset(state: FlatServiceState): void {
     apiKey: '',
     password: '',
     allowSelfSigned: state.allowSelfSigned === true,
+    requests: state.requests !== false,
   });
   cleared.value = new Set();
   plexFilled.value = false;
@@ -106,6 +114,7 @@ function patch(): ServicePatch {
   const out: ServicePatch = {};
   for (const field of spec.value.fields) out[field.key] = form[field.key];
   if (options.value.includes('allowSelfSigned')) out.allowSelfSigned = form.allowSelfSigned;
+  if (options.value.includes('requests')) out.requests = form.requests;
   if (cleared.value.size > 0) out.clear = [...cleared.value];
   return out;
 }
@@ -134,7 +143,7 @@ function setSidebar(visible: boolean): void {
 
 const test = useMutation({
   mutationFn: () => {
-    const { allowSelfSigned, ...values } = form;
+    const { allowSelfSigned, requests: _requests, ...values } = form;
     return testService(props.id, {
       ...values,
       ...(options.value.includes('allowSelfSigned') ? { allowSelfSigned } : {}),
@@ -286,6 +295,17 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           density="compact"
           class="mb-2"
           data-test="service-allow-self-signed"
+        />
+        <v-checkbox
+          v-if="options.includes('requests')"
+          v-model="form.requests"
+          :label="t('admin.field.bookorbit_requests')"
+          :hint="t('admin.field.bookorbit_requests_hint')"
+          persistent-hint
+          color="primary"
+          density="compact"
+          class="mb-2"
+          data-test="service-requests"
         />
         <v-alert
           v-if="insecure"

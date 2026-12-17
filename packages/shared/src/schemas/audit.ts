@@ -59,6 +59,8 @@ export const AUDIT_ACTIONS = [
   'audiobook.import',
   // File d'attente des livres audio : retrait d'un téléchargement (#539)
   'audiobook.remove',
+  // Échec du téléchargement d'un tome effacé (#582)
+  'audiobook.dismiss',
   // Seerr
   'seerr.request',
   'seerr.approve',

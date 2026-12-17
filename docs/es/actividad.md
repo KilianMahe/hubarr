@@ -14,7 +14,7 @@ La página tiene pestañas, arriba en un ordenador y en una fila bajo el título
 Las demás pestañas pertenecen a una aplicación y solo aparecen cuando está presente:
 
 - **Mi Plex**, **Mi Emby**, **Mi Jellyfin**: tu propio progreso de visionado en cada servidor (ver [Plex](./plex.md#mi-plex)).
-- **Mi BookOrbit** (`/activite/mon-bookorbit`): tus estadísticas de lectura en BookOrbit, leídas con la clave de API personal de tu perfil (ver [BookOrbit](./bookorbit.md#estadisticas-de-lectura)). Si es la única pestaña, la página la muestra sola.
+- **Mi BookOrbit** (`/activite/mon-bookorbit`): tus estadísticas de lectura en BookOrbit, actuales y de los últimos 12 meses o del año que elijas, tus libros en curso, la continuación de tus series y tu historial de lectura, leídas con la clave de API personal de tu perfil (ver [BookOrbit](./bookorbit.md#estadisticas-de-lectura)). Si es la única pestaña, la página la muestra sola.
 - **Usuarios**: los usuarios de Tracearr, con su perfil, y después el progreso de visionado de cada usuario de Plex, Emby y Jellyfin, para las cuentas con acceso de **Escritura** a esa fuente.
 - **Comparación**: la comparación de usuarios de Tracearr (ver [Tracearr](./tracearr.md#comparativa)).
 - **Tautulli**: las estadísticas detalladas, gráficos, historial, bibliotecas y usuarios de Tautulli (ver [Tautulli](./tautulli.md#la-pestana-tautulli)).

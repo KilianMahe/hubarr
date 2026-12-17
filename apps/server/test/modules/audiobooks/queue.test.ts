@@ -198,6 +198,20 @@ describe('retrait', () => {
     ]);
   });
 
+  it('supprimé du client hors de Hubarr (#582) : en échec, plus cherché par la recherche planifiée', async () => {
+    const { env, qbit } = await ready({});
+    qbit.on('GET /api/v2/torrents/info', { body: [] });
+    expect((await queue(env)).items).toEqual([]);
+    await env.app.audiobookImports.idle();
+    expect(latestDownload(env.database.db, 'us', BOOK_ASIN)).toMatchObject({
+      state: 'failed',
+      error: 'missing',
+      importError: 'download_missing',
+    });
+    expect(missingBooks(env.app, null, Date.now(), { due: true })).toEqual([]);
+    expect(missingBooks(env.app, null, Date.now(), { due: false })).toHaveLength(1);
+  });
+
   it('retirer et chercher une autre version : version écartée, tome mis en recherche', async () => {
     const { env, qbit, row } = await ready({});
     // Sans BookOrbit : présence des tomes tirée des seuls téléchargements.

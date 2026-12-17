@@ -429,4 +429,58 @@ describe('« Télécharger » une version', () => {
       'Last download: Maelle Kerbrat - La Lanterne T01 m4b',
     );
   });
+
+  it('tome non surveillé : statut « Non surveillé », sans puce de téléchargement (#582)', async () => {
+    const failed = { ...DOWNLOAD, state: 'failed' as const, error: 'missing' };
+    const response = withDownload(failed);
+    const [follow] = response.follows;
+    const [first, ...rest] = must(follow).books;
+    await openFollow(
+      {
+        ...response,
+        follows: [
+          {
+            ...must(follow),
+            books: [{ ...must(first), monitored: false, status: 'unmonitored' }, ...rest],
+          },
+        ],
+      },
+      () => ({ body: DOWNLOADABLE }),
+    );
+    const book = must(document.querySelector('[data-test="audible-book"]'));
+    expect(book.querySelector('[data-test="audible-book-status"]')?.textContent).toBe(
+      'Unmonitored',
+    );
+    expect(book.querySelector('[data-test="audiobook-download-state"]')).toBeNull();
+  });
+
+  it('« Effacer l’échec » (#582) : proposé avec l’envoi au client, suivis relus', async () => {
+    const failed = { ...DOWNLOAD, state: 'failed' as const, error: 'missing' };
+    let dismissed = false;
+    const { calls } = await openFollow(withDownload(failed), () => ({ body: DOWNLOADABLE }), {
+      'GET /api/audible': () => ({
+        body: { ...withDownload(dismissed ? null : failed), audiobooksDownload: true },
+      }),
+      'POST /api/audible/1/livres/B0PHARE101/effacer-echec': () => {
+        dismissed = true;
+        return { body: { dismissed: true } };
+      },
+    });
+    clickOn('[data-test="audible-book"] [data-test="audiobook-download-dismiss"]');
+    await settle();
+    expect(
+      calls.some((call) => call.method === 'POST' && call.url.endsWith('/effacer-echec')),
+    ).toBe(true);
+    expect(document.querySelector('[data-test="toast-region"]')?.textContent).toContain(
+      'Failure cleared: the book is missing again.',
+    );
+    expect(document.querySelector('[data-test="audiobook-download-state"]')).toBeNull();
+  });
+
+  it('sans envoi au client : pas de bouton « Effacer l’échec »', async () => {
+    const failed = { ...DOWNLOAD, state: 'failed' as const, error: 'missing' };
+    await openFollow(withDownload(failed), () => ({ body: DOWNLOADABLE }));
+    expect(document.querySelector('[data-test="audiobook-download-state"]')).toBeTruthy();
+    expect(document.querySelector('[data-test="audiobook-download-dismiss"]')).toBeNull();
+  });
 });

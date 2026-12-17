@@ -46,6 +46,8 @@ export const flatServiceStateSchema = z.object({
   hasPassword: z.boolean(),
   /** Certificat TLS accepté sans vérification (option des services qui la proposent). */
   allowSelfSigned: z.boolean().optional(),
+  /** Demandes de livres affichées (option de BookOrbit, #576). */
+  requests: z.boolean().optional(),
 });
 export type FlatServiceState = z.infer<typeof flatServiceStateSchema>;
 
@@ -108,6 +110,7 @@ export const servicePatchSchema = z.object({
   password: z.string().max(2048).optional(),
   enabled: z.boolean().optional(),
   allowSelfSigned: z.boolean().optional(),
+  requests: z.boolean().optional(),
   clear: z.array(z.enum(['user', 'password'])).optional(),
   remove: z.boolean().optional(),
 });

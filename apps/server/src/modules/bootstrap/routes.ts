@@ -25,7 +25,11 @@ import { isMediaLoginEnabled } from '../media-auth/media-auth';
 import { oidcLoginName } from '../oidc/oidc';
 import { isPlexLoginEnabled } from '../plex-auth/plex-auth';
 import { colorOf, instanceInMenu, listInstances } from '../instances/instances';
-import { isServiceConfigured, isServiceDisabled } from '../services/config';
+import {
+  isBookorbitRequestsEnabled,
+  isServiceConfigured,
+  isServiceDisabled,
+} from '../services/config';
 import { readResolvedPreferences } from '../settings/preferences';
 import { readSidebarVisibility } from '../settings/routes';
 import { SETTING_KEYS, getSetting } from '../settings/settings';
@@ -91,6 +95,7 @@ export function readBootstrapServices(
     bookorbitPersonal: scope?.configured('bookorbit', 'personal') ?? false,
     myBookorbit:
       scope !== undefined && userId !== undefined && myBookorbitAvailable(db, scope, userId),
+    bookorbitRequests: isBookorbitRequestsEnabled(db),
   };
 }
 

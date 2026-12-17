@@ -114,6 +114,16 @@ describe('GET /api/bootstrap', () => {
       },
     ]);
     expect(services.sidebar).toMatchObject({ calendar: false, tmdb: true });
+    // Demandes de BookOrbit (#576) : BookOrbit non configuré.
+    expect(services.bookorbitRequests).toBe(false);
+    applyServicePatch(database.db, 'bookorbit', { url: 'http://b', apiKey: 'bok_k' });
+    expect(
+      (await browser.get('/api/bootstrap')).json<BootstrapResponse>().services.bookorbitRequests,
+    ).toBe(true);
+    applyServicePatch(database.db, 'bookorbit', { requests: false });
+    expect(
+      (await browser.get('/api/bootstrap')).json<BootstrapResponse>().services.bookorbitRequests,
+    ).toBe(false);
     // Ni clé ni URL de service dans le bootstrap.
     for (const secret of ['secret-key', '"rk"', 'http://p', 'http://r'])
       expect(response.body).not.toContain(secret);

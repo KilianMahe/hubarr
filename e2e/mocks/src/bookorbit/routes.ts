@@ -13,9 +13,13 @@
 // décisions, réservées aux clés portant la permission « Manage book requests »
 // (403 « Missing permission » sinon, même en lecture).
 // Statistiques de lecture (#527, `stats.ts`) : `user-statistics/summary` et
-// `reading-heatmap`, lues par Hubarr avec la clé personnelle d'un compte
-// (`BOOKORBIT_PERSONAL_KEY`, utilisateur « Alice » d'`auth/me`) ; `user-statistics/activity-*` refusent les clés, comme
-// dans BookOrbit.
+// les routes « My Reading » de BookOrbit 3.13 (`reading-calendar`, #574 ;
+// `reading-year`, `reading-rhythm`, `genre-hours`, `where-you-stop`,
+// `session-length`, #578) ; livres du lecteur (#579, `mine.ts`) :
+// `user-statistics/nightstand`, `reading-history` et son bilan ; lus par Hubarr avec la clé
+// personnelle d'un compte (`BOOKORBIT_PERSONAL_KEY`, utilisateur « Alice »
+// d'`auth/me`) ; `user-statistics/activity-*` refusent les clés, comme dans
+// BookOrbit.
 // Import de la chaîne « Livres audio » (#511, `uploads.ts`) : API d'upload,
 // fiche et ASIN des livres importés ; `GET /bookorbit/__uploads` liste ces
 // livres pour les tests.
@@ -58,7 +62,16 @@ import {
   resetRequests,
   type RequestListParams,
 } from './requests';
-import { READING_SUMMARY, readingHeatmap } from './stats';
+import {
+  READING_SUMMARY,
+  genreHours,
+  readingCalendar,
+  readingRhythm,
+  readingYear,
+  sessionLength,
+  whereYouStop,
+} from './stats';
+import { nightstand, readingHistory, readingHistorySummary, type HistoryParams } from './mine';
 import {
   UPLOAD_CHUNK_SIZE,
   appendChunk,
@@ -225,14 +238,34 @@ export const bookorbitMock: FastifyPluginAsync = async (app) => {
 
   app.get('/api/v1/user-statistics/summary', async () => READING_SUMMARY);
 
-  app.get<{ Querystring: { days?: string } }>(
-    '/api/v1/user-statistics/reading-heatmap',
-    async (request, reply) => {
-      const days = request.query.days === undefined ? 365 : Number(request.query.days);
-      if (!Number.isInteger(days) || days < 1 || days > 3650)
-        return error(request, reply, 400, 'Bad Request Exception');
-      return readingHeatmap(days);
-    },
+  // Onglet « My Reading » de BookOrbit 3.13 (#578) : une période par route.
+  const myReading: Record<string, (period: string | undefined) => unknown> = {
+    'reading-calendar': readingCalendar,
+    'reading-year': readingYear,
+    'reading-rhythm': readingRhythm,
+    'genre-hours': genreHours,
+    'where-you-stop': whereYouStop,
+    'session-length': sessionLength,
+  };
+  for (const [route, read] of Object.entries(myReading)) {
+    app.get<{ Querystring: { period?: string } }>(
+      `/api/v1/user-statistics/${route}`,
+      async (request, reply) =>
+        read(request.query.period) ?? error(request, reply, 400, 'Bad Request Exception'),
+    );
+  }
+
+  // Livres du lecteur (#579).
+  app.get('/api/v1/user-statistics/nightstand', async () => nightstand());
+  app.get<{ Querystring: HistoryParams }>(
+    '/api/v1/reading-history',
+    async (request, reply) =>
+      readingHistory(request.query) ?? error(request, reply, 400, 'Bad Request Exception'),
+  );
+  app.get<{ Querystring: { year?: string } }>(
+    '/api/v1/reading-history/summary',
+    async (request, reply) =>
+      readingHistorySummary(request.query) ?? error(request, reply, 400, 'Bad Request Exception'),
   );
 
   // Vue « Activité » de BookOrbit : refusée aux clés.

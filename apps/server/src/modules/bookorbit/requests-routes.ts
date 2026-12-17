@@ -11,6 +11,9 @@
 // écriture (`canDecide`, vérifié par une écriture sans effet gardée une
 // minute). Les refus de BookOrbit deviennent des erreurs dont le message est
 // une clé i18n (`requests.bookorbit.error.*`).
+//
+// Option « Demandes de livres » de BookOrbit décochée (#576) : toutes les
+// routes répondent 404.
 
 import {
   bookorbitBookParamsSchema,
@@ -31,7 +34,11 @@ import { auditModule, auditTarget } from '../../plugins/audit';
 import { guardServiceModule } from '../../plugins/access';
 import { SharedTtlStore } from '../books/library-store';
 import { bookorbitClient } from '../services/clients';
-import { isServiceConfigured, readServiceConfig } from '../services/config';
+import {
+  isBookorbitRequestsEnabled,
+  isServiceConfigured,
+  readServiceConfig,
+} from '../services/config';
 
 const BASE = '/api/demandes/bookorbit';
 const config = { service: 'bookorbit' as const };
@@ -95,6 +102,11 @@ export const bookorbitRequestsRoutes: FastifyPluginAsync<BookorbitRequestsRoutes
     if (url.endsWith('/approuver')) return { action: 'bookorbit.request_approve' };
     if (url.endsWith('/refuser')) return { action: 'bookorbit.request_reject' };
     return undefined;
+  });
+  instance.addHook('preHandler', async () => {
+    if (isServiceConfigured(instance.db, 'bookorbit') && !isBookorbitRequestsEnabled(instance.db)) {
+      throw new ApiError(404, 'NOT_FOUND', { service: 'bookorbit' });
+    }
   });
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const now = options.now ?? Date.now;

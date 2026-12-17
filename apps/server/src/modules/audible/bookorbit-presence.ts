@@ -10,7 +10,8 @@
 //      petit à petit (`PRESENCE_DETAILS` par relecture) et l'ASIN d'un livre
 //      reste en mémoire tant que le livre est dans l'index ;
 //   2. la série et le numéro du tome (carte de liste de BookOrbit), avec un
-//      auteur commun : Audible titre souvent mal les tomes d'une série
+//      auteur commun (reconnu aussi dans un nom qui regroupe plusieurs
+//      auteurs, « Shirtaloon, Travis Deverell » : `sameAuthor`) : Audible titre souvent mal les tomes d'une série
 //      (« The Primal Hunter » pour le tome 1, « Primal Hunter 4 ») ;
 //   3. le titre et un auteur communs.
 // Les règles se cumulent en un score, et un livre de BookOrbit ne correspond
@@ -26,7 +27,7 @@
 import { BOOKORBIT_PAGE_SIZE, audibleSequenceKey } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import type { BookorbitClient } from '../../integrations/bookorbit/client';
-import { authorKey, titleKey } from '../books/bookorbit-match';
+import { authorWords, shareAuthor, titleKey } from '../books/bookorbit-match';
 
 export const PRESENCE_TTL_MS = 15 * 60_000;
 /** Pages de `BOOKORBIT_PAGE_SIZE` livres lues au plus (environ 4 800 livres audio). */
@@ -83,7 +84,8 @@ const SERIES_SCORE = 1;
 
 interface Candidate {
   id: number;
-  authors: Set<string>;
+  /** Mots de chaque nom d'auteur (`authorWords`). */
+  authors: string[][];
 }
 
 /** Index de comparaison : par ASIN, par série et numéro, par titre normalisé. */
@@ -102,7 +104,7 @@ export class PresenceIndex {
       if (typeof entry.asin === 'string' && entry.asin !== '') {
         this.#byAsin.set(entry.asin.toUpperCase(), entry.id);
       }
-      const candidate = { id: entry.id, authors: new Set(entry.authors.map(authorKey)) };
+      const candidate = { id: entry.id, authors: entry.authors.map(authorWords) };
       const series = entry.series == null ? '' : looseKey(entry.series);
       const index = sequenceKey(entry.seriesIndex);
       if (series !== '' && index !== null)
@@ -124,6 +126,10 @@ export class PresenceIndex {
    * Ainsi le tome 1 de BookOrbit, de même titre que le tome 1 d'Audible, ne
    * marque pas aussi le tome 2 quand sa série ou son numéro est faux dans
    * BookOrbit (« Ready Player One » numéroté 2, par exemple).
+   * Puis un tome resté sans livre reprend un livre déjà pris si celui-ci
+   * peut passer à un autre tome qu'il reconnaît (chemin augmentant, #582) :
+   * un livre titré « Book 6 » mais numéroté 9 marque le tome 9 quand un autre
+   * livre de BookOrbit reconnaît le tome 6.
    */
   matchAll(targets: readonly PresenceTarget[]): (number | null)[] {
     const claims = targets.flatMap((target, position) =>
@@ -132,12 +138,33 @@ export class PresenceIndex {
     // Meilleur score d'abord, puis ordre des tomes.
     claims.sort((a, b) => b.score - a.score || a.position - b.position);
     const result: (number | null)[] = targets.map(() => null);
-    const taken = new Set<number>();
+    /** Tome qui a pris chaque livre de BookOrbit. */
+    const owners = new Map<number, number>();
+    /** Livres possibles de chaque tome, le mieux reconnu d'abord. */
+    const options: number[][] = targets.map(() => []);
     for (const claim of claims) {
-      if (result[claim.position] !== null || taken.has(claim.id)) continue;
+      options[claim.position]?.push(claim.id);
+      if (result[claim.position] !== null || owners.has(claim.id)) continue;
       result[claim.position] = claim.id;
-      taken.add(claim.id);
+      owners.set(claim.id, claim.position);
     }
+    // Un tome sans livre en prend un si son tome peut passer à un autre livre.
+    const assign = (position: number, visited: Set<number>): boolean => {
+      for (const id of options[position] ?? []) {
+        if (visited.has(id)) continue;
+        visited.add(id);
+        const owner = owners.get(id);
+        if (owner === undefined || assign(owner, visited)) {
+          result[position] = id;
+          owners.set(id, position);
+          return true;
+        }
+      }
+      return false;
+    };
+    result.forEach((id, position) => {
+      if (id === null) assign(position, new Set());
+    });
     return result;
   }
 
@@ -153,12 +180,12 @@ export class PresenceIndex {
     if (byAsin !== undefined) add(byAsin, ASIN_SCORE);
     const authors = target.authors
       .split(',')
-      .map(authorKey)
-      .filter((key) => key !== '');
+      .map(authorWords)
+      .filter((words) => words.length > 0);
     if (authors.length === 0) return scores;
     const withAuthor = (candidates: readonly Candidate[] | undefined, score: number) => {
       for (const candidate of candidates ?? []) {
-        if (authors.some((author) => candidate.authors.has(author))) add(candidate.id, score);
+        if (shareAuthor(authors, candidate.authors)) add(candidate.id, score);
       }
     };
     const index = target.series == null ? null : sequenceKey(target.series.sequence);

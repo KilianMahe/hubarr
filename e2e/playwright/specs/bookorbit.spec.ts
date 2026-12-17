@@ -193,7 +193,7 @@ test('BookOrbit : onglets Auteurs et Séries', async ({ page, isMobile }) => {
   await expect(page.getByTestId('bookorbit-series-title')).toHaveText('Gothic Tales');
 });
 
-test('BookOrbit : clé personnelle du Profil, onglet « Mon BookOrbit » d’Activité et widget', async ({
+test('BookOrbit : clé personnelle du Profil, onglet « Mon BookOrbit » d’Activité, sa période, ses livres et widget', async ({
   page,
   isMobile,
 }) => {
@@ -243,6 +243,61 @@ test('BookOrbit : clé personnelle du Profil, onglet « Mon BookOrbit » d’Act
     await expect(heatmap).toHaveAttribute('role', 'img');
     await expect(heatmap.locator('[data-day]')).toHaveCount(365);
     await expect(heatmap.locator('[data-day][data-level="0"]').first()).toBeAttached();
+
+    // Période (#578) : 12 derniers mois par défaut, bilan et blocs de BookOrbit 3.13.
+    const summary = page.getByTestId('activity-reading-summary');
+    await expect(summary.locator('[data-tile]')).toHaveCount(4);
+    await expect(summary.locator('[data-tile="finished"]')).toContainText('Objectif : 24 livres');
+    await expect(page.getByTestId('reading-rhythm').locator('.reading-rhythm__cell')).toHaveCount(
+      168,
+    );
+    await expect(page.getByTestId('reading-genres')).toContainText('Robin Hobb');
+    await expect(page.getByTestId('reading-genres')).toContainText('Sans genre');
+    const stops = page.getByTestId('reading-stops');
+    await expect(stops.locator('[data-stage="finished"]')).toContainText('7 livres');
+    await stops.getByRole('button', { name: 'Écoute' }).click();
+    await expect(stops.locator('[data-stage="finished"]')).toContainText('3 livres');
+    await expect(page.getByTestId('reading-sessions-typical')).toContainText('Session typique');
+    // Année précédente : calendrier du 1er janvier au 31 décembre.
+    const lastYear = new Date().getUTCFullYear() - 1;
+    await page.getByTestId('activity-reading-period').click();
+    await page.getByRole('option', { name: String(lastYear) }).click();
+    await expect(page.getByTestId('activity-reading-year')).toContainText(
+      `Calendrier · ${String(lastYear)}`,
+    );
+    const leap = new Date(Date.UTC(lastYear, 1, 29)).getUTCMonth() === 1;
+    await expect(page.getByTestId('reading-heatmap').locator('[data-day]')).toHaveCount(
+      leap ? 366 : 365,
+    );
+
+    // Livres du compte (#579) : en cours, suite des séries, historique.
+    const nightstand = page.getByTestId('activity-reading-nightstand');
+    const current = nightstand.getByTestId('reading-nightstand-book');
+    await expect(current).toHaveCount(3);
+    await expect(current.first()).toContainText('Happy Prince and Other Tales');
+    await expect(current.first()).toContainText('restantes');
+    await expect(nightstand.locator('[data-book="7"]')).toContainText('Délaissé');
+    await expect(
+      page.getByTestId('activity-reading-up-next').getByTestId('reading-up-next-book'),
+    ).toContainText('Gothic Tales · tome 2');
+    const history = page.getByTestId('activity-reading-history');
+    await expect(history.getByTestId('reading-history-summary').locator('[data-tile]')).toHaveCount(
+      4,
+    );
+    await expect(history.getByTestId('reading-history-item')).toHaveCount(6);
+    await expect(history.locator('[data-outcome="abandoned"]')).toContainText('23 %');
+    await expect(history.getByTestId('reading-history-reread')).toHaveText('Lecture n° 2');
+    await history
+      .getByTestId('reading-history-outcome')
+      .getByRole('button', { name: /^Abandonnées/ })
+      .click();
+    await expect(history.getByTestId('reading-history-item')).toHaveCount(1);
+    await history.getByTestId('reading-history-year').click();
+    await page.getByRole('option', { name: '2025' }).click();
+    await expect(history.getByTestId('reading-history-empty')).toBeVisible();
+    // Un livre en cours ouvre sa fiche BookOrbit.
+    await nightstand.locator('[data-book="5"] button').click();
+    await expect(page).toHaveURL(/\/livres\/bookorbit\/5$/);
 
     // Widget « Statistiques de lecture », ajouté depuis le groupe « Livres ».
     await page.goto('/tableau-de-bord');

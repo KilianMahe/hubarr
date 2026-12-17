@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Statistiques de lecture de BookOrbit (#527) : jours de la carte de chaleur
-// (triés, illisibles écartés), séries de jours (en cours depuis aujourd'hui ou
-// hier, plus longue sur des jours qui se suivent), semaine et forme inattendue.
+// Statistiques de lecture de BookOrbit (#527) : jours du calendrier (#574 :
+// jours vides complétés jusqu'à aujourd'hui, ou jusqu'au 31 décembre d'une
+// année passée, #578 ; lecture et écoute additionnées), séries de jours (en
+// cours depuis aujourd'hui ou hier, plus longue sur des jours qui se suivent),
+// semaine et forme inattendue.
 
 import { describe, expect, it } from 'vitest';
 import {
-  normalizeReadingDays,
+  normalizeReadingCalendar,
   normalizeReadingStats,
   readingStreaks,
 } from '../../../src/integrations/bookorbit/stats';
 import { isUpstreamError } from '../../../src/integrations/http';
-
-const PATHS = { summary: '/summary', heatmap: '/heatmap' };
 
 /** Jours consécutifs finissant le 13/12/2026, durées en secondes (0 = sans lecture). */
 function days(seconds: number[]) {
@@ -24,21 +24,48 @@ function days(seconds: number[]) {
 }
 
 describe('statistiques de lecture BookOrbit', () => {
-  it('jours : triés, champs relevés, entrées illisibles écartées', () => {
+  it('calendrier : jours vides complétés jusqu’à aujourd’hui, lecture + écoute', () => {
     expect(
-      normalizeReadingDays(
-        [
-          { day: '2026-12-13', readingSeconds: 2400, eventsCount: 2, progressDelta: -40 },
-          { day: '2026-12-12', readingSeconds: -3, eventsCount: null },
-          { day: 'demain', readingSeconds: 10 },
-          null,
-        ],
-        '/heatmap',
+      normalizeReadingCalendar(
+        {
+          period: { startDay: '2026-12-10', endDay: '2026-12-31', today: '2026-12-13' },
+          days: [
+            { day: '2026-12-13', readingSeconds: 600, listeningSeconds: 1200, sessionsCount: 3 },
+            { day: '2026-12-11', readingSeconds: 300, listeningSeconds: 0, sessionsCount: 1 },
+            { day: 'hier', readingSeconds: 10 },
+            null,
+          ],
+          parts: [],
+        },
+        '/calendar',
       ),
     ).toEqual([
+      { day: '2026-12-10', seconds: 0, sessions: 0 },
+      { day: '2026-12-11', seconds: 300, sessions: 1 },
       { day: '2026-12-12', seconds: 0, sessions: 0 },
-      { day: '2026-12-13', seconds: 2400, sessions: 2 },
+      { day: '2026-12-13', seconds: 1800, sessions: 3 },
     ]);
+    for (const raw of [[], { period: {}, days: [] }, { period: { startDay: '2026-12-10' } }]) {
+      let error: unknown;
+      try {
+        normalizeReadingCalendar(raw, '/calendar');
+      } catch (caught) {
+        error = caught;
+      }
+      expect(isUpstreamError(error) && error.kind).toBe('invalid_response');
+    }
+  });
+
+  it('calendrier d’une année passée : arrêté au 31 décembre', () => {
+    const list = normalizeReadingCalendar(
+      {
+        period: { startDay: '2025-01-01', endDay: '2025-12-31', today: '2026-12-13' },
+        days: [{ day: '2025-12-31', readingSeconds: 60, listeningSeconds: 0, sessionsCount: 1 }],
+      },
+      '/calendar',
+    );
+    expect(list).toHaveLength(365);
+    expect(list.at(-1)).toEqual({ day: '2025-12-31', seconds: 60, sessions: 1 });
   });
 
   it('série en cours : depuis aujourd’hui, ou depuis hier si rien aujourd’hui', () => {
@@ -58,11 +85,7 @@ describe('statistiques de lecture BookOrbit', () => {
   });
 
   it('résumé, jour, semaine et semaine précédente', () => {
-    const heatmap = days([100, 100, 100, 100, 100, 100, 100, 10, 0, 0, 0, 0, 0, 20]).map((day) => ({
-      day: day.day,
-      readingSeconds: day.seconds,
-      eventsCount: day.sessions,
-    }));
+    const list = days([100, 100, 100, 100, 100, 100, 100, 10, 0, 0, 0, 0, 0, 20]);
     const stats = normalizeReadingStats(
       {
         trackedBooks: 4,
@@ -71,8 +94,8 @@ describe('statistiques de lecture BookOrbit', () => {
         completedBooks: 1,
         meanProgressPercent: 130,
       },
-      heatmap,
-      PATHS,
+      list,
+      '/summary',
     );
     expect(stats).toMatchObject({
       books: { tracked: 4, started: 3, inProgress: 2, completed: 1 },
@@ -88,13 +111,13 @@ describe('statistiques de lecture BookOrbit', () => {
   });
 
   it('forme inattendue : `invalid_response`', () => {
-    for (const [summary, heatmap] of [
-      [[], []],
-      [{}, { days: [] }],
+    for (const read of [
+      () => normalizeReadingStats([], [], '/summary'),
+      () => normalizeReadingCalendar({ days: [] }, '/calendar'),
     ]) {
       let error: unknown;
       try {
-        normalizeReadingStats(summary, heatmap, PATHS);
+        read();
       } catch (caught) {
         error = caught;
       }

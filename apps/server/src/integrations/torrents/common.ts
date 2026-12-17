@@ -234,6 +234,17 @@ export function round(value: number, digits: number): number {
   return Math.round(value * factor) / factor;
 }
 
+/**
+ * Avancement arrondi à `digits` décimales, `full` valant la fin (1 ou 100) :
+ * il n'atteint `full` qu'au téléchargement réellement fini. Arrondi, un
+ * torrent à 99,95 % passait pour fini et l'import de livres audio partait sur
+ * un fichier encore incomplet (#572).
+ */
+export function roundProgress(value: number, full: number, digits: number): number {
+  if (value >= full) return full;
+  return Math.min(round(value, digits), full - 10 ** -digits);
+}
+
 /** Date Unix (secondes) ou `null` si absente ou non positive. */
 export function unixOrNull(value: unknown): number | null {
   const n = num(value, 0);

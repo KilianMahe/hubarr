@@ -49,6 +49,11 @@ export const bootstrapServicesSchema = z.object({
    * personnelle enregistrée dans le Profil. Absent d'un serveur plus ancien.
    */
   myBookorbit: z.boolean().optional(),
+  /**
+   * Demandes de livres de BookOrbit (#576) : option « Demandes de livres » de
+   * BookOrbit. Absent d'un serveur plus ancien (demandes affichées).
+   */
+  bookorbitRequests: z.boolean().optional(),
 });
 export type BootstrapServices = z.infer<typeof bootstrapServicesSchema>;
 

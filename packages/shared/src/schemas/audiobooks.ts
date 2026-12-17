@@ -454,3 +454,14 @@ export const audiobookQueueRemoveResponseSchema = z.object({
   searched: z.number().int().nonnegative(),
 });
 export type AudiobookQueueRemoveResponse = z.infer<typeof audiobookQueueRemoveResponseSchema>;
+
+/**
+ * « Effacer l'échec » d'un tome (#582) : ses téléchargements en échec sont
+ * supprimés ; le tome redevient manquant (et cherché de nouveau par la
+ * recherche automatique s'il est surveillé).
+ */
+export const audiobookDismissResponseSchema = z.object({
+  /** Un échec a été effacé (`false` : le dernier téléchargement n'était pas en échec). */
+  dismissed: z.boolean(),
+});
+export type AudiobookDismissResponse = z.infer<typeof audiobookDismissResponseSchema>;

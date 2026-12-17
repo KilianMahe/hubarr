@@ -7,7 +7,9 @@
 //      quelques livres audio candidats quand Chaptarr connaît l'ASIN) ;
 //   2. l'ISBN (ISBN-10 ramené à l'ISBN-13) ;
 //   3. le titre et un auteur normalisés (accents, casse, ponctuation,
-//      sous-titre et ordre des prénoms ignorés), du même type de livre.
+//      sous-titre et ordre des prénoms ignorés), du même type de livre ; un
+//      auteur est aussi reconnu dans un nom qui en regroupe plusieurs
+//      (« nobody103 & Domagoj Kurmaic », voir `sameAuthor`).
 // Le résultat (trouvé ou non) est gardé dix minutes par livre de Chaptarr ;
 // un échec de BookOrbit n'est jamais gardé.
 
@@ -54,13 +56,32 @@ export function titleKey(title: string): string {
     .trim();
 }
 
-/** Clé d'un nom d'auteur : ses mots triés (« Wells, H. G. » = « H.G. Wells »). */
-export function authorKey(name: string): string {
+/** Mots d'un nom d'auteur, sans accent ni ponctuation (« Wells, H. G. » → h, g, wells). */
+export function authorWords(name: string): string[] {
   return fold(name)
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word !== '')
-    .sort()
-    .join(' ');
+    .filter((word) => word !== '');
+}
+
+/**
+ * Même auteur : tous les mots de l'un se retrouvent dans l'autre, dans
+ * n'importe quel ordre (« H. G. Wells » = « Wells, H.G. »). BookOrbit
+ * regroupe souvent plusieurs auteurs dans un seul nom (« Shirtaloon, Travis
+ * Deverell », « FUSE & Mitz Vah ») : chacun y est reconnu.
+ */
+export function sameAuthor(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length === 0 || b.length === 0) return false;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  const words = new Set(long);
+  return short.every((word) => words.has(word));
+}
+
+/** Un auteur commun aux deux listes (mots de chaque nom, voir `authorWords`). */
+export function shareAuthor(
+  a: readonly (readonly string[])[],
+  b: readonly (readonly string[])[],
+): boolean {
+  return a.some((left) => b.some((right) => sameAuthor(left, right)));
 }
 
 /** ISBN en 13 chiffres (un ISBN-10 est converti), `null` s'il est invalide. */
@@ -97,13 +118,13 @@ export function pickMatch(
   if (byIsbn !== undefined) return { candidate: byIsbn, method: 'isbn' };
 
   const title = titleKey(target.title);
-  const authors = new Set(target.authors.map(authorKey).filter((key) => key !== ''));
-  if (title === '' || authors.size === 0) return null;
+  const authors = target.authors.map(authorWords).filter((words) => words.length > 0);
+  if (title === '' || authors.length === 0) return null;
   const byTitle = candidates.find(
     ({ book }) =>
       (target.kind === null || book.kind === target.kind) &&
       titleKey(book.title) === title &&
-      book.authors.some((name) => authors.has(authorKey(name))),
+      shareAuthor(authors, book.authors.map(authorWords)),
   );
   return byTitle === undefined ? null : { candidate: byTitle, method: 'title' };
 }

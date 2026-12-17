@@ -3,13 +3,15 @@
 // Radarr. Page des demandes de BookOrbit sous `/demandes/bookorbit`, groupe
 // « Demandes » du menu (une ligne par service, lien direct s'il n'y en a
 // qu'un), entrée active du menu et du dock (la page des demandes de BookOrbit
-// relève de Demandes, ses autres pages de Livres), sélecteur de l'en-tête.
+// relève de Demandes, ses autres pages de Livres), sélecteur de l'en-tête ;
+// demandes de BookOrbit désactivées (#576) : hors du menu, page introuvable.
 import type { BootstrapServices } from '@hubarr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter, type RouteLocationNormalizedLoaded } from 'vue-router';
 import { buildDrawerSections } from '../src/app/drawer';
 import { dockCandidates, mobileNavActive, type MobileNavItem } from '../src/app/mobile-nav';
 import { routes } from '../src/app/router';
+import { resolveServiceAccess } from '../src/app/router/guards';
 import { shownRequestServices } from '../src/app/services';
 import {
   ADMIN,
@@ -55,6 +57,26 @@ describe('famille Demandes', () => {
     const hidden = servicesOf(true, true);
     hidden.sidebar = { bookorbit: false };
     expect(shownRequestServices(hidden)).toEqual(['seerr']);
+  });
+
+  it('demandes de BookOrbit désactivées (#576) : hors du menu, page introuvable', () => {
+    const disabled = { ...servicesOf(true, true), bookorbitRequests: false };
+    expect(shownRequestServices(disabled)).toEqual(['seerr']);
+    expect(requests(disabled)).toMatchObject({ key: 'seerr', to: { name: 'seerr' } });
+    const page = router.resolve('/demandes/bookorbit');
+    expect(resolveServiceAccess(page, { isAdmin: true, services: disabled })).toMatchObject({
+      to: { name: 'not-found' },
+    });
+    // Indicateur absent (serveur plus ancien) ou vrai : page ouverte.
+    expect(resolveServiceAccess(page, { isAdmin: true, services: servicesOf(true, true) })).toBe(
+      true,
+    );
+    expect(
+      resolveServiceAccess(page, {
+        isAdmin: true,
+        services: { ...servicesOf(true, true), bookorbitRequests: true },
+      }),
+    ).toBe(true);
   });
 
   it('menu : groupe « Demandes » d’une ligne par service, lien direct s’il n’y en a qu’un', () => {

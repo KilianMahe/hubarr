@@ -2,7 +2,8 @@
 <script setup lang="ts">
 // Ligne dense d'un média : vignette (affiche, image ou couverture carrée), titre, ligne de
 // métadonnées, puces (slot `chips`), action à droite (slot `append`). En mode
-// sélection, une pastille cochée remplace le clic d'ouverture.
+// sélection, une pastille cochée remplace le clic d'ouverture. `passive` : ligne
+// sans ouverture (rien à ouvrir pour ce compte), sans bouton.
 import { msCheckCircleFill, msRadioButtonUnchecked } from '../symbols';
 import MetaLine from './MetaLine.vue';
 
@@ -16,6 +17,8 @@ withDefaults(
     square?: boolean;
     selectMode?: boolean;
     selected?: boolean;
+    /** Ligne sans ouverture : ni bouton ni clic. */
+    passive?: boolean;
   }>(),
   { image: null },
 );
@@ -24,11 +27,13 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
 
 <template>
   <div class="media-item" :class="{ 'media-item--selected': selected }" data-test="media-item">
-    <button
-      type="button"
+    <component
+      :is="passive ? 'div' : 'button'"
+      :type="passive ? undefined : 'button'"
       class="media-item__hit"
+      :class="{ 'media-item__hit--passive': passive }"
       :aria-pressed="selectMode ? selected : undefined"
-      @click="selectMode ? emit('select', $event) : emit('open')"
+      @click="passive ? undefined : selectMode ? emit('select', $event) : emit('open')"
     >
       <v-icon
         v-if="selectMode"
@@ -54,7 +59,7 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
         <div v-if="$slots.chips" class="media-item__chips"><slot name="chips" /></div>
         <slot />
       </div>
-    </button>
+    </component>
     <div v-if="$slots.append" class="media-item__append"><slot name="append" /></div>
   </div>
 </template>
@@ -83,6 +88,9 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.media-item__hit--passive {
+  cursor: default;
 }
 .media-item__thumb {
   position: relative;

@@ -11,14 +11,14 @@
 // attente vue et demandes disponibles connues. Au premier passage, il est
 // seulement initialisé, sans notifier l'historique. BookOrbit injoignable, ou
 // clé sans la permission des demandes : ni émission ni changement du repère.
-// BookOrbit retiré : repère oublié.
+// BookOrbit retiré, ou demandes désactivées (#576) : repère oublié.
 
 import type { BookorbitRequest } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { BookorbitRefusedError } from '../../integrations/bookorbit/requests';
 import { bookorbitClient } from '../services/clients';
-import { isServiceConfigured } from '../services/config';
+import { isBookorbitRequestsEnabled } from '../services/config';
 import { deleteSetting, getSetting, setSetting, SETTING_KEYS } from '../settings/settings';
 
 const MINUTE = 60_000;
@@ -83,7 +83,7 @@ export class BookorbitRequestWatcher {
 
   async #tick(): Promise<void> {
     const app = this.#app;
-    if (!isServiceConfigured(app.db, 'bookorbit')) {
+    if (!isBookorbitRequestsEnabled(app.db)) {
       deleteSetting(app.db, SETTING_KEYS.bookorbitRequestsSeen);
       return;
     }

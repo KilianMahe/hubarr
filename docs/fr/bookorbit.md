@@ -1,6 +1,6 @@
 # Connecter BookOrbit
 
-[BookOrbit](https://github.com/bookorbit/bookorbit) est un serveur de lecture auto-hébergé pour les ebooks et les livres audio. Hubarr le lit pour parcourir vos bibliothèques dans ses pages de **Livres**, pour afficher vos derniers livres et vos lectures en cours sur l'[accueil](./tableau-de-bord.md), et suit son état et ses mises à jour sur la page [Monitoring](./monitoring.md). Sa page dans **Demandes** liste les demandes de livres de vos utilisateurs BookOrbit et permet de les approuver ou de les refuser : c'est la seule modification que Hubarr apporte à BookOrbit. BookOrbit **3.12 et les versions suivantes** sont pris en charge. Avec sa propre clé d'API personnelle, chaque compte voit ses statistiques de lecture dans l'onglet **Mon BookOrbit** de la page [Activité](./activite.md#une-page-des-donnees-fusionnees).
+[BookOrbit](https://github.com/bookorbit/bookorbit) est un serveur de lecture auto-hébergé pour les ebooks et les livres audio. Hubarr le lit pour parcourir vos bibliothèques dans ses pages de **Livres**, pour afficher vos derniers livres et vos lectures en cours sur l'[accueil](./tableau-de-bord.md), et suit son état et ses mises à jour sur la page [Monitoring](./monitoring.md). Sa page dans **Demandes** liste les demandes de livres de vos utilisateurs BookOrbit et permet de les approuver ou de les refuser : c'est la seule modification que Hubarr apporte à BookOrbit. BookOrbit **3.13 et les versions suivantes** sont pris en charge. Avec sa propre clé d'API personnelle, chaque compte voit ses statistiques de lecture, ses livres en cours et son historique dans l'onglet **Mon BookOrbit** de la page [Activité](./activite.md#une-page-des-donnees-fusionnees).
 
 ## Configurer le service
 
@@ -56,6 +56,8 @@ Sur la fiche d'un livre de [Chaptarr](./chaptarr.md#fiche-d-un-livre), **Dans Bo
 
 Dans le menu, **Demandes** fonctionne comme **Livres** : avec [Seerr](./seerr.md) également affiché, c'est un groupe avec une ligne **Seerr** et une ligne **BookOrbit** ; avec un seul des deux, **Demandes** l'ouvre directement. La page des demandes de BookOrbit (`/demandes/bookorbit`) a pour titre **Demandes**, avec BookOrbit et le nombre de demandes à traiter sous le titre, comme les demandes Seerr ; quand les deux sont affichés, un sélecteur y passe de Seerr à BookOrbit (sur mobile, sous le titre).
 
+Les demandes sont activées dès que BookOrbit est configuré. Pour les masquer, décochez **Demandes de livres** dans **Paramètres → Services → BookOrbit** et enregistrez : BookOrbit quitte le menu et le sélecteur **Demandes**, sa page des demandes ne s'ouvre plus, et ses demandes ne sont plus vérifiées ni notifiées. Les autres pages et widgets de BookOrbit restent disponibles.
+
 La page reprend la file d'approbation de BookOrbit en quatre sections, chacune avec son nombre de demandes : **À traiter** (demandes en attente, la plus ancienne d'abord, demandes approuvées pas encore recherchées, et demandes en échec ou à vérifier dans BookOrbit), **En cours** (recherche, téléchargement avec sa progression, import), **Disponibles** et **Closes** (refusées ou annulées) ; les trois dernières montrent la plus récente d'abord. Un champ de recherche (titre ou auteur ; en haut de l'écran sur mobile) et le **type de média** (**Tous**, **Livres**, **Livres audio**) restreignent la liste, 20 demandes par page.
 
 Chaque demande indique son titre, ses auteurs, sa série, son année, son format, qui l'a faite et quand, et la note du demandeur. Une demande arrivée dans votre bibliothèque ouvre la fiche du livre.
@@ -78,11 +80,29 @@ L'onglet **Mon BookOrbit** de la page [Activité](./activite.md) (`/activite/mon
 
 Pour ajouter votre clé, créez une clé d'API dans BookOrbit en étant connecté avec **votre propre** compte BookOrbit (une clé **en lecture seule** suffit), puis collez-la dans la carte **BookOrbit** de votre **profil** et cliquez sur **Enregistrer**. Hubarr la vérifie d'abord auprès de BookOrbit : une clé que BookOrbit refuse n'est pas enregistrée. La carte affiche ensuite le compte BookOrbit de la clé ; la clé elle-même n'est plus jamais affichée. **Retirer la clé** la supprime, et l'onglet et le widget disparaissent.
 
-L'onglet montre :
+L'onglet montre d'abord où vous en êtes :
 
 - six tuiles : le temps de lecture du jour et des 7 derniers jours (avec l'évolution sur les 7 jours d'avant), la série de jours de lecture en cours (avec la plus longue de l'année), le nombre de jours lus sur l'année, les livres terminés (avec les livres en cours) et l'avancement moyen des livres ouverts ;
-- le temps de lecture par jour des 30 derniers jours ;
-- une carte de chaleur de l'année, une case par jour, d'autant plus foncée que le jour a été lu ; le survol d'un jour donne son temps de lecture et son nombre de sessions.
+- le temps de lecture par jour des 30 derniers jours.
+
+Puis, sous **Sur la période**, un sélecteur choisit les **12 derniers mois** (par défaut) ou l'une des années où vous avez lu sur BookOrbit, et la suite de l'onglet le suit :
+
+- quatre tuiles de bilan : le temps de lecture (avec l'évolution sur la période précédente, de même durée), les livres terminés (avec votre objectif de lecture BookOrbit, ou le jour où vous l'avez atteint), les jours lus sur les jours de la période, et la plus longue série de jours de lecture (avec le jour où elle s'est arrêtée) ;
+- un calendrier de la période, une case par jour, d'autant plus foncée que le jour a été lu ; le survol d'un jour donne son temps de lecture et son nombre de sessions ;
+- **Rythme de lecture** : une ligne par jour de la semaine et une case par heure, d'autant plus foncée que vous lisez à ce moment-là, avec le moment le plus lu ;
+- **Durée des sessions** : votre session typique (la moitié de votre temps de lecture s'est passée en sessions de cette durée ou moins), vos sessions par durée (moins de 15 min, 15 à 30 min, 30 min à 1 h, 1 h et plus) et la session typique de chaque semaine ;
+- **Genres et auteurs** : les six genres que vous lisez le plus (chaque livre compte sous son genre principal), leur part de votre temps de lecture et leurs principaux auteurs ;
+- **Où s'arrêtent vos livres** : parmi les livres commencés sur la période, combien ont dépassé 25, 50 et 75 % et combien vous en avez terminé, pour tous vos livres, la lecture ou l'écoute, à côté de la période précédente.
+
+Ces chiffres viennent de BookOrbit, qui compte les jours dans votre fuseau horaire BookOrbit.
+
+L'onglet liste aussi vos livres, lus avec la même clé :
+
+- **En cours**, sous les tuiles : les cinq livres lus le plus récemment, puis tous (25 au plus ; BookOrbit montre les autres), avec leur avancement, le temps restant estimé à votre rythme, leur dernière lecture, lecture ou écoute, et **Délaissé** pour un livre pas ouvert depuis plus de 14 jours ;
+- **Suite des séries** : le tome suivant de chaque série commencée, en rangée de couvertures ;
+- **Historique**, en bas : vos lectures finies, toutes années ou une seule, avec un bilan (lectures terminées et votre objectif de lecture BookOrbit ou vos relectures, temps de lecture, pages lues, note moyenne) et un filtre selon la fin de la lecture (**Terminées**, **Survolées**, **Abandonnées**, avec leur nombre). Les lectures sont rangées par mois, 50 à la fois (**Charger plus** pour la suite), avec leurs dates, leur numéro pour une relecture, l'avancement atteint par une lecture interrompue, leur durée, leurs sessions et leur note.
+
+Les couvertures sont servies par Hubarr avec votre clé. Avec l'accès **Lecture** à BookOrbit, un livre ouvre sa page BookOrbit dans Hubarr ; un livre retiré de votre bibliothèque depuis garde sa ligne, sans couverture.
 
 Un widget **Statistiques de lecture**, dans le groupe **Livres** d'**Ajouter un widget**, montre la série en cours, le temps de lecture des 7 derniers jours et la lecture par jour sur 30 jours (le graphique seul sur un widget d'une rangée) ; son lien ouvre l'onglet.
 
@@ -90,7 +110,7 @@ Quelques précisions :
 
 - la carte **BookOrbit** du profil est proposée aux comptes qui ont au moins le niveau d'accès [**Personnel**](./utilisateurs.md#niveaux-d-acces) sur BookOrbit ; l'onglet et le widget n'apparaissent qu'une fois une clé personnelle enregistrée. **Personnel** ne donne rien d'autre : les pages **Livres** et **Demandes** de BookOrbit demandent le droit de **Lecture**. Quand c'est le seul onglet, la page **Activité** l'affiche seul ;
 - les jours suivent le calendrier de BookOrbit ; la série en cours part d'aujourd'hui, ou d'hier tant que rien n'a été lu aujourd'hui ;
-- BookOrbit est lu au plus une fois par minute ;
+- BookOrbit est lu au plus une fois par minute, sauf l'historique, lu à son ouverture et à chaque « Charger plus » ;
 - sans aucune lecture sur l'année, l'onglet le dit au lieu d'afficher des graphiques vides.
 
 ## Monitoring

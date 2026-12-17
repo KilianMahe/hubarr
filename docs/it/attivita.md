@@ -14,7 +14,7 @@ La pagina ha delle schede, in alto su computer e in una riga sotto il titolo su 
 Le altre schede appartengono a una sola applicazione e compaiono solo quando questa è presente:
 
 - **Il mio Plex**, **Il mio Emby**, **Il mio Jellyfin**: il tuo avanzamento di visione su ciascun server (vedi [Plex](./plex.md#il-mio-plex)).
-- **Il mio BookOrbit** (`/activite/mon-bookorbit`): le tue statistiche di lettura su BookOrbit, lette con la chiave API personale del tuo profilo (vedi [BookOrbit](./bookorbit.md#statistiche-di-lettura)). Se è l'unica scheda, la pagina mostra solo quella.
+- **Il mio BookOrbit** (`/activite/mon-bookorbit`): le tue statistiche di lettura su BookOrbit, attuali e degli ultimi 12 mesi o dell'anno che scegli, i tuoi libri in corso, il seguito delle tue serie e la tua cronologia di lettura, lette con la chiave API personale del tuo profilo (vedi [BookOrbit](./bookorbit.md#statistiche-di-lettura)). Se è l'unica scheda, la pagina mostra solo quella.
 - **Utenti**: gli utenti di Tracearr, con il loro profilo, poi l'avanzamento di visione di ogni utente di Plex, Emby e Jellyfin, per gli account con accesso in **Scrittura** a quella fonte.
 - **Confronto**: il confronto tra utenti di Tracearr (vedi [Tracearr](./tracearr.md#confronto)).
 - **Tautulli**: le statistiche dettagliate, i grafici, la cronologia, le librerie e gli utenti di Tautulli (vedi [Tautulli](./tautulli.md#la-scheda-tautulli)).

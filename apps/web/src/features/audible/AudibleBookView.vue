@@ -278,8 +278,8 @@ useActionBar(() => {
         <div v-if="autoHint" class="detail-meta detail-soft" data-test="audible-book-auto-search">
           {{ autoHint }}
         </div>
-        <div v-if="book.download" class="mb-3">
-          <AudiobookDownloadChip :download="book.download" />
+        <div v-if="book.download && bookStatus(book) !== 'unmonitored'" class="mb-3">
+          <AudiobookDownloadChip :download="book.download" :follow-id="id" :asin="book.asin" />
         </div>
         <DetailFacts :facts="facts" />
       </template>

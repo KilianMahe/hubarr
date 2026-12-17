@@ -4,9 +4,11 @@
 // miniatures proxifiées (aucune URL BookOrbit dans la réponse), « Tester la
 // connexion » (clé validée par `auth/me`, avertissements d'une clé en
 // écriture ou administrateur), version pour le monitoring et statistiques de
-// lecture de « Mon BookOrbit » avec la clé personnelle du compte (#527).
+// lecture de « Mon BookOrbit » avec la clé personnelle du compte (#527),
+// sur une période (#578).
 
 import {
+  bookorbitPeriodStatsSchema,
   bookorbitReadingSchema,
   bookorbitReadingStatsSchema,
   bookorbitRecentSchema,
@@ -71,20 +73,88 @@ const SHELVES: Record<string, unknown[]> = {
   ],
 };
 
-/** Carte de chaleur relevée sur BookOrbit 3.12 (3 derniers jours d'une année). */
-const HEATMAP = [
-  ['2026-12-09', 1800, 1],
-  ['2026-12-10', 0, 0],
-  ['2026-12-11', 2640, 1],
-  ['2026-12-12', 2100, 2],
-  ['2026-12-13', 2400, 1],
-].map(([day, seconds, sessions]) => ({
-  day,
-  readingSeconds: seconds,
-  progressDelta: -4,
-  eventsCount: sessions,
-  bySource: { bookorbit: seconds, ios: 0, watchos: 0, android: 0, koreader: 0, kobo: 0 },
-}));
+/** Calendrier de BookOrbit 3.13 (#574) : jours lus seulement, écoute à part. */
+const CALENDAR = {
+  period: {
+    key: 'last-12-months',
+    startDay: '2025-12-14',
+    endDay: '2026-12-13',
+    today: '2026-12-13',
+    previousStartDay: '2024-12-14',
+    previousEndDay: '2025-12-13',
+    timezone: 'Europe/Paris',
+  },
+  days: [
+    { day: '2026-12-09', readingSeconds: 1800, listeningSeconds: 0, sessionsCount: 1 },
+    { day: '2026-12-11', readingSeconds: 2640, listeningSeconds: 0, sessionsCount: 1 },
+    { day: '2026-12-12', readingSeconds: 600, listeningSeconds: 1500, sessionsCount: 2 },
+    { day: '2026-12-13', readingSeconds: 2400, listeningSeconds: 0, sessionsCount: 1 },
+  ],
+  parts: [],
+};
+
+/** Période d'une année passée, pour les routes « My Reading » (#578). */
+const YEAR_2025 = {
+  key: '2025',
+  startDay: '2025-01-01',
+  endDay: '2025-12-31',
+  today: '2026-12-13',
+  previousStartDay: '2024-01-01',
+  previousEndDay: '2024-12-31',
+  timezone: 'Europe/Paris',
+};
+const funnel = { started: 6, reached25: 5, reached50: 4, reached75: 3, finished: 2 };
+/** Routes de l'onglet « My Reading » de BookOrbit 3.13 (année 2025). */
+const MY_READING: Record<string, unknown> = {
+  'reading-year': {
+    period: YEAR_2025,
+    availableYears: [2026, 2025],
+    totalSeconds: 90_000,
+    previousTotalSeconds: 45_000,
+    finishedCount: 9,
+    goalBooks: 12,
+    goalReachedOn: null,
+    currentStreak: 3,
+    longestStreak: 15,
+    longestStreakEnd: '2025-07-20',
+    daysRead: 80,
+    daysElapsed: 365,
+  },
+  'reading-rhythm': {
+    period: YEAR_2025,
+    cells: [
+      { dayOfWeek: 0, hour: 21, readingSeconds: 3600, listeningSeconds: 0, sessionsCount: 2 },
+    ],
+  },
+  'genre-hours': {
+    period: YEAR_2025,
+    totalSeconds: 90_000,
+    genres: [
+      {
+        name: 'Fantasy',
+        seconds: 60_000,
+        authors: [{ name: 'Robin Hobb', seconds: 60_000, books: [] }],
+        moreAuthorsCount: 0,
+        moreAuthorsSeconds: 0,
+      },
+    ],
+    moreGenresCount: 0,
+    moreGenresSeconds: 0,
+  },
+  'where-you-stop': {
+    period: YEAR_2025,
+    current: { all: funnel, reading: funnel, listening: funnel },
+    previous: { all: funnel, reading: funnel, listening: funnel },
+  },
+  'session-length': {
+    period: YEAR_2025,
+    typicalSeconds: 1800,
+    buckets: [{ bucket: 'medium', sessionsCount: 4, totalSeconds: 6000 }],
+    weeks: [
+      { weekStart: '2024-12-30', sessionsCount: 1, totalSeconds: 1200, typicalSeconds: 1200 },
+    ],
+  },
+};
 
 interface Call {
   method: string;
@@ -93,7 +163,7 @@ interface Call {
   query: string;
 }
 
-/** Faux BookOrbit 3.12 : clés en lecture, en écriture, administrateur. */
+/** Faux BookOrbit 3.13 : clés en lecture, en écriture, administrateur. */
 function fakeBookorbit(agent: MockAgent) {
   const calls: Call[] = [];
   agent
@@ -125,6 +195,10 @@ function fakeBookorbit(agent: MockAgent) {
       if (shelf !== undefined) {
         const books = SHELVES[shelf] ?? [];
         return json(200, { books, total: books.length });
+      }
+      const myReading = /^\/api\/v1\/user-statistics\/([a-z-]+)$/.exec(url.pathname)?.[1];
+      if (myReading !== undefined && MY_READING[myReading] !== undefined) {
+        return json(200, MY_READING[myReading]);
       }
       const thumbnail = /^\/api\/v1\/books\/(\d+)\/thumbnail$/.exec(url.pathname)?.[1];
       if (thumbnail !== undefined) {
@@ -160,8 +234,13 @@ function fakeBookorbit(agent: MockAgent) {
             completedBooks: 1,
             meanProgressPercent: 61.37,
           });
-        case '/api/v1/user-statistics/reading-heatmap':
-          return json(200, HEATMAP);
+        case '/api/v1/user-statistics/reading-calendar':
+          return json(
+            200,
+            url.searchParams.get('period') === '2025'
+              ? { period: YEAR_2025, days: [], parts: [] }
+              : CALENDAR,
+          );
         case '/api/v1/app-info':
           return json(200, { version: 'v3.12.0', updateAvailable: false });
         case '/api/v1/libraries':
@@ -367,9 +446,11 @@ describe('BookOrbit', () => {
         longestStreak: 3,
         activeDays: 4,
       });
+      expect(data.days).toHaveLength(365);
       expect(data.days.at(-1)).toEqual({ day: '2026-12-13', seconds: 2400, sessions: 1 });
-      const heatmap = calls.find((call) => call.path.endsWith('/reading-heatmap'));
-      expect(heatmap).toMatchObject({ key: PERSONAL_KEY, query: '?days=365' });
+      expect(data.days.at(-2)).toEqual({ day: '2026-12-12', seconds: 2100, sessions: 2 });
+      const calendar = calls.find((call) => call.path.endsWith('/reading-calendar'));
+      expect(calendar).toMatchObject({ key: PERSONAL_KEY, query: '?period=last-12-months' });
       expect(response.body).not.toContain('bookorbit.test');
       // Gardées une minute ; une nouvelle clé les relit.
       await browser.get('/api/activite/mon-bookorbit');
@@ -378,6 +459,48 @@ describe('BookOrbit', () => {
       await saveKey(WRITE_KEY);
       await browser.get('/api/activite/mon-bookorbit');
       expect(summaries().map((call) => call.key)).toEqual([PERSONAL_KEY, WRITE_KEY]);
+    });
+
+    it('statistiques d’une période (#578) : six routes, période transmise, gardées par période', async () => {
+      expect((await browser.get('/api/activite/mon-bookorbit/periode')).json()).toMatchObject({
+        code: 'BOOKORBIT_KEY_MISSING',
+      });
+      await saveKey(PERSONAL_KEY);
+      expect(
+        (await browser.get('/api/activite/mon-bookorbit/periode?period=12-mois')).statusCode,
+      ).toBe(400);
+      const response = await browser.get('/api/activite/mon-bookorbit/periode?period=2025');
+      expect(response.statusCode).toBe(200);
+      const data = bookorbitPeriodStatsSchema.parse(response.json());
+      expect(data).toMatchObject({
+        period: { key: '2025', startDay: '2025-01-01', endDay: '2025-12-31', today: '2026-12-13' },
+        years: [2026, 2025],
+        summary: { totalSeconds: 90_000, finished: 9, goalBooks: 12, longestStreak: 15 },
+        rhythm: [{ weekday: 6, hour: 21, readingSeconds: 3600, sessions: 2 }],
+        genres: { items: [{ name: 'Fantasy', authors: [{ name: 'Robin Hobb' }] }] },
+        stops: { current: { all: { started: 6, finished: 2 } } },
+        sessions: { typicalSeconds: 1800 },
+      });
+      // Année passée : jusqu'au 31 décembre, pas jusqu'à aujourd'hui.
+      expect(data.days).toHaveLength(365);
+      expect(data.days.at(-1)?.day).toBe('2025-12-31');
+      const periodCalls = calls.filter((call) => call.query === '?period=2025');
+      expect(periodCalls.map((call) => call.path.split('/').at(-1)).sort()).toEqual([
+        'genre-hours',
+        'reading-calendar',
+        'reading-rhythm',
+        'reading-year',
+        'session-length',
+        'where-you-stop',
+      ]);
+      expect(periodCalls.every((call) => call.key === PERSONAL_KEY)).toBe(true);
+      expect(response.body).not.toContain('bookorbit.test');
+      // Gardées une minute par période ; une autre période se lit à part.
+      await browser.get('/api/activite/mon-bookorbit/periode?period=2025');
+      const years = () => calls.filter((call) => call.path.endsWith('/reading-year'));
+      expect(years()).toHaveLength(1);
+      await browser.get('/api/activite/mon-bookorbit/periode');
+      expect(years().map((call) => call.query)).toEqual(['?period=2025', '?period=last-12-months']);
     });
 
     it('niveau personnel : clé et statistiques, sans les pages de BookOrbit', async () => {

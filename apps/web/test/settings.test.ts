@@ -100,6 +100,27 @@ describe('paramètres : services', () => {
     });
   });
 
+  it('BookOrbit : demandes de livres cochées par défaut, décochées à l’enregistrement (#576)', async () => {
+    const { wrapper, fake } = await open(
+      settingsOf({
+        bookorbit: { saved: true, url: 'http://bo', hasApiKey: true, requests: true },
+      }),
+      { 'POST /api/admin/settings': () => ({ body: settingsOf() }) },
+    );
+    const card = wrapper.get('[data-service-card="bookorbit"]');
+    const checkbox = card.get<HTMLInputElement>('[data-test="service-requests"] input');
+    expect(checkbox.element.checked).toBe(true);
+    expect(
+      wrapper.find('[data-service-card="prowlarr"] [data-test="service-requests"]').exists(),
+    ).toBe(false);
+    await checkbox.setValue(false);
+    await card.get('form').trigger('submit');
+    await settle();
+    expect(
+      fake.calls.find((item) => item.method === 'POST' && item.url === '/api/admin/settings')?.body,
+    ).toEqual({ services: { bookorbit: { url: 'http://bo', apiKey: '', requests: false } } });
+  });
+
   it('Audible : sans champ de connexion, marché et intervalle enregistrés', async () => {
     const settings = settingsOf({ audible: { saved: true, enabled: true } });
     settings.audible = { market: 'fr', intervalHours: 12 };

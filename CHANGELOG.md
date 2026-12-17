@@ -4,6 +4,29 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-17
+
+### Added
+
+- Audiobooks: **Clear the failure** (the **×** button next to a failed download, on the Audible page and the book's page) deletes the book's failed downloads, for accounts that can send to the download client. The book is missing again, and the automatic search looks for it again when it is monitored. Each clear goes to the activity log.
+- **My BookOrbit statistics over a period**: the **My BookOrbit** tab of the **Activity** page gets an **Over the period** part, for the last 12 months or any year you read on BookOrbit: a summary (reading time and its change from the period before, books finished against your BookOrbit reading goal, reading days, longest streak and when it ended), the calendar of the period, your **Reading rhythm** by day of the week and hour, your **Session length** (typical session, sessions by length and week by week), your **Genres and authors**, and **Where your books stop** (books past 25, 50 and 75 % and finished, for reading, listening or both, next to the period before). The tiles and the reading per day of the last 30 days stay at the top.
+- **My BookOrbit books**: the **My BookOrbit** tab of the **Activity** page now lists your books, read with your personal key. **In progress** shows the five books you read most recently, then all of them, with their progress, the estimated time left, the last time you read them and a **Stalled** badge after 14 days; **Up next in your series** shows the next book of each series you started; **History**, at the bottom, lists your finished reads by month for all years or one year, with a summary (finished reads, reading goal or rereads, reading time, pages, average rating), a filter by how the read ended (**Finished**, **Skimmed**, **Abandoned**) and **Load more**. With **Read** access to BookOrbit, a book opens its BookOrbit page.
+- **BookOrbit book requests can be turned off**: a new **Book requests** option in **Settings → Services → BookOrbit**, on by default, shows or hides the BookOrbit requests. Unticked, BookOrbit leaves the **Requests** menu and selector, its requests page (`/demandes/bookorbit`) can no longer be opened, and its requests are no longer checked nor notified; the other BookOrbit pages and widgets stay available.
+
+### Changed
+
+- **BookOrbit 3.13 or later is now required**: the reading statistics of **My BookOrbit** use routes that BookOrbit added in 3.13. Update BookOrbit before updating Hubarr.
+
+### Fixed
+
+- Audiobooks: a download deleted from the download client outside Hubarr no longer stays **Downloading** forever. It now shows as **Download failed** with the reason « Deleted from the download client », and the scheduled automatic search no longer picks the book up again (**Search** stays available). Downloads already stuck are fixed on update.
+- Audiobooks: an unmonitored book now shows **Unmonitored**, without its download badge, even when its last download is in progress or failed.
+- Audiobooks: books in BookOrbit whose authors are grouped in a single name (« nobody103 & Domagoj Kurmaic », « Shirtaloon, Travis Deverell », « FUSE & Mitz Vah ») are now recognised as present on the Audible page and by the automatic search. The **In BookOrbit** badge of a Chaptarr book uses the same rule.
+- Audiobooks: a BookOrbit book with a wrong title or number (titled « Book 6 » but numbered 9) no longer leaves a book of the Audible series missing when another BookOrbit book matches the first one.
+- Audiobooks: the BookOrbit import no longer starts on a torrent that is not fully downloaded. Torrent and file progress (qBittorrent, Transmission, Deluge) was rounded, so a download at 99.95 % showed as 100 % and was treated as finished; the import then sent an incomplete file and BookOrbit refused it with "File checksum does not match". Progress now reaches 100 % only once the download is really complete.
+- **My BookOrbit**: the **My BookOrbit** tab of the **Activity** page and the **Reading statistics** home widget failed with BookOrbit 3.13, which removed the reading heatmap Hubarr read the reading days from. Hubarr now reads them from BookOrbit's reading calendar (reading and listening time added up, days counted in your BookOrbit time zone).
+- Activity: on a phone, rows of four tiles (the **My BookOrbit** summary, the totals of the watch summary) now show two tiles per line instead of three then one.
+
 ## [2.6.0] - 2026-12-17
 
 ### Added
@@ -530,7 +553,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.6.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.6.1...main
+[2.6.1]: https://github.com/KilianMahe/hubarr/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/KilianMahe/hubarr/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/KilianMahe/hubarr/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/KilianMahe/hubarr/compare/v2.3.0...v2.4.0

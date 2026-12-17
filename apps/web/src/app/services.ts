@@ -88,10 +88,24 @@ export const REQUEST_ROUTES: Record<RequestService, string> = {
   bookorbit: 'bookorbit-requests',
 };
 
-/** Services de demandes configurés et affichés dans le menu, dans l'ordre du menu. */
+/**
+ * Demandes de livres de BookOrbit activées (#576) ; un serveur plus ancien
+ * n'envoie pas l'indicateur : demandes affichées.
+ */
+export function bookorbitRequestsEnabled(services: BootstrapServices): boolean {
+  return services.bookorbitRequests !== false;
+}
+
+/**
+ * Services de demandes configurés et affichés dans le menu, dans l'ordre du
+ * menu ; BookOrbit seulement avec ses demandes activées (#576).
+ */
 export function shownRequestServices(services: BootstrapServices): RequestService[] {
   return REQUEST_SERVICES.filter(
-    (id) => isConfigured(services, id) && isVisibleInSidebar(services, id),
+    (id) =>
+      isConfigured(services, id) &&
+      isVisibleInSidebar(services, id) &&
+      (id !== 'bookorbit' || bookorbitRequestsEnabled(services)),
   );
 }
 

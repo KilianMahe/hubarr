@@ -149,7 +149,12 @@ function bookTitle(book: AudibleBook): string {
             data-test="audible-book-status"
             >{{ statusLabel(book) }}</span
           >
-          <AudiobookDownloadChip v-if="book.download" :download="book.download" />
+          <AudiobookDownloadChip
+            v-if="book.download && bookStatus(book) !== 'unmonitored'"
+            :download="book.download"
+            :follow-id="followId"
+            :asin="book.asin"
+          />
         </span>
       </div>
       <div v-if="hasActions(book)" class="audible-book__actions">

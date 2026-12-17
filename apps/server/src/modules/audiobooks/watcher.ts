@@ -14,8 +14,9 @@
 // - Seul le dernier téléchargement de chaque livre est suivi :
 //   - `downloading` : lu chez le client (`readClientDownload`, posé par #511) ;
 //     fini → `completed` puis import ; en échec → `failed` (motif
-//     `download_failed`) ; inconnu du client → motif `download_missing`, et
-//     plus relu (le bouton manuel reste possible) ;
+//     `download_failed`) ; inconnu du client (supprimé hors de Hubarr) →
+//     `failed`, motif `missing` (plus cherché par la recherche planifiée,
+//     #582) et motif d'import `download_missing` ;
 //   - `completed` sans import ni motif d'échec (fini avant l'activation, ou
 //     constaté par le bouton) : import, une fois.
 // - Un import en échec garde son motif sur le téléchargement et n'est pas
@@ -57,10 +58,10 @@ export function pendingDownloads(db: DbExecutor): DownloadRow[] {
   if (candidates.length === 0) return [];
   return [...latestDownloads(db, candidates).values()]
     .filter((row) => row.downloadId !== null)
-    .filter((row) =>
-      row.state === 'downloading'
-        ? row.importError !== 'download_missing'
-        : row.state === 'completed' && row.importError === null && row.bookorbitBookId === null,
+    .filter(
+      (row) =>
+        row.state === 'downloading' ||
+        (row.state === 'completed' && row.importError === null && row.bookorbitBookId === null),
     )
     .sort((a, b) => a.id - b.id);
 }
@@ -169,7 +170,11 @@ export class AudiobookImportWatcher {
         }
         if (download.state === 'downloading') continue;
         if (download.state === 'missing') {
-          updateDownload(app.db, row.id, { importError: 'download_missing' });
+          updateDownload(app.db, row.id, {
+            state: 'failed',
+            error: 'missing',
+            importError: 'download_missing',
+          });
           if (withImport) await this.#report(row, 'download_missing');
           continue;
         }

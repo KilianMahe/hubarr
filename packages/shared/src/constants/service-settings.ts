@@ -41,7 +41,9 @@ export interface ServiceSettingsSpec {
   testable: boolean;
   /**
    * Options propres au service, en cases à cocher (stockées dans `options`) :
-   * `allowSelfSigned` accepte un certificat TLS sans le vérifier (TrueNAS).
+   * `allowSelfSigned` accepte un certificat TLS sans le vérifier (TrueNAS),
+   * décochée par défaut ; `requests` affiche les demandes de livres
+   * (BookOrbit, #576), cochée par défaut.
    */
   options?: readonly ServiceOptionKey[];
   /**
@@ -51,7 +53,7 @@ export interface ServiceSettingsSpec {
   keyless?: boolean;
 }
 
-export const SERVICE_OPTION_KEYS = ['allowSelfSigned'] as const;
+export const SERVICE_OPTION_KEYS = ['allowSelfSigned', 'requests'] as const;
 export type ServiceOptionKey = (typeof SERVICE_OPTION_KEYS)[number];
 
 const URL = (placeholder?: string): ServiceFieldSpec => ({
@@ -208,13 +210,15 @@ export const SERVICE_SETTINGS = {
     toggleable: true,
     testable: true,
   },
-  // BookOrbit (#507) : clé `bok_…` en lecture seule recommandée (`X-Api-Key`).
+  // BookOrbit (#507) : clé `bok_…` en lecture seule recommandée (`X-Api-Key`) ;
+  // demandes de livres (#509) désactivables (#576).
   bookorbit: {
     label: 'BookOrbit',
     fields: [URL('http://host.docker.internal:3000'), API_KEY('bok_…')],
     required: ['url', 'apiKey'],
     toggleable: true,
     testable: true,
+    options: ['requests'],
   },
   truenas: {
     label: 'TrueNAS',

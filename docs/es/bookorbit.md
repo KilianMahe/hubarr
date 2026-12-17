@@ -1,6 +1,6 @@
 # Conectar BookOrbit
 
-[BookOrbit](https://github.com/bookorbit/bookorbit) es un servidor de lectura autoalojado para ebooks y audiolibros. Hubarr lo lee para recorrer tus bibliotecas en sus páginas de **Libros**, para mostrar tus últimos libros y tus lecturas en curso en la [página de inicio](./panel.md), y sigue su estado y sus actualizaciones en la página [Monitorización](./monitorizacion.md). Su página en **Solicitudes** lista las solicitudes de libros de tus usuarios de BookOrbit y te permite aprobarlas o rechazarlas: es el único cambio que Hubarr hace en BookOrbit. Se admite BookOrbit **3.12 y posteriores**. Con su propia clave de API personal, cada cuenta ve sus estadísticas de lectura en la pestaña **Mi BookOrbit** de la página [Actividad](./actividad.md#una-pagina-datos-fusionados).
+[BookOrbit](https://github.com/bookorbit/bookorbit) es un servidor de lectura autoalojado para ebooks y audiolibros. Hubarr lo lee para recorrer tus bibliotecas en sus páginas de **Libros**, para mostrar tus últimos libros y tus lecturas en curso en la [página de inicio](./panel.md), y sigue su estado y sus actualizaciones en la página [Monitorización](./monitorizacion.md). Su página en **Solicitudes** lista las solicitudes de libros de tus usuarios de BookOrbit y te permite aprobarlas o rechazarlas: es el único cambio que Hubarr hace en BookOrbit. Se admite BookOrbit **3.13 y posteriores**. Con su propia clave de API personal, cada cuenta ve sus estadísticas de lectura, sus libros en curso y su historial en la pestaña **Mi BookOrbit** de la página [Actividad](./actividad.md#una-pagina-datos-fusionados).
 
 ## Configurar el servicio
 
@@ -54,6 +54,8 @@ Aparte de las solicitudes, Hubarr solo lee BookOrbit: leer, cambiar el progreso 
 
 En el menú, **Solicitudes** funciona como **Libros**: si [Seerr](./seerr.md) también se muestra, es un grupo con una fila **Seerr** y una fila **BookOrbit**; con solo uno de los dos, **Solicitudes** lo abre directamente. La página de solicitudes de BookOrbit (`/demandes/bookorbit`) se titula **Solicitudes**, con BookOrbit y el número de solicitudes por atender bajo el título, como las solicitudes de Seerr; cuando ambos se muestran, un selector cambia ahí entre Seerr y BookOrbit (en el móvil, bajo el título).
 
+Las solicitudes se activan en cuanto BookOrbit está configurado. Para ocultarlas, desmarca **Solicitudes de libros** en **Ajustes → Servicios → BookOrbit** y guarda: BookOrbit sale del menú y del selector **Solicitudes**, su página de solicitudes ya no se abre, y sus solicitudes dejan de comprobarse y notificarse. Las demás páginas y widgets de BookOrbit siguen disponibles.
+
 La página muestra la cola de aprobación de BookOrbit en cuatro secciones, cada una con su número de solicitudes: **Por atender** (solicitudes pendientes, la más antigua primero, solicitudes aprobadas aún no buscadas y solicitudes fallidas o que hay que revisar en BookOrbit), **En curso** (búsqueda, descarga con su progreso, importación), **Disponibles** y **Cerradas** (rechazadas o canceladas); las tres últimas muestran la más reciente primero. Un campo de búsqueda (título o autor; arriba de la pantalla en el móvil) y el **tipo de medio** (**Todos**, **Libros**, **Audiolibros**) acotan la lista, 20 solicitudes por página.
 
 Cada solicitud muestra su título, sus autores, su serie, su año, su formato, quién la hizo y cuándo, y la nota del solicitante. Una solicitud que ha llegado a tu biblioteca abre la página del libro.
@@ -76,11 +78,29 @@ La pestaña **Mi BookOrbit** de la página [Actividad](./actividad.md) (`/activi
 
 Para añadir tu clave, crea una clave de API en BookOrbit con la sesión iniciada en **tu propia** cuenta de BookOrbit (basta con una clave **de solo lectura**), pégala en la tarjeta **BookOrbit** de tu **perfil** y haz clic en **Guardar**. Hubarr la comprueba antes con BookOrbit: una clave que BookOrbit rechaza no se guarda. La tarjeta muestra entonces la cuenta de BookOrbit de la clave; la clave en sí no vuelve a mostrarse nunca. **Quitar la clave** la elimina, y la pestaña y el widget desaparecen.
 
-La pestaña muestra:
+La pestaña muestra primero dónde estás ahora:
 
 - seis mosaicos: el tiempo de lectura de hoy y de los últimos 7 días (con la evolución respecto a los 7 días anteriores), la racha actual de días de lectura (con la más larga del año), el número de días de lectura del año, los libros terminados (con los libros en curso) y el progreso medio de los libros abiertos;
-- el tiempo de lectura por día de los últimos 30 días;
-- un mapa de calor del año, una casilla por día, más oscura cuanto más se leyó ese día; al pasar sobre un día se ven su tiempo de lectura y su número de sesiones.
+- el tiempo de lectura por día de los últimos 30 días.
+
+Después, en **En el periodo**, un selector elige los **últimos 12 meses** (por defecto) o uno de los años en que leíste en BookOrbit, y el resto de la pestaña lo sigue:
+
+- cuatro mosaicos de balance: el tiempo de lectura (con la evolución respecto al periodo anterior, de la misma duración), los libros terminados (con tu objetivo de lectura de BookOrbit, o el día en que lo alcanzaste), los días de lectura sobre los días del periodo y la racha más larga de días de lectura (con el día en que terminó);
+- un calendario del periodo, una casilla por día, más oscura cuanto más se leyó ese día; al pasar sobre un día se ven su tiempo de lectura y su número de sesiones;
+- **Ritmo de lectura**: una fila por día de la semana y una casilla por hora, más oscura cuanto más lees a esa hora, con tu momento de más lectura;
+- **Duración de las sesiones**: tu sesión típica (la mitad de tu tiempo de lectura se pasó en sesiones de esa duración o menos), tus sesiones por duración (menos de 15 min, de 15 a 30 min, de 30 min a 1 h, 1 h o más) y la sesión típica de cada semana;
+- **Géneros y autores**: los seis géneros que más lees (cada libro cuenta en su género principal), su parte de tu tiempo de lectura y sus autores principales;
+- **Dónde se detienen tus libros**: de los libros empezados en el periodo, cuántos pasaron del 25, el 50 y el 75 % y cuántos terminaste, para todos tus libros, la lectura o la escucha, junto al periodo anterior.
+
+Estas cifras vienen de BookOrbit, que cuenta los días en tu zona horaria de BookOrbit.
+
+La pestaña también lista tus libros, leídos con la misma clave:
+
+- **En curso**, bajo los mosaicos: los cinco libros leídos más recientemente, y luego todos (25 como máximo; BookOrbit muestra los demás), con su avance, el tiempo restante estimado a tu ritmo, su última lectura, lectura o escucha, y **Abandonado por ahora** para un libro sin abrir desde hace más de 14 días;
+- **Continuar las series**: el tomo siguiente de cada serie empezada, en una fila de portadas;
+- **Historial**, al final: tus lecturas finalizadas, de todos los años o de uno, con un balance (lecturas terminadas y tu objetivo de lectura de BookOrbit o tus relecturas, tiempo de lectura, páginas leídas, nota media) y un filtro según el final de la lectura (**Terminadas**, **Hojeadas**, **Abandonadas**, con su número). Las lecturas se agrupan por mes, 50 cada vez (**Cargar más** para las siguientes), con sus fechas, su número si es una relectura, el avance de una lectura interrumpida, su duración, sesiones y nota.
+
+Hubarr sirve las portadas con tu clave. Con acceso de **Lectura** a BookOrbit, un libro abre su página de BookOrbit en Hubarr; un libro retirado de tu biblioteca desde entonces conserva su línea, sin portada.
 
 Un widget **Estadísticas de lectura**, en el grupo **Libros** de **Añadir un widget**, muestra la racha actual, el tiempo de lectura de los últimos 7 días y la lectura por día en 30 días (solo el gráfico en un widget de una fila); su enlace abre la pestaña.
 
@@ -88,7 +108,7 @@ Algunos detalles:
 
 - la tarjeta **BookOrbit** del perfil se ofrece a las cuentas con al menos el nivel de acceso [**Personal**](./usuarios.md#niveles-de-acceso) en BookOrbit; la pestaña y el widget solo aparecen una vez guardada una clave personal. **Personal** no da nada más: las páginas **Libros** y **Solicitudes** de BookOrbit requieren acceso de **Lectura**. Si es la única pestaña, la página **Actividad** la muestra sola;
 - los días siguen el calendario de BookOrbit; la racha actual cuenta desde hoy, o desde ayer mientras no se haya leído nada hoy;
-- BookOrbit se lee como mucho una vez por minuto;
+- BookOrbit se lee como mucho una vez por minuto, salvo el historial, que se lee al abrirlo y con cada «Cargar más»;
 - sin ninguna lectura en el año, la pestaña lo indica en lugar de mostrar gráficos vacíos.
 
 ## Monitorización

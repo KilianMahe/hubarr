@@ -5,8 +5,10 @@
 // autres specs) ; clé en lecture avec la permission (file visible, décisions
 // renvoyées à BookOrbit) ; clé en écriture : sections et compteurs, recherche,
 // type de livre, approbation, refus avec une note par la boîte de
-// confirmation. La clé d'origine et les demandes du faux BookOrbit sont
-// rétablies après chaque test.
+// confirmation ; option « Demandes de livres » décochée dans les paramètres
+// (#576) : BookOrbit hors du groupe « Demandes », page introuvable. La clé
+// d'origine, l'option et les demandes du faux BookOrbit sont rétablies après
+// chaque test.
 
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -20,7 +22,7 @@ import { librarySearch } from './nav';
 async function useKey(page: Page, apiKey: string) {
   const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
   const response = await page.request.post('/api/admin/settings', {
-    data: { services: { bookorbit: { url: `${MOCKS_URL}/bookorbit`, apiKey } } },
+    data: { services: { bookorbit: { url: `${MOCKS_URL}/bookorbit`, apiKey, requests: true } } },
     headers: { 'x-csrf-token': token },
   });
   expect(response.ok()).toBe(true);
@@ -137,4 +139,32 @@ test('demandes BookOrbit : sections, recherche, approbation et refus', async ({
   const closed = rows.filter({ hasText: 'Dune' });
   await expect(closed.getByTestId('bookorbit-request-status')).toHaveText('Refusée');
   await expect(closed.getByTestId('bookorbit-request-detail')).toContainText('Déjà lu');
+});
+
+test('demandes BookOrbit désactivées : hors du menu, page introuvable', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/admin/settings/services');
+  const card = page.locator('[data-service-card="bookorbit"]');
+  await card.waitFor();
+  const option = card.getByTestId('service-requests');
+  if (!(await option.isVisible())) await card.locator('.v-expansion-panel-title').click();
+  await expect(option.locator('input')).toBeChecked();
+  await option.locator('input').uncheck();
+  await card.getByTestId('service-save').click();
+  await expect(page.getByText('Modifications enregistrées.')).toBeVisible();
+
+  // Seerr seul dans « Demandes » : lien direct, sans ligne BookOrbit.
+  await page.goto('/tableau-de-bord');
+  const nav = isMobile ? page.getByTestId('more-view') : page.getByTestId('nav-drawer');
+  if (isMobile) await page.getByTestId('mobile-nav-more').click();
+  await expect(nav.locator('[data-drawer-item="seerr"]')).toContainText('Demandes');
+  await expect(nav.locator('[data-drawer-item="bookorbit-requests"]')).toHaveCount(0);
+
+  await page.goto('/demandes/bookorbit');
+  await expect(page.getByTestId('not-found')).toBeVisible();
+  // Les autres pages de BookOrbit restent ouvertes.
+  await page.goto('/livres/bookorbit');
+  await expect(page.getByTestId('not-found')).toHaveCount(0);
 });

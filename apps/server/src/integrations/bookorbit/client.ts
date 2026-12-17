@@ -6,15 +6,19 @@
 // limitée à certaines bibliothèques (BookOrbit filtre alors lui-même livres,
 // chiffres et couvertures).
 //
-// Routes lisibles par une clé (relevé sur BookOrbit 3.12) : rayons du tableau
+// Routes lisibles par une clé (relevé sur BookOrbit 3.12, revu en 3.13) : rayons du tableau
 // de bord (`dashboard/scrollers/*`), bibliothèques et leurs statistiques,
 // couvertures, `auth/me`, `app-info` ; pour l'onglet Lecture (#508), parcours
 // (`POST books/query` et `libraries/{id}/books`, autorisés à une clé en
 // lecture), fiche et progression d'un livre, livres d'une série ou d'un auteur ;
 // pour la fiche d'un livre de Chaptarr (#528), recherche et identifiants ;
 // pour l'onglet « Mon BookOrbit » de la page Activité (#527), avec la clé
-// personnelle du compte, `user-statistics/summary` et `reading-heatmap`. Les widgets `dashboard/widgets/*` (lecture en cours,
-// série de jours…) et `user-statistics/activity-*` refusent les clés
+// personnelle du compte, `user-statistics/summary` et les routes de l'onglet
+// « My Reading » de BookOrbit 3.13 (`reading-year`, `reading-calendar`,
+// `reading-rhythm`, `genre-hours`, `where-you-stop`, `session-length`, #578 ;
+// BookOrbit 3.13 au moins), et ses livres (#579) : `user-statistics/nightstand`,
+// `reading-history` et son bilan, rayon `up-next-in-series`. Les widgets `dashboard/widgets/*` (lecture en
+// cours, série de jours…) et `user-statistics/activity-*` refusent les clés
 // (`API_KEY_ROUTE_FORBIDDEN`) et `libraries/overview` exige la permission
 // `manage_libraries` : ils ne sont pas utilisés.
 //
@@ -30,7 +34,9 @@
 
 import {
   BOOKORBIT_GROUP_LIMIT,
-  BOOKORBIT_STATS_DAYS,
+  BOOKORBIT_HISTORY_PAGE_SIZE,
+  BOOKORBIT_OUTCOMES,
+  BOOKORBIT_ROLLING_PERIOD,
   type BookorbitAuthor,
   type BookorbitAuthorsPage,
   type BookorbitBook,
@@ -38,8 +44,14 @@ import {
   type BookorbitBooksPage,
   type BookorbitBooksQuery,
   type BookorbitGroupsQuery,
+  type BookorbitHistoryPage,
+  type BookorbitHistoryQuery,
+  type BookorbitHistorySummary,
   type BookorbitLibrary,
   type BookorbitLibraryBook,
+  type BookorbitNightstand,
+  type BookorbitPeriodKey,
+  type BookorbitPeriodStats,
   type BookorbitReadingStats,
   type BookorbitRequest,
   type BookorbitRequestCounts,
@@ -71,6 +83,7 @@ import {
   type BookorbitCandidate,
   type BookorbitIdentifiers,
 } from './library';
+import { normalizeHistoryPage, normalizeHistorySummary, normalizeNightstand } from './mine';
 import {
   BookorbitRefusedError,
   countsParamsOf,
@@ -80,7 +93,8 @@ import {
   refusalOf,
   requestsParamsOf,
 } from './requests';
-import { normalizeReadingStats } from './stats';
+import { normalizePeriodStats } from './period';
+import { normalizeReadingCalendar, normalizeReadingStats } from './stats';
 import {
   BOOKORBIT_LIBRARY_UPLOAD,
   appendChunk,
@@ -260,12 +274,79 @@ export class BookorbitClient {
 
   async readingStats(): Promise<BookorbitReadingStats> {
     const summary = `${BOOKORBIT_API}/user-statistics/summary`;
-    const heatmap = `${BOOKORBIT_API}/user-statistics/reading-heatmap`;
-    const [rawSummary, rawHeatmap] = await Promise.all([
+    const calendar = `${BOOKORBIT_API}/user-statistics/reading-calendar`;
+    const [rawSummary, rawCalendar] = await Promise.all([
       this.http.get(summary),
-      this.http.get(heatmap, { days: BOOKORBIT_STATS_DAYS }),
+      this.http.get(calendar, { period: BOOKORBIT_ROLLING_PERIOD }),
     ]);
-    return normalizeReadingStats(rawSummary, rawHeatmap, { summary, heatmap });
+    return normalizeReadingStats(
+      rawSummary,
+      normalizeReadingCalendar(rawCalendar, calendar),
+      summary,
+    );
+  }
+
+  /**
+   * Statistiques d'une période du propriétaire de la clé (#578) : six routes
+   * de l'onglet « My Reading » de BookOrbit, lues ensemble.
+   */
+  async periodStats(period: BookorbitPeriodKey): Promise<BookorbitPeriodStats> {
+    const stats = `${BOOKORBIT_API}/user-statistics`;
+    const paths = {
+      year: `${stats}/reading-year`,
+      calendar: `${stats}/reading-calendar`,
+      rhythm: `${stats}/reading-rhythm`,
+      genres: `${stats}/genre-hours`,
+      stops: `${stats}/where-you-stop`,
+      sessions: `${stats}/session-length`,
+    };
+    const [year, calendar, rhythm, genres, stops, sessions] = await Promise.all(
+      [paths.year, paths.calendar, paths.rhythm, paths.genres, paths.stops, paths.sessions].map(
+        (path) => this.http.get(path, { period }),
+      ),
+    );
+    return normalizePeriodStats(
+      { year, calendar, rhythm, genres, stops, sessions },
+      period,
+      normalizeReadingCalendar(calendar, paths.calendar),
+      paths,
+    );
+  }
+
+  /** Livres en cours du propriétaire de la clé (#579), le plus récemment lu d'abord. */
+  async nightstand(): Promise<BookorbitNightstand> {
+    const path = `${BOOKORBIT_API}/user-statistics/nightstand`;
+    return normalizeNightstand(await this.http.get(path), path);
+  }
+
+  /** Tome suivant de chaque série commencée par le propriétaire de la clé (#579). */
+  upNext(limit = BOOKORBIT_SHELF_LIMIT): Promise<BookorbitLibraryBook[]> {
+    return this.#libraryShelf('up-next-in-series', limit);
+  }
+
+  /**
+   * Lectures finies du propriétaire de la clé (#579), la plus récente
+   * d'abord ; toutes les fins (BookOrbit ne donne que les terminées par défaut).
+   */
+  async history(query: BookorbitHistoryQuery): Promise<BookorbitHistoryPage> {
+    const path = `${BOOKORBIT_API}/reading-history`;
+    const params: Query = {
+      outcomes: query.outcome === 'all' ? BOOKORBIT_OUTCOMES.join(',') : query.outcome,
+      sort: 'newest',
+      offset: query.offset,
+      limit: BOOKORBIT_HISTORY_PAGE_SIZE,
+    };
+    if (query.year !== undefined) params.year = query.year;
+    return normalizeHistoryPage(await this.http.get(path, params), path);
+  }
+
+  /** Bilan des lectures d'une année (toutes les années sans `year`, #579). */
+  async historySummary(year?: number): Promise<BookorbitHistorySummary> {
+    const path = `${BOOKORBIT_API}/reading-history/summary`;
+    return normalizeHistorySummary(
+      await this.http.get(path, year === undefined ? {} : { year }),
+      path,
+    );
   }
 
   async #libraryStats(id: number) {

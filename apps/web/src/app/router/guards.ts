@@ -12,7 +12,8 @@
 //    page introuvable ; instance désactivée → accueil (message) ; non configuré
 //    → services des paramètres (admin) ou accueil (message) ; injoignable et
 //    hors index → index du service, qui affiche la bannière ; page réservée à
-//    l'écriture (`requiresWrite`) sans ce droit → index du service.
+//    l'écriture (`requiresWrite`) sans ce droit → index du service ; fonction
+//    du service désactivée (`enabledWhen`) → page introuvable.
 
 import {
   isInstanceType,
@@ -139,6 +140,10 @@ export function resolveServiceAccess(
   }
 
   if (!isConfigured(services, service)) return notConfigured(session.isAdmin, label);
+
+  if (to.meta.enabledWhen?.(services) === false) {
+    return { to: { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') } } };
+  }
 
   if (
     to.meta.requiresWrite === true &&

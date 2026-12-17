@@ -1,6 +1,6 @@
 # BookOrbit verbinden
 
-[BookOrbit](https://github.com/bookorbit/bookorbit) ist ein selbst gehosteter Leseserver für E-Books und Hörbücher. Hubarr liest ihn, um deine Bibliotheken auf seinen Seiten unter **Bücher** zu durchsuchen, deine neuesten Bücher und deine aktuelle Lektüre auf der [Startseite](./dashboard.md) zu zeigen, und verfolgt seinen Zustand und seine Updates auf der Seite [Monitoring](./monitoring.md). Seine Seite unter **Anfragen** listet die Buchanfragen deiner BookOrbit-Benutzer auf und lässt dich sie genehmigen oder ablehnen: Das ist die einzige Änderung, die Hubarr je in BookOrbit vornimmt. Unterstützt wird BookOrbit **3.12 und neuer**. Mit seinem eigenen persönlichen API-Schlüssel sieht jedes Konto seine Lesestatistiken im Tab **Mein BookOrbit** der Seite [Aktivität](./aktivitaet.md#eine-seite-zusammengefuhrte-daten).
+[BookOrbit](https://github.com/bookorbit/bookorbit) ist ein selbst gehosteter Leseserver für E-Books und Hörbücher. Hubarr liest ihn, um deine Bibliotheken auf seinen Seiten unter **Bücher** zu durchsuchen, deine neuesten Bücher und deine aktuelle Lektüre auf der [Startseite](./dashboard.md) zu zeigen, und verfolgt seinen Zustand und seine Updates auf der Seite [Monitoring](./monitoring.md). Seine Seite unter **Anfragen** listet die Buchanfragen deiner BookOrbit-Benutzer auf und lässt dich sie genehmigen oder ablehnen: Das ist die einzige Änderung, die Hubarr je in BookOrbit vornimmt. Unterstützt wird BookOrbit **3.13 und neuer**. Mit seinem eigenen persönlichen API-Schlüssel sieht jedes Konto seine Lesestatistiken, seine gerade gelesenen Bücher und seinen Leseverlauf im Tab **Mein BookOrbit** der Seite [Aktivität](./aktivitaet.md#eine-seite-zusammengefuhrte-daten).
 
 ## Den Dienst hinzufügen
 
@@ -54,6 +54,8 @@ Abgesehen von den Anfragen liest Hubarr BookOrbit nur: Lesen und das Ändern des
 
 Im Menü funktioniert **Anfragen** wie **Bücher**: Wird auch [Seerr](./seerr.md) angezeigt, ist es eine Gruppe mit einer Zeile **Seerr** und einer Zeile **BookOrbit**; mit nur einem der beiden öffnet **Anfragen** ihn direkt. Die BookOrbit-Anfrageseite (`/demandes/bookorbit`) trägt den Titel **Anfragen**, mit BookOrbit und der Zahl der zu bearbeitenden Anfragen unter dem Titel, wie die Seerr-Anfragen; werden beide angezeigt, wechselt dort ein Auswahlfeld zwischen Seerr und BookOrbit (auf dem Handy unter dem Titel).
 
+Die Anfragen sind aktiv, sobald BookOrbit eingerichtet ist. Um sie auszublenden, entferne den Haken bei **Buchanfragen** in **Einstellungen → Dienste → BookOrbit** und speichere: BookOrbit verschwindet aus Menü und Auswahlfeld **Anfragen**, seine Anfrageseite lässt sich nicht mehr öffnen, und seine Anfragen werden weder geprüft noch gemeldet. Die anderen BookOrbit-Seiten und -Widgets bleiben verfügbar.
+
 Die Seite zeigt die Freigabewarteschlange von BookOrbit in vier Abschnitten, jeweils mit der Zahl ihrer Anfragen: **Zu bearbeiten** (ausstehende Anfragen, die älteste zuerst, genehmigte, noch nicht gesuchte Anfragen und Anfragen, die fehlgeschlagen sind oder in BookOrbit geprüft werden müssen), **In Bearbeitung** (Suche, Download mit Fortschritt, Import), **Verfügbar** und **Geschlossen** (abgelehnt oder storniert); die letzten drei zeigen die neueste zuerst. Ein Suchfeld (Titel oder Autor; auf dem Handy oben am Bildschirm) und der **Medientyp** (**Alle**, **Bücher**, **Hörbücher**) grenzen die Liste ein, 20 Anfragen pro Seite.
 
 Jede Anfrage zeigt Titel, Autoren, Reihe, Jahr, Format, wer sie wann gestellt hat und die Notiz des Anfragenden. Eine Anfrage, die in deiner Bibliothek angekommen ist, öffnet die Seite des Buchs.
@@ -76,11 +78,29 @@ Der Tab **Mein BookOrbit** der Seite [Aktivität](./aktivitaet.md) (`/activite/m
 
 Um deinen Schlüssel hinzuzufügen, erstelle in BookOrbit einen API-Schlüssel, während du mit **deinem eigenen** BookOrbit-Konto angemeldet bist (ein Schlüssel **mit Lesezugriff** genügt), füge ihn dann in die Karte **BookOrbit** deines **Profils** ein und klicke auf **Speichern**. Hubarr prüft ihn zuerst bei BookOrbit: Ein Schlüssel, den BookOrbit ablehnt, wird nicht gespeichert. Die Karte zeigt dann das BookOrbit-Konto des Schlüssels; der Schlüssel selbst wird nie wieder angezeigt. **Schlüssel entfernen** löscht ihn, und Tab und Widget verschwinden.
 
-Der Tab zeigt:
+Der Tab zeigt zuerst den aktuellen Stand:
 
 - sechs Kacheln: die Lesezeit heute und in den letzten 7 Tagen (mit der Veränderung gegenüber den 7 Tagen davor), die aktuelle Serie von Lesetagen (mit der längsten des Jahres), die Zahl der Lesetage im Jahr, die beendeten Bücher (mit den begonnenen) und der durchschnittliche Fortschritt der geöffneten Bücher;
-- die Lesezeit pro Tag der letzten 30 Tage;
-- eine Heatmap des Jahres, ein Feld pro Tag, umso dunkler, je mehr an dem Tag gelesen wurde; beim Überfahren eines Tages erscheinen seine Lesezeit und die Zahl der Sitzungen.
+- die Lesezeit pro Tag der letzten 30 Tage.
+
+Danach wählt unter **Im Zeitraum** eine Auswahl die **letzten 12 Monate** (Standard) oder eines der Jahre, in denen du in BookOrbit gelesen hast, und der Rest des Tabs folgt ihr:
+
+- vier Kacheln als Bilanz: die Lesezeit (mit der Veränderung gegenüber dem gleich langen Zeitraum davor), die beendeten Bücher (mit deinem Leseziel in BookOrbit oder dem Tag, an dem du es erreicht hast), die Lesetage von den Tagen des Zeitraums und die längste Serie von Lesetagen (mit dem Tag, an dem sie endete);
+- ein Kalender des Zeitraums, ein Feld pro Tag, umso dunkler, je mehr an dem Tag gelesen wurde; beim Überfahren eines Tages erscheinen seine Lesezeit und die Zahl der Sitzungen;
+- **Leserhythmus**: eine Zeile pro Wochentag und ein Feld pro Stunde, umso dunkler, je mehr du zu dieser Zeit liest, mit deiner meistgelesenen Zeit;
+- **Sitzungsdauer**: deine typische Sitzung (die Hälfte deiner Lesezeit fiel auf Sitzungen dieser Länge oder kürzer), deine Sitzungen nach Dauer (unter 15 Min., 15 bis 30 Min., 30 Min. bis 1 Std., 1 Std. oder mehr) und die typische Sitzung jeder Woche;
+- **Genres und Autoren**: die sechs Genres, die du am meisten liest (jedes Buch zählt unter seinem Hauptgenre), ihr Anteil an deiner Lesezeit und ihre wichtigsten Autoren;
+- **Wo Ihre Bücher enden**: wie viele der im Zeitraum begonnenen Bücher 25, 50 und 75 % überschritten haben und wie viele du beendet hast, für alle Bücher, das Lesen oder das Hören, neben dem Zeitraum davor.
+
+Diese Zahlen stammen von BookOrbit, das die Tage in deiner BookOrbit-Zeitzone zählt.
+
+Der Tab listet auch deine Bücher, mit demselben Schlüssel gelesen:
+
+- **Gerade gelesen**, unter den Kacheln: die fünf zuletzt gelesenen Bücher, dann alle (höchstens 25; BookOrbit zeigt die übrigen), mit Fortschritt, geschätzter Restzeit in deinem Tempo, letzter Lektüre, Lesen oder Hören und **Liegen geblieben** für ein Buch, das seit mehr als 14 Tagen nicht geöffnet wurde;
+- **Weiter in deinen Reihen**: der nächste Band jeder begonnenen Reihe, als Reihe von Covern;
+- **Verlauf**, ganz unten: deine beendeten Lektüren, für alle Jahre oder ein Jahr, mit einer Bilanz (beendete Lektüren und dein BookOrbit-Leseziel oder deine erneuten Lektüren, Lesezeit, gelesene Seiten, durchschnittliche Bewertung) und einem Filter nach dem Ende der Lektüre (**Beendet**, **Überflogen**, **Abgebrochen**, mit ihrer Anzahl). Die Lektüren sind nach Monat geordnet, 50 auf einmal (**Mehr laden** für die nächsten), mit Daten, Nummer bei einer erneuten Lektüre, erreichtem Fortschritt einer unterbrochenen Lektüre, Dauer, Sitzungen und Bewertung.
+
+Die Cover liefert Hubarr mit deinem Schlüssel. Mit **Lesen**-Zugriff auf BookOrbit öffnet ein Buch seine BookOrbit-Seite in Hubarr; ein seither aus deiner Bibliothek entferntes Buch behält seine Zeile, ohne Cover.
 
 Ein Widget **Lesestatistiken** in der Gruppe **Bücher** von **Widget hinzufügen** zeigt die aktuelle Serie, die Lesezeit der letzten 7 Tage und die Lesezeit pro Tag über 30 Tage (bei einem Widget mit einer Zeile nur das Diagramm); sein Link öffnet den Tab.
 
@@ -88,7 +108,7 @@ Einige Details:
 
 - die Karte **BookOrbit** des Profils wird Konten mit mindestens der Zugriffsstufe [**Persönlich**](./benutzer.md#zugriffsstufen) auf BookOrbit angeboten; Tab und Widget erscheinen erst, wenn ein persönlicher Schlüssel gespeichert ist. **Persönlich** gibt sonst nichts: Die Seiten **Bücher** und **Anfragen** von BookOrbit erfordern **Lesen**-Zugriff. Ist es der einzige Tab, zeigt die Seite **Aktivität** ihn allein;
 - die Tage folgen dem Kalender von BookOrbit; die aktuelle Serie zählt ab heute, oder ab gestern, solange heute noch nichts gelesen wurde;
-- BookOrbit wird höchstens einmal pro Minute gelesen;
+- BookOrbit wird höchstens einmal pro Minute gelesen, außer dem Verlauf, der beim Öffnen und bei jedem „Mehr laden“ gelesen wird;
 - ohne Lektüre im ganzen Jahr sagt der Tab das, statt leere Diagramme zu zeigen.
 
 ## Monitoring

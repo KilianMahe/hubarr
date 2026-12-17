@@ -24,6 +24,7 @@ import {
 import { basePath } from '../base-path';
 import { installScrollReset } from './scroll';
 import { SETTINGS_SERVICES_LOCATION } from '../service-admin';
+import { bookorbitRequestsEnabled } from '../services';
 import { BAZARR_TABS } from '../../features/bazarr/bazarr-nav';
 import {
   ACTIVITY_ROUTES,
@@ -91,6 +92,8 @@ declare module 'vue-router' {
     requiresAnyService?: ServiceId[];
     /** Page ouverte aussi sans les services de `requiresAnyService` (« Mon BookOrbit », #527). */
     availableWhen?: (services: BootstrapServices) => boolean;
+    /** Fonction du service désactivable (demandes de BookOrbit, #576) : sinon page introuvable. */
+    enabledWhen?: (services: BootstrapServices) => boolean;
     /** Page d'administration Radarr/Sonarr (P3b, `admin-pages.ts`). */
     adminPage?: string;
     /** Section d'une vue Seerr partagée entre plusieurs pages (P3f). */
@@ -780,7 +783,11 @@ export const routes: RouteRecordRaw[] = [
         path: 'demandes/bookorbit',
         name: 'bookorbit-requests',
         component: () => import('../../features/bookorbit/BookorbitRequestsView.vue'),
-        meta: { service: 'bookorbit', titleKey: 'sidebar.nav.requests' },
+        meta: {
+          service: 'bookorbit',
+          titleKey: 'sidebar.nav.requests',
+          enabledWhen: bookorbitRequestsEnabled,
+        },
       },
       // Prowlarr (P3c), aux URL de l'original.
       {

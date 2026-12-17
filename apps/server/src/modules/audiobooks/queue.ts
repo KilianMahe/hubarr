@@ -85,7 +85,6 @@ export function queuedDownloads(db: DbExecutor, withImport: boolean): DownloadRo
   return [...latestDownloads(db, candidates).values()].filter((row) => {
     switch (row.state) {
       case 'downloading':
-        // Disparu du client (`download_missing`) : hors de la file.
         return row.importError === null;
       case 'importing':
         return true;

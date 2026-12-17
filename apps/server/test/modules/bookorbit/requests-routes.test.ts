@@ -5,7 +5,7 @@
 // minute, revérifiée pour une nouvelle clé), décisions (corps envoyé, journal
 // d'activité), refus de BookOrbit traduits (permission, lecture seule, demande
 // déjà décidée, bibliothèque manquante, 404), droits (lecture pour la liste,
-// écriture pour décider) et CSRF.
+// écriture pour décider), CSRF et demandes désactivées (#576, 404).
 
 import {
   bookorbitRequestSchema,
@@ -203,6 +203,16 @@ describe('BookOrbit : demandes de livres', () => {
   afterEach(async () => {
     await app.close();
     await agent.close();
+  });
+
+  it('demandes désactivées (#576) : 404 sans appel à BookOrbit', async () => {
+    applyServicePatch(database.db, 'bookorbit', { requests: false });
+    const list = await browser.get('/api/demandes/bookorbit');
+    expect(list.statusCode).toBe(404);
+    expect(list.json<ApiErrorBody>().code).toBe('NOT_FOUND');
+    const decision = await browser.post('/api/demandes/bookorbit/1/approuver', {});
+    expect(decision.statusCode).toBe(404);
+    expect(fake.calls).toEqual([]);
   });
 
   it('file : paramètres envoyés, demandes normalisées, compteurs, clé en écriture', async () => {

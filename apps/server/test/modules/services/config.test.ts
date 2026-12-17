@@ -9,6 +9,7 @@ import type { AppDatabase } from '../../../src/db/client';
 import { createInstance, setInstanceEnabled } from '../../../src/modules/instances/instances';
 import {
   applyServicePatch,
+  isBookorbitRequestsEnabled,
   isServiceConfigured,
   isServiceDisabled,
   readServiceConfig,
@@ -123,6 +124,7 @@ describe('applyServicePatch', () => {
       password: '',
       enabled: true,
       allowSelfSigned: false,
+      requests: true,
     });
     expect(readServiceConfig(db, 'tautulli')).toMatchObject({ url: 'http://t', apiKey: 'k2' });
   });
@@ -140,6 +142,24 @@ describe('applyServicePatch', () => {
     });
     applyServicePatch(db, 'truenas', { allowSelfSigned: false });
     expect(readServiceConfig(db, 'truenas').allowSelfSigned).toBe(false);
+  });
+
+  it('« demandes de livres » : option de BookOrbit seulement, cochée par défaut', () => {
+    const db = database.db;
+    applyServicePatch(db, 'prowlarr', { url: 'http://p', apiKey: 'k', requests: false });
+    expect(readServiceConfig(db, 'prowlarr').requests).toBe(true);
+    applyServicePatch(db, 'bookorbit', { url: 'http://b', apiKey: 'bok_k' });
+    expect(readServiceConfig(db, 'bookorbit').requests).toBe(true);
+    expect(isBookorbitRequestsEnabled(db)).toBe(true);
+    applyServicePatch(db, 'bookorbit', { requests: false });
+    applyServicePatch(db, 'bookorbit', { url: 'http://b2' });
+    expect(readServiceConfig(db, 'bookorbit')).toMatchObject({ url: 'http://b2', requests: false });
+    expect(isBookorbitRequestsEnabled(db)).toBe(false);
+    applyServicePatch(db, 'bookorbit', { requests: true });
+    expect(isBookorbitRequestsEnabled(db)).toBe(true);
+    // BookOrbit désactivé : demandes indisponibles, option gardée.
+    applyServicePatch(db, 'bookorbit', { enabled: false });
+    expect(isBookorbitRequestsEnabled(db)).toBe(false);
   });
 
   it('ignore les champs que le service n’a pas, et l’interrupteur de Gluetun', () => {

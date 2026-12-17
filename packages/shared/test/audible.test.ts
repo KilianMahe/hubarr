@@ -15,7 +15,13 @@ describe('statut d’un tome', () => {
 
   it('en téléchargement : téléchargement en cours, fini ou en import', () => {
     for (const download of ['downloading', 'completed', 'importing']) {
-      expect(audibleBookStatus({ ...base, download, monitored: false })).toBe('downloading');
+      expect(audibleBookStatus({ ...base, download })).toBe('downloading');
+    }
+  });
+
+  it('non suivi avant le téléchargement : en cours ou en échec, le tome reste non suivi', () => {
+    for (const download of ['downloading', 'completed', 'importing', 'failed']) {
+      expect(audibleBookStatus({ ...base, download, monitored: false })).toBe('unmonitored');
     }
   });
 

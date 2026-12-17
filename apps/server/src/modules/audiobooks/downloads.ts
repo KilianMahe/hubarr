@@ -50,6 +50,8 @@ export const DOWNLOAD_ERRORS = [
   'removed',
   /** Retiré de la file et version écartée (#539) : une autre version est cherchée. */
   'rejected',
+  /** Supprimé du client hors de Hubarr (#582) : plus cherché par la recherche planifiée. */
+  'missing',
 ] as const;
 export type DownloadError = (typeof DOWNLOAD_ERRORS)[number];
 

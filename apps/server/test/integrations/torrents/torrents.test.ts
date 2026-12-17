@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   listTorrents,
   readTorrentFile,
+  roundProgress,
   sanitizeHashes,
   splitAddUrls,
   validateTorrentUrls,
@@ -323,6 +324,27 @@ describe('Transmission', () => {
       eta: null,
       state: 'seeding',
     });
+  });
+});
+
+describe('progression (#572)', () => {
+  it('n’atteint la fin qu’au téléchargement réellement fini', () => {
+    expect(roundProgress(99.95, 100, 1)).toBe(99.9);
+    expect(roundProgress(99.999, 100, 1)).toBe(99.9);
+    expect(roundProgress(100, 100, 1)).toBe(100);
+    expect(roundProgress(45.67, 100, 1)).toBe(45.7);
+    expect(roundProgress(0.9996, 1, 3)).toBe(0.999);
+    expect(roundProgress(1, 1, 3)).toBe(1);
+    expect(roundProgress(0, 1, 3)).toBe(0);
+  });
+
+  it('torrent presque fini : jamais annoncé à 100 % (qBittorrent, Transmission, Deluge)', () => {
+    expect(normalizeQbitTorrent({ hash: 'h', progress: 0.9995 }).progress).toBe(99.9);
+    expect(normalizeQbitTorrent({ hash: 'h', progress: 1 }).progress).toBe(100);
+    expect(normalizeTransmissionTorrent({ hashString: H40, percentDone: 0.9997 }).progress).toBe(
+      99.9,
+    );
+    expect(normalizeDelugeTorrent(H40, { progress: 99.96 }).progress).toBe(99.9);
   });
 });
 

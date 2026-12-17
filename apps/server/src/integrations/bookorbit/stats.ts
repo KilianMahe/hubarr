@@ -1,45 +1,65 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Statistiques de lecture de BookOrbit (#527), relevées sur BookOrbit 3.12
-// avec une clé en lecture seule :
+// Statistiques de lecture de BookOrbit (#527, #578), relevées sur BookOrbit
+// 3.13 avec une clé en lecture seule :
 // - `GET user-statistics/summary` → `{ trackedBooks, startedBooks,
 //   inProgressBooks, completedBooks, meanProgressPercent }`, d'après le statut
 //   de lecture des livres (statut posé à la main compris) ;
-// - `GET user-statistics/reading-heatmap?days=N` → un élément par jour, du
-//   plus ancien à aujourd'hui, jours vides compris : `{ day, readingSeconds,
-//   progressDelta, eventsCount, bySource }` (`eventsCount` = sessions ;
-//   `progressDelta` peut être négatif après une relecture, il n'est pas repris).
-// `daily-reading` donne les mêmes jours sans les jours vides : il n'est pas
-// appelé. La semaine et la série de jours se calculent ici, les routes de
-// BookOrbit qui les donnent (`activity-overview`, widgets) refusant les clés.
+// - `GET user-statistics/reading-calendar?period=…` → `{ period, days, parts }`,
+//   jours lus seulement (`readingSeconds`, `listeningSeconds`,
+//   `sessionsCount`) : les jours vides sont complétés ici. La semaine et les
+//   séries de jours de « Mon BookOrbit » (et du widget de l'accueil) se
+//   calculent sur les 12 derniers mois.
+// Les autres routes de l'onglet « My Reading » de BookOrbit (bilan, rythme,
+// genres, abandons, sessions) sont normalisées dans `period.ts`.
 
 import type { BookorbitReadingDay, BookorbitReadingStats } from '@hubarr/shared';
 import { invalid, isRecord, num, text } from './normalize';
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-const count = (value: unknown): number => {
+export const count = (value: unknown): number => {
   const n = num(value);
   return n === null || n < 0 ? 0 : Math.round(n);
 };
 
-/** Jours de la carte de chaleur, triés ; jours illisibles écartés. */
-export function normalizeReadingDays(raw: unknown, path: string): BookorbitReadingDay[] {
-  if (!Array.isArray(raw)) throw invalid(path);
-  return raw
-    .flatMap((item) => {
-      if (!isRecord(item)) return [];
-      const day = text(item.day);
-      if (day === null || !DAY.test(day)) return [];
-      return [{ day, seconds: count(item.readingSeconds), sessions: count(item.eventsCount) }];
-    })
-    .sort((a, b) => a.day.localeCompare(b.day));
-}
-
 /** Jour `AAAA-MM-JJ` qui suit (calendrier UTC, sans heure). */
-function nextDay(day: string): string {
+export function nextDay(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 1);
   return date.toISOString().slice(0, 10);
+}
+
+/** Garde-fou de la période complétée (dix ans). */
+const MAX_CALENDAR_DAYS = 3650;
+
+/**
+ * Jours de `reading-calendar` : un jour par élément, de `period.startDay` à
+ * `period.today` (ou `period.endDay` pour une année passée), jours vides
+ * compris ; lecture et écoute additionnées.
+ */
+export function normalizeReadingCalendar(raw: unknown, path: string): BookorbitReadingDay[] {
+  if (!isRecord(raw) || !isRecord(raw.period) || !Array.isArray(raw.days)) throw invalid(path);
+  const start = text(raw.period.startDay);
+  const today = text(raw.period.today);
+  const endDay = text(raw.period.endDay);
+  const end = today === null || (endDay !== null && endDay < today) ? endDay : today;
+  if (start === null || end === null || !DAY.test(start) || !DAY.test(end)) throw invalid(path);
+  const read = new Map<string, BookorbitReadingDay>();
+  for (const item of raw.days) {
+    if (!isRecord(item)) continue;
+    const day = text(item.day);
+    if (day === null || !DAY.test(day)) continue;
+    read.set(day, {
+      day,
+      seconds: count(item.readingSeconds) + count(item.listeningSeconds),
+      sessions: count(item.sessionsCount),
+    });
+  }
+  const days: BookorbitReadingDay[] = [];
+  for (let day = start; day <= end && days.length < MAX_CALENDAR_DAYS; day = nextDay(day)) {
+    days.push(read.get(day) ?? { day, seconds: 0, sessions: 0 });
+  }
+  return days;
 }
 
 /**
@@ -80,14 +100,17 @@ export function readingStreaks(days: readonly BookorbitReadingDay[]): {
 const sum = (days: readonly BookorbitReadingDay[]) =>
   days.reduce((total, day) => total + day.seconds, 0);
 
-/** Statistiques de « Mon BookOrbit » (Activité) : résumé BookOrbit + jours de la carte de chaleur. */
+/**
+ * Statistiques de « Mon BookOrbit » (Activité) : résumé BookOrbit + jours
+ * des 12 derniers mois (`normalizeReadingCalendar`), le dernier étant
+ * aujourd'hui.
+ */
 export function normalizeReadingStats(
   summary: unknown,
-  heatmap: unknown,
-  paths: { summary: string; heatmap: string },
+  days: BookorbitReadingDay[],
+  summaryPath: string,
 ): BookorbitReadingStats {
-  if (!isRecord(summary)) throw invalid(paths.summary);
-  const days = normalizeReadingDays(heatmap, paths.heatmap);
+  if (!isRecord(summary)) throw invalid(summaryPath);
   const streaks = readingStreaks(days);
   const mean = num(summary.meanProgressPercent) ?? 0;
   return {

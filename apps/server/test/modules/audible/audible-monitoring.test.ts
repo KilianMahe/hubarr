@@ -135,6 +135,73 @@ describe('présence dans BookOrbit', () => {
     expect(both.matchAll(tomes)).toEqual([22, 23]);
   });
 
+  it('livre pris par erreur rendu à son tome quand un autre reconnaît le premier (#582)', () => {
+    const tome = (asin: string, title: string, sequence: string) => ({
+      asin,
+      title,
+      authors: 'Shirtaloon',
+      series: { name: 'He Who Fights with Monsters', sequence },
+    });
+    // Titré « 6 » mais numéroté 9 ; le vrai tome 6, lui, n'a que la série.
+    const index = new PresenceIndex([
+      {
+        id: 40,
+        title: 'He Who Fights with Monsters 6: A LitRPG Adventure',
+        authors: ['Shirtaloon, Travis Deverell'],
+        series: 'He Who Fights with Monsters',
+        seriesIndex: '9',
+      },
+      {
+        id: 41,
+        title: 'He Who Fights With Monsters, Book 6',
+        authors: ['Shirtaloon, Travis Deverell'],
+        series: 'He Who Fights with Monsters',
+        seriesIndex: '6',
+      },
+    ]);
+    expect(
+      index.matchAll([
+        tome('B0A', 'He Who Fights with Monsters 6', '6'),
+        tome('B0B', 'He Who Fights with Monsters 9', '9'),
+      ]),
+    ).toEqual([41, 40]);
+  });
+
+  it('auteurs regroupés dans un seul nom par BookOrbit : reconnus par la série', () => {
+    const grouped = new PresenceIndex([
+      {
+        id: 30,
+        title: 'Mother of Learning Arc 1',
+        authors: ['nobody103 & Domagoj Kurmaic'],
+        series: 'Mother of Learning',
+        seriesIndex: '1',
+      },
+      {
+        id: 31,
+        title: 'He Who Fights With Monsters, Book 2',
+        authors: ['Shirtaloon, Travis Deverell'],
+        series: 'He Who Fights with Monsters',
+        seriesIndex: '2',
+      },
+    ]);
+    expect(
+      grouped.match({
+        asin: 'B09MXJQG1Z',
+        title: 'Mother of Learning Arc 1',
+        authors: 'Domagoj Kurmaić',
+        series: { name: 'Mother of Learning', sequence: '1' },
+      }),
+    ).toBe(30);
+    expect(
+      grouped.match({
+        asin: '1774249162',
+        title: 'He Who Fights with Monsters 2',
+        authors: 'Shirtaloon .',
+        series: { name: 'He Who Fights with Monsters', sequence: '2' },
+      }),
+    ).toBe(31);
+  });
+
   it('même titre d’un autre auteur, ou sans auteur : absent', () => {
     expect(
       index.match({ asin: 'B0PHARE199', title: 'Le Dernier Gardien', authors: 'Maëlle Kerbrat' }),

@@ -230,7 +230,7 @@ test('noms accessibles : demandes BookOrbit', async ({ page }) => {
   }
 });
 
-// #527 : « Mon BookOrbit » d'Activité, avec la clé personnelle du compte.
+// #527, #579 : « Mon BookOrbit » d'Activité (statistiques et livres), avec la clé personnelle du compte.
 test('noms accessibles : Mon BookOrbit', async ({ page }) => {
   const csrf = async () =>
     ((await (await page.request.get('/api/auth/csrf')).json()) as { token: string }).token;
@@ -242,6 +242,11 @@ test('noms accessibles : Mon BookOrbit', async ({ page }) => {
   try {
     await page.goto('/activite/mon-bookorbit');
     await expect(page.getByTestId('reading-heatmap')).toBeVisible();
+    await expect(page.getByTestId('reading-stops')).toBeVisible();
+    // Livres du compte (#579) : en cours, suite des séries, historique.
+    await expect(page.getByTestId('reading-nightstand-book').first()).toBeVisible();
+    await expect(page.getByTestId('reading-up-next-book').first()).toBeVisible();
+    await expect(page.getByTestId('reading-history-item').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(await unnamedControls(page)).toEqual([]);
   } finally {

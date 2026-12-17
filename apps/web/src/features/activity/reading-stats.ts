@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Statistiques de lecture BookOrbit du compte (#527), lues avec sa clé
 // personnelle : onglet « Mon BookOrbit » de la page Activité et widget de
-// l'accueil (le serveur garde la réponse une minute par compte), et fonctions pures de mise en forme, testées hors
-// composant (grille de la carte de chaleur, niveaux, tendance de la semaine).
+// l'accueil (le serveur garde la réponse une minute par compte), statistiques
+// d'une période (#578), et fonctions pures de mise en forme, testées hors
+// composant (grille de la carte de chaleur et du rythme, niveaux, tendance,
+// entonnoir des abandons).
 
-import { bookorbitReadingStatsSchema, type BookorbitReadingDay } from '@hubarr/shared';
-import { useQuery } from '@tanstack/vue-query';
-import { toValue, type MaybeRefOrGetter } from 'vue';
+import {
+  bookorbitPeriodStatsSchema,
+  bookorbitReadingStatsSchema,
+  type BookorbitPeriodKey,
+  type BookorbitPeriodStats,
+  type BookorbitReadingDay,
+  type BookorbitStopFunnel,
+} from '@hubarr/shared';
+import { keepPreviousData, useQuery } from '@tanstack/vue-query';
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { api } from '../../app/api/client';
 
 export const READING_STATS_KEY = ['bookorbit', 'my-stats'] as const;
@@ -19,6 +28,22 @@ export function useReadingStats(enabled: MaybeRefOrGetter<boolean> = true) {
     staleTime: 60_000,
     retry: false,
     enabled: () => toValue(enabled),
+  });
+}
+
+/** Statistiques d'une période (#578) ; la période précédente reste affichée pendant la lecture d'une autre. */
+export function usePeriodStats(period: MaybeRefOrGetter<BookorbitPeriodKey>) {
+  return useQuery({
+    queryKey: computed(() => [...READING_STATS_KEY, 'period', toValue(period)] as const),
+    queryFn: ({ signal }) =>
+      api.get(
+        `/api/activite/mon-bookorbit/periode?period=${encodeURIComponent(toValue(period))}`,
+        bookorbitPeriodStatsSchema,
+        signal,
+      ),
+    staleTime: 60_000,
+    retry: false,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -77,8 +102,67 @@ export function monthStarts(
   });
 }
 
-/** Évolution des 7 derniers jours sur les 7 d'avant (en %), `null` sans semaine précédente. */
+/**
+ * Évolution d'une durée sur la précédente (en %), `null` sans durée
+ * précédente : 7 derniers jours sur les 7 d'avant, période sur la précédente.
+ */
 export function weekTrend(week: number, previous: number): number | null {
   if (previous <= 0) return null;
   return Math.round(((week - previous) / previous) * 100);
+}
+
+/** Une case du rythme de lecture : durée (lecture + écoute) et sessions. */
+export interface RhythmCell {
+  weekday: number;
+  hour: number;
+  seconds: number;
+  sessions: number;
+}
+
+/** Grille du rythme : sept lignes (lundi d'abord) de 24 heures, cases vides comprises. */
+export function rhythmGrid(cells: BookorbitPeriodStats['rhythm']): RhythmCell[][] {
+  const grid = Array.from({ length: 7 }, (_, weekday) =>
+    Array.from({ length: 24 }, (_, hour) => ({ weekday, hour, seconds: 0, sessions: 0 })),
+  );
+  for (const cell of cells) {
+    const target = grid[cell.weekday]?.[cell.hour];
+    if (target === undefined) continue;
+    target.seconds += cell.readingSeconds + cell.listeningSeconds;
+    target.sessions += cell.sessions;
+  }
+  return grid;
+}
+
+/** Case la plus lue du rythme, `null` sans lecture. */
+export function rhythmPeak(grid: readonly RhythmCell[][]): RhythmCell | null {
+  let peak: RhythmCell | null = null;
+  for (const row of grid) {
+    for (const cell of row) if (cell.seconds > (peak?.seconds ?? 0)) peak = cell;
+  }
+  return peak;
+}
+
+/** Étapes de l'entonnoir des abandons. */
+export const STOP_STAGES = ['started', 'reached25', 'reached50', 'reached75', 'finished'] as const;
+export type StopStage = (typeof STOP_STAGES)[number];
+
+/**
+ * Lignes de l'entonnoir : livres arrivés à chaque étape, en % des livres
+ * commencés, et nombre de la période précédente.
+ */
+export function funnelRows(
+  current: BookorbitStopFunnel,
+  previous: BookorbitStopFunnel,
+): { stage: StopStage; count: number; percent: number; previous: number }[] {
+  return STOP_STAGES.map((stage) => ({
+    stage,
+    count: current[stage],
+    percent: current.started > 0 ? Math.round((current[stage] / current.started) * 100) : 0,
+    previous: previous[stage],
+  }));
+}
+
+/** Part d'une durée dans un total, en % arrondi (0 sans total). */
+export function share(seconds: number, total: number): number {
+  return total > 0 ? Math.round((seconds / total) * 100) : 0;
 }

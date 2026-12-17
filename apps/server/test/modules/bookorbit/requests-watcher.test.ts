@@ -3,7 +3,7 @@
 // notification, nouvelle demande en attente et demande devenue disponible
 // notifiées une fois, redémarrage sans rafale, clé sans la permission des
 // demandes (rien, repère inchangé), BookOrbit injoignable (erreur, repère
-// gardé) ou retiré (repère oublié).
+// gardé), retiré ou demandes désactivées (repère oublié).
 
 import type { NotificationEvent } from '@hubarr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -142,5 +142,18 @@ describe('sondeur des demandes BookOrbit', () => {
     applyServicePatch(current.database.db, 'bookorbit', { url: '', apiKey: '' });
     await current.app.bookorbitWatch.tick();
     expect(getSetting(current.database.db, SETTING_KEYS.bookorbitRequestsSeen)).toBeUndefined();
+  });
+
+  it('demandes désactivées (#576) : aucune notification, repère oublié', async () => {
+    const current = await open();
+    pending = [request(3, 'pending')];
+    await current.app.bookorbitWatch.tick();
+    expect(getSetting(current.database.db, SETTING_KEYS.bookorbitRequestsSeen)).toBeDefined();
+
+    applyServicePatch(current.database.db, 'bookorbit', { requests: false });
+    pending = [request(3, 'pending'), request(4, 'pending')];
+    await current.app.bookorbitWatch.tick();
+    expect(getSetting(current.database.db, SETTING_KEYS.bookorbitRequestsSeen)).toBeUndefined();
+    expect(emitted).toEqual([]);
   });
 });

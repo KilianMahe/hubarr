@@ -268,6 +268,26 @@ describe('échecs', () => {
     });
   });
 
+  it('« Effacer l’échec » (#582) : échecs supprimés, tome sans téléchargement, journal', async () => {
+    const { env, followId } = await searched();
+    env.prowlarr.on('GET', '/1/download', { message: 'indexer down' }, 500);
+    expect((await env.browser.post(downloadUrl(followId), { guid: 'best' })).statusCode).toBe(502);
+    const dismissUrl = downloadUrl(followId).replace(/telecharger$/, 'effacer-echec');
+    const response = await env.browser.post(dismissUrl, {});
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ dismissed: true });
+    expect(rows(env)).toEqual([]);
+    const follows = audibleFollowsResponseSchema.parse(
+      (await env.browser.get('/api/audible')).json(),
+    );
+    expect(follows.follows[0]?.books[0]?.download).toBeNull();
+    expect(
+      env.database.db.select().from(auditLog).where(eq(auditLog.action, 'audiobook.dismiss')).all(),
+    ).toEqual([expect.objectContaining({ success: true, service: 'qbittorrent' })]);
+    // Plus rien à effacer.
+    expect((await env.browser.post(dismissUrl, {})).json()).toEqual({ dismissed: false });
+  });
+
   it('fichier illisible : `invalid_release` ; client qui refuse : `client_failed`', async () => {
     const { env, qbit, followId } = await searched();
     env.prowlarr.onCall('GET', '/1/download', () => ({ status: 200, raw: '<html>x</html>' }));
@@ -296,6 +316,8 @@ describe('droits', () => {
     const response = await env.browser.post(downloadUrl(followId), { guid: 'best' });
     expect(response.statusCode).toBe(403);
     expect(response.json()).toMatchObject({ service: 'qbittorrent' });
+    const dismissUrl = downloadUrl(followId).replace(/telecharger$/, 'effacer-echec');
+    expect((await env.browser.post(dismissUrl, {})).statusCode).toBe(403);
   });
 
   it('écriture sur Prowlarr et sur le client : envoi permis à un compte', async () => {

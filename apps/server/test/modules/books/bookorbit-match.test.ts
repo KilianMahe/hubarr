@@ -16,9 +16,10 @@ import type { BookorbitCandidate } from '../../../src/integrations/bookorbit/lib
 import { bookIdentifiers } from '../../../src/integrations/chaptarr/normalize';
 import {
   MATCH_TTL_MS,
-  authorKey,
+  authorWords,
   isbnKey,
   pickMatch,
+  sameAuthor,
   searchTerm,
   titleKey,
   type MatchTarget,
@@ -78,10 +79,20 @@ describe('clés de comparaison', () => {
     expect(titleKey("Alice's Adventures")).toBe('alice s adventures');
   });
 
-  it('auteur : mots triés, initiales et accents ignorés', () => {
-    expect(authorKey('H. G. Wells')).toBe(authorKey('Wells, H.G.'));
-    expect(authorKey('Adèle Marronnier')).toBe(authorKey('marronnier adele'));
-    expect(authorKey('Jane Austen')).not.toBe(authorKey('Jane Eyre'));
+  it('auteur : ordre des mots, initiales et accents ignorés', () => {
+    const same = (a: string, b: string) => sameAuthor(authorWords(a), authorWords(b));
+    expect(same('H. G. Wells', 'Wells, H.G.')).toBe(true);
+    expect(same('Adèle Marronnier', 'marronnier adele')).toBe(true);
+    expect(same('Jane Austen', 'Jane Eyre')).toBe(false);
+    expect(same('', 'Jane Austen')).toBe(false);
+  });
+
+  it('auteur reconnu dans un nom qui en regroupe plusieurs', () => {
+    const same = (a: string, b: string) => sameAuthor(authorWords(a), authorWords(b));
+    expect(same('Domagoj Kurmaić', 'nobody103 & Domagoj Kurmaic')).toBe(true);
+    expect(same('Shirtaloon, Travis Deverell', 'Shirtaloon .')).toBe(true);
+    expect(same('Fuse', 'FUSE & Mitz Mitz Vah')).toBe(true);
+    expect(same('Ryuto', 'Fred Berman')).toBe(false);
   });
 
   it('ISBN : tirets ignorés, ISBN-10 converti, invalide écarté', () => {
@@ -134,6 +145,12 @@ describe('choix du candidat', () => {
     });
     expect(pickMatch(target(), [anonymous])).toBeNull();
     expect(pickMatch(target({ authors: [] }), [stranger])).toBeNull();
+    const grouped = candidate(4, {
+      title: 'Les Marées de septembre',
+      authors: ['Autre Plume & Adèle Marronnier'],
+      kind: 'audiobook',
+    });
+    expect(pickMatch(target(), [grouped])?.method).toBe('title');
   });
 });
 

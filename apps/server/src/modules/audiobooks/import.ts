@@ -201,7 +201,11 @@ async function prepare(
     if (isUpstreamError(error)) throw new ImportFailure('client_failed', { cause: error });
     throw error;
   }
-  if (download.state === 'missing') throw new ImportFailure('download_missing');
+  if (download.state === 'missing') {
+    // Supprimé du client hors de Hubarr (#582) : en échec, comme à la surveillance.
+    updateDownload(app.db, row.id, { state: 'failed', error: 'missing' });
+    throw new ImportFailure('download_missing');
+  }
   if (download.state === 'failed') {
     updateDownload(app.db, row.id, { state: 'failed' });
     throw new ImportFailure('download_failed');

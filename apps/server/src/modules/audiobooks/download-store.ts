@@ -71,6 +71,32 @@ export function insertDownload(db: DbExecutor, download: NewDownload): DownloadR
   return parsed;
 }
 
+/**
+ * « Effacer l'échec » d'un tome (#582) : supprime ses téléchargements en
+ * échec ; le précédent qui ne l'est pas, s'il y en a, redevient son état.
+ * Renvoie le dernier téléchargement effacé (journal), `null` s'il n'y en
+ * avait aucun.
+ */
+export function dismissFailedDownloads(
+  db: DbExecutor,
+  market: string,
+  asin: string,
+): DownloadRow | null {
+  const rows = db
+    .delete(audiobookDownloads)
+    .where(
+      and(
+        eq(audiobookDownloads.market, market),
+        eq(audiobookDownloads.asin, asin),
+        eq(audiobookDownloads.state, 'failed'),
+      ),
+    )
+    .returning()
+    .all();
+  const last = rows.sort((a, b) => b.id - a.id)[0];
+  return last === undefined ? null : toRow(last);
+}
+
 /** Met à jour un téléchargement (état, import) ; `updatedAt` suit. */
 export function updateDownload(
   db: DbExecutor,

@@ -1,6 +1,6 @@
 # Connect BookOrbit
 
-[BookOrbit](https://github.com/bookorbit/bookorbit) is a self-hosted reading server for ebooks and audiobooks. Hubarr reads it to browse your libraries in its pages of **Books**, to show your latest books and your reading in progress on the [home page](./dashboard.md), and follows its state and updates on the [Monitoring](./monitoring.md) page. Its page in **Requests** lists the book requests of your BookOrbit users and lets you approve or reject them: that is the only change Hubarr ever makes in BookOrbit. BookOrbit **3.12 and later** is supported. With their own personal API key, each account sees its reading statistics in the **My BookOrbit** tab of the [Activity](./activity.md#one-page-merged-data) page.
+[BookOrbit](https://github.com/bookorbit/bookorbit) is a self-hosted reading server for ebooks and audiobooks. Hubarr reads it to browse your libraries in its pages of **Books**, to show your latest books and your reading in progress on the [home page](./dashboard.md), and follows its state and updates on the [Monitoring](./monitoring.md) page. Its page in **Requests** lists the book requests of your BookOrbit users and lets you approve or reject them: that is the only change Hubarr ever makes in BookOrbit. BookOrbit **3.13 and later** is supported. With their own personal API key, each account sees its reading statistics, its books in progress and its reading history in the **My BookOrbit** tab of the [Activity](./activity.md#one-page-merged-data) page.
 
 ## Configure the service
 
@@ -56,6 +56,8 @@ On a [Chaptarr](./chaptarr.md#book-page) book's page, **In BookOrbit** shows whe
 
 In the menu, **Requests** works like **Books**: with [Seerr](./seerr.md) also shown, it is a group with one row for **Seerr** and one for **BookOrbit**; with only one of them, **Requests** opens it directly. The BookOrbit requests page (`/demandes/bookorbit`) is titled **Requests**, with BookOrbit and the number of requests to handle under the title, like the Seerr requests; when both are shown, a selector there switches between Seerr and BookOrbit (on mobile, under the title).
 
+The requests are on as soon as BookOrbit is configured. To hide them, untick **Book requests** in **Settings → Services → BookOrbit** and save: BookOrbit leaves the **Requests** menu and selector, its requests page can no longer be opened, and its requests are no longer checked nor notified. The other BookOrbit pages and widgets stay available.
+
 The page shows BookOrbit's approval queue in four sections, each with its number of requests: **To handle** (pending requests, oldest first, approved requests not yet searched, and requests that failed or need a check in BookOrbit), **In progress** (searching, downloading with its progress, importing), **Available** and **Closed** (rejected or cancelled); the last three show the most recent first. A search box (title or author; at the top of the screen on mobile) and the **media type** (**All**, **Books**, **Audiobooks**) narrow the list, 20 requests per page.
 
 Each request shows its title, authors, series, year, format, who asked for it and when, and the requester's note. A request that reached your library opens the book's page.
@@ -78,11 +80,29 @@ The **My BookOrbit** tab of the [Activity](./activity.md) page (`/activite/mon-b
 
 To add your key, create an API key in BookOrbit while signed in with **your own** BookOrbit account (a **read-only** key is enough), then paste it in the **BookOrbit** card of your **profile** and click **Save**. Hubarr checks it with BookOrbit first: a key BookOrbit refuses is not saved. The card then shows the BookOrbit account of the key; the key itself is never shown again. **Remove key** deletes it, and the tab and the widget go away.
 
-The tab shows:
+The tab first shows where you stand now:
 
 - six tiles: reading time today and over the last 7 days (with the change from the 7 days before), the current streak of reading days (with the longest one of the year), the number of reading days over the year, the books finished (with the books in progress) and the average progress of the books you opened;
-- the reading time per day over the last 30 days;
-- a heatmap of the year, one square per day, darker on the days you read the most; hovering a day gives its reading time and its number of sessions.
+- the reading time per day over the last 30 days.
+
+Then, under **Over the period**, a selector picks the **Last 12 months** (the default) or one of the years you read on BookOrbit, and the rest of the tab follows it:
+
+- four summary tiles: the reading time (with the change from the period before, of the same length), the books finished (with your BookOrbit reading goal, or the day you reached it), the reading days out of the days of the period, and the longest streak of reading days (with the day it ended);
+- a calendar of the period, one square per day, darker on the days you read the most; hovering a day gives its reading time and its number of sessions;
+- **Reading rhythm**: one row per day of the week and one square per hour, darker at the times you read the most, with your busiest time;
+- **Session length**: your typical session (half of your reading time went to sessions this long or shorter), your sessions by length (under 15 min, 15 to 30 min, 30 min to 1 h, 1 h or more) and the typical session of each week;
+- **Genres and authors**: the six genres you read the most (each book counts under its main genre), their share of your reading time and their main authors;
+- **Where your books stop**: of the books you started in the period, how many went past 25, 50 and 75 % and how many you finished, for all your books, your reading or your listening, next to the period before.
+
+These figures come from BookOrbit, which counts days in your BookOrbit time zone.
+
+The tab also lists your books, read with the same key:
+
+- **In progress**, under the tiles: the five books you read most recently, then all of them (up to 25; BookOrbit shows the others), with their progress, the estimated time left at your pace, the last time you read them, whether you read or listen to them, and **Stalled** for a book left unopened for more than 14 days;
+- **Up next in your series**: the next book of each series you started, as a row of covers;
+- **History**, at the bottom: your finished reads, for all years or one year, with a summary (finished reads and your BookOrbit reading goal or your rereads, reading time, pages read, average rating) and a filter by how the read ended (**Finished**, **Skimmed**, **Abandoned**, with their number). Reads are grouped by month, 50 at a time (**Load more** for the next ones), with their dates, their number for a reread, how far an interrupted read went, their duration, sessions and rating.
+
+Covers are served by Hubarr with your key. With **Read** access to BookOrbit, a book opens its BookOrbit page in Hubarr; a book removed from your library since you read it keeps its line, without a cover.
 
 A **Reading statistics** widget, in the **Books** group of **Add a widget**, shows the current streak, the reading time of the last 7 days and the reading per day over 30 days (only the chart on a one-row widget); its link opens the tab.
 
@@ -90,7 +110,7 @@ Some details:
 
 - the **BookOrbit** card of the profile is offered to accounts with at least the [**Personal**](./users.md#access-levels) access level on BookOrbit; the tab and the widget only show once a personal key is saved. **Personal** gives nothing else: the **Books** and **Requests** pages of BookOrbit need **Read** access. With only this tab, the **Activity** page shows it alone;
 - days follow BookOrbit's calendar; the current streak counts from today, or from yesterday while nothing has been read today;
-- BookOrbit is read at most once a minute;
+- BookOrbit is read at most once a minute, except the history, read when you open it or load more;
 - with no reading over the year, the tab says so instead of showing empty charts.
 
 ## Monitoring

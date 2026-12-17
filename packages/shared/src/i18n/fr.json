@@ -1973,6 +1973,8 @@
       },
       "allow_self_signed": "Accepter un certificat auto-signé",
       "allow_self_signed_hint": "TrueNAS utilise par défaut un certificat auto-signé. La connexion reste chiffrée, mais le certificat n'est pas vérifié : à réserver au réseau local.",
+      "bookorbit_requests": "Demandes de livres",
+      "bookorbit_requests_hint": "Affiche la page Demandes › BookOrbit et notifie les nouvelles demandes. Décochée, les autres pages de BookOrbit restent disponibles.",
       "insecure_url": "Adresse en http : la clé d'API passerait en clair, et TrueNAS révoque une clé reçue sans chiffrement. Utilisez une adresse https (cochez « Accepter un certificat auto-signé » si besoin).",
       "plex": {
         "token": "Jeton Plex (X-Plex-Token)"
@@ -7631,10 +7633,10 @@
     "reading": {
       "scope": "Votre compte BookOrbit",
       "error": "Statistiques de lecture indisponibles : BookOrbit ne répond pas.",
-      "empty": "Aucune lecture enregistrée sur BookOrbit ces 12 derniers mois.",
+      "empty": "Aucune lecture enregistrée sur BookOrbit.",
       "minutes": "Minutes",
       "daily": "Lecture par jour · {days} j",
-      "year": "Sur un an",
+      "calendar": "Calendrier · {period}",
       "days": "{count, plural, one {# jour} other {# jours}}",
       "tiles": {
         "today": "Aujourd'hui",
@@ -7652,7 +7654,115 @@
         "none": "aucune lecture",
         "less": "Moins",
         "more": "Plus",
-        "label": "{count, plural, =0 {Aucun jour de lecture} one {# jour de lecture} other {# jours de lecture}} sur un an, plus longue série : {longest, plural, one {# jour} other {# jours}}"
+        "label": "{count, plural, =0 {Aucun jour de lecture} one {# jour de lecture} other {# jours de lecture}} ({period}), plus longue série : {longest, plural, one {# jour} other {# jours}}"
+      },
+      "period": {
+        "title": "Sur la période",
+        "label": "Période des statistiques",
+        "rolling": "12 derniers mois"
+      },
+      "summary": {
+        "total": "Temps de lecture",
+        "trend": "{percent} % sur la période précédente",
+        "finished": "Livres terminés",
+        "goal": "{count, plural, one {Objectif : # livre} other {Objectif : # livres}}",
+        "goal_reached": "Objectif atteint le {date}",
+        "days_read": "Jours lus",
+        "days_elapsed": "{count, plural, one {sur # jour} other {sur # jours}}",
+        "longest": "Plus longue série",
+        "longest_end": "Finie le {date}"
+      },
+      "rhythm": {
+        "title": "Rythme de lecture",
+        "hour": "{hour} h",
+        "label": "Moment le plus lu : {weekday} vers {hour} h",
+        "empty": "Aucune lecture sur la période."
+      },
+      "genres": {
+        "title": "Genres et auteurs",
+        "empty": "Aucun genre à afficher sur la période.",
+        "no_genre": "Sans genre",
+        "no_author": "Sans auteur",
+        "more_authors": "{count, plural, one {# autre auteur} other {# autres auteurs}}",
+        "more": "{count, plural, one {# autre genre} other {# autres genres}}"
+      },
+      "stops": {
+        "title": "Où s'arrêtent vos livres",
+        "empty": "Aucun livre commencé sur la période.",
+        "books": "{count, plural, =0 {Aucun livre} one {# livre} other {# livres}}",
+        "previous": "{count} sur la période précédente",
+        "medium": {
+          "label": "Type de lecture",
+          "all": "Tout",
+          "reading": "Lecture",
+          "listening": "Écoute"
+        },
+        "stage": {
+          "started": "Commencés",
+          "reached25": "Au-delà de 25 %",
+          "reached50": "Au-delà de 50 %",
+          "reached75": "Au-delà de 75 %",
+          "finished": "Terminés"
+        }
+      },
+      "sessions": {
+        "title": "Durée des sessions",
+        "empty": "Aucune session sur la période.",
+        "typical": "Session typique",
+        "count": "{count, plural, =0 {Aucune session} one {# session} other {# sessions}}",
+        "bucket": {
+          "short": "Moins de 15 min",
+          "medium": "15 à 30 min",
+          "long": "30 min à 1 h",
+          "extended": "1 h et plus"
+        },
+        "weekly": "Session typique, semaine par semaine",
+        "weekly_label": "Durée typique des sessions par semaine, {count, plural, =0 {aucune semaine lue} one {# semaine lue} other {# semaines lues}}"
+      },
+      "nightstand": {
+        "title": "En cours",
+        "empty": "Aucun livre en cours.",
+        "stalled": "Délaissé",
+        "time_left": "≈ {duration} restantes",
+        "show_all": "{count, plural, one {Voir le livre} other {Voir les # livres}}",
+        "show_less": "Réduire",
+        "hidden": "{count, plural, one {# autre livre en cours, visible dans BookOrbit} other {# autres livres en cours, visibles dans BookOrbit}}"
+      },
+      "up_next": {
+        "title": "Suite des séries",
+        "volume": "{series} · tome {index}"
+      },
+      "history": {
+        "title": "Historique",
+        "year": "Année de l'historique",
+        "all_years": "Toutes les années",
+        "summary": {
+          "reads": "Lectures terminées",
+          "goal": "Objectif : {reached} sur {target}",
+          "rereads": "{count, plural, one {dont # relecture} other {dont # relectures}}",
+          "time": "Temps de lecture",
+          "pages": "Pages lues",
+          "rating": "Note moyenne"
+        },
+        "outcome": {
+          "label": "Fin de la lecture",
+          "all": "Toutes",
+          "completed": "Terminées",
+          "skimmed": "Survolées",
+          "abandoned": "Abandonnées"
+        },
+        "result": {
+          "completed": "Terminé",
+          "skimmed": "Survolé",
+          "abandoned": "Abandonné"
+        },
+        "empty": "Aucune lecture finie pour ce choix.",
+        "undated": "Sans date de fin",
+        "reads": "{count, plural, one {# lecture} other {# lectures}}",
+        "dates": "{start} → {end}",
+        "reread": "Lecture n° {count}",
+        "sessions": "{count, plural, one {# session} other {# sessions}}",
+        "rating": "Note : {rating} sur 5"
       }
     }
   },
@@ -8455,7 +8565,8 @@
       "truenas_disk_clear": "Erreurs d'un disque TrueNAS effacées",
       "audiobook_download": "Livre audio envoyé au client de téléchargement",
       "audiobook_import": "Livre audio importé dans BookOrbit",
-      "audiobook_remove": "Livre audio retiré de la file"
+      "audiobook_remove": "Livre audio retiré de la file",
+      "audiobook_dismiss": "Échec du téléchargement d'un livre audio effacé"
     }
   },
   "cleanup": {
@@ -9570,6 +9681,9 @@
     },
     "download": {
       "send": "Envoyer à {client}",
+      "dismiss": "Effacer l’échec",
+      "dismissed": "Échec effacé : le tome redevient manquant.",
+      "dismiss_failed": "L’échec n’a pas pu être effacé.",
       "sent": "Version envoyée à {client}.",
       "current": "Dernier téléchargement : {release}",
       "failed": "La version n’a pas pu être envoyée.",
@@ -9592,7 +9706,8 @@
       "invalid_release": "Le fichier reçu n’est pas un torrent ou un NZB valide.",
       "client_failed": "Le client de téléchargement a refusé la version ou n’a pas répondu.",
       "removed": "Retiré de la file.",
-      "rejected": "Retiré de la file : une autre version est cherchée."
+      "rejected": "Retiré de la file : une autre version est cherchée.",
+      "missing": "Supprimé du client de téléchargement : plus cherché automatiquement."
     },
     "import": {
       "started": "Import dans BookOrbit lancé.",

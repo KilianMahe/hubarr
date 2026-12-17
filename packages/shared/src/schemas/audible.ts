@@ -131,8 +131,9 @@ const DOWNLOADING_STATES: readonly string[] = ['downloading', 'completed', 'impo
 
 /**
  * Statut d'un tome : la présence prime (un tome présent reste présent même
- * s'il n'est plus suivi), puis le téléchargement en cours, puis le suivi,
- * puis la recherche automatique d'un tome sorti.
+ * s'il n'est plus suivi), puis le suivi (un tome non suivi l'est, même avec un
+ * téléchargement en cours ou en échec, #582), puis le téléchargement en
+ * cours, puis la recherche automatique d'un tome sorti.
  */
 export function audibleBookStatus(input: {
   state: AudibleBookState;
@@ -150,8 +151,8 @@ export function audibleBookStatus(input: {
   auto?: 'queued' | 'failed' | null | undefined;
 }): AudibleBookStatus {
   if (input.present || input.download === 'imported') return 'present';
-  if (input.download !== null && DOWNLOADING_STATES.includes(input.download)) return 'downloading';
   if (!input.monitored) return 'unmonitored';
+  if (input.download !== null && DOWNLOADING_STATES.includes(input.download)) return 'downloading';
   if (input.state !== 'released') return 'upcoming';
   if (input.auto === 'failed') return 'not_found';
   return input.auto === 'queued' ? 'searching' : 'missing';

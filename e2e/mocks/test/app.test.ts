@@ -1266,33 +1266,132 @@ describe('faux BookOrbit', () => {
     });
   });
 
-  it('statistiques de lecture : résumé et carte de chaleur, vue Activité refusée', async () => {
+  it('statistiques de lecture : résumé et routes « My Reading » (3.13), vue Activité refusée', async () => {
     expect((await get('/user-statistics/summary', BOOKORBIT_READ_KEY)).json()).toMatchObject({
       trackedBooks: 6,
       completedBooks: 2,
     });
-    const heatmap = (
-      await get('/user-statistics/reading-heatmap?days=30', BOOKORBIT_READ_KEY)
-    ).json<{ day: string; readingSeconds: number; bySource: Record<string, number> }[]>();
-    expect(heatmap).toHaveLength(30);
-    expect(heatmap.at(-1)?.day).toBe(new Date().toISOString().slice(0, 10));
-    // Six derniers jours lus, puis un jour sans lecture.
-    expect(heatmap.slice(-7).map((day) => day.readingSeconds > 0)).toEqual([
-      false,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
-    expect(Object.keys(heatmap[0]?.bySource ?? {})).toHaveLength(6);
+    const calendar = (
+      await get('/user-statistics/reading-calendar?period=last-12-months', BOOKORBIT_READ_KEY)
+    ).json<{
+      period: { startDay: string; today: string };
+      days: { day: string; readingSeconds: number; listeningSeconds: number }[];
+    }>();
+    const today = new Date().toISOString().slice(0, 10);
+    expect(calendar.period.today).toBe(today);
+    expect(calendar.period.startDay).toBe(
+      new Date(Date.parse(`${today}T00:00:00Z`) - 364 * 86_400_000).toISOString().slice(0, 10),
+    );
+    // Jours lus seulement : les six derniers, puis un jour sur trois.
+    expect(calendar.days.slice(-6).map((day) => day.day)).toEqual(
+      [5, 4, 3, 2, 1, 0].map((ago) =>
+        new Date(Date.parse(`${today}T00:00:00Z`) - ago * 86_400_000).toISOString().slice(0, 10),
+      ),
+    );
+    expect(calendar.days.at(-1)).toMatchObject({ readingSeconds: 0, listeningSeconds: 1500 });
     expect(
-      (await get('/user-statistics/reading-heatmap?days=5000', BOOKORBIT_READ_KEY)).statusCode,
+      (await get('/user-statistics/reading-calendar?period=demain', BOOKORBIT_READ_KEY)).statusCode,
+    ).toBe(400);
+    expect(
+      (await get('/user-statistics/reading-heatmap?days=30', BOOKORBIT_READ_KEY)).statusCode,
+    ).toBe(404);
+    // Onglet « My Reading » (#578) : bilan, rythme, genres, abandons et sessions d'une période.
+    const year = (
+      await get('/user-statistics/reading-year?period=last-12-months', BOOKORBIT_READ_KEY)
+    ).json<{ period: { key: string }; daysRead: number; daysElapsed: number; goalBooks: number }>();
+    expect(year).toMatchObject({
+      period: { key: 'last-12-months' },
+      daysElapsed: 365,
+      goalBooks: 24,
+    });
+    expect(year.daysRead).toBe(calendar.days.length);
+    const rhythm = (
+      await get('/user-statistics/reading-rhythm?period=last-12-months', BOOKORBIT_READ_KEY)
+    ).json<{ cells: { dayOfWeek: number; hour: number }[] }>();
+    expect(rhythm.cells.length).toBeGreaterThan(0);
+    expect(rhythm.cells.every((cell) => cell.dayOfWeek >= 0 && cell.dayOfWeek <= 6)).toBe(true);
+    const genres = (
+      await get('/user-statistics/genre-hours?period=last-12-months', BOOKORBIT_READ_KEY)
+    ).json<{ genres: { name: string | null }[] }>();
+    expect(genres.genres.map((genre) => genre.name)).toContain(null);
+    expect(
+      (
+        await get('/user-statistics/where-you-stop?period=last-12-months', BOOKORBIT_READ_KEY)
+      ).json(),
+    ).toMatchObject({ current: { all: { started: 14, finished: 7 } } });
+    const sessions = (
+      await get('/user-statistics/session-length?period=last-12-months', BOOKORBIT_READ_KEY)
+    ).json<{ buckets: { bucket: string }[]; weeks: unknown[] }>();
+    expect(sessions.buckets.map((bucket) => bucket.bucket)).toEqual([
+      'short',
+      'medium',
+      'long',
+      'extended',
+    ]);
+    expect(sessions.weeks.length).toBeGreaterThanOrEqual(52);
+    expect(
+      (await get('/user-statistics/genre-hours?period=demain', BOOKORBIT_READ_KEY)).statusCode,
     ).toBe(400);
     expect(
       (await get('/user-statistics/activity-overview', BOOKORBIT_READ_KEY)).json(),
     ).toMatchObject({ errorCode: 'API_KEY_ROUTE_FORBIDDEN' });
+  });
+
+  it('livres du lecteur (#579) : en cours, historique filtré et paginé, bilan d’une année', async () => {
+    const nightstand = (await get('/user-statistics/nightstand', BOOKORBIT_READ_KEY)).json<{
+      total: number;
+      books: { bookId: number; medium: string; stalled: boolean }[];
+    }>();
+    expect(nightstand.total).toBe(nightstand.books.length);
+    expect(nightstand.books.map((book) => book.bookId)).toEqual([2, 5, 7]);
+    expect(nightstand.books.find((book) => book.bookId === 2)?.medium).toBe('listening');
+    expect(nightstand.books.find((book) => book.bookId === 7)?.stalled).toBe(true);
+
+    interface History {
+      items: { bookId: number | null; outcome: string; readNumber: number | null }[];
+      total: number;
+      months: { month: string; reads: number }[] | null;
+    }
+    // Lectures terminées seulement par défaut, comme BookOrbit.
+    const completed = (await get('/reading-history', BOOKORBIT_READ_KEY)).json<History>();
+    expect(completed.items.every((item) => item.outcome === 'completed')).toBe(true);
+    const all = (
+      await get('/reading-history?outcomes=completed,skimmed,abandoned', BOOKORBIT_READ_KEY)
+    ).json<History>();
+    expect(all.total).toBe(6);
+    expect(all.months?.[0]).toEqual(expect.objectContaining({ month: '2026-12', reads: 1 }));
+    expect(all.items.some((item) => item.bookId === null)).toBe(true);
+    // « Alice » lue deux fois : la plus récente lecture terminée est la deuxième.
+    expect(all.items.filter((item) => item.readNumber === 2)).toHaveLength(1);
+    const page = (
+      await get(
+        '/reading-history?outcomes=abandoned&year=2026&offset=0&limit=1',
+        BOOKORBIT_READ_KEY,
+      )
+    ).json<History>();
+    expect(page).toMatchObject({ total: 1, items: [{ outcome: 'abandoned' }] });
+    const next = (
+      await get('/reading-history?outcomes=completed&offset=1&limit=1', BOOKORBIT_READ_KEY)
+    ).json<History>();
+    expect(next.months).toBeNull();
+    expect((await get('/reading-history?outcomes=read', BOOKORBIT_READ_KEY)).statusCode).toBe(400);
+    expect((await get('/reading-history?offset=-1', BOOKORBIT_READ_KEY)).statusCode).toBe(400);
+
+    expect(
+      (await get('/reading-history/summary?year=2026', BOOKORBIT_READ_KEY)).json(),
+    ).toMatchObject({
+      year: 2026,
+      years: [{ year: 2026 }, { year: 2025 }],
+      reads: 2,
+      outcomes: { completed: 2, skimmed: 1, abandoned: 1 },
+      goal: { target: 24, reached: 2 },
+    });
+    expect((await get('/reading-history/summary', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      year: null,
+      reads: 4,
+      rereads: 1,
+      goal: null,
+    });
   });
 
   it('clé personnelle (#527) : en lecture, d’un autre utilisateur BookOrbit', async () => {
