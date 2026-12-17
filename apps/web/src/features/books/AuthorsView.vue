@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Onglet « Auteurs » de Chaptarr (lot 36, `/livres/auteurs`) : grille des
-// auteurs (portrait, livres présents / connus, nombre de livres), filtrée par
-// une recherche locale. Une carte ouvre la fiche de l'auteur.
+// Onglet « Auteurs » de Chaptarr (lot 36, `/livres/auteurs`) : auteurs
+// (portrait, livres présents / connus, nombre de livres) en grille, mur, lignes
+// ou tableau (#558, préférence du compte), filtrés par une recherche locale.
+// Une entrée ouvre la fiche de l'auteur.
 import { isAuthorMonitored, type BookAuthor } from '@hubarr/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
@@ -11,16 +12,25 @@ import { useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { ApiError } from '../../app/api/client';
 import { useTopBarSearch } from '../../app/service-chrome';
+import { useSessionStore } from '../../app/stores/session';
 import EmptyState from '../../components/EmptyState.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
-import PosterCard from '../../components/ds/PosterCard.vue';
+import ViewModeMenu from '../../components/ds/ViewModeMenu.vue';
 import { msPerson, msSearch } from '../../components/symbols';
 import { bookImageUrl, booksApi, booksKeys } from './books-api';
+import BookGroupList from './BookGroupList.vue';
 import ChaptarrNav from './ChaptarrNav.vue';
+import { bookViewOptions, initialBookViewMode, type BookGroupItem } from './view-modes';
 
 const { t, locale } = useI18n();
 const router = useRouter();
 const { mdAndUp, smAndDown } = useDisplay();
+const session = useSessionStore();
+
+// Mode d'affichage (#558) : préférence de Chaptarr à chaque ouverture (`auto` :
+// grille) ; un changement ne vaut que pour la visite.
+const viewMode = ref(initialBookViewMode(session.userPreferences.chaptarrView, 'grid'));
+const viewOptions = computed(() => bookViewOptions(t));
 
 const authors = useQuery({
   queryKey: booksKeys.authors(),
@@ -66,8 +76,23 @@ function status(author: BookAuthor) {
   );
   return { label: `${author.bookFileCount}/${author.bookCount}`, color, title: label };
 }
-function open(author: BookAuthor): void {
-  void router.push({ name: 'chaptarr-author', params: { id: String(author.id) } });
+const groups = computed((): BookGroupItem[] =>
+  items.value.map((author) => ({
+    id: author.id,
+    title: author.name,
+    subtitle: t('books.library.books_count', { count: author.bookCount }),
+    image: bookImageUrl('author', author.id, author.poster, 250),
+    authors: null,
+    books: author.bookCount,
+    status: status(author),
+    progress:
+      author.bookCount > 0 ? Math.round((author.bookFileCount / author.bookCount) * 100) : null,
+    progressLabel: null,
+    mediaType: null,
+  })),
+);
+function open(id: number): void {
+  void router.push({ name: 'chaptarr-author', params: { id: String(id) } });
 }
 </script>
 
@@ -89,17 +114,25 @@ function open(author: BookAuthor): void {
       <v-btn variant="tonal" @click="authors.refetch()">{{ t('common.action.retry') }}</v-btn>
     </EmptyState>
     <template v-else-if="authors.data.value">
-      <v-filter-field
-        v-if="mdAndUp"
-        v-model="search"
-        :prepend-inner-icon="msSearch"
-        :placeholder="t('books.authors.search')"
-        :aria-label="t('books.authors.search')"
-        variant="outlined"
-        clearable
-        class="authors-search mb-4"
-        data-test="authors-search"
-      />
+      <div class="book-groups-toolbar mb-4">
+        <v-filter-field
+          v-if="mdAndUp"
+          v-model="search"
+          :prepend-inner-icon="msSearch"
+          :placeholder="t('books.authors.search')"
+          :aria-label="t('books.authors.search')"
+          variant="outlined"
+          clearable
+          class="book-groups-toolbar__search"
+          data-test="authors-search"
+        />
+        <ViewModeMenu
+          v-model="viewMode"
+          :options="viewOptions"
+          :label="t('common.view_mode')"
+          test-id="authors-view"
+        />
+      </div>
       <EmptyState
         v-if="items.length === 0"
         :icon="msPerson"
@@ -111,42 +144,25 @@ function open(author: BookAuthor): void {
           )
         "
       />
-      <div v-else class="authors-grid" data-test="authors-grid">
-        <PosterCard
-          v-for="author in items"
-          :key="author.id"
-          :title="author.name"
-          :subtitle="t('books.library.books_count', { count: author.bookCount })"
-          :image="bookImageUrl('author', author.id, author.poster, 250)"
-          :status="status(author)"
-          :progress="
-            author.bookCount > 0
-              ? Math.round((author.bookFileCount / author.bookCount) * 100)
-              : null
-          "
-          data-test="author-card"
-          @open="open(author)"
-        />
+      <div v-else data-test="authors-content" :data-view="viewMode">
+        <BookGroupList :items="groups" :mode="viewMode" test-id="author" @open="open" />
       </div>
     </template>
   </v-container>
 </template>
 
 <style scoped>
-.authors-search {
+/* Recherche à gauche, mode d'affichage à droite (seul sur mobile, la recherche
+   étant dans la barre du haut). */
+.book-groups-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.book-groups-toolbar__search {
+  flex: 1 1 260px;
   max-width: 420px;
-}
-/* Grille de la bibliothèque Films (design/cinema/DESIGN.md §4 bis) : deux
-   colonnes sur mobile. */
-.authors-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 22px 18px;
-}
-@media (max-width: 599px) {
-  .authors-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 12px;
-  }
+  margin-right: auto;
 }
 </style>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fabrique des clients HTTP des services à clé d'API (Radarr, Sonarr, Lidarr, Prowlarr,
-// Seerr, Bazarr) sur le socle `integrations/http`, et clients typés par service.
+// Seerr, Bazarr, BookOrbit) sur le socle `integrations/http`, et clients typés par service.
 //
 // Pas de cache de clients : un client à clé d'API ne garde aucun état (le
 // disjoncteur vit dans `app.upstream.health`, partagé), et le reconstruire à
@@ -11,6 +11,7 @@ import { HttpClient, UpstreamError, apiKeyHeader } from '../../integrations/http
 import { arrApiPath } from '../../integrations/arr/client';
 import { RadarrClient } from '../../integrations/radarr/client';
 import { ChaptarrClient } from '../../integrations/chaptarr/client';
+import { BOOKORBIT_DEFAULT_TIMEOUT_MS, BookorbitClient } from '../../integrations/bookorbit/client';
 import { LidarrClient } from '../../integrations/lidarr/client';
 import { SonarrClient } from '../../integrations/sonarr/client';
 import { apiKeyOf, type InstanceRow } from '../instances/instances';
@@ -67,10 +68,18 @@ export function chaptarrClient(app: FastifyInstance): ChaptarrClient {
   return new ChaptarrClient(apiKeyServiceClient(app, 'chaptarr'));
 }
 
-/** Client de Prowlarr, de Chaptarr, de Seerr ou de Bazarr ; lève `not_configured` s'il ne l'est pas. */
+/** Client typé de BookOrbit (#507) ; lève `not_configured` s'il ne l'est pas. */
+export function bookorbitClient(app: FastifyInstance): BookorbitClient {
+  return new BookorbitClient(apiKeyServiceClient(app, 'bookorbit'));
+}
+
+/**
+ * Client de Prowlarr, de Chaptarr, de Seerr, de Bazarr ou de BookOrbit ; lève
+ * `not_configured` s'il ne l'est pas.
+ */
 export function apiKeyServiceClient(
   app: FastifyInstance,
-  service: 'prowlarr' | 'chaptarr' | 'seerr' | 'bazarr',
+  service: 'prowlarr' | 'chaptarr' | 'seerr' | 'bazarr' | 'bookorbit',
 ): HttpClient {
   if (!isServiceConfigured(app.db, service)) {
     throw new UpstreamError('not_configured', { service });
@@ -83,6 +92,7 @@ export function apiKeyServiceClient(
     // Chaptarr sert en `/api/v1` les chemins communs de l'administration *arr,
     // écrits en `/api/v3` (lot 36b) ; ses propres appels sont déjà en v1.
     ...(service === 'chaptarr' ? { rewritePath: (path: string) => arrApiPath(path, 'v1') } : {}),
+    ...(service === 'bookorbit' ? { timeoutMs: BOOKORBIT_DEFAULT_TIMEOUT_MS } : {}),
     ...options(app),
   });
 }

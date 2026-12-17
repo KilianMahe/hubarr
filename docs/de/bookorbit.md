@@ -1,0 +1,96 @@
+# BookOrbit verbinden
+
+[BookOrbit](https://github.com/bookorbit/bookorbit) ist ein selbst gehosteter Leseserver für E-Books und Hörbücher. Hubarr liest ihn, um deine Bibliotheken auf seinen Seiten unter **Bücher** zu durchsuchen, deine neuesten Bücher und deine aktuelle Lektüre auf der [Startseite](./dashboard.md) zu zeigen, und verfolgt seinen Zustand und seine Updates auf der Seite [Monitoring](./monitoring.md). Seine Seite unter **Anfragen** listet die Buchanfragen deiner BookOrbit-Benutzer auf und lässt dich sie genehmigen oder ablehnen: Das ist die einzige Änderung, die Hubarr je in BookOrbit vornimmt. Unterstützt wird BookOrbit **3.12 und neuer**. Mit seinem eigenen persönlichen API-Schlüssel sieht jedes Konto seine Lesestatistiken im Tab **Mein BookOrbit** der Seite [Aktivität](./aktivitaet.md#eine-seite-zusammengefuhrte-daten).
+
+## Den Dienst hinzufügen
+
+1. Erstelle in BookOrbit einen **API-Schlüssel** (er beginnt mit `bok_`). Ein Schlüssel **mit Lesezugriff** genügt, und er kann auf bestimmte Bibliotheken beschränkt werden: Hubarr sieht dann nur diese. Gib dem Schlüssel für die [Buchanfragen](#buchanfragen) die Berechtigung **Manage book requests**; um Anfragen aus Hubarr zu genehmigen und abzulehnen, braucht der Schlüssel außerdem **Lese- und Schreibzugriff**.
+2. Öffne in Hubarr **Einstellungen → Dienste → BookOrbit** und gib die **URL** ein, unter der Hubarr ihn erreicht (zum Beispiel `http://bookorbit:3000`, wenn beide Container ein Docker-Netzwerk teilen), sowie den API-Schlüssel.
+3. **Testen** prüft den Schlüssel; speichere.
+
+Der Test warnt, ohne den Schlüssel abzulehnen, wenn er mehr Rechte gewährt als nötig:
+
+- **Schreibzugriff**: Der Schlüssel kann deinen Lesefortschritt und deine Bücher ändern, aber keine Buchanfragen verwalten, das Einzige, was Hubarr schreibt; ein Schlüssel mit Lesezugriff genügt;
+- **Administratorschlüssel**: Der Schlüssel öffnet die Verwaltung von BookOrbit.
+
+Der Zugriff wird wie bei den anderen Diensten unter **Einstellungen → Benutzer** vergeben: **Lesen** zeigt die BookOrbit-Seiten, -Widgets und die Kachel sowie die Buchanfragen; **Schreiben** erlaubt zusätzlich, Anfragen zu genehmigen und abzulehnen.
+
+## Startseite
+
+Zwei Widgets in der Gruppe **Bücher** von **Widget hinzufügen** (sie sind nicht im Standardlayout):
+
+- **Neue Bücher**: die letzten 20 zu BookOrbit hinzugefügten Bücher, die neuesten zuerst, als Reihe von Covern mit Autor und Format (E-Book oder Hörbuch);
+- **Aktuelle Lektüre**: die E-Books, die du liest, und die Hörbücher, die du hörst, das zuletzt gelesene zuerst, mit einem Fortschrittsbalken unter jedem Cover.
+
+Das Widget **Kennzahlen** erhält außerdem eine Kachel **Bücher**: die Anzahl der Bücher deiner Bibliotheken, aufgeteilt in E-Books und Hörbücher. Ein Buch zählt als Hörbuch, wenn seine Hauptdatei eine Audiodatei ist (M4B, MP3, M4A, Opus, Ogg, FLAC).
+
+Einige Details:
+
+- die Widgets und die Kachel folgen dem BookOrbit-Benutzer, dem der API-Schlüssel gehört: seinen Bibliotheken und seiner Lektüre;
+- ein Buch, dessen Dateien von der Festplatte verschwunden sind, wird ausgelassen;
+- die Cover liefert Hubarr, nie BookOrbit direkt; ein Buch ohne Cover zeigt ein Buch- oder Kopfhörersymbol;
+- ein Cover öffnet die BookOrbit-Seite des Buchs;
+- BookOrbit wird höchstens einmal pro Minute gelesen; **Aktuelle Lektüre** wird jede Minute aktualisiert, solange die Seite offen ist;
+- ein Widget ohne Inhalt (kein Buch, keine aktuelle Lektüre) blendet sich aus.
+
+## BookOrbit-Seiten
+
+Im Menü funktioniert **Bücher** wie die Radarr-Instanzen: Wird auch [Chaptarr](./chaptarr.md) angezeigt, ist es eine Gruppe mit einer Zeile **Chaptarr** und einer Zeile **BookOrbit**; mit nur einem der beiden öffnet **Bücher** ihn direkt. Auf den BookOrbit-Seiten (`/livres/bookorbit`) wechselt ein Auswahlfeld neben **Bücher** in der Kopfzeile zu Chaptarr; auf dem Handy lautet der Titel **Bücher** und das Auswahlfeld steht darunter.
+
+BookOrbit hat vier Tabs (auf dem Handy in der Tab-Reihe unter dem Titel):
+
+- **Bücher** (`/livres/bookorbit`): deine BookOrbit-Bibliotheken, 48 Bücher pro Seite, mit einem Suchfeld (Titel oder Autor; auf dem Handy oben am Bildschirm), dem **Lesestatus** (**Alle**, **Ungelesen**, **In Arbeit**, **Möchte ich lesen**, **Beendet**), dem **Medientyp** (**Alle**, **Bücher** für E-Books, **Hörbücher**), der **Bibliothek**, wenn BookOrbit mehrere hat, und der **Sortierung** (**Zuletzt hinzugefügt**, **Titel**, **Autor**, **Zuletzt gelesen**). Vier Ansichten: **Raster**, **Wand** (kleinere Cover ohne Beschriftung), **Erweitert** (eine Zeile pro Buch mit Autoren, Jahr, Reihe und Nummer, Medientyp, Lesestatus und Fortschritt) oder **Tabelle**; der Reiter öffnet sich in der Ansicht, die in deinem **Profil** gewählt ist (**Profil → Anzeigeeinstellungen**; standardmäßig das Raster, auch auf dem Handy), und eine auf der Seite gewählte Ansicht gilt nur für den aktuellen Besuch;
+- **Lesen** (`/livres/bookorbit/lecture`): drei Regale, **Gerade gelesen** (mit dem Fortschritt unter jedem Cover), **Weiter in der Reihe** und **Möchte ich lesen**;
+- **Autoren** (`/livres/bookorbit/auteurs`): alle Autoren, mit ihrem Porträt, wenn BookOrbit eines hat (sonst dem Cover eines ihrer Bücher), und der Zahl ihrer Bücher;
+- **Reihen** (`/livres/bookorbit/series`): alle Reihen, mit ihren Autoren, der Zahl ihrer Bücher und der Zahl der gelesenen Bücher.
+
+**Autoren** und **Reihen** haben ein Suchfeld und drei Sortierungen: **Name**, **Meiste Bücher**, **Zuletzt hinzugefügt**. Die Kriterien jedes Tabs bleiben in der Adresse: Eine gefilterte Liste lässt sich als Lesezeichen speichern oder teilen. Beide Tabs bieten dieselben Ansichten wie der Tab **Bücher** (**Raster**, **Wand**, **Erweitert**, **Tabelle**) und öffnen sich in der Ansicht, die in deinem **Profil** für BookOrbit gewählt ist.
+
+Ein Buch öffnet seine Seite (`/livres/bookorbit/<id>`): Cover, Autoren, Reihe und Bandnummer, Jahr, Dauer (Hörbücher) oder Seiten, Sprecher, dann seine Beschreibung, eine Karte **Lesen** (Fortschritt, Beginn- und Enddatum) und eine Karte **Details** (Bibliothek, Formate, Dateien, Größe, Verlag, Sprache, ISBN, Genres, Tags, Hinzufügedatum). Die Reihe öffnet ihre Seite (`/livres/bookorbit/series/<id>`) mit ihren Büchern in der Reihenfolge der Bände und der Zahl der gelesenen Bücher; ein Autor öffnet seine (`/livres/bookorbit/auteurs/<id>`) mit Porträt, Beschreibung und Büchern (bis zu 100 Bücher pro Seite).
+
+Abgesehen von den Anfragen liest Hubarr BookOrbit nur: Lesen und das Ändern des Fortschritts oder eines Status bleiben in BookOrbit. Dateipfade auf dem BookOrbit-Server werden nie angezeigt.
+
+## Buchanfragen
+
+Im Menü funktioniert **Anfragen** wie **Bücher**: Wird auch [Seerr](./seerr.md) angezeigt, ist es eine Gruppe mit einer Zeile **Seerr** und einer Zeile **BookOrbit**; mit nur einem der beiden öffnet **Anfragen** ihn direkt. Die BookOrbit-Anfrageseite (`/demandes/bookorbit`) trägt den Titel **Anfragen**, mit BookOrbit und der Zahl der zu bearbeitenden Anfragen unter dem Titel, wie die Seerr-Anfragen; werden beide angezeigt, wechselt dort ein Auswahlfeld zwischen Seerr und BookOrbit (auf dem Handy unter dem Titel).
+
+Die Seite zeigt die Freigabewarteschlange von BookOrbit in vier Abschnitten, jeweils mit der Zahl ihrer Anfragen: **Zu bearbeiten** (ausstehende Anfragen, die älteste zuerst, genehmigte, noch nicht gesuchte Anfragen und Anfragen, die fehlgeschlagen sind oder in BookOrbit geprüft werden müssen), **In Bearbeitung** (Suche, Download mit Fortschritt, Import), **Verfügbar** und **Geschlossen** (abgelehnt oder storniert); die letzten drei zeigen die neueste zuerst. Ein Suchfeld (Titel oder Autor; auf dem Handy oben am Bildschirm) und der **Medientyp** (**Alle**, **Bücher**, **Hörbücher**) grenzen die Liste ein, 20 Anfragen pro Seite.
+
+Jede Anfrage zeigt Titel, Autoren, Reihe, Jahr, Format, wer sie wann gestellt hat und die Notiz des Anfragenden. Eine Anfrage, die in deiner Bibliothek angekommen ist, öffnet die Seite des Buchs.
+
+Bei einer ausstehenden Anfrage erhält ein Konto mit Zugriff **Schreiben** auf BookOrbit:
+
+- ein Auswahlfeld **Bibliothek**, auf die vom Anfragenden gewählte Bibliothek gesetzt (oder auf deine einzige Bibliothek); bleibt es leer, verwendet BookOrbit sein Standardziel und fordert dich auf, eine Bibliothek zu wählen, wenn es keines hat;
+- **Genehmigen**: BookOrbit sucht dann das Buch und lädt es in diese Bibliothek herunter;
+- **Ablehnen**: Ein Bestätigungsfenster nimmt eine optionale Notiz entgegen, die dem Anfragenden in BookOrbit angezeigt wird.
+
+Jede Entscheidung wird im [Aktivitätsprotokoll](./einstellungen.md#aktivitatsprotokoll) festgehalten. Anfragen werden nur in BookOrbit erstellt.
+
+Die Seite braucht einen API-Schlüssel mit der Berechtigung **Manage book requests**: Ohne sie erklärt die Seite, wie der Schlüssel zu korrigieren ist. Mit einem Schlüssel mit Lesezugriff werden die Anfragen aufgelistet, die Entscheidungen bleiben aber in BookOrbit, worauf die Seite über der Liste hinweist. Die Cover stammen nur aus deiner Bibliothek: Eine Anfrage, deren Buch noch nicht in BookOrbit ist, zeigt ein Symbol, nie ein Bild einer anderen Website.
+
+Zwei Ereignisse der [Benachrichtigungen](./benachrichtigungen.md), standardmäßig aus, verfolgen die Anfragen, alle 2 Minuten geprüft: **Neue Buchanfrage (BookOrbit)** für jede neue ausstehende Anfrage (bei Browser-Benachrichtigungen an Konten mit Zugriff **Schreiben** auf BookOrbit gesendet) und **Angefragtes Buch verfügbar (BookOrbit)**, wenn eine Anfrage deine Bibliothek erreicht. Ein Klick darauf öffnet die BookOrbit-Anfrageseite.
+
+## Lesestatistiken
+
+Der Tab **Mein BookOrbit** der Seite [Aktivität](./aktivitaet.md) (`/activite/mon-bookorbit`) zeigt deine eigenen Lese- und Hörstatistiken, aus BookOrbit gelesen mit **deinem persönlichen API-Schlüssel**, über die Bibliotheken dieses Schlüssels. Der unter **Einstellungen → Dienste → BookOrbit** eingetragene Schlüssel bleibt der der Widgets, der Seiten und der Anfragen: Er wird hier nicht verwendet.
+
+Um deinen Schlüssel hinzuzufügen, erstelle in BookOrbit einen API-Schlüssel, während du mit **deinem eigenen** BookOrbit-Konto angemeldet bist (ein Schlüssel **mit Lesezugriff** genügt), füge ihn dann in die Karte **BookOrbit** deines **Profils** ein und klicke auf **Speichern**. Hubarr prüft ihn zuerst bei BookOrbit: Ein Schlüssel, den BookOrbit ablehnt, wird nicht gespeichert. Die Karte zeigt dann das BookOrbit-Konto des Schlüssels; der Schlüssel selbst wird nie wieder angezeigt. **Schlüssel entfernen** löscht ihn, und Tab und Widget verschwinden.
+
+Der Tab zeigt:
+
+- sechs Kacheln: die Lesezeit heute und in den letzten 7 Tagen (mit der Veränderung gegenüber den 7 Tagen davor), die aktuelle Serie von Lesetagen (mit der längsten des Jahres), die Zahl der Lesetage im Jahr, die beendeten Bücher (mit den begonnenen) und der durchschnittliche Fortschritt der geöffneten Bücher;
+- die Lesezeit pro Tag der letzten 30 Tage;
+- eine Heatmap des Jahres, ein Feld pro Tag, umso dunkler, je mehr an dem Tag gelesen wurde; beim Überfahren eines Tages erscheinen seine Lesezeit und die Zahl der Sitzungen.
+
+Ein Widget **Lesestatistiken** in der Gruppe **Bücher** von **Widget hinzufügen** zeigt die aktuelle Serie, die Lesezeit der letzten 7 Tage und die Lesezeit pro Tag über 30 Tage (bei einem Widget mit einer Zeile nur das Diagramm); sein Link öffnet den Tab.
+
+Einige Details:
+
+- die Karte **BookOrbit** des Profils wird Konten mit mindestens der Zugriffsstufe [**Persönlich**](./benutzer.md#zugriffsstufen) auf BookOrbit angeboten; Tab und Widget erscheinen erst, wenn ein persönlicher Schlüssel gespeichert ist. **Persönlich** gibt sonst nichts: Die Seiten **Bücher** und **Anfragen** von BookOrbit erfordern **Lesen**-Zugriff. Ist es der einzige Tab, zeigt die Seite **Aktivität** ihn allein;
+- die Tage folgen dem Kalender von BookOrbit; die aktuelle Serie zählt ab heute, oder ab gestern, solange heute noch nichts gelesen wurde;
+- BookOrbit wird höchstens einmal pro Minute gelesen;
+- ohne Lektüre im ganzen Jahr sagt der Tab das, statt leere Diagramme zu zeigen.
+
+## Monitoring
+
+BookOrbit erscheint auf der Seite [Monitoring](./monitoring.md): sein Zustand (die Prüfung validiert den API-Schlüssel), seine Version und die auf GitHub veröffentlichten Updates.

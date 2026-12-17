@@ -19,15 +19,10 @@ import {
   type NotificationEvent,
 } from '@hubarr/shared';
 import { eq } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
-import { MockAgent } from 'undici';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../../../src/app';
-import type { AppDatabase } from '../../../src/db/client';
 import { audibleBook, audibleFollow, pushSubscription, users } from '../../../src/db/schema';
 import { translator } from '../../../src/i18n/translator';
 import { audibleImageFile, parseAudibleProduct } from '../../../src/integrations/audible/client';
-import { setAudibleApiOrigin } from '../../../src/integrations/audible/origin';
 import { authorSeries, bookMatches, sameTitle } from '../../../src/modules/audible/chaptarr-match';
 import { matchChaptarr } from '../../../src/modules/audible/service';
 import {
@@ -39,20 +34,11 @@ import {
 import { createChannel } from '../../../src/modules/notifications/channels';
 import type { NotificationPayload } from '../../../src/modules/notifications/notifier';
 import { applyServicePatch } from '../../../src/modules/services/config';
-import {
-  TestBrowser,
-  UNUSED_DATA_DIR,
-  createTestDatabase,
-  createUser,
-  grantPermissions,
-} from '../../helpers';
-import { EMAIL, PASSWORD, noDns } from '../movies/radarr-env';
-import { fakeUpstream, type FakeUpstream } from '../torrents/torrent-env';
+import { TestBrowser, createUser, grantPermissions } from '../../helpers';
+import { EMAIL } from '../movies/radarr-env';
+import { ORIGIN, SERIES, audibleEnv, product, type Env } from './audible-env';
 
 const TODAY = '2026-11-22';
-/** 22/11/2026 12:00 UTC. */
-const NOW = Date.UTC(2026, 10, 22, 12);
-const ORIGIN = 'http://audible.test';
 
 const book = (asin: string, sequence: string | null, releaseDate: string | null) => ({
   asin,
@@ -68,7 +54,7 @@ const known = (
   sequence: string | null,
   releaseDate: string | null,
   releasedNotified: boolean,
-): KnownBook => ({ ...book(asin, sequence, releaseDate), releasedNotified });
+): KnownBook => ({ ...book(asin, sequence, releaseDate), releasedNotified, monitored: true });
 
 describe('règles du relevé', () => {
   it('premier relevé : état initial sans notification, sortie déjà notifiée', () => {
@@ -192,106 +178,6 @@ describe('client du catalogue', () => {
 });
 
 // ── API et relevé ────────────────────────────────────────────────────────────
-
-const SERIES = 'B0PHARE001';
-
-function product(asin: string, title: string, extra: Record<string, unknown> = {}) {
-  return {
-    asin,
-    title,
-    authors: [{ name: 'Maëlle Kerbrat' }],
-    product_images: { 500: `https://m.media-amazon.com/images/I/${asin}._SL500_.jpg` },
-    ...extra,
-  };
-}
-
-interface Env {
-  database: AppDatabase;
-  app: FastifyInstance;
-  agent: MockAgent;
-  up: FakeUpstream;
-  browser: TestBrowser;
-  adminId: number;
-  tomes: Record<string, unknown>[];
-  close(): Promise<void>;
-}
-
-async function audibleEnv(options: { enabled?: boolean } = {}): Promise<Env> {
-  setAudibleApiOrigin(ORIGIN);
-  const database = await createTestDatabase();
-  const agent = new MockAgent();
-  agent.disableNetConnect();
-  const up = fakeUpstream(agent, ORIGIN);
-  const app = buildApp({
-    database,
-    dataDir: UNUSED_DATA_DIR,
-    dispatcher: agent,
-    now: () => NOW,
-    audibleSleep: () => Promise.resolve(),
-    ...noDns,
-  });
-  const adminId = await createUser(database, { email: EMAIL, password: PASSWORD, role: 'admin' });
-  if (options.enabled !== false) applyServicePatch(database.db, 'audible', { enabled: true });
-  const env: Env = {
-    database,
-    app,
-    agent,
-    up,
-    browser: new TestBrowser(() => app),
-    adminId,
-    tomes: [
-      product('B0PHARE101', 'La Lanterne', { release_date: '2024-03-01' }),
-      product('B0PHARE103', 'Le Dernier Gardien', { release_date: '2027-01-15' }),
-      product('B0PHARE199', 'Le Dernier Gardien', { release_date: '2200-01-01' }),
-    ],
-    async close() {
-      await app.close();
-      await agent.close();
-      setAudibleApiOrigin(undefined);
-    },
-  };
-  const sequences: Record<string, string> = {
-    B0PHARE101: '1',
-    B0PHARE103: '3',
-    B0PHARE199: '3',
-    B0PHARE104: '4',
-  };
-  for (const market of ['us', 'fr']) {
-    up.on(`GET /${market}/1.0/catalog/products/${SERIES}`, () => ({
-      body: {
-        product: {
-          ...product(SERIES, 'Les Chroniques du Phare', {
-            content_delivery_type: 'BookSeries',
-            product_images: {},
-          }),
-          relationships: env.tomes.map((tome) => ({
-            asin: tome.asin,
-            relationship_type: 'series',
-            relationship_to_product: 'child',
-            sequence: sequences[String(tome.asin)],
-          })),
-        },
-      },
-    }));
-    up.on(`GET /${market}/1.0/catalog/products`, (call) => {
-      const asins = call.query.get('asins');
-      if (asins !== null) {
-        return { body: { products: env.tomes.filter((t) => asins.includes(String(t.asin))) } };
-      }
-      return {
-        body: {
-          products: [
-            product(SERIES, 'Les Chroniques du Phare', { content_delivery_type: 'BookSeries' }),
-            ...env.tomes.slice(0, 1),
-          ],
-        },
-      };
-    });
-  }
-  const login = await env.browser.login({ email: EMAIL, password: PASSWORD });
-  if (login.statusCode !== 200) throw new Error('connexion refusée');
-  return env;
-}
 
 describe('réglages du service', () => {
   let env: Env;
@@ -523,6 +409,44 @@ describe('API et relevé', () => {
     // Droit retiré : plus de web push pour ce compte.
     grantPermissions(env.database, reader, {});
     expect(env.app.audible.recipients(reader).devices).toEqual([]);
+  });
+
+  it('destinataires affichés : appareils abonnés à l’événement et canaux des admins (#503)', async () => {
+    env = await audibleEnv();
+    const db = env.database.db;
+    const reader = await createUser(env.database, {
+      email: 'r@test',
+      password: 'password-123',
+      role: 'user',
+    });
+    grantPermissions(env.database, reader, { audible: 'read' });
+    const readerBrowser = new TestBrowser(() => env.app);
+    await readerBrowser.login({ email: 'r@test', password: 'password-123' });
+    const recipientsOf = async (browser: TestBrowser) =>
+      audibleFollowsResponseSchema.parse((await browser.get('/api/audible')).json()).recipients;
+
+    expect(await recipientsOf(env.browser)).toEqual({ devices: 0, channels: 0 });
+    // Un appareil qui n'a pas coché « Sortie Audible » ne compte pas.
+    device(env, env.adminId, 'admin-off', []);
+    expect(await recipientsOf(env.browser)).toEqual({ devices: 0, channels: 0 });
+    // Canal actif mais sans l'événement : ignoré ; avec l'événement : compté pour un admin.
+    createChannel(db, {
+      name: 'off',
+      config: { type: 'ntfy', topic: 'off' },
+      events: { audible_release: { enabled: false } },
+    });
+    expect(await recipientsOf(env.browser)).toEqual({ devices: 0, channels: 0 });
+    createChannel(db, {
+      name: 'ntfy',
+      config: { type: 'ntfy', topic: 'hubarr' },
+      events: { audible_release: { enabled: true } },
+    });
+    expect(await recipientsOf(env.browser)).toEqual({ devices: 0, channels: 1 });
+
+    // Un compte non admin ne reçoit jamais les canaux, seulement ses appareils.
+    expect(await recipientsOf(readerBrowser)).toEqual({ devices: 0, channels: 0 });
+    device(env, reader, 'reader', ['audible_release']);
+    expect(await recipientsOf(readerBrowser)).toEqual({ devices: 1, channels: 0 });
   });
 
   it('relevé en échec : motif gardé, tomes inchangés ; vérification d’un suivi', async () => {

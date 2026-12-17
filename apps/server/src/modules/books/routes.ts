@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page Livres de Chaptarr (lot 36, instance unique) : bibliothèque de livres
 // et de livres audio (filtre par type de média, tri, pagination,
-// statistiques), auteurs, fiche auteur et ses livres, fiche livre et ses
+// statistiques), auteurs, fiche auteur et ses livres, séries et fiche série
+// (#500, livres reliés à la bibliothèque en mémoire), fiche livre et ses
 // fichiers, suivi, recherche, actualisation et suppression, recherche et ajout
 // d'un livre, file d'attente, sorties, en-tête de la bibliothèque et images en
-// cache de l'instance (proxy).
+// cache de l'instance (proxy) ; livre retrouvé dans BookOrbit (#528).
 //
 // Règle R1 : page `/livres/…` → `/api/livres/…`. Droit sur Chaptarr contrôlé
 // par la garde de service (lecture pour les GET, écriture pour les
@@ -27,6 +28,9 @@ import {
   bookOptionsSchema,
   bookQueueResponseSchema,
   bookReleasesResponseSchema,
+  bookSeriesDetailSchema,
+  bookSeriesListResponseSchema,
+  bookorbitMatchResponseSchema,
   commandStartedResponseSchema,
   libraryInfoSchema,
   movieMonitorRequestSchema,
@@ -41,14 +45,18 @@ import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { type ChaptarrClient } from '../../integrations/chaptarr/client';
+import { bookIdentifiers, normalizeBook } from '../../integrations/chaptarr/normalize';
 import { isUpstreamError } from '../../integrations/http';
-import { guardServiceModule } from '../../plugins/access';
+import { assertServiceAccess, guardServiceModule } from '../../plugins/access';
 import { auditTarget } from '../../plugins/audit';
 import { libraryInfo } from '../arr/library-info';
 import { orNotFound, rawQuery } from '../movies/common';
-import { chaptarrClient } from '../services/clients';
+import { bookorbitClient, chaptarrClient } from '../services/clients';
+import { isServiceConfigured } from '../services/config';
 import { readResolvedPreferences } from '../settings/preferences';
+import { BookorbitMatchCache, findBookorbitMatch } from './bookorbit-match';
 import { applyBookLibraryFilter, bookStats } from './library-filter';
+import { normalizeSeries, seriesEntries } from './series';
 
 export const BOOKS_BASE = '/api/livres';
 const config = { service: 'chaptarr' as const };
@@ -95,9 +103,14 @@ export const booksRoutes: FastifyPluginAsync<BooksRoutesOptions> = async (instan
 
   /** Livres et auteurs (gardés une minute, partagés avec la recherche globale). */
   const store = instance.cache.books;
+  /** Séries, lues auteur par auteur (#500), gardées comme la bibliothèque. */
+  const seriesStore = instance.cache.bookSeries;
   const invalidate = () => {
     store.invalidate();
+    seriesStore.invalidate();
   };
+  /** Livres retrouvés dans BookOrbit (#528), gardés dix minutes. */
+  const bookorbitMatches = new BookorbitMatchCache(now);
   const defaultPerPage = () => Number(readResolvedPreferences(app.db).display_page_size);
 
   // ── Bibliothèque ───────────────────────────────────────────────────────────
@@ -240,6 +253,38 @@ export const booksRoutes: FastifyPluginAsync<BooksRoutesOptions> = async (instan
     },
   );
 
+  // ── Séries (#500) ──────────────────────────────────────────────────────────
+
+  app.get(
+    `${base}/series`,
+    { config, schema: { response: { 200: bookSeriesListResponseSchema } } },
+    async (_request, reply) => {
+      const [raw, { books }] = await Promise.all([seriesStore.get(), store.get()]);
+      void reply.header('cache-control', 'no-store');
+      return {
+        items: raw
+          .filter((series) => (series.id ?? 0) > 0)
+          .map((series) => normalizeSeries(series, seriesEntries(series, books)))
+          .sort((a, b) => a.title.localeCompare(b.title)),
+      };
+    },
+  );
+
+  app.get(
+    `${base}/series/:id`,
+    { config, schema: { params: idParams, response: { 200: bookSeriesDetailSchema } } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const [list, { books }] = await Promise.all([seriesStore.get(), store.get()]);
+      // Série déjà lue avec la liste ; sinon (ajoutée depuis), lue directement.
+      const raw =
+        list.find((series) => series.id === id) ?? (await found(() => client().rawSeries(id)));
+      const entries = seriesEntries(raw, books);
+      void reply.header('cache-control', 'no-store');
+      return { series: normalizeSeries(raw, entries), books: entries };
+    },
+  );
+
   // ── Auteurs ────────────────────────────────────────────────────────────────
 
   app.get(
@@ -359,6 +404,32 @@ export const booksRoutes: FastifyPluginAsync<BooksRoutesOptions> = async (instan
         author: { id: author.id, name: author.name },
         files,
       };
+    },
+  );
+
+  // Le livre dans BookOrbit (#528) : exige aussi la lecture de BookOrbit.
+  app.get(
+    `${base}/:id/bookorbit`,
+    { config, schema: { params: idParams, response: { 200: bookorbitMatchResponseSchema } } },
+    async (request) => {
+      if (!isServiceConfigured(app.db, 'bookorbit')) {
+        throw new ApiError(409, 'SERVICE_NOT_CONFIGURED', { service: 'bookorbit' });
+      }
+      assertServiceAccess(request, 'bookorbit', null);
+      const match = await bookorbitMatches.get(request.params.id, async () => {
+        const chaptarr = client();
+        const raw = await found(() => chaptarr.rawBook(request.params.id));
+        const book = normalizeBook(raw);
+        const authorName =
+          book.authorName ?? (await found(() => chaptarr.author(book.authorId))).name;
+        return findBookorbitMatch(bookorbitClient(instance), {
+          title: book.title,
+          authors: [authorName],
+          kind: book.mediaType,
+          ...bookIdentifiers(raw),
+        });
+      });
+      return { match };
     },
   );
 

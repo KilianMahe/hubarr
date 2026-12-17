@@ -35,6 +35,9 @@ services:
     volumes:
       # Database, backup and avatars (named volume, managed by Docker).
       - hubarr_data:/data
+      # Optional: download folder, read-only, to import audiobooks into
+      # BookOrbit (see /docs/audible#import-into-bookorbit).
+      # - /srv/downloads:/media/downloads:ro
     ports:
       - '7070:7070'
 

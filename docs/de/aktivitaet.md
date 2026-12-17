@@ -1,6 +1,6 @@
 # Aktivität
 
-Die Seite **Aktivität** (`/activite`) bündelt alles, was deine Medienserver melden: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) und [Jellyfin](./jellyfin.md). Sie hat einen einzigen Eintrag im Menü, im Dock und auf der Seite **Mehr**, der erscheint, sobald einer dieser Dienste eingerichtet und im Menü sichtbar ist. Ihr Badge zählt die aktuellen Streams.
+Die Seite **Aktivität** (`/activite`) bündelt alles, was deine Medienserver melden: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) und [Jellyfin](./jellyfin.md). Sie hat einen einzigen Eintrag im Menü, im Dock und auf der Seite **Mehr**, der erscheint, sobald einer dieser Dienste eingerichtet und im Menü sichtbar ist. Ihr Badge zählt die aktuellen Streams. Sie zeigt auch deine Lesestatistiken in [BookOrbit](./bookorbit.md#lesestatistiken) in ihrem Tab **Mein BookOrbit**.
 
 ## Eine Seite, zusammengeführte Daten
 
@@ -14,6 +14,7 @@ Die Seite hat Tabs, am Computer oben und auf dem Handy in einer Reihe unter dem 
 Die übrigen Tabs gehören zu einer einzelnen Anwendung und erscheinen nur, wenn sie vorhanden ist:
 
 - **Mein Plex**, **Mein Emby**, **Mein Jellyfin**: dein eigener Wiedergabefortschritt auf jedem Server (siehe [Plex](./plex.md#mein-plex)).
+- **Mein BookOrbit** (`/activite/mon-bookorbit`): deine Lesestatistiken in BookOrbit, gelesen mit dem persönlichen API-Schlüssel deines Profils (siehe [BookOrbit](./bookorbit.md#lesestatistiken)). Ist es der einzige Tab, zeigt die Seite ihn allein.
 - **Benutzer**: die Benutzer von Tracearr mit ihrem Profil, dann der Wiedergabefortschritt jedes Benutzers von Plex, Emby und Jellyfin, für Konten mit **Schreibzugriff** auf diese Quelle.
 - **Vergleich**: der Benutzervergleich von Tracearr (siehe [Tracearr](./tracearr.md#vergleich)).
 - **Tautulli**: die detaillierten Statistiken, Diagramme, der Verlauf, die Bibliotheken und Benutzer von Tautulli (siehe [Tautulli](./tautulli.md#der-tab-tautulli)).
@@ -43,7 +44,7 @@ Emby und Jellyfin führen ohne Plugin keinen Wiedergabeverlauf: Sie speisen die 
 
 ## Zugriff
 
-Jeder Tab verwendet nur die Quellen, die das Konto lesen darf. Ein Konto mit der Zugriffsstufe [**Persönlich**](./benutzer.md#zugriffsstufen) auf Plex, Emby oder Jellyfin hat nur seinen Tab **Mein Plex**, **Mein Emby** oder **Mein Jellyfin**, unabhängig von seinem Zugriff auf Tracearr und Tautulli, die diese Server überwachen; andere Tabs führen es zum ersten zurück, den es öffnen kann. **Benutzer** und die Benutzerprofile erfordern **Schreibzugriff**: auf Tracearr für die Profile von Tracearr, auf Plex, Emby oder Jellyfin für den Fortschritt der Benutzer dieses Servers; Links zu einem Profil (Statistiken, Übersicht, Vergleich, Wiedergabedetails) erscheinen nur mit diesem Zugriff. **Vergleich** erfordert nur Lesezugriff auf Tracearr.
+Jeder Tab verwendet nur die Quellen, die das Konto lesen darf. Ein Konto mit der Zugriffsstufe [**Persönlich**](./benutzer.md#zugriffsstufen) auf Plex, Emby oder Jellyfin hat nur seinen Tab **Mein Plex**, **Mein Emby** oder **Mein Jellyfin**, unabhängig von seinem Zugriff auf Tracearr und Tautulli, die diese Server überwachen; andere Tabs führen es zum ersten zurück, den es öffnen kann. **Benutzer** und die Benutzerprofile erfordern **Schreibzugriff**: auf Tracearr für die Profile von Tracearr, auf Plex, Emby oder Jellyfin für den Fortschritt der Benutzer dieses Servers; Links zu einem Profil (Statistiken, Übersicht, Vergleich, Wiedergabedetails) erscheinen nur mit diesem Zugriff. **Vergleich** erfordert nur Lesezugriff auf Tracearr. **Mein BookOrbit** erfordert mindestens die Zugriffsstufe **Persönlich** auf BookOrbit und einen im Profil gespeicherten persönlichen BookOrbit-Schlüssel.
 
 ## Frühere Adressen
 

@@ -151,7 +151,7 @@ describe('présentation', () => {
   it('statuts : teinte et libellé', () => {
     expect(statusColor('up')).toBe('success');
     expect(statusColor('very_slow')).toBe('warning');
-    expect(statusColor('degraded')).toBe('error');
+    expect(statusColor('down')).toBe('error');
     expect(statusColor(null)).toBe('neutral');
     expect(statusKey(null)).toBe('monitoring.status.pending');
   });

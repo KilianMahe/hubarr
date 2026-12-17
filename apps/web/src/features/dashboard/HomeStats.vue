@@ -3,7 +3,7 @@
 // Indicateurs de l'accueil (design/cinema/DESIGN.md §4) : débit actuel des
 // clients torrent (↓/↑, torrents actifs), files d'attente (problèmes à
 // traiter en orange), sorties sous 7 jours (prochaine sortie), lectures en
-// cours. Chaque tuile n'apparaît que si son service est utilisable ; les
+// cours, livres de BookOrbit (ebooks et livres audio, #507). Chaque tuile n'apparaît que si son service est utilisable ; les
 // files, sorties et lectures reprennent les lectures des cartes de l'accueil
 // (mêmes clés), le débit relit les statistiques des clients toutes les 10 s.
 import {
@@ -22,6 +22,7 @@ import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import { useStreamCount } from '../../app/streams';
 import StatTile from '../../components/ds/StatTile.vue';
+import { useBookorbitStats } from '../bookorbit/bookorbit-api';
 import { torrentsApi } from '../downloads/torrents-api';
 import { LIVE_POLL_MS, dashboardApi, weekdayKey } from './dashboard-api';
 import { vFit } from '../../app/fit';
@@ -116,6 +117,12 @@ const vpnLabel = computed(() => {
   return place ? t('dashboard.home.vpn_place', { place }) : t('dashboard.home.vpn_up');
 });
 
+// Livres de BookOrbit (#507) : bibliothèques visibles par la clé.
+const bookorbit = computed(
+  () => isConfigured(session.services, 'bookorbit') && session.can('bookorbit', null, 'read'),
+);
+const books = useBookorbitStats(bookorbit);
+
 interface Tile {
   key: string;
   label: string;
@@ -185,6 +192,17 @@ const tiles = computed<Tile[]>(() => {
         : streams.source.value === 'tracearr'
           ? 'Tracearr'
           : 'Tautulli',
+    });
+  }
+  if (bookorbit.value && !books.isError.value) {
+    const data = books.data.value;
+    list.push({
+      key: 'books',
+      label: t('dashboard.home.books'),
+      value: data ? String(data.books) : '…',
+      detail: data
+        ? t('dashboard.home.books_detail', { ebooks: data.ebooks, audiobooks: data.audiobooks })
+        : 'BookOrbit',
     });
   }
   return list;

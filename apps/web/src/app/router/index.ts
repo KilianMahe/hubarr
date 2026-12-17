@@ -2,7 +2,7 @@
 // Routes de la SPA. Les URL des pages restent celles de l'original (CLAUDE.md,
 // Annexe A) ; le serveur répond `index.html` sur chacune.
 
-import type { ServiceId } from '@hubarr/shared';
+import type { BootstrapServices, ServiceId } from '@hubarr/shared';
 import { msAdd } from '../../components/symbols';
 import type { Pinia } from 'pinia';
 import {
@@ -14,9 +14,9 @@ import {
   type RouterHistory,
 } from 'vue-router';
 import { adminRoutes } from '../../features/arr-admin/admin-pages';
-import { RADARR_BOTTOM_NAV, RADARR_FAB } from '../../features/movies/radarr-pages';
+import { RADARR_ROUTE_TABS, RADARR_FAB } from '../../features/movies/radarr-pages';
 import {
-  PROWLARR_BOTTOM_NAV,
+  PROWLARR_ROUTE_TABS,
   PROWLARR_FAB,
   PROWLARR_PAGES,
   PROWLARR_SUBPAGES,
@@ -32,11 +32,12 @@ import {
   ACTIVITY_TABS,
   SERVER_USER_ROUTE,
   TRACEARR_USER_ROUTE,
+  myBookorbitVisible,
   sectionLabelKey,
 } from '../../features/activity/activity-nav';
 import { ACTIVITY_REDIRECTS } from '../../features/activity/activity-redirects';
 import { MAINTENANCE_TABS } from '../../features/maintenance/maintenance-nav';
-import { SEERR_BOTTOM_NAV } from '../../features/seerr/seerr-nav';
+import { SEERR_ROUTE_TABS } from '../../features/seerr/seerr-nav';
 import {
   SETTINGS_SECTIONS,
   sectionFromHash,
@@ -46,11 +47,13 @@ import {
   type SettingsSection,
 } from '../../features/settings/sections';
 import { DISCOVER_TABS, WEEKLY_DIGEST_SERVICES } from '../home-tabs';
-import { SONARR_BOTTOM_NAV, SONARR_FAB } from '../../features/series/sonarr-pages';
-import { CHAPTARR_BOTTOM_NAV, CHAPTARR_FAB } from '../../features/books/chaptarr-pages';
-import { LIDARR_BOTTOM_NAV, LIDARR_FAB } from '../../features/music/lidarr-pages';
-import { USENET_BOTTOM_NAV, USENET_FAB } from '../../features/usenet/usenet-nav';
-import type { BottomNavItem, RouteFab } from '../navigation';
+import { SONARR_ROUTE_TABS, SONARR_FAB } from '../../features/series/sonarr-pages';
+import { CHAPTARR_ROUTE_TABS, CHAPTARR_FAB } from '../../features/books/chaptarr-pages';
+import { AUDIBLE_FAB } from '../../features/audible/audible-pages';
+import { BOOKORBIT_ROUTE_TABS } from '../../features/bookorbit/bookorbit-pages';
+import { LIDARR_ROUTE_TABS, LIDARR_FAB } from '../../features/music/lidarr-pages';
+import { USENET_ROUTE_TABS, USENET_FAB } from '../../features/usenet/usenet-nav';
+import type { RouteTab, RouteFab } from '../navigation';
 import { installGuards, type GuardOptions } from './guards';
 
 declare module 'vue-router' {
@@ -69,11 +72,11 @@ declare module 'vue-router' {
     requiresAdmin?: boolean;
     /** Clé i18n du titre (onglet du navigateur et barre du haut). */
     titleKey?: string;
-    /** Service affiché : accent par service et barre basse. */
+    /** Service affiché : accent par service et onglets de ses pages. */
     service?: ServiceId;
-    /** Onglets de la barre basse (mobile) des vues du service. */
-    bottomNav?: BottomNavItem[];
-    /** Action principale du service, au centre de la barre basse ou en bouton flottant (mobile). */
+    /** Onglets des pages du service, sous le titre sur mobile (`RouteTabs`). */
+    tabs?: RouteTab[];
+    /** Action principale du service, en bouton flottant au-dessus de la barre du bas (mobile). */
     fab?: RouteFab;
     /** Paramètre du chemin qui désigne le service (`/usenet/:client`). */
     serviceParam?: string;
@@ -86,6 +89,8 @@ declare module 'vue-router' {
     requiresWrite?: boolean;
     /** Exige au moins l'un de ces services (calendrier : Radarr ou Sonarr). */
     requiresAnyService?: ServiceId[];
+    /** Page ouverte aussi sans les services de `requiresAnyService` (« Mon BookOrbit », #527). */
+    availableWhen?: (services: BootstrapServices) => boolean;
     /** Page d'administration Radarr/Sonarr (P3b, `admin-pages.ts`). */
     adminPage?: string;
     /** Section d'une vue Seerr partagée entre plusieurs pages (P3f). */
@@ -93,7 +98,7 @@ declare module 'vue-router' {
     /**
      * Page d'administration d'un service, ouverte depuis les paramètres de
      * Hubarr (P5c.4, D140) : pas de FAB, lien « Retour aux paramètres » ; sur
-     * mobile, barre basse des groupes du service (`serviceSettingsBottomNav`).
+     * mobile, onglets des groupes du service (`serviceSettingsTabs`).
      */
     serviceSettings?: boolean;
     /** Section des paramètres affichée (lot 13). */
@@ -106,7 +111,7 @@ declare module 'vue-router' {
 /** Paramètres : une même vue pour la liste et chaque section (instance gardée entre sections). */
 const SettingsView = () => import('../../features/settings/SettingsView.vue');
 
-/** Page d'une instance Radarr (droit de lecture sur l'instance, barre basse du service). */
+/** Page d'une instance Radarr (droit de lecture sur l'instance, onglets du service). */
 function radarrPage(
   path: string,
   name: string,
@@ -120,19 +125,19 @@ function radarrPage(
     meta: {
       service: 'radarr',
       titleKey,
-      bottomNav: RADARR_BOTTOM_NAV,
+      tabs: RADARR_ROUTE_TABS,
       fab: RADARR_FAB,
     },
   };
 }
 
-/** Page d'administration ouverte depuis les paramètres : admins, sans barre basse ni FAB (D140). */
+/** Page d'administration ouverte depuis les paramètres : admins, sans onglets du service ni FAB (D140). */
 function settingsPage(record: RouteRecordRaw): RouteRecordRaw {
-  const { bottomNav: _bottomNav, fab: _fab, ...meta } = record.meta ?? {};
+  const { tabs: _tabs, fab: _fab, ...meta } = record.meta ?? {};
   return { ...record, meta: { ...meta, requiresAdmin: true, serviceSettings: true } };
 }
 
-/** Page d'une instance Sonarr (droit de lecture sur l'instance, barre basse du service). */
+/** Page d'une instance Sonarr (droit de lecture sur l'instance, onglets du service). */
 function sonarrPage(
   path: string,
   name: string,
@@ -146,13 +151,13 @@ function sonarrPage(
     meta: {
       service: 'sonarr',
       titleKey,
-      bottomNav: SONARR_BOTTOM_NAV,
+      tabs: SONARR_ROUTE_TABS,
       fab: SONARR_FAB,
     },
   };
 }
 
-/** Page d'une instance Lidarr (droit de lecture sur l'instance, barre basse du service). */
+/** Page d'une instance Lidarr (droit de lecture sur l'instance, onglets du service). */
 function lidarrPage(
   path: string,
   name: string,
@@ -168,13 +173,13 @@ function lidarrPage(
       ...extra,
       service: 'lidarr',
       titleKey,
-      bottomNav: LIDARR_BOTTOM_NAV,
+      tabs: LIDARR_ROUTE_TABS,
       fab: LIDARR_FAB,
     },
   };
 }
 
-/** Page de Chaptarr (instance unique : droit de lecture sur le service, barre basse du service). */
+/** Page de Chaptarr (instance unique : droit de lecture sur le service, onglets du service). */
 function chaptarrPage(
   path: string,
   name: string,
@@ -190,8 +195,33 @@ function chaptarrPage(
       ...extra,
       service: 'chaptarr',
       titleKey,
-      bottomNav: CHAPTARR_BOTTOM_NAV,
+      tabs: CHAPTARR_ROUTE_TABS,
       fab: CHAPTARR_FAB,
+    },
+  };
+}
+
+/**
+ * Page BookOrbit de la famille Livres (#508), à côté de Chaptarr comme une
+ * instance de Radarr : ses propres onglets, sans FAB (lecture seule).
+ */
+function bookorbitPage(
+  path: string,
+  name: string,
+  component: RouteRecordSingleView['component'],
+  extra: { serviceIndex?: true; props?: Record<string, unknown> } = {},
+): RouteRecordRaw {
+  const { props, ...meta } = extra;
+  return {
+    path,
+    name,
+    component,
+    ...(props === undefined ? {} : { props }),
+    meta: {
+      ...meta,
+      service: 'bookorbit',
+      titleKey: 'sidebar.nav.books',
+      tabs: BOOKORBIT_ROUTE_TABS,
     },
   };
 }
@@ -320,13 +350,13 @@ export const routes: RouteRecordRaw[] = [
         path: 'nettoyage',
         name: 'cleanup',
         component: () => import('../../features/cleanup/CleanupView.vue'),
-        meta: { titleKey: 'cleanup.title', requiresAdmin: true, bottomNav: MAINTENANCE_TABS },
+        meta: { titleKey: 'cleanup.title', requiresAdmin: true, tabs: MAINTENANCE_TABS },
       },
       {
         path: 'fichiers-orphelins',
         name: 'orphans',
         component: () => import('../../features/orphans/OrphansView.vue'),
-        meta: { titleKey: 'orphans.title', requiresAdmin: true, bottomNav: MAINTENANCE_TABS },
+        meta: { titleKey: 'orphans.title', requiresAdmin: true, tabs: MAINTENANCE_TABS },
       },
       {
         // Journaux : section des paramètres (lot 9) ; l'adresse reste valide.
@@ -355,20 +385,20 @@ export const routes: RouteRecordRaw[] = [
           serviceIndex: true,
           service: 'tmdb',
           titleKey: 'sidebar.nav.discovery',
-          bottomNav: DISCOVER_TABS,
+          tabs: DISCOVER_TABS,
         },
       },
       {
         path: 'decouverte/explorer',
         name: 'tmdb-explorer',
         component: () => import('../../features/discover/ExplorerView.vue'),
-        meta: { service: 'tmdb', titleKey: 'decouverte.explorer.title', bottomNav: DISCOVER_TABS },
+        meta: { service: 'tmdb', titleKey: 'decouverte.explorer.title', tabs: DISCOVER_TABS },
       },
       {
         path: 'decouverte/section/:section',
         name: 'tmdb-section',
         component: () => import('../../features/discover/SectionView.vue'),
-        meta: { service: 'tmdb', titleKey: 'sidebar.nav.discovery', bottomNav: DISCOVER_TABS },
+        meta: { service: 'tmdb', titleKey: 'sidebar.nav.discovery', tabs: DISCOVER_TABS },
       },
       {
         // Lot 31 : toutes les recommandations personnelles, filtres et tri.
@@ -378,7 +408,7 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           service: 'tmdb',
           titleKey: 'decouverte.section.watched.title',
-          bottomNav: DISCOVER_TABS,
+          tabs: DISCOVER_TABS,
         },
       },
       {
@@ -388,14 +418,14 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           service: 'tmdb',
           titleKey: 'decouverte.collections.title',
-          bottomNav: DISCOVER_TABS,
+          tabs: DISCOVER_TABS,
         },
       },
       {
         path: 'decouverte/watchlist',
         name: 'tmdb-watchlist',
         component: () => import('../../features/discover/WatchlistView.vue'),
-        meta: { service: 'tmdb', titleKey: 'decouverte.watchlist.title', bottomNav: DISCOVER_TABS },
+        meta: { service: 'tmdb', titleKey: 'decouverte.watchlist.title', tabs: DISCOVER_TABS },
       },
       {
         path: 'calendrier',
@@ -434,7 +464,7 @@ export const routes: RouteRecordRaw[] = [
           serviceIndex: true,
           service: 'radarr',
           titleKey: 'sidebar.nav.films',
-          bottomNav: RADARR_BOTTOM_NAV,
+          tabs: RADARR_ROUTE_TABS,
           fab: RADARR_FAB,
         },
       },
@@ -520,7 +550,7 @@ export const routes: RouteRecordRaw[] = [
           serviceIndex: true,
           service: 'sonarr',
           titleKey: 'sidebar.nav.series',
-          bottomNav: SONARR_BOTTOM_NAV,
+          tabs: SONARR_ROUTE_TABS,
           fab: SONARR_FAB,
         },
       },
@@ -588,11 +618,11 @@ export const routes: RouteRecordRaw[] = [
           : {
               service: kind,
               requiresAdmin: true,
-              bottomNav: {
-                radarr: RADARR_BOTTOM_NAV,
-                sonarr: SONARR_BOTTOM_NAV,
-                lidarr: LIDARR_BOTTOM_NAV,
-                chaptarr: CHAPTARR_BOTTOM_NAV,
+              tabs: {
+                radarr: RADARR_ROUTE_TABS,
+                sonarr: SONARR_ROUTE_TABS,
+                lidarr: LIDARR_ROUTE_TABS,
+                chaptarr: CHAPTARR_ROUTE_TABS,
               }[kind],
               fab: {
                 radarr: RADARR_FAB,
@@ -676,6 +706,18 @@ export const routes: RouteRecordRaw[] = [
         () => import('../../features/books/AuthorDetailView.vue'),
       ),
       chaptarrPage(
+        'livres/series',
+        'chaptarr-series',
+        'books.nav.series',
+        () => import('../../features/books/BookSeriesView.vue'),
+      ),
+      chaptarrPage(
+        'livres/series/:id(\\d+)',
+        'chaptarr-serie',
+        'sidebar.nav.books',
+        () => import('../../features/books/BookSeriesDetailView.vue'),
+      ),
+      chaptarrPage(
         'livres/sorties',
         'chaptarr-releases',
         'books.releases.title',
@@ -693,6 +735,53 @@ export const routes: RouteRecordRaw[] = [
         'sidebar.nav.books',
         () => import('../../features/books/BookDetailView.vue'),
       ),
+      // Livres, BookOrbit : bibliothèque, fiches livre, série et auteur (#508).
+      bookorbitPage(
+        'livres/bookorbit',
+        'bookorbit',
+        () => import('../../features/bookorbit/BookorbitLibraryView.vue'),
+        { serviceIndex: true },
+      ),
+      bookorbitPage(
+        'livres/bookorbit/lecture',
+        'bookorbit-reading',
+        () => import('../../features/bookorbit/BookorbitShelvesView.vue'),
+      ),
+      bookorbitPage(
+        'livres/bookorbit/auteurs',
+        'bookorbit-authors',
+        () => import('../../features/bookorbit/BookorbitGroupsView.vue'),
+        { props: { kind: 'authors' } },
+      ),
+      bookorbitPage(
+        'livres/bookorbit/series',
+        'bookorbit-series',
+        () => import('../../features/bookorbit/BookorbitGroupsView.vue'),
+        { props: { kind: 'series' } },
+      ),
+      bookorbitPage(
+        'livres/bookorbit/:id(\\d+)',
+        'bookorbit-book',
+        () => import('../../features/bookorbit/BookorbitBookView.vue'),
+      ),
+      bookorbitPage(
+        'livres/bookorbit/series/:id(\\d+)',
+        'bookorbit-serie',
+        () => import('../../features/bookorbit/BookorbitSeriesView.vue'),
+      ),
+      bookorbitPage(
+        'livres/bookorbit/auteurs/:id(\\d+)',
+        'bookorbit-author',
+        () => import('../../features/bookorbit/BookorbitAuthorView.vue'),
+      ),
+      // Demandes de livres de BookOrbit (#509), dans la famille Demandes à
+      // côté de Seerr (une page par service, comme les instances d'un Radarr).
+      {
+        path: 'demandes/bookorbit',
+        name: 'bookorbit-requests',
+        component: () => import('../../features/bookorbit/BookorbitRequestsView.vue'),
+        meta: { service: 'bookorbit', titleKey: 'sidebar.nav.requests' },
+      },
       // Prowlarr (P3c), aux URL de l'original.
       {
         path: 'prowlarr',
@@ -702,7 +791,7 @@ export const routes: RouteRecordRaw[] = [
           serviceIndex: true,
           service: 'prowlarr',
           titleKey: 'sidebar.nav.prowlarr',
-          bottomNav: PROWLARR_BOTTOM_NAV,
+          tabs: PROWLARR_ROUTE_TABS,
           fab: PROWLARR_FAB,
         },
       },
@@ -717,7 +806,7 @@ export const routes: RouteRecordRaw[] = [
               requiresWrite: PROWLARR_PAGES.some(
                 (tab) => tab.name === page.name && tab.requiresWrite === true,
               ),
-              bottomNav: PROWLARR_BOTTOM_NAV,
+              tabs: PROWLARR_ROUTE_TABS,
               fab: PROWLARR_FAB,
             }
           : // Menus « Paramètres » et « Système » : administration (D140).
@@ -836,7 +925,7 @@ export const routes: RouteRecordRaw[] = [
           // Réglages et système : administration, ouverte depuis les paramètres (D140).
           ...(name.startsWith('seerr-settings')
             ? { serviceSettings: true }
-            : { bottomNav: SEERR_BOTTOM_NAV }),
+            : { tabs: SEERR_ROUTE_TABS }),
           ...(serviceIndex ? { serviceIndex: true } : {}),
           ...(seerrSection ? { seerrSection } : {}),
         },
@@ -869,7 +958,7 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           serviceIndex: true,
           serviceParam: 'client',
-          bottomNav: USENET_BOTTOM_NAV,
+          tabs: USENET_ROUTE_TABS,
           fab: USENET_FAB,
         },
       },
@@ -880,7 +969,7 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           serviceParam: 'client',
           titleKey: 'usenet.history.title',
-          bottomNav: USENET_BOTTOM_NAV,
+          tabs: USENET_ROUTE_TABS,
           fab: USENET_FAB,
         },
       },
@@ -902,7 +991,7 @@ export const routes: RouteRecordRaw[] = [
           serviceIndex: true,
           service: 'bazarr',
           titleKey: 'sidebar.nav.bazarr',
-          bottomNav: BAZARR_TABS,
+          tabs: BAZARR_TABS,
         },
       },
       ...(
@@ -936,7 +1025,7 @@ export const routes: RouteRecordRaw[] = [
         path,
         name,
         component,
-        meta: { service: 'bazarr', titleKey, bottomNav: BAZARR_TABS },
+        meta: { service: 'bazarr', titleKey, tabs: BAZARR_TABS },
       })),
       // TrueNAS (lot 5) : système, processeur, mémoire, pools, alertes.
       {
@@ -950,7 +1039,26 @@ export const routes: RouteRecordRaw[] = [
         path: 'audible',
         name: 'audible',
         component: () => import('../../features/audible/AudibleView.vue'),
-        meta: { serviceIndex: true, service: 'audible', titleKey: 'audible.title' },
+        meta: {
+          serviceIndex: true,
+          service: 'audible',
+          titleKey: 'audible.title',
+          fab: AUDIBLE_FAB,
+        },
+      },
+      // Fiche d'un suivi Audible en page (#532).
+      {
+        path: 'audible/:id(\\d+)',
+        name: 'audible-follow',
+        component: () => import('../../features/audible/AudibleFollowView.vue'),
+        meta: { service: 'audible', titleKey: 'audible.title', fab: AUDIBLE_FAB },
+      },
+      // Fiche d'un tome d'un suivi Audible, comme celle d'un film (#532).
+      {
+        path: 'audible/:id(\\d+)/livres/:asin',
+        name: 'audible-book',
+        component: () => import('../../features/audible/AudibleBookView.vue'),
+        meta: { service: 'audible', titleKey: 'audible.title', fab: AUDIBLE_FAB },
       },
       // Glances (ticket #398, admins) : ressources et conteneurs d'une machine.
       {
@@ -965,8 +1073,8 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       // Activité (lot 9 de la refonte Cinéma) : une seule page à onglets pour
-      // Tracearr, Tautulli, Plex, Emby et Jellyfin (`activity-nav.ts`) ; la
-      // vue ramène un onglet fermé au compte au premier qu'il peut voir.
+      // Tracearr, Tautulli, Plex, Emby et Jellyfin, et « Mon BookOrbit »
+      // (#527) (`activity-nav.ts`) ; la vue ramène un onglet fermé au compte au premier qu'il peut voir.
       ...ACTIVITY_SECTIONS.map((section): RouteRecordRaw => ({
         path: ACTIVITY_ROUTES[section].path,
         name: ACTIVITY_ROUTES[section].name,
@@ -974,7 +1082,9 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           titleKey: section === 'summary' ? 'activity.title' : sectionLabelKey(section),
           requiresAnyService: [...ACTIVITY_SOURCE_IDS],
-          bottomNav: ACTIVITY_TABS,
+          // « Mon BookOrbit » suffit (clé personnelle, sans les pages de BookOrbit).
+          availableWhen: myBookorbitVisible,
+          tabs: ACTIVITY_TABS,
         },
       })),
       // Fiche d'un utilisateur Tracearr (P5d.2, V23), sous l'onglet Utilisateurs :
@@ -987,7 +1097,7 @@ export const routes: RouteRecordRaw[] = [
           service: 'tracearr',
           requiresWrite: true,
           titleKey: 'tracearr.user.title',
-          bottomNav: ACTIVITY_TABS,
+          tabs: ACTIVITY_TABS,
         },
       },
       // Suivi d'un utilisateur de Plex, d'Emby ou de Jellyfin (lot 8.2) : droit
@@ -1002,7 +1112,7 @@ export const routes: RouteRecordRaw[] = [
           requiresWrite: true,
           titleKey: 'media_server.nav.users',
           requiresAnyService: ['plex', 'emby', 'jellyfin'],
-          bottomNav: ACTIVITY_TABS,
+          tabs: ACTIVITY_TABS,
         },
       },
       // Anciennes adresses de Tracearr, de Tautulli, de Plex, d'Emby et de

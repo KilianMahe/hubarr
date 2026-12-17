@@ -26,6 +26,7 @@ import {
   seerrUserDetailSchema,
   seerrUsersPageSchema,
 } from '@hubarr/shared';
+import type { QueryClient } from '@tanstack/vue-query';
 import { z } from 'zod';
 import { api } from '../../app/api/client';
 import type { StatusKind } from '../../components/ds/status';
@@ -114,6 +115,21 @@ export const seerrApi = {
 };
 
 /** Premier texte non vide parmi les valeurs (texte, nombre ou booléen), sinon ''. */
+/**
+ * Après une action sur une demande (approbation, refus, modification…) : relit
+ * la liste des demandes et le badge du menu, et marque périmées les fiches
+ * utilisateur (relues à leur prochaine ouverture). Pas d'invalidation de tout
+ * `['seerr']` (#547) : les destinations et les réglages ne changent pas, et
+ * leur rafale d'appels à Seerr, juste après l'action, pouvait échouer.
+ */
+export async function refreshSeerrRequests(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['seerr', 'requests'] }),
+    queryClient.invalidateQueries({ queryKey: ['drawer', 'seerr-pending'] }),
+    queryClient.invalidateQueries({ queryKey: ['seerr', 'user'], refetchType: 'none' }),
+  ]);
+}
+
 export function text(...values: unknown[]): string {
   for (const value of values) {
     if (typeof value === 'string' && value !== '') return value;
@@ -235,12 +251,7 @@ export function destinationEdit(
   servers: readonly SeerrDestinationServer[],
 ): Record<string, unknown> | null {
   const preset = defaultDestination(request, servers);
-  if (
-    preset !== null &&
-    preset.serverId === chosen.serverId &&
-    preset.profileId === chosen.profileId
-  )
-    return null;
+  if (preset?.serverId === chosen.serverId && preset.profileId === chosen.profileId) return null;
   const server = servers.find((srv) => srv.id === chosen.serverId);
   const sameServer = field<number | null>(request, 'serverId', null) === chosen.serverId;
   return {

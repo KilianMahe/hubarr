@@ -12,7 +12,7 @@ import { apiErrorText } from '../../app/api/error-text';
 import { fillLegacy } from '../../app/legacy-template';
 import { useNotifyStore } from '../../app/stores/notify';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
-import { field, seerrApi, text } from './seerr-api';
+import { field, refreshSeerrRequests, seerrApi, text } from './seerr-api';
 
 const props = defineProps<{ request: SeerrRequest | null }>();
 const emit = defineEmits<{ close: [] }>();
@@ -102,7 +102,7 @@ async function save(): Promise<void> {
       ...(request.type === 'tv' ? { seasons: seasons.value } : {}),
     });
     notify.success('jellyseerr.common.saved');
-    await queryClient.invalidateQueries({ queryKey: ['seerr'] });
+    await refreshSeerrRequests(queryClient);
     open.value = false;
   } catch (error) {
     notify.error('common.labels.text', {

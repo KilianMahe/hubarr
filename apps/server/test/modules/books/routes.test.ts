@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Routes de la page Livres (`/api/livres…`, lot 36) contre un Chaptarr simulé
 // (API v1) : bibliothèque (filtre par type de média, tri, pagination, cache et
-// invalidation), auteurs, fiches, suivi, commandes, ajout (créé, en attente,
+// invalidation), auteurs, séries et fiche série (#500), fiches, suivi, commandes, ajout (créé, en attente,
 // ambigu, refusé, métadonnées indisponibles), file d'attente, sorties,
 // images, droits (lecture, écriture) et CSRF.
 
@@ -14,7 +14,10 @@ import type {
   BookOptions,
   BookQueueResponse,
   BookReleasesResponse,
+  BookSeriesDetail,
+  BookSeriesListResponse,
 } from '@hubarr/shared';
+import { bookImagePath } from '@hubarr/shared';
 import type { FastifyInstance } from 'fastify';
 import { MockAgent } from 'undici';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -186,6 +189,123 @@ describe('fiches', () => {
   });
 });
 
+describe('séries (#500)', () => {
+  function rawSeries(id: number, overrides: Record<string, unknown> = {}) {
+    return {
+      id,
+      title: `Série ${id}`,
+      description: 'Une saga.',
+      foreignSeriesId: `hc:s${id}`,
+      mediaType: 'ebook',
+      primaryWorkCount: 3,
+      workCount: 5,
+      images: [],
+      links: [],
+      books: [],
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    chaptarr.on('GET', '/api/v1/author', [rawAuthor(1)]);
+    chaptarr.on('GET', '/api/v1/book', [
+      rawBook(1, { title: 'Tome deux' }),
+      rawBook(2, { title: 'Tome un', images: [], statistics: { bookFileCount: 0 } }),
+      rawBook(3, { title: 'Tome un audio', mediaType: 'audiobook', foreignBookId: 'hc:2' }),
+    ]);
+    // Par défaut, aucune série listée : la fiche lit alors la série directement.
+    chaptarr.on('GET', '/api/v1/series', []);
+  });
+
+  it('liste triée par titre, livres reliés à la bibliothèque, couverture du premier livre', async () => {
+    chaptarr.on('GET', '/api/v1/series', [
+      rawSeries(7, {
+        title: 'Zodiaque',
+        links: [
+          { bookId: 1, position: '2', positionOrder: 2 },
+          { bookId: 2, position: '1', positionOrder: 1 },
+          { bookId: 99, position: '3', positionOrder: 3 },
+        ],
+      }),
+      rawSeries(8, { title: 'Aube', mediaType: 'audiobook', primaryWorkCount: 0, workCount: 4 }),
+      rawSeries(0, { title: 'Sans id' }),
+    ]);
+    const response = await browser.get(url('/series'));
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    const body = response.json<BookSeriesListResponse>();
+    expect(body.items.map((series) => series.title)).toEqual(['Aube', 'Zodiaque']);
+    expect(body.items[1]).toMatchObject({
+      id: 7,
+      mediaType: 'ebook',
+      bookCount: 2,
+      bookFileCount: 1,
+      workCount: 3,
+      // Le tome 1 n'a pas de couverture : celle du tome 2.
+      cover: { bookId: 1, file: 'cover.jpg' },
+    });
+    expect(body.items[0]).toMatchObject({ bookCount: 0, workCount: 4, cover: null });
+    expect(JSON.stringify(body)).not.toContain('chaptarr.test');
+    // Chaptarr ne liste les séries que par auteur : un appel par auteur.
+    expect(
+      chaptarr.callsTo('GET', '/api/v1/series').map((call) => call.query.get('authorId')),
+    ).toEqual(['1']);
+
+    // Gardées une minute : la fiche les reprend sans relire Chaptarr.
+    const detail = (await browser.get(url('/series/7'))).json<BookSeriesDetail>();
+    expect(detail.series.title).toBe('Zodiaque');
+    expect(chaptarr.callsTo('GET', '/api/v1/series')).toHaveLength(1);
+    expect(chaptarr.callsTo('GET', '/api/v1/series/7')).toHaveLength(0);
+  });
+
+  it('fiche : livres dans l’ordre de la série, avec leur position', async () => {
+    chaptarr.on(
+      'GET',
+      '/api/v1/series/7',
+      rawSeries(7, {
+        links: [
+          { bookId: 1, position: '2', positionOrder: 2 },
+          { bookId: 2, position: '1', positionOrder: 1 },
+        ],
+      }),
+    );
+    const response = await browser.get(url('/series/7'));
+    expect(response.statusCode).toBe(200);
+    const body = response.json<BookSeriesDetail>();
+    expect(body.series).toMatchObject({ id: 7, title: 'Série 7', description: 'Une saga.' });
+    expect(body.books.map((entry) => [entry.position, entry.book.title])).toEqual([
+      ['1', 'Tome un'],
+      ['2', 'Tome deux'],
+    ]);
+    expect(body.books[0]?.book.authorName).toBe('Author 1');
+  });
+
+  it('fiche sans liens : livres retrouvés par identifiant fournisseur, au format de la série', async () => {
+    chaptarr.on(
+      'GET',
+      '/api/v1/series/8',
+      rawSeries(8, {
+        mediaType: 'audiobook',
+        books: [
+          { title: 'Tome un', foreignBookId: 'hc:2', position: '1' },
+          { title: 'Absent', foreignBookId: 'hc:404', position: '2' },
+        ],
+      }),
+    );
+    const body = (await browser.get(url('/series/8'))).json<BookSeriesDetail>();
+    expect(body.books.map((entry) => entry.book.id)).toEqual([3]);
+    expect(body.series).toMatchObject({ bookCount: 1, bookFileCount: 1 });
+  });
+
+  it('série absente : 404 ; lecture seule : accessible', async () => {
+    expect((await browser.get(url('/series/77'))).statusCode).toBe(404);
+    demoteUser(database, EMAIL, { chaptarr: 'read' });
+    expect((await browser.get(url('/series'))).statusCode).toBe(200);
+    demoteUser(database, EMAIL, {});
+    expect((await browser.get(url('/series'))).statusCode).toBe(403);
+  });
+});
+
 describe('actions', () => {
   it('suivi, recherche et suppression d’un livre', async () => {
     chaptarr.on('PUT', '/api/v1/book/monitor', {});
@@ -250,10 +370,16 @@ describe('actions', () => {
         searchForNewBook: false,
       });
     chaptarr.on('POST', '/api/v1/book', { id: 50, title: 'Neuf', mediaType: 'ebook' });
+    chaptarr.on('PUT', '/api/v1/book/monitor', {});
     expect((await add()).json<BookAddResponse>()).toEqual({
       status: 'added',
       id: 50,
       title: 'Neuf',
+    });
+    // Suivi posé sur le livre créé (#502).
+    expect(chaptarr.callsTo('PUT', '/api/v1/book/monitor')[0]?.body).toEqual({
+      bookIds: [50],
+      monitored: true,
     });
     chaptarr.on('POST', '/api/v1/book', { pendingId: 1, message: 'wait' }, 202);
     expect((await add()).json<BookAddResponse>()).toEqual({ status: 'pending', message: 'wait' });
@@ -352,6 +478,30 @@ describe('file d’attente, sorties, images', () => {
     expect(image.statusCode).toBe(200);
     expect(image.headers['content-type']).toBe('image/png');
     expect((await browser.get(url('/images/book/1/..%2Fsecret'))).statusCode).toBe(400);
+  });
+
+  it('image d’auteur : le nom renvoyé donne une URL acceptée par le proxy (#499)', async () => {
+    chaptarr.on('GET', '/api/v1/author', [
+      rawAuthor(4, {
+        images: [{ coverType: 'poster', url: '/MediaCover/Authors/4/poster-250.jpg?lastWrite=1' }],
+      }),
+    ]);
+    chaptarr.on('GET', '/api/v1/book', []);
+    const authors = (await browser.get(url('/auteurs'))).json<BookAuthorsResponse>();
+    const poster = authors.items[0]?.poster ?? null;
+    expect(poster).toBe('poster.jpg');
+    const path = bookImagePath('author', 4, poster, 250);
+    expect(path).toBe('api/livres/images/author/4/poster-250.jpg');
+
+    applyServicePatch(database.db, 'chaptarr', { url: 'http://covers.test', apiKey: 'k' });
+    agent
+      .get('http://covers.test')
+      .intercept({ path: '/api/v1/mediacover/author/4/poster-250.jpg', method: 'GET' })
+      .reply(200, Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
+        headers: { 'content-type': 'image/png' },
+      });
+    expect((await browser.get(`/${path ?? ''}`)).statusCode).toBe(200);
+    expect((await browser.get(url('/images/author/4/poster-250-250.jpg'))).statusCode).toBe(400);
   });
 });
 

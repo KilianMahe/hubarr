@@ -4,9 +4,9 @@
 
 import type { ProwlarrRelease } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { visibleBottomNav } from '../src/app/home-tabs';
+import { visibleRouteTabs } from '../src/app/home-tabs';
 import { setLocale } from '../src/app/plugins/i18n';
-import { PROWLARR_BOTTOM_NAV } from '../src/features/prowlarr/prowlarr-pages';
+import { PROWLARR_ROUTE_TABS } from '../src/features/prowlarr/prowlarr-pages';
 import { sortReleases } from '../src/features/prowlarr/search';
 import { click, type } from './arr-admin-fixtures';
 import { settle, setViewportWidth } from './helpers';
@@ -137,7 +137,7 @@ describe('lecture seule (#417)', () => {
 
   it('onglets mobiles : « Recherche » seulement avec le droit d’écriture', () => {
     const labels = (level: 'read' | 'write') =>
-      visibleBottomNav(PROWLARR_BOTTOM_NAV, {
+      visibleRouteTabs(PROWLARR_ROUTE_TABS, {
         services: PROWLARR_SERVICES,
         isAdmin: false,
         can: (_service, _slug, wanted) => wanted === 'read' || level === 'write',

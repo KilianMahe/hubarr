@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { PASSWORD_MIN_LENGTH } from '../constants/auth';
 import { MEDIA_TYPES } from '../constants/domain';
 import {
+  BOOK_VIEW_MODES,
   DEFAULT_DOCK,
   DISPLAY_NAME_MAX_LENGTH,
   DOCK_ENTRIES,
@@ -153,7 +154,9 @@ export type UpcomingScope = (typeof UPCOMING_SCOPES)[number];
 
 /**
  * Préférences du compte : mode d'affichage par défaut des bibliothèques Radarr
- * et Sonarr (`auto` : grille sur grand écran, liste étendue sur mobile), mode et
+ * et Sonarr (`auto` : grille sur grand écran, liste étendue sur mobile) et des
+ * bibliothèques de livres (#558 ; `auto` : grille partout pour Chaptarr et
+ * BookOrbit, comme Radarr pour Audible), mode et
  * filtre par défaut de la liste des torrents, tri de la page Téléchargements et
  * cadence de rafraîchissement (lot 25). Chaque page s'ouvre sur ces valeurs ;
  * un changement fait sur la page ne vaut que pour la visite.
@@ -161,6 +164,9 @@ export type UpcomingScope = (typeof UPCOMING_SCOPES)[number];
 export const userPreferencesSchema = z.object({
   moviesView: z.enum(['auto', ...LIBRARY_VIEW_MODES]),
   seriesView: z.enum(['auto', ...LIBRARY_VIEW_MODES]),
+  chaptarrView: z.enum(['auto', ...BOOK_VIEW_MODES]),
+  bookorbitView: z.enum(['auto', ...BOOK_VIEW_MODES]),
+  audibleView: z.enum(['auto', ...BOOK_VIEW_MODES]),
   torrentsView: z.enum(TORRENT_VIEWS),
   torrentsFilter: z.enum(TORRENT_FILTERS),
   /** Tri par défaut de la page Téléchargements. */
@@ -178,10 +184,14 @@ export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
 /**
  * Enregistrement des préférences : toutes, sauf le dock, les sorties de
- * « Cette semaine » et le menu PC, facultatifs (un onglet d'une version
- * antérieure ne les envoie pas) ; absents, ils restent inchangés.
+ * « Cette semaine », le menu PC et les modes des livres (#558), facultatifs (un
+ * onglet d'une version antérieure ne les envoie pas) ; absents, ils restent
+ * inchangés.
  */
 export const userPreferencesRequestSchema = userPreferencesSchema.extend({
+  chaptarrView: userPreferencesSchema.shape.chaptarrView.optional(),
+  bookorbitView: userPreferencesSchema.shape.bookorbitView.optional(),
+  audibleView: userPreferencesSchema.shape.audibleView.optional(),
   dock: dockSchema.optional(),
   upcomingScope: z.enum(UPCOMING_SCOPES).optional(),
   sidebar: sidebarLayoutSchema.optional(),
@@ -191,6 +201,9 @@ export type UserPreferencesRequest = z.infer<typeof userPreferencesRequestSchema
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   moviesView: 'auto',
   seriesView: 'auto',
+  chaptarrView: 'auto',
+  bookorbitView: 'auto',
+  audibleView: 'auto',
   torrentsView: 'table',
   torrentsFilter: 'all',
   downloadsSort: 'activity',

@@ -2,8 +2,8 @@
 <script setup lang="ts">
 // Bibliothèque de Chaptarr (page Livres, lot 36) : livres et livres audio dans
 // une seule liste, filtrable par type de média (Tous, Livres, Livres audio),
-// par état en puces, recherche et tri (dans l'URL), grille de couvertures,
-// pagination côté serveur, ajout d'un livre (bouton sur grand écran, FAB
+// par état en puces, recherche et tri (dans l'URL), mode d'affichage (grille,
+// mur, étendu, tableau, #558 ; préférence du compte, `auto` : grille), pagination côté serveur, ajout d'un livre (bouton sur grand écran, FAB
 // `?action=add` sur mobile). Une carte ouvre la fiche (`/livres/:id`).
 import {
   BOOK_MEDIA_FILTERS,
@@ -23,19 +23,24 @@ import { notifyError } from '../../app/api/error-toast';
 import { useFormat } from '../../app/format';
 import { useFabQueryAction, useTopBarSearch } from '../../app/service-chrome';
 import { useNotifyStore } from '../../app/stores/notify';
+import { useSessionStore } from '../../app/stores/session';
 import EmptyState from '../../components/EmptyState.vue';
 import LibraryPagination from '../../components/LibraryPagination.vue';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import FilterChips from '../../components/ds/FilterChips.vue';
 import PullToRefresh from '../../components/ds/PullToRefresh.vue';
 import SegmentedControl from '../../components/ds/SegmentedControl.vue';
+import ViewModeMenu from '../../components/ds/ViewModeMenu.vue';
 import type { FilterChipOption } from '../../components/ds/types';
 import { msAdd, msMenuBook, msSearch } from '../../components/symbols';
 import BookAddDialog from './BookAddDialog.vue';
 import BookCard from './BookCard.vue';
+import BookListItem from './BookListItem.vue';
+import BookTable from './BookTable.vue';
 import { booksApi, booksKeys } from './books-api';
 import { booksApiParams, booksQueryOf, booksRouteQuery, type BooksRouteQuery } from './books';
 import ChaptarrNav from './ChaptarrNav.vue';
+import { bookViewOptions, initialBookViewMode } from './view-modes';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -45,6 +50,12 @@ const notify = useNotifyStore();
 const format = useFormat();
 const { mdAndUp, smAndDown } = useDisplay();
 const now = Date.now();
+const session = useSessionStore();
+
+// Mode d'affichage : préférence du compte à chaque ouverture (`auto` : grille,
+// sur mobile aussi) ; un changement ne vaut que pour la visite.
+const viewMode = ref(initialBookViewMode(session.userPreferences.chaptarrView, 'grid'));
+const viewOptions = computed(() => bookViewOptions(t));
 
 const query = computed(() => booksQueryOf(route.query));
 const apiParams = computed(() => booksApiParams(query.value));
@@ -240,6 +251,14 @@ function onAdded(id: number | null): void {
           data-test="books-sort"
           @update:model-value="(sort: BookSort) => navigate({ sort })"
         />
+        <span class="books-toolbar__break" aria-hidden="true" />
+        <ViewModeMenu
+          v-model="viewMode"
+          :options="viewOptions"
+          :label="t('common.view_mode')"
+          test-id="books-view"
+          class="books-toolbar__view"
+        />
       </div>
 
       <LibraryPagination
@@ -260,18 +279,43 @@ function onAdded(id: number | null): void {
         />
         <div
           v-else
-          class="books-grid"
-          :class="{ 'books-grid--loading': library.isPlaceholderData.value }"
-          data-test="books-grid"
+          class="books-content"
+          :class="{ 'books-content--loading': library.isPlaceholderData.value }"
+          data-test="books-content"
+          :data-view="viewMode"
         >
-          <BookCard
-            v-for="book in data.items"
-            :key="book.id"
-            :book="book"
-            :now="now"
-            @open="openBook(book.id)"
-            @monitor="toggleMonitor(book.id, book.monitored)"
-          />
+          <div
+            v-if="viewMode === 'grid' || viewMode === 'wall'"
+            class="hb-library-grid"
+            :class="{ 'hb-library-grid--wall': viewMode === 'wall' }"
+            data-test="books-grid"
+          >
+            <BookCard
+              v-for="book in data.items"
+              :key="book.id"
+              :book="book"
+              :now="now"
+              :compact="viewMode === 'wall'"
+              @open="openBook(book.id)"
+              @monitor="toggleMonitor(book.id, book.monitored)"
+            />
+          </div>
+          <v-card
+            v-else-if="viewMode === 'extended'"
+            variant="flat"
+            class="hb-library-list"
+            data-test="books-list"
+          >
+            <BookListItem
+              v-for="book in data.items"
+              :key="book.id"
+              :book="book"
+              :now="now"
+              @open="openBook(book.id)"
+              @monitor="toggleMonitor(book.id, book.monitored)"
+            />
+          </v-card>
+          <BookTable v-else :books="data.items" :now="now" @open="openBook" />
         </div>
       </PullToRefresh>
 
@@ -313,35 +357,56 @@ function onAdded(id: number | null): void {
   flex: 0 0 200px;
   margin-left: auto;
 }
-.books-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 22px 18px;
+.books-toolbar__view {
+  flex: 0 0 auto;
+}
+.books-content {
   transition: opacity 0.15s;
 }
-.books-grid--loading {
+.books-content--loading {
   opacity: 0.6;
 }
-/* Sous 1800 px, les puces passent sur leur propre rangée, sous la recherche,
-   le type de média et le tri (comme les Séries). */
+/* Sous 1800 px, les puces passent sur leur propre rangée (saut de ligne
+   `__break`), avec le mode d'affichage au bout. */
+.books-toolbar__break {
+  display: none;
+}
 @media (max-width: 1799px) {
+  .books-toolbar__break {
+    display: block;
+    flex: 0 0 100%;
+    order: 1;
+    height: 0;
+    /* Rangée vide : pas d'écart en plus. */
+    margin-bottom: -12px;
+  }
   .books-toolbar__filters {
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    order: 2;
+  }
+  .books-toolbar__view {
+    order: 3;
+  }
+}
+/* Sur mobile, le tri et le mode d'affichage partagent une rangée, les puces
+   passent dessous. */
+@media (max-width: 959px) {
+  .books-toolbar__break {
+    display: none;
+  }
+  .books-toolbar__filters {
     order: 1;
   }
-}
-@media (max-width: 959px) {
+  .books-toolbar__view {
+    order: 0;
+  }
   .books-toolbar__filters,
-  .books-toolbar__media,
-  .books-toolbar__sort {
+  .books-toolbar__media {
     flex: 1 1 100%;
   }
-}
-/* Mobile : deux colonnes (comme `B2-Films`). */
-@media (max-width: 599px) {
-  .books-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 12px;
+  .books-toolbar__sort {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 </style>

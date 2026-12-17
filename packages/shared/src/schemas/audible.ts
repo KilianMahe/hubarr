@@ -11,6 +11,9 @@
 
 import { z } from 'zod';
 
+import { audiobookAutoSearchSchema, audiobookDownloadSchema } from './audiobooks';
+import { notificationReachSchema } from './notification-reach';
+
 /** Marchés d'Audible proposés, et domaine de chacun. */
 export const AUDIBLE_MARKET_DOMAINS = {
   us: 'com',
@@ -104,6 +107,56 @@ export function audibleBookState(date: string | null | undefined, today: string)
   return audibleReleased(date, today) ? 'released' : 'announced';
 }
 
+/**
+ * Statut d'un tome pour la chaîne « Livres audio » (#533), comme celui d'un
+ * épisode dans Sonarr : présent (importé par Hubarr ou trouvé dans BookOrbit),
+ * en téléchargement, manquant (sorti, suivi, absent), à venir (pas encore
+ * sorti) ou non suivi (le tome ou son suivi). Recherche automatique (#512) :
+ * un tome manquant que Hubarr cherche seul est « en recherche », et « aucune
+ * version acceptable » après un essai sans téléchargement.
+ */
+export const AUDIBLE_BOOK_STATUSES = [
+  'present',
+  'downloading',
+  'searching',
+  'not_found',
+  'missing',
+  'upcoming',
+  'unmonitored',
+] as const;
+export type AudibleBookStatus = (typeof AUDIBLE_BOOK_STATUSES)[number];
+
+/** États d'un téléchargement de la chaîne qui comptent comme « en téléchargement ». */
+const DOWNLOADING_STATES: readonly string[] = ['downloading', 'completed', 'importing'];
+
+/**
+ * Statut d'un tome : la présence prime (un tome présent reste présent même
+ * s'il n'est plus suivi), puis le téléchargement en cours, puis le suivi,
+ * puis la recherche automatique d'un tome sorti.
+ */
+export function audibleBookStatus(input: {
+  state: AudibleBookState;
+  /** Tome suivi et suivi actif. */
+  monitored: boolean;
+  /** Importé par Hubarr ou trouvé dans BookOrbit. */
+  present: boolean;
+  /** État du dernier téléchargement de la chaîne, `null` sans téléchargement. */
+  download: string | null;
+  /**
+   * Recherche automatique (#512) : `queued` (Hubarr cherchera le tome),
+   * `failed` (essai sans téléchargement), `null` ou absent : pas de recherche
+   * automatique.
+   */
+  auto?: 'queued' | 'failed' | null | undefined;
+}): AudibleBookStatus {
+  if (input.present || input.download === 'imported') return 'present';
+  if (input.download !== null && DOWNLOADING_STATES.includes(input.download)) return 'downloading';
+  if (!input.monitored) return 'unmonitored';
+  if (input.state !== 'released') return 'upcoming';
+  if (input.auto === 'failed') return 'not_found';
+  return input.auto === 'queued' ? 'searching' : 'missing';
+}
+
 // ── Recherche ────────────────────────────────────────────────────────────────
 
 export const audibleSearchQuerySchema = z.object({
@@ -150,10 +203,21 @@ export type AudibleSearchResponse = z.infer<typeof audibleSearchResponseSchema>;
 
 // ── Suivis ───────────────────────────────────────────────────────────────────
 
+/**
+ * Tomes suivis à l'ajout (#544), comme les épisodes suivis à l'ajout d'une
+ * série dans Sonarr : tous, ceux à venir seulement (pas encore sortis), aucun.
+ */
+export const AUDIBLE_ADD_MONITOR = ['all', 'upcoming', 'none'] as const;
+export type AudibleAddMonitor = (typeof AUDIBLE_ADD_MONITOR)[number];
+
 export const audibleFollowCreateSchema = z.object({
   kind: audibleKindSchema,
   asin: audibleAsinSchema,
   market: audibleMarketSchema,
+  /** Tomes suivis à l'ajout (#544) ; absent : tous. */
+  monitor: z.enum(AUDIBLE_ADD_MONITOR).optional(),
+  /** Tomes découverts ensuite suivis d'office (#544) ; absent : oui. */
+  monitorNew: z.boolean().optional(),
 });
 export type AudibleFollowCreate = z.infer<typeof audibleFollowCreateSchema>;
 
@@ -172,6 +236,28 @@ export const audibleBookSchema = z.object({
    * livre, ou `null` s'il n'y est pas ; absent si Chaptarr n'est pas lisible.
    */
   chaptarrId: z.number().int().nullable().optional(),
+  /**
+   * Dernier téléchargement du livre par la chaîne « Livres audio » (#531),
+   * `null` s'il n'y en a pas ; absent si la chaîne n'est pas ouverte au compte.
+   */
+  download: audiobookDownloadSchema.nullable().optional(),
+  /** Tome suivi (#533) ; absent : suivi (réponse antérieure). */
+  monitored: z.boolean().optional(),
+  /**
+   * Statut du tome (#533) : présent, en téléchargement, en recherche ou sans
+   * version acceptable (#512), manquant, à venir, non suivi.
+   */
+  status: z.enum(AUDIBLE_BOOK_STATUSES).optional(),
+  /**
+   * Recherche automatique restée sans téléchargement (#512), `null` s'il n'y
+   * en a pas ; absent si la chaîne n'est pas ouverte au compte.
+   */
+  autoSearch: audiobookAutoSearchSchema.nullable().optional(),
+  /**
+   * Livre de BookOrbit correspondant (#533 : ASIN, sinon titre et auteur),
+   * `null` s'il n'y est pas ; absent si BookOrbit n'est pas lisible.
+   */
+  bookorbitId: z.number().int().nullable().optional(),
 });
 export type AudibleBook = z.infer<typeof audibleBookSchema>;
 
@@ -191,9 +277,36 @@ export const audibleFollowSchema = z.object({
   lastCheckedAt: z.iso.datetime().nullable(),
   /** Motif du dernier relevé en échec (`audible.error.<code>`), `null` s'il a réussi. */
   lastError: z.string().nullable(),
+  /** Suivi actif (#533) ; inactif, aucun de ses tomes n'est suivi. */
+  monitored: z.boolean().optional(),
+  /** Tomes découverts par un relevé suivis d'office (#533). */
+  monitorNew: z.boolean().optional(),
   createdAt: z.iso.datetime(),
 });
 export type AudibleFollow = z.infer<typeof audibleFollowSchema>;
+
+/** Version intégrale ou abrégée d'un livre audio. */
+export const AUDIBLE_BOOK_FORMATS = ['unabridged', 'abridged'] as const;
+export type AudibleBookFormat = (typeof AUDIBLE_BOOK_FORMATS)[number];
+
+/**
+ * Fiche d'un tome dans le catalogue Audible (#532, page `/audible/:id/livres/:asin`),
+ * en complément du tome de la liste des suivis : résumé en texte brut,
+ * narrateurs, durée, langue (nom anglais du catalogue : `french`), éditeur,
+ * version, séries.
+ */
+export const audibleBookDetailsSchema = z.object({
+  asin: z.string(),
+  summary: z.string().nullable(),
+  authors: z.string(),
+  narrators: z.string(),
+  runtimeMinutes: z.number().int().nonnegative().nullable(),
+  language: z.string().nullable(),
+  publisher: z.string().nullable(),
+  format: z.enum(AUDIBLE_BOOK_FORMATS).nullable(),
+  series: z.array(audibleSeriesRefSchema),
+});
+export type AudibleBookDetails = z.infer<typeof audibleBookDetailsSchema>;
 
 /** Variantes de la notification `audible_release`. */
 export const AUDIBLE_EVENT_VARIANTS = ['announced', 'released', 'date_changed'] as const;
@@ -205,12 +318,71 @@ export const audibleFollowsResponseSchema = z.object({
   market: audibleMarketSchema,
   /** Chaptarr configuré et lisible par le compte (badge et bouton d'ajout). */
   chaptarr: z.boolean(),
-  /** Appareils du compte abonnés au web push (aucun : rappel vers le Profil). */
-  devices: z.number().int(),
+  /** Destinataires des sorties Audible du compte (aucun : rappel vers le Profil). */
+  recipients: notificationReachSchema,
   /** Relevé en cours (vérification de tous les suivis). */
   checking: z.boolean(),
+  /**
+   * Chaîne « Livres audio » prête (#510) et ouverte au compte (écriture sur
+   * Prowlarr) : bouton « Chercher » sur les livres disponibles.
+   */
+  audiobooks: z.boolean().optional(),
+  /**
+   * Import dans BookOrbit réglé (#511) et ouvert au compte (écriture sur
+   * BookOrbit, lecture du client) : bouton « Importer dans BookOrbit ».
+   */
+  audiobooksImport: z.boolean().optional(),
+  /** Bibliothèque BookOrbit lue pour la présence des tomes (#533). */
+  bookorbit: z.boolean().optional(),
+  /**
+   * Envoi au client ouvert au compte (#531 : écriture sur Prowlarr et sur le
+   * client) : bouton « Chercher les manquants » (#512).
+   */
+  audiobooksDownload: z.boolean().optional(),
+  /** Recherche automatique des livres audio en cours (#512). */
+  autoSearching: z.boolean().optional(),
+  /**
+   * File d'attente des livres audio ouverte au compte (#539 : chaîne prête,
+   * lecture de Prowlarr et du client) : onglet « File d'attente ».
+   */
+  audiobooksQueue: z.boolean().optional(),
 });
 export type AudibleFollowsResponse = z.infer<typeof audibleFollowsResponseSchema>;
+
+/** Réponse de « Chercher les manquants » (#512) : suivis à jour et tomes mis en recherche. */
+export const audibleMissingSearchResponseSchema = audibleFollowsResponseSchema.extend({
+  queued: z.number().int().nonnegative(),
+});
+export type AudibleMissingSearchResponse = z.infer<typeof audibleMissingSearchResponseSchema>;
+
+// ── Suivi par tome (#533) ────────────────────────────────────────────────────
+
+/** `POST /api/audible/:id/suivi` : suivi actif et suivi des nouveaux tomes. */
+export const audibleFollowMonitorSchema = z
+  .object({ monitored: z.boolean().optional(), monitorNew: z.boolean().optional() })
+  .refine((value) => value.monitored !== undefined || value.monitorNew !== undefined);
+export type AudibleFollowMonitor = z.infer<typeof audibleFollowMonitorSchema>;
+
+/**
+ * `POST /api/audible/suivi` : modification en masse depuis la bibliothèque
+ * (#544), suivi actif et suivi des nouveaux tomes de plusieurs suivis ; un
+ * champ absent n'est pas modifié.
+ */
+export const audibleFollowsMonitorSchema = z
+  .object({
+    ids: z.array(z.number().int().positive()).min(1).max(AUDIBLE_FOLLOW_LIMIT),
+    monitored: z.boolean().optional(),
+    monitorNew: z.boolean().optional(),
+  })
+  .refine((value) => value.monitored !== undefined || value.monitorNew !== undefined);
+export type AudibleFollowsMonitor = z.infer<typeof audibleFollowsMonitorSchema>;
+
+/** `POST /api/audible/:id/livres/suivi` : suivi d'un tome ou d'une plage de tomes. */
+export const audibleBooksMonitorSchema = z.object({
+  asins: z.array(audibleAsinSchema).min(1).max(500),
+  monitored: z.boolean(),
+});
+export type AudibleBooksMonitor = z.infer<typeof audibleBooksMonitorSchema>;
 
 // ── Suivre depuis Chaptarr (#461) ────────────────────────────────────────────
 //

@@ -26,6 +26,12 @@ import { NTFY_TOKEN } from '../src/ntfy/routes';
 import { DISCORD_WEBHOOK_PATH, PUSHOVER_APP_TOKEN, PUSHOVER_USER_KEY } from '../src/notify/routes';
 import { TRUENAS_API_KEY } from '../src/truenas/routes';
 import { GLANCES_PASSWORD, GLANCES_USER } from '../src/glances/routes';
+import {
+  BOOKORBIT_ADMIN_KEY,
+  BOOKORBIT_PERSONAL_KEY,
+  BOOKORBIT_READ_KEY,
+  BOOKORBIT_WRITE_KEY,
+} from '../src/bookorbit/fixtures';
 import { OIDC_CLIENT_ID, OIDC_CLIENT_SECRET } from '../src/oidc/routes';
 import { PROWLARR_API_KEY } from '../src/prowlarr/routes';
 import {
@@ -88,6 +94,7 @@ describe('buildMocks', () => {
         'truenas',
         'glances',
         'audible',
+        'bookorbit',
       ],
     });
   });
@@ -233,6 +240,27 @@ describe('faux Chaptarr', () => {
     expect(ambiguous.statusCode).toBe(409);
     expect(ambiguous.json<{ candidates: unknown[] }>().candidates).toHaveLength(2);
     expect((await add('hc:7004')).statusCode).toBe(422);
+  });
+
+  it('ajout d’un nouvel auteur : série importée, `monitored` ignoré (#502)', async () => {
+    await chaptarr('POST', '/__reset');
+    const found = (await chaptarr('GET', '/api/v1/book/lookup?term=la%20lanterne%20ma%C3%ABlle'))
+      .json<{ foreignBookId: string }[]>()
+      .map((book) => book.foreignBookId);
+    expect(found).toEqual(['hc:7005']);
+    const added = await chaptarr('POST', '/api/v1/book?mediaType=audiobook', {
+      foreignBookId: 'hc:7005',
+      monitored: true,
+    });
+    expect(added.json<{ monitored: boolean }>().monitored).toBe(false);
+    const books = (await chaptarr('GET', '/api/v1/book')).json<
+      { foreignBookId: string; monitored: boolean; mediaType: string }[]
+    >();
+    const series = books.filter((book) => ['hc:7005', 'hc:7006'].includes(book.foreignBookId));
+    expect(series.map((book) => [book.foreignBookId, book.monitored, book.mediaType])).toEqual([
+      ['hc:7005', false, 'audiobook'],
+      ['hc:7006', false, 'audiobook'],
+    ]);
   });
 
   it('recherche : 503 quand le serveur de métadonnées est en panne', async () => {
@@ -397,6 +425,30 @@ describe('faux Prowlarr et faux Bazarr', () => {
         unknown[]
       >(),
     ).toHaveLength(3);
+  });
+
+  it('Prowlarr : tag « livres-audio », versions d’un livre audio dans la catégorie 3030 (#510)', async () => {
+    const headers = { 'x-api-key': PROWLARR_API_KEY };
+    const tags = (await app.inject({ method: 'GET', url: '/prowlarr/api/v1/tag', headers })).json<
+      { label: string }[]
+    >();
+    expect(tags.map((tag) => tag.label)).toContain('livres-audio');
+    const search = (url: string) =>
+      app
+        .inject({ method: 'GET', url: `/prowlarr/api/v1/search?${url}`, headers })
+        .then((r) => r.json<{ guid: string; title: string }[]>());
+    const audio = await search('query=La%20Lanterne&categories=3030&indexerIds=1');
+    expect(audio.map((release) => release.guid)).toEqual([
+      'audio-1',
+      'audio-2',
+      'audio-3',
+      'audio-4',
+    ]);
+    expect(audio[0]?.title).toBe('La Lanterne T01 mp3');
+    expect((await search('query=orbite')).map((release) => release.guid)).toEqual([
+      'rel-1',
+      'rel-2',
+    ]);
   });
 
   it('Bazarr : filtre par ids répétés, téléchargement en formulaire', async () => {
@@ -1137,6 +1189,249 @@ describe('faux Glances (API v5)', () => {
   it("Glances 4 : pas d'API v5", async () => {
     expect((await get('/glances-v4/api/5/version')).statusCode).toBe(404);
     expect((await get('/glances-v4/api/4/version')).statusCode).toBe(200);
+  });
+});
+
+describe('faux BookOrbit', () => {
+  const get = (url: string, key?: string) =>
+    app.inject({
+      method: 'GET',
+      url: `/bookorbit/api/v1${url}`,
+      headers: key === undefined ? {} : { 'x-api-key': key },
+    });
+
+  it('exige une clé valide, sauf /health', async () => {
+    expect((await get('/health')).statusCode).toBe(200);
+    expect((await get('/auth/me')).statusCode).toBe(401);
+    const invalid = await get('/auth/me', 'bok_nope');
+    expect(invalid.statusCode).toBe(401);
+    expect(invalid.json()).toMatchObject({ message: 'Invalid API key' });
+    expect((await get('/auth/me', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      isSuperuser: false,
+      authenticationMethod: 'api_key',
+    });
+    expect((await get('/auth/me', BOOKORBIT_ADMIN_KEY)).json()).toMatchObject({
+      isSuperuser: true,
+      permissions: ['*'],
+    });
+  });
+
+  it('écriture refusée à une clé en lecture avant la validation du corps', async () => {
+    const put = (key: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/bookorbit/api/v1/reading-progress',
+        headers: { 'x-api-key': key },
+        payload: {},
+      });
+    const read = await put(BOOKORBIT_READ_KEY);
+    expect(read.statusCode).toBe(403);
+    expect(read.json()).toMatchObject({ errorCode: 'API_KEY_READ_ONLY' });
+    expect((await put(BOOKORBIT_WRITE_KEY)).statusCode).toBe(400);
+  });
+
+  it('rayons, bibliothèques, statistiques et miniatures', async () => {
+    const recent = (
+      await get('/dashboard/scrollers/recently-added?limit=3', BOOKORBIT_READ_KEY)
+    ).json<{
+      books: { id: number }[];
+    }>();
+    expect(recent.books.map((book) => book.id)).toEqual([12, 11, 10]);
+    const reading = (
+      await get('/dashboard/scrollers/continue-reading?limit=10', BOOKORBIT_READ_KEY)
+    ).json<{
+      books: { id: number; readingProgress: number }[];
+      total: number;
+    }>();
+    expect(reading.books.map((book) => book.id).sort()).toEqual([5, 7]);
+    const listening = (
+      await get('/dashboard/scrollers/continue-listening?limit=10', BOOKORBIT_READ_KEY)
+    ).json<{
+      books: { id: number }[];
+    }>();
+    expect(listening.books.map((book) => book.id)).toEqual([2]);
+    expect(
+      (await get('/dashboard/widgets/currently-reading', BOOKORBIT_READ_KEY)).json(),
+    ).toMatchObject({
+      errorCode: 'API_KEY_ROUTE_FORBIDDEN',
+    });
+    expect((await get('/libraries/2/stats', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      totalBooks: 2,
+      formatCounts: { m4b: 1, mp3: 1 },
+    });
+    expect((await get('/books/5/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(200);
+    expect((await get('/books/2/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
+    expect((await get('/app-info', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      version: 'v3.12.0',
+    });
+  });
+
+  it('statistiques de lecture : résumé et carte de chaleur, vue Activité refusée', async () => {
+    expect((await get('/user-statistics/summary', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      trackedBooks: 6,
+      completedBooks: 2,
+    });
+    const heatmap = (
+      await get('/user-statistics/reading-heatmap?days=30', BOOKORBIT_READ_KEY)
+    ).json<{ day: string; readingSeconds: number; bySource: Record<string, number> }[]>();
+    expect(heatmap).toHaveLength(30);
+    expect(heatmap.at(-1)?.day).toBe(new Date().toISOString().slice(0, 10));
+    // Six derniers jours lus, puis un jour sans lecture.
+    expect(heatmap.slice(-7).map((day) => day.readingSeconds > 0)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(Object.keys(heatmap[0]?.bySource ?? {})).toHaveLength(6);
+    expect(
+      (await get('/user-statistics/reading-heatmap?days=5000', BOOKORBIT_READ_KEY)).statusCode,
+    ).toBe(400);
+    expect(
+      (await get('/user-statistics/activity-overview', BOOKORBIT_READ_KEY)).json(),
+    ).toMatchObject({ errorCode: 'API_KEY_ROUTE_FORBIDDEN' });
+  });
+
+  it('clé personnelle (#527) : en lecture, d’un autre utilisateur BookOrbit', async () => {
+    expect((await get('/auth/me', BOOKORBIT_PERSONAL_KEY)).json()).toMatchObject({
+      username: 'alice',
+      name: 'Alice',
+      isSuperuser: false,
+    });
+    expect((await get('/auth/me', BOOKORBIT_READ_KEY)).json()).toMatchObject({ name: 'Reader' });
+    expect((await get('/user-statistics/summary', BOOKORBIT_PERSONAL_KEY)).statusCode).toBe(200);
+  });
+
+  it('pages BookOrbit de Livres : parcours permis à une clé en lecture, fiches, listes', async () => {
+    const query = (url: string, payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: `/bookorbit/api/v1${url}`,
+        headers: { 'x-api-key': BOOKORBIT_READ_KEY },
+        payload,
+      });
+    const ids = (response: { json: () => unknown }) =>
+      (response.json() as { items: { id: number }[] }).items.map((book) => book.id);
+
+    const all = await query('/books/query', { sort: [{ field: 'addedAt', dir: 'desc' }] });
+    expect(all.statusCode).toBe(201);
+    expect(ids(all)).toEqual([12, 11, 10, 7, 5, 6, 2, 3]);
+    expect(ids(await query('/books/query', { q: 'stoker' }))).toEqual([11]);
+    const audio = {
+      type: 'group',
+      join: 'AND',
+      rules: [{ type: 'rule', field: 'format', operator: 'includesAny', value: ['m4b', 'mp3'] }],
+    };
+    expect(ids(await query('/books/query', { filter: audio }))).toEqual([12, 2]);
+    const wanted = {
+      type: 'group',
+      join: 'AND',
+      rules: [
+        { type: 'rule', field: 'readStatus', operator: 'includesAny', value: ['want_to_read'] },
+      ],
+    };
+    expect(ids(await query('/libraries/1/books', { filter: wanted }))).toEqual([10]);
+    const page = (await query('/books/query', { pagination: { page: 1, size: 3 } })).json<{
+      items: unknown[];
+      total: number;
+    }>();
+    expect(page).toMatchObject({ total: 8, page: 1, size: 3 });
+    expect(page.items).toHaveLength(3);
+
+    expect(
+      (await get('/dashboard/scrollers/want-to-read?limit=10', BOOKORBIT_READ_KEY)).json(),
+    ).toMatchObject({ books: [{ id: 10 }] });
+    expect(
+      (await get('/dashboard/scrollers/up-next-in-series?limit=10', BOOKORBIT_READ_KEY)).json(),
+    ).toMatchObject({ books: [{ id: 11, seriesName: 'Gothic Tales', seriesIndex: '2' }] });
+
+    const detail = (await get('/books/2', BOOKORBIT_READ_KEY)).json<{
+      folderPath: string;
+      authors: { id: number; name: string }[];
+      audioMetadata: { narrators: { name: string }[] };
+    }>();
+    expect(detail.folderPath).toMatch(/^\/books\//);
+    expect(detail.authors).toEqual([{ id: 7, name: 'Oscar Wilde', sortName: null }]);
+    expect(detail.audioMetadata.narrators[0]?.name).toBe('Mil Nicholson');
+    expect((await get('/books/99', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
+    expect((await get('/books/2/audio-progress', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      percentage: 31.2,
+    });
+    expect((await get('/books/5/audio-progress', BOOKORBIT_READ_KEY)).body).toBe('null');
+    expect((await get('/books/5/progress', BOOKORBIT_READ_KEY)).json()).toMatchObject([
+      { percentage: 42.5 },
+    ]);
+
+    const series = (await get('/series/1/books', BOOKORBIT_READ_KEY)).json<{
+      items: { id: number }[];
+      seriesInfo: { name: string };
+    }>();
+    expect(series.items.map((book) => book.id)).toEqual([7, 11]);
+    expect(series.seriesInfo.name).toBe('Gothic Tales');
+    expect((await get('/series/9/books', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
+    expect((await get('/authors/2', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      name: 'Bram Stoker',
+    });
+    expect((await get('/authors/2/books', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      items: [{ id: 11 }],
+      total: 1,
+    });
+    expect((await get('/authors/99', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
+
+    // Onglets Auteurs et Séries : listes paginées, recherche et tri ; portrait.
+    const authors = (
+      await get('/authors?sort=name&order=asc&page=0&size=3', BOOKORBIT_READ_KEY)
+    ).json<{
+      items: { id: number; name: string; imageUrl: string | null }[];
+      total: number;
+    }>();
+    expect(authors.total).toBe(7);
+    expect(authors.items.map((row) => row.name)).toEqual([
+      'Bram Stoker',
+      'H. G. Wells',
+      'Herman Melville',
+    ]);
+    expect(authors.items[0]?.imageUrl).toMatch(/thumbnail/);
+    expect(
+      (await get('/authors?q=austen', BOOKORBIT_READ_KEY)).json<{ items: { id: number }[] }>()
+        .items,
+    ).toMatchObject([{ id: 6 }]);
+    expect((await get('/authors/2/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(200);
+    expect((await get('/authors/6/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
+    expect((await get('/series', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      items: [{ id: 1, name: 'Gothic Tales', bookCount: 2, coverBookIds: [7, 11] }],
+      total: 1,
+    });
+  });
+
+  it('jumeaux des livres de Chaptarr (#528) : absents par défaut, retirés par __reset', async () => {
+    const search = async (q: string) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/bookorbit/api/v1/books/query',
+          headers: { 'x-api-key': BOOKORBIT_READ_KEY },
+          payload: { q },
+        })
+      ).json<{ items: { id: number }[] }>().items;
+    const twins = (on: boolean) =>
+      app.inject({ method: 'POST', url: '/bookorbit/__chaptarr-twins', payload: { on } });
+
+    expect(await search('lenteur')).toEqual([]);
+    expect((await twins(true)).statusCode).toBe(200);
+    expect(await search('lenteur')).toMatchObject([{ id: 101 }]);
+    expect(await search('station vesper')).toMatchObject([{ id: 102 }]);
+    expect((await get('/books/101', BOOKORBIT_READ_KEY)).json()).toMatchObject({
+      title: 'Éloge de la lenteur numérique',
+    });
+    await twins(true);
+    expect(await search('lenteur')).toHaveLength(1);
+    await app.inject({ method: 'POST', url: '/bookorbit/__reset' });
+    expect(await search('lenteur')).toEqual([]);
+    expect((await get('/books/101', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
   });
 });
 

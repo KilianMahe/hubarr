@@ -35,8 +35,12 @@ const props = defineProps<{
   backTest?: string;
   /** Teinte du bandeau : film, série, musique ou livre. */
   tone?: 'movie' | 'series' | 'music' | 'book';
-  /** Instance de la fiche (fil d'Ariane) ; Chaptarr, à instance unique : sans instance. */
-  service?: InstanceType | 'chaptarr';
+  /**
+   * Instance de la fiche (fil d'Ariane) ; Chaptarr, BookOrbit (onglet
+   * Lecture, #508) et Audible (fiche d'un suivi, #532), à instance unique :
+   * « Livres » sans instance.
+   */
+  service?: InstanceType | 'chaptarr' | 'bookorbit' | 'audible';
   slug?: string;
   /** Affiche carrée (artiste, pochette d'album). */
   square?: boolean;
@@ -55,9 +59,16 @@ const FAMILY_LABELS: Record<InstanceType, string> = {
   lidarr: 'sidebar.nav.music',
 };
 const crumb = computed(() => {
-  // Service à instance unique (Livres, lot 36) : la famille seule, sans instance.
-  if (props.service === 'chaptarr')
-    return { family: t('sidebar.nav.books'), name: null, color: null, to: { name: 'chaptarr' } };
+  // Service à instance unique (Livres : Chaptarr, lot 36 ; BookOrbit, #508 ;
+  // Audible, #532) : la
+  // famille seule, sans instance, qui ramène à la page du service.
+  if (props.service === 'chaptarr' || props.service === 'bookorbit' || props.service === 'audible')
+    return {
+      family: t('sidebar.nav.books'),
+      name: null,
+      color: null,
+      to: { name: props.service },
+    };
   if (!props.service || !isInstanceType(props.service) || !props.slug) return null;
   const rows = instancesOf(session.services, props.service).filter((row) => row.enabled);
   const index = rows.findIndex((row) => row.slug === props.slug);

@@ -6,7 +6,7 @@ La página **Monitorización** sigue la disponibilidad de cada servicio configur
 
 Hubarr comprueba cada servicio en segundo plano, cada 60 segundos por defecto, tenga alguien una página abierta o no. Una comprobación es la misma petición que la tarjeta **Servicios** y el botón **Probar** de los ajustes (`system/status` para los \*arr, `app/version` para qBittorrent…): registra si el servicio respondió y cuánto tardó.
 
-- **Estado**: **En línea** (responde en 750 ms o menos), **Lento** (hasta 2 segundos), **Muy lento** (más), **No accesible**, o **No accesible (en pausa)** cuando Hubarr espera un poco antes de volver a intentar con un servicio que ha dejado de responder.
+- **Estado**: **En línea** (responde en 750 ms o menos), **Lento** (hasta 2 segundos), **Muy lento** (más) o **No accesible**.
 - **Disponibilidad**: la proporción de comprobaciones correctas en las últimas 24 horas, 7 días y 30 días.
 - **Historial**: las comprobaciones se guardan en detalle durante 48 horas, después se resumen por hora y se guardan 90 días. El historial sobrevive a los reinicios.
 

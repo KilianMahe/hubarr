@@ -41,6 +41,7 @@ import {
   type ServiceId,
   type SettingsResponse,
 } from '@hubarr/shared';
+import type { ServiceTestWarning } from '@hubarr/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../../db/client';
@@ -55,8 +56,10 @@ import {
   isSaved,
   readAllServiceConfigs,
 } from '../services/config';
-import { diagnose } from '../services/diagnose';
+import { diagnose, type Diagnosis } from '../services/diagnose';
+import { bookorbitKeyWarnings } from '../bookorbit/key-check';
 import { readAudibleSettings, saveAudibleSettings } from '../audible/settings';
+import { readAudiobookSettings, saveAudiobookSettings } from '../audiobooks/settings';
 import { applyImport, buildExport, exportCounts, parseImport } from './backup';
 import { loadLanguages, saveLanguages } from './languages';
 import {
@@ -139,6 +142,7 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
     dashboard: readDashboardLayout(app.db),
     backup: exportCounts(app.db),
     audible: readAudibleSettings(app.db),
+    audiobooks: readAudiobookSettings(app.db),
   });
 
   app.get(
@@ -157,7 +161,7 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
       schema: { body: settingsSaveRequestSchema, response: { 200: settingsResponseSchema } },
     },
     async (request) => {
-      const { services = {}, sidebar = {}, display, dashboard, audible } = request.body;
+      const { services = {}, sidebar = {}, display, dashboard, audible, audiobooks } = request.body;
       // Sections et services modifiés, jamais les valeurs (clés d'API, mots de passe).
       auditDetails(request, {
         sections: Object.keys(request.body),
@@ -178,6 +182,7 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
         if (display !== undefined) applyDisplayPatch(tx, display);
         if (dashboard !== undefined) saveDashboardLayout(tx, dashboard);
         if (audible !== undefined) saveAudibleSettings(tx, audible);
+        if (audiobooks !== undefined) saveAudiobookSettings(tx, audiobooks);
       });
       if (audible?.intervalHours !== undefined) app.audible.reschedule();
       // Nouvelle configuration : états de santé et disjoncteurs à refaire.
@@ -203,10 +208,15 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
       }
       // « Tester » sonde toujours (jamais le court-circuit du diagnostic passif).
       const overrides = request.body ?? {};
-      let diagnosis;
+      let diagnosis: Diagnosis & { warnings?: ServiceTestWarning[] };
       try {
         app.serviceHealth.invalidate(service);
         diagnosis = await diagnose(app.db, service, overrides, app.upstream);
+        // BookOrbit (#507) : connexion réussie avec une clé plus permissive que nécessaire.
+        if (service === 'bookorbit' && diagnosis.ok) {
+          const warnings = await bookorbitKeyWarnings(app.db, overrides, app.upstream);
+          if (warnings.length > 0) diagnosis = { ...diagnosis, warnings };
+        }
       } catch (error) {
         // Jamais le message d'erreur dans la réponse (chemins, clé utilisée…).
         request.log.warn({ service, err: error }, 'test de connexion en échec');

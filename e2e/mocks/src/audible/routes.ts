@@ -12,6 +12,7 @@
 //   Chaptarr (#461) : tome 1 « Les Marées de septembre » (`B0COTES101`, ASIN
 //   du livre audio 12 de Chaptarr) sorti, tome 2 « Le Phare des brumes »
 //   annoncé dans 20 jours.
+// Chaque tome a un résumé HTML, un éditeur, une durée et sa version (#532).
 // La recherche garde les fiches dont le titre et les auteurs contiennent tous
 // les mots demandés (`keywords`), ou dont un auteur contient `author`.
 // `POST /audible/__state` annonce un tome 4 (`{ "tome4": true }`) ou change la
@@ -48,6 +49,11 @@ function book(asin: string, title: string, release: string, extra: Row = {}): Ro
     narrators: NARRATOR,
     language: 'french',
     release_date: release,
+    // Groupes `product_desc` et `product_attrs` (fiche d'un tome, #532).
+    publisher_summary: `<p>${title} : le phare de Kerbrat s'allume pour la dernière fois.</p><p>Un récit &laquo;&nbsp;lu d'une traite&nbsp;&raquo; &amp; plein d'embruns.</p>`,
+    publisher_name: 'Éditions du Large',
+    runtime_length_min: 612,
+    format_type: 'unabridged',
     product_images: { 500: `https://m.media-amazon.com/images/I/${asin}._SL500_.jpg` },
     ...extra,
   };

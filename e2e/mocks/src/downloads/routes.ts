@@ -9,8 +9,16 @@
 // mémoire, réinitialisé par `POST /<service>/__reset`. `POST /<service>/__complete`
 // termine le premier téléchargement en cours (notification « Téléchargement
 // terminé », #356).
+//
+// Chaîne « Livres audio » (#531, #511) : un `.torrent` du faux Prowlarr
+// (`audio-<n>.torrent`) ajouté à qBittorrent garde son vrai hash, celui que
+// Hubarr calcule, et son fichier m4b dans `/downloads/audiobooks` : une fois
+// terminé (`__complete`), Hubarr l'importe depuis le dossier monté du
+// conteneur E2E (`e2e/mocks/fixtures/downloads`). Il arrive entamé (35 %),
+// pour la progression de la file des livres audio (#539).
 
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { releaseInfoHash } from '../prowlarr/routes';
 
 export const QBIT_CREDENTIALS = { user: 'e2e', password: 'e2e-qbit-pass' };
 export const TRANSMISSION_CREDENTIALS = { user: 'e2e', password: 'e2e-tr-pass' };
@@ -34,7 +42,12 @@ interface FakeTorrent {
   savePath: string;
   /** Terminé il y a tant de jours (graphique du tableau de bord, lot 13). */
   doneDaysAgo?: number;
+  /** Fichiers (relatifs à `savePath`) ; par défaut, ceux d'un film. */
+  files?: { name: string; size: number }[];
 }
+
+/** Dossier des livres audio du faux qBittorrent. */
+export const AUDIOBOOK_SAVE_PATH = '/downloads/audiobooks';
 
 /** Fin d'un torrent terminé, relative à maintenant (secondes Unix), sinon `null`. */
 function doneAt(t: FakeTorrent): number | null {
@@ -256,10 +269,16 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
       };
     },
   );
-  app.get('/api/v2/torrents/files', async () => [
-    { index: 0, name: 'Dossier/film.mkv', size: 7_900_000_000, progress: 0.42, priority: 1 },
-    { index: 1, name: 'Dossier/sample.mkv', size: 100_000_000, progress: 1, priority: 0 },
-  ]);
+  app.get<{ Querystring: { hash?: string } }>('/api/v2/torrents/files', async (request) => {
+    const own = state.find((row) => row.hash === request.query.hash)?.files;
+    if (own !== undefined) {
+      return own.map((file, index) => ({ index, ...file, progress: 1, priority: 1 }));
+    }
+    return [
+      { index: 0, name: 'Dossier/film.mkv', size: 7_900_000_000, progress: 0.42, priority: 1 },
+      { index: 1, name: 'Dossier/sample.mkv', size: 100_000_000, progress: 1, priority: 0 },
+    ];
+  });
   app.get('/api/v2/torrents/trackers', async () => [
     { url: '** [DHT] **', status: 2, num_seeds: 0, num_leeches: 0, msg: '' },
     {
@@ -338,9 +357,18 @@ export const qbittorrentMock: FastifyPluginAsync = async (app) => {
     const added: string[] = [];
     if (body.raw !== undefined) {
       const file = /filename="([^"]+)"/.exec(body.raw)?.[1] ?? 'upload.torrent';
-      const hash = newHash(counter++);
+      const audiobook = /^(audio-\d+)\.torrent$/.exec(file)?.[1];
+      const hash = audiobook === undefined ? newHash(counter++) : releaseInfoHash(audiobook);
       added.push(hash);
       addFromName(state, file.replace(/\.torrent$/i, ''), hash);
+      const torrent = state[0];
+      if (audiobook !== undefined && torrent !== undefined) {
+        torrent.category = /name="category"\r\n\r\n([^\r]*)/.exec(body.raw)?.[1] ?? '';
+        torrent.savePath = AUDIOBOOK_SAVE_PATH;
+        torrent.files = [{ name: `${audiobook}.m4b`, size: torrent.size }];
+        // Déjà entamé : la file des livres audio (#539) montre une progression.
+        torrent.progress = 0.35;
+      }
     } else {
       for (const link of (body.urls ?? '').split('\n').filter((l) => l.trim() !== '')) {
         const hash = newHash(counter++);

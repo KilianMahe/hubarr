@@ -996,6 +996,29 @@ button.hb-nav-card__row:focus-visible {
   }
 }
 
+/* Bibliothèques de livres (Chaptarr, BookOrbit, Audible, #558) : grille
+   d'affiches de 190 px au moins (deux colonnes sur mobile) et mur
+   (`--wall`, affiches compactes de 100 px) ; `.hb-library-list` : carte de la
+   vue étendue (lignes `MediaListItem`). */
+.hb-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px 18px;
+}
+.hb-library-grid--wall {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+@media (max-width: 599px) {
+  .hb-library-grid:not(.hb-library-grid--wall) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+}
+.hb-library-list {
+  overflow: hidden;
+}
+
 /* Titre de section des pages Découvrir (rangées, résultats) : Sora 15 / 17. */
 .hb-section-title {
   margin: 0;

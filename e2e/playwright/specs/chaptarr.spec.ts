@@ -3,7 +3,7 @@
 // Chaptarr : bibliothèque (filtre par type de média, recherche), fiche livre
 // et fichiers, fiche auteur et suivi par format, ajout d'un livre (ajouté, en
 // attente, ambigu, refusé, serveur de métadonnées indisponible), onglets
-// « Auteurs », « Sorties » et « File d'attente ». Administration (lot 36b) :
+// « Auteurs », « Séries » (#500, fiche série), « Sorties » et « File d'attente ». Administration (lot 36b) :
 // engrenage de la page vers les paramètres de Chaptarr (qualité), profils de
 // qualité par format, profils de métadonnées et dossiers racine typés.
 // Calendrier commun (lot 36c) : sorties de livres, fiche du livre au clic.
@@ -135,9 +135,14 @@ test('ajout d’un livre : ajouté, en attente, ambigu, refusé, indisponible', 
 test('onglets « Auteurs », « Sorties » et « File d’attente »', async ({ page, isMobile }) => {
   await openLibrary(page);
   const nav = 'chaptarr-nav';
+  // Image d'auteur : Chaptarr renvoie `poster-250.jpg`, la taille n'est pas doublée (#499).
+  const authorImage = page.waitForResponse((response) =>
+    /\/api\/livres\/images\/author\/\d+\/poster-250\.jpg$/.test(response.url()),
+  );
   await openServicePage(page, isMobile, { nav, tab: 'Auteurs', bottomLabel: 'Auteurs' });
   await expect(page).toHaveURL(/\/livres\/auteurs$/);
   await expect(page.getByTestId('author-card')).toHaveCount(3);
+  expect((await authorImage).status()).toBe(200);
 
   await openServicePage(page, isMobile, { nav, tab: 'Sorties', bottomLabel: 'Sorties' });
   await expect(page).toHaveURL(/\/livres\/sorties$/);
@@ -159,6 +164,57 @@ test('onglets « Auteurs », « Sorties » et « File d’attente »', async ({ 
   await items.filter({ hasText: 'Orbite basse' }).getByTestId('books-queue-delete').click();
   await page.getByTestId('books-queue-delete-confirm').click();
   await expect(page.getByTestId('books-queue-item')).toHaveCount(1);
+});
+
+test('onglet « Séries » : une série par format, fiche dans l’ordre de la série (#500)', async ({
+  page,
+  isMobile,
+}) => {
+  await openLibrary(page);
+  await openServicePage(page, isMobile, {
+    nav: 'chaptarr-nav',
+    tab: 'Séries',
+    bottomLabel: 'Séries',
+  });
+  await expect(page).toHaveURL(/\/livres\/series$/);
+  // Les cinq onglets restent atteignables sur mobile (rangée défilante sous le titre).
+  if (isMobile) {
+    await expect(
+      page.getByTestId('route-tabs').getByRole('link', { name: "File d'attente" }),
+    ).toBeAttached();
+  }
+  const cards = page.getByTestId('series-card');
+  await expect(cards).toHaveCount(2);
+  await expect(page.getByTestId('chaptarr-nav')).toContainText('2 séries');
+  const ebook = cards.filter({ has: page.getByTestId('book-media-ebook') });
+  await expect(ebook).toContainText('Saga des côtes');
+  await expect(ebook).toContainText('1/2');
+
+  await ebook.click();
+  await expect(page).toHaveURL(/\/livres\/series\/1$/);
+  const detail = page.getByTestId('series-detail');
+  await expect(detail.getByTestId('series-title')).toHaveText('Saga des côtes');
+  await expect(detail.getByTestId('series-meta')).toContainText('3 titres dans la série');
+  const rows = detail.getByTestId('series-book-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Tome 1');
+  await expect(rows.nth(0)).toContainText('Les Marées de septembre');
+  await expect(rows.nth(1)).toContainText('Tome 2');
+  await expect(rows.nth(1)).toContainText('Le Phare des brumes');
+
+  // Un livre ouvre sa fiche ; le retour ramène à la série puis à l'onglet.
+  await rows.nth(1).click();
+  await expect(page).toHaveURL(/\/livres\/13$/);
+  await expect(page.getByTestId('book-title')).toHaveText('Le Phare des brumes');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/livres\/series\/1$/);
+  await page.getByTestId('series-back').click();
+  await expect(page).toHaveURL(/\/livres\/series$/);
+});
+
+test('série absente : message d’erreur (#500)', async ({ page }) => {
+  await page.goto(`${BOOKS}/series/99`);
+  await expect(page.getByText('Série introuvable dans Chaptarr.')).toBeVisible();
 });
 
 test('engrenage de la page Livres : qualité de Chaptarr, puis retour', async ({ page }) => {

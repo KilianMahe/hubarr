@@ -1,0 +1,96 @@
+# Conectar BookOrbit
+
+[BookOrbit](https://github.com/bookorbit/bookorbit) es un servidor de lectura autoalojado para ebooks y audiolibros. Hubarr lo lee para recorrer tus bibliotecas en sus páginas de **Libros**, para mostrar tus últimos libros y tus lecturas en curso en la [página de inicio](./panel.md), y sigue su estado y sus actualizaciones en la página [Monitorización](./monitorizacion.md). Su página en **Solicitudes** lista las solicitudes de libros de tus usuarios de BookOrbit y te permite aprobarlas o rechazarlas: es el único cambio que Hubarr hace en BookOrbit. Se admite BookOrbit **3.12 y posteriores**. Con su propia clave de API personal, cada cuenta ve sus estadísticas de lectura en la pestaña **Mi BookOrbit** de la página [Actividad](./actividad.md#una-pagina-datos-fusionados).
+
+## Configurar el servicio
+
+1. En BookOrbit, crea una **clave de API** (empieza por `bok_`). Basta con una clave **de solo lectura**, que puede limitarse a algunas bibliotecas: Hubarr solo verá esas. Para las [solicitudes de libros](#solicitudes-de-libros), da a la clave el permiso **Manage book requests**; para aprobar y rechazar solicitudes desde Hubarr, la clave también debe ser **de lectura y escritura**.
+2. En Hubarr, abre **Ajustes → Servicios → BookOrbit** e introduce la **URL** tal como la alcanza Hubarr (por ejemplo `http://bookorbit:3000` cuando ambos contenedores comparten una red Docker) y la clave de API.
+3. **Probar** comprueba la clave; guarda.
+
+La prueba avisa, sin rechazar la clave, cuando concede más derechos de los necesarios:
+
+- **acceso de escritura**: la clave puede cambiar tu progreso de lectura y tus libros, pero no gestionar las solicitudes de libros, lo único que Hubarr escribe; basta con una clave de solo lectura;
+- **clave de administrador**: la clave abre la administración de BookOrbit.
+
+El acceso se concede en **Ajustes → Usuarios** como para los demás servicios: **Lectura** muestra las páginas, los widgets y el mosaico de BookOrbit, así como las solicitudes de libros; **Escritura** permite además aprobar y rechazar las solicitudes.
+
+## Página de inicio
+
+Dos widgets, en el grupo **Libros** de **Añadir un widget** (no forman parte del diseño por defecto):
+
+- **Libros recientes**: los 20 últimos libros añadidos a BookOrbit, del más reciente al más antiguo, en una fila de portadas con el autor y el formato (ebook o audiolibro);
+- **Leyendo ahora**: los ebooks que lees y los audiolibros que escuchas, el último leído primero, con una barra de progreso bajo cada portada.
+
+El widget **Indicadores** gana también un mosaico **Libros**: el número de libros de tus bibliotecas, repartido entre ebooks y audiolibros. Un libro cuenta como audiolibro cuando su archivo principal es un archivo de audio (M4B, MP3, M4A, Opus, Ogg, FLAC).
+
+Algunos detalles:
+
+- los widgets y el mosaico siguen al usuario de BookOrbit dueño de la clave de API: sus bibliotecas y sus lecturas;
+- se omite un libro cuyos archivos han desaparecido del disco;
+- las portadas las sirve Hubarr, nunca BookOrbit directamente; un libro sin portada muestra un icono de libro o de auriculares;
+- una portada abre la página BookOrbit del libro;
+- BookOrbit se lee como mucho una vez por minuto; **Leyendo ahora** se actualiza cada minuto mientras la página está abierta;
+- un widget sin nada que mostrar (ningún libro, ninguna lectura en curso) se oculta.
+
+## Páginas de BookOrbit
+
+En el menú, **Libros** funciona como las instancias de Radarr: si [Chaptarr](./chaptarr.md) también se muestra, es un grupo con una fila **Chaptarr** y una fila **BookOrbit**; con solo uno de los dos, **Libros** lo abre directamente. En las páginas de BookOrbit (`/livres/bookorbit`), un selector junto a **Libros** en la cabecera cambia a Chaptarr; en el móvil, el título es **Libros** y el selector va debajo.
+
+BookOrbit tiene cuatro pestañas (en el móvil, en la fila de pestañas bajo el título):
+
+- **Libros** (`/livres/bookorbit`): tus bibliotecas de BookOrbit, 48 libros por página, con un campo de búsqueda (título o autor; arriba de la pantalla en el móvil), el **estado de lectura** (**Todos**, **No leídos**, **En curso**, **Por leer**, **Terminados**), el **tipo de medio** (**Todos**, **Libros** para los ebooks, **Audiolibros**), la **biblioteca** cuando BookOrbit tiene varias, y el **orden** (**Añadidos recientemente**, **Título**, **Autor**, **Última lectura**). Cuatro vistas: **Cuadrícula**, **Muro** (portadas más pequeñas, sin leyenda), **Extendido** (una fila por libro con sus autores, año, serie y número, tipo de medio, estado de lectura y progreso) o **Tabla**; la pestaña se abre en la vista elegida en tu **perfil** (**Perfil → Preferencias de visualización**; por defecto la cuadrícula, también en el móvil), y una vista elegida en la página solo vale para la visita actual;
+- **Lectura** (`/livres/bookorbit/lecture`): tres estantes, **Leyendo** (con el progreso bajo cada portada), **Siguiente de la serie** y **Por leer**;
+- **Autores** (`/livres/bookorbit/auteurs`): todos los autores, con su retrato cuando BookOrbit tiene uno (si no, la portada de uno de sus libros) y su número de libros;
+- **Series** (`/livres/bookorbit/series`): todas las series, con sus autores, su número de libros y cuántos has leído.
+
+**Autores** y **Series** tienen un campo de búsqueda y tres órdenes: **Nombre**, **Más libros**, **Añadidos recientemente**. Los criterios de cada pestaña se guardan en la dirección: una lista filtrada se puede guardar en marcadores o compartir. Las dos pestañas ofrecen las mismas vistas que la pestaña **Libros** (**Cuadrícula**, **Muro**, **Extendido**, **Tabla**) y se abren en la vista elegida para BookOrbit en tu **perfil**.
+
+Un libro abre su página (`/livres/bookorbit/<id>`): portada, autores, serie y número del tomo, año, duración (audiolibros) o páginas, narradores, luego su descripción, una tarjeta **Lectura** (progreso, fechas de inicio y fin) y una tarjeta **Información** (biblioteca, formatos, archivos, tamaño, editorial, idioma, ISBN, géneros, etiquetas, fecha de alta). La serie abre su página (`/livres/bookorbit/series/<id>`) con sus libros en el orden de la serie y cuántos has leído; un autor abre la suya (`/livres/bookorbit/auteurs/<id>`) con su retrato, su descripción y sus libros (hasta 100 libros por página).
+
+Aparte de las solicitudes, Hubarr solo lee BookOrbit: leer, cambiar el progreso o un estado sigue haciéndose en BookOrbit. Las rutas de los archivos en el servidor de BookOrbit nunca se muestran.
+
+## Solicitudes de libros
+
+En el menú, **Solicitudes** funciona como **Libros**: si [Seerr](./seerr.md) también se muestra, es un grupo con una fila **Seerr** y una fila **BookOrbit**; con solo uno de los dos, **Solicitudes** lo abre directamente. La página de solicitudes de BookOrbit (`/demandes/bookorbit`) se titula **Solicitudes**, con BookOrbit y el número de solicitudes por atender bajo el título, como las solicitudes de Seerr; cuando ambos se muestran, un selector cambia ahí entre Seerr y BookOrbit (en el móvil, bajo el título).
+
+La página muestra la cola de aprobación de BookOrbit en cuatro secciones, cada una con su número de solicitudes: **Por atender** (solicitudes pendientes, la más antigua primero, solicitudes aprobadas aún no buscadas y solicitudes fallidas o que hay que revisar en BookOrbit), **En curso** (búsqueda, descarga con su progreso, importación), **Disponibles** y **Cerradas** (rechazadas o canceladas); las tres últimas muestran la más reciente primero. Un campo de búsqueda (título o autor; arriba de la pantalla en el móvil) y el **tipo de medio** (**Todos**, **Libros**, **Audiolibros**) acotan la lista, 20 solicitudes por página.
+
+Cada solicitud muestra su título, sus autores, su serie, su año, su formato, quién la hizo y cuándo, y la nota del solicitante. Una solicitud que ha llegado a tu biblioteca abre la página del libro.
+
+Para una solicitud pendiente, una cuenta con acceso de **Escritura** a BookOrbit dispone de:
+
+- un selector de **Biblioteca**, ajustado a la que eligió el solicitante (o a tu única biblioteca); si se deja vacío, BookOrbit usa su destino por defecto, y pide elegir una biblioteca si no tiene ninguno;
+- **Aprobar**: BookOrbit busca entonces el libro y lo descarga en esa biblioteca;
+- **Rechazar**: una ventana de confirmación admite una nota opcional, que se muestra al solicitante en BookOrbit.
+
+Cada decisión queda registrada en el [registro de actividad](./ajustes.md#registro-de-actividad). Las solicitudes solo se crean en BookOrbit.
+
+La página necesita una clave de API con el permiso **Manage book requests**: sin él, la página explica cómo corregir la clave. Con una clave de solo lectura, las solicitudes se listan pero las decisiones siguen en BookOrbit, como indica la página encima de la lista. Las portadas solo vienen de tu biblioteca: una solicitud cuyo libro aún no está en BookOrbit muestra un icono, nunca una imagen de otro sitio.
+
+Dos eventos de [notificación](./notificaciones.md), desactivados por defecto, siguen las solicitudes, comprobadas cada 2 minutos: **Nueva solicitud de libro (BookOrbit)** por cada nueva solicitud pendiente (enviado a las cuentas con acceso de **Escritura** a BookOrbit para las notificaciones del navegador), y **Libro solicitado disponible (BookOrbit)** cuando una solicitud llega a tu biblioteca. Al pulsarlos se abre la página de solicitudes de BookOrbit.
+
+## Estadísticas de lectura
+
+La pestaña **Mi BookOrbit** de la página [Actividad](./actividad.md) (`/activite/mon-bookorbit`) muestra tus propias estadísticas de lectura y de escucha, leídas de BookOrbit con **tu clave de API personal**, sobre las bibliotecas de esa clave. La clave indicada en **Ajustes → Servicios → BookOrbit** sigue siendo la de los widgets, las páginas y las solicitudes: no se usa aquí.
+
+Para añadir tu clave, crea una clave de API en BookOrbit con la sesión iniciada en **tu propia** cuenta de BookOrbit (basta con una clave **de solo lectura**), pégala en la tarjeta **BookOrbit** de tu **perfil** y haz clic en **Guardar**. Hubarr la comprueba antes con BookOrbit: una clave que BookOrbit rechaza no se guarda. La tarjeta muestra entonces la cuenta de BookOrbit de la clave; la clave en sí no vuelve a mostrarse nunca. **Quitar la clave** la elimina, y la pestaña y el widget desaparecen.
+
+La pestaña muestra:
+
+- seis mosaicos: el tiempo de lectura de hoy y de los últimos 7 días (con la evolución respecto a los 7 días anteriores), la racha actual de días de lectura (con la más larga del año), el número de días de lectura del año, los libros terminados (con los libros en curso) y el progreso medio de los libros abiertos;
+- el tiempo de lectura por día de los últimos 30 días;
+- un mapa de calor del año, una casilla por día, más oscura cuanto más se leyó ese día; al pasar sobre un día se ven su tiempo de lectura y su número de sesiones.
+
+Un widget **Estadísticas de lectura**, en el grupo **Libros** de **Añadir un widget**, muestra la racha actual, el tiempo de lectura de los últimos 7 días y la lectura por día en 30 días (solo el gráfico en un widget de una fila); su enlace abre la pestaña.
+
+Algunos detalles:
+
+- la tarjeta **BookOrbit** del perfil se ofrece a las cuentas con al menos el nivel de acceso [**Personal**](./usuarios.md#niveles-de-acceso) en BookOrbit; la pestaña y el widget solo aparecen una vez guardada una clave personal. **Personal** no da nada más: las páginas **Libros** y **Solicitudes** de BookOrbit requieren acceso de **Lectura**. Si es la única pestaña, la página **Actividad** la muestra sola;
+- los días siguen el calendario de BookOrbit; la racha actual cuenta desde hoy, o desde ayer mientras no se haya leído nada hoy;
+- BookOrbit se lee como mucho una vez por minuto;
+- sin ninguna lectura en el año, la pestaña lo indica en lugar de mostrar gráficos vacíos.
+
+## Monitorización
+
+BookOrbit aparece en la página [Monitorización](./monitorizacion.md): su estado (la comprobación valida la clave de API), su versión y las actualizaciones publicadas en GitHub.

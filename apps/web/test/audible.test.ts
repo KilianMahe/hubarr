@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page Audible (ticket #459) : fonctions pures (couverture proxifiée, site
 // d'un marché, prochain tome, recherche Chaptarr) ; entrée du menu (service
-// activé) ; écran monté : grille des suivis (comme les Séries), prochain tome,
+// activé, rangée dans la famille Livres, #532) ; écran monté : grille des suivis (comme les Séries), prochain tome,
 // motif d'échec, rappel vers le
-// Profil sans appareil, historique ; recherche puis suivi ; détail d'une série
-// (état des tomes, badge « Dans Chaptarr » ou bouton d'ajout) ; suivis liés à
-// un livre de Chaptarr (#461).
+// Profil sans appareil, historique ; recherche puis suivi (formulaire de
+// l'ajout en deux étapes, #544 : `audible-add-bulk.test.ts`) ; suivis liés à un
+// livre de Chaptarr (#461). Bibliothèque et fiche d'un suivi (#532) :
+// `audible-library.test.ts`.
 
-import type { AudibleFollow, AudibleFollowsResponse, BootstrapServices } from '@hubarr/shared';
+import type { AudibleFollowsResponse, BootstrapServices } from '@hubarr/shared';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildDrawerSections } from '../src/app/drawer';
+import { dockCandidates } from '../src/app/mobile-nav';
+import { shownBookServices } from '../src/app/services';
 import { setLocale } from '../src/app/plugins/i18n';
 import {
   audibleImageUrl,
@@ -21,6 +24,7 @@ import {
   nextBook,
   upcomingReleases,
 } from '../src/features/audible/audible-api';
+import { AUDIBLE_SERVICES as services, BOOK, RESPONSE, SERIES } from './audible-fixtures';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle, type FakeCall } from './helpers';
 
 beforeAll(async () => {
@@ -32,66 +36,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
 });
-
-const SERIES: AudibleFollow = {
-  id: 1,
-  kind: 'series',
-  asin: 'B0PHARE001',
-  market: 'fr',
-  title: 'Les Chroniques du Phare',
-  authors: 'Maëlle Kerbrat',
-  image: 'B0PHARE102._SL500_.jpg',
-  url: 'https://www.audible.fr/pd/B0PHARE001',
-  books: [
-    {
-      asin: 'B0PHARE101',
-      title: 'La Lanterne',
-      subtitle: null,
-      sequence: '1',
-      releaseDate: '2024-03-01',
-      state: 'released',
-      image: 'B0PHARE101._SL500_.jpg',
-      url: 'https://www.audible.fr/pd/B0PHARE101',
-      chaptarrId: 7,
-    },
-    {
-      asin: 'B0PHARE103',
-      title: 'Le Dernier Gardien',
-      subtitle: null,
-      sequence: '3',
-      releaseDate: '2027-02-01',
-      state: 'announced',
-      image: null,
-      url: 'https://www.audible.fr/pd/B0PHARE103',
-      chaptarrId: null,
-    },
-  ],
-  nextAsin: 'B0PHARE103',
-  lastCheckedAt: '2026-12-11T08:00:00.000Z',
-  lastError: null,
-  createdAt: '2026-12-01T08:00:00.000Z',
-};
-
-const BOOK: AudibleFollow = {
-  ...SERIES,
-  id: 2,
-  kind: 'book',
-  asin: 'B0GLACE001',
-  title: 'Le Silence des Glaciers',
-  image: null,
-  books: [],
-  nextAsin: null,
-  lastCheckedAt: null,
-  lastError: 'unreachable',
-};
-
-const RESPONSE: AudibleFollowsResponse = {
-  follows: [SERIES, BOOK],
-  market: 'fr',
-  chaptarr: true,
-  devices: 0,
-  checking: false,
-};
 
 describe('fonctions pures', () => {
   it('couverture proxifiée, site du marché, prochain tome, recherche Chaptarr', () => {
@@ -175,12 +119,6 @@ describe('fonctions pures', () => {
   });
 });
 
-const services: BootstrapServices = {
-  states: { audible: { configured: true, disabled: false } },
-  instances: { radarr: [], sonarr: [] },
-  sidebar: {},
-};
-
 describe('menu', () => {
   it('entrée Audible pour tout compte, service activé seulement', () => {
     const keys = (value: BootstrapServices, admin: boolean) =>
@@ -190,6 +128,24 @@ describe('menu', () => {
     expect(keys(services, true)).toContain('audible');
     expect(keys(services, false)).toContain('audible');
     expect(keys({ ...services, states: {} }, true)).not.toContain('audible');
+  });
+
+  it('famille Livres (#532) : ligne Audible du groupe, dock « Livres », masquable', () => {
+    const both: BootstrapServices = {
+      ...services,
+      states: { ...services.states, chaptarr: { configured: true, disabled: false } },
+    };
+    const books = buildDrawerSections(both, { admin: true })
+      .flatMap((section) => section.items)
+      .find((item) => item.key === 'books');
+    expect(books?.children?.map((row) => [row.key, row.label, row.to])).toEqual([
+      ['chaptarr', 'Chaptarr', { name: 'chaptarr' }],
+      ['audible', 'Audible', { name: 'audible' }],
+    ]);
+    expect(shownBookServices(both)).toEqual(['chaptarr', 'audible']);
+    expect(shownBookServices({ ...both, sidebar: { audible: false } })).toEqual(['chaptarr']);
+    const dock = dockCandidates(both, {}, localStorage).get('books');
+    expect([...(dock?.services ?? [])]).toEqual(['chaptarr', 'audible']);
   });
 });
 
@@ -239,14 +195,15 @@ describe('écran', () => {
     await settle();
     // Grille d'affiches comme les Séries : tomes sortis / connus, prochain tome
     // et sa date sous l'affiche ; motif d'échec à la place de la puce.
+    // Tri par titre (#532) : le livre seul, puis la série.
     const cards = wrapper.findAll('[data-test="audible-follow"]');
     expect(cards).toHaveLength(2);
-    expect(cards[0]?.text()).toContain('Les Chroniques du Phare');
-    expect(cards[0]?.text()).toContain('1/2');
-    expect(cards[0]?.text()).toContain('Book 3 ·');
-    expect(cards[0]?.attributes('data-error')).toBeUndefined();
-    expect(cards[1]?.attributes('data-error')).toBe('unreachable');
-    expect(cards[1]?.text()).toContain('Error');
+    expect(cards[1]?.text()).toContain('Les Chroniques du Phare');
+    expect(cards[1]?.text()).toContain('1/2');
+    expect(cards[1]?.text()).toContain('Book 3 ·');
+    expect(cards[1]?.attributes('data-error')).toBeUndefined();
+    expect(cards[0]?.attributes('data-error')).toBe('unreachable');
+    expect(cards[0]?.text()).toContain('Error');
     expect(wrapper.find('[data-test="audible-push-hint"]').exists()).toBe(true);
     // Onglet « À venir » (#482), gardé dans l'URL : le tome annoncé de la série.
     await wrapper.get('[data-test="detail-tab-upcoming"]').trigger('click');
@@ -267,6 +224,55 @@ describe('écran', () => {
     expect(releases).toHaveLength(1);
     expect(releases[0]?.text()).toContain('Book 1 · La Lanterne');
     expect(releases[0]?.text()).toContain('Les Chroniques du Phare');
+  });
+
+  it('rappel seulement si rien ne reçoit les sorties ; lien vers les canaux pour un admin (#503)', async () => {
+    const hint = async (user: typeof ADMIN, recipients: AudibleFollowsResponse['recipients']) => {
+      routes([], { ...RESPONSE, recipients });
+      const { wrapper } = await mountApp('/audible', bootstrapOf({ user, services }));
+      mounted.push(wrapper);
+      await settle();
+      return {
+        shown: wrapper.find('[data-test="audible-push-hint"]').exists(),
+        channels: wrapper.find('[data-test="audible-push-channels-link"]').exists(),
+      };
+    };
+    // Admin sans appareil ni canal : rappel vers le Profil et vers les canaux.
+    expect(await hint(ADMIN, { devices: 0, channels: 0 })).toEqual({ shown: true, channels: true });
+    // Un canal actif (ntfy…) ou un appareil abonné suffit : pas de rappel.
+    expect(await hint(ADMIN, { devices: 0, channels: 1 })).toEqual({
+      shown: false,
+      channels: false,
+    });
+    expect(await hint(ADMIN, { devices: 1, channels: 0 })).toEqual({
+      shown: false,
+      channels: false,
+    });
+    // Compte non admin : rappel vers le Profil seulement.
+    const user = {
+      ...ADMIN,
+      id: 2,
+      role: 'user' as const,
+      permissions: { audible: 'read' as const },
+    };
+    expect(await hint(user, { devices: 0, channels: 0 })).toEqual({ shown: true, channels: false });
+  });
+
+  it('rappel admin : espaces autour des liens du Profil et des Paramètres (#536)', async () => {
+    const text = async () => {
+      routes([], { ...RESPONSE, recipients: { devices: 0, channels: 0 } });
+      const { wrapper } = await mountApp('/audible', bootstrapOf({ user: ADMIN, services }));
+      mounted.push(wrapper);
+      await settle();
+      return wrapper.get('[data-test="audible-push-hint"]').text();
+    };
+    expect(await text()).toContain('Profile › Notifications or enable');
+    try {
+      await setLocale('fr');
+      expect(await text()).toContain('Profil › Notifications ou activez');
+    } finally {
+      await setLocale('en');
+    }
   });
 
   it('« Date inconnue » pour un tome sans date, état vide de chaque onglet', async () => {
@@ -317,44 +323,18 @@ describe('écran', () => {
       ?.querySelector<HTMLButtonElement>('[data-test="audible-search-follow-series"]')
       ?.click();
     await settle();
+    // Deuxième étape (#544) : formulaire, réglages par défaut.
+    dialog()?.querySelector<HTMLButtonElement>('[data-test="audible-add-submit"]')?.click();
+    await settle();
     const add = calls.find((call) => call.url.endsWith('/api/audible/add'));
-    expect(add?.body).toEqual({ kind: 'series', asin: 'B0PHARE001', market: 'fr' });
+    expect(add?.body).toEqual({
+      kind: 'series',
+      asin: 'B0PHARE001',
+      market: 'fr',
+      monitor: 'all',
+      monitorNew: true,
+    });
     expect(add?.headers['x-csrf-token']).toBe('csrf-1');
-  });
-
-  it('détail : état des tomes, badge Chaptarr ou bouton d’ajout', async () => {
-    routes();
-    const { wrapper } = await mountApp('/audible', bootstrapOf({ user: ADMIN, services }));
-    mounted.push(wrapper);
-    await settle();
-    await wrapper.get('[data-test="audible-follow"] button').trigger('click');
-    await settle();
-    expect(document.querySelector('[data-test="audible-follow-next"]')?.textContent).toContain(
-      'Le Dernier Gardien',
-    );
-    const books = [...document.querySelectorAll('[data-test="audible-book"]')];
-    expect(books).toHaveLength(2);
-    expect(books[0]?.querySelector('[data-test="audible-in-chaptarr"]')).toBeTruthy();
-    expect(books[0]?.querySelector('[data-test="audible-add-chaptarr"]')).toBeNull();
-    expect(books[1]?.querySelector('[data-test="audible-add-chaptarr"]')).toBeTruthy();
-    expect(books[1]?.querySelector('[data-test="audible-book-state"]')?.textContent).toContain(
-      'Announced',
-    );
-  });
-
-  it('?suivi= (lien du Calendrier, #460) ouvre le détail, retiré de l’URL à la fermeture', async () => {
-    routes();
-    const { wrapper, router } = await mountApp(
-      '/audible?suivi=2',
-      bootstrapOf({ user: ADMIN, services }),
-    );
-    mounted.push(wrapper);
-    await settle();
-    const dialog = document.querySelector('[data-test="audible-follow-dialog"]');
-    expect(dialog?.textContent).toContain('Le Silence des Glaciers');
-    dialog?.querySelector<HTMLButtonElement>('[data-test="dialog-close"]')?.click();
-    await settle();
-    expect(router.currentRoute.value.query.suivi).toBeUndefined();
   });
 
   it('« Tout vérifier » relance le relevé', async () => {

@@ -122,6 +122,10 @@ services:
       HUBARR_TRUENAS_ZPOOL_CLEAR: 'true'
     tmpfs:
       - /data:uid=1000,gid=1000
+    # Dossier de téléchargement du faux qBittorrent, en lecture seule, pour
+    # l'import des livres audio dans BookOrbit (#511).
+    volumes:
+      - ./e2e/fixtures/downloads:/media/downloads:ro
     depends_on:
       e2e-mocks:
         condition: service_healthy

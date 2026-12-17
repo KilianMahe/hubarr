@@ -6,6 +6,7 @@
 // dialog » de Radix, une validation au clavier par mégarde ne détruit rien).
 // Habillage Cinéma (design/cinema/DESIGN.md §5) : Annuler en secondaire,
 // confirmation pleine (`primary`, ou `error` pour une action destructive).
+// Emplacement facultatif sous le message (champ d'une note, par exemple).
 import { nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
@@ -49,6 +50,7 @@ function confirm(): void {
     <v-card>
       <DialogTitle @close="open = false" />
       <v-card-text class="confirm-dialog__message pt-0">{{ message }}</v-card-text>
+      <v-card-text v-if="$slots.default" class="pt-0"><slot /></v-card-text>
       <v-card-actions class="confirm-dialog__actions">
         <v-btn ref="cancel" variant="outlined" data-test="confirm-cancel" @click="open = false">{{
           t('common.action.cancel')

@@ -37,11 +37,12 @@ describe('tâches planifiées', () => {
     await env.close();
   });
 
-  it('sont désactivées par défaut : toutes les heures, chaque jour à minuit ou chaque lundi à 03:00', async () => {
+  it('sont désactivées par défaut : toutes les heures, chaque jour à minuit ou chaque lundi à 03:00 ; l’import (15 min) et la recherche (1 h) des livres audio sont actifs', async () => {
     const response = await env.browser.get(BASE);
     expect(response.statusCode).toBe(200);
     const idle = { enabled: false, running: false, lastRun: null, nextRunAt: null };
-    expect(scheduledTasksResponseSchema.parse(response.json()).tasks).toEqual(
+    const tasks = scheduledTasksResponseSchema.parse(response.json()).tasks;
+    expect(tasks.filter((task) => !task.id.startsWith('audiobook_'))).toEqual(
       [
         'sonarr_tba_refresh',
         'arr_auto_import',
@@ -63,6 +64,16 @@ describe('tâches planifiées', () => {
         weeklyDay: 1,
       })),
     );
+    // Import (#541) et recherche (#512) des livres audio : actifs d'office, sans effet tant
+    // que la chaîne n'est pas réglée.
+    expect(tasks.slice(-2)).toMatchObject([
+      { id: 'audiobook_import', enabled: true, mode: 'interval', intervalMinutes: 15 },
+      { id: 'audiobook_search', enabled: true, mode: 'interval', intervalMinutes: 60 },
+    ]);
+    for (const task of tasks.slice(-2)) {
+      expect(task).toMatchObject({ running: false, lastRun: null });
+      expect(task.nextRunAt).not.toBeNull();
+    }
   });
 
   it('reprend les réglages enregistrés avant le mode quotidien', async () => {

@@ -4,9 +4,11 @@
 // `app.cache.books` pour que filtres, tris et pages ne relisent pas toute
 // l'instance, et partagés entre les requêtes simultanées. Une mutation
 // l'invalide, pour que l'action soit visible aussitôt. Un échec
-// n'est jamais gardé.
+// n'est jamais gardé. Le même mécanisme (`SharedTtlStore`) garde les séries
+// (#500 : un appel par auteur, `app.cache.bookSeries`).
 
 import type { Book, BookAuthor } from '@hubarr/shared';
+import type { ChaptarrSeriesResource } from '../../integrations/chaptarr/types';
 
 export const BOOK_LIBRARY_TTL_MS = 60_000;
 
@@ -15,17 +17,18 @@ export interface BookLibrary {
   authors: BookAuthor[];
 }
 
-export class BookLibraryStore {
-  #value: { at: number; library: BookLibrary } | null = null;
-  #pending: Promise<BookLibrary> | null = null;
+/** Valeur lue d'un service, gardée `BOOK_LIBRARY_TTL_MS` et partagée entre les requêtes simultanées. */
+export class SharedTtlStore<T> {
+  #value: { at: number; library: T } | null = null;
+  #pending: Promise<T> | null = null;
   #generation = 0;
 
   constructor(
-    readonly load: () => Promise<BookLibrary>,
+    readonly load: () => Promise<T>,
     readonly now: () => number = Date.now,
   ) {}
 
-  async get(): Promise<BookLibrary> {
+  async get(): Promise<T> {
     const cached = this.#value;
     if (cached !== null && this.now() - cached.at < BOOK_LIBRARY_TTL_MS) return cached.library;
     if (this.#pending !== null) return this.#pending;
@@ -49,3 +52,8 @@ export class BookLibraryStore {
     this.#pending = null;
   }
 }
+
+export class BookLibraryStore extends SharedTtlStore<BookLibrary> {}
+
+/** Séries de toute la bibliothèque, brutes (dédoublonnées), reliées aux livres par la route. */
+export class BookSeriesStore extends SharedTtlStore<ChaptarrSeriesResource[]> {}

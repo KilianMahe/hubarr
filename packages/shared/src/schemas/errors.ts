@@ -68,6 +68,10 @@ export const API_ERROR_CODES = [
   'SEERR_ALREADY_REQUESTED',
   /** L'utilisateur Seerr lié n'a pas le droit de demander ce titre. */
   'SEERR_REQUEST_FORBIDDEN',
+  /** Clé d'API BookOrbit personnelle refusée par BookOrbit (Profil, #527). */
+  'BOOKORBIT_KEY_INVALID',
+  /** Statistiques « Mon BookOrbit » demandées sans clé personnelle enregistrée (#527). */
+  'BOOKORBIT_KEY_MISSING',
   'SERVICE_NOT_CONFIGURED',
   'SERVICE_UNREACHABLE',
   'UPSTREAM_ERROR',

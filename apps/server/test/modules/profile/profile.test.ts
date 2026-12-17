@@ -201,6 +201,9 @@ describe('POST /api/profil/preferences', () => {
   const PREFS = {
     moviesView: 'table',
     seriesView: 'shelf',
+    chaptarrView: 'table',
+    bookorbitView: 'wall',
+    audibleView: 'extended',
     torrentsView: 'compact',
     torrentsFilter: 'downloading',
     downloadsSort: 'added',
@@ -264,6 +267,23 @@ describe('POST /api/profil/preferences', () => {
     expect(invalid.statusCode).toBe(400);
   });
 
+  it('modes des livres (#558) : absents, ils restent inchangés ; étagère refusée', async () => {
+    expect((await browser.post('/api/profil/preferences', PREFS)).statusCode).toBe(200);
+    const {
+      chaptarrView: _chaptarr,
+      bookorbitView: _bookorbit,
+      audibleView: _audible,
+      ...without
+    } = PREFS;
+    const kept = await browser.post('/api/profil/preferences', without);
+    expect(kept.json()).toEqual(PREFS);
+    const shelf = await browser.post('/api/profil/preferences', {
+      ...PREFS,
+      chaptarrView: 'shelf',
+    });
+    expect(shelf.statusCode).toBe(400);
+  });
+
   it('refuse une valeur inconnue et exige le jeton CSRF', async () => {
     const invalid = await browser.post('/api/profil/preferences', { ...PREFS, moviesView: 'x' });
     expect(invalid.statusCode).toBe(400);
@@ -278,7 +298,14 @@ describe('POST /api/profil/preferences', () => {
   it('une valeur enregistrée devenue inconnue reprend sa valeur par défaut', async () => {
     database.db
       .update(users)
-      .set({ preferences: { moviesView: 'mosaic', seriesView: 'wall', torrentsFilter: 7 } })
+      .set({
+        preferences: {
+          moviesView: 'mosaic',
+          seriesView: 'wall',
+          torrentsFilter: 7,
+          audibleView: 'shelf',
+        },
+      })
       .where(eq(users.email, EMAIL))
       .run();
     const prefs = (await browser.get('/api/bootstrap')).json<BootstrapResponse>().userPreferences;

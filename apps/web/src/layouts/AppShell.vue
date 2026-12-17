@@ -70,8 +70,14 @@ const routeService = computed(() => serviceOfRoute(route));
 const routeAccess = useServiceAccess(routeService, () =>
   typeof route.params.slug === 'string' ? route.params.slug : null,
 );
+// Audible : suivre est personnel, la lecture suffit pour agir (#459, #532).
+const READ_ACTS = new Set(['audible']);
 const readOnly = computed(
-  () => routeService.value !== null && routeAccess.canRead.value && !routeAccess.canWrite.value,
+  () =>
+    routeService.value !== null &&
+    !READ_ACTS.has(routeService.value) &&
+    routeAccess.canRead.value &&
+    !routeAccess.canWrite.value,
 );
 watch(readOnly, (value) => (pageReadOnly.value = value), { immediate: true });
 // Barre d'actions d'une fiche (mobile), absente en lecture seule : le dock revient.

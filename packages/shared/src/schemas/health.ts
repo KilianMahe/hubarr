@@ -33,6 +33,7 @@ export const HEALTH_FLAT_SERVICES = [
   'emby',
   'jellyfin',
   'plex',
+  'bookorbit',
   'bazarr',
   'truenas',
   'glances',

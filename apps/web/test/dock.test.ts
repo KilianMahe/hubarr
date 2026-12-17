@@ -140,7 +140,7 @@ describe('fenêtre de choix du dock', () => {
     watchlist: { count: 0, recent: [] },
   };
 
-  it('profil : résumé, épingler, réordonner au clavier, enregistrer pour le compte', async () => {
+  it('profil : résumé, épingler, réordonner au clavier, enregistrer pour le compte, focus rendu', async () => {
     setViewportWidth(412);
     let saved: UserPreferences | null = null;
     const { calls } = fakeFetch({
@@ -159,7 +159,9 @@ describe('fenêtre de choix du dock', () => {
     expect(setting.get('[data-test="dock-summary"]').text()).toBe(
       'Accueil · Films · Séries · Calendrier · Plus',
     );
-    await setting.get('[data-test="dock-edit"]').trigger('click');
+    const edit = setting.get<HTMLElement>('[data-test="dock-edit"]');
+    edit.element.focus();
+    await edit.trigger('click');
     await settle();
     const dialog = () => document.querySelector<HTMLElement>('[data-test="dock-dialog"]');
     expect(dialog()).not.toBeNull();
@@ -179,6 +181,8 @@ describe('fenêtre de choix du dock', () => {
         row.getAttribute('data-dock-pinned'),
       ),
     ).toEqual(['downloads', 'home', 'films', 'calendar', 'more']);
+    // Enregistrer au clavier : le focus est dans la fenêtre.
+    dialog()?.querySelector<HTMLElement>('[data-test="dock-save"]')?.focus();
     await click('[data-test="dock-save"]');
     expect(calls.some((call) => call.url === '/api/profil/preferences')).toBe(true);
     expect(saved).toEqual({
@@ -186,6 +190,8 @@ describe('fenêtre de choix du dock', () => {
       dock: ['downloads', 'home', 'films', 'calendar'],
     });
     expect(session.userPreferences.dock).toEqual(['downloads', 'home', 'films', 'calendar']);
+    // Fenêtre fermée : le focus revient au bouton d'ouverture (#560).
+    expect(document.activeElement).toBe(edit.element);
     // Le dock suit.
     const dock = wrapper.get('[data-test="mobile-nav"]');
     expect(dock.findAll('a').map((item) => item.attributes('data-test'))).toEqual([

@@ -28,7 +28,32 @@ export interface UsenetClient {
   setSpeedLimit(bytesPerSecond: number): Promise<void>;
   addUrl(url: string, category: string | null): Promise<void>;
   addFiles(files: { name: string; content: Buffer }[], category: string | null): Promise<void>;
+  /**
+   * Envoie un NZB et renvoie l'identifiant du téléchargement chez le client
+   * (`nzo_id` de SABnzbd, `NZBID` de NZBGet), `null` s'il ne l'a pas donné
+   * (chaîne « Livres audio », #531).
+   */
+  addNzb(file: { name: string; content: Buffer }, category: string | null): Promise<string | null>;
+  /**
+   * Un téléchargement désigné par son identifiant, dans la file ou
+   * l'historique ; `null` s'il est inconnu du client (import de la chaîne
+   * « Livres audio », #511).
+   */
+  item(id: string): Promise<UsenetItem | null>;
 }
+
+/** Téléchargement lu par son identifiant ; `path` : dossier final (historique), vu par le client. */
+export interface UsenetItem {
+  status: UsenetStatus;
+  percentage: number;
+  path: string | null;
+  fail: string | null;
+}
+
+const pathOf = (value: unknown): string | null => {
+  const path = str(value);
+  return path === '' ? null : path;
+};
 
 export const EMPTY_QUEUE: UsenetQueue = {
   paused: false,
@@ -339,27 +364,57 @@ export class SabnzbdClient implements UsenetClient {
   }
 
   async addFiles(files: { name: string; content: Buffer }[], category: string | null) {
-    for (const file of files) {
-      const { body, contentType } = multipartBody({}, [
-        { field: 'name', name: file.name, type: 'application/x-nzb', content: file.content },
-      ]);
-      const response = await this.http.request({
-        method: 'POST',
-        path: '/api',
-        query: { mode: 'addfile', output: 'json', ...(category ? { cat: category } : {}) },
-        body,
-        headers: { 'content-type': contentType },
-        timeoutMs: 20_000,
-      });
-      if (!isRecord(response.data) || response.data.status !== true) {
-        throw rpcError(
-          'sabnzbd',
-          'addfile',
-          '/api',
-          isRecord(response.data) ? str(response.data.error, 'refused') : 'refused',
-        );
-      }
+    for (const file of files) await this.addNzb(file, category);
+  }
+
+  /** `mode=addfile` : `{ status: true, nzo_ids: ['SABnzbd_nzo_…'] }`. */
+  async addNzb(file: { name: string; content: Buffer }, category: string | null) {
+    const { body, contentType } = multipartBody({}, [
+      { field: 'name', name: file.name, type: 'application/x-nzb', content: file.content },
+    ]);
+    const response = await this.http.request({
+      method: 'POST',
+      path: '/api',
+      query: { mode: 'addfile', output: 'json', ...(category ? { cat: category } : {}) },
+      body,
+      headers: { 'content-type': contentType },
+      timeoutMs: 20_000,
+    });
+    if (!isRecord(response.data) || response.data.status !== true) {
+      throw rpcError(
+        'sabnzbd',
+        'addfile',
+        '/api',
+        isRecord(response.data) ? str(response.data.error, 'refused') : 'refused',
+      );
     }
+    const ids = response.data.nzo_ids;
+    const first: unknown = Array.isArray(ids) ? ids[0] : undefined;
+    return typeof first === 'string' && first !== '' ? first : null;
+  }
+
+  /** File puis historique, filtrés par `nzo_ids` ; `storage` : dossier final. */
+  async item(id: string): Promise<UsenetItem | null> {
+    const queue = (await this.#call({ mode: 'queue', nzo_ids: id })).queue;
+    const slot = (isRecord(queue) && Array.isArray(queue.slots) ? queue.slots : [])
+      .filter(isRecord)
+      .find((entry) => str(entry.nzo_id) === id);
+    if (slot !== undefined) {
+      const download = normalizeSabQueueSlot(slot);
+      return { status: download.status, percentage: download.percentage, path: null, fail: null };
+    }
+    const history = (await this.#call({ mode: 'history', nzo_ids: id })).history;
+    const done = (isRecord(history) && Array.isArray(history.slots) ? history.slots : [])
+      .filter(isRecord)
+      .find((entry) => str(entry.nzo_id) === id);
+    if (done === undefined) return null;
+    const download = normalizeSabHistorySlot(done);
+    return {
+      status: download.status,
+      percentage: download.percentage,
+      path: pathOf(done.storage),
+      fail: download.fail,
+    };
   }
 }
 
@@ -454,7 +509,12 @@ export class NzbgetClient implements UsenetClient {
     return this.#true('rate', [bytesPerSecond > 0 ? Math.round(bytesPerSecond / 1024) : 0]);
   }
 
-  async #append(filename: string, content: string, category: string | null): Promise<void> {
+  /** `append` : `NZBID` (> 0) des versions récentes, `true` des anciennes ; `null` sans identifiant. */
+  async #append(
+    filename: string,
+    content: string,
+    category: string | null,
+  ): Promise<string | null> {
     const result = await this.#rpc('append', [
       filename,
       content,
@@ -468,14 +528,42 @@ export class NzbgetClient implements UsenetClient {
     ]);
     const ok = typeof result === 'number' ? result > 0 : result === true;
     if (!ok) throw rpcError('nzbget', 'append', '/jsonrpc', 'refused');
+    return typeof result === 'number' ? String(result) : null;
   }
 
-  addUrl(url: string, category: string | null) {
-    return this.#append('', url, category);
+  async addUrl(url: string, category: string | null) {
+    await this.#append('', url, category);
   }
 
   async addFiles(files: { name: string; content: Buffer }[], category: string | null) {
-    for (const file of files)
-      await this.#append(file.name, file.content.toString('base64'), category);
+    for (const file of files) await this.addNzb(file, category);
+  }
+
+  addNzb(file: { name: string; content: Buffer }, category: string | null) {
+    return this.#append(file.name, file.content.toString('base64'), category);
+  }
+
+  /** File (`listgroups`) puis historique ; `FinalDir` (déplacé par un script) sinon `DestDir`. */
+  async item(id: string): Promise<UsenetItem | null> {
+    const groups = await this.#rpc('listgroups', [0]);
+    const group = (Array.isArray(groups) ? groups : [])
+      .filter(isRecord)
+      .find((entry) => str(entry.NZBID) === id);
+    if (group !== undefined) {
+      const download = normalizeNzbgetGroup(group);
+      return { status: download.status, percentage: download.percentage, path: null, fail: null };
+    }
+    const history = await this.#rpc('history', [false]);
+    const done = (Array.isArray(history) ? history : [])
+      .filter(isRecord)
+      .find((entry) => str(entry.NZBID) === id);
+    if (done === undefined) return null;
+    const download = normalizeNzbgetHistory(done);
+    return {
+      status: download.status,
+      percentage: download.percentage,
+      path: pathOf(done.FinalDir) ?? pathOf(done.DestDir),
+      fail: download.fail,
+    };
   }
 }

@@ -5,8 +5,10 @@
 // actions, P5b.1 E5), navigation (demandes, utilisateurs), chargement et
 // erreur, contenu. Les réglages et le système s'ouvrent depuis les paramètres
 // de Hubarr (P5c.4, D140) : lien de retour, puis onglets des groupes et des pages (P5d.3). Sur
-// mobile (P5b.4), la barre basse remplace les onglets principaux. Le slot
-// `top` s'affiche avant le chargement et l'erreur (retour d'une fiche).
+// mobile (P5b.4), les onglets de la route (`RouteTabs`, sous le titre)
+// remplacent les onglets principaux. Le slot
+// `top` s'affiche avant le chargement et l'erreur (retour d'une fiche) ; le
+// slot `below` passe sous le titre de l'en-tête (sélecteur de service, mobile).
 import { SERVICE_SETTINGS } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -53,6 +55,7 @@ const main = computed(() =>
     >
       <template v-if="$slots.subtitle" #subtitle><slot name="subtitle" /></template>
       <template v-if="$slots.actions" #default><slot name="actions" /></template>
+      <template v-if="$slots.below" #below><slot name="below" /></template>
     </PageHeader>
     <ServiceSettingsNav v-if="settings" />
     <v-tabs

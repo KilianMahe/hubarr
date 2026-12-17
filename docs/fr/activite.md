@@ -1,6 +1,6 @@
 # Activité
 
-La page **Activité** (`/activite`) réunit tout ce que rapportent vos serveurs multimédias : [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) et [Jellyfin](./jellyfin.md). Elle a une seule entrée dans le menu, le dock et la page **Plus**, affichée dès que l'un de ces services est configuré et affiché dans le menu. Son compteur indique les lectures en cours.
+La page **Activité** (`/activite`) réunit tout ce que rapportent vos serveurs multimédias : [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) et [Jellyfin](./jellyfin.md). Elle a une seule entrée dans le menu, le dock et la page **Plus**, affichée dès que l'un de ces services est configuré et affiché dans le menu. Son compteur indique les lectures en cours. Elle montre aussi vos statistiques de lecture sur [BookOrbit](./bookorbit.md#statistiques-de-lecture), dans son onglet **Mon BookOrbit**.
 
 ## Une page, des données fusionnées
 
@@ -11,9 +11,10 @@ La page a des onglets, en haut sur ordinateur et en rangée sous le titre sur t�
 - **Statistiques** (`/activite/statistiques`) : sur une semaine, un mois ou une année, pour tous les spectateurs ou l'un d'eux. Six tuiles (lectures, temps de visionnage, spectateurs, part transcodée, pic de lectures simultanées, jour le plus chargé), puis les lectures par jour (par semaine sur une année), par heure, par jour de la semaine, par plateforme, le pic quotidien de lectures simultanées, les lectures par spectateur, la répartition Direct Play, Direct Stream et transcodage, et les classements des spectateurs, films, séries et clients.
 - **Historique** (`/activite/historique`) : toutes les lectures, les plus récentes d'abord, 25 à la fois avec **Charger plus**. Une lecture ouvre son détail : spectateur (lien vers sa fiche Tracearr quand Tracearr le connaît), sources, serveur, lecteur et appareil, début et fin, temps vu sur la durée, progression, **Vu**, qualité, mode de lecture et débit quand une source les donne ; **Voir la fiche** ouvre son aperçu.
 
-Les autres onglets appartiennent à une application et n'apparaissent que si elle est là. **Mon Plex**, **Mon Emby** et **Mon Jellyfin** viennent juste après **En cours**, les autres après **Historique** :
+Les autres onglets appartiennent à une application et n'apparaissent que si elle est là. **Mon Plex**, **Mon Emby**, **Mon Jellyfin** et **Mon BookOrbit** viennent juste après **En cours**, les autres après **Historique** :
 
 - **Mon Plex**, **Mon Emby**, **Mon Jellyfin** : votre propre suivi de lecture sur chaque serveur (voir [Plex](./plex.md#mon-plex)).
+- **Mon BookOrbit** (`/activite/mon-bookorbit`) : vos statistiques de lecture sur BookOrbit, lues avec la clé d'API personnelle de votre profil (voir [BookOrbit](./bookorbit.md#statistiques-de-lecture)). Quand c'est le seul onglet, la page l'affiche seul.
 - **Utilisateurs** : les utilisateurs de Tracearr, avec leur fiche, puis le suivi de lecture de chaque utilisateur de Plex, d'Emby et de Jellyfin, pour les comptes qui ont l'**Écriture** sur cette source.
 - **Comparaison** : la comparaison des utilisateurs de Tracearr (voir [Tracearr](./tracearr.md#comparaison)).
 - **Tautulli** : les statistiques détaillées, graphiques, historique, bibliothèques et utilisateurs de Tautulli (voir [Tautulli](./tautulli.md#l-onglet-tautulli)).
@@ -43,7 +44,7 @@ Emby et Jellyfin ne gardent pas d'historique de lecture sans greffon : ils alime
 
 ## Droits
 
-Chaque onglet n'utilise que les sources que le compte peut lire. Un compte au niveau d'accès [**Personnel**](./utilisateurs.md#niveaux-d-acces) sur Plex, Emby ou Jellyfin n'a que son onglet **Mon Plex**, **Mon Emby** ou **Mon Jellyfin**, quels que soient ses droits sur Tracearr et Tautulli, qui observent ces serveurs ; les autres onglets le ramènent au premier qu'il peut ouvrir. **Utilisateurs** et les fiches utilisateur demandent l'**Écriture** : sur Tracearr pour les fiches Tracearr, sur Plex, Emby ou Jellyfin pour le suivi des utilisateurs de ce serveur ; les liens vers une fiche (statistiques, résumé, comparaison, détail d'une lecture) n'apparaissent qu'avec ce droit. **Comparaison** demande seulement la lecture de Tracearr.
+Chaque onglet n'utilise que les sources que le compte peut lire. Un compte au niveau d'accès [**Personnel**](./utilisateurs.md#niveaux-d-acces) sur Plex, Emby ou Jellyfin n'a que son onglet **Mon Plex**, **Mon Emby** ou **Mon Jellyfin**, quels que soient ses droits sur Tracearr et Tautulli, qui observent ces serveurs ; les autres onglets le ramènent au premier qu'il peut ouvrir. **Utilisateurs** et les fiches utilisateur demandent l'**Écriture** : sur Tracearr pour les fiches Tracearr, sur Plex, Emby ou Jellyfin pour le suivi des utilisateurs de ce serveur ; les liens vers une fiche (statistiques, résumé, comparaison, détail d'une lecture) n'apparaissent qu'avec ce droit. **Comparaison** demande seulement la lecture de Tracearr. **Mon BookOrbit** demande au moins le niveau d'accès **Personnel** sur BookOrbit et une clé BookOrbit personnelle enregistrée dans le profil.
 
 ## Anciennes adresses
 

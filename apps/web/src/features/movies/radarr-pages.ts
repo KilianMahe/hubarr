@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pages d'une instance Radarr : onglets (`RadarrNav`) et barre basse mobile.
+// Pages d'une instance Radarr : onglets (`RadarrNav`) et onglets
+// sous le titre sur mobile (`meta.tabs`).
 
 import {
   msAdd,
@@ -12,7 +13,7 @@ import {
   msTheaters,
   msTrendingDown,
 } from '../../components/symbols';
-import type { ArrPage, BottomNavItem, RouteFab } from '../../app/navigation';
+import type { ArrPage, RouteTab, RouteFab } from '../../app/navigation';
 
 export const RADARR_PAGES: ArrPage[] = [
   { name: 'radarr', labelKey: 'media.nav.films', icon: msTheaters },
@@ -26,13 +27,12 @@ export const RADARR_PAGES: ArrPage[] = [
 ];
 
 /**
- * Barre basse (mobile, P5b.4, D131 ; P5c.6, D143) : bibliothèque, manquants,
- * file d'attente et « Serveur » (les autres pages et les commandes), de part
- * et d'autre du FAB d'ajout.
+ * Onglets sous le titre (mobile, P5b.4, D131 ; P5c.6, D143) : bibliothèque,
+ * manquants, file d'attente et « Serveur » (les autres pages et les commandes).
  */
-const RADARR_TABS = ['radarr', 'radarr-missing', 'radarr-queue'] as const;
-export const RADARR_BOTTOM_NAV: BottomNavItem[] = [
-  ...RADARR_TABS.map((name): BottomNavItem => {
+const RADARR_TAB_NAMES = ['radarr', 'radarr-missing', 'radarr-queue'] as const;
+export const RADARR_ROUTE_TABS: RouteTab[] = [
+  ...RADARR_TAB_NAMES.map((name): RouteTab => {
     const page = RADARR_PAGES.find((candidate) => candidate.name === name);
     if (page === undefined) throw new Error(name);
     return {
@@ -52,7 +52,8 @@ export const RADARR_BOTTOM_NAV: BottomNavItem[] = [
     to: { name: 'radarr-server' },
     // Toutes les autres pages de l'instance (historique, liste de blocage…).
     matches: (route) =>
-      !(RADARR_TABS as readonly unknown[]).includes(route.name) && route.name !== 'radarr-movie',
+      !(RADARR_TAB_NAMES as readonly unknown[]).includes(route.name) &&
+      route.name !== 'radarr-movie',
   },
 ];
 

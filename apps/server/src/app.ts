@@ -29,6 +29,9 @@ import { activityRoutes } from './modules/activity/routes';
 import { arrAdminRoutes } from './modules/arr-admin/routes';
 import { authRoutes } from './modules/auth/routes';
 import { bazarrRoutes } from './modules/bazarr/routes';
+import { bookorbitLibraryRoutes } from './modules/bookorbit/library-routes';
+import { bookorbitRequestsRoutes } from './modules/bookorbit/requests-routes';
+import { bookorbitRoutes } from './modules/bookorbit/routes';
 import { bootstrapRoutes } from './modules/bootstrap/routes';
 import { calendarRoutes } from './modules/calendar/routes';
 import { dashboardRoutes } from './modules/dashboard/routes';
@@ -81,6 +84,7 @@ import { stalledActionRoutes, stalledSettingsRoutes } from './modules/stalled/ro
 import { StalledWatcher } from './modules/stalled/watcher';
 import { DownloadCompletionTracker } from './modules/downloads-done/tracker';
 import { SeerrRequestWatcher } from './modules/seerr-watch/watcher';
+import { BookorbitRequestWatcher } from './modules/bookorbit/requests-watcher';
 import { playbackAlertRoutes } from './modules/playback-alerts/routes';
 import { PlaybackAlertWatcher } from './modules/playback-alerts/watcher';
 import { autoImportRoutes } from './modules/auto-import/routes';
@@ -96,7 +100,10 @@ import { PlexLanguageService } from './modules/plex-languages/service';
 import { OrphanService } from './modules/orphans/service';
 import { glancesRoutes } from './modules/glances/routes';
 import { audibleRoutes } from './modules/audible/routes';
+import { audiobooksAdminRoutes } from './modules/audiobooks/routes';
 import { AudibleService } from './modules/audible/service';
+import { AudiobookAutoSearch } from './modules/audiobooks/auto-search';
+import { AudiobookImportWatcher } from './modules/audiobooks/watcher';
 import { GlancesService } from './modules/glances/service';
 import { hostRoutes } from './modules/host/routes';
 import { HostService } from './modules/host/service';
@@ -150,9 +157,15 @@ declare module 'fastify' {
     downloadsDone: DownloadCompletionTracker;
     /** Nouvelles demandes Seerr : notification `seerr_request` (#356). */
     seerrWatch: SeerrRequestWatcher;
+    /** Demandes de livres BookOrbit : notifications `bookorbit_request` et `bookorbit_request_available` (#509). */
+    bookorbitWatch: BookorbitRequestWatcher;
     mediaImports: MediaImportWatcher;
     /** Service Audible : suivis par compte, relevé périodique, notifications (#459). */
     audible: AudibleService;
+    /** Surveillance des téléchargements de livres audio et import automatique dans BookOrbit (#541). */
+    audiobookImports: AudiobookImportWatcher;
+    /** Recherche et téléchargement automatiques des tomes Audible suivis (#512). */
+    audiobookSearch: AudiobookAutoSearch;
     /** Alertes de lecture : sondeur des sessions, dernier relevé. */
     playbackAlerts: PlaybackAlertWatcher;
     /** Import automatique des téléchargements non importés (Radarr/Sonarr). */
@@ -219,10 +232,14 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
   stalledWatch?: boolean;
   /** Démarre le sondeur des demandes Seerr (serveur réel) ; les tests appellent `tick()`. */
   seerrWatch?: boolean;
+  /** Démarre le sondeur des demandes BookOrbit (serveur réel) ; les tests appellent `tick()`. */
+  bookorbitWatch?: boolean;
   /** Démarre le sondeur des imports des *arr (serveur réel) ; les tests appellent `tick()`. */
   mediaImports?: boolean;
   /** Planifie le relevé des suivis Audible (serveur réel) ; les tests appellent `checkAll()`. */
   audible?: boolean;
+  /** Sondeur des téléchargements de livres audio (#541), toutes les 2 min. */
+  audiobookImports?: boolean;
   /** Pause entre deux éléments relevés sur Audible (tests : immédiate). */
   audibleSleep?: (ms: number) => Promise<void>;
   /** Démarre le sondeur des alertes de lecture (serveur réel) ; les tests appellent `tick()`. */
@@ -334,6 +351,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const stopStalled = options.stalledWatch === true ? app.stalled.start() : () => undefined;
   app.decorate('seerrWatch', new SeerrRequestWatcher(app));
   const stopSeerrWatch = options.seerrWatch === true ? app.seerrWatch.start() : () => undefined;
+  app.decorate('bookorbitWatch', new BookorbitRequestWatcher(app));
+  const stopBookorbitWatch =
+    options.bookorbitWatch === true ? app.bookorbitWatch.start() : () => undefined;
   app.decorate(
     'mediaImports',
     new MediaImportWatcher(app, options.now ? { now: options.now } : {}),
@@ -348,6 +368,19 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
   const stopAudible = options.audible === true ? app.audible.start() : () => undefined;
+  app.decorate('audiobookImports', new AudiobookImportWatcher(app));
+  const stopAudiobookImports =
+    options.audiobookImports === true ? app.audiobookImports.start() : () => undefined;
+  app.decorate(
+    'audiobookSearch',
+    new AudiobookAutoSearch(app, options.audibleSleep ? { sleep: options.audibleSleep } : {}),
+  );
+  // Un tome qui vient de sortir est cherché aussitôt après le relevé Audible.
+  app.audible.onChecked(() => {
+    void app.audiobookSearch.tick().catch((error: unknown) => {
+      app.log.warn({ err: error }, 'livres audio : recherche automatique en échec');
+    });
+  });
   app.decorate(
     'playbackAlerts',
     new PlaybackAlertWatcher(app, options.now ? { now: options.now } : {}),
@@ -375,16 +408,21 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     stopMonitoring();
     stopStalled();
     stopSeerrWatch();
+    stopBookorbitWatch();
     stopMediaImports();
     stopAudible();
+    stopAudiobookImports();
     stopPlayback();
     stopPlexLanguages();
     stopWeeklyDigest();
     await app.monitoring.idle();
     await app.stalled.idle();
     await app.seerrWatch.idle();
+    await app.bookorbitWatch.idle();
     await app.mediaImports.idle();
     await app.audible.idle();
+    await app.audiobookImports.idle();
+    await app.audiobookSearch.idle();
     await app.playbackAlerts.idle();
     await app.autoImport.idle();
     await app.plexLanguages.idle();
@@ -441,6 +479,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(hostRoutes);
   void app.register(glancesRoutes);
   void app.register(audibleRoutes);
+  void app.register(audiobooksAdminRoutes);
   void app.register(logsRoutes);
   void app.register(auditAdminRoutes);
   void app.register(auditProfileRoutes);
@@ -463,6 +502,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(plexLanguageProfileRoutes);
   void app.register(prowlarrRoutes);
   void app.register(bazarrRoutes);
+  void app.register(bookorbitRoutes, options.now ? { now: options.now } : {});
+  void app.register(bookorbitLibraryRoutes, options.now ? { now: options.now } : {});
+  void app.register(bookorbitRequestsRoutes, options.now ? { now: options.now } : {});
   void app.register(torrentRoutes);
   void app.register(usenetRoutes);
   void app.register(activityRoutes);

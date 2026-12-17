@@ -14,6 +14,7 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { ActionBarItem, ActionBarSpec } from '../../app/service-chrome';
 import { api } from '../../app/api/client';
 import { useNotifyStore } from '../../app/stores/notify';
+import { useSessionStore } from '../../app/stores/session';
 import { msNotifications, msNotificationsActive } from '../../components/symbols';
 
 export const FOLLOWS_URL = '/api/profil/suivis';
@@ -42,6 +43,7 @@ export function useImportFollow(
   target: MaybeRefOrGetter<ImportFollowTarget | null>,
 ): ImportFollowControl {
   const notify = useNotifyStore();
+  const session = useSessionStore();
   const queryClient = useQueryClient();
   const current = computed(() => toValue(target));
   const key = computed(() => [
@@ -77,8 +79,14 @@ export function useImportFollow(
       queryClient.setQueryData(key.value, state);
       void queryClient.invalidateQueries({ queryKey: FOLLOWS_KEY, exact: true });
       if (!state.following) notify.success('media.import_follow.unfollowed');
-      else if (state.devices === 0) notify.info('media.import_follow.no_device');
-      else notify.success('media.import_follow.followed');
+      else if (state.recipients.devices + state.recipients.channels === 0) {
+        // Rien ne recevrait les imports : Profil, et canaux pour un administrateur.
+        notify.info(
+          session.isAdmin
+            ? 'media.import_follow.no_recipient_admin'
+            : 'media.import_follow.no_device',
+        );
+      } else notify.success('media.import_follow.followed');
     },
     onError: () => {
       notify.error('media.import_follow.error');

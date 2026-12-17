@@ -723,7 +723,9 @@ describe('page', () => {
     // Manquants surveillés et indexeurs en erreur (plan des écarts B1).
     const missing = attention.get('[data-test="attention-missing-radarr-films"]');
     expect(missing.text()).toContain(t('dashboard.attention.missing_movies', { count: 12 }));
-    expect(missing.get('a').attributes('href')).toBe('/medias/films/films/manquants');
+    expect(missing.get('a').attributes('href')).toBe(
+      '/medias/films/films/manquants?status=released',
+    );
     expect(attention.get('[data-test="attention-indexers"]').text()).toContain('Archives Lentes');
     expect(attention.text()).toContain(
       t('dashboard.attention.import', { state: 'warning', title: 'Film 2' }),

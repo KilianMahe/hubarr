@@ -77,6 +77,7 @@ import {
   seerrUsers,
 } from '../seerr-request/seerr-request';
 import { findUserById } from '../users/users';
+import { myBookorbitAvailable } from '../bookorbit/personal';
 import { dashboardAttention } from './attention';
 import { resultsOf, tmdbImage, tmdbSized, type TmdbClient } from '../../integrations/tmdb/client';
 import { EMBY_FAMILY, embyFamilyClient, httpFor } from '../activity/routes';
@@ -127,6 +128,7 @@ import {
   upcomingItems,
 } from './widgets';
 import { hasViewedSource, watchedFor } from '../watched/watched';
+import { audiobookQueueAllowed } from '../audiobooks/service';
 
 export const WIDGET_CACHE_TTL_MS = 45_000;
 /** Statistiques (téléchargements par jour, disques) : relues au plus toutes les 5 min. */
@@ -288,8 +290,11 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
           ),
           truenas: configured('truenas'),
           glances: configured('glances'),
+          bookorbit: configured('bookorbit'),
+          myBookorbit: myBookorbitAvailable(instance.db, request.access, userId(request)),
           gluetun: configured('gluetun'),
           downloads: [...TORRENT_CLIENTS, ...USENET_CLIENTS].some((id) => configured(id)),
+          audiobooks: audiobookQueueAllowed(instance, request.user),
         },
         watchlist: watchlist.map((w) => ({
           tmdbId: w.tmdbId,

@@ -22,6 +22,7 @@ Chaptarr führt einen Eintrag pro Format: Derselbe Titel kann als **Buch** (E-Bo
 - **Filter** (alle, überwacht, nicht überwacht, fehlend, vorhanden) als Pill-Chips mit Anzahlen.
 - **Suche** nach Titel, Autor oder Reihe (Akzente werden ignoriert) und **Sortierung** nach Titel, Autor, Hinzufügedatum, Erscheinungsdatum oder Größe. Die Kriterien bleiben in der Adresse der Seite erhalten.
 - **Cover**: unter jedem Cover der Statuspunkt (vorhanden, fehlend, wird heruntergeladen, demnächst, nicht überwacht) und der Autor. Das **Lesezeichen** überwacht das Buch oder hebt die Überwachung auf, ohne es zu öffnen.
+- **Ansichten**: **Raster**, **Wand** (kleinere Cover ohne Beschriftung), **Erweitert** (eine Zeile pro Buch mit Autor, Jahr, Größe, Status, Medientyp und Lesezeichen) oder **Tabelle** (Titel, Autor, Jahr, Medientyp, Größe, Status), auswählbar mit den Symbolschaltflächen nach der Sortierung am Computer oder mit der Schaltfläche **Anzeige** auf dem Handy. Die Seite öffnet sich in der Ansicht, die in deinem **Profil** gewählt ist (**Profil → Anzeigeeinstellungen**; standardmäßig das Raster, auch auf dem Handy); eine auf der Seite gewählte Ansicht gilt nur für den aktuellen Besuch.
 - **Buch hinzufügen** (Schaltfläche am Computer, schwebende **+**-Schaltfläche auf dem Handy): wähle **Buch** oder **Hörbuch** und suche dann auf dem Metadatenserver von Chaptarr nach Titel, Autor oder ISBN (mindestens zwei Buchstaben). Eine bereits in der Bibliothek vorhandene Kopie des gewählten Formats öffnet ihre Seite; ein anderes Ergebnis öffnet das Formular: Stammordner, Qualitätsprofil und Metadatenprofil dieses Formats, **Dieses Buch überwachen** und **Jetzt nach dem Buch suchen**.
 
 Chaptarr kann auf eine Hinzufügung auf mehrere Arten antworten, die Hubarr unverändert anzeigt:
@@ -39,6 +40,8 @@ Ein Klick auf ein Buch öffnet seine Seite unter `/livres/<id>`: Cover, Status, 
 ## Autoren
 
 Der Tab **Autoren** (`/livres/auteurs`) zeigt jeden Autor mit seinem Porträt, den vorhandenen Büchern von den bekannten und ihre Anzahl; ein Suchfeld filtert die Liste. Die Seite eines Autors (`/livres/auteurs/<id>`) zeigt die Biografie, Genres und Links, die Überwachung **jedes Formats**, das für den Autor konfiguriert ist (Bücher, Hörbücher), **Überwachte Bücher suchen**, **Aktualisieren und scannen** und **Autor löschen** (alle seine Bücher, in beiden Formaten), dann seine Bücher, das neueste zuerst, jeweils mit Format, Status, Suche und Überwachung. Auf der Seite eines Autors bietet **Auf Audible folgen** seine auf [Audible](./audible.md#aus-chaptarr-folgen) gefundenen Reihen an.
+
+Die Tabs **Autoren** und **Reihen** bieten dieselben Ansichten wie die Bibliothek: **Raster**, **Wand**, **Erweitert** (eine Zeile pro Autor oder Reihe, mit Anzahl der Bücher, Status, Medientyp und vorhandenen Büchern) oder **Tabelle**, und öffnen sich in der Ansicht, die in deinem **Profil** für Chaptarr gewählt ist; eine auf der Seite gewählte Ansicht gilt nur für den aktuellen Besuch.
 
 ## Releases und Warteschlange
 

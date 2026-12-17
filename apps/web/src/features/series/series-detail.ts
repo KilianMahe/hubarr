@@ -120,11 +120,11 @@ export function seasonLabel(t: Translate, seasonNumber: number): string {
  * Plage d'épisodes pour un Maj+clic sur les boutons de suivi : indices entre
  * le dernier clic et le clic courant (inclus), dans l'ordre affiché.
  */
-export function monitorRange(
-  ids: readonly number[],
-  anchor: number | null,
-  current: number,
-): number[] {
+export function monitorRange<T extends number | string>(
+  ids: readonly T[],
+  anchor: T | null,
+  current: T,
+): T[] {
   const from = anchor === null ? -1 : ids.indexOf(anchor);
   const to = ids.indexOf(current);
   if (from < 0 || to < 0 || from === to) return [current];

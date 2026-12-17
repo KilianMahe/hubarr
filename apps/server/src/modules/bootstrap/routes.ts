@@ -4,7 +4,7 @@
 // anonyme pour fournir un jeton CSRF.
 
 import {
-  accessLevelsFor,
+  pagesAccessLevel,
   bootstrapResponseSchema,
   DEFAULT_LOCALE,
   DEFAULT_USER_PREFERENCES,
@@ -20,6 +20,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { Db } from '../../db/client';
+import { myBookorbitAvailable } from '../bookorbit/personal';
 import { isMediaLoginEnabled } from '../media-auth/media-auth';
 import { oidcLoginName } from '../oidc/oidc';
 import { isPlexLoginEnabled } from '../plex-auth/plex-auth';
@@ -45,10 +46,16 @@ const NO_SERVICES: BootstrapServices = {
  * État des services pour le shell. Avec `scope` (compte non admin) : un
  * service auquel le compte n'a aucun accès est présenté comme non configuré
  * et seules les instances lisibles sont listées ; le tiroir et les gardes du
- * routeur suivent. Le plus faible niveau du service suffit : `personal` ouvre
- * la page Plex/Emby, réduite à l'onglet « Mon Plex » (lot 26.3).
+ * routeur suivent. Le niveau qui ouvre les pages du service suffit
+ * (`pagesAccessLevel`) : `personal` ouvre la page Plex/Emby, réduite à
+ * l'onglet « Mon Plex » (lot 26.3), mais pas les pages de BookOrbit (#527) ;
+ * « Mon BookOrbit » a son propre indicateur (`myBookorbit`).
  */
-export function readBootstrapServices(db: Db, scope?: AccessScope): BootstrapServices {
+export function readBootstrapServices(
+  db: Db,
+  scope?: AccessScope,
+  userId?: number,
+): BootstrapServices {
   const visible = (type: InstanceType, slug: string) =>
     scope === undefined || scope.admin || scope.can(type, slug);
   const instances = (type: InstanceType) =>
@@ -70,7 +77,7 @@ export function readBootstrapServices(db: Db, scope?: AccessScope): BootstrapSer
           configured:
             scope === undefined
               ? isServiceConfigured(db, id)
-              : scope.configured(id, accessLevelsFor(id)[0]),
+              : scope.configured(id, pagesAccessLevel(id)),
           disabled: isServiceDisabled(db, id),
         },
       ]),
@@ -81,6 +88,9 @@ export function readBootstrapServices(db: Db, scope?: AccessScope): BootstrapSer
       lidarr: instances('lidarr'),
     },
     sidebar: readSidebarVisibility(db),
+    bookorbitPersonal: scope?.configured('bookorbit', 'personal') ?? false,
+    myBookorbit:
+      scope !== undefined && userId !== undefined && myBookorbitAvailable(db, scope, userId),
   };
 }
 
@@ -119,7 +129,7 @@ export const bootstrapRoutes: FastifyPluginAsync<BootstrapRoutesOptions> = async
         services:
           request.user === null || !app.setup.isCompleted()
             ? NO_SERVICES
-            : readBootstrapServices(app.db, request.access),
+            : readBootstrapServices(app.db, request.access, request.user.id),
         preferences:
           request.user === null ? defaultDisplayValues() : readResolvedPreferences(app.db),
         userPreferences:

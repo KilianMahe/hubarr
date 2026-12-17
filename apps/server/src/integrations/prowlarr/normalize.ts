@@ -76,7 +76,7 @@ export function normalizeStats(raw: ProwlarrIndexerStatsResource | null): Prowla
     name: (item: Record<string, unknown>) => unknown,
   ) =>
     (items ?? []).map((item) => ({
-      name: text(name(item as Record<string, unknown>)) ?? '—',
+      name: text(name(item)) ?? '—',
       queries: count(item.numberOfQueries),
       grabs: count(item.numberOfGrabs),
     }));

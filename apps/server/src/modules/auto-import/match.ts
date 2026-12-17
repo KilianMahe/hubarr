@@ -219,9 +219,7 @@ export function resolveEpisodes(
   const single = download.files.length === 1;
   const parsed = file.parse ?? (single ? download.releaseParse : null);
   const recognized =
-    parsed !== null && parsed.matchId === seriesId && parsed.episodeIds.length > 0
-      ? parsed.episodeIds
-      : [];
+    parsed?.matchId === seriesId && parsed.episodeIds.length > 0 ? parsed.episodeIds : [];
   const fromParse = recognized.length > 0 ? recognized : episodesByNumbers(parsed, episodes);
   if (fromApp.length > 0 && fromParse.length > 0 && !sameSet(fromApp, fromParse)) return null;
   if (fromApp.length > 0) return [...fromApp];

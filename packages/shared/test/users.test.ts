@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accessLevelsFor,
   hasAccess,
+  pagesAccessLevel,
   personalOnMediaServer,
   parsePermissionKey,
   permissionKey,
@@ -65,6 +66,19 @@ describe('hasAccess', () => {
     expect(hasAccess(user({ plex: 'write' }), 'plex', null, 'personal')).toBe(true);
     expect(accessLevelsFor('plex')).toEqual(['personal', 'read', 'write']);
     expect(accessLevelsFor('emby')).toEqual(['personal', 'read', 'write']);
+  });
+
+  it('BookOrbit : niveau personnel (« Mon BookOrbit »), sans ouvrir ses pages (#527)', () => {
+    expect(accessLevelsFor('bookorbit')).toEqual(['personal', 'read', 'write']);
+    expect(userPermissionsSchema.safeParse({ bookorbit: 'personal' }).success).toBe(true);
+    expect(userPermissionsSchema.safeParse({ chaptarr: 'personal' }).success).toBe(false);
+    expect(pagesAccessLevel('bookorbit')).toBe('read');
+    expect(pagesAccessLevel('plex')).toBe('personal');
+    expect(pagesAccessLevel('seerr')).toBe('read');
+    // Le niveau personnel sur BookOrbit ne ferme ni Tracearr ni Tautulli.
+    const subject = user({ bookorbit: 'personal', tracearr: 'read' });
+    expect(personalOnMediaServer(subject)).toBe(false);
+    expect(hasAccess(subject, 'tracearr', null, 'read')).toBe(true);
   });
 
   it('« Personnel » sur un serveur média ferme Tracearr et Tautulli (#418)', () => {

@@ -19,6 +19,7 @@ import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { api } from '../../app/api/client';
 import { DOCK_CATALOG, dockCandidates, mobileNavItems } from '../../app/mobile-nav';
+import { useReturnFocus } from '../../app/return-focus';
 import { moveItem, useSortable } from '../../app/sortable';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
@@ -48,6 +49,8 @@ const summary = computed(() =>
 );
 
 const open = ref(false);
+// Fermée par Enregistrer : le focus revient au bouton d'ouverture (#560).
+useReturnFocus(open);
 const pinned = ref<DockEntry[]>([]);
 const full = computed(() => pinned.value.length >= DOCK_MAX_ENTRIES);
 const available = computed(() =>

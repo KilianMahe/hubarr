@@ -75,6 +75,11 @@ sh: $(MOUNTS) ## Shell dans le conteneur server
 
 ## --- Qualité ---
 
+# `pnpm lint` et `pnpm lint:fix` lancent ESLint sur 4 threads (`--concurrency=4`, #520) :
+# les règles typées font calculer les types de tout le dépôt, ce qui prend environ 235 s
+# sur un seul thread. Mesuré sur 16 cœurs : 2 threads 134 s (6,9 Go), 3 threads 101 s
+# (9,9 Go), 4 threads 85 s (13,2 Go), 8 threads 128 s (23 Go). Chaque thread a sa
+# propre limite de tas de 4 Go (`NODE_OPTIONS`, option V8 commune à tous les threads).
 lint: $(MOUNTS) ## ESLint + Prettier
 	$(RUN) pnpm lint
 

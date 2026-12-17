@@ -36,6 +36,7 @@ export const SERVICE_COLORS: Record<ServiceId, { dark: string; light: string }> 
   emby: { dark: '#4ade80', light: '#15803d' },
   jellyfin: { dark: '#818cf8', light: '#4338ca' },
   plex: { dark: '#e5a00d', light: '#a16207' },
+  bookorbit: { dark: '#a78bfa', light: '#6d28d9' },
   seerr: { dark: '#c084fc', light: '#7e22ce' },
   tmdb: { dark: '#22d3ee', light: '#0e7490' },
   truenas: { dark: '#38bdf8', light: '#0369a1' },

@@ -5,6 +5,7 @@
 // réinitialisée après le test.
 
 import { expect, test, type Page } from '@playwright/test';
+import { BOOKORBIT_PERSONAL_KEY } from './env';
 
 type MobileSize = 's' | 'm' | 'l';
 
@@ -48,6 +49,9 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['indexer_stats', 6, 1, 5, ['s', 'm', 'l']],
   ['request_tracking', 6, 1, 5, ['s', 'm', 'l']],
   ['server_load', 6, 1, 4, ['s', 'm', 'l']],
+  ['bookorbit_recent', 6, 2, 3, ['m', 'l']],
+  ['bookorbit_reading', 6, 1, 4, ['m', 'l']],
+  ['bookorbit_stats', 6, 1, 4, ['m', 'l']],
 ];
 
 async function csrf(page: Page): Promise<string> {
@@ -93,8 +97,20 @@ async function scrollers(page: Page): Promise<string[]> {
   return page.evaluate<string[]>(SCROLLERS);
 }
 
+// « Statistiques de lecture » n'est proposé qu'avec une clé BookOrbit personnelle (#527).
+test.beforeEach(async ({ page }) => {
+  const saved = await page.request.post('/api/profil/bookorbit', {
+    headers: { 'x-csrf-token': await csrf(page) },
+    data: { apiKey: BOOKORBIT_PERSONAL_KEY },
+  });
+  expect(saved.ok()).toBe(true);
+});
+
 test.afterEach(async ({ page }) => {
   await page.request.post('/api/tableau-de-bord/disposition/reinitialiser', {
+    headers: { 'x-csrf-token': await csrf(page) },
+  });
+  await page.request.post('/api/profil/bookorbit/delete', {
     headers: { 'x-csrf-token': await csrf(page) },
   });
 });

@@ -39,7 +39,7 @@ Hubarr ersetzt keinen dieser Dienste: Es **steuert** sie über ihre APIs. Es bri
 | **Administrator** | Vom Einrichtungsassistenten angelegt | Alles: Dienstkonfiguration, Einstellungen, Verwaltung von Radarr/Sonarr/Prowlarr/Bazarr/Seerr, Download-Clients, Hinzufügungen und Löschungen        |
 | **Benutzer**      | Von einem Administrator angelegt     | Die Dienste, die der Administrator ihm öffnet, schreibgeschützt, Anfragen (Seerr) oder Lesen und Schreiben, pro Dienst und pro Radarr/Sonarr-Instanz |
 
-Konten und ihr Zugriff werden unter **Einstellungen → Benutzer** verwaltet ([Benutzer und Zugriff](./benutzer.md)). Jedes Konto verwaltet sein **Profil** (Anzeigename, E-Mail, Passwort, Avatar) und seine **Anzeigeeinstellungen**: die Ansicht, mit der sich die Radarr- und Sonarr-Bibliotheken öffnen, die Ansicht und der Filter der Torrent-Liste, die Sortierung der Seite Downloads, die **Aktualisierungsrate** und die Einträge des mobilen **Docks**. Diese Einstellungen folgen dem Konto auf jedes Gerät.
+Konten und ihr Zugriff werden unter **Einstellungen → Benutzer** verwaltet ([Benutzer und Zugriff](./benutzer.md)). Jedes Konto verwaltet sein **Profil** (Anzeigename, E-Mail, Passwort, Avatar) und seine **Anzeigeeinstellungen**: die Ansicht, mit der sich die Radarr- und Sonarr-Bibliotheken und die Buchseiten (Chaptarr, BookOrbit, Audible) öffnen, die Ansicht und der Filter der Torrent-Liste, die Sortierung der Seite Downloads, die **Aktualisierungsrate** und die Einträge des mobilen **Docks**. Diese Einstellungen folgen dem Konto auf jedes Gerät.
 
 Die **Aktualisierungsrate** legt fest, wie oft die Live-Daten jeder Seite neu gelesen werden:
 

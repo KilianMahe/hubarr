@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Client Chaptarr (API native v1, lot 36) : auteurs, livres et livres audio,
-// fichiers, recherche et ajout d'un livre, file d'attente, import manuel et
-// historique du grab (lot 36d), calendrier des
-// sorties, profils de qualité et de métadonnées et dossiers racine par type de
-// média, commandes et images en cache de l'instance. Les ressources communes
+// fichiers, séries (#500), recherche et ajout d'un livre, file d'attente,
+// import manuel et historique du grab (lot 36d), calendrier des sorties,
+// profils de qualité et de métadonnées et dossiers racine par type de média,
+// commandes et images en cache de l'instance. Les ressources communes
 // aux *arr (commandes, système, file d'attente) viennent de `ArrClient`,
 // réécrites en `/api/v1/…`.
 //
 // Chaptarr n'est appelé que par son API native : jamais par ses routes de
 // compatibilité Readarr (`/readarr/…`, `/audiobook`, `/ebook`), qui parlent un
 // autre dialecte d'identifiants. Ses réponses propres à l'ajout sont traduites
-// (`addBook`) : 202 (métadonnées en préparation : ajout en attente, pas un
+// (`addBook`, qui pose ensuite le suivi du livre ajouté, #502) : 202
+// (métadonnées en préparation : ajout en attente, pas un
 // échec), 409 (identifiant ambigu : les exemplaires candidats), 422 (refus
 // déclaré du serveur de métadonnées : ne pas réessayer) ; un 503 (panne
 // temporaire des métadonnées) reste une `UpstreamError` de statut 503, que la
@@ -47,6 +48,7 @@ import type {
   ChaptarrQualityProfileResource,
   ChaptarrQueueResource,
   ChaptarrRootFolderResource,
+  ChaptarrSeriesResource,
 } from './types';
 
 /** Bibliothèque complète : `/api/v1/book` peut être lent sur une grosse instance. */
@@ -193,6 +195,22 @@ export class ChaptarrClient extends ArrClient<ChaptarrPaths> {
     return (found ?? []).map(normalizeBookFile);
   }
 
+  // ── Séries (#500) ──────────────────────────────────────────────────────────
+
+  /**
+   * Séries d'un auteur (une par type de média), brutes : la route les relie aux
+   * livres. Comme Readarr, Chaptarr ne liste les séries que **par auteur** :
+   * sans `authorId`, `/api/v1/series` répond une liste vide.
+   */
+  async rawSeriesList(authorId: number): Promise<ChaptarrSeriesResource[]> {
+    return (await this.api.get('/api/v1/series', { query: { authorId } })) ?? [];
+  }
+
+  async rawSeries(id: number): Promise<ChaptarrSeriesResource> {
+    const path = '/api/v1/series/{seriesId}';
+    return this.required(await this.api.get(path, { params: { seriesId: id } }), path);
+  }
+
   // ── Recherche et ajout ─────────────────────────────────────────────────────
 
   async rawLookup(term: string, mediaType?: BookMediaType): Promise<ChaptarrBookResource[]> {
@@ -224,20 +242,38 @@ export class ChaptarrClient extends ArrClient<ChaptarrPaths> {
     );
     const found = matches.find((book) => (book.id ?? 0) <= 0) ??
       matches[0] ?? { foreignBookId: options.foreignBookId };
+    // Nouvel auteur : Chaptarr importe tous ses livres (la série comprise) et
+    // ignore `monitored` du livre (#502). `specificBook` + `booksToMonitor` ne
+    // suit que le livre demandé, y compris quand l'ajout est mis en attente
+    // (202) et que Chaptarr crée le livre plus tard ; les autres restent non
+    // suivis.
     const author: ChaptarrAuthorResource = {
       ...(found.author ?? {}),
       rootFolderPath: options.rootFolderPath,
       qualityProfileId: options.qualityProfileId,
       metadataProfileId: options.metadataProfileId,
-      // Nouvel auteur : seul le livre demandé est suivi (règle de Chaptarr).
-      addOptions: { monitor: 'none', searchForMissingBooks: false },
+      addOptions: options.monitored
+        ? {
+            monitor: 'specificBook',
+            booksToMonitor: [options.foreignBookId],
+            mediaType: options.mediaType,
+            searchForMissingBooks: false,
+          }
+        : { monitor: 'none', searchForMissingBooks: false },
     };
+    // Livre suivi : la recherche part après la pose du suivi (`followAdded`),
+    // pas à l'ajout, où le livre peut encore être non suivi.
+    const searchAfter = options.monitored && options.searchForNewBook;
     const resource: ChaptarrBookResource = {
       ...found,
       id: 0,
       author,
+      mediaType: options.mediaType,
       monitored: options.monitored,
-      addOptions: { searchForNewBook: options.searchForNewBook },
+      addOptions: {
+        searchForNewBook: options.searchForNewBook && !searchAfter,
+        monitorBook: options.monitored,
+      },
     };
     const path = '/api/v1/book';
     const response = await this.http.request({
@@ -270,7 +306,35 @@ export class ChaptarrClient extends ArrClient<ChaptarrPaths> {
       });
     }
     const book = normalizeBook(body);
-    return { status: 'added', id: book.id, title: book.title };
+    const id = options.monitored ? await this.followAdded(book, options, searchAfter) : book.id;
+    return { status: 'added', id, title: book.title };
+  }
+
+  /**
+   * Suit le livre ajouté, au format demandé (#502) : Chaptarr ne garde pas
+   * toujours `monitored` du livre à la création de l'auteur. Si la réponse
+   * désigne l'autre format du même titre, la ligne du bon format est cherchée
+   * parmi les livres de l'auteur. Puis lance la recherche demandée, une fois
+   * le livre suivi. Renvoie l'id du livre suivi.
+   */
+  private async followAdded(
+    added: Book,
+    options: BookAddOptions,
+    search: boolean,
+  ): Promise<number> {
+    let id = added.id;
+    if (added.mediaType !== null && added.mediaType !== options.mediaType) {
+      const rows = await this.books({ authorId: added.authorId });
+      const match = rows.find(
+        (row) => row.foreignBookId === options.foreignBookId && row.mediaType === options.mediaType,
+      );
+      // Introuvable : ne jamais suivre l'autre format à sa place.
+      if (!match) return id;
+      id = match.id;
+    }
+    await this.setBooksMonitored([id], true);
+    if (search) await this.searchBooks([id]);
+    return id;
   }
 
   // ── Commandes ──────────────────────────────────────────────────────────────

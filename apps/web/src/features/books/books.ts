@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Logique de la page Livres (lot 36), sans Vue : critères de la bibliothèque
-// lus et écrits dans l'URL, état d'un livre (couleur et libellé), durée d'un
-// livre audio.
+// lus et écrits dans l'URL, état d'un livre (couleur et libellé), état d'une
+// série (#500), durée d'un livre audio, libellé de la puce « Dans BookOrbit »
+// (#528).
 
 import {
   BOOK_FILTERS,
@@ -11,7 +12,9 @@ import {
   type Book,
   type BookFilter,
   type BookMediaFilter,
+  type BookSeries,
   type BookSort,
+  type BookorbitMatch,
 } from '@hubarr/shared';
 import type { LocationQuery } from 'vue-router';
 
@@ -85,6 +88,23 @@ export function bookState(book: Book, now: number): BookState {
   return book.monitored ? 'missing' : 'unmonitored';
 }
 
+/**
+ * État d'une série : complète quand tous ses livres de la bibliothèque ont un
+ * fichier (vert), incomplète sinon (rouge) ; libellé repris de la fiche auteur.
+ */
+export function seriesStatus(series: Pick<BookSeries, 'bookCount' | 'bookFileCount'>): {
+  complete: boolean;
+  color: 'success' | 'error';
+  labelKey: 'books.author.complete' | 'books.author.incomplete';
+} {
+  const complete = series.bookCount > 0 && series.bookFileCount >= series.bookCount;
+  return {
+    complete,
+    color: complete ? 'success' : 'error',
+    labelKey: complete ? 'books.author.complete' : 'books.author.incomplete',
+  };
+}
+
 /** Durée lisible d'un livre audio (`9 h 05`, `45 min`), `null` si inconnue. */
 export function formatBookDuration(minutes: number): string | null {
   if (minutes <= 0) return null;
@@ -96,4 +116,20 @@ export function formatBookDuration(minutes: number): string | null {
 /** Année d'une date ISO, `null` sans date. */
 export function yearOf(date: string | null): string | null {
   return date === null || date.length < 4 ? null : date.slice(0, 4);
+}
+
+/**
+ * Libellé de la puce « Dans BookOrbit » (#528) : « lu » (statut posé ou fin
+ * atteinte), sinon l'avancement entamé, arrondi à l'unité inférieure (99,6 %
+ * n'est pas encore « lu »).
+ */
+export function bookorbitChip(match: Pick<BookorbitMatch, 'progress' | 'readStatus'>): {
+  key: 'books.book.bookorbit.label' | 'books.book.bookorbit.progress' | 'books.book.bookorbit.read';
+  progress?: number;
+} {
+  const progress = match.progress === null ? 0 : Math.floor(match.progress);
+  if (progress >= 100 || match.readStatus === 'read' || match.readStatus === 'skimmed')
+    return { key: 'books.book.bookorbit.read' };
+  if (progress > 0) return { key: 'books.book.bookorbit.progress', progress };
+  return { key: 'books.book.bookorbit.label' };
 }

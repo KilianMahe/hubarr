@@ -8,6 +8,8 @@
 // depuis Découvrir, la page Seerr restant en lecture. Plex, Emby et Jellyfin en ont un
 // de moins (lot 26.3) : `personal`, le suivi de lecture du compte seul (onglet
 // « Mon Plex »), sans les lectures, statistiques ni utilisateurs du serveur.
+// BookOrbit aussi (#527) : `personal` n'ouvre que l'onglet « Mon BookOrbit »
+// d'Activité, avec la clé d'API personnelle du compte, sans ses pages.
 // Côté serveur, une requête `GET` demande la lecture, toute autre l'écriture.
 
 import { z } from 'zod';
@@ -21,15 +23,27 @@ import { WATCH_PROGRESS_SERVICES, embyUserIdSchema } from './watch-progress';
 export const ACCESS_LEVELS = ['personal', 'read', 'request', 'write'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
+/** Services qui ont un niveau `personal` hors des serveurs média : BookOrbit (#527). */
+const PERSONAL_SERVICES: readonly ServiceId[] = [...WATCH_PROGRESS_SERVICES, 'bookorbit'];
+
 /**
  * Niveaux qu'on peut accorder sur un service : `request` n'existe que pour
- * Seerr, `personal` que pour les serveurs média qui ont un suivi de lecture.
+ * Seerr, `personal` que pour les serveurs média qui ont un suivi de lecture
+ * et pour BookOrbit (statistiques de lecture du compte, #527).
  */
 export function accessLevelsFor(service: ServiceId): readonly AccessLevel[] {
   if (service === 'seerr') return ['read', 'request', 'write'];
-  if ((WATCH_PROGRESS_SERVICES as readonly ServiceId[]).includes(service))
-    return ['personal', 'read', 'write'];
+  if (PERSONAL_SERVICES.includes(service)) return ['personal', 'read', 'write'];
   return ['read', 'write'];
+}
+
+/**
+ * Niveau qui ouvre les pages du service (menu, gardes du routeur) : le plus
+ * faible, sauf pour BookOrbit, dont le niveau `personal` n'ouvre que l'onglet
+ * « Mon BookOrbit » d'Activité (#527), pas les pages Livres ni Demandes.
+ */
+export function pagesAccessLevel(service: ServiceId): AccessLevel {
+  return service === 'bookorbit' ? 'read' : (accessLevelsFor(service)[0] ?? 'read');
 }
 
 /** Droits d'un compte : clé `service` ou `service:slug` (Radarr/Sonarr) → niveau. */

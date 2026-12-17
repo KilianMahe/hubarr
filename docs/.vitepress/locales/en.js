@@ -60,6 +60,7 @@ export default {
           { text: 'Connect Lidarr', link: '/lidarr' },
           { text: 'Connect Chaptarr', link: '/chaptarr' },
           { text: 'Follow Audible releases', link: '/audible' },
+          { text: 'Connect BookOrbit', link: '/bookorbit' },
           { text: 'Connect Prowlarr', link: '/prowlarr' },
           { text: 'Connect Bazarr', link: '/bazarr' },
           { text: 'Connect qBittorrent', link: '/qbittorrent' },

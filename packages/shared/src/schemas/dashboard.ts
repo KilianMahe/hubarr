@@ -66,10 +66,19 @@ export const dashboardPageSchema = z.object({
     truenas: z.boolean(),
     /** Glances (ticket #398) : machine du widget « Charge du serveur » sans TrueNAS. */
     glances: z.boolean().optional(),
+    /** BookOrbit (#507) : widgets « Livres récents », « Lecture en cours » et tuile des Indicateurs. */
+    bookorbit: z.boolean().optional(),
+    /**
+     * « Mon BookOrbit » (#527) : niveau `personal` au moins et clé personnelle
+     * enregistrée (widget des statistiques de lecture du compte).
+     */
+    myBookorbit: z.boolean().optional(),
     /** Gluetun (VPN), lisible par le compte. */
     gluetun: z.boolean(),
     /** Au moins un client de téléchargement (torrent ou Usenet) configuré. */
     downloads: z.boolean(),
+    /** File d'attente des livres audio lisible par le compte (#539) : widget « Files d'attente ». */
+    audiobooks: z.boolean().optional(),
   }),
   watchlist: z.array(
     z.object({
@@ -198,7 +207,7 @@ export const dashboardHealthSchema = z.object({
     z.object({
       id: z.string(),
       name: z.string(),
-      status: z.enum(['up', 'slow', 'very_slow', 'down', 'degraded']),
+      status: z.enum(MONITORED_STATUSES),
       latencyMs: nullableNumber,
     }),
   ),

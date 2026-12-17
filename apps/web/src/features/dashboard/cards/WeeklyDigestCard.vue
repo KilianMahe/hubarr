@@ -38,10 +38,7 @@ const query = useQuery({
 const summary = computed(() => (query.data.value ? digestSummary(query.data.value) : null));
 /** Ni section lisible ni source de visionnage. */
 const empty = computed(
-  () =>
-    summary.value !== null &&
-    summary.value.sections.length === 0 &&
-    query.data.value?.watched === null,
+  () => summary.value?.sections.length === 0 && query.data.value?.watched === null,
 );
 
 const size = useWidgetSize();

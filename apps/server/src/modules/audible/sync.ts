@@ -11,11 +11,17 @@
 //   - nouvel ASIN → `announced` (ou `released` s'il est déjà sorti) ;
 //   - tome à venir dont la date connue change → `date_changed` ;
 //   - date atteinte → `released`, une seule fois (`releasedNotified`) ;
-// - un tome qui disparaît de la série est oublié.
+// - un tome qui disparaît de la série est oublié ;
+// - suivi par tome (#533) : un tome déjà connu garde son suivi ; un nouveau
+//   tome est suivi ou non selon l'option « suivre les nouveaux tomes » du
+//   suivi ;
+// - ajout en deux étapes (#544) : au premier relevé, les tomes sont suivis
+//   selon le choix du formulaire (tous, à venir seulement, aucun).
 
 import {
   audibleDateKnown,
   audibleReleased,
+  type AudibleAddMonitor,
   type AudibleEventVariant,
   type AudibleProduct,
 } from '@hubarr/shared';
@@ -34,6 +40,8 @@ export interface FetchedBook {
 /** Tome déjà connu du suivi. */
 export interface KnownBook extends FetchedBook {
   releasedNotified: boolean;
+  /** Tome suivi (#533). */
+  monitored: boolean;
 }
 
 export interface SyncEvent {
@@ -79,14 +87,29 @@ export function dropPlaceholders<T extends Pick<FetchedBook, 'sequence' | 'relea
 }
 
 /**
+ * Suivi d'un tome à l'ajout du suivi (#544) : tous, à venir seulement (pas
+ * encore sorti, date inconnue comprise), aucun.
+ */
+export function addMonitored(
+  mode: AudibleAddMonitor,
+  releaseDate: string | null,
+  today: string,
+): boolean {
+  if (mode === 'all') return true;
+  return mode === 'upcoming' && !audibleReleased(releaseDate, today);
+}
+
+/**
  * Compare les tomes relevés aux tomes connus. `initial` : premier relevé,
- * sans notification. `today` au format `AAAA-MM-JJ`.
+ * sans notification. `today` au format `AAAA-MM-JJ`. `monitorNew` : suivi
+ * donné aux nouveaux tomes.
  */
 export function planSync(
   known: readonly KnownBook[],
   fetched: readonly FetchedBook[],
   today: string,
   initial: boolean,
+  monitorNew = true,
 ): SyncPlan {
   const byAsin = new Map(known.map((book) => [book.asin, book]));
   const kept = new Set(fetched.map((book) => book.asin));
@@ -96,7 +119,7 @@ export function planSync(
     const released = audibleReleased(book.releaseDate, today);
     const old = byAsin.get(book.asin);
     if (old === undefined) {
-      upserts.push({ ...book, releasedNotified: released });
+      upserts.push({ ...book, releasedNotified: released, monitored: monitorNew });
       if (!initial) {
         events.push({ variant: released ? 'released' : 'announced', book, previousDate: null });
       }
@@ -115,7 +138,7 @@ export function planSync(
       if (!initial) events.push({ variant: 'released', book, previousDate: null });
       releasedNotified = true;
     }
-    upserts.push({ ...book, releasedNotified });
+    upserts.push({ ...book, releasedNotified, monitored: old.monitored });
   }
   const removed = known.map((book) => book.asin).filter((asin) => !kept.has(asin));
   return { upserts, removed, events };

@@ -4,7 +4,9 @@
 // filtre choisis ; un changement fait sur la page ne survit pas à la visite ;
 // la cadence de rafraîchissement part avec le flux temps réel ; le dock mobile
 // suit les entrées épinglées (lot 4B) ; le menu PC suit l'ordre et les
-// masquages choisis par le compte (ticket #408).
+// masquages choisis par le compte (ticket #408) ; les pages Livres de
+// Chaptarr et de BookOrbit, et leurs onglets Auteurs et Séries, s'ouvrent sur
+// le mode choisi (#558).
 
 import { expect, test, type Page } from '@playwright/test';
 import { LIBRARY, MOCKS_URL, SERIES_LIBRARY } from './env';
@@ -67,6 +69,50 @@ test('les pages s’ouvrent sur les préférences d’affichage du compte', asyn
     await choose(page, 'pref-movies-view', /^Automatique/);
     await choose(page, 'pref-torrents-view', 'Tableau');
     await choose(page, 'pref-torrents-filter', 'Tous');
+    await savePreferences(page);
+  }
+});
+
+test('les pages Livres s’ouvrent sur le mode d’affichage du compte (#558)', async ({ page }) => {
+  await page.goto('/profil');
+  await expect(page.getByTestId('profile-preferences')).toBeVisible();
+  // Audible a aussi son sélecteur (son ouverture est couverte par Vitest).
+  await expect(page.getByTestId('pref-audible-view')).toBeVisible();
+  try {
+    await choose(page, 'pref-chaptarr-view', 'Tableau');
+    await choose(page, 'pref-bookorbit-view', 'Étendu');
+    await savePreferences(page);
+
+    await page.goto('/livres');
+    await expect(page.getByTestId('books-content')).toHaveAttribute('data-view', 'table');
+    await expect(page.getByTestId('book-table-row').first()).toBeVisible();
+    // Un autre mode choisi sur la page ne vaut que pour la visite.
+    await page.getByTestId('books-view-menu').click();
+    await page.getByTestId('view-wall').click();
+    await expect(page.getByTestId('books-content')).toHaveAttribute('data-view', 'wall');
+    await page.reload();
+    await expect(page.getByTestId('books-content')).toHaveAttribute('data-view', 'table');
+    // La préférence du service vaut pour ses onglets Auteurs et Séries.
+    await page.goto('/livres/auteurs');
+    await expect(page.getByTestId('authors-content')).toHaveAttribute('data-view', 'table');
+    await expect(page.getByTestId('author-table-row').first()).toBeVisible();
+
+    await page.goto('/livres/bookorbit');
+    await expect(page.getByTestId('bookorbit-content')).toHaveAttribute('data-view', 'extended');
+    await expect(page.getByTestId('bookorbit-book-row').first()).toBeVisible();
+    await page.getByTestId('bookorbit-view-menu').click();
+    await page.getByTestId('view-table').click();
+    await expect(page.getByTestId('bookorbit-table-row').first()).toBeVisible();
+    await page.goto('/livres/bookorbit/series');
+    await expect(page.getByTestId('bookorbit-groups-content')).toHaveAttribute(
+      'data-view',
+      'extended',
+    );
+    await expect(page.getByTestId('bookorbit-series-row').first()).toBeVisible();
+  } finally {
+    await page.goto('/profil');
+    await choose(page, 'pref-chaptarr-view', /^Automatique/);
+    await choose(page, 'pref-bookorbit-view', /^Automatique/);
     await savePreferences(page);
   }
 });
@@ -204,5 +250,53 @@ test('menu PC : sections et entrées masquées et réordonnées par le compte (#
     await dialog.getByTestId('sidebar-save').click();
     await expect(dialog).toBeHidden();
     await expect(page.getByTestId('sidebar-summary')).toHaveText('Par défaut');
+  }
+});
+
+test('page Plus : suit le menu du compte, personnalisé depuis la page (#557)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Page Plus propre au mobile');
+  await page.goto('/plus');
+  const more = page.getByTestId('more-view');
+  const dialog = page.getByTestId('sidebar-dialog');
+  const sections = async () =>
+    Promise.all(
+      (await more.locator('[data-more-section]').all()).map((row) =>
+        row.getAttribute('data-more-section'),
+      ),
+    );
+  await expect(more.locator('[data-drawer-item="tmdb"]')).toBeVisible();
+  try {
+    await more.getByTestId('more-customize').click();
+    await expect(dialog).toBeVisible();
+    // Masque Découvrir ; Infrastructure en premier.
+    await dialog.locator('[data-sidebar-item="tmdb"]').getByTestId('sidebar-item-toggle').click();
+    const sectionUp = dialog
+      .locator('[data-sidebar-section="infrastructure"]')
+      .getByTestId('sidebar-section-up')
+      .first();
+    for (let i = 0; i < 2; i++) await sectionUp.click();
+    await dialog.getByTestId('sidebar-save').click();
+    await expect(page.getByText('Menu enregistré.')).toBeVisible();
+    await expect(dialog).toBeHidden();
+
+    await expect(more.locator('[data-drawer-item="tmdb"]')).toHaveCount(0);
+    // Explorer en tête (tête du menu), puis Infrastructure remontée.
+    expect((await sections()).slice(0, 2)).toEqual([
+      'sidebar.section.explore',
+      'sidebar.section.infrastructure',
+    ]);
+    // Même réglage dans le profil, ligne affichée sur mobile.
+    await page.goto('/profil');
+    await expect(page.getByTestId('sidebar-summary')).toHaveText('Personnalisé · 1 entrée masquée');
+  } finally {
+    await page.goto('/plus');
+    await more.getByTestId('more-customize').click();
+    await dialog.getByTestId('sidebar-default').click();
+    await dialog.getByTestId('sidebar-save').click();
+    await expect(dialog).toBeHidden();
+    await expect(more.locator('[data-drawer-item="tmdb"]')).toBeVisible();
   }
 });

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pages de l'accueil (lot 11, refonte §3) : Découverte, Explorateur,
-// Collections (plan des écarts D1) et Watchlist sont reliés par des onglets (`DISCOVER_TABS`, `meta.bottomNav`) ;
+// Collections (plan des écarts D1) et Watchlist sont reliés par des onglets (`DISCOVER_TABS`, `meta.tabs`) ;
 // le tableau de bord et le calendrier ont leur entrée dans la navigation. Une
 // page n'est proposée que si elle est utilisable : Découvrir avec TMDB, le
 // calendrier avec Radarr ou Sonarr, chacun visible dans le menu (`sidebar_hide_*`).
 
 import type { BootstrapServices, ServiceId } from '@hubarr/shared';
 import { msExplore, msManageSearch, msMovie, msStarFill } from '../components/symbols';
-import type { BottomNavItem, BottomNavContext } from './navigation';
+import type { RouteTab, RouteTabsContext } from './navigation';
 import { isConfigured, isVisibleInSidebar } from './services';
 
 /** Services du résumé de la semaine (lot 39) : ajouts et titres les plus regardés. */
@@ -37,7 +37,7 @@ export function calendarTabVisible(services: BootstrapServices): boolean {
   );
 }
 
-export const DISCOVER_TABS: BottomNavItem[] = [
+export const DISCOVER_TABS: RouteTab[] = [
   {
     labelKey: 'home.tabs.discover',
     icon: msExplore,
@@ -74,10 +74,10 @@ export const DISCOVER_TABS: BottomNavItem[] = [
  * Onglets affichés d'une barre déclarée par la route : ceux dont la page est
  * utilisable. Une barre filtrée qui ne garde qu'un onglet n'a plus d'objet.
  */
-export function visibleBottomNav(
-  items: readonly BottomNavItem[],
-  context: BottomNavContext,
-): BottomNavItem[] {
+export function visibleRouteTabs(
+  items: readonly RouteTab[],
+  context: RouteTabsContext,
+): RouteTab[] {
   const shown = items.filter((item) => item.visible?.(context) ?? true);
   const filtered = items.some((item) => item.visible !== undefined);
   return filtered && shown.length < 2 ? [] : shown;

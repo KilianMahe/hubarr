@@ -50,6 +50,16 @@ export const TRUENAS_KEY = '1-e2etruenaskey';
 export const ZPOOL_CLEAR_TOKEN = 'e2e-zpool-clear-token';
 /** Mot de passe du faux Glances (`e2e/mocks/src/glances/routes.ts`), utilisateur par défaut. */
 export const GLANCES_PASSWORD = 'e2e-glances-pass';
+/** Clés du faux BookOrbit (`e2e/mocks/src/bookorbit/fixtures.ts`) : lecture seule, écriture. */
+export const BOOKORBIT_READ_KEY = 'bok_e2eReadOnlyKey000000000000000000000000000000';
+export const BOOKORBIT_WRITE_KEY = 'bok_e2eReadWriteKey00000000000000000000000000000';
+/** Clés portant la permission des demandes (#509). */
+export const BOOKORBIT_REQUESTS_READ_KEY = 'bok_e2eRequestsReadKey00000000000000000000000000';
+export const BOOKORBIT_REQUESTS_WRITE_KEY = 'bok_e2eRequestsWriteKey0000000000000000000000000';
+/** Clé personnelle d'un lecteur (« Mon BookOrbit », #527), utilisateur BookOrbit « Alice ». */
+export const BOOKORBIT_PERSONAL_KEY = 'bok_e2ePersonalKey000000000000000000000000000000';
+/** Clé en écriture avec la permission « Upload » : import des livres audio (#511). */
+export const BOOKORBIT_UPLOAD_KEY = 'bok_e2eUploadKey00000000000000000000000000000000';
 /** Faux canaux de notification (`e2e/mocks/src/notify/routes.ts`). */
 export const DISCORD_WEBHOOK_PATH = '/api/webhooks/42/e2e-discord-token';
 export const PUSHOVER_APP_TOKEN = 'azGDORePK8gMaC0QOYAMyEEuzJnyUi';

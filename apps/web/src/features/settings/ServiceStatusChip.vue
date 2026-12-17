@@ -13,6 +13,11 @@ const props = defineProps<{
   saved: boolean;
   disabled: boolean;
   probe: boolean;
+  /**
+   * Service sans URL ni clé (Audible) : jamais sondé en fond (#563), son état
+   * est celui de l'interrupteur, « Activé » ou « Désactivé ».
+   */
+  keyless?: boolean;
   health: HealthState;
   /** Temps de réponse (ms), affiché après « En ligne ». */
   latency?: number | null | undefined;
@@ -20,6 +25,10 @@ const props = defineProps<{
 const { t } = useI18n();
 
 const state = computed((): { key: string; kind: StatusKind } | null => {
+  if (props.keyless)
+    return props.disabled
+      ? { key: 'admin.services.state.disabled', kind: 'paused' }
+      : { key: 'admin.services.state.enabled', kind: 'downloaded' };
   if (!props.saved) return { key: 'admin.services.state.new', kind: 'unmonitored' };
   if (props.disabled) return { key: 'admin.services.state.disabled', kind: 'paused' };
   if (!props.probe) return null;

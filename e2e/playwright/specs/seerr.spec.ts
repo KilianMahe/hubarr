@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Parcours Seerr (P3f.4), en desktop et en mobile, contre le faux Seerr :
-// demandes (approbation), utilisateurs (création, permissions), réglages
+// demandes (approbation, y compris Seerr injoignable juste après), utilisateurs (création, permissions), réglages
 // (secrets jamais affichés, serveur Radarr enregistré avec sa clé
 // conservée), tâches.
 
@@ -24,6 +24,26 @@ test('demandes : en attente par défaut, destination préremplie, approbation', 
   await expect(page).toHaveURL(/filter=all/);
   await expect(page.getByTestId('seerr-request')).toHaveCount(3);
   await expect(page.getByTestId('seerr-request').first()).toContainText('Orbite Basse');
+});
+
+test('demandes : approbation sans bandeau d’erreur si Seerr ne répond plus ensuite (#547)', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/jellyseerr');
+  await expect(page.getByTestId('seerr-destination').first()).toContainText('HD-1080p');
+  // Après l'approbation, les réglages Radarr de Seerr ne répondent plus : la
+  // page ne doit pas les relire (invalidation ciblée) ni afficher le bandeau.
+  await request.post(`${MOCKS_URL}/seerr/__settings-down`);
+  const servers: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/api/jellyseerr/service/')) servers.push(r.url());
+  });
+  await page.getByTestId('seerr-approve').first().click();
+  await expect(page.getByTestId('seerr-request')).toHaveCount(1);
+  await expect(page.getByTestId('seerr-destination').first()).toContainText('HD-1080p');
+  expect(servers).toEqual([]);
+  await expect(page.getByTestId('service-down-banner')).toHaveCount(0);
 });
 
 test('demandes : « Tout approuver » (bandeau sur mobile, en-tête sur PC)', async ({

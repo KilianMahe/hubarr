@@ -6,7 +6,7 @@ The **Monitoring** page follows the availability of every configured service (ex
 
 Hubarr checks each service in the background, every 60 seconds by default, whether or not anyone has a page open. A check is the same request as the **Services** card and the **Test** button of the settings (`system/status` for the \*arr, `app/version` for qBittorrent…): it records whether the service answered and how long it took.
 
-- **Status**: **Online** (answers in 750 ms or less), **Slow** (up to 2 seconds), **Very slow** (beyond), **Unreachable**, or **Unreachable (paused)** when Hubarr waits a little before retrying a service that stopped answering.
+- **Status**: **Online** (answers in 750 ms or less), **Slow** (up to 2 seconds), **Very slow** (beyond) or **Unreachable**.
 - **Uptime**: the share of successful checks over the last 24 hours, 7 days and 30 days.
 - **History**: checks are kept in detail for 48 hours, then summed up by hour and kept 90 days. The history survives restarts.
 

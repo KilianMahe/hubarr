@@ -113,7 +113,8 @@
       "more": "Altro",
       "hidden_services": "{count, plural, one {# servizio non attivato, nascosto dal menu} other {# servizi non attivati, nascosti dal menu}}",
       "manage": "Gestisci",
-      "manage_label": "Gestisci i servizi"
+      "manage_label": "Gestisci i servizi",
+      "customize": "Personalizza il menu"
     },
     "section": {
       "explore": "Esplora",
@@ -473,7 +474,9 @@
       "stats_label": "Indicatori",
       "vpn_place": "VPN · {place}",
       "vpn_up": "VPN attiva",
-      "vpn_down": "VPN non attiva"
+      "vpn_down": "VPN non attiva",
+      "books": "Libri",
+      "books_detail": "{ebooks, plural, one {# ebook} other {# ebook}} · {audiobooks, plural, one {# audiolibro} other {# audiolibri}}"
     },
     "attention": {
       "title": "Da fare",
@@ -701,7 +704,6 @@
       "status_up": "Attivo",
       "status_slow": "Lento",
       "status_very_slow": "Molto lento",
-      "status_degraded": "Degradato",
       "status_down": "Non attivo",
       "summary": "{up} / {total} online",
       "none_configured": "Nessun servizio ancora configurato — scegli quelli che usi nelle Impostazioni."
@@ -876,7 +878,8 @@
           "playback": "Riproduzione",
           "requests": "Richieste",
           "discover": "Scopri",
-          "monitoring": "Monitoraggio"
+          "monitoring": "Monitoraggio",
+          "books": "Libri"
         },
         "describe": {
           "stats": "Film, serie, download e richieste a colpo d'occhio.",
@@ -913,7 +916,10 @@
           "subtitles": "Film ed episodi senza sottotitoli, da Bazarr.",
           "indexer_stats": "Query, acquisizioni ed errori degli indexer Prowlarr nelle ultime 24 h.",
           "server_load": "CPU, transcodifiche, download e rete a colpo d'occhio.",
-          "request_tracking": "Fase effettiva di ogni richiesta Seerr, fino alla disponibilità."
+          "request_tracking": "Fase effettiva di ogni richiesta Seerr, fino alla disponibilità.",
+          "bookorbit_recent": "Libri aggiunti di recente a BookOrbit.",
+          "bookorbit_reading": "Libri e audiolibri in corso su BookOrbit.",
+          "bookorbit_stats": "Serie di giorni di lettura, tempo di lettura della settimana e lettura al giorno del tuo account BookOrbit (chiave personale del Profilo)."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Anteprima"
@@ -1014,7 +1020,9 @@
       "reload": "Aggiorna l'elenco",
       "average": "Avanzamento medio: {percent}%",
       "percent": "{percent}%",
-      "in_progress": "in corso"
+      "in_progress": "in corso",
+      "open_audiobooks": "Coda · Audiolibri",
+      "audiobooks": "Audiolibri"
     },
     "downloads": {
       "title": "Scaricati al giorno · 30 giorni",
@@ -1124,6 +1132,25 @@
       "cpu_title_glances": "Processore della macchina letto da Glances",
       "net_title_glances": "Rete della macchina letta da Glances, rispetto al picco dell'ultima ora",
       "glances_cta": "Apri la pagina Glances"
+    },
+    "bookorbit": {
+      "recent_title": "Libri recenti",
+      "reading_title": "In lettura",
+      "kind": {
+        "ebook": "Ebook",
+        "audiobook": "Audiolibro"
+      },
+      "unknown_author": "Autore sconosciuto"
+    },
+    "bookorbit_stats": {
+      "title": "Statistiche di lettura",
+      "cta": "Il mio BookOrbit",
+      "unavailable": "Statistiche non disponibili.",
+      "empty": "Nessuna lettura negli ultimi 12 mesi.",
+      "streak": "Giorni di fila",
+      "week": "Ultimi 7 giorni",
+      "daily": "Lettura al giorno · {days} g",
+      "daily_label": "Lettura al giorno su 30 giorni: {days}"
     }
   },
   "tautulli": {
@@ -1289,9 +1316,13 @@
       "hint": "Ogni pagina si apre con queste impostazioni, su tutti i tuoi dispositivi. Una modifica fatta sulla pagina vale solo per la visita in corso.",
       "movies_view": "Visualizzazione film (Radarr)",
       "series_view": "Visualizzazione serie (Sonarr)",
+      "chaptarr_view": "Visualizzazione libri (Chaptarr)",
+      "bookorbit_view": "Visualizzazione libri (BookOrbit)",
+      "audible_view": "Visualizzazione audiolibri (Audible)",
       "torrents_view": "Visualizzazione torrent",
       "torrents_filter": "Filtro torrent",
       "view_auto": "Automatica (griglia su desktop, estesa su mobile)",
+      "view_auto_grid": "Automatico (griglia)",
       "stalled_hint": "Solo qBittorrent: gli altri client si aprono su “Tutti”.",
       "downloads_sort": "Ordinamento download",
       "refresh_rate": "Frequenza di aggiornamento",
@@ -1327,7 +1358,7 @@
     },
     "sidebar": {
       "title": "Nel menu",
-      "hint": "Scegli l'ordine e le voci del menu su desktop. Home resta sempre in cima.",
+      "hint": "Scegli l'ordine e le voci del menu, su desktop e nella pagina Altro su mobile. Home resta sempre in cima.",
       "summary_default": "Predefinito",
       "summary_custom": "Personalizzato{hidden, plural, =0 {} one { · # voce nascosta} other { · # voci nascoste}}",
       "edit": "Modifica il menu: {summary}",
@@ -1374,6 +1405,24 @@
       "unavailable_unconfigured": "Tracearr non è configurato o è disattivato.",
       "unavailable_unsupported": "Questa versione di Tracearr non ha l'API v2: aggiorna Tracearr per usare “Visto”.",
       "unavailable_unreachable": "Tracearr al momento non risponde."
+    },
+    "bookorbit": {
+      "section": "BookOrbit",
+      "hint": "La tua chiave API personale di BookOrbit mostra le tue statistiche di lettura nella scheda “Il mio BookOrbit” della pagina Attività e nel widget della home. Creala in BookOrbit con il tuo account; basta una chiave di sola lettura.",
+      "no_key": "Nessuna chiave salvata: la scheda “Il mio BookOrbit” comparirà dopo aver aggiunto la tua chiave.",
+      "linked_to": "Account BookOrbit: {name}",
+      "key_saved": "Chiave salvata",
+      "key_refused": "BookOrbit rifiuta la chiave salvata: sostituiscila.",
+      "key_unchecked": "Chiave salvata, ma BookOrbit non risponde per verificarla.",
+      "key": "Chiave API di BookOrbit",
+      "replace": "Nuova chiave",
+      "key_hint": "Non viene più mostrata dopo il salvataggio.",
+      "save": "Salva",
+      "remove": "Rimuovi la chiave",
+      "saved": "Chiave BookOrbit salvata",
+      "removed": "Chiave BookOrbit rimossa",
+      "invalid": "BookOrbit rifiuta questa chiave.",
+      "unreachable": "BookOrbit non risponde: riprova più tardi."
     },
     "activity": {
       "title": "Le mie azioni recenti",
@@ -1601,7 +1650,8 @@
         "plex": "In riproduzione, librerie e aggiunti di recente",
         "truenas": "Storage e sistema (tramite TrueNAS SCALE)",
         "glances": "Sistema e container (tramite Glances)",
-        "audible": "Monitoraggio delle uscite di audiolibri (catalogo pubblico, senza chiave)"
+        "audible": "Monitoraggio delle uscite di audiolibri (catalogo pubblico, senza chiave)",
+        "bookorbit": "Biblioteca di lettura: ebook e audiolibri (tramite BookOrbit)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Mostra nella barra laterale",
@@ -1618,6 +1668,7 @@
         "down": "Irraggiungibile",
         "unknown": "Non verificato",
         "disabled": "Disattivato",
+        "enabled": "Attivato",
         "new": "Non configurato"
       },
       "remove": "Rimuovi",
@@ -1979,6 +2030,10 @@
         "server_error": "Errore del servizio ({http}) — controlla i log del servizio",
         "host_whitelist": "SABnzbd ha rifiutato il nome host — aggiungilo a host_whitelist in Config → General di SABnzbd",
         "unknown": "Risposta inattesa ({http})"
+      },
+      "warning": {
+        "key_write": "Questa chiave può scrivere in BookOrbit, ma non gestire le richieste di libri: Hubarr scrive solo per approvarle o rifiutarle, basta una chiave di sola lettura.",
+        "key_admin": "Questa chiave ha i diritti di amministratore in BookOrbit: crea una chiave di sola lettura, senza accesso di amministratore."
       }
     },
     "import": {
@@ -2121,6 +2176,16 @@
         "title": "Episodi Plex ancora TBA",
         "description": "Plex non corregge da solo un episodio aggiunto prima della pubblicazione del titolo, e il task delle aggiunte recenti risale solo a 7 giorni. Questo task scorre ogni libreria TV di Plex, qualunque sia la data di messa in onda, e aggiorna i metadati di ogni episodio il cui titolo è ancora \"TBA\" o \"TBD\".",
         "processed": "{count, plural, =0 {nessun episodio aggiornato} one {# episodio aggiornato} other {# episodi aggiornati}}"
+      },
+      "audiobook_import": {
+        "title": "Importazione degli audiolibri",
+        "description": "Sorveglia i download avviati dalla catena Audiolibri e importa ogni libro completato in BookOrbit, senza riprovare un'importazione non riuscita. Tra due passaggi, un controllo ogni 2 minuti segue i download in corso, finché questa attività è attiva; anche la coda degli audiolibri avvia un passaggio appena vede un download completato. Finché l'importazione in BookOrbit non è configurata nella scheda Audiolibri, viene seguito solo lo stato dei download.",
+        "processed": "{count, plural, =0 {nessuna importazione avviata} one {# importazione avviata} other {# importazioni avviate}}"
+      },
+      "audiobook_search": {
+        "title": "Ricerca degli audiolibri",
+        "description": "Cerca su Prowlarr i libri Audible seguiti, usciti e mancanti (assenti da BookOrbit, senza download in corso) e invia la versione migliore al client di download: senza motivo di rifiuto e con un punteggio di almeno 60. Senza una versione accettabile, riprova dopo 6 ore, dopo 24 ore, poi una volta al giorno per 30 giorni. Viene eseguita anche dopo ogni controllo di Audible, al massimo 10 libri per passaggio. Vengono cercati solo i libri seguiti da account autorizzati a scaricare. Non fa nulla finché la catena Audiolibri non è configurata.",
+        "processed": "{count, plural, =0 {nessun download avviato} one {# download avviato} other {# download avviati}}"
       }
     },
     "notifications": {
@@ -2196,6 +2261,14 @@
           "label": "Nuova richiesta Seerr",
           "hint": "Un utente ha richiesto un film o una serie."
         },
+        "bookorbit_request": {
+          "label": "Nuova richiesta di libro (BookOrbit)",
+          "hint": "Un utente di BookOrbit ha richiesto un libro."
+        },
+        "bookorbit_request_available": {
+          "label": "Libro richiesto disponibile (BookOrbit)",
+          "hint": "Un libro richiesto è stato aggiunto a BookOrbit."
+        },
         "download_completed": {
           "label": "Download completato",
           "hint": "Un download ha raggiunto il 100 %."
@@ -2227,6 +2300,22 @@
         "audible_release": {
           "label": "Uscita Audible",
           "hint": "Un volume di una serie o un audiolibro che segui nella pagina Audible viene annunciato, esce o cambia data di uscita."
+        },
+        "audiobook_imported": {
+          "label": "Audiolibro importato",
+          "hint": "Un libro scaricato dalla catena Audiolibri è stato importato in BookOrbit."
+        },
+        "audiobook_import_failed": {
+          "label": "Importazione dell'audiolibro non riuscita",
+          "hint": "Il download di un libro non è riuscito, oppure la sua importazione in BookOrbit (il motivo è nel messaggio)."
+        },
+        "audiobook_download_started": {
+          "label": "Download di audiolibro avviato",
+          "hint": "La catena Audiolibri ha trovato una versione di un libro Audible seguito e l'ha inviata al client di download."
+        },
+        "audiobook_not_found": {
+          "label": "Nessuna versione di audiolibro trovata",
+          "hint": "La catena Audiolibri non ha trovato nessuna versione accettabile di un libro Audible seguito al primo tentativo. Continua a riprovare per 30 giorni."
         }
       },
       "saved": "Canale salvato",
@@ -2465,6 +2554,52 @@
         "reference": "da {episode}"
       },
       "rules_title": "Regole"
+    },
+    "audiobooks": {
+      "title": "Audiolibri",
+      "subtitle": "Catena di Hubarr: ricerca Prowlarr per tag e download, accanto a Chaptarr",
+      "help": "Cerca un libro seguito su Audible negli indexer di Prowlarr con il tag scelto, classifica le versioni trovate e invia quella scelta al client di download. Chaptarr continua a funzionare come prima.",
+      "state": {
+        "incomplete": "Incompleta",
+        "ready": "Pronta"
+      },
+      "no_prowlarr": "Configura e attiva Prowlarr per scegliere un tag.",
+      "tags_error": "Prowlarr non ha risposto: impossibile elencare i tag.",
+      "no_client": "Nessun client di download configurato (qBittorrent, Transmission, Deluge, SABnzbd o NZBGet).",
+      "tag": "Tag Prowlarr",
+      "tag_hint": "Vengono interrogati solo gli indicizzatori attivi con questo tag.",
+      "tag_indexers": "{count, plural, =0 {Nessun indicizzatore attivo} one {# indicizzatore attivo} other {# indicizzatori attivi}}",
+      "tag_empty": "Nessun indicizzatore attivo ha questo tag: una ricerca non troverebbe nulla.",
+      "client": "Client di download",
+      "client_hint": "Riceve la versione scelta con «Scarica», nella categoria qui sotto.",
+      "category": "Categoria o etichetta del client",
+      "category_hint": "Vuoto: nessuna.",
+      "categories": "Categorie Newznab/Torznab",
+      "categories_hint": "3030 (Audio/Audiobook) predefinita; digita un numero e premi Invio.",
+      "languages": "Lingue accettate",
+      "languages_hint": "Nessuna: tutte le lingue. Lingua letta nel nome della versione, altrimenti quella dell’indicizzatore.",
+      "import_title": "Importazione in BookOrbit",
+      "import_help": "Terminato un download, «Importa in BookOrbit» legge i suoi file nella cartella dei download montata in sola lettura nel container di Hubarr e li invia a BookOrbit. Nel client non viene eliminato nulla.",
+      "no_bookorbit": "Configura BookOrbit per importare i libri scaricati.",
+      "bookorbit_error": "BookOrbit non ha risposto: impossibile elencare le sue librerie.",
+      "key_upload": "La chiave di BookOrbit non può inviare file: servono l’accesso in lettura e scrittura e il permesso «Upload».",
+      "library": "Libreria di BookOrbit",
+      "library_hint": "Riceve i libri importati. Lascia vuoto per non importare.",
+      "library_single_file": "Questa libreria conserva un libro per file: non vi si può importare un audiolibro in più file.",
+      "folder": "Cartella della libreria",
+      "mappings": "Corrispondenze di percorsi",
+      "mappings_hint": "Cartella dei download come la vede il client → la stessa cartella montata nel container di Hubarr (sola lettura). Hubarr legge solo queste cartelle.",
+      "mapping_from": "Percorso del client",
+      "mapping_to": "Percorso in Hubarr",
+      "mapping_add": "Aggiungi una corrispondenza",
+      "mapping_remove": "Rimuovi questa corrispondenza",
+      "mapping_check": "Prova l’accesso",
+      "path_status": {
+        "ok": "Cartella leggibile ({entries, plural, =0 {vuota} one {# voce} other {# voci}}).",
+        "missing": "Cartella non trovata: il volume è montato nel container di Hubarr?",
+        "not_directory": "Questo percorso è un file, non una cartella.",
+        "unreadable": "Hubarr non riesce a leggere questa cartella (permessi)."
+      }
     }
   },
   "decouverte": {
@@ -5454,6 +5589,7 @@
       "followed": "Riceverai un avviso per le prossime importazioni.",
       "unfollowed": "Non riceverai più avvisi per le importazioni di questo elemento.",
       "no_device": "Nessun dispositivo iscritto: attiva le notifiche nel tuo profilo per riceverle.",
+      "no_recipient_admin": "Niente riceverà queste notifiche: attivale nel tuo profilo oppure seleziona «Media importato» su un canale in Impostazioni › Notifiche.",
       "error": "Impossibile modificare il seguito."
     }
   },
@@ -7440,7 +7576,8 @@
       "history": "Cronologia",
       "users": "Utenti",
       "compare": "Confronto",
-      "tautulli": "Tautulli"
+      "tautulli": "Tautulli",
+      "mine_bookorbit": "Il mio BookOrbit"
     },
     "servers": {
       "all": "Tutti",
@@ -7490,6 +7627,33 @@
     },
     "history": {
       "sources": "{count, plural, one {# origine} other {# origini}}"
+    },
+    "reading": {
+      "scope": "Il tuo account BookOrbit",
+      "error": "Statistiche di lettura non disponibili: BookOrbit non risponde.",
+      "empty": "Nessuna lettura registrata su BookOrbit negli ultimi 12 mesi.",
+      "minutes": "Minuti",
+      "daily": "Lettura al giorno · {days} g",
+      "year": "Nell'arco di un anno",
+      "days": "{count, plural, one {# giorno} other {# giorni}}",
+      "tiles": {
+        "today": "Oggi",
+        "week": "Ultimi 7 giorni",
+        "trend": "{percent}% rispetto alla settimana precedente",
+        "streak": "Giorni di fila",
+        "record": "{count, plural, one {Record: # giorno} other {Record: # giorni}}",
+        "active_days": "Giorni di lettura nell'anno",
+        "completed": "Libri finiti",
+        "in_progress": "{count, plural, =0 {Nessuno in corso} other {# in corso}}",
+        "progress": "Avanzamento medio"
+      },
+      "heatmap": {
+        "tip": "{duration}, {count, plural, one {# sessione} other {# sessioni}}",
+        "none": "nessuna lettura",
+        "less": "Meno",
+        "more": "Più",
+        "label": "{count, plural, =0 {Nessun giorno di lettura} one {# giorno di lettura} other {# giorni di lettura}} nell'anno, serie più lunga: {longest, plural, one {# giorno} other {# giorni}}"
+      }
     }
   },
   "users": {
@@ -7550,7 +7714,7 @@
       "title": "Accesso ai servizi",
       "admin_all": "Un amministratore ha tutti i diritti su ogni servizio e sulle impostazioni di Hubarr.",
       "set_all": "Tutti:",
-      "hint": "Personale (Plex, Emby, Jellyfin): solo i propri progressi di visione (scheda “Il mio Plex”). Lettura: visualizza le pagine del servizio. Richiesta (Seerr): può anche richiedere film e serie da Scopri. Scrittura: può anche agire (aggiungere, modificare, eliminare, avviare una ricerca…). Le impostazioni dei servizi restano riservate agli amministratori.",
+      "hint": "Personale (Plex, Emby, Jellyfin, BookOrbit): solo i propri progressi (schede “Il mio Plex”, “Il mio BookOrbit”). Lettura: visualizza le pagine del servizio. Richiesta (Seerr): può anche richiedere film e serie da Scopri. Scrittura: può anche agire (aggiungere, modificare, eliminare, avviare una ricerca…). Le impostazioni dei servizi restano riservate agli amministratori.",
       "no_service": "Nessun servizio ancora configurato."
     },
     "error": {
@@ -7753,6 +7917,14 @@
         "title": "Nuova richiesta",
         "message": "{user} ha richiesto {title}."
       },
+      "bookorbit_request": {
+        "title": "Nuova richiesta di libro",
+        "message": "{user} ha richiesto {title}."
+      },
+      "bookorbit_request_available": {
+        "title": "Libro disponibile",
+        "message": "{title}, richiesto da {user}, è disponibile in BookOrbit."
+      },
       "download_completed": {
         "title": "Download completato",
         "message": "{name} è completato ({client})."
@@ -7780,6 +7952,22 @@
       "audible_release": {
         "title": "{variant, select, announced {{kind, select, series {{series}: {sequence, select, none {nuovo volume} other {volume {sequence}}} annunciato} other {Audiolibro annunciato: {title}}}} released {{kind, select, series {{series}: {sequence, select, none {nuovo volume} other {volume {sequence}}} disponibile} other {Disponibile: {title}}}} other {Data di uscita modificata: {title}}}",
         "message": "{variant, select, announced {{title}\nUscita prevista: {dated, select, yes {{date, date, long}} other {data sconosciuta}}} released {{title}\nOra disponibile su Audible.} other {{title}\n{previousDated, select, yes {{previous, date, long}} other {data sconosciuta}} → {date, date, long}}}"
+      },
+      "audiobook_imported": {
+        "title": "Audiolibro importato: {title}",
+        "message": "{files, plural, one {# file inviato} other {# file inviati}} a BookOrbit."
+      },
+      "audiobook_import_failed": {
+        "title": "Importazione non riuscita: {title}",
+        "message": "{reason}"
+      },
+      "audiobook_download_started": {
+        "title": "Download avviato: {title}",
+        "message": "{release}\nInviato a {client}."
+      },
+      "audiobook_not_found": {
+        "title": "Nessuna versione trovata: {title}",
+        "message": "{reason}\nHubarr riproverà automaticamente."
       }
     },
     "actions": {
@@ -7823,7 +8011,6 @@
       "slow": "Lento",
       "very_slow": "Molto lento",
       "down": "Irraggiungibile",
-      "degraded": "Irraggiungibile (in pausa)",
       "pending": "In attesa"
     },
     "latency": "Latenza",
@@ -8232,6 +8419,8 @@
       "seerr_approve": "Richiesta approvata",
       "seerr_decline": "Richiesta rifiutata",
       "seerr_request_delete": "Richiesta eliminata",
+      "bookorbit_request_approve": "Richiesta di libro approvata",
+      "bookorbit_request_reject": "Richiesta di libro rifiutata",
       "stalled_retry": "Download bloccato riprovato",
       "stalled_remove": "Download bloccato sostituito",
       "stalled_ignore": "Download bloccato ignorato",
@@ -8263,7 +8452,10 @@
       "profile_oidc_link": "Provider di identità collegato",
       "user_oidc_approve": "Approvazione account (single sign-on)",
       "user_oidc_refuse": "Rifiuto account (single sign-on)",
-      "truenas_disk_clear": "Errori di un disco TrueNAS cancellati"
+      "truenas_disk_clear": "Errori di un disco TrueNAS cancellati",
+      "audiobook_download": "Audiolibro inviato al client di download",
+      "audiobook_import": "Audiolibro importato in BookOrbit",
+      "audiobook_remove": "Audiolibro rimosso dalla coda"
     }
   },
   "cleanup": {
@@ -8672,7 +8864,9 @@
   "books": {
     "nav": {
       "books": "Libri",
-      "authors": "Autori"
+      "authors": "Autori",
+      "series": "Serie",
+      "reading": "Lettura"
     },
     "media": {
       "ebook": "Libro",
@@ -8713,6 +8907,24 @@
       "release": "Data di uscita",
       "size": "Dimensione"
     },
+    "view": {
+      "grid": "Griglia",
+      "wall": "Muro",
+      "extended": "Esteso",
+      "table": "Tabella"
+    },
+    "table": {
+      "title": "Titolo",
+      "author": "Autore",
+      "authors": "Autori",
+      "books": "Libri",
+      "year": "Anno",
+      "type": "Tipo",
+      "size": "Dimensione",
+      "progress": "Avanzamento",
+      "state": "Stato",
+      "reading": "Lettura"
+    },
     "pagination": {
       "no_results": "Nessun libro corrisponde ai filtri attuali.",
       "range": "{first} – {last} di {total}",
@@ -8743,6 +8955,18 @@
         "ended": "Concluso"
       }
     },
+    "series": {
+      "count": "{count, plural, =0 {Nessuna serie} one {# serie} other {# serie}}",
+      "search": "Cerca una serie…",
+      "empty": "Ancora nessuna serie nella libreria.",
+      "no_match": "Nessuna serie corrisponde alla ricerca.",
+      "about": "Presentazione",
+      "books": "Libri della serie",
+      "no_books": "Nessun libro di questa serie nella libreria.",
+      "files_count": "{files} / {total} libri",
+      "works_count": "{count, plural, one {# titolo nella serie} other {# titoli nella serie}}",
+      "position": "Volume {position}"
+    },
     "book": {
       "overview": "Panoramica",
       "files": "File",
@@ -8750,7 +8974,13 @@
       "pages": "{count, plural, one {# pagina} other {# pagine}}",
       "narrator": "Letto da {name}",
       "monitored": "Monitorato",
-      "unmonitored": "Non monitorato"
+      "unmonitored": "Non monitorato",
+      "bookorbit": {
+        "label": "In BookOrbit",
+        "progress": "In BookOrbit · {progress}%",
+        "read": "In BookOrbit · letto",
+        "open": "Apri in BookOrbit (riconosciuto tramite {method, select, asin {ASIN} isbn {ISBN} other {titolo e autore}})"
+      }
     },
     "actions": {
       "monitor": "Monitora",
@@ -8819,7 +9049,88 @@
       "action": "L'azione non è riuscita.",
       "book_not_found": "Libro non trovato in Chaptarr.",
       "author_not_found": "Autore non trovato in Chaptarr.",
+      "series_not_found": "Serie non trovata in Chaptarr.",
       "metadata_unavailable": "Il server dei metadati di Chaptarr è temporaneamente non disponibile. Riprova tra qualche minuto."
+    },
+    "switcher": {
+      "label": "Cambia servizio di libri"
+    },
+    "bookorbit": {
+      "search": "Titolo o autore",
+      "empty": "Ancora nessun libro in BookOrbit.",
+      "no_books": "Nessun libro.",
+      "partial": "{shown} libri mostrati su {total}.",
+      "shelves": {
+        "reading": "In lettura",
+        "up_next": "Prossimo della serie",
+        "want_to_read": "Da leggere",
+        "empty": "Nulla in corso, da leggere o come seguito di una serie per ora."
+      },
+      "library": {
+        "label": "Biblioteca",
+        "all": "Tutte le biblioteche"
+      },
+      "filters": {
+        "label": "Stato di lettura",
+        "all": "Tutti",
+        "unread": "Non letti",
+        "reading": "In corso",
+        "want_to_read": "Da leggere",
+        "finished": "Finiti"
+      },
+      "sort": {
+        "label": "Ordina",
+        "added": "Aggiunti di recente",
+        "title": "Titolo",
+        "author": "Autore",
+        "last_read": "Ultima lettura"
+      },
+      "status": {
+        "unread": "Non letto",
+        "want_to_read": "Da leggere",
+        "reading": "In lettura",
+        "on_hold": "In pausa",
+        "rereading": "In rilettura",
+        "read": "Letto",
+        "skimmed": "Sfogliato",
+        "abandoned": "Abbandonato"
+      },
+      "book": {
+        "reading": "Lettura",
+        "started": "Iniziato il",
+        "finished": "Finito il",
+        "not_started": "Non ancora iniziato.",
+        "info": "Informazioni",
+        "library": "Biblioteca",
+        "formats": "Formati",
+        "files": "File",
+        "files_count": "{count, plural, one {# file} other {# file}}",
+        "size": "Dimensione",
+        "publisher": "Editore",
+        "language": "Lingua",
+        "isbn": "ISBN",
+        "genres": "Generi",
+        "tags": "Etichette",
+        "added": "Aggiunto il",
+        "series_index": "{name} · volume {index}"
+      },
+      "series": {
+        "read_count": "{read} letti su {total}"
+      },
+      "author": {
+        "about": "Informazioni",
+        "books": "Libri"
+      },
+      "errors": {
+        "book_not_found": "Libro non trovato in BookOrbit.",
+        "series_not_found": "Serie non trovata in BookOrbit.",
+        "author_not_found": "Autore non trovato in BookOrbit."
+      },
+      "group_sort": {
+        "name": "Nome",
+        "books": "Più libri",
+        "added": "Aggiunti di recente"
+      }
     }
   },
   "weekly_digest": {
@@ -8976,8 +9287,10 @@
   "audible": {
     "title": "Audible",
     "subtitle": "Serie e audiolibri seguiti: volumi annunciati e uscite",
-    "push_hint": "Nessuno dei tuoi dispositivi riceve ancora le notifiche. Iscrivi questo dispositivo e seleziona «Uscita Audible» in",
+    "push_hint": "Nessuno dei tuoi dispositivi riceve ancora le uscite Audible. Iscrivi questo dispositivo e seleziona «Uscita Audible» in",
     "push_link": "Profilo › Notifiche",
+    "push_channels_hint": "oppure attiva questo evento su un canale di notifica in",
+    "push_channels_link": "Impostazioni › Notifiche",
     "kind": {
       "series": "Serie",
       "book": "Libro"
@@ -9009,12 +9322,23 @@
     },
     "book": {
       "sequence": "Volume {sequence}",
+      "badge": "V{sequence}",
       "in_chaptarr": "In Chaptarr",
       "state": {
         "released": "Disponibile",
         "announced": "Annunciato",
         "unknown": "Data sconosciuta"
-      }
+      },
+      "status": {
+        "present": "Presente",
+        "downloading": "In download",
+        "searching": "In ricerca",
+        "not_found": "Nessuna versione accettabile",
+        "missing": "Mancante",
+        "upcoming": "In arrivo",
+        "unmonitored": "Non monitorato"
+      },
+      "in_bookorbit": "In BookOrbit"
     },
     "search": {
       "title": "Segui su Audible",
@@ -9035,12 +9359,14 @@
       "unreachable": "Audible non risponde.",
       "failed": "Il controllo su Audible non è riuscito.",
       "limit": "Numero massimo di elementi seguiti raggiunto.",
-      "follow_not_found": "Questo elemento seguito non esiste più."
+      "follow_not_found": "Questo elemento seguito non esiste più.",
+      "book_not_found": "Questo libro non fa più parte del monitoraggio."
     },
     "tabs": {
       "follows": "Seguiti",
       "upcoming": "In arrivo",
-      "releases": "Uscite"
+      "releases": "Uscite",
+      "queue": "Coda"
     },
     "releases": {
       "title": "Ultime uscite",
@@ -9063,6 +9389,277 @@
       "series_books": "{count, plural, one {# volume trovato} other {# volumi trovati}}",
       "follow_selected": "{count, plural, =0 {Segui} one {Segui # serie} other {Segui # serie}}",
       "followed_many": "{count, plural, one {# serie seguita.} other {# serie seguite.}}"
+    },
+    "library": {
+      "search": "Cerca titolo, autore o volume",
+      "filter_label": "Seguiti",
+      "filter": {
+        "all": "Tutti",
+        "series": "Serie",
+        "book": "Libri",
+        "upcoming": "Volumi in arrivo",
+        "monitored": "Monitorati",
+        "unmonitored": "Non monitorati",
+        "complete": "Completi",
+        "missing": "Libri mancanti",
+        "not_found": "Nessuna versione trovata"
+      },
+      "sort_label": "Ordine",
+      "sort": {
+        "title": "Titolo",
+        "author": "Autore",
+        "next": "Prossima uscita",
+        "added": "Aggiunti di recente"
+      },
+      "no_match": "Nessun elemento seguito corrisponde a questi filtri.",
+      "reset": "Reimposta filtri"
+    },
+    "table": {
+      "title": "Titolo",
+      "kind": "Tipo",
+      "authors": "Autori",
+      "books": "Volumi usciti",
+      "next": "Prossimo volume",
+      "state": "Stato"
+    },
+    "detail": {
+      "books": "Volumi"
+    },
+    "page": {
+      "summary": "Sinossi",
+      "no_summary": "Nessuna sinossi su Audible.",
+      "narrators": "Letto da",
+      "runtime": "Durata",
+      "language": "Lingua",
+      "publisher": "Editore",
+      "format": "Versione",
+      "formats": {
+        "unabridged": "Integrale",
+        "abridged": "Ridotta"
+      },
+      "details_error": "Audible non ha risposto: sinossi e dettagli non sono disponibili per ora."
+    },
+    "monitor": {
+      "on": "Monitorato",
+      "off": "Non monitorato",
+      "monitor": "Monitora",
+      "unmonitor": "Non monitorare più",
+      "book_monitor": "Monitora questo libro (Maiusc+clic: intervallo di libri)",
+      "book_unmonitor": "Non monitorare più questo libro (Maiusc+clic: intervallo di libri)",
+      "new": "Monitora i nuovi libri",
+      "disabled": "Monitora prima la serie per scegliere i suoi libri"
+    },
+    "add": {
+      "books": "Libri da monitorare",
+      "monitor": {
+        "all": "Tutti i libri",
+        "upcoming": "Solo i prossimi libri",
+        "none": "Nessuno"
+      },
+      "books_hint": "I prossimi libri sono quelli non ancora usciti.",
+      "new_hint": "I libri annunciati in seguito saranno monitorati automaticamente."
+    },
+    "bulk": {
+      "select_mode": "Seleziona",
+      "edit": "Modifica il monitoraggio",
+      "keep": "Non modificare",
+      "monitored": "Monitoraggio del seguito",
+      "monitor_new": "Nuovi libri",
+      "selected_info": "{count, plural, one {# seguito selezionato} other {# seguiti selezionati}}",
+      "saved": "{count, plural, one {Monitoraggio di # seguito modificato.} other {Monitoraggio di # seguiti modificato.}}"
+    }
+  },
+  "requests": {
+    "switcher": {
+      "label": "Cambia servizio di richieste"
+    },
+    "bookorbit": {
+      "views": {
+        "label": "Sezioni delle richieste",
+        "needs_action": "Da gestire",
+        "in_progress": "In corso",
+        "finished": "Disponibili",
+        "closed": "Chiuse"
+      },
+      "search": "Cerca un titolo o un autore",
+      "status": {
+        "pending": "In attesa",
+        "approved": "Approvata",
+        "rejected": "Rifiutata",
+        "cancelled": "Annullata",
+        "searching": "Ricerca",
+        "grabbed": "Acquisita",
+        "downloading": "In download",
+        "importing": "Importazione",
+        "needs_review": "Da verificare",
+        "available": "Disponibile",
+        "failed": "Non riuscita"
+      },
+      "download": "{progress}% · {release}",
+      "approved_by": "Approvata da {name}",
+      "rejected_by": "Rifiutata da {name}",
+      "rejected_by_note": "Rifiutata da {name}: {note}",
+      "library": "Libreria",
+      "library_default": "Predefinita di BookOrbit",
+      "approve": "Approva",
+      "reject": "Rifiuta",
+      "approved": "Richiesta «{title}» approvata.",
+      "rejected": "Richiesta «{title}» rifiutata.",
+      "confirm_reject": "Rifiutare la richiesta «{title}»?",
+      "reject_note": "Motivo (facoltativo, visibile al richiedente)",
+      "key_read_only": "La chiave API di BookOrbit è di sola lettura: approva o rifiuta le richieste in BookOrbit, oppure salva una chiave di lettura e scrittura.",
+      "key_permission_title": "Le richieste di libri non sono accessibili",
+      "key_permission_text": "La chiave API di BookOrbit richiede il permesso «Manage book requests». Crea una chiave con questo permesso in BookOrbit, poi salvala in Impostazioni › Servizi.",
+      "none": {
+        "needs_action": "Nessuna richiesta da gestire.",
+        "in_progress": "Nessuna richiesta in corso.",
+        "finished": "Nessuna richiesta disponibile.",
+        "closed": "Nessuna richiesta chiusa."
+      },
+      "none_with_filter": "Nessuna richiesta corrisponde a questi filtri.",
+      "error": {
+        "key_read_only": "La chiave API di BookOrbit è di sola lettura: non può approvare né rifiutare richieste.",
+        "key_permission": "La chiave API di BookOrbit non ha il permesso «Manage book requests».",
+        "not_found": "Questa richiesta non esiste più in BookOrbit.",
+        "not_pending": "Questa richiesta è già stata decisa.",
+        "destination_required": "Scegli una libreria di destinazione prima di approvare.",
+        "action_failed": "L'azione non è riuscita."
+      },
+      "to_handle_count": "{count} da gestire"
+    }
+  },
+  "audiobooks": {
+    "action": {
+      "search": "Cerca",
+      "download": "Scarica",
+      "import": "Importa in BookOrbit"
+    },
+    "search": {
+      "title": "Versioni",
+      "title_book": "Versioni di {title}",
+      "searching": "Prowlarr interroga gli indicizzatori del tag, può richiedere fino a un minuto e mezzo…",
+      "summary": "«{query}» su {indexers, plural, one {# indicizzatore} other {# indicizzatori}}: {total, plural, =0 {nessun risultato} one {# risultato} other {# risultati}}.",
+      "accepted": "Versioni accettate",
+      "none": "Nessuna versione accettabile",
+      "show_rejected": "Mostra le versioni scartate ({count, number})",
+      "hide_rejected": "Nascondi le versioni scartate ({count, number})"
+    },
+    "release": {
+      "usenet": "Usenet",
+      "seeders": "{seeders, plural, one {# seeder} other {# seeder}} · {leechers, plural, one {# leecher} other {# leecher}}",
+      "age": "{days, plural, =0 {Oggi} one {# giorno fa} other {# giorni fa}}",
+      "unabridged": "Integrale",
+      "author": "Autore riconosciuto",
+      "score_hint": "Punteggio: titolo, autore, numero del volume, formato, fonti"
+    },
+    "rejection": {
+      "title": "Titolo assente",
+      "sequence": "Altro volume della serie",
+      "excluded_word": "Parola esclusa: {word}",
+      "ebook": "Ebook, non audio",
+      "size_small": "Troppo piccolo",
+      "size_large": "Troppo grande (più libri?)",
+      "no_seeders": "Nessun seeder",
+      "language": "Lingua non accettata",
+      "protocol": "Non adatta al client scelto"
+    },
+    "error": {
+      "not_configured": "La catena Audiolibri non è pronta: controlla la sua scheda in Impostazioni → Servizi.",
+      "no_indexer": "Nessun indicizzatore Prowlarr attivo ha il tag Audiolibri.",
+      "failed": "La ricerca non è riuscita."
+    },
+    "download": {
+      "send": "Invia a {client}",
+      "sent": "Versione inviata a {client}.",
+      "current": "Ultimo download: {release}",
+      "failed": "Impossibile inviare la versione.",
+      "state": {
+        "searched": "Cercato",
+        "downloading": "In download",
+        "completed": "Scaricato",
+        "importing": "Importazione",
+        "imported": "Importato",
+        "failed": "Download non riuscito"
+      },
+      "state_hint": "{release} · {client} · {date}",
+      "state_progress": "{state} · {percent} %"
+    },
+    "download_error": {
+      "expired": "Questa ricerca è troppo vecchia: ripetila, poi scegli la versione.",
+      "protocol": "Il client degli audiolibri non può ricevere questo tipo di versione (torrent o Usenet).",
+      "no_link": "Prowlarr non ha fornito alcun link di download per questa versione.",
+      "fetch_failed": "Prowlarr non è riuscito a recuperare la versione dall’indexer.",
+      "invalid_release": "Il file ricevuto non è un torrent o un NZB valido.",
+      "client_failed": "Il client di download ha rifiutato la versione o non ha risposto.",
+      "removed": "Rimosso dalla coda.",
+      "rejected": "Rimosso dalla coda: si cerca un'altra versione."
+    },
+    "import": {
+      "started": "Importazione in BookOrbit avviata.",
+      "no_download": "Nessun download da importare per questo libro.",
+      "busy": "Un’importazione di questo libro è già in corso.",
+      "done_hint": "{count, plural, one {# file inviato} other {# file inviati}} a BookOrbit"
+    },
+    "import_error": {
+      "not_configured": "L’importazione in BookOrbit non è configurata: scegli una libreria e una corrispondenza di percorsi nella scheda Audiolibri.",
+      "key_read_only": "La chiave di BookOrbit è di sola lettura: usa una chiave con accesso in lettura e scrittura e il permesso «Upload».",
+      "key_permission": "Alla chiave di BookOrbit manca il permesso «Upload», oppure non raggiunge la libreria scelta.",
+      "library_missing": "La libreria di BookOrbit scelta non esiste più, oppure la chiave non la raggiunge.",
+      "library_single_file": "Questo libro ha più file, ma la libreria di BookOrbit conserva un libro per file.",
+      "download_missing": "Il client di download non conosce più questo download.",
+      "not_finished": "Il download non è ancora terminato.",
+      "download_failed": "Il download non è riuscito nel client.",
+      "client_failed": "Il client di download non ha risposto.",
+      "path_unmapped": "La cartella del download è fuori dalle corrispondenze di percorsi della scheda Audiolibri.",
+      "path_unreadable": "Hubarr non riesce a leggere i file scaricati: controlla il volume in sola lettura e la corrispondenza di percorsi.",
+      "archive": "Il download contiene solo archivi (.rar, .zip…), che Hubarr non estrae.",
+      "no_files": "Nessun file di audiolibro o ebook nel download.",
+      "file_refused": "BookOrbit ha rifiutato un file (formato o dimensione).",
+      "already_exists": "Questo libro è già nella libreria di BookOrbit.",
+      "upload_failed": "L’invio a BookOrbit non è riuscito.",
+      "not_found": "Il libro non è in BookOrbit dopo l’importazione."
+    },
+    "auto_search": {
+      "reason": {
+        "no_result": "Nessuna versione trovata sugli indexer.",
+        "no_acceptable": "Nessuna versione abbastanza buona per un download automatico.",
+        "send_failed": "Impossibile inviare la versione al client di download."
+      },
+      "queued_hint": "Hubarr cercherà questo libro automaticamente.",
+      "retry": "{reason} Prossimo tentativo il {date, date, medium} alle {date, time, short}.",
+      "gave_up": "{reason} Nessun tentativo automatico dal {date, date, medium}: usa Cerca per cercare di nuovo.",
+      "search_missing": "Cerca i mancanti",
+      "search_missing_hint": "Cerca subito i libri seguiti, usciti e mancanti, e scarica la versione migliore.",
+      "queued": "{count, plural, =0 {Nessun libro mancante da cercare} one {# libro in ricerca} other {# libri in ricerca}}"
+    },
+    "queue": {
+      "title": "Coda degli audiolibri",
+      "empty": "Niente nella coda degli audiolibri.",
+      "unreachable": "Avanzamento sconosciuto: {clients} non ha risposto.",
+      "series": "{name} n. {sequence}",
+      "eta": "{eta} rimanenti",
+      "percent": "{percent} %",
+      "progress": "Avanzamento del download di {title}",
+      "remove_open": "Rimuovi dalla coda",
+      "remove_msg": "Rimuovere «{title}» dal client di download?",
+      "delete_files": "Elimina anche i file scaricati",
+      "remove": "Rimuovi",
+      "remove_search": "Rimuovi e cerca un'altra versione",
+      "removed": "«{title}» rimosso dalla coda.",
+      "searching": "«{title}» rimosso: ricerca di un'altra versione.",
+      "not_searched": "«{title}» rimosso. Nessuna ricerca avviata: il libro non è più seguito o è già in BookOrbit.",
+      "remove_failed": "Impossibile rimuovere il download.",
+      "not_found": "Questo download non è più nella coda.",
+      "importing": "Il libro è in corso di importazione in BookOrbit: attendi la fine dell'importazione.",
+      "state": {
+        "downloading": "In download",
+        "queued": "In coda",
+        "paused": "In pausa",
+        "stalled": "Bloccato",
+        "completed": "In attesa di importazione",
+        "importing": "Importazione in corso",
+        "import_failed": "Importazione non riuscita"
+      }
     }
   }
 }

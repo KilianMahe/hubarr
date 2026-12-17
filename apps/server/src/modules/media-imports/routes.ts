@@ -22,7 +22,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
-import { listDevices } from '../notifications/web-push';
+import { reach } from '../notifications/reach';
 import {
   FollowError,
   addFollow,
@@ -33,6 +33,7 @@ import {
   removeFollowById,
 } from './follows';
 import { listImportSources } from './sources';
+import { followRecipients } from './watcher';
 
 const BASE = '/api/profil/suivis';
 const idParams = z.object({ id: z.coerce.number().int().positive() });
@@ -65,7 +66,11 @@ export const mediaImportRoutes: FastifyPluginAsync = async (instance) => {
 
   const state = (request: FastifyRequest, ref: ImportFollowRef): ImportFollowState => {
     const id = userId(request);
-    return { following: isFollowing(app.db, id, ref), devices: listDevices(app.db, id).length };
+    const source = { service: IMPORT_FOLLOW_SERVICE[ref.kind], slug: ref.slug };
+    return {
+      following: isFollowing(app.db, id, ref),
+      recipients: reach(followRecipients(app.db, id, source)),
+    };
   };
 
   const list = (request: FastifyRequest) => ({ follows: listFollows(app.db, userId(request)) });

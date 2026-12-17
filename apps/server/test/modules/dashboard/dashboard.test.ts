@@ -33,6 +33,12 @@ afterEach(async () => {
 });
 
 const fanart = (url: string) => [{ coverType: 'fanart', remoteUrl: url }];
+/** Film manquant sorti en numérique (compté par « À traiter », #564). */
+const released = (id: number) => ({
+  id,
+  status: 'released',
+  digitalRelease: '2024-03-01T00:00:00Z',
+});
 
 describe('page', () => {
   it('disposition, services utilisables et watchlist sans appel aux services', async () => {
@@ -283,17 +289,52 @@ describe('cartes', () => {
 
   it('« À traiter » : manquants surveillés par instance, sources injoignables ignorées', async () => {
     env = await mediaEnv();
-    env.up.radarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 12 } });
+    env.up.radarr.on('GET /api/v3/wanted/missing', {
+      body: { totalRecords: 2, records: [released(1), released(2)] },
+    });
     env.up.radarr4k.on('GET /api/v3/wanted/missing', { status: 500, text: 'boom' });
     env.up.sonarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 0 } });
     const body = (
       await env.browser.get('/api/tableau-de-bord/widget/attention')
     ).json<DashboardAttention>();
     expect(body).toEqual({
-      missing: [{ service: 'radarr', slug: env.radarr.slug, name: 'Films', count: 12 }],
+      missing: [{ service: 'radarr', slug: env.radarr.slug, name: 'Films', count: 2 }],
       indexers: null,
       stalled: [],
     });
+  });
+
+  it('« À traiter » : seuls comptent les films sortis en numérique ou en physique (#564)', async () => {
+    env = await mediaEnv();
+    const future = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    env.up.radarr.on('GET /api/v3/wanted/missing', {
+      body: {
+        totalRecords: 5,
+        records: [
+          { id: 1, status: 'announced', digitalRelease: future },
+          // Sorti pour Radarr, mais seulement en salles.
+          { id: 2, status: 'released', inCinemas: '2024-01-01T00:00:00Z' },
+          { id: 3, status: 'inCinemas', digitalRelease: '2024-03-01T00:00:00Z' },
+          { id: 4, status: 'released', physicalRelease: '2024-04-01T00:00:00Z' },
+          { id: 5, status: 'announced' },
+        ],
+      },
+    });
+    // Que des annoncés : l'instance n'apparaît pas.
+    env.up.radarr4k.on('GET /api/v3/wanted/missing', {
+      body: { totalRecords: 1, records: [{ id: 6, status: 'announced', physicalRelease: future }] },
+    });
+    env.up.sonarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 0 } });
+    const body = (
+      await env.browser.get('/api/tableau-de-bord/widget/attention')
+    ).json<DashboardAttention>();
+    expect(body.missing).toEqual([
+      { service: 'radarr', slug: env.radarr.slug, name: 'Films', count: 2 },
+    ]);
+    // Liste complète lue (une page de 2 000), pas seulement `totalRecords`.
+    expect(env.up.radarr.callsTo('GET /api/v3/wanted/missing')[0]?.query.get('pageSize')).toBe(
+      '2000',
+    );
   });
 
   it('« À traiter » : un compte ne voit que les instances qu’il peut modifier (#413)', async () => {
@@ -304,8 +345,8 @@ describe('cartes', () => {
         [`sonarr:${sonarr.slug}`]: 'write',
       }),
     });
-    env.up.radarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 12 } });
-    env.up.radarr4k.on('GET /api/v3/wanted/missing', { body: { totalRecords: 1 } });
+    env.up.radarr.on('GET /api/v3/wanted/missing', { body: { records: [released(1)] } });
+    env.up.radarr4k.on('GET /api/v3/wanted/missing', { body: { records: [released(2)] } });
     env.up.sonarr.on('GET /api/v3/wanted/missing', { body: { totalRecords: 3 } });
     const body = (
       await env.browser.get('/api/tableau-de-bord/widget/attention')

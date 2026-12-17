@@ -1,0 +1,98 @@
+# Connect BookOrbit
+
+[BookOrbit](https://github.com/bookorbit/bookorbit) is a self-hosted reading server for ebooks and audiobooks. Hubarr reads it to browse your libraries in its pages of **Books**, to show your latest books and your reading in progress on the [home page](./dashboard.md), and follows its state and updates on the [Monitoring](./monitoring.md) page. Its page in **Requests** lists the book requests of your BookOrbit users and lets you approve or reject them: that is the only change Hubarr ever makes in BookOrbit. BookOrbit **3.12 and later** is supported. With their own personal API key, each account sees its reading statistics in the **My BookOrbit** tab of the [Activity](./activity.md#one-page-merged-data) page.
+
+## Configure the service
+
+1. In BookOrbit, create an **API key** (it starts with `bok_`). A **read-only** key is enough, and it can be limited to some libraries: Hubarr then only sees those. For the [book requests](#book-requests), give the key the **Manage book requests** permission; to approve and reject requests from Hubarr, the key must also be **read and write**. To [import audiobooks](./audible.md#import-into-bookorbit), the key must be **read and write** with the **Upload** permission (and **Edit metadata** to receive the Audible ASIN, series and book number).
+2. In Hubarr, open **Settings → Services → BookOrbit** and enter the **URL** as Hubarr reaches it (for example `http://bookorbit:3000` when both containers share a Docker network) and the API key.
+3. **Test** checks the key, then save.
+
+The test warns, without refusing the key, when it grants more than Hubarr needs:
+
+- **write access**: the key can change your reading progress and your books, but neither manages book requests nor uploads audiobooks, the only things Hubarr writes; a read-only key is enough;
+- **administrator key**: the key opens BookOrbit's administration.
+
+Access is granted in **Settings → Users** like the other services: **Read** shows the BookOrbit pages, widgets and tile, and the book requests; **Write** also lets the account approve and reject requests, and import audiobooks.
+
+## Home page
+
+Two widgets, in the **Books** group of **Add a widget** (they are not in the default layout):
+
+- **Recent books**: the last 20 books added to BookOrbit, most recent first, as a row of covers with the author and the format (ebook or audiobook);
+- **Reading in progress**: the ebooks you are reading and the audiobooks you are listening to, last read first, with a progress bar under each cover.
+
+The **Indicators** widget also gets a **Books** tile: the number of books in your libraries, split between ebooks and audiobooks. A book counts as an audiobook when its main file is an audio file (M4B, MP3, M4A, Opus, Ogg, FLAC).
+
+Some details:
+
+- the widgets and the tile follow the BookOrbit user that owns the API key: its libraries and its reading;
+- a book whose files are missing from the disk is left out;
+- covers are served by Hubarr, never by BookOrbit directly; a book without a cover shows a book or headphones icon;
+- a cover opens the book's BookOrbit page;
+- BookOrbit is read at most once a minute; **Reading in progress** is refreshed every minute while the page is open;
+- a widget with nothing to show (no book, no reading in progress) hides itself.
+
+## BookOrbit pages
+
+In the menu, **Books** works like the Radarr instances: with [Chaptarr](./chaptarr.md) also shown, it is a group with one row for **Chaptarr**, one for **BookOrbit** and one for [Audible](./audible.md); with only one of them, **Books** opens it directly. On the BookOrbit pages (`/livres/bookorbit`), a selector next to **Books** in the header switches to Chaptarr or Audible; on mobile, the title reads **Books** and the selector sits under it.
+
+BookOrbit has four tabs (on mobile, in the row of tabs under the title):
+
+- **Books** (`/livres/bookorbit`): your BookOrbit libraries, 48 books per page, with a search box (title or author; at the top of the screen on mobile), the **reading status** (**All**, **Unread**, **Reading**, **Want to read**, **Finished**), the **media type** (**All**, **Books** for ebooks, **Audiobooks**), the **library** when BookOrbit has several, and the **sort** (**Recently added**, **Title**, **Author**, **Last read**). Four views: **Grid**, **Wall** (smaller covers without captions), **Extended** (one row per book with its authors, year, series and book number, media type, reading status and progress) or **Table**; the tab opens on the view chosen in your **profile** (**Profile → Display preferences**; by default the grid, on mobile too), and a view picked on the page only lasts for the current visit;
+- **Reading** (`/livres/bookorbit/lecture`): three shelves, **Reading now** (with the progress under each cover), **Next in series** and **Want to read**;
+- **Authors** (`/livres/bookorbit/auteurs`): every author, with their portrait when BookOrbit has one (else the cover of one of their books) and their number of books;
+- **Series** (`/livres/bookorbit/series`): every series, with its authors, its number of books and how many you have read.
+
+**Authors** and **Series** have a search box and three sorts: **Name**, **Most books**, **Recently added**. The criteria of every tab are kept in the address, so a filtered list can be bookmarked or shared. Both tabs offer the same views as the **Books** tab (**Grid**, **Wall**, **Extended**, **Table**) and open on the view chosen for BookOrbit in your **profile**.
+
+A book opens its page (`/livres/bookorbit/<id>`): cover, authors, series and book number, year, duration (audiobooks) or pages, narrators, then its description, a **Reading** card (progress, start and finish dates) and a **Details** card (library, formats, files, size, publisher, language, ISBN, genres, tags, date added). The series opens its own page (`/livres/bookorbit/series/<id>`) with its books in series order and how many you have read; an author opens theirs (`/livres/bookorbit/auteurs/<id>`) with the author's portrait, description and books (up to 100 books on each page).
+
+Apart from the requests, Hubarr only reads BookOrbit: reading, changing your progress or a status stays in BookOrbit. File paths on the BookOrbit server are never shown.
+
+On a [Chaptarr](./chaptarr.md#book-page) book's page, **In BookOrbit** shows when the book is also in BookOrbit, with your progress, and opens its BookOrbit page.
+
+## Book requests
+
+In the menu, **Requests** works like **Books**: with [Seerr](./seerr.md) also shown, it is a group with one row for **Seerr** and one for **BookOrbit**; with only one of them, **Requests** opens it directly. The BookOrbit requests page (`/demandes/bookorbit`) is titled **Requests**, with BookOrbit and the number of requests to handle under the title, like the Seerr requests; when both are shown, a selector there switches between Seerr and BookOrbit (on mobile, under the title).
+
+The page shows BookOrbit's approval queue in four sections, each with its number of requests: **To handle** (pending requests, oldest first, approved requests not yet searched, and requests that failed or need a check in BookOrbit), **In progress** (searching, downloading with its progress, importing), **Available** and **Closed** (rejected or cancelled); the last three show the most recent first. A search box (title or author; at the top of the screen on mobile) and the **media type** (**All**, **Books**, **Audiobooks**) narrow the list, 20 requests per page.
+
+Each request shows its title, authors, series, year, format, who asked for it and when, and the requester's note. A request that reached your library opens the book's page.
+
+For a pending request, an account with **Write** access to BookOrbit gets:
+
+- a **library** selector, set to the library the requester chose (or to your only library); left empty, BookOrbit uses its default destination, and asks you to pick a library when it has none;
+- **Approve**: BookOrbit then searches for the book and downloads it into that library;
+- **Reject**: a confirmation window takes an optional note, shown to the requester in BookOrbit.
+
+Every decision is recorded in the [activity log](./settings.md#activity-log). Requests are only created in BookOrbit.
+
+The page needs an API key with the **Manage book requests** permission: without it, the page explains how to fix the key. With a read-only key, the requests are listed but the decisions stay in BookOrbit, which the page says above the list. Covers come from your library only: a request whose book is not in BookOrbit yet shows an icon, never a picture from another site.
+
+Two [notification](./notifications.md) events, off by default, follow the requests, checked every 2 minutes: **New book request (BookOrbit)** for each new pending request (sent to accounts with **Write** access to BookOrbit for browser notifications), and **Requested book available (BookOrbit)** when a request reaches your library. Clicking them opens the BookOrbit requests page.
+
+## Reading statistics
+
+The **My BookOrbit** tab of the [Activity](./activity.md) page (`/activite/mon-bookorbit`) shows your own reading and listening statistics, read from BookOrbit with **your personal API key**, over the libraries of that key. The key set in **Settings → Services → BookOrbit** stays the one of the widgets, the pages and the requests: it is not used here.
+
+To add your key, create an API key in BookOrbit while signed in with **your own** BookOrbit account (a **read-only** key is enough), then paste it in the **BookOrbit** card of your **profile** and click **Save**. Hubarr checks it with BookOrbit first: a key BookOrbit refuses is not saved. The card then shows the BookOrbit account of the key; the key itself is never shown again. **Remove key** deletes it, and the tab and the widget go away.
+
+The tab shows:
+
+- six tiles: reading time today and over the last 7 days (with the change from the 7 days before), the current streak of reading days (with the longest one of the year), the number of reading days over the year, the books finished (with the books in progress) and the average progress of the books you opened;
+- the reading time per day over the last 30 days;
+- a heatmap of the year, one square per day, darker on the days you read the most; hovering a day gives its reading time and its number of sessions.
+
+A **Reading statistics** widget, in the **Books** group of **Add a widget**, shows the current streak, the reading time of the last 7 days and the reading per day over 30 days (only the chart on a one-row widget); its link opens the tab.
+
+Some details:
+
+- the **BookOrbit** card of the profile is offered to accounts with at least the [**Personal**](./users.md#access-levels) access level on BookOrbit; the tab and the widget only show once a personal key is saved. **Personal** gives nothing else: the **Books** and **Requests** pages of BookOrbit need **Read** access. With only this tab, the **Activity** page shows it alone;
+- days follow BookOrbit's calendar; the current streak counts from today, or from yesterday while nothing has been read today;
+- BookOrbit is read at most once a minute;
+- with no reading over the year, the tab says so instead of showing empty charts.
+
+## Monitoring
+
+BookOrbit shows up on the [Monitoring](./monitoring.md) page: its status (the check validates the API key), its version and the updates published on GitHub.

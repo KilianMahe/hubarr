@@ -38,7 +38,7 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 
 | Family | Services |
 | --- | --- |
-| Libraries | **Radarr**, **Sonarr**, **Lidarr** (several instances each), **Chaptarr** (books and audiobooks), **Audible** (announced and released audiobooks of followed series) |
+| Libraries | **Radarr**, **Sonarr**, **Lidarr** (several instances each), **Chaptarr** (books and audiobooks), **Audible** (announced and released audiobooks of followed series), **BookOrbit** (library, reading in progress, series and authors) |
 | Indexers and subtitles | **Prowlarr**, **Bazarr** |
 | Downloads | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Requests | **Seerr** (Jellyseerr, Overseerr) |
@@ -106,6 +106,7 @@ services:
       PGID: 1000
     volumes:
       - hubarr_data:/data       # database, backup and avatars
+      # - /srv/downloads:/media/downloads:ro   # optional: audiobook import into BookOrbit
     ports:
       - '7070:7070'
 

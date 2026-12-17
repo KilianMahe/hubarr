@@ -6,10 +6,10 @@ import type { BootstrapServices } from '@hubarr/shared';
 import { defaultDisplayValues } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { useRoute } from 'vue-router';
-import { DISCOVER_TABS, visibleBottomNav } from '../src/app/home-tabs';
-import { bottomNavActive } from '../src/app/navigation';
+import { DISCOVER_TABS, visibleRouteTabs } from '../src/app/home-tabs';
+import { routeTabActive } from '../src/app/navigation';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
-import { RADARR_BOTTOM_NAV } from '../src/features/movies/radarr-pages';
+import { RADARR_ROUTE_TABS } from '../src/features/movies/radarr-pages';
 import {
   ADMIN,
   bootstrapOf,
@@ -51,7 +51,7 @@ function servicesOf(overrides: Partial<BootstrapServices> = {}): BootstrapServic
 type Route = ReturnType<typeof useRoute>;
 const routeNamed = (name: string) => ({ name }) as unknown as Route;
 const names = (services: BootstrapServices, isAdmin = true) =>
-  visibleBottomNav(DISCOVER_TABS, { services, isAdmin, can: () => true }).map(
+  visibleRouteTabs(DISCOVER_TABS, { services, isAdmin, can: () => true }).map(
     (item) => item.to.name,
   );
 
@@ -71,17 +71,17 @@ describe('onglets de Découvrir', () => {
 
   it('laisse intactes les barres sans condition (services)', () => {
     expect(
-      visibleBottomNav(RADARR_BOTTOM_NAV, {
+      visibleRouteTabs(RADARR_ROUTE_TABS, {
         services: servicesOf({ states: {} }),
         isAdmin: true,
         can: () => true,
       }),
-    ).toHaveLength(RADARR_BOTTOM_NAV.length);
+    ).toHaveLength(RADARR_ROUTE_TABS.length);
   });
 
   it('explorateur et watchlist ont chacun leur onglet', () => {
     const active = (name: string) =>
-      DISCOVER_TABS.filter((item) => bottomNavActive(item, routeNamed(name))).map(
+      DISCOVER_TABS.filter((item) => routeTabActive(item, routeNamed(name))).map(
         (item) => item.to.name,
       );
     expect(active('tmdb')).toEqual(['tmdb']);
@@ -103,7 +103,6 @@ describe('shell', () => {
     );
     await settle();
     expect(wrapper.find('[data-test="home-tabs"]').exists()).toBe(false);
-    expect(wrapper.find('[data-test="service-bottom-nav"]').exists()).toBe(false);
     const calendar = wrapper.get('[data-drawer-item="calendar"]');
     expect(calendar.text()).toBe('Calendar');
     expect(calendar.classes()).toContain('v-list-item--active');

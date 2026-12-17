@@ -21,7 +21,6 @@ const COLORS = {
   up: 'success',
   slow: 'warning',
   very_slow: 'warning',
-  degraded: 'warning',
   down: 'error',
 } as const;
 const query = useQuery({

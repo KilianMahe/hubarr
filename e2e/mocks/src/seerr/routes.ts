@@ -6,7 +6,8 @@
 // pour vérifier le masquage de Hubarr), serveurs Radarr/Sonarr, règles,
 // tâches, cache, journaux. État en mémoire, réinitialisé par `POST /__reset` ;
 // `POST /__request` ajoute une demande d'un utilisateur (notification
-// « Nouvelle demande Seerr », #356).
+// « Nouvelle demande Seerr », #356) ; `POST /__settings-down` coupe la
+// connexion de `GET /settings/radarr` (Seerr injoignable par moments, #547).
 
 import type { FastifyPluginAsync } from 'fastify';
 
@@ -159,13 +160,19 @@ const TMDB: Record<string, Row> = {
 
 export const seerrMock: FastifyPluginAsync = async (app) => {
   let state = initialState();
+  let settingsDown = false;
   app.addHook('onRequest', async (request, reply) => {
-    if (/\/__(reset|request)$/.test(request.url)) return;
+    if (/\/__(reset|request|settings-down)$/.test(request.url)) return;
     if (request.headers['x-api-key'] !== SEERR_API_KEY)
       await reply.code(401).send({ message: 'Unauthorized' });
   });
   app.post('/__reset', async () => {
     state = initialState();
+    settingsDown = false;
+    return { ok: true };
+  });
+  app.post('/__settings-down', async () => {
+    settingsDown = true;
     return { ok: true };
   });
   // Corps facultatif (suivi des demandes, #380) : média, statut de la demande
@@ -399,7 +406,13 @@ export const seerrMock: FastifyPluginAsync = async (app) => {
     libraries: [{ id: 'l1', name: 'Films', type: 'movie', enabled: true }],
   }));
   app.post('/api/v1/settings/jellyfin/sync', async () => ({}));
-  app.get('/api/v1/settings/radarr', async () => state.radarr);
+  app.get('/api/v1/settings/radarr', async (request, reply) => {
+    if (!settingsDown) return state.radarr;
+    // Connexion coupée sans réponse : erreur réseau côté Hubarr.
+    reply.hijack();
+    request.raw.socket.destroy();
+    return reply;
+  });
   app.get('/api/v1/settings/sonarr', async () => []);
   app.put<{ Params: { id: string }; Body: Row }>(
     '/api/v1/settings/radarr/:id',

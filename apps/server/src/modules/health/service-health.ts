@@ -3,8 +3,6 @@
 // `classifyLatency`, `isHealthy` et `invalidate`.
 //
 // - non configuré (ou désactivé) → `null`, sans aucune sonde (issue #9) ;
-// - disjoncteur ouvert → `degraded` (verdict « injoignable » encore récent,
-//   pas de nouvelle sonde) ;
 // - sonde en échec → `down` ;
 // - sonde réussie → `up` (≤ 750 ms), `slow` (≤ 2 s) ou `very_slow`.
 //
@@ -12,7 +10,11 @@
 // requêtes (le pool partagé de l'original) ; deux appels simultanés ne lancent
 // qu'une sonde. Une sonde qui ne parvient pas à se connecter ouvre le
 // disjoncteur, comme le `ping()` des clients d'origine ; une sonde réussie le
-// referme.
+// referme. Un disjoncteur ouvert n'empêche pas la sonde (#547) : il a pu
+// l'être par un seul appel ordinaire en échec (délai de connexion dépassé
+// pendant une rafale), et l'état affiché pendant le push suivant (60 s) doit
+// venir d'une vraie mesure. La sonde ne passe pas par le disjoncteur et dure au
+// plus son propre délai ; les appels ordinaires restent coupés pendant 10 s.
 
 import { isInstanceType, type ServiceId } from '@hubarr/shared';
 import type { Db } from '../../db/client';
@@ -26,7 +28,7 @@ import {
   type DiagnoseDeps,
 } from '../services/diagnose';
 
-export const SERVICE_STATUSES = ['up', 'slow', 'very_slow', 'down', 'degraded'] as const;
+export const SERVICE_STATUSES = ['up', 'slow', 'very_slow', 'down'] as const;
 export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
 
 export interface StatusResult {
@@ -131,7 +133,6 @@ export class ServiceHealthMonitor {
 
   async #compute(service: ServiceId, instance: string | undefined): Promise<StatusResult> {
     if (!this.isConfigured(service)) return { status: null, latencyMs: null };
-    if (this.#deps.health.isDown(service, instance)) return { status: 'degraded', latencyMs: null };
     const result = await this.#ping(service, instance);
     if (result === null) return { status: null, latencyMs: null };
     if (!result.ok) return { status: 'down', latencyMs: null };

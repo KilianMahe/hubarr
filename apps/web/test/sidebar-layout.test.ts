@@ -143,7 +143,7 @@ describe('fenêtre « Dans le menu » du profil', () => {
     watchlist: { count: 0, recent: [] },
   };
 
-  it('masque, réordonne au clavier, enregistre pour le compte ; la barre latérale suit', async () => {
+  it('masque, réordonne au clavier, enregistre pour le compte ; la barre latérale suit, focus rendu', async () => {
     let saved: UserPreferences | null = null;
     fakeFetch({
       'GET /api/profil': () => ({ body: profile }),
@@ -159,7 +159,9 @@ describe('fenêtre « Dans le menu » du profil', () => {
     await settle();
     const setting = wrapper.get('[data-test="sidebar-setting"]');
     expect(setting.get('[data-test="sidebar-summary"]').text()).toBe('Par défaut');
-    await setting.get('[data-test="sidebar-edit"]').trigger('click');
+    const edit = setting.get<HTMLElement>('[data-test="sidebar-edit"]');
+    edit.element.focus();
+    await edit.trigger('click');
     await settle();
     const dialog = () => document.querySelector<HTMLElement>('[data-test="sidebar-dialog"]');
     const click = async (selector: string) => {
@@ -180,6 +182,8 @@ describe('fenêtre « Dans le menu » du profil', () => {
     await click('[data-sidebar-section="infrastructure"] [data-test="sidebar-section-up"]');
     await click('[data-sidebar-section="pipeline"] [data-test="sidebar-section-toggle"]');
     expect(dialog()?.querySelector('[data-test="sidebar-section-hidden"]')).not.toBeNull();
+    // Enregistrer au clavier : le focus est dans la fenêtre.
+    dialog()?.querySelector<HTMLElement>('[data-test="sidebar-save"]')?.focus();
     await click('[data-test="sidebar-save"]');
     expect(saved).toEqual({
       ...DEFAULT_USER_PREFERENCES,
@@ -205,6 +209,8 @@ describe('fenêtre « Dans le menu » du profil', () => {
       },
     });
     expect(session.userPreferences.sidebar.hiddenItems).toEqual(['seerr']);
+    // Fenêtre fermée : le focus revient au bouton d'ouverture (#560).
+    expect(document.activeElement).toBe(edit.element);
     const drawer = wrapper.get('[data-test="nav-drawer"]');
     const items = drawer
       .findAll('[data-drawer-item]')

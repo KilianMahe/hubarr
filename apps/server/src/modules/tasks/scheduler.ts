@@ -2,8 +2,8 @@
 // Planificateur des tâches de Hubarr (Paramètres › Tâches planifiées).
 //
 // Chaque tâche a ses réglages (`task_<id>` : activation, horaire ; désactivée
-// par défaut) et son dernier passage (`task_<id>_last_run`) dans la table
-// `setting`. Deux horaires :
+// par défaut, sauf `audiobook_import` et `audiobook_search`) et son dernier
+// passage (`task_<id>_last_run`) dans la table `setting`. Deux horaires :
 // - `interval` : la tâche repasse `intervalMinutes` après la fin du passage
 //   précédent, ou après l'enregistrement de ses réglages ; un redémarrage de
 //   l'application repart d'un intervalle complet ;
@@ -48,6 +48,10 @@ const RUNNERS: Record<ScheduledTaskId, TaskRunner> = {
   orphan_files: (app) => app.orphans.run(),
   plex_metadata_refresh: refreshPlexMetadata,
   plex_episode_tba_refresh: refreshPlexTbaEpisodes,
+  // Passage planifié ou « Lancer » : fait même tâche désactivée (le sondeur, lui, la suit).
+  audiobook_import: (app) => app.audiobookImports.tick(true),
+  // Idem pour la recherche automatique des livres audio (#512).
+  audiobook_search: (app) => app.audiobookSearch.tick(true),
 };
 
 const configKey = (id: ScheduledTaskId) => `task_${id}` as const;

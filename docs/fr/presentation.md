@@ -39,7 +39,7 @@ Hubarr ne remplace aucun de ces services : il les **pilote** par leurs API. Il a
 | **Administrateur** | Créé par l'assistant d'installation | Tout : configuration des services, paramètres, administration de Radarr/Sonarr/Prowlarr/Bazarr/Seerr, clients de téléchargement, ajouts et suppressions |
 | **Utilisateur**    | Créé par un administrateur          | Les services que l'administrateur lui ouvre, en lecture seule, en demande (Seerr) ou en lecture et écriture, par service et par instance Radarr/Sonarr  |
 
-Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([Utilisateurs et accès](./utilisateurs.md)). Chaque compte gère son **profil** (nom affiché, e-mail, mot de passe, avatar) et ses **préférences d'affichage** : la vue d'ouverture des bibliothèques Radarr et Sonarr, la vue et le filtre de la liste des torrents, le tri de la page Téléchargements, le **rafraîchissement** et les entrées du **dock** mobile. Ces préférences suivent le compte sur tous ses appareils.
+Les comptes et leurs accès se gèrent dans **Paramètres → Utilisateurs** ([Utilisateurs et accès](./utilisateurs.md)). Chaque compte gère son **profil** (nom affiché, e-mail, mot de passe, avatar) et ses **préférences d'affichage** : la vue d'ouverture des bibliothèques Radarr et Sonarr et des pages de livres (Chaptarr, BookOrbit, Audible), la vue et le filtre de la liste des torrents, le tri de la page Téléchargements, le **rafraîchissement** et les entrées du **dock** mobile. Ces préférences suivent le compte sur tous ses appareils.
 
 Le **rafraîchissement** règle la fréquence de relecture des données en direct de chaque page :
 

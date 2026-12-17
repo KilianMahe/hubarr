@@ -6,21 +6,21 @@
 // masquée, sans icône, libellés courts (`shortLabelKey`) dont le nom
 // accessible reste le libellé complet. Un onglet à menu (groupe des
 // paramètres d'un service) ouvre la liste de ses pages ; un compteur
-// (`badge`) suit le libellé. Les `data-test` des onglets sont ceux de
-// l'ancienne barre basse du service (`bottom-nav-<clé>` ou `testId`).
+// (`badge`) suit le libellé. `data-test` des onglets : `route-tab-<clé>`
+// ou leur `testId`.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import { bottomNavActive, bottomNavMenuActive, type BottomNavItem } from '../app/navigation';
+import { routeTabActive, routeTabMenuActive, type RouteTab } from '../app/navigation';
 import { msKeyboardArrowDown } from './symbols';
 
-const props = defineProps<{ items: BottomNavItem[] }>();
+const props = defineProps<{ items: RouteTab[] }>();
 const { t } = useI18n();
 const route = useRoute();
-const active = computed(() => props.items.find((item) => bottomNavActive(item, route)) ?? null);
-const testId = (item: BottomNavItem) => item.testId ?? `bottom-nav-${item.labelKey}`;
+const active = computed(() => props.items.find((item) => routeTabActive(item, route)) ?? null);
+const testId = (item: RouteTab) => item.testId ?? `route-tab-${item.labelKey}`;
 /** Libellé affiché : court, s'il existe. */
-const shown = (item: BottomNavItem) => t(item.shortLabelKey ?? item.labelKey);
+const shown = (item: RouteTab) => t(item.shortLabelKey ?? item.labelKey);
 </script>
 
 <template>
@@ -51,7 +51,7 @@ const shown = (item: BottomNavItem) => t(item.shortLabelKey ?? item.labelKey);
             :replace="entry.replace === true"
             :prepend-icon="entry.icon"
             :title="t(entry.labelKey)"
-            :active="bottomNavMenuActive(entry, route)"
+            :active="routeTabMenuActive(entry, route)"
             color="primary"
             :data-test="entry.testId ?? `admin-link-${entry.id}`"
           />

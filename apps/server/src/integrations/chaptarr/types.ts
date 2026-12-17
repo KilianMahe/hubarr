@@ -11,6 +11,7 @@ export type ChaptarrBookResource = Schemas['BookResource'];
 export type ChaptarrBookFileResource = Schemas['BookFileResource'];
 export type ChaptarrQueueResource = Schemas['QueueResource'];
 export type ChaptarrMediaCover = Schemas['MediaCover'];
+export type ChaptarrSeriesResource = Schemas['SeriesResource'];
 export type ChaptarrQualityProfileResource = Schemas['QualityProfileResource'];
 export type ChaptarrMetadataProfileResource = Schemas['MetadataProfileResource'];
 export type ChaptarrRootFolderResource = Schemas['RootFolderResource'];

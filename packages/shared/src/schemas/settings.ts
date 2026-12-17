@@ -12,6 +12,7 @@ import {
   DIAGNOSIS_CATEGORIES,
   INSTANCE_TYPES,
   INTERNAL_FEATURES,
+  SERVICE_TEST_WARNINGS,
   isInstanceType,
   type FlatServiceId,
 } from '../constants/service-settings';
@@ -24,6 +25,7 @@ import {
 } from './preferences';
 import { exportCountsSchema } from './backup';
 import { audibleSettingsSchema } from './audible';
+import { audiobookSettingsSchema } from './audiobooks';
 
 const FLAT_SERVICE_IDS = SERVICE_IDS.filter((id): id is FlatServiceId => !isInstanceType(id));
 
@@ -86,6 +88,8 @@ export const settingsResponseSchema = z.object({
   backup: exportCountsSchema,
   /** Réglages du service Audible (#459). */
   audible: audibleSettingsSchema,
+  /** Réglages de la chaîne « Livres audio » (#510). */
+  audiobooks: audiobookSettingsSchema,
 });
 export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
 
@@ -115,6 +119,7 @@ export const settingsSaveRequestSchema = z.object({
   display: displayPatchSchema.optional(),
   dashboard: dashboardLayoutRequestSchema.optional(),
   audible: audibleSettingsSchema.partial().optional(),
+  audiobooks: audiobookSettingsSchema.partial().optional(),
 });
 export type SettingsSaveRequest = z.infer<typeof settingsSaveRequestSchema>;
 
@@ -134,6 +139,11 @@ export const serviceTestResponseSchema = z.object({
   service: z.string(),
   category: z.enum(DIAGNOSIS_CATEGORIES),
   http: z.number().int().nullable(),
+  /**
+   * Connexion réussie mais clé plus permissive que nécessaire (BookOrbit,
+   * #507) : clé en écriture ou administrateur. Absent sans avertissement.
+   */
+  warnings: z.array(z.enum(SERVICE_TEST_WARNINGS)).optional(),
 });
 export type ServiceTestResponse = z.infer<typeof serviceTestResponseSchema>;
 

@@ -60,6 +60,7 @@ export default {
           { text: 'Collegare Lidarr', link: '/lidarr' },
           { text: 'Collegare Chaptarr', link: '/chaptarr' },
           { text: 'Seguire le uscite Audible', link: '/audible' },
+          { text: 'Collegare BookOrbit', link: '/bookorbit' },
           { text: 'Collegare Prowlarr', link: '/prowlarr' },
           { text: 'Collegare Bazarr', link: '/bazarr' },
           { text: 'Collegare qBittorrent', link: '/qbittorrent' },

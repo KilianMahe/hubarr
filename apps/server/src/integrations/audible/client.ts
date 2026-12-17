@@ -5,6 +5,8 @@
 // - `search` : recherche par mots-clés (titre, auteur, série), par pertinence ;
 // - `searchAuthor` : livres d'un auteur (séries de l'auteur, #461) ;
 // - `product` : fiche d'un ASIN (avec ses `relationships` pour une série) ;
+// - `details` : fiche détaillée d'un tome (résumé, narrateurs, durée, langue,
+//   éditeur, version ; page d'un tome, #532) ;
 // - `products` : fiches par lots de 40 ASIN (limite de l'API) ;
 // - `seriesBooks` : une série et ses tomes (enfants `series` des
 //   `relationships`, avec leur numéro), triés par numéro ; une série sans
@@ -20,6 +22,7 @@ import {
   audibleDateKnown,
   audibleSequenceKey,
   audibleWebUrl,
+  type AudibleBookDetails,
   type AudibleMarket,
   type AudibleProduct,
 } from '@hubarr/shared';
@@ -81,6 +84,68 @@ export function parseAudibleProduct(raw: Raw, market: AudibleMarket): AudiblePro
         : [{ asin: seriesAsin, title: text(item.title), sequence: text(item.sequence) }];
     }),
     url: audibleWebUrl(market, asin),
+  };
+}
+
+/**
+ * Résumé HTML du catalogue (`publisher_summary`, sinon
+ * `merchandising_summary`) → texte brut : paragraphes et sauts de ligne
+ * gardés, balises retirées, entités courantes décodées.
+ */
+export function plainSummary(html: unknown): string | null {
+  const value = text(html);
+  if (value === null) return null;
+  const ENTITIES: Record<string, string> = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: '\u00a0',
+    laquo: '«',
+    raquo: '»',
+    lsquo: '‘',
+    rsquo: '’',
+    ldquo: '“',
+    rdquo: '”',
+    ndash: '–',
+    mdash: '—',
+    hellip: '…',
+  };
+  const plain = value
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li)>/gi, '\n\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (entity, name: string) => {
+      if (!name.startsWith('#')) return ENTITIES[name.toLowerCase()] ?? entity;
+      const hex = name[1] === 'x' || name[1] === 'X';
+      const code = hex ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
+      // Point de code hors Unicode : l'entité reste telle quelle.
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : entity;
+    })
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return plain === '' ? null : plain;
+}
+
+/** Fiche brute d'un tome → `AudibleBookDetails` (#532). */
+export function parseAudibleDetails(raw: Raw, product: AudibleProduct): AudibleBookDetails {
+  const runtime = raw.runtime_length_min;
+  const format = text(raw.format_type)?.toLowerCase();
+  return {
+    asin: product.asin,
+    summary: plainSummary(raw.publisher_summary) ?? plainSummary(raw.merchandising_summary),
+    authors: product.authors,
+    narrators: product.narrators,
+    runtimeMinutes:
+      typeof runtime === 'number' && Number.isInteger(runtime) && runtime > 0 ? runtime : null,
+    language: text(raw.language)?.toLowerCase() ?? null,
+    publisher: text(raw.publisher_name),
+    format: format === 'unabridged' || format === 'abridged' ? format : null,
+    series: product.series,
   };
 }
 
@@ -160,6 +225,12 @@ export class AudibleClient {
       });
     }
     return { product, raw };
+  }
+
+  /** Fiche détaillée d'un tome (#532) ; absent du marché : `UpstreamError` 404. */
+  async details(market: AudibleMarket, asin: string): Promise<AudibleBookDetails> {
+    const { product, raw } = await this.product(market, asin);
+    return parseAudibleDetails(raw, product);
   }
 
   async products(market: AudibleMarket, asins: readonly string[]): Promise<AudibleProduct[]> {

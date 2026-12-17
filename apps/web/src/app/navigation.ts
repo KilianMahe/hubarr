@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Navigation du shell : adresse de la documentation (les entrées de
-// service de la barre latérale sont dans `drawer.ts`) et onglets des barres basses mobiles.
+// service de la barre latérale sont dans `drawer.ts`) et onglets des pages d'un service (`RouteTabs`).
 
 import { LOCALE_INFO, matchLocale } from '@hubarr/shared';
 import type { AccessLevel, BootstrapServices, ServiceId } from '@hubarr/shared';
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router';
 
 /** Contexte d'affichage d'un onglet (services configurés, rôle, droits). */
-export interface BottomNavContext {
+export interface RouteTabsContext {
   services: BootstrapServices;
   isAdmin: boolean;
   /** Droit du compte sur un service (`useSessionStore().can`). */
   can: (service: ServiceId, slug: string | null, level: AccessLevel) => boolean;
 }
 
-/** Onglet de la barre basse d'un service (déclaré par la route, `meta.bottomNav`). */
-export interface BottomNavItem {
+/** Onglet des pages d'un service, sous le titre sur mobile (déclaré par la route, `meta.tabs`). */
+export interface RouteTab {
   labelKey: string;
   /** Libellé court des onglets en segmenté (« File » pour « File d'attente »). */
   shortLabelKey?: string;
@@ -28,7 +28,7 @@ export interface BottomNavItem {
   /** Remplace l'entrée de l'historique au lieu d'en ajouter une (sections d'une même page). */
   replace?: boolean;
   badge?: string | number;
-  /** `data-test` de l'onglet ; par défaut `bottom-nav-<labelKey>`. */
+  /** `data-test` de l'onglet ; par défaut `route-tab-<labelKey>`. */
   testId?: string;
   /** Onglet actif sur d'autres pages que la sienne (fiche → bibliothèque, administration → Serveur). */
   matches?: (route: RouteLocationNormalizedLoaded) => boolean;
@@ -36,13 +36,13 @@ export interface BottomNavItem {
    * Pages ouvertes par l'onglet dans un menu, au lieu d'une navigation directe
    * (groupes des paramètres d'un service) ; l'onglet est actif sur chacune.
    */
-  menu?: BottomNavMenuItem[];
+  menu?: RouteTabMenuItem[];
   /** Onglet affiché seulement si sa page est utilisable (groupe « Accueil »). */
-  visible?: (context: BottomNavContext) => boolean;
+  visible?: (context: RouteTabsContext) => boolean;
 }
 
-/** Entrée du menu d'un onglet de la barre basse. */
-export interface BottomNavMenuItem {
+/** Entrée du menu d'un onglet (groupes des paramètres d'un service). */
+export interface RouteTabMenuItem {
   /** Nom de la route (`data-test="admin-link-<id>"`). */
   id: string;
   labelKey: string;
@@ -57,23 +57,20 @@ export interface BottomNavMenuItem {
 }
 
 /** Entrée de menu active sur la route courante. */
-export function bottomNavMenuActive(
-  entry: BottomNavMenuItem,
+export function routeTabMenuActive(
+  entry: RouteTabMenuItem,
   route: RouteLocationNormalizedLoaded,
 ): boolean {
   return entry.active?.(route) ?? route.name === entry.id;
 }
 
 /** Onglet actif : sa page, une page de son menu, ou une page qu'il revendique (`matches`). */
-export function bottomNavActive(
-  item: BottomNavItem,
-  route: RouteLocationNormalizedLoaded,
-): boolean {
+export function routeTabActive(item: RouteTab, route: RouteLocationNormalizedLoaded): boolean {
   const own =
     route.name === item.to.name && (item.to.hash === undefined || route.hash === item.to.hash);
   return (
     own ||
-    item.menu?.some((entry) => bottomNavMenuActive(entry, route)) === true ||
+    item.menu?.some((entry) => routeTabMenuActive(entry, route)) === true ||
     item.matches?.(route) === true
   );
 }

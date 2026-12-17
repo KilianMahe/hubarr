@@ -11,9 +11,12 @@
 // `B2-Indexeur-Edit`, design/cinema/DESIGN.md §4 Indexeurs) : plein écran sur
 // mobile au lieu de la feuille du bas, avec un pied fixe de 84 px (boutons de
 // 48 px), titre en Sora 20 et Fermer rond partout.
+// Fermée par programme (Enregistrer…), elle rend le focus à l'élément qui
+// l'avait à l'ouverture (#560).
 import { computed, useSlots } from 'vue';
 import { useDisplay } from 'vuetify';
 import { VBottomSheet, VDialog } from 'vuetify/components';
+import { useReturnFocus } from '../app/return-focus';
 import DialogTitle from './DialogTitle.vue';
 
 const open = defineModel<boolean>({ required: true });
@@ -25,6 +28,7 @@ defineProps<{
   /** `data-test` de la carte (`responsive-dialog` par défaut). */
   dataTest?: string;
 }>();
+useReturnFocus(open);
 const slots = useSlots();
 const { smAndDown } = useDisplay();
 const tabbed = computed(() => slots.tabs !== undefined);

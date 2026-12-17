@@ -351,11 +351,14 @@ describe('suivis et sondeur', () => {
       importFollowStateSchema.parse(
         (await env.browser.get(`/api/profil/suivis/etat?kind=series&slug=${slug}&itemId=4`)).json(),
       );
-    expect(await state()).toEqual({ following: false, devices: 0 });
+    expect(await state()).toEqual({ following: false, recipients: { devices: 0, channels: 0 } });
 
     const added = await env.browser.post('/api/profil/suivis/add', { ...ref, title: 'Severance' });
     expect(added.statusCode).toBe(200);
-    expect(importFollowStateSchema.parse(added.json())).toEqual({ following: true, devices: 0 });
+    expect(importFollowStateSchema.parse(added.json())).toEqual({
+      following: true,
+      recipients: { devices: 0, channels: 0 },
+    });
     // Deuxième clic : pas de doublon.
     await env.browser.post('/api/profil/suivis/add', { ...ref, title: 'Severance' });
     const list = importFollowsResponseSchema.parse(
@@ -398,6 +401,67 @@ describe('suivis et sondeur', () => {
 
     const anonymous = new TestBrowser(() => env.app);
     expect((await anonymous.get('/api/profil/suivis')).statusCode).toBe(401);
+  });
+
+  it('état du suivi : destinataires réels, canaux pour un admin seulement (#504)', async () => {
+    env = await mediaEnv();
+    const db = env.database.db;
+    const slug = env.sonarr.slug;
+    const source = `sonarr:${slug}`;
+    const reader = await createUser(env.database, {
+      email: 'r@test',
+      password: 'password-123',
+      role: 'user',
+    });
+    grantPermissions(env.database, reader, { [source]: 'read' });
+    const readerBrowser = new TestBrowser(() => env.app);
+    await readerBrowser.login({ email: 'r@test', password: 'password-123' });
+    const recipientsOf = async (browser: TestBrowser) =>
+      importFollowStateSchema.parse(
+        (await browser.get(`/api/profil/suivis/etat?kind=series&slug=${slug}&itemId=4`)).json(),
+      ).recipients;
+
+    expect(await recipientsOf(env.browser)).toEqual({ devices: 0, channels: 0 });
+    // Canal désactivé ou sans l'événement : ignoré.
+    createChannel(db, {
+      name: 'off',
+      config: { type: 'ntfy', topic: 'off' },
+      events: { media_imported: { enabled: false } },
+    });
+    expect(await recipientsOf(env.browser)).toEqual({ devices: 0, channels: 0 });
+    // Canal ntfy actif avec l'événement, sans source cochée : le suivi d'un admin suffit.
+    createChannel(db, {
+      name: 'ntfy',
+      config: { type: 'ntfy', topic: 'hubarr' },
+      events: { media_imported: { enabled: true } },
+    });
+    expect(await recipientsOf(env.browser)).toEqual({ devices: 0, channels: 1 });
+    const added = await env.browser.post('/api/profil/suivis/add', {
+      kind: 'series',
+      slug,
+      itemId: 4,
+      title: 'Severance',
+    });
+    expect(importFollowStateSchema.parse(added.json()).recipients).toEqual({
+      devices: 0,
+      channels: 1,
+    });
+
+    // Compte non admin : jamais les canaux ; tous ses appareils, même sans l'événement coché.
+    expect(await recipientsOf(readerBrowser)).toEqual({ devices: 0, channels: 0 });
+    device(env, reader, 'reader', [], []);
+    expect(await recipientsOf(readerBrowser)).toEqual({ devices: 1, channels: 0 });
+    // Droit de lecture retiré : rien ne lui parviendrait (retrait toujours permis).
+    grantPermissions(env.database, reader, {});
+    const removed = await readerBrowser.post('/api/profil/suivis/remove', {
+      kind: 'series',
+      slug,
+      itemId: 4,
+    });
+    expect(importFollowStateSchema.parse(removed.json()).recipients).toEqual({
+      devices: 0,
+      channels: 0,
+    });
   });
 
   it('sources proposées aux canaux ; sources cochées enregistrées', async () => {

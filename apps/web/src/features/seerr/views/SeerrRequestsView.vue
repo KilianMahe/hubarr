@@ -22,11 +22,12 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { vWrite } from '../../../app/access';
 import { apiErrorText } from '../../../app/api/error-text';
-import { isConfigured } from '../../../app/services';
+import { isConfigured, shownRequestServices } from '../../../app/services';
 import { useSessionStore } from '../../../app/stores/session';
 import { useNotifyStore } from '../../../app/stores/notify';
 import { useHubarrTheme } from '../../../app/theme/controller';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
+import ServiceFamilySwitcher from '../../../components/ServiceFamilySwitcher.vue';
 import EmptyState from '../../../components/EmptyState.vue';
 import FilterChips from '../../../components/ds/FilterChips.vue';
 import SegmentedControl from '../../../components/ds/SegmentedControl.vue';
@@ -46,6 +47,7 @@ import {
   defaultDestination,
   destinationEdit,
   field,
+  refreshSeerrRequests,
   seerrApi,
   type SeerrDestination,
 } from '../seerr-api';
@@ -55,6 +57,7 @@ const route = useRoute();
 const router = useRouter();
 const { smAndDown } = useDisplay();
 const session = useSessionStore();
+const switchable = computed(() => shownRequestServices(session.services).length > 1);
 /** « Nouvelle demande » : niveau `request` sur Seerr, demande faite depuis Découvrir (TMDB). */
 const canRequest = computed(
   () =>
@@ -171,9 +174,7 @@ function fail(error: unknown): void {
     text: apiErrorText(error, t, 'jellyseerr.common.error_action_failed'),
   });
 }
-async function refresh(): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: ['seerr'] });
-}
+const refresh = () => refreshSeerrRequests(queryClient);
 async function act(request: SeerrRequest, action: 'decline' | 'retry' | 'delete'): Promise<void> {
   busy.value = `${request.id}-${action}`;
   try {
@@ -240,24 +241,37 @@ const editTarget = ref<SeerrRequest | null>(null);
   >
     <template #subtitle>
       <span class="d-inline-flex align-center ga-2" data-test="seerr-subtitle">
-        <ServiceDot :color="serviceColor('seerr', theme.dark.value)" />
+        <!-- Seerr et BookOrbit (#509) : sélecteur de la famille Demandes. -->
+        <ServiceFamilySwitcher v-if="switchable && !smAndDown" family="requests" current="seerr" />
+        <ServiceDot v-else :color="serviceColor('seerr', theme.dark.value)" />
+        <!-- Un seul bloc de texte : sur mobile, il passe à la ligne d'un tenant. -->
         <span
-          >{{ SERVICE_SETTINGS.seerr.label
-          }}<template v-if="page.data.value">
-            · {{ t('jellyseerr.index.pending_count', { count: pendingCount }) }}</template
+          ><template v-if="!switchable || smAndDown"
+            >{{ SERVICE_SETTINGS.seerr.label }}&nbsp;</template
+          ><template v-if="page.data.value"
+            >· {{ t('jellyseerr.index.pending_count', { count: pendingCount }) }}</template
           ></span
         >
       </span>
     </template>
+    <template v-if="smAndDown && switchable" #below>
+      <ServiceFamilySwitcher family="requests" current="seerr" />
+    </template>
     <template #actions>
+      <!-- Mobile : bouton rond, pour que le titre « Demandes » tienne à 390 px (#547). -->
       <v-btn
         v-if="canRequest"
+        :icon="smAndDown"
+        :prepend-icon="smAndDown ? undefined : msAdd"
         variant="outlined"
-        :prepend-icon="msAdd"
         :to="{ name: 'tmdb' }"
+        :aria-label="t('jellyseerr.index.new_request')"
+        :title="smAndDown ? t('jellyseerr.index.new_request') : undefined"
         data-test="seerr-new-request"
-        >{{ t('jellyseerr.index.new_request') }}</v-btn
       >
+        <v-icon v-if="smAndDown" :icon="msAdd" />
+        <template v-else>{{ t('jellyseerr.index.new_request') }}</template>
+      </v-btn>
       <v-btn
         v-if="session.isAdmin && !smAndDown"
         variant="outlined"

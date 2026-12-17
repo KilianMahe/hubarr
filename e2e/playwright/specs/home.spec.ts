@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Accueil (lot 11, refonte §3) : Tableau de bord, Découverte, Explorateur,
 // Watchlist et Calendrier gardent leurs URL. Sur desktop, la barre latérale a
-// une entrée par page (Découvrir garde ses onglets) ; sur mobile, barre basse
-// (Calendrier compris ; Téléchargements dans Plus).
+// une entrée par page (Découvrir garde ses onglets) ; sur mobile, barre du bas
+// globale (Calendrier compris ; Téléchargements dans Plus), Découvrir avec ses
+// onglets sous le titre.
 
 import { expect, test, type Page } from '@playwright/test';
 

@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts" generic="Section extends string">
 // Onglets d'une page de service à plusieurs parties (Tracearr, Tautulli) sur
-// grand écran (D143) ; sur mobile, la barre basse les remplace.
+// grand écran (D143) ; sur mobile, les onglets de la route
+// (`RouteTabs`, sous le titre) les remplacent.
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 

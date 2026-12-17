@@ -111,7 +111,7 @@ test('fiche : « Me notifier des sorties », suivi listé dans le Profil (#458)'
   };
   await (await bell()).click();
   await expect(page.getByTestId('toast-region')).toContainText(
-    /Aucun appareil abonné|Vous serez notifié/,
+    /Rien ne recevra ces notifications|Aucun appareil abonné|Vous serez notifié/,
   );
   if (!isMobile) {
     await expect(detail.getByTestId('import-follow')).toHaveAttribute('aria-pressed', 'true');
@@ -193,6 +193,24 @@ test('pages de l’instance : manquants, historique, collections, système', asy
   await openServiceAdmin(page, 'radarr', 'instance-settings-films', 'radarr-system');
   await expect(page.getByTestId('system-status')).toContainText('5.14.0.9383');
   await expect(page.getByTestId('system-health')).toContainText('Un indexeur ne répond pas');
+});
+
+test('accueil « À traiter » : manquants sortis, lien vers le filtre « Sortis » (#564)', async ({
+  page,
+}) => {
+  // Faux Radarr : Brise-Glace sorti en physique seulement (compté), Les
+  // Veilleurs de Lune sorti en salles seulement, Tempête sur Ys en salles et
+  // Orbite Basse III annoncé (non comptés). Le nombre exact n'est pas vérifié :
+  // la lecture « À traiter » est partagée 5 min entre les tests.
+  await page.goto('/tableau-de-bord');
+  const row = page.getByTestId('attention-missing-radarr-films');
+  await expect(row).toContainText(/\d+ films? manquants? surveillés?/);
+  await row.getByTestId('attention-open').click();
+  await expect(page).toHaveURL(/\/films\/manquants\?status=released$/);
+  const rows = page.getByTestId('missing-row');
+  await expect(rows.filter({ hasText: 'Brise-Glace' })).toHaveCount(1);
+  for (const title of ['Les Veilleurs de Lune', 'Tempête sur Ys', 'Orbite Basse III'])
+    await expect(rows.filter({ hasText: title })).toHaveCount(0);
 });
 
 test('lecture seule : ni alertes, ni profil ni dossier de collection ; « Manquants » espacé (#414)', async ({

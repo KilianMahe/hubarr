@@ -73,6 +73,11 @@ export const HOME_EXTRA_WIDGETS = [
   'server_load',
   // Suivi des demandes (ticket #380, Seerr et Radarr ou Sonarr).
   'request_tracking',
+  // Livres récents et lecture en cours (#507, BookOrbit).
+  'bookorbit_recent',
+  'bookorbit_reading',
+  // Statistiques de lecture (#527, BookOrbit).
+  'bookorbit_stats',
 ] as const;
 
 /**
@@ -189,6 +194,11 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   indexer_stats: size([3, 12, 6], [1, 5, 2], COMPACT),
   server_load: size([3, 12, 6], [1, 4, 2], COMPACT),
   request_tracking: size([3, 12, 6], [1, 5, 2], COMPACT),
+  // Rangées de couvertures, comme les sorties du jour et « Reprendre ».
+  bookorbit_recent: size([4, 12, 6], [2, 3, 2], ROW),
+  bookorbit_reading: size([4, 12, 6], [1, 4, 2], ROW),
+  // Comme « Statistiques de visionnage » : histogramme seul sur une rangée.
+  bookorbit_stats: size([4, 12, 6], [1, 4, 2]),
 };
 
 const homeWidgetSchema = z.enum(HOME_WIDGETS);

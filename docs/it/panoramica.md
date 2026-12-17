@@ -39,7 +39,7 @@ Hubarr non sostituisce nessuno di questi servizi: li **pilota** tramite le loro 
 | **Amministratore** | Creato dalla procedura guidata | Tutto: configurazione dei servizi, impostazioni, amministrazione di Radarr/Sonarr/Prowlarr/Bazarr/Seerr, client di download, aggiunte ed eliminazioni |
 | **Utente**         | Creato da un amministratore    | I servizi che l'amministratore gli apre, in sola lettura, richiesta (Seerr) o lettura e scrittura, per servizio e per istanza Radarr/Sonarr           |
 
-Gli account e i loro accessi si gestiscono in **Impostazioni → Utenti** ([Utenti e accessi](./utenti.md)). Ogni account gestisce il proprio **profilo** (nome visualizzato, e-mail, password, avatar) e le proprie **preferenze di visualizzazione**: la vista con cui si aprono le librerie di Radarr e Sonarr, la vista e il filtro dell'elenco dei torrent, l'ordinamento della pagina Download, la **frequenza di aggiornamento** e le voci del **dock** mobile. Queste preferenze seguono l'account su ogni dispositivo.
+Gli account e i loro accessi si gestiscono in **Impostazioni → Utenti** ([Utenti e accessi](./utenti.md)). Ogni account gestisce il proprio **profilo** (nome visualizzato, e-mail, password, avatar) e le proprie **preferenze di visualizzazione**: la vista con cui si aprono le librerie di Radarr e Sonarr e le pagine dei libri (Chaptarr, BookOrbit, Audible), la vista e il filtro dell'elenco dei torrent, l'ordinamento della pagina Download, la **frequenza di aggiornamento** e le voci del **dock** mobile. Queste preferenze seguono l'account su ogni dispositivo.
 
 La **frequenza di aggiornamento** stabilisce ogni quanto vengono riletti i dati in tempo reale di ogni pagina:
 

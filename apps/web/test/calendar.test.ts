@@ -510,7 +510,7 @@ describe('écran', () => {
     expect(router.currentRoute.value.params.id).toBe('13');
   });
 
-  it('tomes Audible (#460) : point, type, série et marché, état, suivi au clic', async () => {
+  it('tomes Audible (#460) : point, type, série et marché, état, fiche du tome au clic (#532)', async () => {
     fakeFetch({
       'GET /api/health/services': () => ({
         body: { services: {}, instances: { radarr: [], sonarr: [] } },
@@ -579,8 +579,8 @@ describe('écran', () => {
 
     await wrapper.get('[data-test="calendar-event"]').trigger('click');
     await settle();
-    expect(router.currentRoute.value.name).toBe('audible');
-    expect(router.currentRoute.value.query.suivi).toBe('7');
+    expect(router.currentRoute.value.name).toBe('audible-book');
+    expect(router.currentRoute.value.params).toMatchObject({ id: '7', asin: 'B0PHARE103' });
   });
 
   it('sorties déjà vues par le compte : atténuées, avec une coche', async () => {

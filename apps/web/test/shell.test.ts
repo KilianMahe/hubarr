@@ -466,6 +466,9 @@ describe('profil', () => {
     const saved = {
       moviesView: 'table',
       seriesView: 'auto',
+      chaptarrView: 'auto',
+      bookorbitView: 'auto',
+      audibleView: 'wall',
       torrentsView: 'compact',
       torrentsFilter: 'downloading',
       downloadsSort: 'added',
@@ -482,6 +485,7 @@ describe('profil', () => {
       states: {
         radarr: { configured: true, disabled: false },
         qbittorrent: { configured: true, disabled: false },
+        audible: { configured: true, disabled: false },
       },
       instances: { radarr: [], sonarr: [] },
       sidebar: {},
@@ -491,12 +495,18 @@ describe('profil', () => {
     const card = wrapper.get('[data-test="profile-preferences"]');
     expect(card.find('[data-test="pref-movies-view"]').exists()).toBe(true);
     expect(card.find('[data-test="pref-series-view"]').exists()).toBe(false);
+    // Livres (#558) : seulement les services configurés.
+    expect(card.find('[data-test="pref-audible-view"]').exists()).toBe(true);
+    expect(card.find('[data-test="pref-chaptarr-view"]').exists()).toBe(false);
+    expect(card.find('[data-test="pref-bookorbit-view"]').exists()).toBe(false);
     // Lignes de réglage : la liste porte le `data-test` de sa ligne (libellé dans la ligne).
     const select = (test: string) =>
       wrapper
         .findAllComponents(VSelect)
         .find((component) => component.attributes('data-test') === test);
     select('pref-movies-view')?.vm.$emit('update:modelValue', 'table');
+    expect(select('pref-audible-view')?.props('items')).toHaveLength(5);
+    select('pref-audible-view')?.vm.$emit('update:modelValue', 'wall');
     select('pref-torrents-view')?.vm.$emit('update:modelValue', 'compact');
     select('pref-torrents-filter')?.vm.$emit('update:modelValue', 'downloading');
     select('pref-downloads-sort')?.vm.$emit('update:modelValue', 'added');

@@ -22,7 +22,8 @@ Chaptarr keeps one entry per format: the same title can exist as a **book** (ebo
 - **Filters** (all, monitored, unmonitored, missing, present) as pill chips with counts.
 - **Search** by title, author or series (accents ignored), and **sort** by title, author, date added, release date or size. The criteria are kept in the page address.
 - **Covers**: under each cover, the state dot (present, missing, downloading, upcoming, unmonitored) and the author. The **bookmark** monitors or unmonitors the book without opening it.
-- **Add a book** (button on a computer, floating **+** button on mobile): choose **Book** or **Audiobook**, then search Chaptarr's metadata server by title, author or ISBN (two letters at least). A copy of the chosen format already in the library opens its page; another result opens the form: root folder, quality profile and metadata profile of that format, **Monitor this book** and **Search for the book now**.
+- **Views**: **Grid**, **Wall** (smaller covers without captions), **Extended** (one row per book with its author, year, size, state and media type, and the bookmark) or **Table** (title, author, year, media type, size, state), picked from the icon buttons after the sort on a computer, or the **Display** button on mobile. The page opens on the view chosen in your **profile** (**Profile → Display preferences**; by default the grid, on mobile too); a view picked on the page only lasts for the current visit.
+- **Add a book** (button on a computer, floating **+** button on mobile): choose **Book** or **Audiobook**, then search Chaptarr's metadata server by title, author or ISBN (two letters at least). A copy of the chosen format already in the library opens its page; another result opens the form: root folder, quality profile and metadata profile of that format, **Monitor this book** and **Search for the book now**. Only the chosen book, in the chosen format, is monitored: when its author is new, Chaptarr may also add the author's other books (the rest of the series, for instance), which stay unmonitored. The search starts once the book is monitored.
 
 Chaptarr may answer an addition in several ways, which Hubarr shows as they are:
 
@@ -36,9 +37,19 @@ Chaptarr may answer an addition in several ways, which Hubarr shows as they are:
 
 Clicking a book opens its page, at `/livres/<id>`: cover, state, format, author (link to its page, also in the breadcrumb), release date, series, page count or length, narrator, size and genres, then **Search this book**, **Monitor** and **Delete the book** (with or without its files, and optionally added to the import exclusion list). The summary follows, then the files present with their path, quality and size. On mobile, a bar fixed at the bottom carries the actions. On a book's page, **Follow on Audible** follows the book or its series on [Audible](./audible.md#follow-from-chaptarr) when that service is on.
 
+When [BookOrbit](./bookorbit.md) is configured and your account can read it, a book's page shows **In BookOrbit** next to its format when the book is in your BookOrbit library, with your progress (**In BookOrbit · 64%**) or **read** once finished; it opens the book's BookOrbit page in Hubarr. Hubarr looks the book up by title in BookOrbit, then recognizes it by its Audible ASIN, its ISBN, or its title and author (same format only: an ebook in Chaptarr is not matched to an audiobook in BookOrbit). Hovering the badge tells which one matched. The result is kept for 10 minutes.
+
 ## Authors
 
 The **Authors** tab (`/livres/auteurs`) shows every author with their portrait, the books present out of the books known, and their number of books; a search box filters the list. An author's page (`/livres/auteurs/<id>`) shows the biography, genres and links, the monitoring of **each format** configured for the author (books, audiobooks), **Search monitored books**, **Refresh and scan** and **Delete the author** (all their books, in both formats), then their books from the most recent, each with its format, state, search and monitoring. On an author's page, **Follow on Audible** offers the author's series found on [Audible](./audible.md#follow-from-chaptarr).
+
+## Series
+
+The **Series** tab (`/livres/series`), next to **Authors**, shows the series of the library. Like Chaptarr, it keeps one series per format: a saga present as books and as audiobooks appears twice, with a badge on each cover. Each series shows the cover of its first book, the books present out of the books of the series in the library, and its number of books; a search box filters the list. On mobile, the tab sits with the other Books tabs in the row under the title.
+
+Both tabs offer the same views as the library: **Grid**, **Wall**, **Extended** (one row per author or series, with its number of books, its state, its media type and the books present) or **Table**, and open on the view chosen for Chaptarr in your **profile**; a view picked on the page only lasts for the current visit.
+
+A series' page (`/livres/series/<id>`) shows its description, the number of titles of the series known to Chaptarr's metadata server (including the ones not in the library), then the books of the series present in the library, in series order: position (**Book 1**, **Book 2.5**…), cover, title, author, year and state. A book opens its page.
 
 ## Releases and queue
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Serveur de faux upstreams. Chaque service simulé est monté sous
 // son propre préfixe (`/radarr`, puis `/sonarr`, `/qbittorrent`… au fil des
-// phases) avec ses fixtures, de faux canaux de notification (`/ntfy`, `/discord`, `/pushover`, `/webhook`), un faux GitHub (`/github`), un faux plex.tv (`/plextv`) et un faux fournisseur OpenID Connect (`/oidc`), un faux Glances (`/glances`), un faux catalogue Audible (`/audible`) ; `POST /<service>/__reset` remet son état à zéro.
+// phases) avec ses fixtures, de faux canaux de notification (`/ntfy`, `/discord`, `/pushover`, `/webhook`), un faux GitHub (`/github`), un faux plex.tv (`/plextv`) et un faux fournisseur OpenID Connect (`/oidc`), un faux Glances (`/glances`), un faux catalogue Audible (`/audible`), un faux BookOrbit (`/bookorbit`) ; `POST /<service>/__reset` remet son état à zéro.
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import { jellyfinMock } from './activity/jellyfin';
@@ -16,6 +16,7 @@ import {
   sabnzbdMock,
   transmissionMock,
 } from './downloads/routes';
+import { bookorbitMock } from './bookorbit/routes';
 import { glancesMock, glancesV4Mock } from './glances/routes';
 import { audibleMock } from './audible/routes';
 import { githubMock } from './github/routes';
@@ -62,6 +63,7 @@ export const MOCKED_SERVICES = [
   'truenas',
   'glances',
   'audible',
+  'bookorbit',
 ] as const;
 
 export function buildMocks(): FastifyInstance {
@@ -101,6 +103,7 @@ export function buildMocks(): FastifyInstance {
   void app.register(trueNasMock);
   void app.register(glancesMock, { prefix: '/glances' });
   void app.register(glancesV4Mock, { prefix: '/glances-v4' });
+  void app.register(bookorbitMock, { prefix: '/bookorbit' });
   void app.register(audibleMock, { prefix: '/audible' });
 
   return app;

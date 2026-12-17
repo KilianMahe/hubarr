@@ -4,7 +4,13 @@
 // chaque bouton, lien et champ exposé porte un nom accessible ; langue du document.
 
 import { expect, test, type Page } from '@playwright/test';
-import { LIBRARY, MOCKS_URL } from './env';
+import {
+  BOOKORBIT_PERSONAL_KEY,
+  BOOKORBIT_READ_KEY,
+  BOOKORBIT_REQUESTS_WRITE_KEY,
+  LIBRARY,
+  MOCKS_URL,
+} from './env';
 import { largeOnMobile, resetHome } from './home';
 
 /**
@@ -156,8 +162,19 @@ for (const [name, path, ready] of [
   ['fiche d’un livre', '/livres/12', 'book-file'],
   ['fiche d’un auteur', '/livres/auteurs/1', 'author-book-row'],
   ['auteurs', '/livres/auteurs', 'author-card'],
+  // #500 : onglet Séries et fiche série.
+  ['séries de livres', '/livres/series', 'series-card'],
+  ['fiche d’une série de livres', '/livres/series/1', 'series-book-row'],
   ['sorties Chaptarr', '/livres/sorties', 'books-release'],
   ['file d’attente Chaptarr', '/livres/file-attente', 'books-queue-item'],
+  // #508 : onglet Lecture (BookOrbit), fiches livre, série et auteur.
+  ['livres BookOrbit', '/livres/bookorbit', 'bookorbit-book-card'],
+  ['lecture BookOrbit', '/livres/bookorbit/lecture', 'reading-shelf-item'],
+  ['auteurs BookOrbit', '/livres/bookorbit/auteurs', 'bookorbit-author-card'],
+  ['séries BookOrbit', '/livres/bookorbit/series', 'bookorbit-series-card'],
+  ['fiche d’un livre BookOrbit', '/livres/bookorbit/7', 'bookorbit-book-reading'],
+  ['série BookOrbit', '/livres/bookorbit/series/1', 'bookorbit-book-row'],
+  ['auteur BookOrbit', '/livres/bookorbit/auteurs/1', 'bookorbit-book-row'],
   // Refonte Cinéma, lot 14C-3 : historique de Bazarr (sans préchauffage de l'index).
   ['historique Bazarr', '/bazarr/history', 'bazarr-history-movies'],
   // Lot 14C-4 de la refonte Cinéma : Seerr hors demandes et Découverte.
@@ -187,6 +204,51 @@ test('noms accessibles : fiche d’un utilisateur Tracearr', async ({ page }) =>
   await expect(page.getByTestId('tracearr-user-stats')).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(await unnamedControls(page)).toEqual([]);
+});
+
+// #509 : page Demandes › BookOrbit avec une clé qui peut décider
+// (sélecteur de bibliothèque, boutons Refuser et Approuver).
+test('noms accessibles : demandes BookOrbit', async ({ page }) => {
+  const useKey = async (apiKey: string) => {
+    const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as {
+      token: string;
+    };
+    const response = await page.request.post('/api/admin/settings', {
+      data: { services: { bookorbit: { url: `${MOCKS_URL}/bookorbit`, apiKey } } },
+      headers: { 'x-csrf-token': token },
+    });
+    expect(response.ok()).toBe(true);
+  };
+  await useKey(BOOKORBIT_REQUESTS_WRITE_KEY);
+  try {
+    await page.goto('/demandes/bookorbit');
+    await expect(page.getByTestId('bookorbit-request-approve').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await unnamedControls(page)).toEqual([]);
+  } finally {
+    await useKey(BOOKORBIT_READ_KEY);
+  }
+});
+
+// #527 : « Mon BookOrbit » d'Activité, avec la clé personnelle du compte.
+test('noms accessibles : Mon BookOrbit', async ({ page }) => {
+  const csrf = async () =>
+    ((await (await page.request.get('/api/auth/csrf')).json()) as { token: string }).token;
+  const saved = await page.request.post('/api/profil/bookorbit', {
+    data: { apiKey: BOOKORBIT_PERSONAL_KEY },
+    headers: { 'x-csrf-token': await csrf() },
+  });
+  expect(saved.ok()).toBe(true);
+  try {
+    await page.goto('/activite/mon-bookorbit');
+    await expect(page.getByTestId('reading-heatmap')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await unnamedControls(page)).toEqual([]);
+  } finally {
+    await page.request.post('/api/profil/bookorbit/delete', {
+      headers: { 'x-csrf-token': await csrf() },
+    });
+  }
 });
 
 test('noms accessibles : gestion d’un import bloqué (tableau de bord)', async ({

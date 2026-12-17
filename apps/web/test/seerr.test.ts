@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Seerr (P3f) : arbre des permissions, affiches TMDB ; pages montées
-// (demandes et approbation, utilisateurs, fiche et permissions, services
-// avec clé masquée, tâches).
+// Seerr (P3f) : arbre des permissions, affiches TMDB ; page des demandes
+// montée (approbation, modification). Utilisateurs, fiche, services et tâches :
+// `seerr-admin.test.ts`.
 
-import type {
-  BootstrapResponse,
-  SeerrDestinationServer,
-  SeerrRequest,
-  SeerrUserDetail,
-} from '@hubarr/shared';
-import type { VueWrapper } from '@vue/test-utils';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SeerrRequest } from '@hubarr/shared';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setLocale } from '../src/app/plugins/i18n';
 import {
   defaultDestination,
@@ -21,17 +15,13 @@ import {
   togglePermission,
 } from '../src/features/seerr/seerr-api';
 import { click } from './arr-admin-fixtures';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
+import { ADMIN, settle } from './helpers';
+import { SERVERS, mount, request, unmountSeerr } from './seerr-fixtures';
 
 beforeAll(async () => {
   await setLocale('en');
 });
-const mounted: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of mounted.splice(0)) wrapper.unmount();
-  vi.unstubAllGlobals();
-  document.body.innerHTML = '';
-});
+afterEach(unmountSeerr);
 
 describe('logique', () => {
   it('permissions : admin, parent, prérequis, 4K', () => {
@@ -147,6 +137,11 @@ describe('demandes, Cinéma (lot 8)', () => {
       expect(document.querySelector('[data-test="seerr-sort"]')?.classList).toContain(
         'v-btn--icon',
       );
+      // « Nouvelle demande » en bouton rond : le titre tient à 390 px (#547).
+      const add = document.querySelector('[data-test="seerr-new-request"]');
+      expect(add?.classList).toContain('v-btn--icon');
+      expect(add?.getAttribute('aria-label')).toBe('New request');
+      expect(add?.textContent.trim()).toBe('');
       click('[data-test="seerr-approve-all"]');
       await settle();
       expect(document.body.textContent).toContain('Approve the 2 pending requests?');
@@ -176,84 +171,6 @@ describe('demandes, Cinéma (lot 8)', () => {
     });
   });
 });
-
-const request = (id: number, overrides: Partial<SeerrRequest> = {}): SeerrRequest => ({
-  id,
-  status: 1,
-  type: 'movie',
-  tmdb: {
-    title: `Film ${id}`,
-    overview: '',
-    posterPath: null,
-    backdropPath: null,
-    releaseDate: '2019-01-01',
-    voteAverage: null,
-    genres: [],
-  },
-  displayStatus: 'pending',
-  requestedBy: { id: 2, displayName: 'bob' },
-  ...overrides,
-});
-
-const SERVERS: SeerrDestinationServer[] = [
-  {
-    id: 0,
-    name: 'Radarr',
-    is4k: false,
-    isDefault: true,
-    activeProfileId: 1,
-    activeDirectory: '/films',
-    profiles: [
-      { id: 1, name: 'HD-1080p' },
-      { id: 2, name: 'Any' },
-    ],
-    rootFolders: ['/films'],
-  },
-  {
-    id: 1,
-    name: 'Radarr 4K',
-    is4k: true,
-    isDefault: true,
-    activeProfileId: 5,
-    activeDirectory: '/films-4k',
-    profiles: [
-      { id: 5, name: 'UHD-2160p' },
-      { id: 6, name: 'Remux' },
-    ],
-    rootFolders: ['/films-4k'],
-  },
-];
-
-async function mount(
-  path: string,
-  routes: Parameters<typeof fakeFetch>[0],
-  user: BootstrapResponse['user'] = ADMIN,
-) {
-  const fetch = fakeFetch({
-    'GET /api/health/services': () => ({
-      body: {
-        services: { seerr: true },
-        instances: { radarr: [], sonarr: [] },
-        ok: 1,
-        total: 1,
-        timestamp: '2026-11-21T12:00:00Z',
-      },
-    }),
-    ...routes,
-  });
-  const services = {
-    states: {
-      seerr: { configured: true, disabled: false },
-      tmdb: { configured: true, disabled: false },
-    },
-    instances: { radarr: [], sonarr: [] },
-    sidebar: {},
-  };
-  const app = await mountApp(path, bootstrapOf({ user, services }));
-  mounted.push(app.wrapper);
-  await settle();
-  return { ...app, fetch };
-}
 
 describe('pages', () => {
   it('demandes : en attente par défaut, compteurs, destination préremplie, approbation', async () => {
@@ -298,10 +215,19 @@ describe('pages', () => {
     expect(document.querySelectorAll('[data-test="seerr-approve"]')).toHaveLength(2);
 
     // Destination inchangée : approbation directe.
+    const lists = () => fetch.calls.filter((c) => c.url.startsWith('/api/jellyseerr?')).length;
+    const servers = () =>
+      fetch.calls.filter((c) => c.url === '/api/jellyseerr/service/radarr/servers').length;
+    const listsBefore = lists();
+    expect(servers()).toBe(1);
     click('[data-test="seerr-approve"]');
     await settle();
     expect(fetch.calls.some((c) => c.url === '/api/jellyseerr/request/1/approve')).toBe(true);
     expect(fetch.calls.some((c) => c.url === '/api/jellyseerr/request/1/edit')).toBe(false);
+    // Invalidation ciblée (#547) : la liste est relue, pas les destinations.
+    expect(lists()).toBeGreaterThan(listsBefore);
+    expect(fetch.calls.some((c) => c.url === '/api/jellyseerr/pending-count')).toBe(true);
+    expect(servers()).toBe(1);
 
     // Autre profil choisi : enregistré avant l'approbation.
     click('[data-test="seerr-destination"]', 1);
@@ -366,8 +292,7 @@ describe('pages', () => {
     });
     await mount('/jellyseerr', { 'GET /api/jellyseerr': list }, user('read'));
     expect(document.querySelector('[data-test="seerr-new-request"]')).toBeNull();
-    for (const wrapper of mounted.splice(0)) wrapper.unmount();
-    document.body.innerHTML = '';
+    unmountSeerr();
     const { router } = await mount('/jellyseerr', { 'GET /api/jellyseerr': list }, user('request'));
     expect(document.querySelector('[data-test="seerr-new-request"]')?.textContent).toContain(
       'New request',
@@ -410,196 +335,5 @@ describe('pages', () => {
     await settle();
     const call = fetch.calls.find((c) => c.url === '/api/jellyseerr/request/1/edit');
     expect(call?.body).toMatchObject({ mediaType: 'movie', profileId: 4, tags: [1] });
-  });
-
-  it('utilisateurs : liste, création d’un utilisateur local', async () => {
-    const { fetch, router } = await mount('/jellyseerr/utilisateurs', {
-      'GET /api/jellyseerr/utilisateurs': () => ({
-        body: {
-          users: [
-            { id: 1, displayName: 'owner', email: 'o@x', permissions: 2, role: 'admin' },
-            {
-              id: 4,
-              displayName: 'carol',
-              email: 'c@x',
-              permissions: 32,
-              role: 'user',
-              requestCount: 3,
-            },
-          ],
-          counts: {},
-        },
-      }),
-      'POST /api/jellyseerr/utilisateurs/create': () => ({ body: { ok: true, data: {} } }),
-    });
-    expect(document.querySelectorAll('[data-test="seerr-user-row"]')).toHaveLength(2);
-    expect(document.querySelectorAll('[data-test="seerr-user-delete"]')).toHaveLength(1);
-    // Cartes comme Tracearr : demandes, rôle ; seule la carte d'un autre que le propriétaire ouvre la fiche.
-    const cards = document.querySelectorAll('[data-test="seerr-user-row"]');
-    expect(cards[1]?.textContent).toContain('carol');
-    expect(cards[1]?.textContent).toContain('3');
-    expect(cards[1]?.getAttribute('data-linked')).toBe('true');
-    expect(cards[0]?.getAttribute('data-linked')).toBe('false');
-    // La suppression ouvre la confirmation sans ouvrir la fiche.
-    click('[data-test="seerr-user-delete"]');
-    await settle();
-    expect(router.currentRoute.value.name).not.toBe('seerr-user');
-    expect(document.querySelector('[data-test="confirm"]')).not.toBeNull();
-    click('[data-test="dialog-close"]');
-    await settle();
-    click('[data-test="seerr-user-create"]');
-    await settle();
-    const email = document.querySelector<HTMLInputElement>(
-      '[data-test="seerr-create-email"] input',
-    );
-    const password = document.querySelector<HTMLInputElement>(
-      '[data-test="seerr-create-password"] input',
-    );
-    if (!email || !password) throw new Error('champs absents');
-    email.value = 'new@x';
-    email.dispatchEvent(new Event('input'));
-    password.value = 'longpassword';
-    password.dispatchEvent(new Event('input'));
-    click('[data-test="seerr-create-submit"]');
-    await settle();
-    expect(fetch.calls.find((c) => c.url === '/api/jellyseerr/utilisateurs/create')?.body).toEqual({
-      email: 'new@x',
-      password: 'longpassword',
-    });
-  });
-
-  it('fiche : permissions basculées puis enregistrées', async () => {
-    const detail: SeerrUserDetail = {
-      user: { id: 4, displayName: 'carol', permissions: 32, role: 'user' },
-      quota: null,
-      settings: {},
-      notifications: {},
-      requests: [],
-      defaultPermissions: 32,
-      has4k: false,
-      languages: [],
-      regions: [],
-    };
-    const { fetch } = await mount('/jellyseerr/utilisateurs/4', {
-      'GET /api/jellyseerr/utilisateurs/4': () => ({ body: detail }),
-      'POST /api/jellyseerr/utilisateurs/4/permissions': () => ({ body: { ok: true } }),
-    });
-    click('[data-test="seerr-tab-perms"]');
-    await settle();
-    expect(document.querySelector('[data-test="seerr-perm-1024"]')).toBeNull();
-    click('[data-test="seerr-perm-128"] input');
-    await settle();
-    click('[data-test="seerr-perms-save"]');
-    await settle();
-    expect(
-      fetch.calls.find((c) => c.url === '/api/jellyseerr/utilisateurs/4/permissions')?.body,
-    ).toEqual({ permissions: 160 });
-  });
-
-  it('fiche : retour à la liste, « Annuler » rétablit les valeurs enregistrées', async () => {
-    const detail: SeerrUserDetail = {
-      user: { id: 4, displayName: 'carol', permissions: 32, role: 'user' },
-      quota: null,
-      settings: { username: 'carol' },
-      notifications: {},
-      requests: [],
-      defaultPermissions: 32,
-      has4k: false,
-      languages: [],
-      regions: [],
-    };
-    const { router } = await mount('/jellyseerr/utilisateurs/4', {
-      'GET /api/jellyseerr/utilisateurs/4': () => ({ body: detail }),
-    });
-    const cancel = () =>
-      document.querySelector<HTMLButtonElement>('[data-test="seerr-user-cancel"]');
-    expect(cancel()?.disabled).toBe(true);
-    const input = document.querySelector<HTMLInputElement>(
-      '[data-test="seerr-page"] .v-window input',
-    );
-    if (!input) throw new Error('champ du nom introuvable');
-    expect(input.value).toBe('carol');
-    input.value = 'caroline';
-    input.dispatchEvent(new Event('input'));
-    await settle();
-    expect(cancel()?.disabled).toBe(false);
-    cancel()?.click();
-    await settle();
-    expect(input.value).toBe('carol');
-    expect(cancel()?.disabled).toBe(true);
-
-    click('[data-test="seerr-tab-perms"]');
-    await settle();
-    const permsCancel = () =>
-      document.querySelector<HTMLButtonElement>('[data-test="seerr-perms-cancel"]');
-    click('[data-test="seerr-perm-128"] input');
-    await settle();
-    expect(permsCancel()?.disabled).toBe(false);
-    permsCancel()?.click();
-    await settle();
-    expect(permsCancel()?.disabled).toBe(true);
-
-    click('[data-test="seerr-user-back"]');
-    await settle();
-    expect(router.currentRoute.value.name).toBe('seerr-users');
-  });
-
-  it('services : serveur modifié avec la clé masquée', async () => {
-    const { fetch } = await mount('/jellyseerr/parametres/services', {
-      'GET /api/jellyseerr/parametres/services': () => ({
-        body: {
-          radarr: [
-            {
-              id: 1,
-              name: 'Radarr',
-              hostname: 'radarr',
-              port: 7878,
-              apiKey: '********',
-              isDefault: true,
-            },
-          ],
-          sonarr: [],
-          radarrProfiles: {
-            '1': { profiles: [{ id: 4, name: 'HD' }], rootFolders: [{ path: '/films' }] },
-          },
-          sonarrProfiles: {},
-          rules: [],
-          users: [],
-          genres: [],
-          languages: [],
-        },
-      }),
-      'POST /api/jellyseerr/parametres/services/radarr/1/save': () => ({ body: { ok: true } }),
-    });
-    expect(document.querySelectorAll('[data-test="seerr-server"]')).toHaveLength(1);
-    click('[data-test="seerr-server-edit"]');
-    await settle();
-    click('[data-test="seerr-server-save"]');
-    await settle();
-    expect(
-      fetch.calls.find((c) => c.url === '/api/jellyseerr/parametres/services/radarr/1/save')?.body,
-    ).toMatchObject({ name: 'Radarr', apiKey: '********', port: 7878 });
-  });
-
-  it('tâches : exécution d’une tâche', async () => {
-    const { fetch } = await mount('/jellyseerr/parametres/taches-cache', {
-      'GET /api/jellyseerr/parametres/taches-cache': () => ({
-        body: {
-          jobs: [
-            {
-              id: 'jellyfin-sync',
-              name: 'Jellyfin sync',
-              running: false,
-              cronSchedule: '0 0 3 * * *',
-            },
-          ],
-          cache: { apiCaches: [] },
-        },
-      }),
-      'POST /api/jellyseerr/job/jellyfin-sync/run': () => ({ body: { ok: true, data: {} } }),
-    });
-    click('[data-test="seerr-job-run"]');
-    await settle();
-    expect(fetch.calls.some((c) => c.url === '/api/jellyseerr/job/jellyfin-sync/run')).toBe(true);
   });
 });

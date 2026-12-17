@@ -48,7 +48,7 @@ export function invalidateLibrary(app: FastifyInstance, request: FastifyRequest)
   app.cache.library.invalidate('radarr', boundInstance(request).slug);
 }
 
-/** Ressource absente du service (404 de Radarr/Sonarr/Lidarr/Chaptarr) → 404 `NOT_FOUND` de l'API. */
+/** Ressource absente du service (404 de Radarr/Sonarr/Lidarr/Chaptarr/BookOrbit) → 404 `NOT_FOUND` de l'API. */
 export async function orNotFound<T>(
   run: () => Promise<T>,
   service: ServiceId = 'radarr',

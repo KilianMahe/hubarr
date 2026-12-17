@@ -4,7 +4,8 @@
 // `PC-Parametres-Services`, `B2-Parametres-Services`) : en-tête (titre en
 // Sora, « N connectés sur 20 », recherche), familles en micro-libellés, une
 // carte par famille dont chaque service est une ligne repliable (chevron) ;
-// services connectés en premier, ouverts sur PC, repliés sur mobile.
+// services connectés en premier, ouverts sur PC, repliés sur mobile. La carte
+// « Livres audio » (#510), qui n'est pas un service, suit celle d'Audible.
 import {
   isInstanceType,
   SERVICE_SETTINGS,
@@ -19,6 +20,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
 import { useServicesHealth } from '../../app/health';
+import AudiobooksPanel from './AudiobooksPanel.vue';
 import InstancesPanel from './InstancesPanel.vue';
 import ServiceCard from './ServiceCard.vue';
 import { healthStateOf, type HealthState } from './service-status';
@@ -41,20 +43,30 @@ function isConnected(id: ServiceId): boolean {
 const subtitleKey = (id: ServiceId) =>
   `admin.services.subtitle.${id === 'seerr' ? 'jellyseerr' : id}`;
 
+const needle = computed(() => (search.value ?? '').trim().toLowerCase());
+/** Carte « Livres audio » montrée par la recherche. */
+const audiobooksShown = computed(
+  () =>
+    needle.value === '' ||
+    `${t('admin.audiobooks.title')} ${t('admin.audiobooks.subtitle')}`
+      .toLowerCase()
+      .includes(needle.value),
+);
+
 const groups = computed(() => {
-  const needle = (search.value ?? '').trim().toLowerCase();
   return SETTINGS_SERVICE_GROUPS.map((group) => {
     const ids = (group.ids as readonly ServiceId[]).filter(
       (id) =>
-        needle === '' ||
-        `${SERVICE_SETTINGS[id].label} ${t(subtitleKey(id))}`.toLowerCase().includes(needle),
+        needle.value === '' ||
+        `${SERVICE_SETTINGS[id].label} ${t(subtitleKey(id))}`.toLowerCase().includes(needle.value),
     );
     // Services connectés d'abord, puis les autres.
     return {
       labelKey: group.labelKey,
       ids: [...ids.filter(isConnected), ...ids.filter((id) => !isConnected(id))],
+      audiobooks: (group.ids as readonly ServiceId[]).includes('audible') && audiobooksShown.value,
     };
-  }).filter((group) => group.ids.length > 0);
+  }).filter((group) => group.ids.length > 0 || group.audiobooks);
 });
 
 const allIds = SETTINGS_SERVICE_GROUPS.flatMap((group) => group.ids as readonly ServiceId[]);
@@ -77,6 +89,7 @@ watch(
     ).filter((id) =>
       isInstanceType(id) ? settings.instances[id].length > 0 : settings.services[id].saved,
     );
+    if (settings.audiobooks.enabled) opened.value.push('audiobooks');
   },
   { immediate: true },
 );
@@ -147,7 +160,18 @@ const flat = (id: ServiceId) => id as FlatServiceId;
             :latency="health.data.value?.latency?.[id]"
             :audible="id === 'audible' ? settings.audible : undefined"
           />
+          <AudiobooksPanel
+            v-if="id === 'audible' && group.audiobooks"
+            :settings="settings.audiobooks"
+            :open="opened.includes('audiobooks')"
+          />
         </template>
+        <!-- Audible écarté par la recherche : la carte « Livres audio » seule. -->
+        <AudiobooksPanel
+          v-if="group.audiobooks && !group.ids.includes('audible')"
+          :settings="settings.audiobooks"
+          :open="opened.includes('audiobooks')"
+        />
       </v-expansion-panels>
     </div>
     <p v-if="groups.length === 0" class="text-body-medium text-muted">

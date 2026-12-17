@@ -39,6 +39,15 @@ export default defineConfig(({ command }) => ({
     // `make check` fait tourner les tests serveur en même temps ;
     // 30 s depuis P5 (le tiroir monte aussi la pastille et le badge Seerr).
     testTimeout: 30_000,
+    // Processus de test réutilisés d'un fichier à l'autre (#515) : Vuetify, le
+    // routeur et les vues ne sont chargés qu'une fois par processus, au lieu
+    // d'une fois par fichier (le premier test de chaque fichier dépassait 30 s
+    // en CI sur un serveur occupé). `test/setup.ts` remet à zéro l'état partagé.
+    isolate: false,
+    // CI (#515) : `pnpm check` lance les suites web et serveur en parallèle sur
+    // un serveur qui fait aussi autre chose ; la moitié des cœurs chacune évite
+    // que les processus de test se disputent la machine. En local, inchangé.
+    ...(process.env.CI ? { maxWorkers: '50%' } : {}),
     // Vuetify importe ses feuilles de style depuis ses modules : à transformer par Vite.
     server: { deps: { inline: ['vuetify'] } },
   },

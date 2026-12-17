@@ -26,6 +26,8 @@ services:
       HUBARR_LOG_LEVEL: info
     volumes:
       - hubarr_data:/data
+      # Facultatif, en lecture seule : import des livres audio dans BookOrbit.
+      # - /srv/downloads:/media/downloads:ro
     ports:
       - '7070:7070'
 
@@ -48,6 +50,8 @@ docker run -d --name hubarr --restart unless-stopped \
 ```
 
 Hubarr répond sur `http://<votre-serveur>:7070`. Pour un accès depuis l'extérieur en HTTPS, voir [Reverse proxy et accès distant](./reverse-proxy.md). Le volume `hubarr_data` contient la base, sa sauvegarde et les avatars. Pour garder ces fichiers dans un dossier de l'hôte, remplacez-le par `./data:/data` : au démarrage, Hubarr attribue `/data` à l'utilisateur `PUID` et au groupe `PGID` (1000 par défaut) puis tourne sous cette identité ; indiquez les vôtres (`id -u`, `id -g`) pour que les fichiers vous appartiennent. Avec `user:` dans Compose, Hubarr démarre directement sous cet utilisateur, sans rien modifier. La base contient les clés d'API des services : Hubarr la garde lisible par son seul propriétaire, et crée ses autres fichiers sans accès pour les autres utilisateurs de l'hôte. Évitez `PUID=0` ou `PGID=0`, qui font tourner le serveur en root (Hubarr le signale au démarrage).
+
+Pour [importer les livres audio dans BookOrbit](./audible.md#importer-dans-bookorbit), montez aussi votre dossier de téléchargement, **en lecture seule** : `- /srv/downloads:/media/downloads:ro` sous `volumes:`. Hubarr n'y écrit jamais ; rien d'autre n'est à monter.
 
 Pour figer une version, remplacez `latest` par son numéro (`naroner/hubarr:1.0.0`) ; les versions sont listées dans le [CHANGELOG](https://github.com/KilianMahe/hubarr/blob/main/CHANGELOG.md).
 

@@ -129,7 +129,6 @@ export function statusColor(status: MonitoredStatus | null): string {
     case 'very_slow':
       return 'warning';
     case 'down':
-    case 'degraded':
       return 'error';
     case null:
       return 'neutral';

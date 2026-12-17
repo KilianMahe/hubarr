@@ -21,6 +21,9 @@ import { defineComponent, h, type Component } from 'vue';
 import AttentionCard from './AttentionCard.vue';
 import HomeStats from './HomeStats.vue';
 import ActivityCard from './cards/ActivityCard.vue';
+import BookorbitReadingCard from './cards/BookorbitReadingCard.vue';
+import BookorbitRecentCard from './cards/BookorbitRecentCard.vue';
+import BookorbitStatsCard from './cards/BookorbitStatsCard.vue';
 import DisksCard from './cards/DisksCard.vue';
 import DownloadsCard from './cards/DownloadsCard.vue';
 import MediaServerCard from './cards/MediaServerCard.vue';
@@ -117,7 +120,12 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
     labelKey: 'dashboard.attention.title',
     available: (_c, viewer) => viewer.act,
   },
-  queue: { component: QueueCard, labelKey: section('queue'), available: libraries },
+  // File des livres audio (#539) : le widget s'affiche aussi avec cette seule chaîne.
+  queue: {
+    component: QueueCard,
+    labelKey: section('queue'),
+    available: (c) => libraries(c) || c.audiobooks === true,
+  },
   upcoming: { component: UpcomingCard, labelKey: section('upcoming'), available: libraries },
   recent: { component: RecentRow, labelKey: section('recent'), available: libraries },
   disks: { component: DisksCard, labelKey: section('disks'), available: libraries },
@@ -242,6 +250,23 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
     labelKey: 'dashboard.request_tracking.title',
     available: (c) => c.seerr && (c.radarr || c.sonarr),
   },
+  // #507 : livres de BookOrbit (compte propriétaire de la clé), service lisible.
+  bookorbit_recent: {
+    component: BookorbitRecentCard,
+    labelKey: 'dashboard.bookorbit.recent_title',
+    available: (c) => c.bookorbit === true,
+  },
+  bookorbit_reading: {
+    component: BookorbitReadingCard,
+    labelKey: 'dashboard.bookorbit.reading_title',
+    available: (c) => c.bookorbit === true,
+  },
+  // #527 : statistiques de lecture (onglet « Mon BookOrbit » de la page Activité) : clé personnelle du compte.
+  bookorbit_stats: {
+    component: BookorbitStatsCard,
+    labelKey: 'dashboard.bookorbit_stats.title',
+    available: (c) => c.myBookorbit === true,
+  },
 };
 
 /**
@@ -268,6 +293,7 @@ export const HOME_WIDGET_GROUPS = [
   'libraries',
   'downloads',
   'playback',
+  'books',
   'requests',
   'discover',
   'monitoring',
@@ -310,6 +336,9 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   notifications: 'monitoring',
   storage_forecast: 'monitoring',
   server_load: 'monitoring',
+  bookorbit_recent: 'books',
+  bookorbit_reading: 'books',
+  bookorbit_stats: 'books',
 };
 
 /** Widgets proposés, rangés par groupe (ordre du catalogue) ; groupes vides omis. */
@@ -328,6 +357,7 @@ export const HOME_WIDGET_GROUP_SERVICES: Record<HomeWidgetGroup, readonly Servic
   libraries: ['radarr', 'sonarr'],
   downloads: ['qbittorrent', 'transmission', 'deluge', 'sabnzbd', 'nzbget', 'gluetun'],
   playback: ['plex', 'emby', 'jellyfin', 'tautulli', 'tracearr'],
+  books: ['bookorbit'],
   requests: ['seerr'],
   discover: ['tmdb'],
   monitoring: ['truenas'],

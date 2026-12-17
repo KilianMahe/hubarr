@@ -4,7 +4,9 @@
 // état, type de média, auteur, date, série, pages ou durée, narrateur),
 // actions (rechercher, suivi, supprimer, « Suivre sur Audible » #461),
 // résumé, puis fichiers présents (chemin, qualité, taille). Le fil d'Ariane
-// passe par la fiche de l'auteur.
+// passe par la fiche de l'auteur. Puce « Dans BookOrbit » (#528) : le livre
+// retrouvé dans BookOrbit, avec sa progression, mène à sa fiche ; lue
+// seulement si BookOrbit est configuré et lisible par le compte.
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -15,6 +17,8 @@ import { pageReadOnly, vWrite } from '../../app/access';
 import { ApiError } from '../../app/api/client';
 import { notifyError } from '../../app/api/error-toast';
 import { useFormat } from '../../app/format';
+import { isConfigured } from '../../app/services';
+import { useSessionStore } from '../../app/stores/session';
 import { useActionBar } from '../../app/service-chrome';
 import { useNotifyStore } from '../../app/stores/notify';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
@@ -27,6 +31,7 @@ import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
 import MetaLine from '../../components/ds/MetaLine.vue';
+import StatusChip from '../../components/ds/StatusChip.vue';
 import {
   msBookmark,
   msBookmarkFill,
@@ -41,7 +46,7 @@ import AudibleBookMatchDialog from '../audible/AudibleBookMatchDialog.vue';
 import { useAudibleActions } from '../audible/audible-api';
 import { audibleChaptarrAction, useAudibleChaptarr } from '../audible/audible-chaptarr';
 import { bookImageUrl, booksApi, booksKeys } from './books-api';
-import { BOOK_STATE_COLORS, bookState, formatBookDuration } from './books';
+import { BOOK_STATE_COLORS, bookState, bookorbitChip, formatBookDuration } from './books';
 import MediaTypeChip from './MediaTypeChip.vue';
 
 const { t } = useI18n();
@@ -51,6 +56,7 @@ const queryClient = useQueryClient();
 const notify = useNotifyStore();
 const format = useFormat();
 const { smAndDown } = useDisplay();
+const session = useSessionStore();
 
 const id = computed(() => Number(route.params.id) || 0);
 const now = Date.now();
@@ -69,6 +75,26 @@ const notFound = computed(
 );
 
 const title = computed(() => book.value?.title ?? '');
+
+// « Dans BookOrbit » (#528) : rien n'est demandé sans accès à BookOrbit.
+const bookorbitReadable = computed(
+  () => isConfigured(session.services, 'bookorbit') && session.can('bookorbit', null, 'read'),
+);
+const bookorbitQuery = useQuery({
+  queryKey: computed(() => booksKeys.bookorbit(id.value)),
+  queryFn: ({ signal }) => booksApi.bookorbit(id.value, signal),
+  enabled: computed(() => bookorbitReadable.value && book.value !== undefined),
+  retry: false,
+  staleTime: 5 * 60_000,
+});
+const inBookorbit = computed(() =>
+  bookorbitReadable.value ? (bookorbitQuery.data.value?.match ?? null) : null,
+);
+const bookorbitLabel = computed(() => {
+  if (inBookorbit.value === null) return '';
+  const chip = bookorbitChip(inBookorbit.value);
+  return t(chip.key, { progress: chip.progress ?? 0 });
+});
 // « Me notifier des sorties » (#458) : import de ce livre.
 const importFollow = useImportFollow(() =>
   book.value ? { kind: 'book', slug: null, itemId: book.value.id, title: title.value } : null,
@@ -230,6 +256,16 @@ useActionBar(() =>
         <MetaLine :muted="false" class="detail-meta detail-soft">
           <MediaTypeChip v-if="book.mediaType" :media-type="book.mediaType" />
           <router-link
+            v-if="inBookorbit"
+            :to="{ name: 'bookorbit-book', params: { id: String(inBookorbit.id) } }"
+            class="book-bookorbit"
+            :title="t('books.book.bookorbit.open', { method: inBookorbit.method })"
+            :data-method="inBookorbit.method"
+            data-test="book-bookorbit"
+          >
+            <StatusChip :label="bookorbitLabel" color="success" :icon="msCheckCircle" />
+          </router-link>
+          <router-link
             v-if="author && authorTo"
             :to="authorTo"
             class="detail-link"
@@ -354,6 +390,11 @@ useActionBar(() =>
 </template>
 
 <style scoped>
+.book-bookorbit {
+  display: inline-flex;
+  border-radius: var(--hb-radius-badge);
+  text-decoration: none;
+}
 .book-file__path {
   font-family: var(--hb-font-mono);
   font-size: var(--hb-text-secondary);

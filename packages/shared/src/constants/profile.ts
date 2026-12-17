@@ -15,6 +15,13 @@ export const DISPLAY_NAME_MAX_LENGTH = 100;
 export const LIBRARY_VIEW_MODES = ['grid', 'wall', 'extended', 'table', 'shelf'] as const;
 export type LibraryViewMode = (typeof LIBRARY_VIEW_MODES)[number];
 
+/**
+ * Modes d'affichage des bibliothèques de livres (Chaptarr, BookOrbit, Audible,
+ * #558) : ceux de Radarr, sans l'étagère.
+ */
+export const BOOK_VIEW_MODES = ['grid', 'wall', 'extended', 'table'] as const;
+export type BookViewMode = (typeof BOOK_VIEW_MODES)[number];
+
 /** Modes d'affichage de la liste des torrents. */
 export const TORRENT_VIEWS = ['list', 'table', 'compact'] as const;
 export type TorrentView = (typeof TORRENT_VIEWS)[number];

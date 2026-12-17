@@ -36,6 +36,7 @@ export const SERVICE_RELEASE_SOURCES: Partial<Record<ServiceId, ReleaseSource>> 
   seerr: { repo: 'seerr-team/seerr' },
   tracearr: { repo: 'connorgallopo/Tracearr' },
   glances: { repo: 'nicolargo/glances' },
+  bookorbit: { repo: 'bookorbit/bookorbit' },
 };
 
 /** Nombres de la version (`v5.0.2` → `[5, 0, 2]`), `null` si elle n'en contient pas. */

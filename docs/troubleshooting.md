@@ -11,7 +11,7 @@ Administrators find the last 1,000 log entries in the **Logs** section of [Setti
 - **Download** saves the filtered entries as a `.jsonl` file (one JSON entry per line);
 - the list refreshes every 5 seconds while **Auto refresh** is on.
 
-When a call to a service fails, the entry names the service and instance, the method and path called, the HTTP status or network error code (`ECONNREFUSED`, `ENOTFOUND`, timeout…), the duration, and whether Hubarr now considers the service unreachable (`circuit: open`: calls are skipped for 10 seconds).
+When a call to a service fails, the entry names the service and instance, the method and path called, the HTTP status or network error code (`ECONNREFUSED`, `ENOTFOUND`, timeout…), the duration, and whether Hubarr now considers the service unreachable (`circuit: open`: calls are skipped for 10 seconds). The service is only shown as unreachable (health menu, banner at the top of its pages) when Hubarr's own health check also fails to reach it: a single failed call does not turn it red.
 
 Secrets are masked before anything is logged, on the page as in the container output: API keys, tokens, passwords, `Authorization` headers, cookies, credentials in URLs and sensitive URL parameters (`apikey=`, `token=`…) are replaced with `[redacted]`.
 

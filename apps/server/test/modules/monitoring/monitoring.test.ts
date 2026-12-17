@@ -171,7 +171,7 @@ describe('notifications', () => {
 
   it('pas de « rétabli » pour une coupure plus courte que le seuil', async () => {
     saveMonitoringSettings(database.db, { downAfterMinutes: 10 });
-    statuses.set('radarr:films', { status: 'degraded', latencyMs: null });
+    statuses.set('radarr:films', { status: 'down', latencyMs: null });
     await ticks(4);
     statuses.delete('radarr:films');
     await ticks(1);

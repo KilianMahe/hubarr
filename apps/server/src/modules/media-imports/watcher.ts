@@ -26,7 +26,7 @@ import { users } from '../../db/schema';
 import { UpstreamError } from '../../integrations/http/errors';
 import { listInstances } from '../instances/instances';
 import { isChannelReady, listChannels, type ChannelRow } from '../notifications/channels';
-import { listAllDevices, type DeviceRow } from '../notifications/web-push';
+import { listAllDevices, listDevices, type DeviceRow } from '../notifications/web-push';
 import { chaptarrClient, lidarrClient, radarrClient, sonarrClient } from '../services/clients';
 import { isServiceConfigured } from '../services/config';
 import { getSetting, setSetting, SETTING_KEYS } from '../settings/settings';
@@ -69,6 +69,11 @@ function subjectOf(db: DbExecutor, userId: number): AccessSubject | null {
   };
 }
 
+/** Canal actif, prêt, qui a coché l'événement des imports. */
+function receivesImports(channel: ChannelRow): boolean {
+  return channel.enabled && channel.events.media_imported.enabled && isChannelReady(channel.target);
+}
+
 /**
  * Destinataires d'un import : canaux et appareils (voir l'en-tête). `subjects`
  * garde les droits des comptes le temps d'un passage.
@@ -89,10 +94,7 @@ export function importRecipients(
   const adminFollows = followers.some((userId) => subject(userId)?.role === 'admin');
   const channels = listChannels(db).filter(
     (channel) =>
-      channel.enabled &&
-      channel.events.media_imported.enabled &&
-      isChannelReady(channel.target) &&
-      (channel.importSources.includes(source.id) || adminFollows),
+      receivesImports(channel) && (channel.importSources.includes(source.id) || adminFollows),
   );
   const followed = new Set(followers);
   const devices = listAllDevices(db).filter(
@@ -102,6 +104,27 @@ export function importRecipients(
         (device.events.includes('media_imported') && device.importSources.includes(source.id))),
   );
   return { channels, devices };
+}
+
+/**
+ * Destinataires des imports d'un élément que `userId` suit (« Me notifier des
+ * sorties », #504), selon les règles de `importRecipients` : tous les appareils
+ * du compte s'il peut lire l'instance et, pour un administrateur, les canaux
+ * qui reçoivent les imports (son suivi suffit, sans cocher la source).
+ */
+export function followRecipients(
+  db: DbExecutor,
+  userId: number,
+  source: Pick<ImportSourceRow, 'service' | 'slug'>,
+): { channels: ChannelRow[]; devices: DeviceRow[] } {
+  const subject = subjectOf(db, userId);
+  if (!hasAccess(subject, source.service, source.slug, 'read')) {
+    return { channels: [], devices: [] };
+  }
+  return {
+    channels: subject?.role === 'admin' ? listChannels(db).filter(receivesImports) : [],
+    devices: listDevices(db, userId),
+  };
 }
 
 export interface ImportWatcherOptions {

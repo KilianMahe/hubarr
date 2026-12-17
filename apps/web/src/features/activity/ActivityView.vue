@@ -5,7 +5,8 @@
 // route (`activity-nav.ts`). Les onglets communs (Résumé, En cours,
 // Statistiques, Historique) fusionnent les sources que le compte peut lire ;
 // les onglets propres à une application (Mon Plex / Mon Emby / Mon Jellyfin,
-// Utilisateurs, Comparaison, Tautulli) gardent leurs composants. Un onglet
+// Utilisateurs, Comparaison, Tautulli) gardent leurs composants ; « Lecture »
+// montre les statistiques de BookOrbit (#527). Un onglet
 // fermé au compte le ramène au premier qu'il peut voir (« Mon Plex » pour un
 // compte au niveau `personal`, « En cours » sans historique). « Utilisateurs »
 // n'est ouvert qu'au droit d'écriture sur la source (#418). Une lecture en
@@ -21,6 +22,7 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ActivityHeader from './ActivityHeader.vue';
 import ActivityHistory from './ActivityHistory.vue';
 import ActivityNow from './ActivityNow.vue';
+import ActivityReading from './ActivityReading.vue';
 import ActivityStats from './ActivityStats.vue';
 import ActivitySummary from './ActivitySummary.vue';
 import PlayDetailDialog from './PlayDetailDialog.vue';
@@ -89,9 +91,9 @@ const mine = computed(() =>
 );
 // Onglet « Utilisateurs » : droit d'écriture sur la source (#418).
 const userServers = computed(() => serverUsersVisible(viewer.value));
-/** Sources du compte (bannière de panne). */
+/** Sources du compte (bannière de panne) ; BookOrbit sur son seul onglet. */
 const readableSources = computed(() =>
-  ACTIVITY_SOURCE_IDS.filter(
+  (section.value === 'mine-bookorbit' ? (['bookorbit'] as const) : ACTIVITY_SOURCE_IDS).filter(
     (id) => isConfigured(session.services, id) && session.can(id, null, 'personal'),
   ),
 );
@@ -126,6 +128,7 @@ const play = ref<HubPlay | null>(null);
     </template>
     <TracearrComparison v-else-if="section === 'compare'" />
     <TautulliStats v-else-if="section === 'tautulli'" />
+    <ActivityReading v-else-if="section === 'mine-bookorbit'" />
 
     <SessionDetailDialog
       :session="detail"

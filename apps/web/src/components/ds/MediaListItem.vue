@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Ligne dense d'un média : vignette (affiche ou image), titre, ligne de
+// Ligne dense d'un média : vignette (affiche, image ou couverture carrée), titre, ligne de
 // métadonnées, puces (slot `chips`), action à droite (slot `append`). En mode
 // sélection, une pastille cochée remplace le clic d'ouverture.
 import { msCheckCircleFill, msRadioButtonUnchecked } from '../symbols';
@@ -12,6 +12,8 @@ withDefaults(
     image?: string | null;
     /** Vignette paysage (16:9) au lieu d'une affiche (2:3). */
     landscape?: boolean;
+    /** Vignette carrée (couverture d'un livre audio, #532). */
+    square?: boolean;
     selectMode?: boolean;
     selected?: boolean;
   }>(),
@@ -34,7 +36,13 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
         :color="selected ? 'service' : 'muted'"
         aria-hidden="true"
       />
-      <div class="media-item__thumb" :class="{ 'media-item__thumb--landscape': landscape }">
+      <div
+        class="media-item__thumb"
+        :class="{
+          'media-item__thumb--landscape': landscape,
+          'media-item__thumb--square': square,
+        }"
+      >
         <img v-if="image" :src="image" alt="" loading="lazy" />
         <slot name="thumb" />
       </div>
@@ -88,6 +96,10 @@ const emit = defineEmits<{ open: []; select: [event: MouseEvent | KeyboardEvent]
 .media-item__thumb--landscape {
   width: 88px;
   height: 50px;
+}
+.media-item__thumb--square {
+  width: 56px;
+  height: 56px;
 }
 .media-item__thumb img {
   width: 100%;

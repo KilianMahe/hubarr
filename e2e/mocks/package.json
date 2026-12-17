@@ -12,11 +12,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }

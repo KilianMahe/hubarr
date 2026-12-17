@@ -19,6 +19,12 @@
 //   Chaque événement laisse une ligne dans l'historique du compte.
 // - Depuis Chaptarr (#461) : livre retrouvé par son ASIN, sinon par titre et
 //   auteur ; séries d'un auteur (`chaptarr-match.ts`).
+// - Suivi par tome (#533), comme Sonarr : suivi actif, suivi des nouveaux
+//   tomes (option du suivi) et suivi de chaque tome ; présence des tomes dans
+//   BookOrbit (`bookorbit-presence.ts`).
+// - Après chaque relevé, les fonctions de `onChecked` sont appelées : la
+//   recherche automatique des livres audio (#512) cherche aussitôt un tome
+//   qui vient de sortir.
 // - Couvertures : servies par le proxy (`image`), jamais une URL du catalogue
 //   dans une réponse au navigateur ; les canaux reçoivent celle du CDN public.
 
@@ -33,12 +39,16 @@ import {
   type AccessSubject,
   type AudibleAuthorMatchResponse,
   type AudibleBookMatchResponse,
+  type AudibleBooksMonitor,
   type AudibleFollow,
   type AudibleFollowCreate,
+  type AudibleFollowMonitor,
+  type AudibleFollowsMonitor,
   type AudibleMarket,
   type AudibleProduct,
   type AudibleSearchResult,
   type Book,
+  type AudibleBookDetails,
 } from '@hubarr/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -49,8 +59,10 @@ import { audibleApiBase, audibleImageBase } from '../../integrations/audible/ori
 import { HttpClient, UpstreamError } from '../../integrations/http';
 import { isChannelReady, listChannels, type ChannelRow } from '../notifications/channels';
 import { allowedEvents, listDevices, type DeviceRow } from '../notifications/web-push';
+import { bookorbitClient } from '../services/clients';
 import { isServiceConfigured } from '../services/config';
 import { readUserPermissions } from '../users/users';
+import { BookorbitPresence } from './bookorbit-presence';
 import { authorSeries, bookKeywords, bookMatches, normalizeTitle } from './chaptarr-match';
 import { readAudibleSettings } from './settings';
 import {
@@ -64,10 +76,14 @@ import {
   itemKey,
   listFollowRows,
   markFollowError,
+  setBooksMonitored,
+  setFollowMonitoring,
+  setFollowsMonitoring,
   type FollowMeta,
   type FollowRow,
 } from './store';
 import {
+  addMonitored,
   dropPlaceholders,
   fetchedFrom,
   nextAnnounced,
@@ -78,6 +94,10 @@ import {
 } from './sync';
 
 const MINUTE = 60_000;
+/** Durée de garde d'une fiche détaillée de tome (#532) : le catalogue bouge peu. */
+export const AUDIBLE_DETAILS_TTL_MS = 6 * 60 * MINUTE;
+/** Fiches détaillées gardées au plus (les plus anciennes sortent d'abord). */
+export const AUDIBLE_DETAILS_MAX = 500;
 const HOUR = 60 * MINUTE;
 export const AUDIBLE_START_DELAY_MS = MINUTE;
 /** Pause entre deux éléments relevés. */
@@ -156,10 +176,21 @@ export class AudibleService {
   #queue: Promise<unknown> = Promise.resolve();
   #timer: NodeJS.Timeout | null = null;
   #stopped = true;
+  /** Présence des tomes dans BookOrbit (#533). */
+  readonly presence: BookorbitPresence;
+  /** Fiches détaillées des tomes, par `marché:ASIN` (#532). */
+  readonly #details = new Map<string, { at: number; value: AudibleBookDetails }>();
+  /** Appelés après chaque relevé (recherche automatique des livres audio, #512). */
+  readonly #checked: (() => void)[] = [];
 
   constructor(app: FastifyInstance, options: AudibleServiceOptions = {}) {
     this.#app = app;
     this.#now = options.now ?? Date.now;
+    this.presence = new BookorbitPresence({
+      client: () => bookorbitClient(app),
+      log: app.log,
+      now: this.#now,
+    });
     this.#sleep =
       options.sleep ??
       ((ms) =>
@@ -320,22 +351,58 @@ export class AudibleService {
       throw error;
     }
     const now = new Date(this.#now());
+    const today = localDay(this.#now());
+    const plan = planSync([], fetched.books, today, true);
+    // Tomes suivis selon le formulaire d'ajout (#544).
+    const mode = input.monitor ?? 'all';
+    plan.upserts = plan.upserts.map((book) => ({
+      ...book,
+      monitored: addMonitored(mode, book.releaseDate, today),
+    }));
+    const item = { kind: input.kind, asin: input.asin, market: input.market };
     db.transaction((tx) => {
       // Ajout concurrent du même élément : le premier gagne.
-      if (findFollowByItem(tx, userId, input) !== null) return;
-      const id = insertFollow(tx, userId, input, fetched.meta);
-      applyPlan(
-        tx,
-        id,
-        planSync([], fetched.books, localDay(this.#now()), true),
-        fetched.meta,
-        now,
-      );
+      if (findFollowByItem(tx, userId, item) !== null) return;
+      const id = insertFollow(tx, userId, item, fetched.meta, input.monitorNew ?? true);
+      applyPlan(tx, id, plan, fetched.meta, now);
     });
   }
 
   remove(userId: number, id: number): boolean {
     return deleteFollow(this.#app.db, userId, id);
+  }
+
+  /** Suivi actif et suivi des nouveaux tomes (#533) ; suivi inconnu du compte : 404. */
+  setMonitoring(userId: number, id: number, change: AudibleFollowMonitor): void {
+    if (!setFollowMonitoring(this.#app.db, userId, id, change)) {
+      throw new ApiError(404, 'NOT_FOUND', { message: 'audible.error.follow_not_found' });
+    }
+  }
+
+  /**
+   * Modification en masse depuis la bibliothèque (#544) : suivi actif et suivi
+   * des nouveaux tomes de plusieurs suivis du compte. Un suivi d'un autre
+   * compte ou inconnu est ignoré ; nombre de suivis modifiés.
+   */
+  setManyMonitoring(userId: number, input: AudibleFollowsMonitor): number {
+    return setFollowsMonitoring(this.#app.db, userId, input.ids, input);
+  }
+
+  /**
+   * Suivi d'un tome ou d'une plage de tomes d'un suivi du compte (#533) ;
+   * suivi inconnu du compte : 404. Un ASIN absent du suivi est ignoré.
+   */
+  setBooksMonitoring(userId: number, id: number, input: AudibleBooksMonitor): void {
+    const db = this.#app.db;
+    if (findFollow(db, userId, id) === null) {
+      throw new ApiError(404, 'NOT_FOUND', { message: 'audible.error.follow_not_found' });
+    }
+    setBooksMonitored(db, id, input.asins, input.monitored);
+  }
+
+  /** Fonction appelée après chaque relevé, réussi ou non. */
+  onChecked(listener: () => void): void {
+    this.#checked.push(listener);
   }
 
   /** Un relevé à la fois : les suivants attendent la fin du précédent. */
@@ -398,6 +465,7 @@ export class AudibleService {
       }
       this.#apply(group, fetched);
     }
+    for (const listener of this.#checked) listener();
   }
 
   #apply(group: readonly FollowRow[], fetched: Fetched): void {
@@ -413,7 +481,7 @@ export class AudibleService {
       for (const row of group) {
         // Suivi retiré pendant le relevé : rien à faire.
         if (findFollow(tx, row.userId, row.id) === null) continue;
-        const plan = planSync(known.get(row.id) ?? [], fetched.books, today, false);
+        const plan = planSync(known.get(row.id) ?? [], fetched.books, today, false, row.monitorNew);
         applyPlan(tx, row.id, plan, fetched.meta, now);
         if (plan.events.length > 0) pending.push({ row, events: plan.events });
       }
@@ -532,13 +600,44 @@ export class AudibleService {
           image: book.image,
           url: audibleWebUrl(row.market, book.asin),
           ...(library === null ? {} : { chaptarrId: matchChaptarr(book, library) }),
+          monitored: book.monitored,
         })),
         nextAsin: nextAnnounced(list, today)?.asin ?? null,
         lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
         lastError: row.lastError,
+        monitored: row.monitored,
+        monitorNew: row.monitorNew,
         createdAt: row.createdAt.toISOString(),
       };
     });
+  }
+
+  /**
+   * Fiche détaillée d'un tome d'un suivi du compte (#532), lue dans le
+   * catalogue du marché du suivi et gardée `AUDIBLE_DETAILS_TTL_MS` ; `null`
+   * si le suivi n'est pas au compte ou ne contient pas ce tome.
+   */
+  async bookDetails(
+    userId: number,
+    followId: number,
+    asin: string,
+  ): Promise<AudibleBookDetails | null> {
+    const db = this.#app.db;
+    const row = findFollow(db, userId, followId);
+    if (row === null) return null;
+    if (!(booksOf(db, [row.id]).get(row.id) ?? []).some((book) => book.asin === asin)) return null;
+    const key = `${row.market}:${asin}`;
+    const now = this.#now();
+    const cached = this.#details.get(key);
+    if (cached !== undefined && now - cached.at < AUDIBLE_DETAILS_TTL_MS) return cached.value;
+    const value = await this.client().details(row.market, asin);
+    this.#details.delete(key);
+    if (this.#details.size >= AUDIBLE_DETAILS_MAX) {
+      const oldest = this.#details.keys().next().value;
+      if (oldest !== undefined) this.#details.delete(oldest);
+    }
+    this.#details.set(key, { at: now, value });
+    return value;
   }
 
   image(file: string): Promise<AudibleImage | null> {

@@ -305,7 +305,7 @@ function cellAttrs(cell: Cell): Record<string, unknown> {
       'data-test': 'home-grid-placeholder',
     };
   }
-  const floating = current !== null && current.id === id;
+  const floating = current?.id === id;
   return {
     class: [
       'home-widget',

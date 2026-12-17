@@ -7,7 +7,7 @@
 // de source) : segmenté au rayon 26, actif en `background` / `text`, point de
 // 8 px de la couleur du serveur ; à droite du titre sur grand écran, pleine
 // largeur dessous sur mobile. Puis les onglets de la page (soulignés sur
-// grand écran ; en segmenté sous le titre sur mobile, `meta.bottomNav`).
+// grand écran ; en segmenté sous le titre sur mobile, `meta.tabs`).
 import { serviceColor, type ActivityServer } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

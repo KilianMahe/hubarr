@@ -1,6 +1,6 @@
 # Actividad
 
-La página **Actividad** (`/activite`) reúne todo lo que informan tus servidores multimedia: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) y [Jellyfin](./jellyfin.md). Tiene una única entrada en el menú, el dock y la página **Más**, que aparece en cuanto uno de estos servicios está configurado y se muestra en el menú. Su insignia cuenta las reproducciones en curso.
+La página **Actividad** (`/activite`) reúne todo lo que informan tus servidores multimedia: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) y [Jellyfin](./jellyfin.md). Tiene una única entrada en el menú, el dock y la página **Más**, que aparece en cuanto uno de estos servicios está configurado y se muestra en el menú. Su insignia cuenta las reproducciones en curso. También muestra tus estadísticas de lectura en [BookOrbit](./bookorbit.md#estadisticas-de-lectura), en su pestaña **Mi BookOrbit**.
 
 ## Una página, datos fusionados
 
@@ -14,6 +14,7 @@ La página tiene pestañas, arriba en un ordenador y en una fila bajo el título
 Las demás pestañas pertenecen a una aplicación y solo aparecen cuando está presente:
 
 - **Mi Plex**, **Mi Emby**, **Mi Jellyfin**: tu propio progreso de visionado en cada servidor (ver [Plex](./plex.md#mi-plex)).
+- **Mi BookOrbit** (`/activite/mon-bookorbit`): tus estadísticas de lectura en BookOrbit, leídas con la clave de API personal de tu perfil (ver [BookOrbit](./bookorbit.md#estadisticas-de-lectura)). Si es la única pestaña, la página la muestra sola.
 - **Usuarios**: los usuarios de Tracearr, con su perfil, y después el progreso de visionado de cada usuario de Plex, Emby y Jellyfin, para las cuentas con acceso de **Escritura** a esa fuente.
 - **Comparación**: la comparación de usuarios de Tracearr (ver [Tracearr](./tracearr.md#comparativa)).
 - **Tautulli**: las estadísticas detalladas, gráficos, historial, bibliotecas y usuarios de Tautulli (ver [Tautulli](./tautulli.md#la-pestana-tautulli)).
@@ -43,7 +44,7 @@ Emby y Jellyfin no guardan historial de reproducciones sin un plugin: alimentan 
 
 ## Acceso
 
-Cada pestaña solo usa las fuentes que la cuenta puede leer. Una cuenta con el nivel de acceso [**Personal**](./usuarios.md#niveles-de-acceso) en Plex, Emby o Jellyfin solo tiene su pestaña **Mi Plex**, **Mi Emby** o **Mi Jellyfin**, sea cual sea su acceso a Tracearr y Tautulli, que vigilan esos servidores; las demás pestañas la devuelven a la primera que puede abrir. **Usuarios** y los perfiles de usuario requieren acceso de **Escritura**: a Tracearr para los perfiles de Tracearr, a Plex, Emby o Jellyfin para el progreso de los usuarios de ese servidor; los enlaces a un perfil (estadísticas, resumen, comparación, detalles de una reproducción) solo aparecen con ese acceso. **Comparación** solo requiere leer Tracearr.
+Cada pestaña solo usa las fuentes que la cuenta puede leer. Una cuenta con el nivel de acceso [**Personal**](./usuarios.md#niveles-de-acceso) en Plex, Emby o Jellyfin solo tiene su pestaña **Mi Plex**, **Mi Emby** o **Mi Jellyfin**, sea cual sea su acceso a Tracearr y Tautulli, que vigilan esos servidores; las demás pestañas la devuelven a la primera que puede abrir. **Usuarios** y los perfiles de usuario requieren acceso de **Escritura**: a Tracearr para los perfiles de Tracearr, a Plex, Emby o Jellyfin para el progreso de los usuarios de ese servidor; los enlaces a un perfil (estadísticas, resumen, comparación, detalles de una reproducción) solo aparecen con ese acceso. **Comparación** solo requiere leer Tracearr. **Mi BookOrbit** requiere al menos el nivel de acceso **Personal** en BookOrbit y una clave personal de BookOrbit guardada en el perfil.
 
 ## Direcciones antiguas
 

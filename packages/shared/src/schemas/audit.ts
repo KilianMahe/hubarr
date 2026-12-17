@@ -54,11 +54,19 @@ export const AUDIT_ACTIONS = [
   'usenet.add',
   'usenet.action',
   'usenet.delete',
+  // Chaîne « Livres audio » : version envoyée au client (#531)
+  'audiobook.download',
+  'audiobook.import',
+  // File d'attente des livres audio : retrait d'un téléchargement (#539)
+  'audiobook.remove',
   // Seerr
   'seerr.request',
   'seerr.approve',
   'seerr.decline',
   'seerr.request_delete',
+  // Demandes de livres BookOrbit (#509)
+  'bookorbit.request_approve',
+  'bookorbit.request_reject',
   // Téléchargements bloqués
   'stalled.retry',
   'stalled.remove',

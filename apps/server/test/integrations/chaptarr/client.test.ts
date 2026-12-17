@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Client Chaptarr (lot 36) : API native v1, réponses propres à l'ajout (202,
-// 409, 422, 503), profils par type de média, normalisation (type de média,
-// images réduites à un nom de fichier local).
+// 409, 422, 503) et suivi du livre ajouté (#502), profils par type de média,
+// normalisation (type de média, images réduites à un nom de fichier local).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChaptarrClient } from '../../../src/integrations/chaptarr/client';
@@ -60,6 +60,8 @@ describe('ChaptarrClient', () => {
       },
     ]);
     chaptarr.on('POST', '/api/v1/book', { id: 40, title: 'Les Marées', mediaType: 'audiobook' });
+    chaptarr.on('PUT', '/api/v1/book/monitor', {});
+    chaptarr.on('POST', '/api/v1/command', { id: 6 });
     await expect(client.addBook(ADD)).resolves.toEqual({
       status: 'added',
       id: 40,
@@ -67,19 +69,94 @@ describe('ChaptarrClient', () => {
     });
     const call = callsTo('POST', '/api/v1/book')[0];
     expect(call?.query.get('mediaType')).toBe('audiobook');
+    // Livre suivi (#502) : seul ce livre est suivi chez un nouvel auteur, et la
+    // recherche attend que le suivi soit posé.
     expect(call?.body).toMatchObject({
       id: 0,
       title: 'Les Marées',
+      mediaType: 'audiobook',
       monitored: true,
-      addOptions: { searchForNewBook: true },
+      addOptions: { searchForNewBook: false, monitorBook: true },
       author: {
         foreignAuthorId: 'hc:9',
         rootFolderPath: '/audiobooks',
         qualityProfileId: 2,
         metadataProfileId: 3,
-        addOptions: { monitor: 'none' },
+        addOptions: {
+          monitor: 'specificBook',
+          booksToMonitor: ['hc:1'],
+          mediaType: 'audiobook',
+          searchForMissingBooks: false,
+        },
       },
     });
+    // Chaptarr ignore parfois `monitored` à la création de l'auteur : suivi
+    // posé ensuite sur le livre créé, puis recherche.
+    expect(callsTo('PUT', '/api/v1/book/monitor')[0]?.body).toEqual({
+      bookIds: [40],
+      monitored: true,
+    });
+    expect(callsTo('POST', '/api/v1/command')[0]?.body).toEqual({
+      name: 'BookSearch',
+      bookIds: [40],
+    });
+    const order = chaptarr.calls.map((entry) => `${entry.method} ${entry.path}`);
+    expect(order.indexOf('PUT /api/v1/book/monitor')).toBeLessThan(
+      order.indexOf('POST /api/v1/command'),
+    );
+  });
+
+  it('ajout non suivi : ni suivi posé, ni recherche différée', async () => {
+    chaptarr.on('GET', '/api/v1/book/lookup', [{ id: 0, foreignBookId: 'hc:1', title: 'T' }]);
+    chaptarr.on('POST', '/api/v1/book', { id: 41, title: 'T', mediaType: 'audiobook' });
+    await client.addBook({ ...ADD, monitored: false });
+    expect(callsTo('POST', '/api/v1/book')[0]?.body).toMatchObject({
+      monitored: false,
+      addOptions: { searchForNewBook: true, monitorBook: false },
+      author: { addOptions: { monitor: 'none', searchForMissingBooks: false } },
+    });
+    expect(callsTo('PUT', '/api/v1/book/monitor')).toHaveLength(0);
+    expect(callsTo('POST', '/api/v1/command')).toHaveLength(0);
+  });
+
+  it('ajout suivi sans recherche : suivi posé, aucune commande', async () => {
+    chaptarr.on('GET', '/api/v1/book/lookup', [{ id: 0, foreignBookId: 'hc:1', title: 'T' }]);
+    chaptarr.on('POST', '/api/v1/book', { id: 42, title: 'T', mediaType: 'audiobook' });
+    chaptarr.on('PUT', '/api/v1/book/monitor', {});
+    await client.addBook({ ...ADD, searchForNewBook: false });
+    expect(callsTo('PUT', '/api/v1/book/monitor')[0]?.body).toEqual({
+      bookIds: [42],
+      monitored: true,
+    });
+    expect(callsTo('POST', '/api/v1/command')).toHaveLength(0);
+  });
+
+  it('ajout : réponse sur l’autre format, le livre du format demandé est suivi', async () => {
+    chaptarr.on('GET', '/api/v1/book/lookup', [{ id: 0, foreignBookId: 'hc:1', title: 'T' }]);
+    chaptarr.on('POST', '/api/v1/book', { id: 50, authorId: 4, title: 'T', mediaType: 'ebook' });
+    chaptarr.on('GET', '/api/v1/book', [
+      { id: 50, authorId: 4, foreignBookId: 'hc:1', title: 'T', mediaType: 'ebook' },
+      { id: 51, authorId: 4, foreignBookId: 'hc:1', title: 'T', mediaType: 'audiobook' },
+    ]);
+    chaptarr.on('PUT', '/api/v1/book/monitor', {});
+    chaptarr.on('POST', '/api/v1/command', { id: 6 });
+    await expect(client.addBook(ADD)).resolves.toMatchObject({ status: 'added', id: 51 });
+    expect(callsTo('GET', '/api/v1/book')[0]?.query.get('authorId')).toBe('4');
+    expect(callsTo('PUT', '/api/v1/book/monitor')[0]?.body).toEqual({
+      bookIds: [51],
+      monitored: true,
+    });
+  });
+
+  it('ajout : format demandé introuvable, l’autre format n’est jamais suivi', async () => {
+    chaptarr.on('GET', '/api/v1/book/lookup', [{ id: 0, foreignBookId: 'hc:1', title: 'T' }]);
+    chaptarr.on('POST', '/api/v1/book', { id: 50, authorId: 4, title: 'T', mediaType: 'ebook' });
+    chaptarr.on('GET', '/api/v1/book', [
+      { id: 50, authorId: 4, foreignBookId: 'hc:1', title: 'T', mediaType: 'ebook' },
+    ]);
+    await expect(client.addBook(ADD)).resolves.toMatchObject({ status: 'added', id: 50 });
+    expect(callsTo('PUT', '/api/v1/book/monitor')).toHaveLength(0);
+    expect(callsTo('POST', '/api/v1/command')).toHaveLength(0);
   });
 
   it('ajout : 202 en attente, 409 candidats, 422 refus', async () => {
@@ -89,6 +166,9 @@ describe('ChaptarrClient', () => {
       status: 'pending',
       message: 'preparing',
     });
+    // En attente : pas encore de livre à suivre, le suivi passe par
+    // `booksToMonitor` de la demande, que Chaptarr reprend à la création.
+    expect(callsTo('PUT', '/api/v1/book/monitor')).toHaveLength(0);
     chaptarr.on(
       'POST',
       '/api/v1/book',
@@ -156,5 +236,20 @@ describe('normalisation', () => {
     expect(normalizeBook({ id: 2, mediaType: 'comic' }).mediaType).toBeNull();
     expect(coverFile([{ coverType: 'cover', remoteUrl: 'https://x/y.jpg' }], ['cover'])).toBeNull();
     expect(coverFile([{ coverType: 'cover', url: '/x/../../etc' }], ['cover'])).toBeNull();
+  });
+
+  it('image d’auteur : taille retirée du nom renvoyé par Chaptarr (#499)', () => {
+    expect(
+      coverFile(
+        [{ coverType: 'poster', url: '/MediaCover/Authors/1/poster-250.jpg?lastWrite=1' }],
+        ['poster', 'headshot'],
+      ),
+    ).toBe('poster.jpg');
+    expect(
+      coverFile(
+        [{ coverType: 'headshot', url: '/MediaCover/Authors/1/headshot-500.webp' }],
+        ['poster', 'headshot'],
+      ),
+    ).toBe('headshot.webp');
   });
 });

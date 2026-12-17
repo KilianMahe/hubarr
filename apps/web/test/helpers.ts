@@ -5,6 +5,7 @@
 import {
   DASHBOARD_SECTIONS,
   DEFAULT_AUDIBLE_SETTINGS,
+  DEFAULT_AUDIOBOOK_SETTINGS,
   SERVICE_IDS,
   isInstanceType,
   DEFAULT_USER_PREFERENCES,
@@ -178,6 +179,7 @@ export function settingsOf(overrides: Partial<SettingsResponse> = {}): SettingsR
     dashboard: DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
     backup: { exportable: 0, skipped: 0 },
     audible: { ...DEFAULT_AUDIBLE_SETTINGS },
+    audiobooks: { ...DEFAULT_AUDIOBOOK_SETTINGS, categories: [3030], languages: [] },
     ...overrides,
   };
 }

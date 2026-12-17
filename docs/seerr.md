@@ -1,6 +1,6 @@
 # Connect Seerr
 
-Hubarr administers [Seerr](https://github.com/Fallenbagel/jellyseerr) (formerly Jellyseerr / Overseerr): user requests, accounts and permissions, settings, Radarr and Sonarr servers, jobs, cache and logs. These screens are reserved for administrators. Users with the **Request** level can [request titles from discover](./discover.md#request-with-seerr), as their own Seerr user; their requests page only lists their own requests (those of their Seerr user), and its **New request** button opens discover.
+Hubarr administers [Seerr](https://github.com/Fallenbagel/jellyseerr) (formerly Jellyseerr / Overseerr): user requests, accounts and permissions, settings, Radarr and Sonarr servers, jobs, cache and logs. These screens are reserved for administrators. Users with the **Request** level can [request titles from discover](./discover.md#request-with-seerr), as their own Seerr user; their requests page only lists their own requests (those of their Seerr user), and its **New request** button opens discover (a round **+** button on mobile).
 
 ## Configure the service
 
@@ -9,6 +9,8 @@ Hubarr administers [Seerr](https://github.com/Fallenbagel/jellyseerr) (formerly 
 3. **Test** checks the connection; save.
 
 ## Requests
+
+In the menu, **Requests** opens the Seerr requests. With [BookOrbit](./bookorbit.md#book-requests) also shown, **Requests** is a group with one row for **Seerr** and one for **BookOrbit**, and a selector in place of **Seerr**, under the page title, switches to the book requests (on mobile, under the title).
 
 The page opens on **Pending** requests, most recent first. State tabs with their counts (chips on mobile), type (movies or shows) and sort (request or modification date), kept in the page address, plus a field that filters the page by title or requester. Each line shows the poster, title, type, year (and **requested in 4K**), the requester and how long ago. A pending request has a single **Destination** picker, **● Server · Profile**, listing the profiles of each Radarr or Sonarr server set up in Seerr: it is prefilled with the request's server or the default one (the 4K server for a 4K request); a different choice is saved before **Approve** (the root folder follows the server). **Decline** sits next to it, and **Approve all (N)** approves every pending request shown, each with its destination; on mobile, it is in a **N requests to review** banner above the list. On a computer, other requests show their state as a coloured badge (available, in progress, partially available…); on mobile, as a dot and a label. The **⋯** menu **edits** a request (quality profile, root folder, Radarr or Sonarr tags, requester, seasons), **retries** an approved one and **deletes** any request. On a computer, **Users** opens the account list.
 

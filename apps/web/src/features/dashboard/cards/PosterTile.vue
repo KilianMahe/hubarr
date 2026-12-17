@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Vignette d'affiche du tableau de bord (watchlist, tendances, ajouts) : un
-// clic ouvre l'aperçu rapide. Badge « Vu » (Tracearr) en bas de l'affiche,
+// clic émet `open` (aperçu rapide, fiche d'un livre BookOrbit). Badge « Vu » (Tracearr) en bas de l'affiche,
 // barre d'avancement d'un titre commencé (suivi de lecture, lot 8.2). État
 // de téléchargement (Sorties du jour, ticket #430) : badge teinté du ton de
 // l'état comme sur les affiches de Découvrir, en haut à gauche de l'affiche.
@@ -43,6 +43,10 @@ const emit = defineEmits<{ open: [] }>();
           <v-icon :icon="icon ?? (tv ? msTv : msMovie)" size="28" />
         </div>
       </template>
+      <!-- Sans image, v-img ne passe pas par #error : même icône de repli. -->
+      <div v-if="!poster" class="poster-tile__fallback" data-test="poster-fallback">
+        <v-icon :icon="icon ?? (tv ? msTv : msMovie)" size="28" />
+      </div>
       <div class="d-flex pa-1 ga-1">
         <StatusChip
           v-if="status"
@@ -101,6 +105,13 @@ const emit = defineEmits<{ open: [] }>();
 
 <style scoped>
 /* Largeur de la tuile : repère du badge d'état sur une affiche étroite. */
+.poster-tile__fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .poster-tile {
   container-type: inline-size;
 }

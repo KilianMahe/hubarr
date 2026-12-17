@@ -67,6 +67,11 @@ export const users = sqliteTable(
     /** Émetteur et identifiant (`sub`) du compte chez le fournisseur OpenID Connect (lot 40). */
     oidcIssuer: text('oidc_issuer'),
     oidcSubject: text('oidc_subject'),
+    /**
+     * Clé d'API BookOrbit personnelle (#527), saisie dans le Profil : statistiques
+     * de lecture de son propriétaire (« Mon BookOrbit »). Jamais envoyée au navigateur.
+     */
+    bookorbitApiKey: text('bookorbit_api_key'),
   },
   (table) => [
     uniqueIndex('user_plex_id_uq').on(table.plexId),
@@ -372,6 +377,10 @@ export const audibleFollow = sqliteTable(
     lastCheckedAt: integer('last_checked_at', { mode: 'timestamp_ms' }),
     /** Motif du dernier relevé en échec (`audible.error.<code>`). */
     lastError: text('last_error'),
+    /** Suivi actif (#533), comme une série suivie dans Sonarr. */
+    monitored: integer('monitored', { mode: 'boolean' }).notNull().default(true),
+    /** Tomes découverts par un relevé suivis d'office (#533). */
+    monitorNew: integer('monitor_new', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt(),
   },
   (table) => [
@@ -380,7 +389,7 @@ export const audibleFollow = sqliteTable(
   ],
 );
 
-/** Tomes connus d'un suivi Audible (#459) : date, numéro, sortie déjà notifiée. */
+/** Tomes connus d'un suivi Audible (#459) : date, numéro, sortie déjà notifiée, suivi (#533). */
 export const audibleBook = sqliteTable(
   'audible_book',
   {
@@ -398,8 +407,81 @@ export const audibleBook = sqliteTable(
     authors: text('authors').notNull().default(''),
     /** Sortie déjà notifiée (ou déjà sortie au premier relevé). */
     releasedNotified: integer('released_notified', { mode: 'boolean' }).notNull().default(false),
+    /** Tome suivi (#533) : cherché et téléchargé par la chaîne « Livres audio ». */
+    monitored: integer('monitored', { mode: 'boolean' }).notNull().default(true),
   },
   (table) => [uniqueIndex('audible_book_uq').on(table.followId, table.asin)],
+);
+
+/**
+ * Téléchargements de la chaîne « Livres audio » (#531) : version d'un livre
+ * Audible (ASIN, marché) envoyée à un client, identifiant du téléchargement
+ * chez ce client (hash du torrent, `nzo_id` de SABnzbd, `NZBID` de NZBGet) et
+ * état. Partagés entre les comptes qui suivent le livre : le dernier en date
+ * est l'état du livre. L'import dans BookOrbit (#511) s'en sert.
+ */
+export const audiobookDownloads = sqliteTable(
+  'audiobook_download',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    asin: text('asin').notNull(),
+    market: text('market').notNull(),
+    /** Compte qui l'a lancé ; `null` : automatique (#512) ou compte supprimé. */
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Version choisie (résultat de Prowlarr). */
+    guid: text('guid').notNull(),
+    release: text('release').notNull(),
+    indexerId: integer('indexer_id'),
+    indexer: text('indexer').notNull(),
+    protocol: text('protocol').notNull(),
+    size: integer('size').notNull().default(0),
+    /** Client de téléchargement (`qbittorrent`, `sabnzbd`…) et catégorie donnée. */
+    client: text('client').notNull(),
+    category: text('category').notNull().default(''),
+    /** Identifiant chez le client ; `null` si l'envoi a échoué avant. */
+    downloadId: text('download_id'),
+    /** `AUDIOBOOK_DOWNLOAD_STATES`. */
+    state: text('state').notNull(),
+    /** Motif d'un échec (`audiobooks.download_error.<code>`). */
+    error: text('error'),
+    /** Livre créé dans BookOrbit par l'import (#511). */
+    bookorbitBookId: integer('bookorbit_book_id'),
+    /** Fichiers envoyés à BookOrbit par l'import (#511). */
+    importedFiles: integer('imported_files'),
+    /** Motif du dernier import en échec (`AUDIOBOOK_IMPORT_ERRORS`, #511). */
+    importError: text('import_error'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('audiobook_download_book_idx').on(table.asin, table.market),
+    index('audiobook_download_state_idx').on(table.state),
+  ],
+);
+
+/**
+ * Recherches automatiques de la chaîne « Livres audio » restées sans
+ * téléchargement (#512) : une ligne par livre Audible (ASIN, marché), avec le
+ * nombre d'essais, le dernier motif et le prochain essai (`null` : abandon
+ * après 30 jours). La ligne disparaît dès qu'une version est envoyée au client,
+ * ou quand « Chercher les manquants » relance le livre.
+ */
+export const audiobookSearches = sqliteTable(
+  'audiobook_search',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    asin: text('asin').notNull(),
+    market: text('market').notNull(),
+    attempts: integer('attempts').notNull().default(1),
+    /** `AUDIOBOOK_SEARCH_FAILURES`. */
+    reason: text('reason').notNull(),
+    firstAttemptAt: integer('first_attempt_at', { mode: 'timestamp_ms' }).notNull(),
+    lastAttemptAt: integer('last_attempt_at', { mode: 'timestamp_ms' }).notNull(),
+    nextAttemptAt: integer('next_attempt_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [uniqueIndex('audiobook_search_book_uq').on(table.asin, table.market)],
 );
 
 /**

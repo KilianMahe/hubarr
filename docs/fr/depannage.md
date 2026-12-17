@@ -11,7 +11,7 @@ Les administrateurs trouvent les 1 000 dernières entrées du journal dans la se
 - **Télécharger** enregistre les entrées filtrées dans un fichier `.jsonl` (une entrée JSON par ligne) ;
 - la liste se rafraîchit toutes les 5 secondes tant que **Actualisation auto** est active.
 
-Quand un appel à un service échoue, l'entrée nomme le service et l'instance, la méthode et le chemin appelés, le statut HTTP ou le code de l'erreur réseau (`ECONNREFUSED`, `ENOTFOUND`, délai dépassé…), la durée, et indique si Hubarr considère désormais le service injoignable (`circuit: open` : les appels sont suspendus 10 secondes).
+Quand un appel à un service échoue, l'entrée nomme le service et l'instance, la méthode et le chemin appelés, le statut HTTP ou le code de l'erreur réseau (`ECONNREFUSED`, `ENOTFOUND`, délai dépassé…), la durée, et indique si Hubarr considère désormais le service injoignable (`circuit: open` : les appels sont suspendus 10 secondes). Le service n'est affiché injoignable (menu santé, bandeau en haut de ses pages) que si la vérification de santé de Hubarr échoue elle aussi à le joindre : un seul appel en échec ne le fait pas passer au rouge.
 
 Les secrets sont masqués avant toute écriture, sur la page comme dans la sortie du conteneur : clés d'API, jetons, mots de passe, en-têtes `Authorization`, cookies, identifiants dans les URL et paramètres d'URL sensibles (`apikey=`, `token=`…) sont remplacés par `[redacted]`.
 

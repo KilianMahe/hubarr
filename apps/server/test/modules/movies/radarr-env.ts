@@ -22,7 +22,25 @@ export interface Call {
   body: unknown;
 }
 
-type Responder = (call: Call) => { status: number; body?: unknown };
+/**
+ * Réponse simulée : `body` en JSON, ou `raw` tel quel (fichier `.torrent`,
+ * redirection) avec ses en-têtes.
+ */
+type Responder = (call: Call) => {
+  status: number;
+  body?: unknown;
+  raw?: string | Buffer;
+  headers?: Record<string, string>;
+};
+
+/** Corps JSON décodé ; autre corps (formulaire, multipart) gardé en texte. */
+function parseBody(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return raw;
+  }
+}
 
 export function fakeRadarr(agent: MockAgent, origin: string) {
   const calls: Call[] = [];
@@ -37,15 +55,22 @@ export function fakeRadarr(agent: MockAgent, origin: string) {
         method: options.method,
         path: url.pathname,
         query: url.searchParams,
-        body: raw === '' ? undefined : (JSON.parse(raw) as unknown),
+        body: raw === '' ? undefined : parseBody(raw),
       };
       calls.push(call);
       const responder = routes.get(`${call.method} ${call.path}`);
       const response = responder ? responder(call) : { status: 404, body: { message: 'NotFound' } };
+      if (response.raw !== undefined) {
+        return {
+          statusCode: response.status,
+          data: response.raw,
+          responseOptions: { headers: response.headers ?? {} },
+        };
+      }
       return {
         statusCode: response.status,
         data: response.body === undefined ? '' : JSON.stringify(response.body),
-        responseOptions: { headers: { 'content-type': 'application/json' } },
+        responseOptions: { headers: { 'content-type': 'application/json', ...response.headers } },
       };
     })
     .persist();

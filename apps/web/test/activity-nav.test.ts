@@ -2,7 +2,7 @@
 // Page Activité unique (lot 9 de la refonte Cinéma) : onglets selon les
 // sources configurées et les droits du compte, onglet d'une route, barre
 // d'onglets mobile, redirection des anciennes adresses de Tracearr, de
-// Tautulli, de Plex, d'Emby et de Jellyfin.
+// Tautulli, de Plex, d'Emby et de Jellyfin ; onglet « Mon BookOrbit » (#527).
 
 import {
   hasAccess,
@@ -13,7 +13,10 @@ import {
 } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router';
-import { visibleBottomNav } from '../src/app/home-tabs';
+import { buildDrawerSections } from '../src/app/drawer';
+import { visibleRouteTabs } from '../src/app/home-tabs';
+import { routes as appRoutes } from '../src/app/router';
+import { resolveServiceAccess } from '../src/app/router/guards';
 import {
   ACTIVITY_ROUTES,
   ACTIVITY_SECTIONS,
@@ -23,15 +26,18 @@ import {
   activitySectionOf,
   activitySections,
   activityVisible,
+  hasActivitySource,
   sectionLabelKey,
 } from '../src/features/activity/activity-nav';
 import { ACTIVITY_REDIRECTS } from '../src/features/activity/activity-redirects';
 
+/** Services configurés ; BookOrbit parmi eux : « Mon BookOrbit » proposé (clé enregistrée). */
 function services(...ids: ServiceId[]): BootstrapServices {
   return {
     states: Object.fromEntries(ids.map((id) => [id, { configured: true }])),
     instances: { radarr: [], sonarr: [] },
     sidebar: {},
+    myBookorbit: ids.includes('bookorbit'),
   } as unknown as BootstrapServices;
 }
 /** Compte : admin, même niveau sur chaque source (`level`), ou droits précis. */
@@ -54,23 +60,50 @@ const viewer = (
 describe('onglets', () => {
   it('toutes les sources, admin : tous les onglets, dans l’ordre', () => {
     expect(
-      activitySections(viewer(['tracearr', 'tautulli', 'plex', 'emby', 'jellyfin'], true)),
+      activitySections(
+        viewer(['tracearr', 'tautulli', 'plex', 'emby', 'jellyfin', 'bookorbit'], true),
+      ),
     ).toEqual([...ACTIVITY_SECTIONS]);
   });
 
-  it('« Mon Plex / Emby / Jellyfin » juste après « En cours » (#490)', () => {
+  it('« Mon Plex / Emby / Jellyfin / BookOrbit » juste après « En cours » (#490, #527)', () => {
     expect([...ACTIVITY_SECTIONS]).toEqual([
       'summary',
       'now',
       'mine-plex',
       'mine-emby',
       'mine-jellyfin',
+      'mine-bookorbit',
       'stats',
       'history',
       'users',
       'compare',
       'tautulli',
     ]);
+  });
+
+  it('« Mon BookOrbit » : seulement avec la clé personnelle, page avec cet onglet seul (#527)', () => {
+    // Indicateur du serveur : BookOrbit actif, niveau personnel au moins, clé enregistrée.
+    const personal = viewer(['bookorbit'], false, 'personal');
+    expect(activitySections(personal)).toEqual(['mine-bookorbit']);
+    expect(activityVisible(personal)).toBe(true);
+    expect(hasActivitySource(personal.services)).toBe(true);
+    // BookOrbit lisible, mais sans clé : ni onglet, ni page.
+    const noKey = { ...personal, services: { ...personal.services, myBookorbit: false } };
+    expect(activitySections(noKey)).toEqual([]);
+    expect(hasActivitySource(noKey.services)).toBe(false);
+    expect(activitySections(viewer(['tracearr', 'plex', 'bookorbit'], false))).toEqual([
+      'summary',
+      'now',
+      'mine-plex',
+      'mine-bookorbit',
+      'stats',
+      'history',
+      'compare',
+    ]);
+    expect(activitySectionOf('activity-mine-bookorbit')).toBe('mine-bookorbit');
+    expect(ACTIVITY_ROUTES['mine-bookorbit'].path).toBe('activite/mon-bookorbit');
+    expect(sectionLabelKey('mine-bookorbit')).toBe('activity.nav.mine_bookorbit');
   });
 
   it('Plex seul, lecteur : onglets communs et « Mon Plex », ni Utilisateurs ni Tautulli', () => {
@@ -150,9 +183,9 @@ describe('onglets', () => {
     expect(activitySectionOf('dashboard')).toBeNull();
   });
 
-  it('barre basse : un seul onglet, pas de barre', () => {
+  it('onglets sous le titre (mobile) : un seul onglet, pas de rangée', () => {
     const shown = (v: ReturnType<typeof viewer>) =>
-      visibleBottomNav(ACTIVITY_TABS, v).map((item) => item.to.name);
+      visibleRouteTabs(ACTIVITY_TABS, v).map((item) => item.to.name);
     expect(shown(viewer(['plex'], false, 'personal'))).toEqual([]);
     expect(
       shown(viewer(['plex', 'tracearr'], false, { plex: 'personal', tracearr: 'read' })),
@@ -215,5 +248,42 @@ describe('anciennes adresses', () => {
     expect(await resolve('/tracearr/historique?x=1')).toMatchObject({ query: { x: '1' } });
     expect(router.resolve({ name: 'plex' }).fullPath).toBe('/plex');
     expect(router.hasRoute('tautulli-stats')).toBe(true);
+  });
+});
+
+describe('« Mon BookOrbit » sans les pages de BookOrbit (#527)', () => {
+  // Compte au niveau personnel sur BookOrbit seul, clé enregistrée : BookOrbit
+  // n'est pas « configuré » pour lui (pas de Livres ni de Demandes), mais la
+  // page Activité s'ouvre sur « Mon BookOrbit ».
+  const only = (myBookorbit: boolean): BootstrapServices => ({
+    states: { bookorbit: { configured: false, disabled: false } },
+    instances: { radarr: [], sonarr: [] },
+    sidebar: {},
+    bookorbitPersonal: true,
+    myBookorbit,
+  });
+  const keys = (services: BootstrapServices) =>
+    buildDrawerSections(services).flatMap((section) => section.items.map((item) => item.key));
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes });
+  const user = { isAdmin: false, services: only(true) };
+
+  it('menu : Activité, ni Livres ni Demandes ; rien sans la clé', () => {
+    expect(keys(only(true))).toContain('activity');
+    expect(keys(only(true))).not.toContain('bookorbit');
+    expect(keys(only(true))).not.toContain('bookorbit-requests');
+    expect(keys(only(false))).not.toContain('activity');
+  });
+
+  it('garde : la page Activité s’ouvre, pas la page BookOrbit', () => {
+    expect(resolveServiceAccess(router.resolve('/activite/mon-bookorbit'), user)).toBe(true);
+    expect(
+      resolveServiceAccess(router.resolve('/activite/mon-bookorbit'), {
+        ...user,
+        services: only(false),
+      }),
+    ).toMatchObject({ to: { name: 'home' } });
+    expect(resolveServiceAccess(router.resolve('/livres/bookorbit'), user)).toMatchObject({
+      to: { name: 'home' },
+    });
   });
 });

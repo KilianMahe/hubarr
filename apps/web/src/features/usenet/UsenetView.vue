@@ -232,7 +232,7 @@ const addOpen = ref(false);
 function openAdd(): void {
   addOpen.value = true;
 }
-// FAB du service (barre basse, mobile, P5b.4) : `?action=add`.
+// FAB du service (flottant, mobile, P5b.4) : `?action=add`.
 useFabQueryAction('add', openAdd);
 // Sur mobile, la recherche est dans l'en-tête, derrière un bouton rond (E4).
 useTopBarSearch(() =>

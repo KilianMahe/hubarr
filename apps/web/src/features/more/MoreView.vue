@@ -4,17 +4,20 @@
 // `captures/B2-Menu-Complet-*.png`, `B2-Menu-Minimal-*.png`) : en-tête et
 // boutons ronds (notifications, recherche), carte du profil (Paramètres pour
 // les admins, déconnexion), puis les sections en cartes (`app/more.ts`) :
-// Bibliothèques, Pipeline, Infrastructure, Explorer. Pour les admins, une note
+// Explorer, Bibliothèques, Pipeline, Infrastructure, dans l'ordre et avec les
+// masquages du menu du compte (#557) ; « Personnaliser » ouvre la fenêtre du
+// menu (la même que dans le profil). Pour les admins, une note
 // compte les services non activés et mène à Paramètres › Services. En pied :
 // carte Application (À propos, ouverte à tous, avec sa pastille de nouvelle
 // version ; thème), puis la version.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { buildMoreSections, hiddenServiceCount } from '../../app/more';
 import { useSessionStore } from '../../app/stores/session';
 import { useHubarrTheme } from '../../app/theme/controller';
 import { useAppUpdateAvailable } from '../about/about-api';
+import SidebarLayoutDialog from '../profile/SidebarLayoutDialog.vue';
 import { settingsLocation } from '../settings/sections';
 import PageHeader from '../../components/ds/PageHeader.vue';
 import GlobalSearch from '../../components/GlobalSearch.vue';
@@ -23,6 +26,7 @@ import NotificationCenter from '../../components/NotificationCenter.vue';
 import {
   msChevronRight,
   msDarkMode,
+  msEdit,
   msInfo,
   msLightMode,
   msLogout,
@@ -37,7 +41,13 @@ const router = useRouter();
 const theme = useHubarrTheme();
 const updateAvailable = useAppUpdateAvailable();
 
-const sections = computed(() => buildMoreSections(session.services, { admin: session.isAdmin }));
+const sections = computed(() =>
+  buildMoreSections(session.services, {
+    admin: session.isAdmin,
+    layout: session.userPreferences.sidebar,
+  }),
+);
+const customizing = ref(false);
 const hidden = computed(() => (session.isAdmin ? hiddenServiceCount(session.services) : 0));
 const aboutLabel = computed(() =>
   updateAvailable.value ? `${t('about.title')} · ${t('about.update.available_short')}` : undefined,
@@ -91,6 +101,19 @@ async function logout(): Promise<void> {
     </section>
 
     <NavCardList :sections="sections" />
+
+    <div v-if="session.user" class="more__customize">
+      <v-btn
+        variant="text"
+        rounded="pill"
+        size="small"
+        :prepend-icon="msEdit"
+        data-test="more-customize"
+        @click="customizing = true"
+        >{{ t('sidebar.mobile.customize') }}</v-btn
+      >
+    </div>
+    <SidebarLayoutDialog v-if="session.user" v-model="customizing" />
 
     <!-- Services non activés (admins) : comptés ici, réglés dans Paramètres › Services. -->
     <p v-if="hidden > 0" class="more__hidden" data-test="more-hidden-services">
@@ -239,6 +262,11 @@ async function logout(): Promise<void> {
   color: rgb(var(--v-theme-link));
   font-weight: 700;
   text-decoration: none;
+}
+/* « Personnaliser » : discret, aligné à droite sous les cartes. */
+.more__customize {
+  display: flex;
+  justify-content: flex-end;
 }
 .more__sub {
   display: block;

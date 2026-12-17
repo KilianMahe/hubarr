@@ -73,7 +73,6 @@ describe('classifyLatency', () => {
     expect(isHealthyStatus('up')).toBe(true);
     expect(isHealthyStatus('very_slow')).toBe(true);
     expect(isHealthyStatus('down')).toBe(false);
-    expect(isHealthyStatus('degraded')).toBe(false);
     expect(isHealthyStatus(null)).toBeNull();
   });
 });
@@ -111,14 +110,18 @@ describe('ServiceHealthMonitor', () => {
     });
   });
 
-  it('disjoncteur ouvert : degraded, sans sonde', async () => {
+  it('disjoncteur ouvert par un appel : la sonde décide quand même (#547)', async () => {
     applyServicePatch(database.db, 'prowlarr', { url: 'http://p', apiKey: 'k' });
-    const { calls, ping } = countingPinger();
-    const { monitor: m, health } = monitor(ping);
-    health.markDown('prowlarr');
-    expect((await m.statusFor('prowlarr')).status).toBe('degraded');
-    expect(await m.isHealthy('prowlarr')).toBe(false);
-    expect(calls).toEqual([]);
+    const up = countingPinger();
+    const first = monitor(up.ping);
+    first.health.markDown('prowlarr');
+    expect((await first.monitor.statusFor('prowlarr')).status).toBe('up');
+    expect(up.calls).toEqual(['prowlarr']);
+    const down = countingPinger({ ok: false, latencyMs: 5 });
+    const second = monitor(down.ping);
+    second.health.markDown('prowlarr');
+    expect((await second.monitor.statusFor('prowlarr')).status).toBe('down');
+    expect(down.calls).toEqual(['prowlarr']);
   });
 
   it('cache 10 s, une seule sonde pour deux appels simultanés', async () => {
@@ -189,6 +192,12 @@ describe('ServiceHealthMonitor', () => {
     m.invalidate();
     agent.get('http://prowlarr.test').intercept({ path: '/api/v1/system/status' }).reply(200, {});
     expect((await m.statusFor('prowlarr')).status).toBe('up');
+    // Disjoncteur ouvert par un appel ordinaire : la sonde passe outre et le referme (#547).
+    health.markDown('prowlarr');
+    m.invalidate('sonarr');
+    agent.get('http://prowlarr.test').intercept({ path: '/api/v1/system/status' }).reply(200, {});
+    expect((await m.statusFor('prowlarr')).status).toBe('up');
+    expect(health.isDown('prowlarr')).toBe(false);
     await agent.close();
   });
 });

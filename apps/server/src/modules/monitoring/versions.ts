@@ -5,7 +5,8 @@
 // Bazarr, `settings/about` de Seerr, `app/version` de qBittorrent,
 // `session-get` de Transmission, `daemon.get_version` de Deluge, `version` de
 // SABnzbd et NZBGet, `get_tautulli_info`, `System/Info` d'Emby et de Jellyfin, racine de
-// Plex, `/api/5/version` de Glances). TMDB et Gluetun n'en ont pas.
+// Plex, `/api/5/version` de Glances, `app-info` de BookOrbit). TMDB et Gluetun
+// n'en ont pas.
 //
 // Mise à jour : Radarr, Sonarr et Prowlarr la donnent (`/update` : entrée
 // `latest` non installée), Plex aussi (`/updater/status`, jeton du
@@ -17,7 +18,7 @@ import { isInstanceType, isNewerVersion, type ServiceId, type ServiceUpdate } fr
 import type { FastifyInstance } from 'fastify';
 import { httpFor } from '../activity/routes';
 import { getInstanceBySlug } from '../instances/instances';
-import { apiKeyServiceClient, arrClient } from '../services/clients';
+import { apiKeyServiceClient, arrClient, bookorbitClient } from '../services/clients';
 import { torrentClient } from '../torrents/clients';
 import { usenetClient } from '../usenet/routes';
 import type { LatestRelease } from '../../integrations/github/releases';
@@ -100,6 +101,8 @@ export async function readVersion(
       const health = await httpFor(app, 'tracearr')?.get('/api/v1/public/health');
       return isRecord(health) ? text(health.version) : null;
     }
+    case 'bookorbit':
+      return bookorbitClient(app).version();
     case 'truenas':
       return app.truenas.version();
     case 'glances':

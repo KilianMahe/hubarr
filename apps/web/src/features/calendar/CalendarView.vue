@@ -200,8 +200,10 @@ function open(ev: CalendarEvent): void {
     return;
   }
   if (ev.type === 'audible') {
-    // Détail du suivi sur la page Audible (`?suivi=`).
-    void router.push({ name: 'audible', query: { suivi: String(ev.id) } });
+    // Fiche du tome dans son suivi Audible (#532), sinon celle du suivi.
+    if (ev.asin)
+      void router.push({ name: 'audible-book', params: { id: String(ev.id), asin: ev.asin } });
+    else void router.push({ name: 'audible-follow', params: { id: String(ev.id) } });
     return;
   }
   openQuickLook({

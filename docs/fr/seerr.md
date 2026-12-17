@@ -1,6 +1,6 @@
 # Connecter Seerr
 
-Hubarr administre [Seerr](https://github.com/Fallenbagel/jellyseerr) (anciennement Jellyseerr / Overseerr) : demandes des utilisateurs, comptes et permissions, réglages, serveurs Radarr et Sonarr, tâches, cache et journaux. Ces écrans sont réservés aux administrateurs. Les utilisateurs au niveau **Demande** peuvent [demander des titres depuis la découverte](./decouverte.md#demander-avec-seerr), au nom de leur propre utilisateur Seerr ; leur page des demandes ne liste que leurs propres demandes (celles de leur utilisateur Seerr), et son bouton **Nouvelle demande** ouvre la découverte.
+Hubarr administre [Seerr](https://github.com/Fallenbagel/jellyseerr) (anciennement Jellyseerr / Overseerr) : demandes des utilisateurs, comptes et permissions, réglages, serveurs Radarr et Sonarr, tâches, cache et journaux. Ces écrans sont réservés aux administrateurs. Les utilisateurs au niveau **Demande** peuvent [demander des titres depuis la découverte](./decouverte.md#demander-avec-seerr), au nom de leur propre utilisateur Seerr ; leur page des demandes ne liste que leurs propres demandes (celles de leur utilisateur Seerr), et son bouton **Nouvelle demande** ouvre la découverte (un bouton rond **+** sur mobile).
 
 ## Configurer le service
 
@@ -9,6 +9,8 @@ Hubarr administre [Seerr](https://github.com/Fallenbagel/jellyseerr) (ancienneme
 3. **Tester** vérifie la connexion ; enregistrez.
 
 ## Demandes
+
+Dans le menu, **Demandes** ouvre les demandes Seerr. Avec [BookOrbit](./bookorbit.md#demandes-de-livres) également affiché, **Demandes** est un groupe avec une ligne **Seerr** et une ligne **BookOrbit**, et un sélecteur à la place de **Seerr**, sous le titre de la page, passe aux demandes de livres (sur mobile, sous le titre).
 
 La page s'ouvre sur les demandes **En attente**, les plus récentes d'abord. Onglets d'état avec leurs compteurs (puces sur mobile), type (films ou séries) et tri (date de demande ou de modification), conservés dans l'adresse de la page, et un champ pour filtrer la page par titre ou demandeur. Chaque ligne montre l'affiche, le titre, le type, l'année (et **demandé en 4K**), le demandeur et le délai. Une demande en attente a un seul sélecteur **Destination**, **● Serveur · Profil**, qui liste les profils de chaque serveur Radarr ou Sonarr configuré dans Seerr : il est prérempli avec le serveur de la demande ou celui par défaut (le serveur 4K pour une demande en 4K) ; un autre choix est enregistré avant **Approuver** (le dossier racine suit le serveur). **Refuser** est à côté, et **Tout approuver (N)** approuve toutes les demandes en attente affichées, chacune avec sa destination ; sur mobile, il est dans un bandeau **N demandes à valider** au-dessus de la liste. Sur ordinateur, les autres demandes montrent leur état en badge coloré (disponible, en cours, partiellement disponible…) ; sur mobile, en point et libellé. Le menu **⋯** **modifie** une demande (profil de qualité, dossier racine, étiquettes Radarr ou Sonarr, demandeur, saisons), **relance** une demande approuvée et **supprime** une demande. Sur ordinateur, **Utilisateurs** ouvre la liste des comptes.
 

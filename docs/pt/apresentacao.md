@@ -39,7 +39,7 @@ O Hubarr não substitui nenhum destes serviços: **gere-os** através das respet
 | **Administrador** | Criado pelo assistente de configuração | Tudo: configuração dos serviços, definições, administração do Radarr/Sonarr/Prowlarr/Bazarr/Seerr, clientes de transferências, adições e eliminações |
 | **Utilizador**    | Criado por um administrador            | Os serviços que o administrador lhe abre, em só leitura, pedido (Seerr) ou leitura e escrita, por serviço e por instância Radarr/Sonarr              |
 
-As contas e os respetivos acessos são geridos em **Definições → Utilizadores** ([Utilizadores e acessos](./utilizadores.md)). Cada conta gere o seu **perfil** (nome apresentado, e-mail, palavra-passe, avatar) e as suas **preferências de apresentação**: a vista em que abrem as bibliotecas Radarr e Sonarr, a vista e o filtro da lista de torrents, a ordenação da página Transferências, a **frequência de atualização** e as entradas do **dock** móvel. Estas preferências acompanham a conta em todos os dispositivos.
+As contas e os respetivos acessos são geridos em **Definições → Utilizadores** ([Utilizadores e acessos](./utilizadores.md)). Cada conta gere o seu **perfil** (nome apresentado, e-mail, palavra-passe, avatar) e as suas **preferências de apresentação**: a vista em que abrem as bibliotecas Radarr e Sonarr e as páginas de livros (Chaptarr, BookOrbit, Audible), a vista e o filtro da lista de torrents, a ordenação da página Transferências, a **frequência de atualização** e as entradas do **dock** móvel. Estas preferências acompanham a conta em todos os dispositivos.
 
 A **frequência de atualização** define a periodicidade com que os dados em direto de cada página são lidos de novo:
 

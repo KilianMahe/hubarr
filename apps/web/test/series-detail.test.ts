@@ -414,9 +414,15 @@ describe('Fiche série', () => {
     const { fetch } = await mountSeries(
       '/medias/sonarr/series/2',
       detailRoutes({
-        'GET /api/profil/suivis/etat': () => ({ body: { following: false, devices: 0 } }),
-        'POST /api/profil/suivis/add': () => ({ body: { following: true, devices: 0 } }),
-        'POST /api/profil/suivis/remove': () => ({ body: { following: false, devices: 0 } }),
+        'GET /api/profil/suivis/etat': () => ({
+          body: { following: false, recipients: { devices: 0, channels: 0 } },
+        }),
+        'POST /api/profil/suivis/add': () => ({
+          body: { following: true, recipients: { devices: 0, channels: 0 } },
+        }),
+        'POST /api/profil/suivis/remove': () => ({
+          body: { following: false, recipients: { devices: 0, channels: 0 } },
+        }),
       }),
       {},
       SONARR_READER,
@@ -437,12 +443,43 @@ describe('Fiche série', () => {
     expect(button()?.getAttribute('aria-pressed')).toBe('true');
     // Aucun appareil abonné : le message invite à les activer dans le Profil.
     expect(document.body.textContent).toContain(t('media.import_follow.no_device'));
+    expect(document.body.textContent).not.toContain(t('media.import_follow.no_recipient_admin'));
     clickIn('[data-test="import-follow"]');
     await settle();
     expect(
       fetch.calls.find((call) => call.url.endsWith('/api/profil/suivis/remove'))?.body,
     ).toEqual({ kind: 'series', slug: 'sonarr', itemId: 2 });
     expect(button()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('« Me notifier des sorties » : un canal suffit pour un admin, sinon rappel des canaux (#504)', async () => {
+    let channels = 1;
+    await mountSeries(
+      '/medias/sonarr/series/2',
+      detailRoutes({
+        'GET /api/profil/suivis/etat': () => ({
+          body: { following: false, recipients: { devices: 0, channels } },
+        }),
+        'POST /api/profil/suivis/add': () => ({
+          body: { following: true, recipients: { devices: 0, channels } },
+        }),
+        'POST /api/profil/suivis/remove': () => ({
+          body: { following: false, recipients: { devices: 0, channels } },
+        }),
+      }),
+    );
+    // Canal ntfy actif : suivi confirmé, sans rappel.
+    clickIn('[data-test="import-follow"]');
+    await settle();
+    expect(document.body.textContent).toContain(t('media.import_follow.followed'));
+    expect(document.body.textContent).not.toContain(t('media.import_follow.no_device'));
+    // Ni appareil ni canal : rappel du Profil et des canaux des Paramètres.
+    channels = 0;
+    clickIn('[data-test="import-follow"]');
+    await settle();
+    clickIn('[data-test="import-follow"]');
+    await settle();
+    expect(document.body.textContent).toContain(t('media.import_follow.no_recipient_admin'));
   });
 
   it('page n° 195 : `/medias/:slug/series/:id` est la fiche (D130)', async () => {

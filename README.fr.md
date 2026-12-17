@@ -40,7 +40,7 @@ Une stack média compte vite une dizaine de services, chacun avec son interface,
 
 | Famille | Services |
 | --- | --- |
-| Bibliothèques | **Radarr**, **Sonarr**, **Lidarr** (plusieurs instances chacun), **Chaptarr** (livres et livres audio), **Audible** (tomes annoncés et sortis des séries suivies) |
+| Bibliothèques | **Radarr**, **Sonarr**, **Lidarr** (plusieurs instances chacun), **Chaptarr** (livres et livres audio), **Audible** (tomes annoncés et sortis des séries suivies), **BookOrbit** (bibliothèque, lectures en cours, séries et auteurs) |
 | Indexeurs et sous-titres | **Prowlarr**, **Bazarr** |
 | Téléchargement | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Demandes | **Seerr** (Jellyseerr, Overseerr) |
@@ -108,6 +108,7 @@ services:
       PGID: 1000
     volumes:
       - hubarr_data:/data       # base, sauvegarde et avatars
+      # - /srv/downloads:/media/downloads:ro   # facultatif : import des livres audio dans BookOrbit
     ports:
       - '7070:7070'
 

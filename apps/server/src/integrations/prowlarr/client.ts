@@ -25,7 +25,7 @@ import type {
 import { ArrResourceClient, type ArrRecord } from '../arr/admin';
 import { ARR_ACTION_TIMEOUT_MS } from '../arr/client';
 import { TypedApi } from '../arr/typed-api';
-import type { HttpClient } from '../http';
+import { UpstreamError, type HttpClient, type UpstreamResponse } from '../http';
 import {
   normalizeApplication,
   normalizeCategory,
@@ -54,6 +54,72 @@ export const TEST_ALL_TIMEOUT_MS = 30_000;
 /** Recherche : 100 résultats au plus, 90 s (chaque indexeur est interrogé en direct). */
 export const SEARCH_LIMIT = 100;
 export const SEARCH_TIMEOUT_MS = 90_000;
+
+/** Récupération d'un `.torrent` ou d'un `.nzb` par Prowlarr (il interroge l'indexeur). */
+export const RELEASE_DOWNLOAD_TIMEOUT_MS = 30_000;
+
+/** Version d'une recherche avec ses liens de téléchargement (serveur seulement, #531). */
+export type ProwlarrReleaseWithLinks = ProwlarrRelease & {
+  downloadUrl: string | null;
+  magnetUrl: string | null;
+};
+
+/** Version récupérée : lien magnet, ou fichier `.torrent` / `.nzb`. */
+export type ProwlarrDownload =
+  { kind: 'magnet'; uri: string } | { kind: 'file'; content: Buffer; fileName: string | null };
+
+function linkOf(value: string | null | undefined): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+/** Chemin `/<indexerId>/download` et paramètres d'un lien de Prowlarr, sinon `null`. */
+export function downloadTarget(
+  downloadUrl: string,
+): { path: string; query: Record<string, string> } | null {
+  let url: URL;
+  try {
+    url = new URL(downloadUrl);
+  } catch {
+    return null;
+  }
+  const match = /\/(\d+)\/download\/?$/.exec(url.pathname);
+  if (match?.[1] === undefined) return null;
+  return { path: `/${match[1]}/download`, query: Object.fromEntries(url.searchParams) };
+}
+
+function isRedirect(status: number): boolean {
+  return status >= 300 && status < 400;
+}
+
+function headerValue(value: string | string[] | undefined): string | null {
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === 'string' && first !== '' ? first : null;
+}
+
+/** Nom du fichier annoncé (`Content-Disposition`), réduit à son dernier segment. */
+function dispositionName(value: string | string[] | undefined): string | null {
+  const header = headerValue(value);
+  if (header === null) return null;
+  const encoded = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(header)?.[1];
+  let name = encoded === undefined ? /filename="?([^";]+)"?/i.exec(header)?.[1] : undefined;
+  if (encoded !== undefined) {
+    try {
+      name = decodeURIComponent(encoded.trim().replace(/^"|"$/g, ''));
+    } catch {
+      name = undefined;
+    }
+  }
+  const base = name?.split(/[\\/]/).pop()?.replace(/\0/g, '').trim();
+  return base === undefined || base === '' ? null : base;
+}
+
+function asFile(response: UpstreamResponse<Uint8Array>): ProwlarrDownload {
+  return {
+    kind: 'file',
+    content: Buffer.from(response.data),
+    fileName: dispositionName(response.headers['content-disposition']),
+  };
+}
 
 /** Historique d'un indexeur : 30 derniers évènements (fiche de l'original). */
 export const INDEXER_HISTORY_LIMIT = 30;
@@ -169,6 +235,114 @@ export class ProwlarrClient extends ArrResourceClient {
         timeoutMs: SEARCH_TIMEOUT_MS,
       })) ?? [];
     return releases.flatMap((release) => normalizeRelease(release) ?? []);
+  }
+
+  /**
+   * Recherche restreinte à des indexeurs et à des catégories Newznab/Torznab
+   * (chaîne « Livres audio », #510) : 100 résultats au plus, 90 s. Chaque
+   * version garde ses liens de téléchargement (#531), à ne jamais renvoyer au
+   * navigateur : ils portent la clé de Prowlarr.
+   */
+  async searchIn(
+    query: string,
+    filter: { indexerIds: readonly number[]; categories: readonly number[] },
+  ): Promise<ProwlarrReleaseWithLinks[]> {
+    const releases =
+      (await this.api.get('/api/v1/search', {
+        query: {
+          query,
+          type: 'search',
+          limit: SEARCH_LIMIT,
+          indexerIds: [...filter.indexerIds],
+          categories: [...filter.categories],
+        },
+        timeoutMs: SEARCH_TIMEOUT_MS,
+      })) ?? [];
+    return releases.flatMap((raw) => {
+      const release = normalizeRelease(raw);
+      if (release === null) return [];
+      return [
+        {
+          ...release,
+          downloadUrl: linkOf(raw.downloadUrl),
+          magnetUrl: linkOf(raw.magnetUrl),
+        },
+      ];
+    });
+  }
+
+  /**
+   * Récupère une version par son lien de téléchargement Prowlarr
+   * (`…/<indexerId>/download?apikey=…&link=…`), toujours demandé à l'URL
+   * configurée dans Hubarr (Prowlarr écrit l'adresse qu'il se connaît, pas
+   * forcément joignable). Une redirection est suivie une fois : vers un magnet
+   * (indexeur en mode « redirection »), ou vers le fichier chez l'indexeur.
+   */
+  async fetchRelease(downloadUrl: string): Promise<ProwlarrDownload> {
+    const target = downloadTarget(downloadUrl);
+    if (target === null) {
+      throw new UpstreamError('invalid_response', {
+        service: 'prowlarr',
+        method: 'GET',
+        path: '/download',
+        message: 'unexpected download link',
+      });
+    }
+    const response = await this.http.request<Uint8Array>({
+      method: 'GET',
+      path: target.path,
+      query: target.query,
+      headers: { accept: '*/*' },
+      responseType: 'bytes',
+      timeoutMs: RELEASE_DOWNLOAD_TIMEOUT_MS,
+      acceptStatus: isRedirect,
+    });
+    if (!isRedirect(response.status)) return asFile(response);
+    const location = headerValue(response.headers.location);
+    if (location === null) {
+      throw new UpstreamError('invalid_response', {
+        service: 'prowlarr',
+        method: 'GET',
+        path: target.path,
+        status: response.status,
+        message: 'redirect without location',
+      });
+    }
+    if (location.toLowerCase().startsWith('magnet:')) return { kind: 'magnet', uri: location };
+    const url = new URL(location, this.http.urlFor(target.path));
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new UpstreamError('invalid_response', {
+        service: 'prowlarr',
+        method: 'GET',
+        path: target.path,
+        status: response.status,
+        message: 'unsupported redirect',
+      });
+    }
+    const external = this.http.derive({ baseUrl: url.origin, instance: 'release-download' });
+    const next = await external.request<Uint8Array>({
+      method: 'GET',
+      path: url.pathname,
+      query: Object.fromEntries(url.searchParams),
+      headers: { accept: '*/*' },
+      responseType: 'bytes',
+      timeoutMs: RELEASE_DOWNLOAD_TIMEOUT_MS,
+      trackHealth: false,
+      acceptStatus: isRedirect,
+    });
+    if (isRedirect(next.status)) {
+      const magnet = headerValue(next.headers.location);
+      if (magnet?.toLowerCase().startsWith('magnet:') === true)
+        return { kind: 'magnet', uri: magnet };
+      throw new UpstreamError('invalid_response', {
+        service: 'prowlarr',
+        method: 'GET',
+        path: url.pathname,
+        status: next.status,
+        message: 'too many redirects',
+      });
+    }
+    return asFile(next);
   }
 
   /** Grab d'un résultat, envoyé par Prowlarr au client de téléchargement de l'indexeur. */

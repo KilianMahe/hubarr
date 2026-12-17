@@ -341,7 +341,7 @@ const refreshLibrary = () =>
 // ── Fiche film : page `/medias/:slug/films/:id` (D130) ──────────────────────
 
 const addOpen = ref(false);
-// FAB du service (barre basse, mobile) : `?action=add`.
+// FAB du service (flottant, mobile) : `?action=add`.
 useFabQueryAction('add', () => (addOpen.value = true));
 
 // Tirer pour rafraîchir (mobile).

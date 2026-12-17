@@ -10,6 +10,7 @@
 // Les deux s'additionnent, sans doublon pour un même import.
 
 import { z } from 'zod';
+import { notificationReachSchema } from './notification-reach';
 import { permissionKey } from './users';
 
 /** Services dont les imports sont notifiés. */
@@ -90,8 +91,11 @@ export type ImportFollow = z.infer<typeof importFollowSchema>;
 
 export const importFollowStateSchema = z.object({
   following: z.boolean(),
-  /** Appareils abonnés au web push : sans eux, le suivi n'envoie rien. */
-  devices: z.number().int().nonnegative(),
+  /**
+   * Destinataires des imports de l'élément pour le compte qui le suit :
+   * appareils et, pour un administrateur, canaux. Aucun : le suivi n'envoie rien.
+   */
+  recipients: notificationReachSchema,
 });
 export type ImportFollowState = z.infer<typeof importFollowStateSchema>;
 

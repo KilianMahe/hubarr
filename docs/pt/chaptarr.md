@@ -22,6 +22,7 @@ O Chaptarr mantém uma entrada por formato: o mesmo título pode existir como **
 - **Filtros** (todos, monitorizados, não monitorizados, em falta, presentes) em pastilhas com contagens.
 - **Pesquisa** por título, autor ou série (sem ter em conta os acentos) e **ordenação** por título, autor, data de adição, data de publicação ou tamanho. Os critérios são mantidos no endereço da página.
 - **Capas**: por baixo de cada capa, o ponto de estado (presente, em falta, a transferir, brevemente, não monitorizado) e o autor. O **marcador** monitoriza ou deixa de monitorizar o livro sem o abrir.
+- **Vistas**: **Grelha**, **Mural** (capas mais pequenas, sem legenda), **Expandido** (uma linha por livro com o autor, o ano, o tamanho, o estado, o tipo de multimédia e o marcador) ou **Tabela** (título, autor, ano, tipo de multimédia, tamanho, estado), a escolher com os botões de ícone depois da ordenação no computador, ou com o botão **Apresentação** no telemóvel. A página abre na vista escolhida no seu **perfil** (**Perfil → Preferências de apresentação**; por omissão a grelha, também no telemóvel); uma vista escolhida na página só vale para a visita atual.
 - **Adicionar um livro** (botão no computador, botão flutuante **+** no telemóvel): escolha **Livro** ou **Audiolivro** e pesquise depois no servidor de metadados do Chaptarr por título, autor ou ISBN (pelo menos duas letras). Um exemplar do formato escolhido já presente na biblioteca abre a sua página; outro resultado abre o formulário: pasta raiz, perfil de qualidade e perfil de metadados desse formato, **Monitorizar este livro** e **Pesquisar o livro agora**.
 
 O Chaptarr pode responder a uma adição de várias formas, que o Hubarr mostra tal como são:
@@ -39,6 +40,8 @@ Clicar num livro abre a sua página, em `/livres/<id>`: capa, estado, formato, a
 ## Autores
 
 O separador **Autores** (`/livres/auteurs`) mostra todos os autores com o seu retrato, os livros presentes sobre os livros conhecidos e o seu número de livros; uma caixa de pesquisa filtra a lista. A página de um autor (`/livres/auteurs/<id>`) mostra a biografia, os géneros e as ligações, a monitorização de **cada formato** configurado para o autor (livros, audiolivros), **Pesquisar livros monitorizados**, **Atualizar e analisar** e **Eliminar autor** (todos os seus livros, nos dois formatos), e depois os seus livros do mais recente para o mais antigo, cada um com o formato, o estado, a pesquisa e a monitorização. Na página de um autor, **Seguir no Audible** propõe as séries do autor encontradas no [Audible](./audible.md#acompanhar-a-partir-do-chaptarr).
+
+Os separadores **Autores** e **Séries** oferecem as mesmas vistas que a biblioteca: **Grelha**, **Mural**, **Expandido** (uma linha por autor ou série, com o número de livros, o estado, o tipo de multimédia e os livros presentes) ou **Tabela**, e abrem na vista escolhida para o Chaptarr no seu **perfil**; uma vista escolhida na página só vale para a visita atual.
 
 ## Publicações e fila
 

@@ -5,25 +5,70 @@
 //   GET  /api/audible/recherche       recherche (texte, ASIN ou lien collé)
 //   POST /api/audible/add             suivre une série ou un livre
 //   POST /api/audible/:id/delete      ne plus suivre
-//   POST /api/audible/:id/check       vérifier un suivi maintenant
-//   POST /api/audible/check           vérifier tous les suivis du compte
+//   POST /api/audible/:id/check       vérifier un suivi maintenant (et relire
+//        la bibliothèque BookOrbit, #533)
+//   POST /api/audible/check           vérifier tous les suivis du compte (idem)
+//   POST /api/audible/:id/suivi       suivi actif, suivi des nouveaux tomes (#533)
+//   POST /api/audible/suivi           les mêmes, pour plusieurs suivis (#544)
+//   POST /api/audible/:id/livres/suivi  suivi d'un tome ou d'une plage (#533)
 //   GET  /api/audible/images/:file    couverture (proxy du CDN)
 //   GET  /api/audible/chaptarr/livres/:id   livre de Chaptarr sur Audible (#461)
 //   GET  /api/audible/chaptarr/auteurs/:id  séries d'un auteur de Chaptarr (#461)
+//   GET  /api/audible/:id/livres/:asin  fiche d'un tome dans le catalogue (#532)
+//   GET  /api/audible/:id/livres/:asin/versions  versions d'un tome sur les
+//        indexeurs du tag « Livres audio » (#510)
+//   POST /api/audible/:id/livres/:asin/telecharger  envoi d'une de ces versions
+//        au client de la chaîne (#531)
+//   POST /api/audible/:id/livres/:asin/importer  import du téléchargement fini
+//        dans BookOrbit (#511)
+//   POST /api/audible/:id/chercher-manquants  recherche automatique, tout de
+//        suite, des tomes suivis, sortis et manquants du suivi (#512)
+//   GET  /api/audible/file-d-attente  file d'attente de la chaîne (#539)
+//   POST /api/audible/file-d-attente/:id/retirer  retrait d'un téléchargement
+//        du client, et au besoin recherche d'une autre version (#539)
 // Suivre est personnel : le droit de lecture sur Audible suffit
 // (`permission: 'read'`), CSRF compris sur les mutations. Les routes
-// `chaptarr/…` exigent en plus la lecture de Chaptarr.
+// `chaptarr/…` exigent en plus la lecture de Chaptarr ; `versions`, l'écriture
+// sur Prowlarr (elle interroge les indexeurs en direct, comme la recherche de
+// Prowlarr) et une chaîne « Livres audio » prête ; `telecharger`, en plus,
+// l'écriture sur le client choisi (consigné au journal d'activité) ;
+// `importer`, l'écriture sur BookOrbit et la lecture du client (consigné
+// aussi). Chaque tome porte alors son dernier téléchargement (`download`).
+// `chercher-manquants` exige les droits de `telecharger`. La file d'attente
+// montre toute la chaîne : lecture de Prowlarr et du client de la chaîne
+// exigée (`audiobookQueueAllowed`) ; son retrait, l'écriture sur le client du
+// téléchargement, et ceux de `telecharger` pour chercher une autre version
+// (consigné au journal).
+// Chaque tome porte aussi son statut (#533 : présent, en téléchargement,
+// manquant, à venir, non suivi ; #512 : en recherche, aucune version
+// acceptable) et, si le compte peut lire BookOrbit, le livre de BookOrbit qui
+// lui correspond (`bookorbitId`). Avec la chaîne, il porte aussi sa recherche
+// automatique restée sans téléchargement (`autoSearch`).
 
 import {
   AUDIBLE_IMAGE_FILE,
+  audibleAsinSchema,
   audibleAuthorMatchResponseSchema,
+  audiobookDownloadRequestSchema,
+  audiobookQueueRemoveResponseSchema,
+  audiobookQueueRemoveSchema,
+  audiobookQueueResponseSchema,
+  audiobookDownloadSchema,
+  audiobookSearchResponseSchema,
+  audibleBookDetailsSchema,
   audibleBookMatchResponseSchema,
+  audibleBookStatus,
+  audibleBooksMonitorSchema,
+  audibleFollowsMonitorSchema,
   audibleFollowCreateSchema,
+  audibleFollowMonitorSchema,
   audibleMatchQuerySchema,
   audibleFollowsResponseSchema,
+  audibleMissingSearchResponseSchema,
   audibleSearchQuerySchema,
   audibleSearchResponseSchema,
   hasAccess,
+  type AudibleFollow,
   type AudibleFollowsResponse,
   type Book,
 } from '@hubarr/shared';
@@ -32,15 +77,33 @@ import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { assertServiceAccess, guardServiceModule } from '../../plugins/access';
-import { listDevices } from '../notifications/web-push';
+import { auditDetails, auditTarget } from '../../plugins/audit';
+import { autoSearchActive } from '../audiobooks/auto-search';
+import { bookKey, latestDownloads, toApiDownload } from '../audiobooks/download-store';
+import { downloadRelease, searchKey } from '../audiobooks/downloads';
+import { importErrorOf, startImport } from '../audiobooks/import';
+import {
+  audiobookDownloadAllowed,
+  audiobookImportAllowed,
+  audiobookQueueAllowed,
+  audiobooksAvailable,
+  searchAudiobook,
+} from '../audiobooks/service';
+import { audiobookQueue, removeQueued } from '../audiobooks/queue';
+import { searchesOf, toApiSearch } from '../audiobooks/search-store';
+import { readAudiobookSettings } from '../audiobooks/settings';
+import { reach } from '../notifications/reach';
 import { isServiceConfigured } from '../services/config';
+import type { PresenceIndex } from './bookorbit-presence';
 import { readAudibleSettings } from './settings';
+import { booksOf, findFollow } from './store';
 
 export const AUDIBLE_BASE = '/api/audible';
 const read = { service: 'audible' as const, permission: 'read' as const };
 const mutation = { ...read, audit: false as const };
 const idParams = z.object({ id: z.coerce.number().int().positive() });
 const imageParams = z.object({ file: z.string().regex(AUDIBLE_IMAGE_FILE) });
+const bookParams = idParams.extend({ asin: audibleAsinSchema });
 
 export const audibleRoutes: FastifyPluginAsync = async (instance) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
@@ -76,16 +139,119 @@ export const audibleRoutes: FastifyPluginAsync = async (instance) => {
     return app.cache.books.get();
   };
 
+  /** Index de la bibliothèque BookOrbit (#533), si le compte peut la lire ; `null` sinon. */
+  const bookorbitIndex = async (request: FastifyRequest): Promise<PresenceIndex | null> => {
+    if (
+      !isServiceConfigured(app.db, 'bookorbit') ||
+      !hasAccess(request.user, 'bookorbit', null, 'read')
+    ) {
+      return null;
+    }
+    return app.audible.presence.index();
+  };
+
+  /**
+   * Statut de chaque tome (#533) d'après son suivi, son dernier téléchargement
+   * (chaîne « Livres audio », #531) et sa présence dans BookOrbit ; le
+   * téléchargement n'est joint que si la chaîne est ouverte au compte.
+   */
+  const withStatus = (
+    follows: AudibleFollow[],
+    audiobooks: boolean,
+    index: PresenceIndex | null,
+    autoSearch: boolean,
+  ): AudibleFollow[] => {
+    const refs = follows.flatMap((follow) =>
+      follow.books.map((book) => ({ market: follow.market, asin: book.asin })),
+    );
+    const latest = latestDownloads(app.db, refs);
+    const searches = searchesOf(app.db, refs);
+    return follows.map((follow) => {
+      // Un livre de BookOrbit ne marque qu'un seul tome du suivi.
+      const matches = index?.matchAll(
+        follow.books.map((book) => ({
+          asin: book.asin,
+          title: book.title,
+          authors: follow.authors,
+          series:
+            follow.kind === 'series' && book.sequence !== null
+              ? { name: follow.title, sequence: book.sequence }
+              : null,
+        })),
+      );
+      return {
+        ...follow,
+        books: follow.books.map((book, position) => {
+          const key = bookKey(follow.market, book.asin);
+          const row = latest.get(key);
+          const search = searches.get(key);
+          const bookorbitId = matches === undefined ? undefined : (matches[position] ?? null);
+          return {
+            ...book,
+            ...(audiobooks
+              ? {
+                  download: row === undefined ? null : toApiDownload(row),
+                  autoSearch: search === undefined ? null : toApiSearch(search),
+                }
+              : {}),
+            ...(bookorbitId === undefined ? {} : { bookorbitId }),
+            status: audibleBookStatus({
+              state: book.state,
+              monitored: follow.monitored !== false && book.monitored !== false,
+              present: bookorbitId != null,
+              download: row?.state ?? null,
+              auto: search !== undefined ? 'failed' : autoSearch ? 'queued' : null,
+            }),
+          };
+        }),
+      };
+    });
+  };
+
   const snapshot = async (request: FastifyRequest): Promise<AudibleFollowsResponse> => {
     const id = userId(request);
-    const library = await chaptarrLibrary(request);
+    const [library, index] = await Promise.all([chaptarrLibrary(request), bookorbitIndex(request)]);
+    const audiobooks = audiobooksAvailable(app, request.user);
+    const follows = app.audible.follows(id, library);
+    // Tomes cherchés seuls (#512) : recherche en service et compte autorisé à télécharger.
+    const autoSearch = autoSearchActive(app) && audiobookDownloadAllowed(app, request.user);
     return {
-      follows: app.audible.follows(id, library),
+      follows: withStatus(follows, audiobooks, index, autoSearch),
       market: readAudibleSettings(app.db).market,
       chaptarr: library !== null,
-      devices: listDevices(app.db, id).length,
+      bookorbit: index !== null,
+      recipients: reach(app.audible.recipients(id)),
       checking: app.audible.checking,
+      audiobooks,
+      audiobooksImport: audiobooks && audiobookImportAllowed(app, request.user),
+      audiobooksDownload: audiobooks && audiobookDownloadAllowed(app, request.user),
+      autoSearching: app.audiobookSearch.searching,
+      audiobooksQueue: audiobookQueueAllowed(app, request.user),
     };
+  };
+
+  /** File d'attente ouverte au compte (#539), sinon refus. */
+  const queueRequired = (request: FastifyRequest): void => {
+    if (!audiobookQueueAllowed(app, request.user)) {
+      throw new ApiError(403, 'FORBIDDEN', { service: 'prowlarr', details: { level: 'read' } });
+    }
+  };
+
+  /** Tome d'un suivi du compte, pour la chaîne « Livres audio » (écriture sur Prowlarr exigée). */
+  const audiobookTarget = (request: FastifyRequest, followId: number, asin: string) => {
+    const id = userId(request);
+    if (!hasAccess(request.user, 'prowlarr', null, 'write')) {
+      throw new ApiError(403, 'FORBIDDEN', { service: 'prowlarr', details: { level: 'write' } });
+    }
+    const follow = findFollow(app.db, id, followId);
+    if (follow === null) {
+      throw new ApiError(404, 'NOT_FOUND', { message: 'audible.error.follow_not_found' });
+    }
+    const book = booksOf(app.db, [follow.id])
+      .get(follow.id)
+      ?.find((item) => item.asin === asin);
+    if (book === undefined) throw new ApiError(404, 'NOT_FOUND', { service: 'audible' });
+    return { userId: id, follow, book };
   };
 
   app.get(
@@ -133,6 +299,7 @@ export const audibleRoutes: FastifyPluginAsync = async (instance) => {
     { config: mutation, schema: { response: { 200: audibleFollowsResponseSchema } } },
     async (request) => {
       await app.audible.checkUser(userId(request));
+      app.audible.presence.invalidate();
       return snapshot(request);
     },
   );
@@ -159,6 +326,54 @@ export const audibleRoutes: FastifyPluginAsync = async (instance) => {
     },
     async (request) => {
       await app.audible.checkUser(userId(request), request.params.id);
+      app.audible.presence.invalidate();
+      return snapshot(request);
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/:id/suivi`,
+    {
+      config: mutation,
+      schema: {
+        params: idParams,
+        body: audibleFollowMonitorSchema,
+        response: { 200: audibleFollowsResponseSchema },
+      },
+    },
+    async (request) => {
+      app.audible.setMonitoring(userId(request), request.params.id, request.body);
+      return snapshot(request);
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/suivi`,
+    {
+      config: mutation,
+      schema: {
+        body: audibleFollowsMonitorSchema,
+        response: { 200: audibleFollowsResponseSchema },
+      },
+    },
+    async (request) => {
+      app.audible.setManyMonitoring(userId(request), request.body);
+      return snapshot(request);
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/:id/livres/suivi`,
+    {
+      config: mutation,
+      schema: {
+        params: idParams,
+        body: audibleBooksMonitorSchema,
+        response: { 200: audibleFollowsResponseSchema },
+      },
+    },
+    async (request) => {
+      app.audible.setBooksMonitoring(userId(request), request.params.id, request.body);
       return snapshot(request);
     },
   );
@@ -200,6 +415,197 @@ export const audibleRoutes: FastifyPluginAsync = async (instance) => {
       void reply.header('cache-control', 'no-store');
       const market = request.query.market ?? readAudibleSettings(app.db).market;
       return app.audible.matchAuthor(userId(request), author.name, market);
+    },
+  );
+
+  app.get(
+    `${AUDIBLE_BASE}/:id/livres/:asin`,
+    { config: read, schema: { params: bookParams, response: { 200: audibleBookDetailsSchema } } },
+    async (request, reply) => {
+      const { id, asin } = request.params;
+      const details = await app.audible.bookDetails(userId(request), id, asin);
+      if (details === null) {
+        throw new ApiError(404, 'NOT_FOUND', { message: 'audible.error.follow_not_found' });
+      }
+      void reply.header('cache-control', 'no-store');
+      return details;
+    },
+  );
+
+  app.get(
+    `${AUDIBLE_BASE}/:id/livres/:asin/versions`,
+    {
+      config: read,
+      schema: { params: bookParams, response: { 200: audiobookSearchResponseSchema } },
+    },
+    async (request, reply) => {
+      const {
+        userId: id,
+        follow,
+        book,
+      } = audiobookTarget(request, request.params.id, request.params.asin);
+      void reply.header('cache-control', 'no-store');
+      const result = await searchAudiobook(
+        app,
+        {
+          title: book.title,
+          sequence: book.sequence,
+          authors: book.authors === '' ? follow.authors : book.authors,
+        },
+        searchKey(id, follow.market, book.asin),
+      );
+      const client = readAudiobookSettings(app.db).client;
+      return {
+        ...result,
+        ...(client === null ? {} : { client }),
+        canDownload: audiobookDownloadAllowed(app, request.user),
+      };
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/:id/livres/:asin/telecharger`,
+    {
+      config: {
+        ...read,
+        audit: { action: 'audiobook.download' },
+      },
+      schema: {
+        params: bookParams,
+        body: audiobookDownloadRequestSchema,
+        response: { 200: audiobookDownloadSchema },
+      },
+    },
+    async (request) => {
+      const {
+        userId: id,
+        follow,
+        book,
+      } = audiobookTarget(request, request.params.id, request.params.asin);
+      const client = readAudiobookSettings(app.db).client;
+      if (!audiobooksAvailable(app, request.user) || client === null) {
+        throw new ApiError(409, 'SERVICE_NOT_CONFIGURED', {
+          message: 'audiobooks.error.not_configured',
+        });
+      }
+      if (!hasAccess(request.user, client, null, 'write')) {
+        throw new ApiError(403, 'FORBIDDEN', { service: client, details: { level: 'write' } });
+      }
+      auditTarget(request, { id: book.asin, label: book.title, service: client });
+      return downloadRelease(app, {
+        userId: id,
+        market: follow.market,
+        asin: book.asin,
+        guid: request.body.guid,
+      });
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/:id/livres/:asin/importer`,
+    {
+      config: { ...read, audit: { action: 'audiobook.import' } },
+      schema: { params: bookParams, response: { 200: audiobookDownloadSchema } },
+    },
+    async (request) => {
+      const { follow, book } = audiobookTarget(request, request.params.id, request.params.asin);
+      const client = readAudiobookSettings(app.db).client;
+      if (!audiobooksAvailable(app, request.user) || client === null) {
+        throw new ApiError(409, 'SERVICE_NOT_CONFIGURED', {
+          message: 'audiobooks.error.not_configured',
+        });
+      }
+      if (!hasAccess(request.user, 'bookorbit', null, 'write')) {
+        throw new ApiError(403, 'FORBIDDEN', {
+          service: 'bookorbit',
+          details: { level: 'write' },
+        });
+      }
+      if (!hasAccess(request.user, client, null, 'read')) {
+        throw new ApiError(403, 'FORBIDDEN', { service: client, details: { level: 'read' } });
+      }
+      auditTarget(request, { id: book.asin, label: book.title, service: 'bookorbit' });
+      try {
+        return await startImport(app, {
+          market: follow.market,
+          asin: book.asin,
+          series: follow.kind === 'series' ? { name: follow.title, sequence: book.sequence } : null,
+          title: book.title,
+          trigger: 'manual',
+        });
+      } catch (error) {
+        // Le motif précis (chemin, clé, client…) reste lisible dans le journal.
+        const importError = importErrorOf(error);
+        if (importError !== null) auditDetails(request, { importError });
+        // Échec du client de téléchargement : c'est lui le service en cause.
+        if (error instanceof ApiError && error.extra.service !== undefined) {
+          auditTarget(request, { service: error.extra.service });
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/:id/chercher-manquants`,
+    {
+      config: mutation,
+      schema: { params: idParams, response: { 200: audibleMissingSearchResponseSchema } },
+    },
+    async (request) => {
+      const id = userId(request);
+      if (findFollow(app.db, id, request.params.id) === null) {
+        throw new ApiError(404, 'NOT_FOUND', { message: 'audible.error.follow_not_found' });
+      }
+      const client = readAudiobookSettings(app.db).client;
+      if (!audiobooksAvailable(app, request.user) || client === null) {
+        throw new ApiError(409, 'SERVICE_NOT_CONFIGURED', {
+          message: 'audiobooks.error.not_configured',
+        });
+      }
+      if (!audiobookDownloadAllowed(app, request.user)) {
+        throw new ApiError(403, 'FORBIDDEN', { service: client, details: { level: 'write' } });
+      }
+      const queued = await app.audiobookSearch.searchFollow(request.params.id);
+      return { ...(await snapshot(request)), queued };
+    },
+  );
+
+  app.get(
+    `${AUDIBLE_BASE}/file-d-attente`,
+    { config: read, schema: { response: { 200: audiobookQueueResponseSchema } } },
+    async (request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      queueRequired(request);
+      return audiobookQueue(app, request.user);
+    },
+  );
+
+  app.post(
+    `${AUDIBLE_BASE}/file-d-attente/:id/retirer`,
+    {
+      config: { ...read, audit: { action: 'audiobook.remove' } },
+      schema: {
+        params: idParams,
+        body: audiobookQueueRemoveSchema,
+        response: { 200: audiobookQueueRemoveResponseSchema },
+      },
+    },
+    async (request) => {
+      queueRequired(request);
+      const { row, title, searched } = await removeQueued(
+        app,
+        request.user,
+        request.params.id,
+        request.body,
+      );
+      auditTarget(request, { id: row.asin, label: title, service: row.client });
+      auditDetails(request, {
+        release: row.release,
+        deleteFiles: request.body.deleteFiles,
+        search: request.body.search,
+      });
+      return { searched };
     },
   );
 

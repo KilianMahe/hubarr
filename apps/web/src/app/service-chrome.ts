@@ -2,12 +2,12 @@
 // Habillage mobile des vues de service (P5b.4) : les vues
 // y inscrivent, tant qu'elles sont montées, ce que le shell affiche à leur
 // place :
-// - `fab` : bouton d'action central de la barre basse (ou bouton flottant), qui
+// - `fab` : bouton d'action flottant au-dessus de la barre du bas, qui
 //   remplace le FAB déclaré par la route (`meta.fab`) ; avec `actions`, il
 //   devient un speed-dial (fiches film et série) ;
 // - `search` : recherche locale dans la barre du haut « pilule » ;
 // - `selection` : sélection multiple en cours (la barre du haut devient la
-//   barre contextuelle de la sélection, la barre basse s'efface).
+//   barre contextuelle de la sélection, la barre du bas s'efface).
 // La dernière inscription l'emporte ; elle s'efface au démontage.
 
 import { onUnmounted, reactive, watchEffect } from 'vue';

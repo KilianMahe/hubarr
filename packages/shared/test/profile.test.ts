@@ -99,6 +99,34 @@ describe('sorties de « Cette semaine » (#381)', () => {
   });
 });
 
+describe('modes des bibliothèques de livres (#558)', () => {
+  it('auto par défaut ; étagère ou valeur inconnue ramenée au défaut', () => {
+    expect(DEFAULT_USER_PREFERENCES.chaptarrView).toBe('auto');
+    expect(DEFAULT_USER_PREFERENCES.bookorbitView).toBe('auto');
+    expect(DEFAULT_USER_PREFERENCES.audibleView).toBe('auto');
+    const prefs = parseUserPreferences({
+      chaptarrView: 'wall',
+      bookorbitView: 'shelf',
+      audibleView: 'table',
+    });
+    expect(prefs).toMatchObject({
+      chaptarrView: 'wall',
+      bookorbitView: 'auto',
+      audibleView: 'table',
+    });
+  });
+
+  it('enregistrement : facultatifs (onglet d’une version antérieure)', () => {
+    const {
+      chaptarrView: _chaptarr,
+      bookorbitView: _bookorbit,
+      audibleView: _audible,
+      ...rest
+    } = DEFAULT_USER_PREFERENCES;
+    expect(userPreferencesRequestSchema.safeParse(rest).success).toBe(true);
+  });
+});
+
 describe('menu PC du compte (#408)', () => {
   it('par défaut : listes vides (ordre par défaut, tout visible)', () => {
     expect(DEFAULT_USER_PREFERENCES.sidebar).toEqual({

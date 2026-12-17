@@ -17,7 +17,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
-import { applySidebarLayout, buildDrawerSections } from '../app/drawer';
+import { accountDrawerSections } from '../app/drawer';
 import {
   isSidebarRailShortcut,
   sidebarRail,
@@ -62,10 +62,9 @@ const aboutLabel = computed(() =>
 // Menu du compte (ticket #408) : ordre et masquages choisis dans le profil,
 // appliqués après le masquage global et les droits.
 const sections = computed(() =>
-  applySidebarLayout(
-    buildDrawerSections(session.services, { admin: session.isAdmin }),
-    session.userPreferences.sidebar,
-  ),
+  accountDrawerSections(session.services, session.userPreferences.sidebar, {
+    admin: session.isAdmin,
+  }),
 );
 
 // Rail : barre permanente (grand écran) seulement. Sous `lg`, rail d'office ;

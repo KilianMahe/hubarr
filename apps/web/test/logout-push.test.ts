@@ -3,8 +3,8 @@
 // serveur, qui le retire du compte, puis désabonné du service de push.
 
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSessionStore } from '../src/app/stores/session';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { useSessionStore as UseSessionStore } from '../src/app/stores/session';
 import { ADMIN, bootstrapOf, fakeFetch } from './helpers';
 
 const push = vi.hoisted(() => ({
@@ -12,6 +12,15 @@ const push = vi.hoisted(() => ({
   unsubscribeBrowser: vi.fn<() => Promise<void>>(),
 }));
 vi.mock('../src/features/profile/web-push', () => push);
+
+// Processus de test réutilisés (`isolate: false`, #515) : le store de session a
+// pu être chargé par un fichier précédent avec le vrai module de push. Il est
+// rechargé ici, après la simulation.
+let useSessionStore: typeof UseSessionStore;
+beforeAll(async () => {
+  vi.resetModules();
+  ({ useSessionStore } = await import('../src/app/stores/session'));
+});
 
 const ROUTES = {
   'POST /api/auth/logout': () => ({ status: 204 }),

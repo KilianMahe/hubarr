@@ -35,6 +35,8 @@ const none: Configured = {
   prowlarr: false,
   resume: false,
   truenas: false,
+  bookorbit: false,
+  myBookorbit: false,
   gluetun: false,
   downloads: false,
 };
@@ -83,6 +85,9 @@ const RULES: Record<HomeWidgetId, Rule> = {
   reclaimable: { admin: true, needs: ['radarr'] },
   indexer_stats: { admin: true, needs: ['prowlarr'] },
   server_load: { admin: true, needs: ['truenas', 'downloads'] },
+  bookorbit_recent: { admin: false, needs: ['bookorbit'] },
+  bookorbit_reading: { admin: false, needs: ['bookorbit'] },
+  bookorbit_stats: { admin: false, needs: ['myBookorbit'] },
 };
 
 // Comptes qui peuvent traiter quelque chose dans « À faire » (#413) ; voir plus bas.

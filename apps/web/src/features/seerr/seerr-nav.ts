@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Barre basse de Seerr (mobile, P5b.4, D131) : demandes et utilisateurs. Les
+// Onglets de Seerr (sous le titre sur mobile, P5b.4, D131) : demandes et utilisateurs. Les
 // réglages et le système s'ouvrent depuis les paramètres de Hubarr (P5c.4, D140).
-// Sans l'onglet des utilisateurs (non admin), la barre n'a plus d'objet.
+// Sans l'onglet des utilisateurs (non admin), les onglets n'ont plus d'objet.
 
 import { msConfirmationNumber, msGroup } from '../../components/symbols';
-import type { BottomNavItem } from '../../app/navigation';
+import type { RouteTab } from '../../app/navigation';
 
 const name = (value: unknown) => (typeof value === 'string' ? value : '');
 
-export const SEERR_BOTTOM_NAV: BottomNavItem[] = [
+export const SEERR_ROUTE_TABS: RouteTab[] = [
   { labelKey: 'jellyseerr.nav.requests', icon: msConfirmationNumber, to: { name: 'seerr' } },
   {
     labelKey: 'jellyseerr.nav.users',

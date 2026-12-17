@@ -6,7 +6,7 @@ La page **Monitoring** suit la disponibilité de chaque service configuré (sauf
 
 Hubarr interroge chaque service en arrière-plan, toutes les 60 secondes par défaut, qu'une page soit ouverte ou non. Une sonde est la même requête que celle de la carte **Services** et du bouton **Tester** des paramètres (`system/status` des \*arr, `app/version` de qBittorrent…) : elle retient si le service a répondu et en combien de temps.
 
-- **Statut** : **En ligne** (réponse en 750 ms au plus), **Lent** (jusqu'à 2 secondes), **Très lent** (au-delà), **Injoignable**, ou **Injoignable (en pause)** quand Hubarr patiente un peu avant de réinterroger un service qui ne répond plus.
+- **Statut** : **En ligne** (réponse en 750 ms au plus), **Lent** (jusqu'à 2 secondes), **Très lent** (au-delà) ou **Injoignable**.
 - **Disponibilité** : part des sondes réussies sur les dernières 24 heures, 7 jours et 30 jours.
 - **Historique** : les sondes sont gardées en détail 48 heures, puis cumulées par heure et gardées 90 jours. L'historique survit aux redémarrages.
 

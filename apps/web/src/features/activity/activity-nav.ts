@@ -3,18 +3,21 @@
 // les onglets communs (Résumé, En cours, Statistiques, Historique) fusionnent
 // les sources que le compte peut lire ; les onglets propres à une
 // application n'apparaissent que si elle est là : « Mon Plex » / « Mon Emby »
-// / « Mon Jellyfin » (suivi de lecture du compte, juste après « En cours »,
-// #490 ; seuls onglets d'un compte au niveau `personal`, qui n'a alors aucun
-// accès à Tracearr ni à Tautulli, #418), « Utilisateurs » (fiches Tracearr et suivi de tous les utilisateurs
-// d'un serveur média, réservés au droit d'écriture sur la source, #418),
-// « Comparaison » (Tracearr), « Tautulli »
-// (statistiques détaillées et bibliothèques). Sans historique (Emby ou
+// / « Mon Jellyfin » (suivi de lecture du compte, #490 ; seuls onglets d'un
+// compte au niveau `personal`, qui n'a alors aucun accès à Tracearr ni à
+// Tautulli, #418) puis « Mon BookOrbit » (statistiques de lecture du compte,
+// lues avec sa clé BookOrbit personnelle, #527 ; la page s'affiche aussi avec
+// cet onglet seul), juste après « En cours » ; « Utilisateurs » (fiches
+// Tracearr et suivi de tous les utilisateurs d'un serveur média, réservés au
+// droit d'écriture sur la source, #418), « Comparaison » (Tracearr),
+// « Tautulli » (statistiques détaillées et bibliothèques).
+// Sans historique (Emby ou
 // Jellyfin seuls), ni résumé, ni statistiques, ni historique : `/activite`
 // ouvre les lectures en cours. En haut sur grand écran, en segmenté sous le
 // titre sur mobile ; un compte qui n'a qu'un onglet n'en voit aucun.
 
 import type { BootstrapServices, ServiceId } from '@hubarr/shared';
-import type { BottomNavContext, BottomNavItem } from '../../app/navigation';
+import type { RouteTabsContext, RouteTab } from '../../app/navigation';
 import { isConfigured } from '../../app/services';
 import type { MediaServerId } from './activity-api';
 
@@ -26,6 +29,7 @@ export const ACTIVITY_SECTIONS = [
   'mine-plex',
   'mine-emby',
   'mine-jellyfin',
+  'mine-bookorbit',
   'stats',
   'history',
   'users',
@@ -48,6 +52,7 @@ export const ACTIVITY_ROUTES: Record<ActivitySection, { name: string; path: stri
   users: { name: 'activity-users', path: 'activite/utilisateurs' },
   compare: { name: 'activity-compare', path: 'activite/comparaison' },
   tautulli: { name: 'activity-tautulli', path: 'activite/tautulli' },
+  'mine-bookorbit': { name: 'activity-mine-bookorbit', path: 'activite/mon-bookorbit' },
 };
 
 /** Fiche d'un utilisateur Tracearr, sous l'onglet « Utilisateurs ». */
@@ -78,8 +83,14 @@ export const ACTIVITY_SOURCE_IDS: readonly ServiceId[] = [
 ];
 const HISTORY_SOURCES: readonly ServiceId[] = ['tracearr', 'tautulli', 'plex'];
 
+/**
+ * « Mon BookOrbit » (#527) : BookOrbit configuré et actif, niveau `personal`
+ * au moins et clé personnelle enregistrée dans le Profil (calculé par le serveur).
+ */
+export const myBookorbitVisible = (services: BootstrapServices) => services.myBookorbit === true;
+
 /** Ce que le compte peut voir. */
-export type ActivityViewer = Pick<BottomNavContext, 'services' | 'isAdmin' | 'can'>;
+export type ActivityViewer = Pick<RouteTabsContext, 'services' | 'isAdmin' | 'can'>;
 
 const readable = (viewer: ActivityViewer, id: ServiceId) =>
   isConfigured(viewer.services, id) && viewer.can(id, null, 'read');
@@ -114,6 +125,8 @@ export function sectionVisible(section: ActivitySection, viewer: ActivityViewer)
       return readable(viewer, 'tracearr');
     case 'tautulli':
       return readable(viewer, 'tautulli');
+    case 'mine-bookorbit':
+      return myBookorbitVisible(viewer.services);
   }
 }
 
@@ -126,13 +139,16 @@ export function activityVisible(viewer: ActivityViewer): boolean {
   return activitySections(viewer).length > 0;
 }
 
-/** Une source d'activité est configurée (menu, garde de la page). */
+/** Une source d'activité est configurée, ou « Mon BookOrbit » proposé (garde de la page). */
 export function hasActivitySource(services: BootstrapServices): boolean {
-  return ACTIVITY_SOURCE_IDS.some((id) => isConfigured(services, id));
+  return (
+    ACTIVITY_SOURCE_IDS.some((id) => isConfigured(services, id)) || myBookorbitVisible(services)
+  );
 }
 
 /** Clé i18n du libellé d'un onglet. */
 export function sectionLabelKey(section: ActivitySection): string {
+  if (section === 'mine-bookorbit') return 'activity.nav.mine_bookorbit';
   return section.startsWith('mine-')
     ? `media_server.nav.mine_${section.slice('mine-'.length)}`
     : `activity.nav.${section}`;
@@ -145,7 +161,7 @@ export function activitySectionOf(name: unknown): ActivitySection | null {
 }
 
 /** Onglets de la page (mobile), chacun selon les droits du compte. */
-export const ACTIVITY_TABS: BottomNavItem[] = ACTIVITY_SECTIONS.map((section) => ({
+export const ACTIVITY_TABS: RouteTab[] = ACTIVITY_SECTIONS.map((section) => ({
   labelKey: sectionLabelKey(section),
   icon: '',
   to: { name: ACTIVITY_ROUTES[section].name },

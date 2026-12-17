@@ -1,20 +1,21 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Navigation de Bazarr (`bazarr/_nav.html.twig`) : recherchés, films, séries,
-// historique. Sur mobile, la barre basse la remplace (P5b.4). Onglets
+// historique. Sur mobile, les onglets de la route
+// (`RouteTabs`, sous le titre) la remplacent (P5b.4). Onglets
 // soulignés Cinéma (design/cinema/DESIGN.md §5).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useDisplay } from 'vuetify';
-import { bottomNavActive } from '../../app/navigation';
+import { routeTabActive } from '../../app/navigation';
 import { BAZARR_TABS } from './bazarr-nav';
 
 const { t } = useI18n();
 const route = useRoute();
 const { smAndDown } = useDisplay();
 const active = computed(
-  () => BAZARR_TABS.find((tab) => bottomNavActive(tab, route))?.to.name ?? null,
+  () => BAZARR_TABS.find((tab) => routeTabActive(tab, route))?.to.name ?? null,
 );
 </script>
 

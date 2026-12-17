@@ -38,6 +38,17 @@ export const bootstrapServicesSchema = z.object({
   }),
   /** Visibilité dans le menu latéral, par service ou page interne (`calendar`). */
   sidebar: z.record(z.string(), z.boolean()),
+  /**
+   * Clé BookOrbit personnelle proposée dans le Profil (#527) : BookOrbit
+   * configuré et actif, niveau `personal` au moins. Absent d'un serveur plus ancien.
+   */
+  bookorbitPersonal: z.boolean().optional(),
+  /**
+   * Onglet « Mon BookOrbit » d'Activité et widget des statistiques de lecture
+   * (#527) : BookOrbit configuré et actif, niveau `personal` au moins et clé
+   * personnelle enregistrée dans le Profil. Absent d'un serveur plus ancien.
+   */
+  myBookorbit: z.boolean().optional(),
 });
 export type BootstrapServices = z.infer<typeof bootstrapServicesSchema>;
 

@@ -93,6 +93,12 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   })),
   ...serviceEntries,
   {
+    anchor: 'service-audiobooks',
+    section: 'services',
+    titleKey: 'admin.audiobooks.title',
+    helpKey: 'admin.audiobooks.subtitle',
+  },
+  {
     anchor: 'plex-login',
     section: 'users',
     titleKey: 'users.plex.login_enabled',

@@ -22,7 +22,8 @@ Chaptarr garde une entrée par format : un même titre peut exister en **livre**
 - **Filtres** (tous, suivis, non suivis, manquants, présents), en puces avec leurs compteurs.
 - **Recherche** par titre, auteur ou série (sans tenir compte des accents) et **tri** par titre, auteur, date d'ajout, date de parution ou taille. Les critères restent dans l'adresse de la page.
 - **Couvertures** : sous chacune, le point d'état (présent, manquant, en téléchargement, à paraître, non suivi) et l'auteur. Le **marque-page** suit ou ne suit plus le livre sans l'ouvrir.
-- **Ajouter un livre** (bouton sur ordinateur, bouton flottant **+** sur mobile) : choisissez **Livre** ou **Livre audio**, puis cherchez dans le serveur de métadonnées de Chaptarr par titre, auteur ou ISBN (deux lettres au moins). Un exemplaire du format choisi déjà dans la bibliothèque ouvre sa fiche ; un autre résultat ouvre le formulaire : dossier racine, profil de qualité et profil de métadonnées de ce format, **Suivre ce livre** et **Rechercher le livre maintenant**.
+- **Vues** : **Grille**, **Mur** (couvertures plus petites, sans légende), **Étendu** (une ligne par livre avec son auteur, son année, sa taille, son état et son type de média, et le marque-page) ou **Tableau** (titre, auteur, année, type de média, taille, état), à choisir avec les boutons à icône après le tri sur ordinateur, ou le bouton **Affichage** sur mobile. La page s'ouvre sur la vue choisie dans votre **profil** (**Profil → Préférences d'affichage** ; par défaut la grille, sur mobile aussi) ; une vue choisie sur la page ne vaut que pour la visite en cours.
+- **Ajouter un livre** (bouton sur ordinateur, bouton flottant **+** sur mobile) : choisissez **Livre** ou **Livre audio**, puis cherchez dans le serveur de métadonnées de Chaptarr par titre, auteur ou ISBN (deux lettres au moins). Un exemplaire du format choisi déjà dans la bibliothèque ouvre sa fiche ; un autre résultat ouvre le formulaire : dossier racine, profil de qualité et profil de métadonnées de ce format, **Suivre ce livre** et **Rechercher le livre maintenant**. Seul le livre choisi, au format choisi, est suivi : quand son auteur est nouveau, Chaptarr peut ajouter aussi ses autres livres (le reste de la série, par exemple), qui restent non suivis. La recherche part une fois le livre suivi.
 
 Chaptarr peut répondre à un ajout de plusieurs façons, que Hubarr montre telles quelles :
 
@@ -36,9 +37,19 @@ Chaptarr peut répondre à un ajout de plusieurs façons, que Hubarr montre tell
 
 Un clic sur un livre ouvre sa fiche, à `/livres/<id>` : couverture, état, format, auteur (lien vers sa fiche, repris dans le fil d'Ariane), date de parution, série, nombre de pages ou durée, narrateur, taille et genres, puis **Rechercher ce livre**, **Suivre** et **Supprimer le livre** (avec ou sans ses fichiers, et au besoin ajouté à la liste d'exclusion d'import). Le résumé suit, puis les fichiers présents avec leur chemin, leur qualité et leur taille. Sur mobile, une barre fixée en bas reprend les actions. Sur la fiche d'un livre, **Suivre sur Audible** suit le livre ou sa série sur [Audible](./audible.md#suivre-depuis-chaptarr) quand ce service est activé.
 
+Quand [BookOrbit](./bookorbit.md) est configuré et lisible par votre compte, la fiche d'un livre affiche **Dans BookOrbit** à côté de son format si le livre est dans votre bibliothèque BookOrbit, avec votre progression (**Dans BookOrbit · 64 %**), ou **lu** une fois terminé ; la puce ouvre la fiche BookOrbit du livre dans Hubarr. Hubarr cherche le livre par son titre dans BookOrbit, puis le reconnaît par son ASIN Audible, son ISBN, ou son titre et son auteur (même format seulement : un ebook de Chaptarr n'est pas associé à un livre audio de BookOrbit). Le survol de la puce indique ce qui l'a reconnu. Le résultat est gardé 10 minutes.
+
 ## Auteurs
 
 L'onglet **Auteurs** (`/livres/auteurs`) montre chaque auteur avec son portrait, les livres présents sur les livres connus et son nombre de livres ; un champ de recherche filtre la liste. La fiche d'un auteur (`/livres/auteurs/<id>`) montre la biographie, les genres et les liens, le suivi de **chaque format** configuré pour l'auteur (livres, livres audio), **Rechercher les livres suivis**, **Actualiser et scanner** et **Supprimer l'auteur** (tous ses livres, dans les deux formats), puis ses livres du plus récent au plus ancien, chacun avec son format, son état, sa recherche et son suivi. Sur la fiche d'un auteur, **Suivre sur Audible** propose ses séries trouvées sur [Audible](./audible.md#suivre-depuis-chaptarr).
+
+## Séries
+
+L'onglet **Séries** (`/livres/series`), à côté d'**Auteurs**, montre les séries de la bibliothèque. Comme Chaptarr, il garde une série par format : une saga présente en livres et en livres audio apparaît deux fois, avec un badge sur chaque couverture. Chaque série montre la couverture de son premier livre, les livres présents sur les livres de la série dans la bibliothèque et son nombre de livres ; un champ de recherche filtre la liste. Sur mobile, l'onglet se trouve avec les autres onglets de Livres, dans la rangée sous le titre.
+
+Les deux onglets proposent les mêmes vues que la bibliothèque : **Grille**, **Mur**, **Étendu** (une ligne par auteur ou série, avec son nombre de livres, son état, son type de média et les livres présents) ou **Tableau**, et s'ouvrent sur la vue choisie pour Chaptarr dans votre **profil** ; une vue choisie sur la page ne vaut que pour la visite en cours.
+
+La fiche d'une série (`/livres/series/<id>`) montre sa présentation, le nombre de titres de la série connus du serveur de métadonnées de Chaptarr (y compris ceux absents de la bibliothèque), puis les livres de la série présents dans la bibliothèque, dans l'ordre de la série : position (**Tome 1**, **Tome 2.5**…), couverture, titre, auteur, année et état. Un livre ouvre sa fiche.
 
 ## Sorties et file d'attente
 

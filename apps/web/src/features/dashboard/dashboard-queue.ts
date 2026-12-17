@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Carte « Files d'attente » du tableau de bord (P5d.1, V21) : téléchargements
-// Radarr et Sonarr de toutes les instances, en une liste. Problèmes d'abord
-// (erreur, avertissement, import bloqué), puis imports, puis téléchargements
-// du plus avancé au moins avancé.
+// Radarr et Sonarr de toutes les instances, et ceux de la chaîne « Livres
+// audio » (#539), en une liste. Problèmes d'abord (erreur, avertissement,
+// import bloqué), puis imports, puis téléchargements du plus avancé au moins
+// avancé.
 
-import type { MovieQueueItem, SeriesQueueItem } from '@hubarr/shared';
+import type {
+  AudiobookQueueItem,
+  AudiobookQueueState,
+  MovieQueueItem,
+  SeriesQueueItem,
+} from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
 import { mediaDetailLocation } from '../../app/media-links';
 import { queueProgress, queueState, type QueueState } from '../movies/queue';
@@ -50,7 +56,7 @@ function queuePageLocation(service: 'radarr' | 'sonarr', slug: string): RouteLoc
   return { name: service === 'radarr' ? 'radarr-queue' : 'sonarr-queue', params: { slug } };
 }
 
-const RANK: Record<QueueState, number> = {
+export const QUEUE_RANK: Record<QueueState, number> = {
   error: 0,
   warning: 1,
   blocked: 2,
@@ -120,6 +126,110 @@ export function dashboardQueueRows(sources: readonly QueueSource[]): DashboardQu
   );
   return rows.sort(
     (a, b) =>
-      RANK[a.state] - RANK[b.state] || b.progress - a.progress || a.title.localeCompare(b.title),
+      QUEUE_RANK[a.state] - QUEUE_RANK[b.state] ||
+      b.progress - a.progress ||
+      a.title.localeCompare(b.title),
+  );
+}
+
+// ── Livres audio (#539) ─────────────────────────────────────────────────────
+
+/** Ligne d'un livre audio : lecture seule, les actions sont dans l'onglet Audible. */
+export interface AudiobookDashboardRow {
+  key: string;
+  title: string;
+  /** Série et numéro du tome, sinon la version. */
+  detail: string;
+  progress: number;
+  state: QueueState;
+  /** Fiche du tome si le compte le suit, sinon l'onglet « File d'attente » d'Audible. */
+  to: RouteLocationRaw;
+  /** Clé i18n du motif d'un problème. */
+  reasonKey: string | null;
+}
+
+/** File d'attente Audible (onglet). */
+export const AUDIOBOOK_QUEUE_LOCATION: RouteLocationRaw = {
+  name: 'audible',
+  query: { onglet: 'queue' },
+};
+
+/** États de la file des livres audio rendus avec ceux de Radarr et Sonarr. */
+const AUDIOBOOK_STATES: Record<AudiobookQueueState, QueueState> = {
+  downloading: 'downloading',
+  queued: 'other',
+  paused: 'other',
+  stalled: 'warning',
+  completed: 'pending',
+  importing: 'importing',
+  import_failed: 'blocked',
+};
+
+export function audiobookDashboardRow(item: AudiobookQueueItem): AudiobookDashboardRow {
+  const state = AUDIOBOOK_STATES[item.state];
+  return {
+    key: `audiobook-${String(item.id)}`,
+    title: item.title,
+    detail:
+      item.series === null
+        ? item.release
+        : [item.series.name, item.series.sequence].filter((part) => part !== null).join(' #'),
+    progress: Math.round(item.progress ?? 0),
+    state,
+    to:
+      item.followId === null || QUEUE_PAGE_STATES.has(state)
+        ? AUDIOBOOK_QUEUE_LOCATION
+        : { name: 'audible-book', params: { id: String(item.followId), asin: item.asin } },
+    reasonKey: item.importError !== null ? `audiobooks.import_error.${item.importError}` : null,
+  };
+}
+
+/** Ligne de la carte : Radarr/Sonarr ou livre audio. */
+export type QueueCardEntry =
+  | {
+      kind: 'arr';
+      key: string;
+      state: QueueState;
+      progress: number;
+      title: string;
+      row: DashboardQueueRow;
+    }
+  | {
+      kind: 'audiobook';
+      key: string;
+      state: QueueState;
+      progress: number;
+      title: string;
+      row: AudiobookDashboardRow;
+    };
+
+/** Lignes de la carte, dans l'ordre de la file (problèmes d'abord). */
+export function queueCardEntries(
+  rows: readonly DashboardQueueRow[],
+  audiobooks: readonly AudiobookQueueItem[],
+): QueueCardEntry[] {
+  const entries: QueueCardEntry[] = [
+    ...rows.map((row) => ({
+      kind: 'arr' as const,
+      key: row.key,
+      state: row.state,
+      progress: row.progress,
+      title: row.title,
+      row,
+    })),
+    ...audiobooks.map(audiobookDashboardRow).map((row) => ({
+      kind: 'audiobook' as const,
+      key: row.key,
+      state: row.state,
+      progress: row.progress,
+      title: row.title,
+      row,
+    })),
+  ];
+  return entries.sort(
+    (a, b) =>
+      QUEUE_RANK[a.state] - QUEUE_RANK[b.state] ||
+      b.progress - a.progress ||
+      a.title.localeCompare(b.title),
   );
 }

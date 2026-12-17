@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pages d'une instance Sonarr : onglets (`SonarrNav`) et barre basse mobile.
+// Pages d'une instance Sonarr : onglets (`SonarrNav`) et onglets
+// sous le titre sur mobile (`meta.tabs`).
 
 import {
   msAdd,
@@ -12,7 +13,7 @@ import {
   msTrendingDown,
   msTv,
 } from '../../components/symbols';
-import type { ArrPage, BottomNavItem, RouteFab } from '../../app/navigation';
+import type { ArrPage, RouteTab, RouteFab } from '../../app/navigation';
 
 export const SONARR_PAGES: ArrPage[] = [
   { name: 'sonarr', labelKey: 'media.nav.series', icon: msTv },
@@ -26,13 +27,13 @@ export const SONARR_PAGES: ArrPage[] = [
 ];
 
 /**
- * Barre basse (mobile, P5b.4, D131 ; P5c.6, D143) : bibliothèque, prochains
- * épisodes, file d'attente et « Serveur » (les autres pages et les
- * commandes), de part et d'autre du FAB d'ajout.
+ * Onglets sous le titre (mobile, P5b.4, D131 ; P5c.6, D143) : bibliothèque,
+ * prochains épisodes, file d'attente et « Serveur » (les autres pages et les
+ * commandes).
  */
-const SONARR_TABS = ['sonarr', 'sonarr-upcoming', 'sonarr-queue'] as const;
-export const SONARR_BOTTOM_NAV: BottomNavItem[] = [
-  ...SONARR_TABS.map((name): BottomNavItem => {
+const SONARR_TAB_NAMES = ['sonarr', 'sonarr-upcoming', 'sonarr-queue'] as const;
+export const SONARR_ROUTE_TABS: RouteTab[] = [
+  ...SONARR_TAB_NAMES.map((name): RouteTab => {
     const page = SONARR_PAGES.find((candidate) => candidate.name === name);
     if (page === undefined) throw new Error(name);
     return {
@@ -52,7 +53,8 @@ export const SONARR_BOTTOM_NAV: BottomNavItem[] = [
     to: { name: 'sonarr-server' },
     // Toutes les autres pages de l'instance (manquants, historique, liste de blocage…).
     matches: (route) =>
-      !(SONARR_TABS as readonly unknown[]).includes(route.name) && route.name !== 'sonarr-series',
+      !(SONARR_TAB_NAMES as readonly unknown[]).includes(route.name) &&
+      route.name !== 'sonarr-series',
   },
 ];
 

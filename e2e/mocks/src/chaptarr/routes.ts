@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Faux Chaptarr (API native v1, lot 36) monté sous `/chaptarr` : de quoi
 // parcourir la page Livres (bibliothèque de livres et de livres audio,
-// auteurs, fiches, suivi, recherche, ajout, suppression, file d'attente,
-// sorties), le calendrier commun, les téléchargements bloqués (`POST
+// auteurs, séries (#500), fiches, suivi, recherche, ajout, suppression, file
+// d'attente, sorties), le calendrier commun, les téléchargements bloqués (`POST
 // /__stall`) et les fichiers orphelins (explorateur, `files.ts`, lot 36c),
 // les imports (lot 36d : téléchargements non importés, `POST /__unimported`,
 // aperçu et commande `ManualImport`), l'administrer (`admin.ts`, lot 36b) et
@@ -11,8 +11,10 @@
 // (`X-Api-Key`).
 //
 // Comportements simulés : l'ajout répond selon le titre (`LOOKUP_BOOKS` :
-// 200, 202 en attente, 409 ambigu, 422 refusé) ; une recherche dont le terme
-// contient « panne » répond 503 (serveur de métadonnées indisponible) ; une
+// 200, 202 en attente, 409 ambigu, 422 refusé) ; l'ajout d'un nouvel auteur
+// importe ses autres livres non suivis et ignore `monitored` du livre (#502) ;
+// une recherche dont le terme contient « panne » répond 503 (serveur de
+// métadonnées indisponible) ; une
 // recherche de livre place les livres suivis sans fichier dans la file ; les
 // commandes se terminent aussitôt.
 
@@ -22,11 +24,13 @@ import { chaptarrAdmin } from './admin';
 import { UNKNOWN_AUTHOR, UNTRACKED_BOOK, bookFilesystem } from './files';
 import {
   LOOKUP_BOOKS,
+  SERIES,
   seedLibrary,
   type MockAuthor,
   type MockBook,
   type MockBookFile,
   type MockMediaType,
+  type MockSeries,
 } from './fixtures';
 
 export const CHAPTARR_API_KEY = 'e2e-chaptarr-key';
@@ -218,7 +222,11 @@ export const chaptarrMock: FastifyPluginAsync = async (app) => {
       cleanName: author.sortName.replace(/\s+/g, ''),
       monitored: author.ebookMonitored === true || author.audiobookMonitored === true,
       images: [
-        { coverType: 'poster', url: `/MediaCover/Authors/${author.id}/poster.jpg?lastWrite=1` },
+        // Chaptarr renvoie l'image d'auteur avec sa taille dans le nom (#499).
+        {
+          coverType: 'poster',
+          url: `/MediaCover/Authors/${author.id}/poster-250.jpg?lastWrite=1`,
+        },
       ],
       links: [
         { name: 'Hardcover', url: `https://hardcover.app/authors/${author.foreignAuthorId}` },
@@ -263,6 +271,56 @@ export const chaptarrMock: FastifyPluginAsync = async (app) => {
     return count;
   };
 
+  /** Livres de la bibliothèque d'une série (`<titre> #<position>`, même format), avec leur position. */
+  const seriesBooks = (series: MockSeries) =>
+    state.books.flatMap((book) => {
+      const match = /^(.*) #(\S+)$/.exec(book.seriesTitle);
+      return match?.[1] === series.title && book.mediaType === series.mediaType
+        ? [{ book, position: match[2] ?? '' }]
+        : [];
+    });
+
+  const seriesResource = (series: MockSeries) => {
+    const members = seriesBooks(series);
+    const lookup = LOOKUP_BOOKS.filter((entry) =>
+      entry.seriesTitle.startsWith(`${series.title} #`),
+    );
+    return {
+      ...series,
+      titleSlug: series.foreignSeriesId,
+      localSeriesId: `local-${String(series.id)}`,
+      narrator: series.mediaType === 'audiobook' ? 'Jeanne Lecteur' : null,
+      images: [],
+      links: members.map(({ book, position }, index) => ({
+        id: series.id * 100 + index,
+        seriesId: series.id,
+        bookId: book.id,
+        position,
+        seriesPosition: Number.parseInt(position, 10) || 0,
+        positionOrder: Number(position) || 0,
+      })),
+      // Titres de la série connus du fournisseur, présents ou non.
+      books: [
+        ...members.map(({ book, position }) => ({
+          title: book.title,
+          foreignBookId: book.foreignBookId,
+          authorName: findAuthor(book.authorId)?.authorName ?? null,
+          position,
+          releaseDate: book.releaseDate,
+          images: [],
+        })),
+        ...lookup.map((entry) => ({
+          title: entry.title,
+          foreignBookId: entry.foreignBookId,
+          authorName: entry.authorName,
+          position: entry.seriesTitle.split('#')[1] ?? null,
+          releaseDate: entry.releaseDate,
+          images: [],
+        })),
+      ],
+    };
+  };
+
   // ── Système ───────────────────────────────────────────────────────────────
   app.get('/api/v1/system/status', async () => ({
     appName: 'Chaptarr',
@@ -305,6 +363,20 @@ export const chaptarrMock: FastifyPluginAsync = async (app) => {
     return {};
   });
 
+  // ── Séries (#500) ─────────────────────────────────────────────────────────
+  // Comme Readarr : séries d'un auteur seulement (celles de ses livres) ; sans
+  // `authorId`, liste vide.
+  app.get('/api/v1/series', async (request) => {
+    const authorId = Number((request.query as { authorId?: string }).authorId ?? 0);
+    return SERIES.filter((series) =>
+      seriesBooks(series).some(({ book }) => book.authorId === authorId),
+    ).map(seriesResource);
+  });
+  app.get('/api/v1/series/:id', async (request, reply) => {
+    const series = SERIES.find((item) => item.id === Number((request.params as { id: string }).id));
+    return series ? seriesResource(series) : reply.code(404).send(notFound);
+  });
+
   // ── Livres ────────────────────────────────────────────────────────────────
   app.get('/api/v1/book', async (request) => {
     const authorId = Number((request.query as { authorId?: string }).authorId ?? 0);
@@ -328,9 +400,12 @@ export const chaptarrMock: FastifyPluginAsync = async (app) => {
           (book.title.toLowerCase().includes(term) || book.foreignBookId === term),
       )
       .map((book) => bookResource(book, true));
-    const remote = LOOKUP_BOOKS.filter(
-      (entry) => entry.title.toLowerCase().includes(term) || entry.foreignBookId === term,
-    ).map((entry) => ({
+    // Chaque mot du terme dans le titre ou l'auteur (Audible cherche « titre auteur »).
+    const words = term.split(/\s+/).filter((word) => word !== '');
+    const remote = LOOKUP_BOOKS.filter((entry) => {
+      const haystack = `${entry.title} ${entry.authorName}`.toLowerCase();
+      return entry.foreignBookId === term || words.every((word) => haystack.includes(word));
+    }).map((entry) => ({
       id: 0,
       title: entry.title,
       foreignBookId: entry.foreignBookId,
@@ -417,6 +492,7 @@ export const chaptarrMock: FastifyPluginAsync = async (app) => {
       });
     }
     let author = state.authors.find((row) => row.foreignAuthorId === entry.foreignAuthorId);
+    const newAuthor = !author;
     if (!author) {
       author = {
         id: nextId(),
@@ -434,23 +510,38 @@ export const chaptarrMock: FastifyPluginAsync = async (app) => {
       };
       state.authors.push(author);
     }
-    const book: MockBook = {
+    const authorId = author.id;
+    const create = (source: (typeof LOOKUP_BOOKS)[number], monitored: boolean): MockBook => ({
       id: nextId(),
-      authorId: author.id,
-      title: entry.title,
-      foreignBookId: entry.foreignBookId,
-      seriesTitle: entry.seriesTitle,
+      authorId,
+      title: source.title,
+      foreignBookId: source.foreignBookId,
+      seriesTitle: source.seriesTitle,
       mediaType,
-      monitored: body.monitored ?? true,
-      releaseDate: entry.releaseDate,
-      pageCount: entry.pageCount,
+      monitored,
+      releaseDate: source.releaseDate,
+      pageCount: source.pageCount,
       durationMinutes: mediaType === 'audiobook' ? 300 : null,
       narrator: null,
-      overview: entry.overview,
+      overview: source.overview,
       genres: [],
       added: new Date().toISOString(),
-    };
+    });
+    // Nouvel auteur : comme Chaptarr, `monitored` du livre est ignoré et les
+    // autres livres de l'auteur (la série) sont importés, non suivis (#502).
+    const book = create(entry, newAuthor ? false : (body.monitored ?? true));
     state.books.push(book);
+    if (newAuthor) {
+      for (const sibling of LOOKUP_BOOKS) {
+        if (
+          sibling.foreignAuthorId === entry.foreignAuthorId &&
+          sibling.foreignBookId !== entry.foreignBookId &&
+          sibling.outcome === 'ok'
+        ) {
+          state.books.push(create(sibling, false));
+        }
+      }
+    }
     return bookResource(book, true);
   });
   app.get('/api/v1/bookfile', async (request) => {

@@ -71,7 +71,7 @@ test('Chaptarr : suivre la série d’un livre sur Audible, puis les séries de 
     .getByRole('button')
     .first()
     .click();
-  await page.getByTestId('audible-unfollow').click();
+  await page.getByTestId('audible-unfollow').filter({ visible: true }).click();
   await page.getByTestId('confirm').click();
   await expect(
     page.getByTestId('audible-follow').filter({ hasText: 'Saga des côtes' }),

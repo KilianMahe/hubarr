@@ -1,14 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Carte « Préférences d'affichage » du profil : mode d'ouverture des
-// bibliothèques Radarr et Sonarr, mode et filtre de la liste des torrents, tri
+// bibliothèques Radarr et Sonarr, et de celles des livres (Chaptarr, BookOrbit,
+// Audible, #558), mode et filtre de la liste des torrents, tri
 // de la page Téléchargements, cadence de rafraîchissement (lot 25), entrées du
-// dock mobile (lot 4B) et, sur PC, du menu (ticket #408), enregistrées par leur
-// propre fenêtre.
+// dock mobile (lot 4B) et du menu (ticket #408 : barre latérale du PC et page
+// Plus du mobile, #557), enregistrées par leur propre fenêtre.
 // Préférences du compte, appliquées à chaque ouverture de la page ; seules les
 // lignes des services configurés sont proposées (le rafraîchissement l'est
 // toujours).
 import {
+  BOOK_VIEW_MODES,
   DOWNLOAD_SORTS,
   LIBRARY_VIEW_MODES,
   REFRESH_RATES,
@@ -22,9 +24,8 @@ import {
 import { useMutation } from '@tanstack/vue-query';
 import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useDisplay } from 'vuetify';
 import { api } from '../../app/api/client';
-import { isConfigured } from '../../app/services';
+import { BOOK_SERVICES, isConfigured, type BookService } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
 import DockSetting from './DockSetting.vue';
@@ -36,8 +37,6 @@ import { msTune } from '../../components/symbols';
 const { t } = useI18n();
 const session = useSessionStore();
 const notify = useNotifyStore();
-// Le menu PC (barre latérale) n'existe qu'à partir de la largeur tablette.
-const { smAndDown } = useDisplay();
 
 const form = reactive<UserPreferences>({ ...session.userPreferences });
 watch(
@@ -53,6 +52,31 @@ const torrents = computed(() =>
 // Page Téléchargements : un client torrent ou Usenet.
 const downloads = computed(
   () => torrents.value || USENET_CLIENTS.some((client) => isConfigured(session.services, client)),
+);
+
+// Livres : un sélecteur par service configuré. `auto` : grille partout pour
+// Chaptarr et BookOrbit, grille sur ordinateur et étendu sur mobile pour Audible.
+const BOOK_VIEW_KEYS = {
+  chaptarr: 'chaptarrView',
+  bookorbit: 'bookorbitView',
+  audible: 'audibleView',
+} as const satisfies Record<BookService, keyof UserPreferences>;
+const bookViews = computed(() =>
+  BOOK_SERVICES.filter((service) => isConfigured(session.services, service)).map((service) => ({
+    service,
+    key: BOOK_VIEW_KEYS[service],
+    items: [
+      {
+        value: 'auto',
+        title: t(
+          service === 'audible'
+            ? 'profile.preferences.view_auto'
+            : 'profile.preferences.view_auto_grid',
+        ),
+      },
+      ...BOOK_VIEW_MODES.map((mode) => ({ value: mode, title: t(`books.view.${mode}`) })),
+    ],
+  })),
 );
 
 const libraryItems = (section: 'films' | 'series') => [
@@ -109,7 +133,7 @@ const save = useMutation({
     <div class="hb-setting-row">
       <DockSetting class="flex-grow-1" />
     </div>
-    <div v-if="!smAndDown" class="hb-setting-row">
+    <div class="hb-setting-row">
       <SidebarSetting class="flex-grow-1" />
     </div>
     <v-form @submit.prevent="save.mutate()">
@@ -139,6 +163,21 @@ const save = useMutation({
           :aria-describedby="helpId"
           hide-details
           data-test="pref-series-view"
+        />
+      </SettingRow>
+      <SettingRow
+        v-for="view in bookViews"
+        :key="view.service"
+        v-slot="{ labelId, helpId }"
+        :title="t(`profile.preferences.${view.service}_view`)"
+      >
+        <v-select
+          v-model="form[view.key]"
+          :items="view.items"
+          :aria-labelledby="labelId"
+          :aria-describedby="helpId"
+          hide-details
+          :data-test="`pref-${view.service}-view`"
         />
       </SettingRow>
       <SettingRow

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page Livres (Chaptarr, lot 36) : critères de la bibliothèque dans l'URL (type
-// de média compris), état d'un livre, durée d'un livre audio, URL des images
-// (relatives), routes, entrée du tiroir et garde du service.
+// de média compris), état d'un livre et d'une série (#500), durée d'un livre
+// audio, URL des images (relatives), routes, onglets, entrée du tiroir,
+// garde du service et puce « Dans BookOrbit » (#528).
 
 import type { Book, BootstrapServices } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, type RouteLocationNormalizedLoaded } from 'vue-router';
 import { buildDrawerSections } from '../src/app/drawer';
+import { routeTabActive } from '../src/app/navigation';
 import { routes } from '../src/app/router';
 import { resolveServiceAccess } from '../src/app/router/guards';
 import { serviceIndexLocation } from '../src/app/services';
@@ -16,9 +18,12 @@ import {
   booksApiParams,
   booksQueryOf,
   booksRouteQuery,
+  bookorbitChip,
   formatBookDuration,
+  seriesStatus,
   yearOf,
 } from '../src/features/books/books';
+import { CHAPTARR_ROUTE_TABS, CHAPTARR_PAGES } from '../src/features/books/chaptarr-pages';
 
 function book(overrides: Partial<Book> = {}): Book {
   return {
@@ -92,6 +97,16 @@ describe('état d’un livre', () => {
 });
 
 describe('affichage', () => {
+  it('série complète si tous ses livres ont un fichier ; vide : incomplète (#500)', () => {
+    expect(seriesStatus({ bookCount: 2, bookFileCount: 2 })).toEqual({
+      complete: true,
+      color: 'success',
+      labelKey: 'books.author.complete',
+    });
+    expect(seriesStatus({ bookCount: 2, bookFileCount: 1 }).color).toBe('error');
+    expect(seriesStatus({ bookCount: 0, bookFileCount: 0 }).complete).toBe(false);
+  });
+
   it('durées, années, images relatives', () => {
     expect(formatBookDuration(545)).toBe('9 h 05');
     expect(formatBookDuration(45)).toBe('45 min');
@@ -124,6 +139,25 @@ describe('navigation', () => {
     expect(router.resolve('/livres/auteurs/3').name).toBe('chaptarr-author');
     expect(router.resolve('/livres/sorties').name).toBe('chaptarr-releases');
     expect(router.resolve('/livres/file-attente').name).toBe('chaptarr-queue');
+    expect(router.resolve('/livres/series').name).toBe('chaptarr-series');
+    expect(router.resolve('/livres/series/4').name).toBe('chaptarr-serie');
+  });
+
+  it('onglet Séries après Auteurs ; la fiche série relève de l’onglet (#500)', () => {
+    expect(CHAPTARR_PAGES.map((page) => page.name)).toEqual([
+      'chaptarr',
+      'chaptarr-authors',
+      'chaptarr-series',
+      'chaptarr-releases',
+      'chaptarr-queue',
+    ]);
+    const active = (path: string) =>
+      CHAPTARR_ROUTE_TABS.filter((item) =>
+        // Route résolue utilisée comme route chargée (seuls `name` et `hash` comptent).
+        routeTabActive(item, router.resolve(path) as unknown as RouteLocationNormalizedLoaded),
+      ).map((item) => item.labelKey);
+    expect(active('/livres/series')).toEqual(['books.nav.series']);
+    expect(active('/livres/series/4')).toEqual(['books.nav.series']);
   });
 
   it('tiroir : entrée « Livres » ; garde du service', () => {
@@ -138,5 +172,30 @@ describe('navigation', () => {
       .flatMap((section) => section.items)
       .find((item) => item.key === 'chaptarr');
     expect(none).toBeUndefined();
+  });
+});
+
+describe('puce « Dans BookOrbit » (#528)', () => {
+  it('lu, avancement entamé, ou simple présence', () => {
+    expect(bookorbitChip({ progress: 64.4, readStatus: 'reading' })).toEqual({
+      key: 'books.book.bookorbit.progress',
+      progress: 64,
+    });
+    expect(bookorbitChip({ progress: null, readStatus: 'read' })).toEqual({
+      key: 'books.book.bookorbit.read',
+    });
+    expect(bookorbitChip({ progress: 99.6, readStatus: 'reading' })).toEqual({
+      key: 'books.book.bookorbit.progress',
+      progress: 99,
+    });
+    expect(bookorbitChip({ progress: 100, readStatus: 'reading' }).key).toBe(
+      'books.book.bookorbit.read',
+    );
+    expect(bookorbitChip({ progress: 0.2, readStatus: null }).key).toBe(
+      'books.book.bookorbit.label',
+    );
+    expect(bookorbitChip({ progress: null, readStatus: 'want_to_read' }).key).toBe(
+      'books.book.bookorbit.label',
+    );
   });
 });

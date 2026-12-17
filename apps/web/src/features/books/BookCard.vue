@@ -3,6 +3,7 @@
 // Carte d'un livre (grille de la page Livres, lot 36), sur `PosterCard` :
 // point d'état, auteur en sous-titre, type de média (livre ou livre audio)
 // en badge sur l'affiche. Un clic ouvre la fiche ; le marque-page bascule le suivi.
+// Mur (`compact`, #558) : affiche seule, point d'état.
 import type { Book } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -13,7 +14,7 @@ import { bookImageUrl } from './books-api';
 import { BOOK_STATE_COLORS, bookState } from './books';
 import MediaTypeChip from './MediaTypeChip.vue';
 
-const props = defineProps<{ book: Book; now: number }>();
+const props = defineProps<{ book: Book; now: number; compact?: boolean }>();
 const emit = defineEmits<{ open: []; monitor: [] }>();
 const { t } = useI18n();
 
@@ -35,6 +36,7 @@ const monitorLabel = computed(() =>
     :subtitle="book.authorName ?? ''"
     :image="image"
     :status="status"
+    :compact="compact"
     data-test="book-card"
     @open="emit('open')"
   >

@@ -42,7 +42,7 @@ import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { LIBRARY_TIMEOUT_MS } from '../../integrations/radarr/client';
-import { imageUrl, isoDate } from '../../integrations/radarr/normalize';
+import { imageUrl, isoDate, releaseStatus } from '../../integrations/radarr/normalize';
 import {
   normalizeBlocklistItem,
   normalizeHistoryItem,
@@ -201,7 +201,9 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
   // n° 135 : films suivis sans fichier (page `/medias/{slug}/films/manquants`).
   // Recherche par titre, profil, état de sortie et tri : l'API `wanted/missing`
   // n'offre rien de tout cela de façon sûre, la liste complète est donc lue,
-  // filtrée et triée ici, puis paginée (comme le cutoff filtré).
+  // filtrée et triée ici, puis paginée (comme le cutoff filtré). L'état de
+  // sortie suit la règle de Hubarr (`releaseStatus`, #564), la même que le
+  // compteur du bloc « À traiter » de l'accueil.
   app.get(
     `${base}/manquants`,
     {
@@ -217,11 +219,13 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
         radarr.qualityProfiles(),
       ]);
       const profileNames = new Map(profiles.map((profile) => [profile.id, profile.name ?? null]));
-      const rows = (missing.records ?? []).flatMap((movie: RadarrMovieResource) =>
-        movie.id === undefined ||
-        (query.profile > 0 && movie.qualityProfileId !== query.profile) ||
-        (query.status !== 'all' && movie.status !== query.status) ||
-        !titleMatches(movie.title ?? '', query.q)
+      const now = Date.now();
+      const rows = (missing.records ?? []).flatMap((movie: RadarrMovieResource) => {
+        const status = releaseStatus(movie, now);
+        return movie.id === undefined ||
+          (query.profile > 0 && movie.qualityProfileId !== query.profile) ||
+          (query.status !== 'all' && status !== query.status) ||
+          !titleMatches(movie.title ?? '', query.q)
           ? []
           : [
               {
@@ -229,7 +233,7 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
                   id: movie.id,
                   title: movie.title ?? '—',
                   year: movie.year ?? null,
-                  status: movie.status ?? 'unknown',
+                  status,
                   qualityProfile: profileNames.get(movie.qualityProfileId) ?? null,
                   releaseDate: isoDate(movie.digitalRelease) ?? isoDate(movie.inCinemas),
                   poster: imageUrl(movie, 'poster'),
@@ -237,8 +241,8 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
                 sortTitle: movie.sortTitle ?? movie.title ?? '',
                 added: isoDate(movie.added),
               },
-            ],
-      );
+            ];
+      });
       const allRecords = missing.totalRecords ?? 0;
       if (!filtered)
         return {

@@ -36,7 +36,8 @@ const mediaTypeOf = (value: unknown): BookMediaType | null =>
 
 /**
  * Nom de fichier local de la première image d'un des types demandés
- * (`/MediaCover/Books/12/cover.jpg?lastWrite=…` → `cover.jpg`) ; `null` si
+ * (`/MediaCover/Books/12/cover.jpg?lastWrite=…` → `cover.jpg`, taille retirée :
+ * `poster-250.jpg` → `poster.jpg`) ; `null` si
  * l'instance ne l'a pas en cache ou si le nom n'est pas de la forme attendue
  * par le proxy.
  */
@@ -48,7 +49,9 @@ export function coverFile(
     for (const image of images ?? []) {
       if (image.coverType !== coverType || typeof image.url !== 'string') continue;
       const file = image.url.split('?')[0]?.split('/').pop() ?? '';
-      return BOOK_IMAGE_FILE.test(file) ? file : null;
+      // Nom de base, sans la taille éventuelle (`poster-250.jpg` → `poster.jpg`) :
+      // `bookImagePath` y ajoute la variante voulue.
+      return BOOK_IMAGE_FILE.test(file) ? file.replace(/-(?:250|500)(?=\.[a-z]+$)/, '') : null;
     }
   }
   return null;
@@ -83,6 +86,36 @@ export function normalizeBook(
     bookFileCount: count(stats?.bookFileCount),
     sizeOnDisk: count(stats?.sizeOnDisk),
     grabbed: raw.grabbed ?? false,
+  };
+}
+
+/** Identifiants d'un livre pour le retrouver ailleurs (#528 : BookOrbit). */
+export interface BookIdentifiers {
+  asin: string | null;
+  isbns: string[];
+}
+
+/**
+ * ASIN et ISBN d'un livre : ceux du livre, puis ceux de ses éditions
+ * (l'édition suivie d'abord), sans doublon.
+ */
+export function bookIdentifiers(raw: ChaptarrBookResource): BookIdentifiers {
+  const editions = [...(raw.editions ?? [])].sort(
+    (a, b) => Number(b.monitored ?? false) - Number(a.monitored ?? false),
+  );
+  const asins = [
+    text(raw.audibleASIN),
+    text(raw.asin),
+    ...editions.flatMap((edition) => [text(edition.audibleASIN), text(edition.asin)]),
+  ];
+  const isbns = editions.flatMap((edition) =>
+    [text(edition.isbn13), text(edition.isbn10)].flatMap((value) =>
+      value === null ? [] : [value],
+    ),
+  );
+  return {
+    asin: asins.find((value) => value !== null) ?? null,
+    isbns: [...new Set(isbns)],
   };
 }
 

@@ -7,7 +7,8 @@
 // Les secrets ne reviennent jamais du serveur : laissés vides, ils sont
 // conservés. Le secret de signature d'un webhook, généré par Hubarr, est montré
 // une seule fois (création ou régénération) : la fenêtre reste alors ouverte
-// pour le copier. « Envoyer un test » enregistre d'abord les modifications.
+// pour le copier. « Envoyer un test » enregistre d'abord les modifications ;
+// un canal ainsi créé garde « Enregistrer » actif pour fermer la fenêtre (#565).
 import {
   NOTIFICATION_EVENTS,
   NOTIFICATION_PRIORITIES,
@@ -92,6 +93,11 @@ const tab = ref<'connection' | 'events'>('connection');
 const clear = ref<('token' | 'password')[]>([]);
 /** Canal enregistré (après une création, la fenêtre continue sur le canal créé). */
 const current = ref<NotificationChannel | null>(null);
+/**
+ * Canal créé depuis l'ouverture de la fenêtre (par « Tester » ou un webhook
+ * enregistré) : « Enregistrer » reste actif pour fermer la fenêtre (#565).
+ */
+const created = ref(false);
 /** Secret de signature à copier, montré une seule fois. */
 const secret = ref<string | null>(null);
 const confirmRegenerate = ref(false);
@@ -143,6 +149,7 @@ watch(open, (value) => {
   if (!value) return;
   tab.value = 'connection';
   secret.value = null;
+  created.value = false;
   reset(props.channel);
 });
 
@@ -187,6 +194,8 @@ function body() {
 }
 
 const dirty = computed(() => current.value === null || JSON.stringify(body()) !== baseline.value);
+/** « Enregistrer » actif : formulaire modifié, ou canal créé dans cette fenêtre. */
+const savable = computed(() => dirty.value || created.value);
 
 function stored(data: NotificationChannelResponse): void {
   emit('saved', data);
@@ -201,6 +210,7 @@ async function persist(): Promise<NotificationChannelResponse> {
       ? `${NOTIFICATIONS_URL}/channels/add`
       : `${NOTIFICATIONS_URL}/channels/${id}/edit`;
   const data = await api.post(path, body(), notificationChannelResponseSchema);
+  if (id === undefined) created.value = true;
   stored(data);
   return data;
 }
@@ -210,11 +220,14 @@ const errorToast = (error: unknown) => {
 };
 
 const save = useMutation({
-  mutationFn: persist,
+  // Canal déjà enregistré par « Tester », sans modification depuis : rien à
+  // envoyer, la fenêtre se ferme (#565).
+  mutationFn: (): Promise<NotificationChannelResponse | null> =>
+    dirty.value ? persist() : Promise.resolve(null),
   onSuccess: (data) => {
     notify.success('admin.notifications.saved');
     // Secret à copier : la fenêtre reste ouverte.
-    if (data.secret === null) open.value = false;
+    if (data === null || data.secret === null) open.value = false;
   },
   onError: errorToast,
 });
@@ -581,7 +594,7 @@ const hint = (field: Parameters<typeof savedHint>[0], fallback?: string) =>
         form="channel-form"
         color="primary"
         variant="flat"
-        :disabled="!dirty || form.name === ''"
+        :disabled="!savable || form.name === ''"
         :loading="save.isPending.value"
         data-test="channel-save"
         >{{ t('common.action.save') }}</v-btn

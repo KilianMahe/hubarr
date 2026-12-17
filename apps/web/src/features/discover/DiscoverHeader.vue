@@ -2,7 +2,7 @@
 <script setup lang="ts">
 // En-tête des pages de Découvrir (Découverte, Explorateur, Collections,
 // Watchlist) : titre de la page, puis sur grand écran les onglets qui les relient
-// (sur mobile, `PageHeader` les affiche d'après `meta.bottomNav`).
+// (sur mobile, `PageHeader` les affiche d'après `meta.tabs`).
 import { useDisplay } from 'vuetify';
 import { DISCOVER_TABS } from '../../app/home-tabs';
 import HomeTabs from '../../components/HomeTabs.vue';

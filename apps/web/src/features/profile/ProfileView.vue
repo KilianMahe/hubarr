@@ -42,6 +42,7 @@ import PushNotificationsCard from './PushNotificationsCard.vue';
 import ImportFollowsCard from './ImportFollowsCard.vue';
 import OidcLinkCard from './OidcLinkCard.vue';
 import TracearrLinkCard from './TracearrLinkCard.vue';
+import BookorbitKeyCard from './BookorbitKeyCard.vue';
 import PlexLanguagesProfileCard from '../plex-languages/PlexLanguagesProfileCard.vue';
 
 const PROFILE_KEY = ['profile'] as const;
@@ -321,6 +322,8 @@ const dateOf = (iso: string | null) =>
         <OidcLinkCard />
 
         <TracearrLinkCard v-if="isConfigured(session.services, 'tracearr')" />
+
+        <BookorbitKeyCard v-if="session.services.bookorbitPersonal === true" />
 
         <PlexLanguagesProfileCard
           v-if="isConfigured(session.services, 'plex')"

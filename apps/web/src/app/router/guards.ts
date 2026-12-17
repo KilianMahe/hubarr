@@ -100,7 +100,11 @@ export function resolveServiceAccess(
 ): true | ServiceAccessDecision {
   const { services } = session;
   const required = to.meta.requiresAnyService;
-  if (required !== undefined && !required.some((id) => isConfigured(services, id))) {
+  if (
+    required !== undefined &&
+    !required.some((id) => isConfigured(services, id)) &&
+    to.meta.availableWhen?.(services) !== true
+  ) {
     return notConfigured(session.isAdmin, required.map(serviceLabel).join(' / '));
   }
   const service = serviceOfRoute(to);

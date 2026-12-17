@@ -14,13 +14,13 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, withDirectives } from 'vue';
 import type { useRoute } from 'vue-router';
-import { bottomNavActive, type BottomNavItem } from '../src/app/navigation';
+import { routeTabActive, type RouteTab } from '../src/app/navigation';
 import { LONG_PRESS_MS, vLongPress } from '../src/app/long-press';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
-import { RADARR_BOTTOM_NAV } from '../src/features/movies/radarr-pages';
-import { SEERR_BOTTOM_NAV } from '../src/features/seerr/seerr-nav';
-import { SONARR_BOTTOM_NAV } from '../src/features/series/sonarr-pages';
-import { serviceSettingsBottomNav } from '../src/app/service-admin';
+import { RADARR_ROUTE_TABS } from '../src/features/movies/radarr-pages';
+import { SEERR_ROUTE_TABS } from '../src/features/seerr/seerr-nav';
+import { SONARR_ROUTE_TABS } from '../src/features/series/sonarr-pages';
+import { serviceSettingsTabs } from '../src/app/service-admin';
 import { ADMIN, bootstrapOf, fakeFetch, mountApp, setViewportWidth, settle } from './helpers';
 
 const t = (key: string, values: Record<string, unknown> = {}) => i18n.global.t(key, values);
@@ -43,14 +43,14 @@ afterEach(() => {
 type Route = ReturnType<typeof useRoute>;
 const routeNamed = (name: string) => ({ name }) as unknown as Route;
 
-describe('onglets actifs de la barre basse', () => {
+describe('onglets actifs du service (mobile)', () => {
   it('Radarr : la fiche relève de la bibliothèque, l’administration du « Serveur »', () => {
     const active = (name: string) =>
-      RADARR_BOTTOM_NAV.filter((item) => bottomNavActive(item, routeNamed(name))).map(
+      RADARR_ROUTE_TABS.filter((item) => routeTabActive(item, routeNamed(name))).map(
         (item) => item.labelKey,
       );
     // File d'attente à la place de l'historique (P5c.6, D143).
-    expect(RADARR_BOTTOM_NAV.map((item) => item.to.name)).toEqual([
+    expect(RADARR_ROUTE_TABS.map((item) => item.to.name)).toEqual([
       'radarr',
       'radarr-missing',
       'radarr-queue',
@@ -66,10 +66,10 @@ describe('onglets actifs de la barre basse', () => {
 
   it('Sonarr : séries, prochains épisodes, file d’attente et « Serveur » (D143)', () => {
     const active = (name: string) =>
-      SONARR_BOTTOM_NAV.filter((item) => bottomNavActive(item, routeNamed(name))).map(
+      SONARR_ROUTE_TABS.filter((item) => routeTabActive(item, routeNamed(name))).map(
         (item) => item.to.name,
       );
-    expect(SONARR_BOTTOM_NAV.map((item) => item.to.name)).toEqual([
+    expect(SONARR_ROUTE_TABS.map((item) => item.to.name)).toEqual([
       'sonarr',
       'sonarr-upcoming',
       'sonarr-queue',
@@ -82,22 +82,22 @@ describe('onglets actifs de la barre basse', () => {
 
   it('Seerr : plus d’onglet « Serveur » (D140), la fiche utilisateur relève des utilisateurs', () => {
     const active = (name: string) =>
-      SEERR_BOTTOM_NAV.filter((item) => bottomNavActive(item, routeNamed(name))).map(
+      SEERR_ROUTE_TABS.filter((item) => routeTabActive(item, routeNamed(name))).map(
         (item) => item.to.name,
       );
-    expect(SEERR_BOTTOM_NAV.map((item) => item.to.name)).toEqual(['seerr', 'seerr-users']);
+    expect(SEERR_ROUTE_TABS.map((item) => item.to.name)).toEqual(['seerr', 'seerr-users']);
     expect(active('seerr-settings-logs')).toEqual([]);
     expect(active('seerr-user')).toEqual(['seerr-users']);
   });
 });
 
-describe('barre basse des pages d’administration d’un service', () => {
+describe('onglets des pages d’administration d’un service (mobile)', () => {
   const at = (name: string) => ({ name, hash: '' }) as unknown as Route;
-  const activeIn = (items: BottomNavItem[], route: Route) =>
-    items.filter((item) => bottomNavActive(item, route)).map((item) => item.labelKey);
+  const activeIn = (items: RouteTab[], route: Route) =>
+    items.filter((item) => routeTabActive(item, route)).map((item) => item.labelKey);
 
   it('paramètres d’un service : un onglet par groupe, actif sur chacune de ses pages', () => {
-    const items = serviceSettingsBottomNav('radarr', 'radarr');
+    const items = serviceSettingsTabs('radarr', 'radarr');
     expect(items.map((item) => item.labelKey)).toEqual([
       'media.group.profiles',
       'media.group.integrations',
@@ -109,7 +109,7 @@ describe('barre basse des pages d’administration d’un service', () => {
     expect(items[3]?.menu?.[0]?.id).toBe('radarr-system');
     expect(activeIn(items, at('radarr-tags'))).toEqual(['media.group.general']);
     expect(activeIn(items, at('radarr-system'))).toEqual(['media.group.system']);
-    expect(serviceSettingsBottomNav('seerr').map((item) => item.labelKey)).toEqual([
+    expect(serviceSettingsTabs('seerr').map((item) => item.labelKey)).toEqual([
       'jellyseerr.nav.settings',
       'server.group.system',
     ]);
@@ -269,7 +269,7 @@ describe('bibliothèque de films sur mobile', () => {
       t('server.tab'),
     ]);
     expect(
-      tabs?.querySelector(`[data-test="bottom-nav-media.nav.films"]`)?.getAttribute('aria-current'),
+      tabs?.querySelector(`[data-test="route-tab-media.nav.films"]`)?.getAttribute('aria-current'),
     ).toBe('page');
     // Barre du bas globale : Films active ; le FAB flotte au-dessus.
     expect($('[data-test="mobile-nav-films"]')?.getAttribute('aria-current')).toBe('page');
@@ -306,7 +306,7 @@ describe('bibliothèque de films sur mobile', () => {
     expect($('[data-test="add-movie"]')).not.toBeNull();
   });
 
-  it('appui long : sélection, barre contextuelle en haut, barre basse masquée', async () => {
+  it('appui long : sélection, barre contextuelle en haut, barre du bas masquée', async () => {
     await mountRadarr('/medias/radarr/films', undefined, { moviesView: 'extended' });
     const row = $('[data-test="movies-content"] .movie-row');
     expect(row).not.toBeNull();
@@ -410,7 +410,7 @@ describe('onglet « Serveur »', () => {
     // Compteurs dans la page, sous la version (lot 3).
     expect($('[data-test="server-stats"]')?.textContent).toContain('12.5');
     // Onglet actif : « Serveur ».
-    expect($('[data-test="bottom-nav-server.tab"]')?.getAttribute('aria-current')).toBe('page');
+    expect($('[data-test="route-tab-server.tab"]')?.getAttribute('aria-current')).toBe('page');
     expect($('[data-test="page-title"]')?.textContent.trim()).toBe(t('sidebar.nav.films'));
 
     $('[data-test="server-item-refresh-all"]')?.click();
@@ -521,11 +521,11 @@ describe('calendrier sur mobile', () => {
 });
 
 describe('grand écran', () => {
-  it('ni pilule, ni barre basse, ni FAB : la barre du haut et les onglets restent', async () => {
+  it('ni pilule, ni barre du bas, ni FAB : la barre du haut et les onglets restent', async () => {
     setViewportWidth(desktopWidth);
     await mountRadarr('/medias/radarr/films');
     expect($('[data-test="topbar-pill"]')).toBeNull();
-    expect($('[data-test="service-bottom-nav"]')).toBeNull();
+    expect($('[data-test="mobile-nav"]')).toBeNull();
     expect($('[data-test="radarr-nav"] .v-tabs')).not.toBeNull();
     expect($('[data-test="movies-search"]')).not.toBeNull();
   });

@@ -34,7 +34,7 @@ export const monitoringSettingsSaveSchema = monitoringSettingsSchema.partial();
 export type MonitoringSettingsSave = z.infer<typeof monitoringSettingsSaveSchema>;
 
 /** Statut d'une cible (classement de la latence de `service-health`). */
-export const MONITORED_STATUSES = ['up', 'slow', 'very_slow', 'down', 'degraded'] as const;
+export const MONITORED_STATUSES = ['up', 'slow', 'very_slow', 'down'] as const;
 export type MonitoredStatus = (typeof MONITORED_STATUSES)[number];
 
 export const UPDATE_SOURCES = ['service', 'github'] as const;

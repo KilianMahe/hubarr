@@ -230,6 +230,7 @@ describe('manquants, cutoff', () => {
         status: 'released',
         qualityProfileId: 4,
         year: 2007,
+        digitalRelease: '2007-08-01T00:00:00Z',
       }),
       rawMovie(2, {
         title: 'Alien',
@@ -237,6 +238,7 @@ describe('manquants, cutoff', () => {
         status: 'released',
         qualityProfileId: 4,
         year: 1979,
+        physicalRelease: '1980-01-01T00:00:00Z',
       }),
       rawMovie(3, {
         title: 'Dune',
@@ -267,6 +269,45 @@ describe('manquants, cutoff', () => {
       await env.browser.get(env.url('/manquants?sort=year-desc&q=a'))
     ).json<MissingPage>();
     expect(years.records.map((movie) => movie.title)).toEqual(['Arrival', 'Zodiac', 'Alien']);
+  });
+
+  it('manquants : état de sortie selon la sortie numérique ou physique (#564)', async () => {
+    const future = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    env.radarr.on('GET', '/api/v3/wanted/missing', {
+      totalRecords: 6,
+      records: [
+        // Sorti pour Radarr, mais seulement en salles : pas « Sorti » pour Hubarr.
+        rawMovie(1, { title: 'Salles', inCinemas: '2024-01-01T00:00:00Z' }),
+        rawMovie(2, {
+          title: 'Numérique',
+          status: 'inCinemas',
+          inCinemas: '2024-01-01T00:00:00Z',
+          digitalRelease: '2024-03-01T00:00:00Z',
+        }),
+        rawMovie(3, { title: 'Physique', physicalRelease: '2024-04-01T00:00:00Z' }),
+        rawMovie(4, { title: 'Annoncé', status: 'announced', digitalRelease: future }),
+        rawMovie(6, { title: 'Sans date', inCinemas: future }),
+        rawMovie(5, { title: 'Supprimé', status: 'deleted' }),
+      ],
+    });
+    env.radarr.on('GET', '/api/v3/qualityprofile', []);
+    const all = (await env.browser.get(env.url('/manquants'))).json<MissingPage>();
+    expect(all.records.map((movie) => [movie.title, movie.status])).toEqual([
+      ['Salles', 'inCinemas'],
+      ['Numérique', 'released'],
+      ['Physique', 'released'],
+      ['Annoncé', 'announced'],
+      ['Sans date', 'announced'],
+      ['Supprimé', 'deleted'],
+    ]);
+    const released = (
+      await env.browser.get(env.url('/manquants?status=released'))
+    ).json<MissingPage>();
+    expect(released.records.map((movie) => movie.title).sort()).toEqual(['Numérique', 'Physique']);
+    const cinemas = (
+      await env.browser.get(env.url('/manquants?status=inCinemas'))
+    ).json<MissingPage>();
+    expect(cinemas.records.map((movie) => movie.title)).toEqual(['Salles']);
   });
 
   it('recherche de tous les manquants', async () => {

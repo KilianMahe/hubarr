@@ -29,7 +29,7 @@ const query = useQuery({
   retry: false,
 });
 const summary = computed(() => (query.data.value ? summarizeIndexerStats(query.data.value) : null));
-const empty = computed(() => summary.value !== null && summary.value.rows.length === 0);
+const empty = computed(() => summary.value?.rows.length === 0);
 
 const size = useWidgetSize();
 const compact = computed(() => isCompact(size.value));

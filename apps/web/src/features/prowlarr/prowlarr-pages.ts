@@ -22,7 +22,7 @@ import {
   msUpdate,
 } from '../../components/symbols';
 import type { RouteRecordSingleView } from 'vue-router';
-import type { ArrPage, BottomNavContext, BottomNavItem, RouteFab } from '../../app/navigation';
+import type { ArrPage, RouteTabsContext, RouteTab, RouteFab } from '../../app/navigation';
 
 export interface ProwlarrPage extends ArrPage {
   path: string;
@@ -52,12 +52,12 @@ export const PROWLARR_PAGES: ArrPage[] = [
  * « Serveur » : ses pages (paramètres, système) s'ouvrent depuis les
  * paramètres de Hubarr (P5c.4, D140).
  */
-export const PROWLARR_BOTTOM_NAV: BottomNavItem[] = PROWLARR_PAGES.map((entry) => ({
+export const PROWLARR_ROUTE_TABS: RouteTab[] = PROWLARR_PAGES.map((entry) => ({
   labelKey: entry.labelKey,
   icon: entry.icon,
   to: { name: entry.name },
   ...(entry.requiresWrite === true && {
-    visible: (context: BottomNavContext) => context.can('prowlarr', null, 'write'),
+    visible: (context: RouteTabsContext) => context.can('prowlarr', null, 'write'),
   }),
 }));
 

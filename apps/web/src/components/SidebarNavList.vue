@@ -42,14 +42,25 @@ const markerColor = (item: DrawerServiceItem) =>
   item.color ? item.color[theme.dark.value ? 'dark' : 'light'] : undefined;
 
 // Entrée active : routes déclarées (Découvrir et ses onglets…), sinon la page
-// de l'entrée et ses sous-pages (fiche d'un film), Accueil à l'identique.
+// de l'entrée et ses sous-pages (fiche d'un film), Accueil à l'identique. Une
+// entrée de service ne l'est pas sur la page d'un autre service rangée sous son
+// chemin (Livres : `/livres/bookorbit` de BookOrbit sous `/livres` de Chaptarr, #508).
 const currentPath = computed(() => route.path.replace(/\/+$/, ''));
+const currentService = computed(
+  () => [...route.matched].reverse().find((record) => record.meta.service)?.meta.service,
+);
 function isActive(item: DrawerServiceItem): boolean {
   if (item.activeRoutes) return item.activeRoutes.has(String(route.name));
   if (item.to === undefined) return false;
   const target = router.resolve(item.to).path.replace(/\/+$/, '');
   if (item.key === 'sidebar.nav.home') return currentPath.value === target;
-  return currentPath.value === target || currentPath.value.startsWith(`${target}/`);
+  if (currentPath.value === target) return true;
+  if (!currentPath.value.startsWith(`${target}/`)) return false;
+  return (
+    item.service === undefined ||
+    currentService.value === undefined ||
+    currentService.value === item.service
+  );
 }
 // Groupe actif en rail : la page courante est celle d'une de ses entrées.
 const groupActive = (item: DrawerServiceItem) => (item.children ?? []).some(isActive);

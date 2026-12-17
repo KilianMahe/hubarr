@@ -14,12 +14,23 @@
 // (#373), rendu de Demandes : variante accent, nombre d'éléments en Sora 40
 // (`CardCount`) avec la progression moyenne, et la flèche du titre vers la
 // file de l'instance du premier élément (problèmes d'abord).
+// Livres audio (#539) : les téléchargements de la chaîne, mêlés aux autres
+// dans l'ordre de la file, en lecture seule (titre vers la fiche du tome ou
+// l'onglet « File d'attente » d'Audible, où sont les actions), et un lien vers
+// cet onglet ; le widget s'affiche aussi avec cette seule chaîne.
 import { msDownload, msRefresh } from '../../../components/symbols';
-import { useQueryClient } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSessionStore } from '../../../app/stores/session';
-import { QUEUE_STATE_COLORS, type DashboardQueueRow } from '../dashboard-queue';
+import { audiobookQueueOptions } from '../../audible/audiobook-queue';
+import { dashboardApi } from '../dashboard-api';
+import {
+  AUDIOBOOK_QUEUE_LOCATION,
+  QUEUE_STATE_COLORS,
+  queueCardEntries,
+  type DashboardQueueRow,
+} from '../dashboard-queue';
 import { useDashboardQueue } from '../use-dashboard-queue';
 import QueueItemDialog from '../QueueItemDialog.vue';
 import QueueRowActions from '../QueueRowActions.vue';
@@ -34,14 +45,35 @@ const session = useSessionStore();
 const queryClient = useQueryClient();
 const MAX_SHOWN = 8;
 
-const { instances, loading, rows } = useDashboardQueue();
+const { instances, loading: arrLoading, rows } = useDashboardQueue();
+// Données de la page, déjà lues par l'accueil (aucune nouvelle lecture ici).
+const page = useQuery({
+  queryKey: ['dashboard', 'page'],
+  queryFn: ({ signal }) => dashboardApi.page(signal),
+  enabled: false,
+});
+const audiobooks = computed(() => page.data.value?.configured.audiobooks === true);
+const audiobookQueue = useQuery(audiobookQueueOptions(audiobooks));
+const loading = computed(
+  () => arrLoading.value || (audiobooks.value && audiobookQueue.isPending.value),
+);
+/** Lignes Radarr, Sonarr et Livres audio, problèmes d'abord. */
+const entries = computed(() =>
+  queueCardEntries(rows.value, audiobooks.value ? (audiobookQueue.data.value?.items ?? []) : []),
+);
 const size = useWidgetSize();
 const compact = computed(() => isOneRow(size.value));
 /** Taille S sur mobile : compteur en variante accent, flèche vers la file. */
 const tile = computed(() => size.value?.mobile === true && size.value.m === 's');
 /** File d'attente du premier élément (problèmes d'abord), sinon de la première instance. */
 const target = computed(() => {
-  const source = rows.value[0] ?? instances.value[0];
+  const first = entries.value[0];
+  if (first?.kind === 'audiobook' || (first === undefined && instances.value.length === 0)) {
+    return audiobooks.value
+      ? { to: AUDIOBOOK_QUEUE_LOCATION, label: t('dashboard.queue.open_audiobooks') }
+      : null;
+  }
+  const source = first?.row ?? instances.value[0];
   if (source === undefined) return null;
   const name = source.service === 'radarr' ? 'radarr-queue' : 'sonarr-queue';
   return {
@@ -51,12 +83,14 @@ const target = computed(() => {
 });
 /** Lignes masquées faute de place (`v-fit`). */
 const unfit = ref(0);
-const more = computed(() => Math.max(0, rows.value.length - MAX_SHOWN) + unfit.value);
+const more = computed(() => Math.max(0, entries.value.length - MAX_SHOWN) + unfit.value);
 /** Progression moyenne des éléments (%), pour l'anneau de la case compacte. */
 const average = computed(() =>
-  rows.value.length === 0
+  entries.value.length === 0
     ? 0
-    : Math.round(rows.value.reduce((sum, row) => sum + row.progress, 0) / rows.value.length),
+    : Math.round(
+        entries.value.reduce((sum, entry) => sum + entry.progress, 0) / entries.value.length,
+      ),
 );
 // Anneau de 56 px : rayon 22, trait de 7 (viewBox 56).
 const RING_RADIUS = 22;
@@ -68,9 +102,12 @@ const reloading = ref(false);
 async function reload(): Promise<void> {
   reloading.value = true;
   try {
-    await reloadQueues(queryClient, instances.value, (target) =>
-      session.can(target.service, target.slug, 'write'),
-    );
+    await Promise.all([
+      reloadQueues(queryClient, instances.value, (target) =>
+        session.can(target.service, target.slug, 'write'),
+      ),
+      audiobooks.value ? audiobookQueue.refetch() : null,
+    ]);
   } finally {
     reloading.value = false;
   }
@@ -106,12 +143,12 @@ function manage(row: DashboardQueueRow): void {
   >
     <template #append>
       <v-chip
-        v-if="rows.length > 0 && !compact"
+        v-if="entries.length > 0 && !compact"
         size="small"
         color="service"
         variant="tonal"
         data-test="queue-total"
-        >{{ rows.length }}</v-chip
+        >{{ entries.length }}</v-chip
       >
       <v-btn
         :icon="msRefresh"
@@ -126,12 +163,12 @@ function manage(row: DashboardQueueRow): void {
     </template>
     <CardCount
       v-if="tile && !loading"
-      :count="rows.length"
+      :count="entries.length"
       count-test="queue-total"
       data-test="queue-tile"
-      >{{ t('dashboard.queue.in_progress', { count: rows.length })
+      >{{ t('dashboard.queue.in_progress', { count: entries.length })
       }}<span
-        v-if="rows.length > 0"
+        v-if="entries.length > 0"
         :title="t('dashboard.queue.average', { percent: average })"
         data-test="queue-average"
       >
@@ -139,7 +176,7 @@ function manage(row: DashboardQueueRow): void {
       ></CardCount
     >
     <p
-      v-else-if="!loading && rows.length === 0"
+      v-else-if="!loading && entries.length === 0"
       class="dash-card__empty text-body-medium text-muted py-2"
     >
       {{ t('dashboard.queue.empty') }}
@@ -161,9 +198,9 @@ function manage(row: DashboardQueueRow): void {
         />
       </svg>
       <p class="ma-0">
-        <span class="d-block hb-figure" data-test="queue-total">{{ rows.length }}</span>
+        <span class="d-block hb-figure" data-test="queue-total">{{ entries.length }}</span>
         <span class="queue-mini__caption">{{
-          t('dashboard.queue.in_progress', { count: rows.length })
+          t('dashboard.queue.in_progress', { count: entries.length })
         }}</span>
       </p>
     </div>
@@ -173,55 +210,102 @@ function manage(row: DashboardQueueRow): void {
       density="compact"
       class="py-0 bg-transparent"
     >
-      <v-list-item
-        v-for="row in rows.slice(0, MAX_SHOWN)"
-        :key="row.key"
-        class="px-0"
-        data-test="dashboard-queue-row"
-        :data-manageable="row.manageable || undefined"
-      >
-        <v-list-item-title class="font-weight-medium">
-          <router-link
-            v-if="row.to"
-            :to="row.to"
-            class="queue-link"
-            data-test="dashboard-queue-open"
-            >{{ row.title }}</router-link><template v-else>{{ row.title }}</template>
-        </v-list-item-title>
-        <v-list-item-subtitle>
-          {{ [row.detail, multiple ? row.instance : null].filter(Boolean).join(' · ') }}
-        </v-list-item-subtitle>
-        <div
-          v-if="row.manageable && firstReason(row)"
-          class="text-body-small text-warning queue-reason"
-          data-test="dashboard-queue-reason"
+      <template v-for="entry in entries.slice(0, MAX_SHOWN)" :key="entry.key">
+        <v-list-item
+          v-if="entry.kind === 'audiobook'"
+          class="px-0"
+          data-test="dashboard-queue-row"
+          data-kind="audiobook"
         >
-          {{ firstReason(row) }}
-        </div>
-        <div class="d-flex align-center ga-2 mt-1">
-          <v-progress-linear
-            :model-value="row.progress"
-            :color="QUEUE_STATE_COLORS[row.state]"
-            :indeterminate="row.state === 'importing'"
-            height="5"
-            rounded
-            :aria-label="t('dashboard.queue.progress', { title: row.title })"
-          />
-          <span class="text-body-small text-no-wrap">{{ row.progress }} %</span>
-        </div>
-        <template #append>
-          <div class="queue-append">
-            <v-chip
-              size="x-small"
-              variant="tonal"
-              :color="QUEUE_STATE_COLORS[row.state]"
-              class="ms-2"
-              >{{ t(`dashboard.queue.state.${row.state}`) }}</v-chip
-            >
-            <QueueRowActions :row="row" @manage="manage" />
+          <v-list-item-title class="font-weight-medium">
+            <router-link :to="entry.row.to" class="queue-link" data-test="dashboard-queue-open">{{
+              entry.row.title
+            }}</router-link>
+          </v-list-item-title>
+          <v-list-item-subtitle>
+            {{ [entry.row.detail, t('dashboard.queue.audiobooks')].join(' · ') }}
+          </v-list-item-subtitle>
+          <div
+            v-if="entry.row.reasonKey"
+            class="text-body-small text-warning queue-reason"
+            data-test="dashboard-queue-reason"
+          >
+            {{ t(entry.row.reasonKey) }}
           </div>
-        </template>
-      </v-list-item>
+          <div class="d-flex align-center ga-2 mt-1">
+            <v-progress-linear
+              :model-value="entry.row.progress"
+              :color="QUEUE_STATE_COLORS[entry.row.state]"
+              :indeterminate="entry.row.state === 'importing'"
+              height="5"
+              rounded
+              :aria-label="t('dashboard.queue.progress', { title: entry.row.title })"
+            />
+            <span class="text-body-small text-no-wrap">{{ entry.row.progress }} %</span>
+          </div>
+          <template #append>
+            <div class="queue-append">
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                :color="QUEUE_STATE_COLORS[entry.row.state]"
+                class="ms-2"
+                >{{ t(`dashboard.queue.state.${entry.row.state}`) }}</v-chip
+              >
+            </div>
+          </template>
+        </v-list-item>
+        <v-list-item
+          v-else
+          class="px-0"
+          data-test="dashboard-queue-row"
+          :data-manageable="entry.row.manageable || undefined"
+        >
+          <v-list-item-title class="font-weight-medium">
+            <router-link
+              v-if="entry.row.to"
+              :to="entry.row.to"
+              class="queue-link"
+              data-test="dashboard-queue-open"
+              >{{ entry.row.title }}</router-link><template v-else>{{ entry.row.title }}</template>
+          </v-list-item-title>
+          <v-list-item-subtitle>
+            {{
+              [entry.row.detail, multiple ? entry.row.instance : null].filter(Boolean).join(' · ')
+            }}
+          </v-list-item-subtitle>
+          <div
+            v-if="entry.row.manageable && firstReason(entry.row)"
+            class="text-body-small text-warning queue-reason"
+            data-test="dashboard-queue-reason"
+          >
+            {{ firstReason(entry.row) }}
+          </div>
+          <div class="d-flex align-center ga-2 mt-1">
+            <v-progress-linear
+              :model-value="entry.row.progress"
+              :color="QUEUE_STATE_COLORS[entry.row.state]"
+              :indeterminate="entry.row.state === 'importing'"
+              height="5"
+              rounded
+              :aria-label="t('dashboard.queue.progress', { title: entry.row.title })"
+            />
+            <span class="text-body-small text-no-wrap">{{ entry.row.progress }} %</span>
+          </div>
+          <template #append>
+            <div class="queue-append">
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                :color="QUEUE_STATE_COLORS[entry.row.state]"
+                class="ms-2"
+                >{{ t(`dashboard.queue.state.${entry.row.state}`) }}</v-chip
+              >
+              <QueueRowActions :row="entry.row" @manage="manage" />
+            </div>
+          </template>
+        </v-list-item>
+      </template>
     </v-list>
     <p
       v-if="more > 0 && !compact"
@@ -242,6 +326,14 @@ function manage(row: DashboardQueueRow): void {
         size="small"
         data-test="dashboard-queue-link"
         >{{ t('dashboard.queue.open', { instance: source.instance }) }}</v-btn
+      >
+      <v-btn
+        v-if="audiobooks"
+        :to="AUDIOBOOK_QUEUE_LOCATION"
+        variant="text"
+        size="small"
+        data-test="dashboard-queue-link-audiobooks"
+        >{{ t('dashboard.queue.open_audiobooks') }}</v-btn
       >
     </div>
     <QueueItemDialog v-if="managed" v-model="manageOpen" :row="managed" />

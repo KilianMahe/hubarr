@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fixtures du faux Chaptarr (lot 36) : trois auteurs fictifs, leurs livres et
 // livres audio (un même titre dans les deux formats), fichiers, profils et
-// dossiers racine par type de média, et livres proposés par la recherche. Les
+// dossiers racine par type de média, livres proposés par la recherche et
+// séries (#500, une par type de média, comme Chaptarr). Les
 // dates sont relatives au jour de l'essai pour que les sorties à venir le
 // restent.
 
@@ -250,6 +251,69 @@ export const LOOKUP_BOOKS: MockLookupBook[] = [
     pageCount: 90,
     overview: 'Titre fictif que le serveur de métadonnées refuse.',
     outcome: 'refused',
+  },
+  // Autrice absente de la bibliothèque (série suivie sur Audible) : son ajout
+  // importe aussi l'autre tome, non suivi, et Chaptarr ignore `monitored` (#502).
+  {
+    foreignBookId: 'hc:7005',
+    title: 'La Lanterne',
+    authorName: 'Maëlle Kerbrat',
+    foreignAuthorId: 'hc:9005',
+    seriesTitle: 'Les Chroniques du Phare #1',
+    releaseDate: '2024-03-01T00:00:00Z',
+    pageCount: 320,
+    overview: 'Premier tome fictif des Chroniques du Phare.',
+    outcome: 'ok',
+  },
+  {
+    foreignBookId: 'hc:7006',
+    title: 'La Tempête',
+    authorName: 'Maëlle Kerbrat',
+    foreignAuthorId: 'hc:9005',
+    seriesTitle: 'Les Chroniques du Phare #2',
+    releaseDate: '2025-02-01T00:00:00Z',
+    pageCount: 340,
+    overview: 'Deuxième tome fictif des Chroniques du Phare.',
+    outcome: 'ok',
+  },
+];
+
+// ── Séries (#500) ───────────────────────────────────────────────────────────
+
+/**
+ * Série de Chaptarr : une ligne par type de média. Ses livres sont ceux de la
+ * bibliothèque dont `seriesTitle` vaut `<title> #<position>` dans ce format ;
+ * `primaryWorkCount` compte aussi les tomes absents (le n° 3 de
+ * `LOOKUP_BOOKS`).
+ */
+export interface MockSeries {
+  id: number;
+  title: string;
+  foreignSeriesId: string;
+  mediaType: MockMediaType;
+  description: string;
+  primaryWorkCount: number;
+  workCount: number;
+}
+
+export const SERIES: MockSeries[] = [
+  {
+    id: 1,
+    title: 'Saga des côtes',
+    foreignSeriesId: 'hc:s7001',
+    mediaType: 'ebook',
+    description: 'Saga fictive des côtes bretonnes, de phare en phare.',
+    primaryWorkCount: 3,
+    workCount: 4,
+  },
+  {
+    id: 2,
+    title: 'Saga des côtes',
+    foreignSeriesId: 'hc:s7001',
+    mediaType: 'audiobook',
+    description: 'Saga fictive des côtes bretonnes, de phare en phare.',
+    primaryWorkCount: 3,
+    workCount: 4,
   },
 ];
 

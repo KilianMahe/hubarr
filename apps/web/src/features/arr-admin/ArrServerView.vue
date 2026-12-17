@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Onglet « Serveur » d'une instance Radarr ou Sonarr (P5b.4, D131, D138) :
-// version, pages hors de la barre basse (liste de blocage, cutoff,
+// version, pages hors des onglets du service (liste de blocage, cutoff,
 // collections, système), commandes de l'instance (actualiser, RSS,
 // rechercher les manquants) et pages d'administration groupées comme le menu
 // « Paramètres ». Compteurs de la bibliothèque sous la version.
@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import type { ArrPage, BottomNavItem } from '../../app/navigation';
+import type { ArrPage, RouteTab } from '../../app/navigation';
 import { isRetryable } from '../../app/api/error-toast';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
@@ -21,10 +21,10 @@ import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import type { ServerGroup, ServerStat } from '../../components/server-panel';
 import RadarrNav from '../movies/RadarrNav.vue';
 import { moviesApi, moviesKeys } from '../movies/movies-api';
-import { RADARR_BOTTOM_NAV, RADARR_PAGES } from '../movies/radarr-pages';
+import { RADARR_ROUTE_TABS, RADARR_PAGES } from '../movies/radarr-pages';
 import SonarrNav from '../series/SonarrNav.vue';
 import { seriesApi, seriesKeys } from '../series/series-api';
-import { SONARR_BOTTOM_NAV, SONARR_PAGES } from '../series/sonarr-pages';
+import { SONARR_ROUTE_TABS, SONARR_PAGES } from '../series/sonarr-pages';
 import { adminMenu } from './admin-pages';
 
 const props = defineProps<{ kind: ArrKind }>();
@@ -123,8 +123,8 @@ async function command(
 const groups = computed<ServerGroup[]>(() => {
   const radarr = props.kind === 'radarr';
   const pages: ArrPage[] = radarr ? RADARR_PAGES : SONARR_PAGES;
-  const inBottomNav: BottomNavItem[] = radarr ? RADARR_BOTTOM_NAV : SONARR_BOTTOM_NAV;
-  const bottomNames = new Set(inBottomNav.map((item) => item.to.name));
+  const inTabs: RouteTab[] = radarr ? RADARR_ROUTE_TABS : SONARR_ROUTE_TABS;
+  const tabNames = new Set(inTabs.map((item) => item.to.name));
   const api = radarr ? moviesApi : seriesApi;
   const refreshLabel = t(
     radarr ? 'media.films.actions.refresh_all_title' : 'server.commands.refresh_series',
@@ -135,7 +135,7 @@ const groups = computed<ServerGroup[]>(() => {
     {
       title: null,
       items: pages
-        .filter((page) => !bottomNames.has(page.name))
+        .filter((page) => !tabNames.has(page.name))
         .map((page) => ({
           id: page.name,
           icon: page.icon,

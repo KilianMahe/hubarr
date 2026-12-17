@@ -368,3 +368,22 @@ describe('stratégies d’authentification', () => {
     expect(readSetCookie({}, 'SID')).toBeNull();
   });
 });
+
+describe('derive (#531)', () => {
+  it('autre origine, même transport, sans les identifiants du service', async () => {
+    let headers: Record<string, string> = {};
+    agent
+      .get('http://indexer.test')
+      .intercept({ path: '/t/1.torrent', method: 'GET' })
+      .reply((options) => {
+        headers = options.headers as Record<string, string>;
+        return { statusCode: 200, data: 'd4:infodee' };
+      });
+    const derived = client().derive({ baseUrl: 'http://indexer.test', instance: 'dl' });
+    expect(derived.service).toBe('radarr');
+    expect(derived.instance).toBe('dl');
+    const body = await derived.get<string>('/t/1.torrent', undefined, { responseType: 'text' });
+    expect(body).toBe('d4:infodee');
+    expect(Object.keys(headers).map((key) => key.toLowerCase())).not.toContain('x-api-key');
+  });
+});

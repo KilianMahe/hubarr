@@ -26,6 +26,7 @@ export { IcuMessageCache, type IcuErrorHandler, type MessageValues } from './i18
 export {
   AVATAR_MAX_BYTES,
   AVATAR_MIME_TYPES,
+  BOOK_VIEW_MODES,
   DEFAULT_DOCK,
   DISPLAY_NAME_MAX_LENGTH,
   DOCK_ENTRIES,
@@ -37,6 +38,7 @@ export {
   SIDEBAR_SECTIONS,
   TORRENT_VIEWS,
   type AvatarMimeType,
+  type BookViewMode,
   type DockEntry,
   type SidebarSection,
   type DownloadSort,
@@ -160,6 +162,7 @@ export {
 export {
   ACCESS_LEVELS,
   accessLevelsFor,
+  pagesAccessLevel,
   ownSeerrRequestsOnly,
   hasAccess,
   personalOnMediaServer,
@@ -186,6 +189,7 @@ export {
   SERVICE_FIELD_KEYS,
   SERVICE_OPTION_KEYS,
   SERVICE_SETTINGS,
+  SERVICE_TEST_WARNINGS,
   SETTINGS_SERVICE_GROUPS,
   isInstanceType,
   isKeylessService,
@@ -198,6 +202,7 @@ export {
   type ServiceFieldKey,
   type ServiceFieldSpec,
   type ServiceOptionKey,
+  type ServiceTestWarning,
   type ServiceSettingsSpec,
 } from './constants/service-settings';
 export {
@@ -388,12 +393,17 @@ export * from './schemas/search';
 export * from './schemas/dashboard';
 export * from './schemas/home-layout';
 export * from './schemas/glances';
+export * from './schemas/bookorbit';
+export * from './schemas/bookorbit-requests';
+export * from './schemas/bookorbit-stats';
 export * from './schemas/audible';
+export * from './schemas/audiobooks';
 export * from './schemas/host';
 export * from './schemas/logs';
 export * from './schemas/audit';
 export * from './schemas/tasks';
 export * from './schemas/notifications';
+export * from './schemas/notification-reach';
 export * from './schemas/web-push';
 export * from './schemas/media-imports';
 export * from './schemas/monitoring';

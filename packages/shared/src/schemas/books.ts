@@ -2,9 +2,10 @@
 // Contrats de la page Livres de Chaptarr (lot 36, instance unique) :
 // bibliothèque de livres et de livres audio (une liste, filtre par type de
 // média, tri et pagination côté serveur), auteurs, fiche auteur et fiche
-// livre, recherche et ajout d'un livre (avec les réponses propres à Chaptarr :
-// ajout en attente des métadonnées, choix entre plusieurs exemplaires, refus du
-// serveur de métadonnées), file d'attente et sorties. Chemins : `/api/livres…`.
+// livre, séries et fiche série (#500), recherche et ajout d'un livre (avec les
+// réponses propres à Chaptarr : ajout en attente des métadonnées, choix entre
+// plusieurs exemplaires, refus du serveur de métadonnées), file d'attente et
+// sorties. Chemins : `/api/livres…`.
 //
 // Identité : les `id` sont des identifiants locaux de Chaptarr, valables pour
 // une navigation mais jamais conservés par Hubarr (ils peuvent changer après
@@ -120,8 +121,12 @@ export function bookImagePath(
   size?: 250 | 500,
 ): string | null {
   if (file === null) return null;
+  // Taille déjà présente dans le nom (`poster-250.jpg`, renvoyé tel quel par
+  // Chaptarr pour les auteurs) : remplacée, jamais doublée (`poster-250-250.jpg`).
   const sized =
-    size === undefined ? file : file.replace(/\.(jpg|jpeg|png|webp)$/, `-${String(size)}.$1`);
+    size === undefined
+      ? file
+      : file.replace(/(?:-250|-500)?\.(jpg|jpeg|png|webp)$/, `-${String(size)}.$1`);
   return `api/livres/images/${kind}/${String(id)}/${encodeURIComponent(sized)}`;
 }
 
@@ -213,6 +218,52 @@ export const bookAuthorMonitorRequestSchema = z.object({
   monitored: z.boolean(),
 });
 export type BookAuthorMonitorRequest = z.infer<typeof bookAuthorMonitorRequestSchema>;
+
+// ── Séries (#500) ───────────────────────────────────────────────────────────
+
+/**
+ * Couverture d'une série : celle du premier livre de la série présent dans la
+ * bibliothèque qui en a une (servie par le proxy des livres, `bookImagePath`).
+ */
+export const bookSeriesCoverSchema = z.object({
+  bookId: z.number().int(),
+  file: z.string(),
+});
+
+/** Série de Chaptarr (une par type de média : Chaptarr sépare livres et livres audio). */
+export const bookSeriesSchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  description: nullableString,
+  mediaType: bookMediaTypeSchema.nullable(),
+  /** Identifiant du fournisseur (durable). */
+  foreignSeriesId: nullableString,
+  /** Livres de la série présents dans la bibliothèque. */
+  bookCount: z.number().int(),
+  /** Parmi eux, livres qui ont au moins un fichier. */
+  bookFileCount: z.number().int(),
+  /** Titres principaux connus de la série (fournisseur), 0 si inconnu. */
+  workCount: z.number().int(),
+  cover: bookSeriesCoverSchema.nullable(),
+});
+export type BookSeries = z.infer<typeof bookSeriesSchema>;
+
+export const bookSeriesListResponseSchema = z.object({ items: z.array(bookSeriesSchema) });
+export type BookSeriesListResponse = z.infer<typeof bookSeriesListResponseSchema>;
+
+/** Livre d'une série, avec sa position (« 1 », « 2.5 », « 1-3 »… ; `null` si inconnue). */
+export const bookSeriesEntrySchema = z.object({
+  position: nullableString,
+  book: bookSchema,
+});
+export type BookSeriesEntry = z.infer<typeof bookSeriesEntrySchema>;
+
+/** Fiche d'une série : ses livres de la bibliothèque, dans l'ordre de la série. */
+export const bookSeriesDetailSchema = z.object({
+  series: bookSeriesSchema,
+  books: z.array(bookSeriesEntrySchema),
+});
+export type BookSeriesDetail = z.infer<typeof bookSeriesDetailSchema>;
 
 // ── Recherche et ajout ──────────────────────────────────────────────────────
 

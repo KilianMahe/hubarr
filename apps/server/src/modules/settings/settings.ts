@@ -36,6 +36,8 @@ export const SETTING_KEYS = {
   glances: 'glances',
   /** Service Audible (`modules/audible`, #459) : marché par défaut, intervalle du relevé. */
   audible: 'audible',
+  /** Chaîne « Livres audio » (`modules/audiobooks`, #510) : tag Prowlarr, client, catégories, langues. */
+  audiobooks: 'audiobooks',
   /** Connexion avec Plex (`modules/plex-auth`). */
   plexAuth: 'plex_auth',
   /** Identifiant client de Hubarr auprès de plex.tv, tiré une fois. */
@@ -53,6 +55,8 @@ export const SETTING_KEYS = {
   webPushVapid: 'web_push_vapid',
   /** Dernière demande Seerr vue par le sondeur des notifications (`modules/seerr-watch`) ; jamais exporté. */
   seerrRequestsSeen: 'seerr_requests_seen',
+  /** Demandes BookOrbit déjà vues par le sondeur des notifications (`modules/bookorbit/requests-watcher`) ; jamais exporté. */
+  bookorbitRequestsSeen: 'bookorbit_requests_seen',
   /** État connu des téléchargements, pour leur fin (`modules/downloads-done`) ; jamais exporté. */
   downloadsCompleted: 'downloads_completed',
   /** Dernier événement vu de l'historique de chaque *arr, pour les imports (`modules/media-imports`) ; jamais exporté. */

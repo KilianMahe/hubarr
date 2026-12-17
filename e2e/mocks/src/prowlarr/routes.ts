@@ -4,10 +4,17 @@
 // profils, clients, notifications, étiquettes, réglages, système). État en
 // mémoire, réinitialisé par `POST /__reset`. Clé d'API exigée (`X-Api-Key`).
 //
-// Comportements simulés : l'indexeur « Archives Lentes » échoue au test ; le
-// test global le signale (400) ; un indexeur ajouté reprend la définition ;
-// la recherche rend deux résultats ; les commandes se terminent aussitôt.
+// Comportements simulés : l'indexeur « Archives Ouvertes » porte le tag
+// `livres-audio` (chaîne « Livres audio », #510) ; l'indexeur « Archives
+// Lentes » échoue au test ; le test global le signale (400) ; un indexeur
+// ajouté reprend la définition ; la recherche rend deux résultats, ou quatre
+// versions d'un livre audio dans la catégorie 3030 (une bonne en m4b, une en
+// mp3, un extrait trop petit, un autre tome) ; le lien de téléchargement
+// d'une version (`/<indexerId>/download?guid=…`, #531) rend un vrai `.torrent`
+// (dictionnaire `info` bencodé, nommé d'après le `guid`) ; les commandes se
+// terminent aussitôt.
 
+import { createHash } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 
 export const PROWLARR_API_KEY = 'e2e-prowlarr-key';
@@ -111,7 +118,7 @@ const DEFINITIONS: Record<string, unknown>[] = [
 function initialState() {
   return {
     indexers: [
-      indexer(1, 'Archives Ouvertes'),
+      indexer(1, 'Archives Ouvertes', { tags: [2] }),
       indexer(2, 'Archives Lentes'),
       indexer(3, 'Usenet Libre', { protocol: 'usenet', privacy: 'private', enable: false }),
     ] as Item[],
@@ -142,7 +149,10 @@ function initialState() {
         minimumSeeders: 1,
       },
     ] as Item[],
-    tags: [{ id: 1, label: 'films' }] as Item[],
+    tags: [
+      { id: 1, label: 'films' },
+      { id: 2, label: 'livres-audio' },
+    ] as Item[],
     host: {
       id: 1,
       port: 9696,
@@ -223,6 +233,72 @@ const PROVIDER_SCHEMAS: Record<string, Record<string, unknown>[]> = {
     },
   ],
 };
+
+/** Valeur bencodée (chaînes, entiers, listes et dictionnaires à clés triées). */
+function bencode(value: unknown): Buffer {
+  if (typeof value === 'number') return Buffer.from(`i${String(Math.trunc(value))}e`);
+  if (typeof value === 'string' || Buffer.isBuffer(value)) {
+    const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value);
+    return Buffer.concat([Buffer.from(`${String(bytes.length)}:`), bytes]);
+  }
+  if (Array.isArray(value)) {
+    return Buffer.concat([Buffer.from('l'), ...value.map(bencode), Buffer.from('e')]);
+  }
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  return Buffer.concat([
+    Buffer.from('d'),
+    ...entries.flatMap(([key, item]) => [bencode(key), bencode(item)]),
+    Buffer.from('e'),
+  ]);
+}
+
+/** Dictionnaire `info` du `.torrent` d'une version : un fichier m4b, pièces factices. */
+function releaseInfo(guid: string) {
+  return {
+    name: `${guid}.m4b`,
+    length: 350_000_000,
+    'piece length': 262_144,
+    pieces: Buffer.alloc(20, 7),
+  };
+}
+
+/** `.torrent` d'une version. */
+export function releaseTorrent(guid: string): Buffer {
+  return bencode({ announce: 'http://tracker.example/announce', info: releaseInfo(guid) });
+}
+
+/** Hash (SHA-1 du dictionnaire `info`) du `.torrent` d'une version, celui que Hubarr calcule. */
+export function releaseInfoHash(guid: string): string {
+  return createHash('sha1')
+    .update(bencode(releaseInfo(guid)))
+    .digest('hex');
+}
+
+/** Versions d'un livre audio (catégorie 3030) : nom tiré du texte cherché. */
+function audiobookReleases(query: string): Record<string, unknown>[] {
+  const release = (guid: string, title: string, size: number, seeders: number) => ({
+    guid,
+    title,
+    size,
+    age: 4,
+    ageHours: 96,
+    indexerId: 1,
+    indexer: 'Archives Ouvertes',
+    seeders,
+    leechers: 1,
+    protocol: 'torrent',
+    downloadUrl: `http://prowlarr/1/download?apikey=x&guid=${guid}`,
+    categories: [{ id: 3030, name: 'Audio/Audiobook' }],
+  });
+  return [
+    release('audio-1', `${query} T01 mp3`, 220_000_000, 4),
+    release('audio-2', `Maëlle Kerbrat - ${query} (Tome 1) [FRENCH] m4b`, 350_000_000, 25),
+    release('audio-3', `${query} EXTRAIT mp3`, 15_000_000, 2),
+    release('audio-4', `${query} Tome 2 mp3`, 240_000_000, 9),
+  ];
+}
 
 export const prowlarrMock: FastifyPluginAsync = async (app) => {
   let state = initialState();
@@ -363,7 +439,7 @@ export const prowlarrMock: FastifyPluginAsync = async (app) => {
   ]);
 
   // ── Recherche ──
-  app.get('/api/v1/search', async () => [
+  const SEARCH_RESULTS = [
     {
       guid: 'rel-1',
       title: 'Orbite.Basse.2019.1080p.WEB',
@@ -393,11 +469,30 @@ export const prowlarrMock: FastifyPluginAsync = async (app) => {
       infoUrl: 'javascript:alert(1)',
       categories: [],
     },
-  ]);
+  ];
+  app.get<{ Querystring: { query?: string; categories?: string | string[] } }>(
+    '/api/v1/search',
+    async (request) => {
+      const categories = [request.query.categories ?? []].flat();
+      if (categories.includes('3030')) return audiobookReleases(request.query.query ?? '');
+      return SEARCH_RESULTS;
+    },
+  );
   app.post<{ Body: { guid: string } }>('/api/v1/search', async (request) => {
     state.grabs.push(request.body.guid);
     return { guid: request.body.guid };
   });
+  // Lien de téléchargement d'une version (proxy de Prowlarr vers l'indexeur).
+  app.get<{ Params: { indexerId: string }; Querystring: { guid?: string } }>(
+    '/:indexerId/download',
+    async (request, reply) => {
+      const guid = request.query.guid ?? 'release';
+      return reply
+        .type('application/x-bittorrent')
+        .header('content-disposition', `attachment; filename="${guid}.torrent"`)
+        .send(releaseTorrent(guid));
+    },
+  );
 
   // ── Applications, clients, notifications ──
   const families = {

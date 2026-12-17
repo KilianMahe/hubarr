@@ -40,6 +40,9 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   // Machine qui héberge Hubarr : supervision.
   host_alert: 'admin',
   seerr_request: { services: ['seerr'], level: 'write' },
+  // Demandes de livres BookOrbit (#509) : nouvelles pour qui peut décider, disponibles pour les lecteurs.
+  bookorbit_request: { services: ['bookorbit'], level: 'write' },
+  bookorbit_request_available: { services: ['bookorbit'], level: 'read' },
   // Lectures de tous les utilisateurs du serveur : supervision.
   playback_alert: 'admin',
   storage_full: 'admin',
@@ -49,6 +52,12 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   oidc_pending: 'admin',
   // Sorties Audible (#459) : seulement les suivis du compte, avec l'accès au service.
   audible_release: { services: ['audible'], level: 'read' },
+  // Imports des livres audio dans BookOrbit (#541) : comptes qui lisent Audible.
+  audiobook_imported: { services: ['audible'], level: 'read' },
+  audiobook_import_failed: { services: ['audible'], level: 'read' },
+  // Recherche automatique des livres audio (#512) : comptes qui lisent Audible.
+  audiobook_download_started: { services: ['audible'], level: 'read' },
+  audiobook_not_found: { services: ['audible'], level: 'read' },
 };
 
 /** Types d'événements qu'un compte peut recevoir sur ses appareils. */

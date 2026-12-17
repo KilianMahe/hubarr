@@ -9,7 +9,8 @@ import { LIDARR_LIBRARY_TIMEOUT_MS } from '../integrations/lidarr/client';
 import { CHAPTARR_LIBRARY_TIMEOUT_MS } from '../integrations/chaptarr/client';
 import { BazarrClient } from '../integrations/bazarr/client';
 import { BazarrSubtitleIndex } from '../integrations/bazarr/subtitle-index';
-import { BookLibraryStore } from '../modules/books/library-store';
+import { BookLibraryStore, BookSeriesStore } from '../modules/books/library-store';
+import { collectBookSeries } from '../modules/books/series';
 import { getInstanceBySlug, listEnabledInstances } from '../modules/instances/instances';
 import { FolderSuggestions } from '../modules/discover/folders';
 import { tmdbClient } from '../modules/discover/tmdb';
@@ -47,6 +48,8 @@ export interface AppCache {
   folders: FolderSuggestions;
   /** Livres et auteurs de Chaptarr (page Livres, recherche globale), gardés une minute. */
   books: BookLibraryStore;
+  /** Séries de Chaptarr, lues auteur par auteur (#500). */
+  bookSeries: BookSeriesStore;
   /** Langues des fichiers d'épisode par instance Sonarr (filtre « Langue manquante »). */
   episodeLanguages: EpisodeLanguageIndex;
 }
@@ -143,6 +146,14 @@ export function createAppCache(
     const list = await chaptarr.books({ timeoutMs: CHAPTARR_LIBRARY_TIMEOUT_MS }, names);
     return { books: list, authors };
   }, options.now);
+  const bookSeries = new BookSeriesStore(async () => {
+    const { authors } = await books.get();
+    const chaptarr = chaptarrClient(app);
+    return collectBookSeries(
+      authors.map((author) => author.id),
+      (authorId) => chaptarr.rawSeriesList(authorId),
+    );
+  }, options.now);
   return {
     store,
     swr,
@@ -152,6 +163,7 @@ export function createAppCache(
     vocabulary,
     folders,
     books,
+    bookSeries,
     episodeLanguages: new EpisodeLanguageIndex(swr),
   };
 }

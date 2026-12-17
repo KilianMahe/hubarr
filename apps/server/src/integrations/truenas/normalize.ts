@@ -132,11 +132,11 @@ export function normalizePools(raw: unknown): TrueNasPool[] {
       allocated: num(pool.allocated),
       free: num(pool.free),
       scan:
-        scan !== null && scan.state === 'SCANNING'
+        scan?.state === 'SCANNING'
           ? { function: text(scan.function) ?? 'SCRUB', percentage: num(scan.percentage) }
           : null,
       lastScrub:
-        scan !== null && scan.function === 'SCRUB' && scan.state === 'FINISHED'
+        scan?.function === 'SCRUB' && scan.state === 'FINISHED'
           ? {
               at: end,
               durationSeconds:

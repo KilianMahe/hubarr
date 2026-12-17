@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `bookorbit_api_key` text;

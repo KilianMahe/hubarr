@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Appels de l'API de la page Livres (`/api/livres…`, lot 36) et clés de cache
+// Appels de l'API de la page Livres (`/api/livres…`, lot 36 ; séries #500 ;
+// livre dans BookOrbit #528) et clés de cache
 // TanStack Query. Les réponses sont validées par les schémas partagés ; le
 // client gère seul le jeton CSRF des mutations.
 
@@ -14,6 +15,9 @@ import {
   bookOptionsSchema,
   bookQueueResponseSchema,
   bookReleasesResponseSchema,
+  bookSeriesDetailSchema,
+  bookSeriesListResponseSchema,
+  bookorbitMatchResponseSchema,
   commandStartedResponseSchema,
   movieMonitorResponseSchema,
   okResponseSchema,
@@ -31,7 +35,10 @@ export const booksKeys = {
   library: (params: string) => ['chaptarr', 'library', params] as const,
   authors: () => ['chaptarr', 'authors'] as const,
   author: (id: number) => ['chaptarr', 'author', id] as const,
+  seriesList: () => ['chaptarr', 'series'] as const,
+  series: (id: number) => ['chaptarr', 'series', id] as const,
   book: (id: number) => ['chaptarr', 'book', id] as const,
+  bookorbit: (id: number) => ['chaptarr', 'book', id, 'bookorbit'] as const,
   options: (mediaType: BookMediaType) => ['chaptarr', 'options', mediaType] as const,
   lookup: (term: string, mediaType: BookMediaType) =>
     ['chaptarr', 'lookup', mediaType, term] as const,
@@ -45,7 +52,14 @@ export const booksApi = {
   authors: (signal?: AbortSignal) => api.get(`${BASE}/auteurs`, bookAuthorsResponseSchema, signal),
   author: (id: number, signal?: AbortSignal) =>
     api.get(`${BASE}/auteurs/${id}`, bookAuthorDetailSchema, signal),
+  seriesList: (signal?: AbortSignal) =>
+    api.get(`${BASE}/series`, bookSeriesListResponseSchema, signal),
+  series: (id: number, signal?: AbortSignal) =>
+    api.get(`${BASE}/series/${id}`, bookSeriesDetailSchema, signal),
   book: (id: number, signal?: AbortSignal) => api.get(`${BASE}/${id}`, bookDetailSchema, signal),
+  /** Le livre dans BookOrbit (#528), `match: null` s'il n'y est pas. */
+  bookorbit: (id: number, signal?: AbortSignal) =>
+    api.get(`${BASE}/${id}/bookorbit`, bookorbitMatchResponseSchema, signal),
   options: (mediaType: BookMediaType, signal?: AbortSignal) =>
     api.get(`${BASE}/options?mediaType=${mediaType}`, bookOptionsSchema, signal),
   lookup: (term: string, mediaType: BookMediaType, signal?: AbortSignal) =>

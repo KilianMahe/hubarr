@@ -4,16 +4,16 @@
 // compte, rangés par usage et non plus par famille de services :
 // - en tête : Accueil, Découvrir, Calendrier, Demandes ;
 // - BIBLIOTHÈQUE : Films (Radarr), Séries (Sonarr), une ligne par instance
-//   active, ou un lien direct s'il n'y en a qu'une ; Livres (Chaptarr),
-//   Audible ; Maintenance pour les
+//   active, ou un lien direct s'il n'y en a qu'une ; Livres (Chaptarr et
+//   BookOrbit, même principe), Audible ; Maintenance pour les
 //   admins (onglets Nettoyage et Fichiers orphelins) ;
 // - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité ;
 // - INFRASTRUCTURE : TrueNAS, Glances et Hôte (admins) ; Services (page Monitoring, compteur des
 //   services qui répondent) pour les admins.
 // Un groupe qui ne garde qu'une entrée devient un lien direct vers elle.
 // Chaque compte peut ensuite réordonner et masquer sections et entrées de son
-// menu PC (`applySidebarLayout`, ticket #408), après le masquage global et les
-// droits.
+// menu (`applySidebarLayout`, ticket #408), après le masquage global et les
+// droits : barre latérale du PC et page Plus du mobile (#557).
 
 import {
   instanceColor,
@@ -33,7 +33,6 @@ import {
   msDns,
   msDownload,
   msExplore,
-  msHeadphones,
   msHomeFill,
   msInbox,
   msLibraryMusic,
@@ -57,6 +56,9 @@ import {
   SERVICE_PAGES,
   serviceIndexLocation,
   serviceLabel,
+  REQUEST_ROUTES,
+  shownBookServices,
+  shownRequestServices,
 } from './services';
 
 /** Compteur affiché à droite d'une entrée (relu par la barre latérale). */
@@ -146,6 +148,52 @@ function serviceRow(
   };
 }
 
+/**
+ * Livres (#508) : Chaptarr, BookOrbit et Audible (#532) comme les instances
+ * d'un Radarr, un groupe « Livres » avec une ligne par service (nom du
+ * service), ou un lien direct « Livres » s'il n'y en a qu'un.
+ */
+function booksEntry(services: BootstrapServices): DrawerServiceItem | null {
+  const rows = shownBookServices(services).flatMap((id) => {
+    const row = serviceRow(services, id);
+    if (row === null) return [];
+    const { labelKey: _labelKey, ...rest } = row;
+    return [{ ...rest, label: serviceLabel(id) }];
+  });
+  return group('books', 'sidebar.nav.books', msMenuBook, rows);
+}
+
+/** Page des demandes de BookOrbit : seule page où sa ligne de Demandes est active. */
+const BOOKORBIT_REQUEST_ROUTES: ReadonlySet<string> = new Set([REQUEST_ROUTES.bookorbit]);
+
+/**
+ * Demandes (#509) : Seerr et BookOrbit comme les instances d'un Radarr, un
+ * groupe « Demandes » avec une ligne par service (nom du service), ou un lien
+ * direct « Demandes » s'il n'y en a qu'un. Seerr garde son compteur des
+ * demandes en attente ; la ligne BookOrbit n'est active que sur sa page des
+ * demandes (les autres pages de BookOrbit relèvent de Livres).
+ */
+function requestsEntry(services: BootstrapServices): DrawerServiceItem | null {
+  const rows = shownRequestServices(services).map((id): DrawerServiceItem =>
+    id === 'seerr'
+      ? {
+          key: 'seerr',
+          label: serviceLabel('seerr'),
+          service: 'seerr',
+          to: { name: REQUEST_ROUTES.seerr },
+          badge: 'seerr',
+        }
+      : {
+          key: 'bookorbit-requests',
+          label: serviceLabel('bookorbit'),
+          service: 'bookorbit',
+          to: { name: REQUEST_ROUTES.bookorbit },
+          activeRoutes: BOOKORBIT_REQUEST_ROUTES,
+        },
+  );
+  const seerr = rows.some((row) => row.service === 'seerr');
+  return group('requests', 'sidebar.nav.requests', msInbox, rows, seerr ? 'seerr' : undefined);
+}
 /**
  * Groupe repliable : ses lignes, ou un lien direct (libellé et icône du
  * groupe) vers sa seule ligne.
@@ -237,38 +285,14 @@ export function buildDrawerSections(
       icon: msArticle,
       to: { name: 'weekly-digest' },
     });
-  if (shown(services, 'seerr'))
-    head.push({
-      key: 'seerr',
-      labelKey: 'sidebar.nav.requests',
-      icon: msInbox,
-      service: 'seerr',
-      to: { name: 'seerr' },
-      badge: 'seerr',
-    });
+  const requests = requestsEntry(services);
+  if (requests !== null) head.push(requests);
 
   const libraryItems = [
     library(services, 'radarr'),
     library(services, 'sonarr'),
     library(services, 'lidarr'),
-    // Livres : Chaptarr, instance unique (lot 36).
-    shown(services, 'chaptarr')
-      ? group(
-          'chaptarr',
-          'sidebar.nav.books',
-          msMenuBook,
-          [serviceRow(services, 'chaptarr')].filter((i) => i !== null),
-        )
-      : null,
-    // Audible (#459) : séries et livres audio suivis par le compte.
-    shown(services, 'audible')
-      ? group(
-          'audible',
-          'sidebar.nav.audible',
-          msHeadphones,
-          [serviceRow(services, 'audible')].filter((i) => i !== null),
-        )
-      : null,
+    booksEntry(services),
   ];
   // Maintenance (onglets Nettoyage et Fichiers orphelins) : admins, avec une
   // bibliothèque affichée ; active sur ses deux onglets.
@@ -303,17 +327,19 @@ export function buildDrawerSections(
         )
       : null;
   // Activité : la page unique (lot 9), active aussi sur ses onglets et fiches
-  // utilisateur ; compteur des lectures en cours.
-  const activity: DrawerServiceItem | null = ACTIVITY_SOURCES.some((id) => shown(services, id))
-    ? {
-        key: 'activity',
-        labelKey: 'sidebar.nav.activity',
-        icon: msPlayCircle,
-        to: { name: 'activity' },
-        activeRoutes: ACTIVITY_ROUTE_NAMES,
-        badge: 'streams',
-      }
-    : null;
+  // utilisateur ; compteur des lectures en cours. « Mon BookOrbit » (#527)
+  // suffit à l'afficher.
+  const activity: DrawerServiceItem | null =
+    ACTIVITY_SOURCES.some((id) => shown(services, id)) || services.myBookorbit === true
+      ? {
+          key: 'activity',
+          labelKey: 'sidebar.nav.activity',
+          icon: msPlayCircle,
+          to: { name: 'activity' },
+          activeRoutes: ACTIVITY_ROUTE_NAMES,
+          badge: 'streams',
+        }
+      : null;
   const pipelineItems = [
     downloads,
     single('prowlarr', 'sidebar.nav.indexers', msRadar),
@@ -382,7 +408,7 @@ export function orderKeys<T extends string>(
 }
 
 /**
- * Menu PC du compte (ticket #408) appliqué aux sections du menu : la tête reste
+ * Menu du compte (ticket #408) appliqué aux sections du menu : la tête reste
  * en tête, Accueil en premier et toujours visible ; sections et entrées dans
  * l'ordre choisi (chaque entrée dans sa section). Avec `hide`, les sections et
  * entrées masquées sont retirées, et une section vidée disparaît avec son titre.
@@ -417,6 +443,19 @@ export function applySidebarLayout(
     .filter((section): section is DrawerMenuSection => section !== undefined)
     .filter((section) => !hide || !hiddenSections.has(section.id));
   return [...head, ...ordered].map(arrange).filter((section) => section.items.length > 0);
+}
+
+/**
+ * Menu du compte : sections du menu (masquage global et droits), puis ordre et
+ * masquages choisis dans le profil. Barre latérale du PC et page Plus du
+ * mobile (#557).
+ */
+export function accountDrawerSections(
+  services: BootstrapServices,
+  layout: SidebarLayout,
+  options: { admin?: boolean } = {},
+): DrawerMenuSection[] {
+  return applySidebarLayout(buildDrawerSections(services, options), layout);
 }
 
 /** Couleur de la pastille de santé d'une entrée (`null` : pas de pastille). */

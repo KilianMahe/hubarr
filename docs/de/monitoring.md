@@ -6,7 +6,7 @@ Die Seite **Monitoring** verfolgt die Verfügbarkeit jedes konfigurierten Dienst
 
 Hubarr prüft jeden Dienst im Hintergrund, standardmäßig alle 60 Sekunden, unabhängig davon, ob jemand eine Seite geöffnet hat. Eine Prüfung ist dieselbe Anfrage wie die Karte **Dienste** und der Button **Testen** der Einstellungen (`system/status` für die \*arr, `app/version` für qBittorrent …): Sie hält fest, ob der Dienst geantwortet hat und wie lange es dauerte.
 
-- **Status**: **Online** (antwortet in 750 ms oder weniger), **Langsam** (bis zu 2 Sekunden), **Sehr langsam** (darüber), **Nicht erreichbar** oder **Nicht erreichbar (pausiert)**, wenn Hubarr kurz wartet, bevor es einen Dienst erneut versucht, der nicht mehr antwortet.
+- **Status**: **Online** (antwortet in 750 ms oder weniger), **Langsam** (bis zu 2 Sekunden), **Sehr langsam** (darüber) oder **Nicht erreichbar**.
 - **Verfügbarkeit**: der Anteil erfolgreicher Prüfungen über die letzten 24 Stunden, 7 Tage und 30 Tage.
 - **Verlauf**: Prüfungen werden 48 Stunden lang im Detail gespeichert, dann pro Stunde zusammengefasst und 90 Tage aufbewahrt. Der Verlauf übersteht Neustarts.
 

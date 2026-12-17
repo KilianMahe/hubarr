@@ -773,10 +773,7 @@ export class TracearrClient {
       }
       const response = await this.#request(`/media/${id}`, {}, TRACEARR_API_V2);
       const data = response !== null && response !== 404 && response.ok ? response.data : null;
-      const tmdb =
-        data !== null && data.media_type === 'show' && int(data.tmdb_id) > 0
-          ? int(data.tmdb_id)
-          : null;
+      const tmdb = data?.media_type === 'show' && int(data.tmdb_id) > 0 ? int(data.tmdb_id) : null;
       this.cache?.set(key, tmdb, tmdb === null ? SHOW_TMDB_MISS_TTL_MS : SHOW_TMDB_TTL_MS);
       found.set(id, tmdb);
     }

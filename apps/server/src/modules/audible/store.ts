@@ -3,7 +3,8 @@
 // `audible_book` (tomes connus d'un suivi) et `audible_event` (historique des
 // notifications d'un compte, 50 dernières lignes gardées). Un compte ne lit et
 // ne modifie que ses propres suivis : chaque lecture par identifiant porte
-// aussi le compte.
+// aussi le compte. Suivi par tome (#533) : suivi actif et suivi des nouveaux
+// tomes sur `audible_follow`, suivi de chaque tome sur `audible_book`.
 
 import {
   isAudibleKind,
@@ -27,6 +28,8 @@ export interface FollowRow {
   image: string | null;
   lastCheckedAt: Date | null;
   lastError: string | null;
+  monitored: boolean;
+  monitorNew: boolean;
   createdAt: Date;
 }
 
@@ -95,10 +98,11 @@ export function insertFollow(
   userId: number,
   item: Pick<FollowRow, 'kind' | 'asin' | 'market'>,
   meta: FollowMeta,
+  monitorNew = true,
 ): number {
   return db
     .insert(audibleFollow)
-    .values({ userId, ...item, ...meta })
+    .values({ userId, kind: item.kind, asin: item.asin, market: item.market, ...meta, monitorNew })
     .returning({ id: audibleFollow.id })
     .get().id;
 }
@@ -131,6 +135,7 @@ export function booksOf(db: DbExecutor, followIds: readonly number[]): Map<numbe
       image: row.image,
       authors: row.authors,
       releasedNotified: row.releasedNotified,
+      monitored: row.monitored,
     });
     out.set(row.followId, list);
   }
@@ -160,8 +165,9 @@ export function applyPlan(
       authors: book.authors,
       releasedNotified: book.releasedNotified,
     };
+    // Le suivi du tome n'est posé qu'à sa création : l'utilisateur en décide ensuite.
     db.insert(audibleBook)
-      .values({ followId, asin: book.asin, ...values })
+      .values({ followId, asin: book.asin, ...values, monitored: book.monitored })
       .onConflictDoUpdate({ target: [audibleBook.followId, audibleBook.asin], set: values })
       .run();
   }
@@ -183,4 +189,62 @@ export function markFollowError(
     .set({ lastCheckedAt: checkedAt, lastError: code })
     .where(inArray(audibleFollow.id, [...followIds]))
     .run();
+}
+
+/** Suivi actif et suivi des nouveaux tomes d'un suivi du compte (#533) ; `false` s'il n'existe pas. */
+export function setFollowMonitoring(
+  db: DbExecutor,
+  userId: number,
+  id: number,
+  change: { monitored?: boolean | undefined; monitorNew?: boolean | undefined },
+): boolean {
+  const set = {
+    ...(change.monitored === undefined ? {} : { monitored: change.monitored }),
+    ...(change.monitorNew === undefined ? {} : { monitorNew: change.monitorNew }),
+  };
+  if (Object.keys(set).length === 0) return findFollow(db, userId, id) !== null;
+  return (
+    db
+      .update(audibleFollow)
+      .set(set)
+      .where(and(eq(audibleFollow.userId, userId), eq(audibleFollow.id, id)))
+      .run().changes > 0
+  );
+}
+
+/**
+ * Suivi actif et suivi des nouveaux tomes de plusieurs suivis du compte
+ * (#544) ; nombre de suivis modifiés (ceux d'un autre compte sont ignorés).
+ */
+export function setFollowsMonitoring(
+  db: DbExecutor,
+  userId: number,
+  ids: readonly number[],
+  change: { monitored?: boolean | undefined; monitorNew?: boolean | undefined },
+): number {
+  const set = {
+    ...(change.monitored === undefined ? {} : { monitored: change.monitored }),
+    ...(change.monitorNew === undefined ? {} : { monitorNew: change.monitorNew }),
+  };
+  if (ids.length === 0 || Object.keys(set).length === 0) return 0;
+  return db
+    .update(audibleFollow)
+    .set(set)
+    .where(and(eq(audibleFollow.userId, userId), inArray(audibleFollow.id, [...ids])))
+    .run().changes;
+}
+
+/** Suivi de tomes d'un suivi (#533) ; nombre de tomes modifiés. */
+export function setBooksMonitored(
+  db: DbExecutor,
+  followId: number,
+  asins: readonly string[],
+  monitored: boolean,
+): number {
+  if (asins.length === 0) return 0;
+  return db
+    .update(audibleBook)
+    .set({ monitored })
+    .where(and(eq(audibleBook.followId, followId), inArray(audibleBook.asin, [...asins])))
+    .run().changes;
 }

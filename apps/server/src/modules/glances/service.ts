@@ -251,11 +251,7 @@ export class GlancesService {
     const config = readServiceConfig(this.#app.db, 'glances');
     const fingerprint = JSON.stringify([config.url, config.user, config.password]);
     const cached = this.#static;
-    if (
-      cached !== null &&
-      cached.fingerprint === fingerprint &&
-      this.#now() - cached.at < STATIC_TTL_MS
-    )
+    if (cached?.fingerprint === fingerprint && this.#now() - cached.at < STATIC_TTL_MS)
       return cached.value;
     const value = await client.plugins(GLANCES_STATIC_PLUGINS);
     if (Object.keys(value).length > 0) this.#static = { at: this.#now(), fingerprint, value };

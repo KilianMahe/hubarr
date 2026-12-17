@@ -5,10 +5,13 @@
 import {
   INSTANCE_TYPES,
   SERVICE_SETTINGS,
+  audiobookPathCheckResponseSchema,
+  audiobookSettingsOptionsSchema,
   instanceListResponseSchema,
   instanceTestResponseSchema,
   serviceTestResponseSchema,
   settingsResponseSchema,
+  type AudiobookPathCheckRequest,
   type BootstrapServices,
   type FlatServiceId,
   type InstanceCreateRequest,
@@ -29,6 +32,19 @@ export const fetchSettings = (signal?: AbortSignal) =>
 
 export const saveSettings = (body: SettingsSaveRequest) =>
   api.post('/api/admin/settings', body, settingsResponseSchema);
+
+/** Choix de la carte « Livres audio » (#510) : tags Prowlarr, clients et leurs catégories. */
+export const AUDIOBOOK_OPTIONS_KEY = [...SETTINGS_KEY, 'audiobooks-options'] as const;
+export const fetchAudiobookOptions = (signal?: AbortSignal) =>
+  api.get('/api/admin/settings/audiobooks/options', audiobookSettingsOptionsSchema, signal);
+
+/** « Tester l'accès » d'un chemin monté dans le conteneur (import dans BookOrbit, #511). */
+export const checkAudiobookPath = (path: string) =>
+  api.post(
+    '/api/admin/settings/audiobooks/check-path',
+    { path } satisfies AudiobookPathCheckRequest,
+    audiobookPathCheckResponseSchema,
+  );
 
 export const testService = (service: string, body: ServiceTestRequest) =>
   api.post(

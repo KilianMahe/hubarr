@@ -2,17 +2,17 @@
 <script setup lang="ts">
 // Onglets du groupe « Accueil » sur grand écran (lot 11) : Tableau de bord,
 // Découverte, Calendrier, liens vers leurs routes (les URL ne changent pas).
-// Sur mobile, les mêmes onglets forment la barre basse (`meta.bottomNav`).
+// Sur mobile, `RouteTabs` affiche les mêmes onglets sous le titre (`meta.tabs`).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import { bottomNavActive, type BottomNavItem } from '../app/navigation';
+import { routeTabActive, type RouteTab } from '../app/navigation';
 
-const props = defineProps<{ items: BottomNavItem[] }>();
+const props = defineProps<{ items: RouteTab[] }>();
 const { t } = useI18n();
 const route = useRoute();
 const active = computed(
-  () => props.items.find((item) => bottomNavActive(item, route))?.to.name ?? null,
+  () => props.items.find((item) => routeTabActive(item, route))?.to.name ?? null,
 );
 </script>
 

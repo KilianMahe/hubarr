@@ -9,6 +9,7 @@ import {
   AUDIBLE_CHECK_INTERVALS,
   AUDIBLE_MARKETS,
   SERVICE_SETTINGS,
+  isKeylessService,
   type AudibleSettings,
   type FlatServiceId,
   type FlatServiceState,
@@ -200,6 +201,7 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           :saved="state.saved"
           :disabled="spec.toggleable && !state.enabled"
           :probe="spec.testable"
+          :keyless="isKeylessService(id)"
           :health="health"
           :latency="latency"
         />
@@ -306,6 +308,17 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
           <template v-if="id === 'plex' && result.category === 'auth'">{{
             t('admin.services.plex.reconnect')
           }}</template></v-alert
+        >
+        <!-- Connexion réussie, clé plus permissive que nécessaire (BookOrbit, #507). -->
+        <v-alert
+          v-for="warning in result?.warnings ?? []"
+          :key="warning"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mb-2"
+          :data-test="`test-warning-${warning}`"
+          >{{ t(`admin.test.warning.${warning}`) }}</v-alert
         >
         <v-alert
           v-if="plexFilled"

@@ -28,6 +28,7 @@ export interface MockMovie {
   added: string;
   inCinemas: string;
   digitalRelease?: string;
+  physicalRelease?: string;
   sizeOnDisk: number;
   images: unknown[];
   alternateTitles: { title: string; sourceType: string }[];
@@ -50,6 +51,12 @@ interface Seed {
   /** Pistes du fichier (`mediaInfo`) : audio français et anglais par défaut. */
   audio?: string;
   subtitles?: string;
+  /**
+   * Sorties d'un film `released` (#564) : numérique par défaut, `physical`
+   * (physique seule) ou `cinema` (salles seules : sorti pour Radarr, pas
+   * encore pour le bloc « À traiter » de Hubarr).
+   */
+  release?: 'physical' | 'cinema';
 }
 
 const SEEDS: Seed[] = [
@@ -112,7 +119,7 @@ const SEEDS: Seed[] = [
     subtitles: 'fre',
   },
   { title: 'Le Jardin Suspendu', year: 2016, genres: ['Animation', 'Family'], monitored: false },
-  { title: 'Brise-Glace', year: 2022, genres: ['Action', 'Thriller'] },
+  { title: 'Brise-Glace', year: 2022, genres: ['Action', 'Thriller'], release: 'physical' },
   {
     title: 'Néon Fantôme',
     year: 2014,
@@ -120,7 +127,7 @@ const SEEDS: Seed[] = [
     hasFile: true,
     quality: 'Bluray-1080p',
   },
-  { title: 'Les Veilleurs de Lune', year: 2025, genres: ['Fantasy'] },
+  { title: 'Les Veilleurs de Lune', year: 2025, genres: ['Fantasy'], release: 'cinema' },
   {
     title: 'Archipel',
     year: 2011,
@@ -208,7 +215,11 @@ export function seedMovies(): MockMovie[] {
       certification: 'PG-13',
       added: `2025-0${(id % 9) + 1}-15T12:00:00Z`,
       inCinemas: `${seed.year}-03-01T00:00:00Z`,
-      ...(seed.status === undefined ? { digitalRelease: `${seed.year}-06-01T00:00:00Z` } : {}),
+      ...(seed.status !== undefined || seed.release === 'cinema'
+        ? {}
+        : seed.release === 'physical'
+          ? { physicalRelease: `${seed.year}-09-01T00:00:00Z` }
+          : { digitalRelease: `${seed.year}-06-01T00:00:00Z` }),
       sizeOnDisk: hasFile ? 8 * GIB : 0,
       images: [],
       alternateTitles: [{ title: `${seed.title} (alt)`, sourceType: 'tmdb' }],

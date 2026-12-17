@@ -21,6 +21,8 @@ export const NOTIFICATION_EVENTS = [
   'truenas_alert',
   'host_alert',
   'seerr_request',
+  'bookorbit_request',
+  'bookorbit_request_available',
   'download_completed',
   'media_imported',
   'playback_alert',
@@ -28,6 +30,10 @@ export const NOTIFICATION_EVENTS = [
   'weekly_digest',
   'oidc_pending',
   'audible_release',
+  'audiobook_imported',
+  'audiobook_import_failed',
+  'audiobook_download_started',
+  'audiobook_not_found',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
@@ -128,6 +134,20 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     tags: ['inbox_tray'],
     repeatMinutes: 30 * DAY,
   },
+  bookorbit_request: {
+    priority: 3,
+    enabled: false,
+    severity: 'info',
+    tags: ['inbox_tray'],
+    repeatMinutes: 30 * DAY,
+  },
+  bookorbit_request_available: {
+    priority: 2,
+    enabled: false,
+    severity: 'success',
+    tags: ['books'],
+    repeatMinutes: 30 * DAY,
+  },
   download_completed: {
     priority: 2,
     enabled: false,
@@ -181,6 +201,38 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     enabled: true,
     severity: 'info',
     tags: ['headphones'],
+    repeatMinutes: 30 * DAY,
+  },
+  // Livres audio (#541) : import dans BookOrbit fini ou en échec, une fois par
+  // téléchargement (et par motif d'échec).
+  audiobook_imported: {
+    priority: 2,
+    enabled: true,
+    severity: 'success',
+    tags: ['books'],
+    repeatMinutes: 30 * DAY,
+  },
+  audiobook_import_failed: {
+    priority: 3,
+    enabled: true,
+    severity: 'warning',
+    tags: ['warning'],
+    repeatMinutes: 30 * DAY,
+  },
+  // Recherche automatique (#512) : version envoyée au client, ou aucune version
+  // acceptable au premier essai d'un tome (une fois par tome).
+  audiobook_download_started: {
+    priority: 2,
+    enabled: true,
+    severity: 'info',
+    tags: ['arrow_down'],
+    repeatMinutes: 30 * DAY,
+  },
+  audiobook_not_found: {
+    priority: 3,
+    enabled: true,
+    severity: 'warning',
+    tags: ['mag'],
     repeatMinutes: 30 * DAY,
   },
 };

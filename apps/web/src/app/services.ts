@@ -43,6 +43,8 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   truenas: { route: 'truenas' },
   glances: { route: 'glances' },
   audible: { route: 'audible' },
+  // Livres : BookOrbit à côté de Chaptarr (#508).
+  bookorbit: { route: 'bookorbit', labelKey: 'sidebar.nav.books' },
 };
 
 export function serviceLabel(id: ServiceId): string {
@@ -55,6 +57,42 @@ export function isConfigured(services: BootstrapServices, id: ServiceId): boolea
 
 export function isVisibleInSidebar(services: BootstrapServices, id: string): boolean {
   return services.sidebar[id] !== false;
+}
+
+/**
+ * Services de la famille Livres (#508) : Chaptarr, BookOrbit et Audible
+ * (#532), présentés comme les instances d'un Radarr (groupe du menu,
+ * sélecteur de l'en-tête).
+ */
+export const BOOK_SERVICES = ['chaptarr', 'bookorbit', 'audible'] as const;
+export type BookService = (typeof BOOK_SERVICES)[number];
+
+/** Services de livres configurés et affichés dans le menu, dans l'ordre du menu. */
+export function shownBookServices(services: BootstrapServices): BookService[] {
+  return BOOK_SERVICES.filter(
+    (id) => isConfigured(services, id) && isVisibleInSidebar(services, id),
+  );
+}
+
+/**
+ * Services de la famille Demandes (#509) : Seerr (films et séries) et
+ * BookOrbit (livres), une page de demandes chacun, présentés comme les
+ * instances d'un Radarr (groupe du menu, sélecteur de l'en-tête).
+ */
+export const REQUEST_SERVICES = ['seerr', 'bookorbit'] as const;
+export type RequestService = (typeof REQUEST_SERVICES)[number];
+
+/** Page des demandes de chaque service. */
+export const REQUEST_ROUTES: Record<RequestService, string> = {
+  seerr: 'seerr',
+  bookorbit: 'bookorbit-requests',
+};
+
+/** Services de demandes configurés et affichés dans le menu, dans l'ordre du menu. */
+export function shownRequestServices(services: BootstrapServices): RequestService[] {
+  return REQUEST_SERVICES.filter(
+    (id) => isConfigured(services, id) && isVisibleInSidebar(services, id),
+  );
 }
 
 /** Instances d'un service (Lidarr absent des réponses antérieures : liste vide). */

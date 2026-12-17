@@ -395,6 +395,8 @@ describe('compte non admin', () => {
 
 describe('directive v-write', () => {
   it('sans valeur : suit la page ; avec une valeur : suit ce droit', async () => {
+    // Un test qui monte l'application en lecture seule a pu laisser l'état levé.
+    pageReadOnly.value = false;
     const allowed = ref(true);
     const wrapper = mount(
       defineComponent(

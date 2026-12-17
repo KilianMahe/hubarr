@@ -340,7 +340,9 @@ test('paramètres : canaux de notification, test par canal, webhook signé', asy
     .toEqual([
       expect.objectContaining({ embeds: [expect.objectContaining({ title: 'Hubarr : test' })] }),
     ]);
-  await close();
+  // Canal créé par le test : « Enregistrer » reste actif et ferme la fenêtre (#565).
+  await page.getByTestId('channel-save').click();
+  await expect(dialog).toBeHidden();
 
   // Pushover : jeton d'application et clé utilisateur.
   await add('pushover', 'Pushover');

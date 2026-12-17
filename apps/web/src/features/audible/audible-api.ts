@@ -1,18 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Page Audible (#459) : suivis du compte (relus toutes les 5 min), recherche
-// dans le catalogue, suivre, ne plus suivre, vérifier ; fonctions pures
+// dans le catalogue, suivre (tomes choisis, #544), ne plus suivre, vérifier,
+// surveiller un suivi ou ses tomes (#533), plusieurs suivis à la fois (#544),
+// chercher les tomes manquants (#512) ; fonctions pures
 // (couverture proxifiée, domaine d'un marché, prochain tome) testées hors
 // composant.
 
 import {
   AUDIBLE_MARKET_DOMAINS,
   audibleAuthorMatchResponseSchema,
+  audibleBookDetailsSchema,
   audibleBookMatchResponseSchema,
   audibleFollowsResponseSchema,
+  audibleMissingSearchResponseSchema,
   audibleSearchResponseSchema,
+  audiobookDownloadSchema,
+  audiobookSearchResponseSchema,
+  type AudiobookDownloadRequest,
+  type AudiobookDownloadState,
   type AudibleBook,
+  type AudibleBookStatus,
+  type AudibleBooksMonitor,
   type AudibleFollow,
+  type AudibleFollowMonitor,
   type AudibleFollowCreate,
+  type AudibleFollowsMonitor,
   type AudibleFollowsResponse,
   type AudibleMarket,
   type Book,
@@ -26,12 +38,124 @@ import { useSessionStore } from '../../app/stores/session';
 export const AUDIBLE_KEY = ['audible'] as const;
 export const AUDIBLE_REFRESH_MS = 5 * 60_000;
 
+/** Relecture des suivis pendant un import dans BookOrbit (#511) ou une recherche automatique (#512). */
+export const AUDIBLE_IMPORT_REFRESH_MS = 5_000;
+
+/**
+ * Un tome des suivis est-il en cours d'import dans BookOrbit, ou une
+ * recherche automatique des livres audio en cours (#512) ?
+ */
+export function importRunning(data: AudibleFollowsResponse | undefined): boolean {
+  return (
+    data?.autoSearching === true ||
+    (data?.follows.some((follow) =>
+      follow.books.some((book) => book.download?.state === 'importing'),
+    ) ??
+      false)
+  );
+}
+
 export function useAudibleFollows(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: AUDIBLE_KEY,
     queryFn: ({ signal }) => api.get('/api/audible', audibleFollowsResponseSchema, signal),
-    refetchInterval: AUDIBLE_REFRESH_MS,
+    // Import ou recherche automatique en cours : suivi rapproché, jusqu'à la fin.
+    refetchInterval: (query) =>
+      importRunning(query.state.data) ? AUDIBLE_IMPORT_REFRESH_MS : AUDIBLE_REFRESH_MS,
     enabled: () => toValue(enabled),
+  });
+}
+
+/**
+ * Versions d'un tome sur les indexeurs du tag « Livres audio » (#510), lues à
+ * l'ouverture de la boîte (`enabled`) : Prowlarr interroge chaque indexeur en
+ * direct (jusqu'à 90 s), d'où une minute de fraîcheur et aucun nouvel essai.
+ */
+export function useAudiobookVersions(
+  followId: MaybeRefOrGetter<number>,
+  asin: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean>,
+) {
+  return useQuery({
+    queryKey: [...AUDIBLE_KEY, 'versions', followId, asin] as const,
+    queryFn: ({ signal }) =>
+      api.get(
+        `/api/audible/${String(toValue(followId))}/livres/${encodeURIComponent(toValue(asin))}/versions`,
+        audiobookSearchResponseSchema,
+        signal,
+      ),
+    enabled: () => toValue(enabled) && toValue(asin) !== '',
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+/**
+ * « Télécharger » une version de la dernière recherche d'un tome (#531) :
+ * envoyée au client de la chaîne ; les suivis sont relus pour montrer l'état
+ * du téléchargement sur le tome (les versions, elles, ne sont pas recherchées
+ * de nouveau).
+ */
+export function useAudiobookDownload() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { followId: number; asin: string; guid: string }) =>
+      api.post(
+        `/api/audible/${String(input.followId)}/livres/${encodeURIComponent(input.asin)}/telecharger`,
+        { guid: input.guid } satisfies AudiobookDownloadRequest,
+        audiobookDownloadSchema,
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: AUDIBLE_KEY, exact: true }),
+  });
+}
+
+/**
+ * « Importer dans BookOrbit » le dernier téléchargement d'un tome (#511) :
+ * le serveur vérifie le téléchargement puis envoie les fichiers en tâche de
+ * fond (état `importing`) ; les suivis sont relus pour suivre l'import.
+ */
+export function useAudiobookImport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { followId: number; asin: string }) =>
+      api.post(
+        `/api/audible/${String(input.followId)}/livres/${encodeURIComponent(input.asin)}/importer`,
+        {},
+        audiobookDownloadSchema,
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: AUDIBLE_KEY, exact: true }),
+  });
+}
+
+/** « Importer dans BookOrbit » proposé : import réglé, téléchargement en cours ou fini. */
+export function importable(
+  data: AudibleFollowsResponse | undefined,
+  book: Pick<AudibleBook, 'download'> | null,
+): boolean {
+  const state = book?.download?.state;
+  return data?.audiobooksImport === true && (state === 'downloading' || state === 'completed');
+}
+
+/**
+ * Fiche d'un tome dans le catalogue Audible (#532) : résumé, narrateurs,
+ * durée… Gardée côté serveur 6 h ; une heure de fraîcheur ici, sans nouvel
+ * essai (la page garde les données du suivi si Audible ne répond pas).
+ */
+export function useAudibleBookDetails(
+  followId: MaybeRefOrGetter<number>,
+  asin: MaybeRefOrGetter<string>,
+) {
+  return useQuery({
+    queryKey: [...AUDIBLE_KEY, 'details', followId, asin] as const,
+    queryFn: ({ signal }) =>
+      api.get(
+        `/api/audible/${String(toValue(followId))}/livres/${encodeURIComponent(toValue(asin))}`,
+        audibleBookDetailsSchema,
+        signal,
+      ),
+    enabled: () => toValue(followId) > 0 && toValue(asin) !== '',
+    staleTime: 60 * 60_000,
+    retry: false,
   });
 }
 
@@ -148,6 +272,42 @@ export function useAudibleActions() {
         api.post(`/api/audible/${String(id)}/delete`, undefined, audibleFollowsResponseSchema),
       onSuccess: received,
     }),
+    /** Suivi actif et suivi des nouveaux tomes (#533). */
+    monitor: useMutation({
+      mutationFn: (input: { id: number } & AudibleFollowMonitor) => {
+        const { id, ...body } = input;
+        return api.post(`/api/audible/${String(id)}/suivi`, body, audibleFollowsResponseSchema);
+      },
+      onSuccess: received,
+    }),
+    /** Modification en masse depuis la bibliothèque (#544). */
+    monitorMany: useMutation({
+      mutationFn: (body: AudibleFollowsMonitor) =>
+        api.post('/api/audible/suivi', body, audibleFollowsResponseSchema),
+      onSuccess: received,
+    }),
+    /** Suivi d'un tome ou d'une plage de tomes (#533). */
+    monitorBooks: useMutation({
+      mutationFn: (input: { id: number } & AudibleBooksMonitor) => {
+        const { id, ...body } = input;
+        return api.post(
+          `/api/audible/${String(id)}/livres/suivi`,
+          body,
+          audibleFollowsResponseSchema,
+        );
+      },
+      onSuccess: received,
+    }),
+    /** « Chercher les manquants » d'un suivi (#512) : liste à jour et tomes mis en recherche. */
+    searchMissing: useMutation({
+      mutationFn: (id: number) =>
+        api.post(
+          `/api/audible/${String(id)}/chercher-manquants`,
+          undefined,
+          audibleMissingSearchResponseSchema,
+        ),
+      onSuccess: received,
+    }),
     check: useMutation({
       mutationFn: (id: number | null) =>
         api.post(
@@ -245,6 +405,56 @@ export function upcomingReleases(
   return [...dated, ...undated].slice(0, limit);
 }
 
+/**
+ * Explication du statut d'un tome cherché automatiquement (#512) : « en
+ * recherche », ou motif du dernier essai et prochain essai (ou abandon).
+ * `null` pour les autres statuts.
+ */
+export function autoSearchHint(
+  t: (key: string, values?: Record<string, unknown>) => string,
+  book: Pick<AudibleBook, 'status' | 'state' | 'autoSearch'>,
+): string | null {
+  const status = bookStatus(book);
+  if (status === 'searching') return t('audiobooks.auto_search.queued_hint');
+  const search = book.autoSearch;
+  if (status !== 'not_found' || search == null) return null;
+  const reason = t(`audiobooks.auto_search.reason.${search.reason}`);
+  return search.nextAttemptAt === null
+    ? t('audiobooks.auto_search.gave_up', { reason, date: new Date(search.lastAttemptAt) })
+    : t('audiobooks.auto_search.retry', { reason, date: new Date(search.nextAttemptAt) });
+}
+
+/** Le suivi a-t-il des tomes manquants que « Chercher les manquants » relancerait ? */
+export function hasSearchable(follow: AudibleFollow): boolean {
+  return follow.books.some((book) =>
+    ['missing', 'searching', 'not_found'].includes(bookStatus(book)),
+  );
+}
+
+/** Couleur du statut d'un tome (#533), comme celle d'un épisode dans les Séries. */
+export const BOOK_STATUS_COLORS: Record<AudibleBookStatus, string> = {
+  present: 'success',
+  downloading: 'primary',
+  searching: 'primary',
+  not_found: 'error',
+  missing: 'warning',
+  upcoming: 'info',
+  unmonitored: 'muted',
+};
+
+/**
+ * Statut d'un tome (#533) ; réponse sans statut : déduit de la sortie (manquant
+ * si sorti, sinon à venir).
+ */
+export function bookStatus(book: Pick<AudibleBook, 'status' | 'state'>): AudibleBookStatus {
+  return book.status ?? (book.state === 'released' ? 'missing' : 'upcoming');
+}
+
+/** Suivi actif (#533) ; réponse sans le champ : actif. */
+export function followMonitored(follow: Pick<AudibleFollow, 'monitored'>): boolean {
+  return follow.monitored !== false;
+}
+
 /** Couleur du badge d'état d'un tome. */
 export const BOOK_STATE_COLORS: Record<AudibleBook['state'], string> = {
   released: 'success',
@@ -252,8 +462,52 @@ export const BOOK_STATE_COLORS: Record<AudibleBook['state'], string> = {
   unknown: 'muted',
 };
 
+/** Couleur de l'état du dernier téléchargement d'un tome (#531), libellé à côté. */
+export const DOWNLOAD_STATE_COLORS: Record<AudiobookDownloadState, string> = {
+  searched: 'muted',
+  downloading: 'info',
+  completed: 'success',
+  importing: 'info',
+  imported: 'success',
+  failed: 'error',
+};
+
 /** Recherche Chaptarr d'un tome (« Ajouter à Chaptarr ») : titre et premier auteur. */
 export function chaptarrTerm(book: Pick<AudibleBook, 'title'>, authors: string): string {
   const author = authors.split(',')[0]?.trim() ?? '';
   return author === '' ? book.title : `${book.title} ${author}`;
+}
+
+/** Langues du catalogue (nom anglais en minuscules) → code BCP 47. */
+const AUDIBLE_LANGUAGE_CODES: Record<string, string> = {
+  english: 'en',
+  french: 'fr',
+  german: 'de',
+  spanish: 'es',
+  italian: 'it',
+  portuguese: 'pt',
+  japanese: 'ja',
+  dutch: 'nl',
+  swedish: 'sv',
+  danish: 'da',
+  norwegian: 'no',
+  finnish: 'fi',
+  polish: 'pl',
+  russian: 'ru',
+  chinese: 'zh',
+  mandarin_chinese: 'zh',
+  hindi: 'hi',
+  catalan: 'ca',
+};
+
+/**
+ * Langue d'un tome (`french`) dans la langue de l'interface (« Français ») ;
+ * langue inconnue : le nom du catalogue, avec une majuscule.
+ */
+export function audibleLanguageLabel(language: string, locale: string): string {
+  const code = AUDIBLE_LANGUAGE_CODES[language.toLowerCase().replace(/\s+/g, '_')];
+  const name =
+    code === undefined ? language : new Intl.DisplayNames([locale], { type: 'language' }).of(code);
+  const label = name ?? language;
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
 }

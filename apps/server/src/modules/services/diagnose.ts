@@ -188,6 +188,14 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
         baseUrl: url,
         request: { path: '/api/system/status', headers: { 'x-api-key': apiKey, ...JSON_ACCEPT } },
       };
+    case 'bookorbit':
+      if (url === '' || apiKey === '') return null;
+      // `auth/me` valide la clé (`/health`, public, répond sans) ; 401 pour une clé
+      // inconnue, révoquée ou expirée, ou si les clés sont désactivées.
+      return {
+        baseUrl: url,
+        request: { path: '/api/v1/auth/me', headers: { 'x-api-key': apiKey, ...JSON_ACCEPT } },
+      };
     case 'tracearr':
       if (url === '' || apiKey === '') return null;
       return {

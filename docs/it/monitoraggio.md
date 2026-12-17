@@ -6,7 +6,7 @@ La pagina **Monitoraggio** segue la disponibilità di ogni servizio configurato 
 
 Hubarr controlla ogni servizio in background, ogni 60 secondi per impostazione predefinita, che qualcuno abbia o meno una pagina aperta. Un controllo è la stessa richiesta della scheda **Servizi** e del pulsante **Prova** delle impostazioni (`system/status` per gli \*arr, `app/version` per qBittorrent…): registra se il servizio ha risposto e quanto tempo ha impiegato.
 
-- **Stato**: **Online** (risponde in 750 ms o meno), **Lento** (fino a 2 secondi), **Molto lento** (oltre), **Irraggiungibile**, o **Irraggiungibile (in pausa)** quando Hubarr attende un po' prima di riprovare un servizio che ha smesso di rispondere.
+- **Stato**: **Online** (risponde in 750 ms o meno), **Lento** (fino a 2 secondi), **Molto lento** (oltre) o **Irraggiungibile**.
 - **Disponibilità**: la quota di controlli riusciti nelle ultime 24 ore, 7 giorni e 30 giorni.
 - **Cronologia**: i controlli vengono conservati in dettaglio per 48 ore, poi riassunti per ora e conservati 90 giorni. La cronologia sopravvive ai riavvii.
 

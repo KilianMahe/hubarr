@@ -20,7 +20,7 @@ import {
   msUpdate,
 } from '../components/symbols';
 import type { RouteLocationRaw } from 'vue-router';
-import type { BottomNavItem } from './navigation';
+import type { RouteTab } from './navigation';
 import { adminMenu } from '../features/arr-admin/admin-pages';
 import { PROWLARR_MENUS, subpage } from '../features/prowlarr/prowlarr-pages';
 
@@ -44,7 +44,7 @@ export interface AdminLink {
 
 export interface AdminLinkGroup {
   labelKey: string;
-  /** Icône de l'onglet du groupe dans la barre basse (mobile). */
+  /** Icône de l'onglet du groupe (onglets sous le titre, mobile). */
   icon: string;
   links: AdminLink[];
 }
@@ -164,11 +164,11 @@ export function activeAdminGroup(
 }
 
 /**
- * Barre basse des paramètres d'un service (mobile) : un onglet par groupe ;
+ * Onglets des paramètres d'un service (sous le titre, mobile) : un onglet par groupe ;
  * un groupe de plusieurs pages les propose dans un menu.
  */
-export function serviceSettingsBottomNav(service: AdministeredService, slug = ''): BottomNavItem[] {
-  return serviceAdminGroups(service, slug).flatMap((group): BottomNavItem[] => {
+export function serviceSettingsTabs(service: AdministeredService, slug = ''): RouteTab[] {
+  return serviceAdminGroups(service, slug).flatMap((group): RouteTab[] => {
     const first = group.links[0];
     if (!first) return [];
     return [

@@ -208,6 +208,14 @@ export const SERVICE_SETTINGS = {
     toggleable: true,
     testable: true,
   },
+  // BookOrbit (#507) : clé `bok_…` en lecture seule recommandée (`X-Api-Key`).
+  bookorbit: {
+    label: 'BookOrbit',
+    fields: [URL('http://host.docker.internal:3000'), API_KEY('bok_…')],
+    required: ['url', 'apiKey'],
+    toggleable: true,
+    testable: true,
+  },
   truenas: {
     label: 'TrueNAS',
     fields: [
@@ -266,7 +274,7 @@ export type FlatServiceId = Exclude<ServiceId, InstanceType>;
 export const SETTINGS_SERVICE_GROUPS = [
   {
     labelKey: 'admin.services.group.media',
-    ids: ['tmdb', 'radarr', 'sonarr', 'lidarr', 'chaptarr', 'audible'],
+    ids: ['tmdb', 'radarr', 'sonarr', 'lidarr', 'chaptarr', 'audible', 'bookorbit'],
   },
   { labelKey: 'admin.services.group.indexers', ids: ['prowlarr', 'seerr'] },
   {
@@ -300,3 +308,11 @@ export const DIAGNOSIS_CATEGORIES = [
   'unknown',
 ] as const;
 export type DiagnosisCategory = (typeof DIAGNOSIS_CATEGORIES)[number];
+
+/**
+ * Avertissements de « Tester la connexion » quand la connexion réussit
+ * (`admin.test.warning.*`) : clé BookOrbit en écriture, ou administrateur
+ * (#507). Hubarr ne fait que lire BookOrbit : une clé en lecture suffit.
+ */
+export const SERVICE_TEST_WARNINGS = ['key_write', 'key_admin'] as const;
+export type ServiceTestWarning = (typeof SERVICE_TEST_WARNINGS)[number];

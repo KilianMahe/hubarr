@@ -24,6 +24,33 @@ export function isoDate(value: string | null | undefined): string | null {
   return Number.isNaN(time) ? null : new Date(time).toISOString();
 }
 
+const passed = (value: string | null | undefined, now: number): boolean => {
+  const date = isoDate(value);
+  return date !== null && Date.parse(date) <= now;
+};
+
+/**
+ * Film sorti au sens de Hubarr (#564) : sortie numérique ou physique passée,
+ * quelle que soit sa disponibilité minimale ; une sortie en salle ne suffit pas.
+ */
+export function homeReleased(movie: RadarrMovieResource, now = Date.now()): boolean {
+  return passed(movie.digitalRelease, now) || passed(movie.physicalRelease, now);
+}
+
+/**
+ * État de sortie d'un film manquant (#564) : `released` selon `homeReleased`.
+ * Radarr tient aussi pour sorti un film quelque temps après sa sortie en
+ * salles : sans sortie numérique ni physique passée, il redevient `inCinemas`
+ * (`announced` si sa sortie en salles n'est pas passée non plus). Les autres
+ * statuts de Radarr (`announced`, `inCinemas`, `tba`, `deleted`…) sont gardés.
+ */
+export function releaseStatus(movie: RadarrMovieResource, now = Date.now()): string {
+  if (homeReleased(movie, now)) return 'released';
+  const status = movie.status ?? 'unknown';
+  if (status !== 'released') return status;
+  return passed(movie.inCinemas, now) ? 'inCinemas' : 'announced';
+}
+
 function languageNames(
   languages: readonly { name?: string | null }[] | null | undefined,
 ): string[] {

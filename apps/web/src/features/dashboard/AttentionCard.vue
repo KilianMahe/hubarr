@@ -171,10 +171,11 @@ const rows = computed<Row[]>(() => {
       ),
       detail: row.name,
       action: t('dashboard.attention.missing_action'),
-      to: {
-        name: row.service === 'radarr' ? 'radarr-missing' : 'sonarr-missing',
-        params: { slug: row.slug },
-      },
+      // Films : la page s'ouvre sur le filtre « Sorti », même règle que le compte (#564).
+      to:
+        row.service === 'radarr'
+          ? { name: 'radarr-missing', params: { slug: row.slug }, query: { status: 'released' } }
+          : { name: 'sonarr-missing', params: { slug: row.slug } },
     });
   }
   const indexers = extra.data.value?.indexers;

@@ -242,7 +242,7 @@ function openEditor(id: number | null): void {
   editor.id = id;
   editor.open = true;
 }
-// FAB du service (barre basse, mobile, P5b.4) : `?action=add`.
+// FAB du service (flottant, mobile, P5b.4) : `?action=add`.
 useFabQueryAction('add', () => {
   openEditor(null);
 });

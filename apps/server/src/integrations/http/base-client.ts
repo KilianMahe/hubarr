@@ -188,6 +188,25 @@ export class HttpClient {
     return this.#auth;
   }
 
+  /**
+   * Client vers une autre origine qui partage le transport (dispatcher et sa
+   * garde réseau), le disjoncteur et les journaux, **sans** les identifiants
+   * ni les en-têtes du service : redirection de Prowlarr vers un indexeur
+   * (#531), où la clé de Prowlarr ne doit pas partir.
+   */
+  derive(options: { baseUrl: string; instance: string }): HttpClient {
+    return new HttpClient({
+      service: this.service,
+      instance: options.instance,
+      baseUrl: options.baseUrl,
+      health: this.#health,
+      dispatcher: this.#dispatcher,
+      ...(this.#logger === undefined ? {} : { logger: this.#logger }),
+      timeoutMs: this.#timeoutMs,
+      clock: this.#clock,
+    });
+  }
+
   /** Disjoncteur partagé (règles propres à un appelant, `multiGet`). */
   get health(): ServiceHealthCache {
     return this.#health;

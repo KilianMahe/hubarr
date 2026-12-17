@@ -2,8 +2,10 @@
 // Dock mobile (design/cinema/DESIGN.md §3) : les entrées épinglées par le
 // compte (préférence `dock`, au plus quatre, lot 4B), puis Plus. Les entrées
 // proposables sont celles du menu (`buildDrawerSections`) : une entrée épinglée
-// dont le service n'est plus utilisable ou qui est masquée du menu disparaît du
-// dock, sans être retirée du réglage. Films, Séries et Musique ouvrent la
+// dont le service n'est plus utilisable ou qui est masquée du menu par les
+// Paramètres disparaît du dock, sans être retirée du réglage. Le menu du compte
+// (#408) ne touche pas le dock : une entrée épinglée qu'il masque reste dans le
+// dock et quitte seulement la page Plus (#557). Films, Séries et Musique ouvrent la
 // dernière instance consultée (mémorisée par le navigateur), sinon l'instance
 // par défaut. Plus est active sur toutes les autres pages.
 
@@ -78,10 +80,17 @@ const DRAWER_TO_DOCK: Record<string, DockEntry> = {
   calendar: 'calendar',
   'weekly-digest': 'weekly-digest',
   seerr: 'requests',
+  'bookorbit-requests': 'requests',
+  // Groupe Demandes (Seerr et BookOrbit, #509).
+  requests: 'requests',
   radarr: 'films',
   sonarr: 'series',
   lidarr: 'music',
   chaptarr: 'books',
+  bookorbit: 'books',
+  audible: 'books',
+  // Groupe Livres (Chaptarr, BookOrbit et Audible, #508, #532).
+  books: 'books',
   maintenance: 'maintenance',
   downloads: 'downloads',
   prowlarr: 'indexers',
@@ -162,14 +171,20 @@ function routeName(to: RouteLocationRaw | undefined): string | null {
   return typeof to.name === 'string' ? to.name : null;
 }
 
-/** Pages et services d'une entrée du menu, filles comprises. */
+/**
+ * Pages et services d'une entrée du menu, filles comprises. Une ligne à pages
+ * déclarées (`activeRoutes`) ne couvre que celles-ci, pas tout son service :
+ * la page des demandes de BookOrbit relève de Demandes, ses autres pages de
+ * Livres (#509).
+ */
 function scopeOf(item: DrawerServiceItem): { routes: Set<string>; services: Set<ServiceId> } {
-  const routes = new Set<string>(item.activeRoutes ?? []);
+  const routes = new Set<string>();
   const services = new Set<ServiceId>();
   for (const row of [item, ...(item.children ?? [])]) {
+    row.activeRoutes?.forEach((name) => routes.add(name));
     const name = routeName(row.to);
     if (name !== null) routes.add(name);
-    if (row.service !== undefined) services.add(row.service);
+    if (row.service !== undefined && row.activeRoutes === undefined) services.add(row.service);
   }
   return { routes, services };
 }
@@ -231,22 +246,34 @@ export function mobileNavItems(
   return items;
 }
 
-/** Vrai quand la page relève de l'entrée (hors Plus). */
-function itemMatches(item: MobileNavItem, route: RouteLocationNormalizedLoaded): boolean {
+/** Vrai quand la page est l'une de celles de l'entrée (bibliothèque comprise). */
+function routeMatches(item: MobileNavItem, route: RouteLocationNormalizedLoaded): boolean {
   if (item.library !== undefined) return libraryOfRoute(route) === item.library;
-  const name = typeof route.name === 'string' ? route.name : '';
-  if (item.routes.has(name)) return true;
+  return item.routes.has(typeof route.name === 'string' ? route.name : '');
+}
+
+/** Vrai quand la page relève d'un service de l'entrée (hors réglages). */
+function serviceMatches(item: MobileNavItem, route: RouteLocationNormalizedLoaded): boolean {
   if (route.meta.serviceSettings === true || item.services.size === 0) return false;
   const service = [...route.matched].reverse().find((record) => record.meta.service)?.meta.service;
   return service !== undefined && item.services.has(service);
 }
 
-/** Entrée active du dock pour une page : la première qui y correspond, sinon Plus. */
+/**
+ * Entrée active du dock pour une page : d'abord celle qui la nomme, puis
+ * celle de son service, sinon Plus (la page des demandes de BookOrbit allume
+ * Demandes même si Livres, qui couvre BookOrbit, est épinglé avant).
+ */
 export function mobileNavActive(
   route: RouteLocationNormalizedLoaded,
   items: readonly MobileNavItem[],
 ): MobileNavKey {
-  return items.find((item) => item.key !== 'more' && itemMatches(item, route))?.key ?? 'more';
+  const pinned = items.filter((item) => item.key !== 'more');
+  return (
+    pinned.find((item) => routeMatches(item, route))?.key ??
+    pinned.find((item) => serviceMatches(item, route))?.key ??
+    'more'
+  );
 }
 
 /**
