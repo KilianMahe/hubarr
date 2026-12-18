@@ -1,6 +1,6 @@
 {
   "name": "@hubarr/web",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "private": true,
   "description": "SPA Vue 3 de Hubarr.",
   "license": "AGPL-3.0-or-later",

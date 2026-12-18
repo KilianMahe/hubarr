@@ -573,6 +573,7 @@ function releaseDate(release: AudibleRelease): string {
                   target="_blank"
                   rel="noopener"
                   class="hb-list-card__link audible-release__link"
+                  data-test="audible-release-link"
                   :aria-label="t('audible.action.open')"
                   :title="t('audible.action.open')"
                   @click.stop
@@ -632,9 +633,17 @@ function releaseDate(release: AudibleRelease): string {
   text-align: start;
   cursor: pointer;
 }
+/* Lien externe en icône : zone tactile de 44 px centrée sur l'icône, sans
+   agrandir la ligne (marges négatives), toujours dans la même colonne. */
 .audible-release__link {
-  margin-inline-start: auto;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--hb-touch-target);
+  block-size: var(--hb-touch-target);
+  margin-block: calc((var(--hb-touch-target) - 20px) / -2);
+  overflow: visible;
+  border-radius: 50%;
 }
 /* Mêmes colonnes que la grille de la bibliothèque des Séries. */
 .audible-toolbar {

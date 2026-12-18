@@ -1635,6 +1635,12 @@ button.hb-nav-card__row:focus-visible {
   flex: 1 1 auto;
   min-width: 0;
 }
+/* Ce qui suit le titre (état, qualité, action) garde sa taille : seul le
+   titre rétrécit et s'ellipse, l'élément reste entier au bord droit. Le
+   `:not()` passe devant le `flex-shrink` scopé d'un composant (`QualityChip`). */
+.hb-list-card__line > .hb-list-card__title ~ :not(.hb-list-card__title) {
+  flex: none;
+}
 .hb-list-card__detail {
   overflow: hidden;
   color: rgb(var(--v-theme-muted));

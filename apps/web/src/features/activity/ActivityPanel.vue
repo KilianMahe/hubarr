@@ -5,7 +5,9 @@
 // `compact` (cartes de l'accueil, design/cinema/DESIGN.md §4 « En cours de
 // lecture »), une ligne de résumé puis, par lecture, l'affiche 64 × 96, le
 // titre, utilisateur · appareil · décision · débit et un rail de progression,
-// autant de lectures que la case en contient (`v-fit`).
+// autant de lectures que la case en contient (`v-fit`). En mode `tile`
+// (taille S de l'accueil sur mobile, ticket #587) : le nombre de lectures en
+// gros et, s'il y en a, le nombre de transcodages.
 import type { Activity, ActivityServiceId, ActivitySession } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -22,6 +24,8 @@ const props = defineProps<{
   compact?: boolean;
   /** Avec `compact`, case d'une rangée : sans ligne de résumé, affiche de 52 × 78. */
   dense?: boolean;
+  /** Avec `compact`, taille S sur mobile : nombre de lectures et de transcodages seuls. */
+  tile?: boolean;
   /** Titre de la section (« En cours de lecture »), suivi du résumé en chiffres tabulaires. */
   title?: string | undefined;
   /** Sans `compact`, nombre de cartes au plus (onglet Résumé de la page Activité). */
@@ -83,6 +87,28 @@ const titleOf = (session: ActivitySession) =>
       data-test="activity-error"
       >{{ t(errorKey(activity.error)) }}</v-alert
     >
+    <template v-else-if="compact && tile">
+      <p
+        v-if="activity.sessions.length === 0"
+        class="activity-panel__empty text-body-medium text-muted"
+      >
+        {{ t(emptyKey) }}
+      </p>
+      <p v-else class="activity-tile" data-test="activity-tile">
+        <span class="activity-tile__count"
+          ><span class="hb-figure hb-figure--xl" data-test="activity-tile-count">{{
+            activity.streamCount
+          }}</span>
+          {{ t('dashboard.plex.tile.streams', { count: activity.streamCount }) }}</span
+        >
+        <span
+          v-if="activity.transcodeCount > 0"
+          class="activity-tile__caption"
+          data-test="activity-tile-transcodes"
+          >{{ t('dashboard.plex.tile.transcodes', { count: activity.transcodeCount }) }}</span
+        >
+      </p>
+    </template>
     <template v-else-if="compact">
       <MetaLine v-if="!dense" class="mb-2" data-test="activity-summary">
         <span
@@ -167,6 +193,27 @@ const titleOf = (session: ActivitySession) =>
 .activity-panel--compact .activity-panel__empty {
   margin-block: auto;
   text-align: center;
+}
+/* Taille S : chiffre en Sora 40 posé en bas de la case, comme « Place
+   récupérable ». */
+.activity-tile {
+  display: flex;
+  flex-direction: column;
+  margin: auto 0 0;
+}
+.activity-tile__count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.activity-tile__caption {
+  overflow: hidden;
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .activity-head {
   display: flex;

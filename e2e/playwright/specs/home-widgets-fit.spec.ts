@@ -21,10 +21,10 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['trending', 6, 2, 3, ['m', 'l']],
   ['downloads', 6, 2, 4, ['m', 'l']],
   ['requests', 6, 1, 5, ['s', 'm', 'l']],
-  ['plex', 6, 1, 5, ['m', 'l']],
+  ['plex', 6, 1, 5, ['s', 'm', 'l']],
   ['health', 6, 1, 5, ['m', 'l']],
   ['disks', 6, 1, 5, ['m', 'l']],
-  ['emby', 6, 1, 5, ['m', 'l']],
+  ['emby', 6, 1, 5, ['s', 'm', 'l']],
   ['transmission', 6, 1, 5, ['s', 'm', 'l']],
   ['watchlist', 12, 2, 3, ['m', 'l']],
   ['recent', 12, 2, 3, ['m', 'l']],
@@ -33,16 +33,16 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['status', 6, 1, 5, ['m', 'l']],
   ['updates', 4, 1, 5, ['m', 'l']],
   ['truenas', 12, 1, 4, ['s', 'm', 'l']],
-  ['truenas_network', 6, 2, 4, ['m', 'l']],
+  ['truenas_network', 6, 1, 4, ['s', 'm', 'l']],
   ['watch_stats', 6, 1, 4, ['m', 'l']],
   ['my_requests', 6, 1, 5, ['m', 'l']],
   ['search', 6, 1, 1, ['s', 'm']],
   ['throughput', 6, 1, 4, ['s', 'm', 'l']],
   ['notifications', 6, 1, 5, ['m', 'l']],
   ['shortcuts', 6, 1, 4, ['m', 'l']],
-  ['jellyfin', 6, 1, 5, ['m', 'l']],
+  ['jellyfin', 6, 1, 5, ['s', 'm', 'l']],
   ['recommended', 12, 2, 3, ['m', 'l']],
-  ['storage_forecast', 6, 1, 5, ['m', 'l']],
+  ['storage_forecast', 6, 1, 5, ['s', 'm', 'l']],
   ['reclaimable', 4, 1, 5, ['s', 'm', 'l']],
   ['weekly_digest', 6, 1, 4, ['s', 'm', 'l']],
   ['subtitles', 4, 1, 5, ['s', 'm', 'l']],
@@ -147,4 +147,34 @@ test('widgets de l’accueil : aucun ne défile, quelle que soit sa taille', asy
     );
     expect(await scrollers(page), `${String(h)} rangée(s)`).toEqual([]);
   }
+});
+
+test('taille S sur mobile (#587) : nombre de lectures, volume le plus proche de la saturation', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'taille propre au mobile');
+  await showLayout(page, [
+    { id: 'plex', w: 6, h: 2, m: 's' },
+    { id: 'storage_forecast', w: 6, h: 2, m: 's' },
+  ]);
+  const activity = page.getByTestId('card-activity');
+  await expect(activity.getByTestId('activity-tile-count')).toHaveText(/^\d+$/);
+  await expect(activity.getByTestId('activity-row')).toHaveCount(0);
+  const storage = page.getByTestId('card-storage-forecast');
+  await expect(
+    storage.getByTestId('storage-forecast-tile').or(storage.getByTestId('storage-forecast-empty')),
+  ).toHaveCount(1);
+  await expect(storage.getByTestId('storage-forecast-row')).toHaveCount(0);
+});
+
+test('réseau TrueNAS en case compacte (#588) : débits entrant et sortant seuls', async ({
+  page,
+}) => {
+  await showLayout(page, [{ id: 'truenas_network', w: 6, h: 1, m: 's' }]);
+  const network = page.getByTestId('card-truenas-network');
+  await expect(network.getByTestId('truenas-network-tile-in')).toBeVisible();
+  await expect(network.getByTestId('truenas-network-tile-out')).toBeVisible();
+  await expect(network.getByTestId('interface-address')).toHaveCount(0);
+  expect(await scrollers(page)).toEqual([]);
 });

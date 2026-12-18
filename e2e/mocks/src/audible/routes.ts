@@ -15,8 +15,9 @@
 // Chaque tome a un résumé HTML, un éditeur, une durée et sa version (#532).
 // La recherche garde les fiches dont le titre et les auteurs contiennent tous
 // les mots demandés (`keywords`), ou dont un auteur contient `author`.
-// `POST /audible/__state` annonce un tome 4 (`{ "tome4": true }`) ou change la
-// date du tome 3 (`{ "tome3Date": "AAAA-MM-JJ" }`) ; `POST /audible/__reset`
+// `POST /audible/__state` annonce un tome 4 (`{ "tome4": true }`), change la
+// date du tome 3 (`{ "tome3Date": "AAAA-MM-JJ" }`) ou son titre
+// (`{ "tome3Title": "…" }`, titre très long de #589) ; `POST /audible/__reset`
 // rétablit le catalogue.
 
 import type { FastifyPluginAsync } from 'fastify';
@@ -32,9 +33,10 @@ export const AUDIBLE_COTES_ASIN = 'B0COTES001';
 
 interface State {
   tome3Date: string | null;
+  tome3Title: string | null;
   tome4: boolean;
 }
-const state: State = { tome3Date: null, tome4: false };
+const state: State = { tome3Date: null, tome3Title: null, tome4: false };
 
 const AUTHOR = [{ asin: 'B0AUTHOR01', name: 'Maëlle Kerbrat' }];
 const NARRATOR = [{ name: 'Jean Lefort' }];
@@ -66,7 +68,7 @@ function catalog(): Row[] {
   const tomes = [
     book('B0PHARE101', 'La Lanterne', '2024-03-01', series('1')),
     book('B0PHARE102', 'La Tempête', '2025-06-10', series('2')),
-    book('B0PHARE103', 'Le Dernier Gardien', state.tome3Date ?? day(60), {
+    book('B0PHARE103', state.tome3Title ?? 'Le Dernier Gardien', state.tome3Date ?? day(60), {
       ...series('3'),
       product_images: {},
     }),
@@ -148,12 +150,14 @@ const PIXEL = Buffer.from(
 export const audibleMock: FastifyPluginAsync = async (app) => {
   app.post('/__reset', async () => {
     state.tome3Date = null;
+    state.tome3Title = null;
     state.tome4 = false;
     return { ok: true };
   });
 
   app.post<{ Body: Partial<State> }>('/__state', async (request) => {
     if (typeof request.body.tome3Date === 'string') state.tome3Date = request.body.tome3Date;
+    if (typeof request.body.tome3Title === 'string') state.tome3Title = request.body.tome3Title;
     if (typeof request.body.tome4 === 'boolean') state.tome4 = request.body.tome4;
     return { ok: true };
   });

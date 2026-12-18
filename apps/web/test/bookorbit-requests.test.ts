@@ -6,6 +6,7 @@
 // demandes, aucune action pour un compte en lecture.
 
 import type { BookorbitRequest, BookorbitRequestsPage, BootstrapServices } from '@hubarr/shared';
+import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ADMIN,
@@ -197,6 +198,30 @@ describe('Demandes › BookOrbit', () => {
     await settle();
     expect(calls.find((call) => call.url.endsWith('/2/refuser'))?.body).toEqual({
       note: 'Déjà dans la bibliothèque',
+    });
+    wrapper.unmount();
+  });
+
+  it('refus : la note saisie dès l’ouverture garde le focus (#586)', async () => {
+    const { wrapper, calls } = await mount(page());
+    const rows = wrapper.findAll('[data-test="bookorbit-request"]');
+    await rows[1]?.get('[data-test="bookorbit-request-reject"]').trigger('click');
+    await flushPromises();
+    const note = document.querySelector<HTMLTextAreaElement>(
+      '[data-test="bookorbit-request-reject-note"] textarea',
+    );
+    if (!note) throw new Error('champ absent');
+    // Saisie avant le délai de `focus-cancel` : le focus reste sur la note.
+    note.focus();
+    await settle();
+    expect(document.activeElement).toBe(note);
+    note.value = 'Déjà lu';
+    note.dispatchEvent(new Event('input'));
+    await settle();
+    document.querySelector<HTMLElement>('[data-test="confirm"]')?.click();
+    await settle();
+    expect(calls.find((call) => call.url.endsWith('/2/refuser'))?.body).toEqual({
+      note: 'Déjà lu',
     });
     wrapper.unmount();
   });

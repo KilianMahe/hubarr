@@ -4,6 +4,18 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.6.2] - 2026-12-18
+
+### Added
+
+- Home: the **Current activity**, **Current Emby activity**, **Current Jellyfin activity** and **Storage forecast** widgets can now take size **S** on mobile. The activity widgets then show the number of streams in large type, with the number of transcodes below when there are any; the storage forecast shows the volume closest to filling up, with its usage, its bar and **Filling soon** or the estimated full date. They stay L by default.
+- Home: the **TrueNAS network** widget can now take size **S** on mobile and a single row on a computer, showing only the incoming and outgoing speeds of the main interface and its link state. It stays L by default on mobile.
+
+### Fixed
+
+- Confirmation dialogs that start on **Cancel** (rejecting a BookOrbit request) no longer move the focus away from the note field when typing starts right after the dialog opens, which could lose the note.
+- Audible, on mobile: in the **Upcoming** and **Releases** tabs, the **Open on Audible** link is no longer cut off by a long title. It now stays whole, at the same place on every row, with a larger touch area, and the title is shortened with an ellipsis instead. Status badges and actions at the end of a title line in other lists are no longer squeezed by a long title either.
+
 ## [2.6.1] - 2026-12-17
 
 ### Added
@@ -553,7 +565,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.6.1...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.6.2...main
+[2.6.2]: https://github.com/KilianMahe/hubarr/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/KilianMahe/hubarr/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/KilianMahe/hubarr/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/KilianMahe/hubarr/compare/v2.4.0...v2.5.0

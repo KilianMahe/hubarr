@@ -15,9 +15,11 @@
 // BookOrbit (jumeaux des tomes, `__audible-twins`), filtres « complets » et
 // « tomes manquants ». Ajout en deux étapes et modification en masse de la
 // surveillance depuis la bibliothèque (#544). État de la carte Audible dans
-// Paramètres › Services : celui de l'interrupteur, sans sonde (#563).
+// Paramètres › Services : celui de l'interrupteur, sans sonde (#563). Lien
+// « Ouvrir sur Audible » des onglets « À venir » et « Sorties » entier, dans la
+// carte et dans une même colonne malgré un titre très long, à 390 px (#589).
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { MOCKS_URL } from './env';
 
 test('Audible : rechercher, suivre une série, bibliothèque, fiches du suivi et d’un tome, Chaptarr, vérifier, ne plus suivre', async ({
@@ -327,4 +329,71 @@ test('Audible : la carte des paramètres montre « Activé », pas « Vérificat
   const state = page.locator('[data-service-card="audible"]').getByTestId('service-state');
   await expect(state).toHaveAttribute('data-status', 'downloaded');
   await expect(state).toHaveText('Activé');
+});
+
+test('Audible : lien « Ouvrir sur Audible » entier et aligné malgré un titre long (#589)', async ({
+  page,
+  request,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 390, height: 844 });
+  await request.post(`${MOCKS_URL}/audible/__state`, {
+    data: {
+      tome3Title:
+        'Reborn as a Space Mercenary: I Woke Up Piloting the Strongest Experimental Starship',
+    },
+  });
+  try {
+    await page.goto('/audible');
+    await page.getByTestId('audible-follow-open').filter({ visible: true }).click();
+    const search = page.getByTestId('audible-search-dialog');
+    await search.getByTestId('audible-search-input').locator('input').fill('Chroniques du Phare');
+    await search.getByTestId('audible-search-submit').click();
+    await search.getByTestId('audible-search-follow').click();
+    await search.getByTestId('audible-add-submit').click();
+    await expect(search).toBeHidden();
+
+    const box = async (locator: Locator) => {
+      const found = await locator.boundingBox();
+      expect(found).not.toBeNull();
+      return found ?? { x: 0, y: 0, width: 0, height: 0 };
+    };
+    // Lien entier (zone tactile de 44 px) et dans la carte de la liste.
+    const checkLink = async (row: Locator) => {
+      const link = row.getByTestId('audible-release-link');
+      await expect(link).toBeVisible();
+      const linkBox = await box(link);
+      const cardBox = await box(row.locator('xpath=ancestor::ul[1]'));
+      expect(linkBox.width).toBeGreaterThanOrEqual(44);
+      expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+      return linkBox;
+    };
+
+    await page.getByTestId('detail-tab-upcoming').click();
+    const upcoming = page.getByTestId('audible-upcoming');
+    await expect(upcoming).toHaveCount(1);
+    await expect(upcoming).toContainText('Tome 3 · Reborn as a Space Mercenary');
+    // Le titre s'arrête avant le lien (il s'ellipse au lieu de le repousser).
+    const upcomingLink = await checkLink(upcoming);
+    const title = await box(upcoming.locator('.audible-release__open'));
+    expect(title.x + title.width).toBeLessThanOrEqual(upcomingLink.x);
+
+    // Sorties : liens de toutes les lignes dans une même colonne.
+    await page.getByTestId('detail-tab-releases').click();
+    const releases = page.getByTestId('audible-release');
+    await expect(releases).toHaveCount(2);
+    const first = await checkLink(releases.nth(0));
+    const second = await checkLink(releases.nth(1));
+    expect(Math.abs(first.x - second.x)).toBeLessThan(1);
+
+    // Nettoyage : fin du suivi (rejoué d'un projet à l'autre).
+    await page.getByTestId('detail-tab-follows').click();
+    const row = page.getByTestId('audible-follow').filter({ hasText: 'Les Chroniques du Phare' });
+    await row.getByRole('button').first().click();
+    await page.getByTestId('audible-unfollow').filter({ visible: true }).click();
+    await page.getByTestId('confirm').click();
+    await expect(page).toHaveURL(/\/audible$/);
+  } finally {
+    await request.post(`${MOCKS_URL}/audible/__reset`);
+  }
 });

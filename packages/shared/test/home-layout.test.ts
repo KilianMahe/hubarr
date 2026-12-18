@@ -44,6 +44,12 @@ describe('gabarits des widgets', () => {
       'indexer_stats',
       'server_load',
       'request_tracking',
+      // Listes avec un rendu S, L par défaut (tickets #587 et #588).
+      'plex',
+      'emby',
+      'jellyfin',
+      'storage_forecast',
+      'truenas_network',
     ]);
     for (const id of HOME_WIDGETS) {
       const { m } = HOME_WIDGET_SIZES[id];
@@ -68,6 +74,9 @@ describe('gabarits des widgets', () => {
     expect(clampMobileSize('attention', 's')).toBe('l');
     expect(clampMobileSize('attention', 'm')).toBe('m');
     expect(clampMobileSize('throughput', 'x')).toBe('s');
+    expect(clampMobileSize('storage_forecast', 's')).toBe('s');
+    expect(clampMobileSize('plex', 'x')).toBe('l');
+    expect(clampMobileSize('truenas_network', 's')).toBe('s');
   });
 });
 

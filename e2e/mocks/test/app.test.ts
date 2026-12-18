@@ -1562,6 +1562,20 @@ describe('faux catalogue Audible', () => {
     await app.inject({ method: 'POST', url: '/audible/__reset' });
   });
 
+  it('titre du tome 3 remplacé puis rétabli (#589)', async () => {
+    const title = async () =>
+      (await audible('/fr/1.0/catalog/products/B0PHARE103')).json<{ product: { title: string } }>()
+        .product.title;
+    await app.inject({
+      method: 'POST',
+      url: '/audible/__state',
+      payload: { tome3Title: 'Un titre très long' },
+    });
+    expect(await title()).toBe('Un titre très long');
+    await app.inject({ method: 'POST', url: '/audible/__reset' });
+    expect(await title()).toBe('Le Dernier Gardien');
+  });
+
   it('livre du faux Chaptarr par titre et auteur, séries d’une autrice (#461)', async () => {
     const asins = async (query: string) =>
       (await audible(`/fr/1.0/catalog/products?${query}`))

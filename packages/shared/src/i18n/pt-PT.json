@@ -787,7 +787,11 @@
         "studio": "Estúdio:",
         "tech": "Transmissão"
       },
-      "progress": "Progresso de {title}"
+      "progress": "Progresso de {title}",
+      "tile": {
+        "streams": "{count, plural, one {reprodução} other {reproduções}}",
+        "transcodes": "{count, plural, one {# transcodificação} other {# transcodificações}}"
+      }
     },
     "emby": {
       "title": "Atividade atual do Emby",

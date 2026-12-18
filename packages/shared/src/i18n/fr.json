@@ -787,7 +787,11 @@
         "studio": "Studio :",
         "tech": "Flux"
       },
-      "progress": "Progression de {title}"
+      "progress": "Progression de {title}",
+      "tile": {
+        "streams": "{count, plural, one {lecture} other {lectures}}",
+        "transcodes": "{count, plural, one {# transcodage} other {# transcodages}}"
+      }
     },
     "emby": {
       "title": "Activité Emby en cours",

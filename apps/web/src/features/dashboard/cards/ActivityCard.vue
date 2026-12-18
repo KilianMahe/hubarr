@@ -18,7 +18,7 @@ import ActivityPanel from '../../activity/ActivityPanel.vue';
 import SessionDetailDialog from '../../activity/SessionDetailDialog.vue';
 import TautulliMetadataDialog from '../../activity/TautulliMetadataDialog.vue';
 import { LIVE_POLL_MS, dashboardApi, relativeDate } from '../dashboard-api';
-import { isOneRow, useWidgetSize } from '../widget-size';
+import { isMobileSmall, isOneRow, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 import { vFit } from '../../../app/fit';
 import { ACTIVITY_ROUTES } from '../../activity/activity-nav';
@@ -45,9 +45,11 @@ const query = useQuery({
   retry: false,
 });
 // Case d’une rangée (PC, ou S et M sur mobile) : lectures en cours seules,
-// sans onglets ni ligne de résumé, affiche réduite.
+// sans onglets ni ligne de résumé, affiche réduite ; en S, le seul nombre
+// de lectures et de transcodages (ticket #587).
 const size = useWidgetSize();
 const compact = computed(() => isOneRow(size.value));
+const small = computed(() => isMobileSmall(size.value));
 const tab = ref<'now' | 'recent' | null>(null);
 watch(
   () => query.data.value,
@@ -87,6 +89,7 @@ function openSession(item: ActivitySession): void {
       v-if="tab !== 'recent' || compact"
       compact
       :dense="compact"
+      :tile="small"
       :activity="query.data.value?.activity ?? undefined"
       :service="source"
       empty-key="dashboard.plex.empty"

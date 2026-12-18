@@ -131,7 +131,11 @@ test('demandes BookOrbit : sections, recherche, approbation et refus', async ({
   await dune.getByTestId('bookorbit-request-reject').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Refuser la demande « Dune » ?');
-  await dialog.getByTestId('bookorbit-request-reject-note').locator('textarea').fill('Déjà lu');
+  const rejectNote = dialog.getByTestId('bookorbit-request-reject-note').locator('textarea');
+  await rejectNote.fill('Déjà lu');
+  // Ni le focus porté sur « Annuler » à l'ouverture, ni la transition ne perdent la note (#586).
+  await expect(rejectNote).toBeFocused();
+  await expect(rejectNote).toHaveValue('Déjà lu');
   await dialog.getByTestId('confirm').click();
   await expect(page.getByTestId('toast').last()).toContainText('Demande « Dune » refusée.');
   await expect(rows.filter({ hasText: 'Dune' })).toHaveCount(0);

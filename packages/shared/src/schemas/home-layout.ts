@@ -142,6 +142,8 @@ export interface HomeWidgetSize {
 const COMPACT = { allowed: ['s', 'm', 'l'], default: 's' } as const;
 const LIST = { allowed: ['m', 'l'], default: 'l' } as const;
 const ROW = { allowed: ['m', 'l'], default: 'm' } as const;
+// Liste avec un rendu S (tickets #587 et #588) : L par défaut, comme les listes.
+const LIST_S = { allowed: ['s', 'm', 'l'], default: 'l' } as const;
 
 const size = (
   w: [number, number, number],
@@ -165,10 +167,10 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   trending: size([4, 12, 6], [2, 3, 2], ROW),
   downloads: size([4, 12, 6], [2, 4, 2]),
   requests: size([3, 12, 6], [1, 5, 1], COMPACT),
-  plex: size([4, 12, 6], [1, 5, 2]),
+  plex: size([4, 12, 6], [1, 5, 2], LIST_S),
   health: size([3, 12, 6], [1, 5, 2]),
   disks: size([3, 12, 6], [1, 5, 2]),
-  emby: size([4, 12, 6], [1, 5, 2]),
+  emby: size([4, 12, 6], [1, 5, 2], LIST_S),
   transmission: size([4, 12, 6], [1, 5, 1], COMPACT),
   watchlist: size([6, 12, 12], [2, 3, 2], ROW),
   recent: size([6, 12, 12], [2, 3, 2], ROW),
@@ -178,16 +180,16 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   status: size([3, 12, 6], [1, 5, 2]),
   updates: size([3, 12, 4], [1, 5, 2]),
   truenas: size([3, 12, 12], [1, 4, 2], COMPACT),
-  truenas_network: size([3, 12, 6], [2, 4, 2]),
+  truenas_network: size([3, 12, 6], [1, 4, 2], LIST_S),
   watch_stats: size([4, 12, 6], [1, 4, 2]),
   my_requests: size([4, 12, 6], [1, 5, 2]),
   search: size([3, 12, 6], [1, 1, 1], { allowed: ['s', 'm'], default: 'm' }),
   throughput: size([3, 12, 6], [1, 4, 1], COMPACT),
   notifications: size([4, 12, 6], [1, 5, 2]),
   shortcuts: size([3, 12, 6], [1, 4, 1]),
-  jellyfin: size([4, 12, 6], [1, 5, 2]),
+  jellyfin: size([4, 12, 6], [1, 5, 2], LIST_S),
   recommended: size([4, 12, 12], [2, 3, 2], ROW),
-  storage_forecast: size([3, 12, 6], [1, 5, 2]),
+  storage_forecast: size([3, 12, 6], [1, 5, 2], LIST_S),
   reclaimable: size([3, 12, 4], [1, 5, 2], COMPACT),
   weekly_digest: size([3, 12, 6], [1, 4, 2], COMPACT),
   subtitles: size([3, 12, 4], [1, 5, 2], COMPACT),
