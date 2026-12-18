@@ -191,6 +191,14 @@ const IFACE = {
     sent_bytes_rate: 58_500,
   },
 };
+/** Débits cumulés des disques (octets/s), même forme en 24.10 et 25.04+. */
+const DISKS = {
+  busy: 12.5,
+  read_ops: 310,
+  read_bytes: 84_000_000,
+  write_ops: 95,
+  write_bytes: 21_500_000,
+};
 const REALTIME = {
   cpu: {
     cpu: { usage: 23.5, temp: 48.2 },
@@ -207,6 +215,7 @@ const REALTIME = {
     arc_size: 8 * GIB,
   },
   interfaces: IFACE,
+  disks: DISKS,
 };
 const REALTIME_2410 = {
   cpu: {
@@ -219,6 +228,7 @@ const REALTIME_2410 = {
   memory: { classes: { arc: 8 * GIB, apps: 4 * GIB, unused: 4 * GIB }, extra: {} },
   virtual_memory: { total: 32 * GIB, available: 12 * GIB, percent: 62.5 },
   interfaces: IFACE,
+  disks: DISKS,
 };
 
 /** Une session : authentification puis appels ; `legacy` pour le protocole historique. */

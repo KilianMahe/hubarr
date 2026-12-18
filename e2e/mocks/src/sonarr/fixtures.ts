@@ -325,6 +325,26 @@ export const LOOKUP_CANDIDATES = [
   },
 ];
 
+/**
+ * Séries de la saison du faux AniList (#608), trouvées par la recherche : par
+ * id TVDB (indice de la table d'ids) ou par titre, avec leur première
+ * diffusion (celles du faux AniList sont en janvier 2027). « Hoshizora
+ * Kitchen » n'a que des candidats proches (même titre diffusé en 2019, autre
+ * titre) : ligne « à vérifier ».
+ */
+export const ANIME_LOOKUP_CANDIDATES = [
+  { title: 'Lantern of the Tides', year: 2027, firstAired: '2027-01-09', tvdbId: 91_001 },
+  { title: 'Castle in the Clouds', year: 2027, firstAired: '2027-01-11', tvdbId: 91_003 },
+  { title: 'Hoshizora Kitchen', year: 2019, firstAired: '2019-04-05', tvdbId: 91_004 },
+  { title: 'Hoshizora Kitchen Deluxe', year: 2027, firstAired: '2027-01-20', tvdbId: 91_005 },
+].map((candidate) => ({
+  ...candidate,
+  status: 'upcoming',
+  network: 'Neko',
+  genres: ['Animation'],
+  seriesType: 'standard',
+}));
+
 /** Releases d'une recherche interactive (épisode ou saison complète). */
 export function releasesFor(seasonNumber: number, episodeNumbers: number[], fullSeason: boolean) {
   const base = fullSeason

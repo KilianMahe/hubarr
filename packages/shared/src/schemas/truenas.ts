@@ -141,6 +141,18 @@ export const networkInterfaceSchema = z.object({
 });
 export type NetworkInterface = z.infer<typeof networkInterfaceSchema>;
 
+/**
+ * Débits de lecture et d'écriture cumulés de tous les disques du NAS
+ * (octets/s, `disks` de `reporting.realtime`, pool de démarrage compris) et
+ * dernière heure (un point toutes les 30 s).
+ */
+export const trueNasDiskIoSchema = z.object({
+  readRate: nullableNumber,
+  writeRate: nullableNumber,
+  history: z.array(z.object({ at: z.iso.datetime(), read: nullableNumber, write: nullableNumber })),
+});
+export type TrueNasDiskIo = z.infer<typeof trueNasDiskIoSchema>;
+
 /** `GET /api/truenas`. */
 export const trueNasOverviewSchema = z.object({
   /** Transport retenu (`null` : injoignable). */
@@ -181,6 +193,8 @@ export const trueNasOverviewSchema = z.object({
   }),
   /** Interfaces réseau : adresse IPv4, lien, débits (octets/s) et dernière heure. */
   interfaces: z.array(networkInterfaceSchema),
+  /** Débits des disques (optionnel : absent des réponses antérieures). */
+  diskIo: trueNasDiskIoSchema.optional(),
   pools: z.array(trueNasPoolSchema),
   disks: z.array(trueNasDiskDetailSchema),
   alerts: z.array(trueNasAlertSchema),

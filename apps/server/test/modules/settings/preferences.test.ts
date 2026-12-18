@@ -100,8 +100,8 @@ describe('préférences d’affichage', () => {
 });
 
 describe('mise en page du tableau de bord', () => {
-  it('ordre par défaut, tout visible ; 12 sections connues (files d’attente P5d.1, statistiques lot 13 ; la mise en avant est le bandeau fixe)', () => {
-    expect(DASHBOARD_SECTIONS).toHaveLength(12);
+  it('ordre par défaut, tout visible ; 11 sections connues (files d’attente P5d.1, statistiques lot 13 ; la mise en avant est le bandeau fixe)', () => {
+    expect(DASHBOARD_SECTIONS).toHaveLength(11);
     expect(DASHBOARD_SECTIONS.slice(0, 4)).toEqual(['queue', 'upcoming', 'trending', 'downloads']);
     expect(readDashboardLayout(database.db)).toEqual(
       DASHBOARD_SECTIONS.map((key) => ({ key, visible: true })),
@@ -115,7 +115,7 @@ describe('mise en page du tableau de bord', () => {
     });
     const layout = readDashboardLayout(database.db);
     expect(layout.slice(0, 3).map((row) => row.key)).toEqual(['recent', 'health', 'queue']);
-    expect(layout).toHaveLength(12);
+    expect(layout).toHaveLength(11);
     expect(layout.find((row) => row.key === 'plex')?.visible).toBe(false);
     // Ordre de l'original (chaîne « a,b ») toujours lu.
     setSetting(database.db, 'dashboard_section_order', 'trending, upcoming');
@@ -168,12 +168,12 @@ describe('routes', () => {
   it('POST dashboard-layout (mode édition du dashboard)', async () => {
     const response = await browser.post('/api/admin/settings/dashboard-layout', {
       order: ['trending', 'upcoming'],
-      hidden: ['emby'],
+      hidden: ['disks'],
     });
     expect(response.json()).toEqual({ ok: true });
     const layout = readDashboardLayout(database.db);
     expect(layout[0]?.key).toBe('trending');
-    expect(layout.find((row) => row.key === 'emby')?.visible).toBe(false);
+    expect(layout.find((row) => row.key === 'disks')?.visible).toBe(false);
   });
 
   it('reset-display : préférences et mise en page par défaut, services intacts', async () => {

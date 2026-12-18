@@ -20,6 +20,7 @@ import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { createHubarrVuetify } from '../src/app/plugins/vuetify';
 import ActivityPanel from '../src/features/activity/ActivityPanel.vue';
 import StorageForecastCard from '../src/features/dashboard/cards/StorageForecastCard.vue';
+import TrueNasDiskIoCard from '../src/features/dashboard/cards/TrueNasDiskIoCard.vue';
 import TrueNasNetworkCard from '../src/features/dashboard/cards/TrueNasNetworkCard.vue';
 import WidgetSizeProvider from '../src/features/dashboard/WidgetSizeProvider.vue';
 import type { WidgetSize } from '../src/features/dashboard/widget-size';
@@ -42,7 +43,6 @@ function mountPanel(activity: Activity): VueWrapper {
     global: { plugins: [i18n, vuetify.plugin] },
     props: {
       activity,
-      service: 'tautulli',
       emptyKey: 'dashboard.plex.empty',
       compact: true,
       tile: true,
@@ -77,7 +77,7 @@ describe('lectures en cours, taille S', () => {
   it('aucune lecture : le message vide', () => {
     const wrapper = mountPanel({ ...ACTIVITY, streamCount: 0, directPlayCount: 0, sessions: [] });
     expect(wrapper.find('[data-test="activity-tile"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('No active Plex streams');
+    expect(wrapper.text()).toContain('Nothing playing');
   });
 });
 
@@ -200,25 +200,30 @@ function iface(overrides: Partial<Interface>): Interface {
     ...overrides,
   };
 }
-function mountNetwork(
-  size: WidgetSize,
-  interfaces: Interface[],
-  error: TrueNasOverview['error'] = null,
-): Promise<VueWrapper> {
-  const overview: TrueNasOverview = {
+/** Aperçu TrueNAS minimal, complété par `overrides`. */
+function trueNasOverview(overrides: Partial<TrueNasOverview>): TrueNasOverview {
+  return {
     transport: 'legacy',
     insecure: false,
-    error,
+    error: null,
     system: null,
     cpu: { usage: 12, temperature: null, threads: [], temperatures: [] },
     memory: { total: 100, used: 50, free: 50, zfsCache: null, services: null },
-    interfaces,
+    interfaces: [],
     pools: [],
     disks: [],
     alerts: [],
     settings: { cpuPercent: 90, memoryPercent: 90, minutes: 10, hiddenInterfaces: [] },
     clearErrors: 'off',
+    ...overrides,
   };
+}
+function mountNetwork(
+  size: WidgetSize,
+  interfaces: Interface[],
+  error: TrueNasOverview['error'] = null,
+): Promise<VueWrapper> {
+  const overview = trueNasOverview({ interfaces, error });
   return mountCard(TrueNasNetworkCard, size, { 'GET /api/truenas': () => ({ body: overview }) });
 }
 
@@ -263,5 +268,48 @@ describe('réseau TrueNAS, case compacte', () => {
     wrapper = await mountNetwork(SMALL, [iface({ hidden: true })]);
     expect(wrapper.text()).toContain('No network interface shown.');
     expect(wrapper.find('[data-test="truenas-network-tile"]').exists()).toBe(false);
+  });
+});
+
+const DISK_IO: NonNullable<TrueNasOverview['diskIo']> = {
+  readRate: 84 * 1024 ** 2,
+  writeRate: 2.5 * 1024 ** 2,
+  history: [{ at: '2026-11-30T12:00:00.000Z', read: 1000, write: 2000 }],
+};
+function mountDiskIo(size: WidgetSize, overrides: Partial<TrueNasOverview>): Promise<VueWrapper> {
+  const overview = trueNasOverview(overrides);
+  return mountCard(TrueNasDiskIoCard, size, { 'GET /api/truenas': () => ({ body: overview }) });
+}
+
+describe('disques TrueNAS (#605)', () => {
+  it('taille S : débits de lecture et d’écriture seuls', async () => {
+    const wrapper = await mountDiskIo(SMALL, { diskIo: DISK_IO });
+    const tile = wrapper.get('[data-test="truenas-disk-io-tile"]');
+    expect(tile.get('[data-test="truenas-disk-io-tile-read"]').text()).toMatch(
+      /^↓\s*Read\s*84(\.0)?\s*MB\/s$/,
+    );
+    expect(tile.get('[data-test="truenas-disk-io-tile-write"]').text()).toMatch(
+      /^↑\s*Write\s*2\.5\s*MB\/s$/,
+    );
+    expect(wrapper.find('[data-test="truenas-disk-io"]').exists()).toBe(false);
+  });
+
+  it('taille L : débits et courbe ; débit inconnu : tiret', async () => {
+    const wrapper = await mountDiskIo(LARGE, { diskIo: { ...DISK_IO, writeRate: null } });
+    const details = wrapper.get('[data-test="truenas-disk-io"]');
+    expect(details.get('[data-test="disk-io-read"]').text()).toMatch(/^84(\.0)? MB\/s$/);
+    expect(details.get('[data-test="disk-io-write"]').text()).toBe('—');
+    expect(details.find('svg').exists()).toBe(true);
+  });
+
+  it('sans historique : courbe en cours de collecte', async () => {
+    const wrapper = await mountDiskIo(LARGE, { diskIo: { ...DISK_IO, history: [] } });
+    expect(wrapper.get('[data-test="truenas-disk-io"]').text()).toContain('Chart being collected');
+  });
+
+  it('TrueNAS injoignable : le message, sans débits', async () => {
+    const wrapper = await mountDiskIo(SMALL, { diskIo: DISK_IO, error: 'network' });
+    expect(wrapper.text()).toContain('TrueNAS is unreachable.');
+    expect(wrapper.find('[data-test="truenas-disk-io-tile"]').exists()).toBe(false);
   });
 });

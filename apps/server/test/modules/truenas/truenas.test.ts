@@ -48,6 +48,9 @@ import {
 import { EMAIL, PASSWORD, noDns } from '../movies/radarr-env';
 
 const KEY = '1-secretkey';
+/** Débits cumulés des disques (octets/s). */
+const DISK_IO = { busy: 5, read_bytes: 8000, write_bytes: 2000, read_ops: 4, write_ops: 1 };
+
 /** Deux interfaces : leurs débits s'additionnent dans l'historique. */
 const NET = {
   eth0: { link_state: 'LINK_STATE_UP', received_bytes_rate: 1000, sent_bytes_rate: 3000 },
@@ -192,6 +195,7 @@ describe('normalisation', () => {
         interfaces: {
           eth0: { link_state: 'LINK_STATE_UP', received_bytes_rate: 100, sent_bytes_rate: 200 },
         },
+        disks: { busy: 3, read_bytes: 4096, write_bytes: 1024, read_ops: 2, write_ops: 1 },
       }),
     ).toEqual({
       cpu: { usage: 12.3, temperature: 45.7, threads: [10, 30], temperatures: [44, 47] },
@@ -203,6 +207,7 @@ describe('normalisation', () => {
         services: 24 * GIB,
       },
       interfaces: { eth0: { linkUp: true, inRate: 100, outRate: 200 } },
+      disks: { readRate: 4096, writeRate: 1024 },
     });
   });
 
@@ -228,6 +233,8 @@ describe('normalisation', () => {
         services: 16 * GIB,
       },
       interfaces: {},
+      // Sans `disks` : débits inconnus.
+      disks: { readRate: null, writeRate: null },
     });
   });
 
@@ -379,6 +386,7 @@ async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake
                 memory: { classes: { arc: 2 * GIB } },
                 virtual_memory: { total: 16 * GIB, available: 4 * GIB },
                 interfaces: NET,
+                disks: DISK_IO,
               }
             : {
                 cpu: { cpu: { usage: state.cpu, temp: 50 } },
@@ -388,6 +396,7 @@ async function fakeTrueNas(options: { legacyOnly?: boolean } = {}): Promise<Fake
                   arc_size: 2 * GIB,
                 },
                 interfaces: NET,
+                disks: DISK_IO,
               };
           send(
             legacy
@@ -624,6 +633,11 @@ describe('service', () => {
       system: { hostname: 'nas', version: '24.10.2', uptimeSeconds: 3600, cores: 8 },
       cpu: { usage: 23.5, temperature: 50 },
       memory: { total: 16 * GIB, used: 12 * GIB },
+      diskIo: {
+        readRate: 8000,
+        writeRate: 2000,
+        history: [{ read: 8000, write: 2000 }],
+      },
       // Capacité utile du dataset racine, pas la taille brute du pool (1000).
       pools: [
         {
@@ -653,6 +667,7 @@ describe('service', () => {
       transport: 'legacy',
       cpu: { usage: 23.5, temperature: 50 },
       memory: { total: 16 * GIB, used: 12 * GIB },
+      diskIo: { readRate: 8000, writeRate: 2000 },
     });
   });
 

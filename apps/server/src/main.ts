@@ -15,6 +15,7 @@ import { setPlexTvOrigin } from './integrations/plex-tv/client';
 import { setPushoverApiOrigin } from './integrations/notify/pushover';
 import { setWebPushAllowHttp } from './integrations/notify/webpush';
 import { setTmdbApiOrigin } from './integrations/tmdb/origin';
+import { setAnilistApiOrigin } from './integrations/anilist/origin';
 import { setAudibleApiOrigin } from './integrations/audible/origin';
 
 async function start() {
@@ -42,6 +43,7 @@ const existing = (relative: string): string | undefined => {
 };
 setTmdbApiOrigin(env.HUBARR_TMDB_API_URL);
 setAudibleApiOrigin(env.HUBARR_AUDIBLE_API_URL);
+setAnilistApiOrigin(env.HUBARR_ANILIST_API_URL);
 setGithubApiOrigin(env.HUBARR_GITHUB_API_URL);
 setPlexTvOrigin(env.HUBARR_PLEX_TV_URL);
 setPushoverApiOrigin(env.HUBARR_PUSHOVER_API_URL);

@@ -1,43 +1,37 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// Activité en cours (`_plex_activity.html.twig`) : Tautulli, ou Tracearr selon
-// la préférence ; onglets « En cours » / « Récemment vus » (le premier par
-// défaut s'il y a des flux, le choix est gardé entre deux relectures), relu
-// toutes les 10 s (onglet visible). Une lecture en cours ouvre la même fenêtre
-// que la page de la source : détail de la lecture (Tracearr) ou métadonnées
-// Plex (Tautulli) ; un titre récemment vu ouvre l'aperçu TMDB quand il est connu.
-// Les deux listes s'ajustent à la case (`v-fit`) sans défiler.
-import { resolveActivitySource, type ActivitySession } from '@hubarr/shared';
+// Activité média en cours (#603) : lectures en cours fusionnées et
+// dédoublonnées de toutes les sources que le compte lit (Tracearr, Tautulli,
+// Plex, Emby, Jellyfin), comme l'onglet « En cours » de la page Activité, et
+// dernières lectures de l'historique fusionné. Onglets « En cours » / « Vus
+// récemment » (le premier par défaut s'il y a des lectures, le choix est gardé
+// entre deux relectures), relu à la cadence des lectures (onglet visible).
+// Une lecture en cours ouvre son détail, une lecture passée celui de
+// l'historique, comme sur la page Activité. Les deux listes s'ajustent à la
+// case (`v-fit`) sans défiler.
+import type { HubPlay, HubSession } from '@hubarr/shared';
 import { msPlayCircleFill } from '../../../components/symbols';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { openQuickLook } from '../../../app/overlays';
-import { useSessionStore } from '../../../app/stores/session';
 import ActivityPanel from '../../activity/ActivityPanel.vue';
+import PlayDetailDialog from '../../activity/PlayDetailDialog.vue';
 import SessionDetailDialog from '../../activity/SessionDetailDialog.vue';
-import TautulliMetadataDialog from '../../activity/TautulliMetadataDialog.vue';
+import { hubActivity } from '../../activity/activity-hub';
 import { LIVE_POLL_MS, dashboardApi, relativeDate } from '../dashboard-api';
 import { isMobileSmall, isOneRow, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
 import { vFit } from '../../../app/fit';
 import { ACTIVITY_ROUTES } from '../../activity/activity-nav';
 import { useLiveQuery } from '../../../app/live';
-import { isConfigured } from '../../../app/services';
 
 const { t } = useI18n();
-const session = useSessionStore();
 const query = useQuery({
   queryKey: ['dashboard', 'activity'],
   queryFn: ({ signal }) => dashboardApi.activity(signal),
-  // Relue à chaque relève du sujet de la source (lecture partagée côté serveur).
+  // Plusieurs sources : pas de sujet unique, relecture à la cadence des lectures.
   refetchInterval: useLiveQuery({
-    topic: () => {
-      const source = resolveActivitySource(session.preferences.display_activity_source, (id) =>
-        isConfigured(session.services, id),
-      );
-      return source === null ? null : `activity.${source}`;
-    },
+    topic: null,
     queryKey: ['dashboard', 'activity'],
     fallbackMs: LIVE_POLL_MS,
     family: 'playback',
@@ -54,28 +48,28 @@ const tab = ref<'now' | 'recent' | null>(null);
 watch(
   () => query.data.value,
   (data) => {
-    if (data && tab.value === null)
-      tab.value = (data.activity?.streamCount ?? 0) > 0 ? 'now' : 'recent';
+    if (data && tab.value === null) tab.value = data.now.streamCount > 0 ? 'now' : 'recent';
   },
 );
-const source = computed(() => query.data.value?.source ?? 'tautulli');
+const activity = computed(() => hubActivity(query.data.value?.now));
 const ago = (seconds: number) => {
   const rel = relativeDate(new Date(seconds * 1000).toISOString(), new Date());
   return rel ? t(rel.key, rel.count === undefined ? {} : { count: rel.count }) : '';
 };
-const detail = ref<ActivitySession | null>(null);
-const metadataKey = ref<string | null>(null);
-function openSession(item: ActivitySession): void {
-  if (source.value === 'tautulli') {
-    if (item.ratingKey) metadataKey.value = item.ratingKey;
-  } else detail.value = item;
-}
+const playTitle = (item: HubPlay) =>
+  item.showTitle
+    ? `${item.showTitle}${item.episodeCode ? ` · ${item.episodeCode}` : ''}`
+    : (item.title ?? t('dashboard.plex.unknown_title'));
+const playSubtitle = (item: HubPlay) =>
+  [item.userName, ago(item.stoppedAt ?? item.startedAt)].filter(Boolean).join(' · ');
+const detail = ref<HubSession | null>(null);
+const play = ref<HubPlay | null>(null);
 </script>
 
 <template>
   <DashCard
     v-if="query.data.value?.available !== false"
-    :title="t(source === 'tracearr' ? 'dashboard.plex.title_tracearr' : 'dashboard.plex.title')"
+    :title="t('dashboard.plex.title')"
     :icon="msPlayCircleFill"
     :to="{ name: ACTIVITY_ROUTES.now.name }"
     :link-label="t('dashboard.plex.open_cta')"
@@ -90,10 +84,9 @@ function openSession(item: ActivitySession): void {
       compact
       :dense="compact"
       :tile="small"
-      :activity="query.data.value?.activity ?? undefined"
-      :service="source"
+      :activity="activity"
       empty-key="dashboard.plex.empty"
-      @open="openSession"
+      @open="(s) => (detail = s as HubSession)"
     />
     <template v-else>
       <p
@@ -106,20 +99,13 @@ function openSession(item: ActivitySession): void {
            jamais, les onglets gardent leur hauteur. -->
       <v-list v-else v-fit.floor density="compact" class="bg-transparent pa-0">
         <v-list-item
-          v-for="(item, i) in query.data.value?.history ?? []"
-          :key="i"
-          :title="
-            item.grandparentTitle
-              ? `${item.grandparentTitle} · ${item.episodeCode ?? ''}`
-              : (item.title ?? t('dashboard.plex.unknown_title'))
-          "
-          :subtitle="`${item.userDisplayName ?? ''} · ${ago(item.watchedAt)}`"
+          v-for="item in query.data.value?.history ?? []"
+          :key="item.id"
+          :title="playTitle(item)"
+          :subtitle="playSubtitle(item)"
           class="px-0"
-          @click="
-            item.quickLook?.type && item.quickLook.id
-              ? openQuickLook({ kind: 'tmdb', type: item.quickLook.type, id: item.quickLook.id })
-              : undefined
-          "
+          data-test="activity-recent-row"
+          @click="play = item"
         >
           <template #prepend>
             <v-avatar rounded="sm" size="40" color="surface-alt"
@@ -129,7 +115,13 @@ function openSession(item: ActivitySession): void {
         </v-list-item>
       </v-list>
     </template>
-    <SessionDetailDialog :session="detail" terminable @close="detail = null" />
-    <TautulliMetadataDialog :rating-key="metadataKey" @close="metadataKey = null" />
+    <SessionDetailDialog
+      :session="detail"
+      :terminable="detail?.terminateId !== null && detail?.terminateId !== undefined"
+      :terminate-id="detail?.terminateId ?? null"
+      :rating-source="detail?.ratingSource ?? null"
+      @close="detail = null"
+    />
+    <PlayDetailDialog :play="play" @close="play = null" />
   </DashCard>
 </template>

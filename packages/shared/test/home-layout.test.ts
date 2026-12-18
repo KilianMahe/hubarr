@@ -46,10 +46,9 @@ describe('gabarits des widgets', () => {
       'request_tracking',
       // Listes avec un rendu S, L par défaut (tickets #587 et #588).
       'plex',
-      'emby',
-      'jellyfin',
       'storage_forecast',
       'truenas_network',
+      'truenas_disk_io',
     ]);
     for (const id of HOME_WIDGETS) {
       const { m } = HOME_WIDGET_SIZES[id];
@@ -77,6 +76,7 @@ describe('gabarits des widgets', () => {
     expect(clampMobileSize('storage_forecast', 's')).toBe('s');
     expect(clampMobileSize('plex', 'x')).toBe('l');
     expect(clampMobileSize('truenas_network', 's')).toBe('s');
+    expect(clampMobileSize('truenas_disk_io', 's')).toBe('s');
   });
 });
 
@@ -137,6 +137,36 @@ describe('normalizeHomeLayout', () => {
         { id: 'recent', w: 12, h: 3, m: 'm' },
       ],
     });
+  });
+
+  it('Emby et Jellyfin retirés : remplacés par « Activité média en cours » (#603)', () => {
+    expect(
+      normalizeHomeLayout({
+        version: 2,
+        widgets: [
+          { id: 'queue', w: 6, h: 2, m: 'l' },
+          { id: 'emby', w: 8, h: 3, m: 's' },
+          { id: 'jellyfin', w: 4, h: 2, m: 'm' },
+        ],
+      }),
+    ).toEqual({
+      version: 2,
+      widgets: [
+        { id: 'queue', w: 6, h: 2, m: 'l' },
+        { id: 'plex', w: 8, h: 3, m: 's' },
+      ],
+    });
+    // Le widget déjà présent garde sa place et sa taille.
+    expect(
+      normalizeHomeLayout({
+        version: 2,
+        widgets: [
+          { id: 'plex', w: 6, h: 2, m: 'l' },
+          { id: 'emby', w: 8, h: 3, m: 's' },
+        ],
+      })?.widgets,
+    ).toEqual([{ id: 'plex', w: 6, h: 2, m: 'l' }]);
+    expect(normalizeHomeLayout({ version: 2, widgets: [{ id: 'toString' }] })?.widgets).toEqual([]);
   });
 
   it('refuse une disposition illisible ou d’une autre version', () => {

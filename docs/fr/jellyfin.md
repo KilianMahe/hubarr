@@ -1,6 +1,6 @@
 # Connecter Jellyfin
 
-Hubarr lit les sessions de votre serveur [Jellyfin](https://jellyfin.org) : lectures en cours, Direct Play ou transcodage, bande passante répartie entre réseau local et Internet. Elles s'affichent dans le widget **Activité Jellyfin** du tableau de bord et dans la page [Activité](./activite.md), fusionnées avec les autres sources. Jellyfin 10.9 ou suivant est requis.
+Hubarr lit les sessions de votre serveur [Jellyfin](https://jellyfin.org) : lectures en cours, Direct Play ou transcodage, bande passante répartie entre réseau local et Internet. Elles s'affichent dans le widget **Activité média en cours** du tableau de bord et dans la page [Activité](./activite.md), fusionnées avec les autres sources. Jellyfin 10.9 ou suivant est requis.
 
 ## Dans la page Activité
 

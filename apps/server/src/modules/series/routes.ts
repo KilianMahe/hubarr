@@ -44,7 +44,6 @@ import {
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { libraryInfo } from '../arr/library-info';
-import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
 import { isUpstreamError } from '../../integrations/http';
 import {
@@ -59,6 +58,7 @@ import { fileMissesLanguage } from '../media/track-languages';
 import { commandStatusOf } from '../movies/routes';
 import { sonarrClient } from '../services/clients';
 import { readResolvedPreferences } from '../settings/preferences';
+import { addSeriesByTvdbId } from './add';
 import {
   SERIES_BASE,
   SONARR_BASE,
@@ -239,37 +239,11 @@ export const seriesRoutes: FastifyPluginAsync = async (instance) => {
       },
     },
     async (request) => {
-      const sonarr = clientOf(request);
-      const body = request.body;
-      const raw = (await sonarr.rawLookup(`tvdb:${body.tvdbId}`))[0];
-      if (raw === undefined) {
-        throw new ApiError(404, 'NOT_FOUND', {
-          service: 'sonarr',
-          details: { reason: 'media.api.series_not_found' },
-        });
-      }
-      // Issue #5 : choix du client, sinon profil de l'instance, sinon celui de
-      // la recherche, sinon 1 ; 0 vaut « absent ».
-      const qualityProfileId =
-        [
-          body.qualityProfileId,
-          defaultQualityProfileIdOf(sonarrInstance(request)) ?? 0,
-          raw.qualityProfileId ?? 0,
-        ].find((id) => id > 0) ?? 1;
-      const series = await sonarr.addSeries({
-        ...raw,
-        qualityProfileId,
-        rootFolderPath: body.rootFolderPath,
-        monitored: body.monitored,
-        seasonFolder: body.seasonFolder,
-        seriesType: body.seriesType ?? raw.seriesType ?? 'standard',
-        ...(body.tags === undefined ? {} : { tags: body.tags }),
-        addOptions: {
-          monitor: body.monitor,
-          searchForMissingEpisodes: body.searchForMissing,
-          searchForCutoffUnmetEpisodes: false,
-        },
-      });
+      const series = await addSeriesByTvdbId(
+        clientOf(request),
+        sonarrInstance(request),
+        request.body,
+      );
       invalidateSeries(instance, request);
       auditTarget(request, { id: series.id, label: series.title });
       return { ok: true as const, series };

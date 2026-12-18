@@ -8,7 +8,8 @@
 // - `reporting.realtime` : processeur (`cpu.cpu.usage` / `cpu.cpu.temp` en
 //   25.04+ ; `cpu.average.usage` et `cpu.temperature_celsius` en 24.10),
 //   mémoire (`memory.physical_memory_total` / `_available` en 25.04+ ;
-//   `virtual_memory.total` / `.available` de psutil en 24.10) ;
+//   `virtual_memory.total` / `.available` de psutil en 24.10), débits
+//   cumulés des disques (`disks.read_bytes` / `.write_bytes`, octets/s) ;
 // - `disk.query` et `disk.temperatures` : détail de chaque disque.
 
 import {
@@ -193,11 +194,12 @@ export interface RealtimeInterface {
   outRate: number | null;
 }
 
-/** Processeur, mémoire et interfaces d'un événement `reporting.realtime`. */
+/** Processeur, mémoire, interfaces et disques d'un événement `reporting.realtime`. */
 export function normalizeRealtime(raw: unknown): {
   cpu: TrueNasOverview['cpu'];
   memory: TrueNasOverview['memory'];
   interfaces: Record<string, RealtimeInterface>;
+  disks: { readRate: number | null; writeRate: number | null };
 } {
   const fields = isRecord(raw) ? raw : {};
   const cpu = isRecord(fields.cpu) ? fields.cpu : {};
@@ -265,6 +267,8 @@ export function normalizeRealtime(raw: unknown): {
       };
     }
   }
+  // Disques : débits cumulés de tous les disques (octets/s).
+  const disks = isRecord(fields.disks) ? fields.disks : {};
   return {
     cpu: { usage: round1(usage), temperature: round1(temperature), threads, temperatures },
     memory: {
@@ -275,6 +279,7 @@ export function normalizeRealtime(raw: unknown): {
       services,
     },
     interfaces,
+    disks: { readRate: num(disks.read_bytes), writeRate: num(disks.write_bytes) },
   };
 }
 

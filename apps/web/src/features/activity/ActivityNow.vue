@@ -42,7 +42,6 @@ const mediaServers = computed(() =>
     <SourcesDownAlert :states="now.data.value?.sources" />
     <ActivityPanel
       :activity="activity"
-      service="tracearr"
       empty-key="activity.hub.now_empty"
       :title="t('activity.now_playing')"
       class="mb-8"

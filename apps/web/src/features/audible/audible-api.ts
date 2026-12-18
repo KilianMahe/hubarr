@@ -426,6 +426,29 @@ export function upcomingReleases(
   return [...dated, ...undated].slice(0, limit);
 }
 
+/** Jusqu'à combien de jours une sortie à venir s'affiche en décompte (un mois). */
+export const AUDIBLE_COUNTDOWN_DAYS = 30;
+
+/**
+ * Décompte d'une sortie datée « AAAA-MM-JJ » (« dans 20 jours », « demain »,
+ * « aujourd'hui ») si elle tombe dans les `AUDIBLE_COUNTDOWN_DAYS` jours, en
+ * jours du calendrier local ; sinon `null` (date affichée telle quelle).
+ */
+export function releaseCountdown(
+  date: string | null,
+  locale: string,
+  now: Date = new Date(),
+): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? '');
+  if (match === null) return null;
+  const [, year, month, day] = match;
+  const target = Date.UTC(Number(year), Number(month) - 1, Number(day));
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((target - today) / 86_400_000);
+  if (days < 0 || days > AUDIBLE_COUNTDOWN_DAYS) return null;
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
+}
+
 /**
  * Explication du statut d'un tome cherché automatiquement (#512) : « en
  * recherche », ou motif du dernier essai et prochain essai (ou abandon).

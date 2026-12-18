@@ -4,6 +4,28 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-18
+
+### Added
+
+- Discover: new **Anime season** tab, which imports a season's new TV anime from AniList into Sonarr. Pick the season, the year and the instance, check the new series (checked by default), choose the right Sonarr series for those to review, set the quality profile, root folder and immediate search, then import in one click and read the report of each imported series (added, already present, or failed with the reason). Series already in Sonarr are listed but never imported; a sequel whose original series is missing from Sonarr can be checked to add that whole series with every season monitored (choosing among Sonarr candidates when the original series is unknown); **Hide what's already in Sonarr** removes the latter from the list, along with the sequels of series you already follow; each sequel shows whether its original series is in Sonarr. Series are matched through the anime-lists ids table, whose ids are only kept once confirmed by the library or by a close title or first air date, or else through a Sonarr title search that checks the first air date; a series already in Sonarr is recognized by its TVDB, IMDb or TMDB id, even when the table's TVDB id is outdated. Candidates to review show their first air date. **Save** remembers the Sonarr series chosen for an anime to review, so later previews match it directly; **Saved matches** lists them for every season and Sonarr instance, and forgets any of them.
+- Home: new **TrueNAS disks** widget showing the combined read and write speeds of all the NAS disks, with their last-hour chart. On a single row (or size **S** on mobile), it shows only the two speeds.
+
+### Changed
+
+- Home: the **Current media activity** widget (formerly **Current activity**) now gathers the streams playing on Plex, Emby and Jellyfin, merged and deduplicated as on the **Now playing** tab of the **Activity** page, from every source your account can read (Tracearr, Tautulli, Plex, Emby, Jellyfin). Its **Recently watched** tab shows the latest plays of the merged history (Tracearr, Tautulli, Plex), and a past play opens the same details as on the Activity page. It is offered as soon as one of these sources is readable.
+- Audible: in the **Upcoming** tab, a book released within a month shows a countdown (**in 20 days**, **tomorrow**, **today**) instead of its date, which appears on hover.
+
+### Removed
+
+- Home: the **Current Emby activity** and **Current Jellyfin activity** widgets, now part of **Current media activity**. A saved home layout that contained them shows **Current media activity** in their place, unless it is already there.
+
+### Fixed
+
+- Home: in the activity widget, the summary line (streams, Direct Play, transcodes, bandwidth) is no longer squashed under the tabs when the widget is two rows high.
+- Home: poster rows of the same size now show posters of the same size: **Today's releases**, **Trending this week** and **This week**, whose header holds a link, had smaller posters than **Recently added to your library**.
+- Home: on mobile, the **TrueNAS network** widget at size **L** shows its last-hour chart again, instead of leaving an empty space under the speeds.
+
 ## [2.6.2] - 2026-12-18
 
 ### Added
@@ -565,7 +587,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.6.2...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.7.0...main
+[2.7.0]: https://github.com/KilianMahe/hubarr/compare/v2.6.2...v2.7.0
 [2.6.2]: https://github.com/KilianMahe/hubarr/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/KilianMahe/hubarr/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/KilianMahe/hubarr/compare/v2.5.0...v2.6.0

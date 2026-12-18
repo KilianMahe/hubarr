@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Lectures en cours (`_now_playing`) : résumé (flux, Direct Play, Direct
-// Stream, transcodages, bande passante), erreur du service, cartes ; en mode
+// Stream, transcodages, bande passante) puis cartes ; en mode
 // `compact` (cartes de l'accueil, design/cinema/DESIGN.md §4 « En cours de
 // lecture »), une ligne de résumé puis, par lecture, l'affiche 64 × 96, le
 // titre, utilisateur · appareil · décision · débit et un rail de progression,
 // autant de lectures que la case en contient (`v-fit`). En mode `tile`
 // (taille S de l'accueil sur mobile, ticket #587) : le nombre de lectures en
 // gros et, s'il y en a, le nombre de transcodages.
-import type { Activity, ActivityServiceId, ActivitySession } from '@hubarr/shared';
+import type { Activity, ActivitySession } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { vFit } from '../../app/fit';
@@ -19,7 +19,6 @@ import { activitySummary } from './activity-api';
 
 const props = defineProps<{
   activity: Activity | undefined;
-  service: ActivityServiceId;
   emptyKey: string;
   compact?: boolean;
   /** Avec `compact`, case d'une rangée : sans ligne de résumé, affiche de 52 × 78. */
@@ -33,14 +32,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [session: ActivitySession] }>();
 const { t } = useI18n();
-const errorKey = (error: string) =>
-  props.service === 'tautulli'
-    ? `dashboard.plex.error.${error}`
-    : props.service === 'emby' || props.service === 'jellyfin'
-      ? `dashboard.${props.service}.error.${error}`
-      : props.service === 'plex'
-        ? `activity.plex.error.${error}`
-        : `dashboard.plex.error_tracearr.${error}`;
 const mbps = (kbps: number) => Math.round((kbps / 1000) * 10) / 10;
 function decisionOf(session: ActivitySession): { key: string; color: string } | null {
   switch (session.transcodeDecision) {
@@ -79,14 +70,6 @@ const titleOf = (session: ActivitySession) =>
 <template>
   <div :class="{ 'activity-panel--compact': compact }" data-test="activity-panel">
     <v-progress-linear v-if="activity === undefined" indeterminate color="service" />
-    <v-alert
-      v-else-if="activity.error"
-      type="warning"
-      variant="tonal"
-      density="compact"
-      data-test="activity-error"
-      >{{ t(errorKey(activity.error)) }}</v-alert
-    >
     <template v-else-if="compact && tile">
       <p
         v-if="activity.sessions.length === 0"
@@ -110,7 +93,7 @@ const titleOf = (session: ActivitySession) =>
       </p>
     </template>
     <template v-else-if="compact">
-      <MetaLine v-if="!dense" class="mb-2" data-test="activity-summary">
+      <MetaLine v-if="!dense" class="mb-2 flex-shrink-0" data-test="activity-summary">
         <span
           ><strong>{{ activity.streamCount }}</strong> {{ t('dashboard.plex.streams') }}</span
         >

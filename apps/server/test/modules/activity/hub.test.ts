@@ -6,6 +6,7 @@
 import type {
   ActivitySession,
   ActivityHub,
+  DashboardActivity,
   HubHistory,
   HubNow,
   HubStats,
@@ -331,6 +332,7 @@ describe('statistiques', () => {
 
 const TAUTULLI = 'http://tautulli.test:8181';
 const TRACEARR = 'http://tracearr.test:3000';
+const EMBY = 'http://emby.test:8096';
 
 let env: TorrentEnv | undefined;
 afterEach(async () => {
@@ -486,5 +488,52 @@ describe('routes /api/activite', () => {
       await current.browser.get('/api/activite/historique?server=Chalet')
     ).json<HubHistory>();
     expect(other.rows).toEqual([]);
+  });
+});
+
+describe('widget « Activité média en cours » (#603)', () => {
+  it('lectures fusionnées de toutes les sources, Emby compris, et historique fusionné', async () => {
+    const current = await open({ tracearr: 'read', tautulli: 'read', emby: 'read' });
+    applyServicePatch(current.database.db, 'emby', { url: EMBY, apiKey: 'e-key' });
+    mockSources(current.agent);
+    const emby = current.agent.get(EMBY);
+    emby
+      .intercept({ path: '/emby/Sessions', method: 'GET' })
+      .reply(200, [
+        {
+          Id: 's',
+          UserName: 'bob',
+          NowPlayingItem: { Id: '1', Type: 'Movie', Name: 'Film Emby' },
+          PlayState: { PlayMethod: 'DirectPlay' },
+        },
+      ])
+      .persist();
+    emby
+      .intercept({ path: '/emby/System/Info', method: 'GET' })
+      .reply(200, { ServerName: 'Grenier' })
+      .persist();
+    const body = (
+      await current.browser.get('/api/tableau-de-bord/widget/plex')
+    ).json<DashboardActivity>();
+    expect(body.available).toBe(true);
+    expect(body.now.streamCount).toBe(2);
+    expect(body.now.sessions.map((row) => [row.title, row.sources])).toEqual(
+      expect.arrayContaining([
+        ['Orbite Basse', ['tracearr', 'tautulli']],
+        ['Film Emby', ['emby']],
+      ]),
+    );
+    expect(body.history).toHaveLength(1);
+    expect(body.history[0]?.sources).toEqual(['tracearr', 'tautulli']);
+  });
+
+  it('aucune source lisible : widget indisponible', async () => {
+    const current = await open({ plex: 'personal' });
+    mockSources(current.agent);
+    const body = (
+      await current.browser.get('/api/tableau-de-bord/widget/plex')
+    ).json<DashboardActivity>();
+    expect(body).toMatchObject({ available: false, history: [] });
+    expect(body.now.sessions).toEqual([]);
   });
 });

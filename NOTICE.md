@@ -20,4 +20,4 @@ Hubarr is written in TypeScript (Node.js, Fastify, Vue, Vuetify), with its own a
 
 ## Trademarks
 
-Radarr, Sonarr, Prowlarr, Bazarr, Seerr, Jellyseerr, Overseerr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Gluetun, Tautulli, Plex, Tracearr, Emby and TMDB are trademarks of their respective owners. Hubarr is not affiliated with any of these projects; it names them to indicate which services it works with. This product uses the TMDB API but is not endorsed or certified by TMDB.
+Radarr, Sonarr, Prowlarr, Bazarr, Seerr, Jellyseerr, Overseerr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Gluetun, Tautulli, Plex, Tracearr, Emby, TMDB and AniList are trademarks of their respective owners. Hubarr is not affiliated with any of these projects; it names them to indicate which services it works with. This product uses the TMDB API but is not endorsed or certified by TMDB.

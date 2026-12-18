@@ -22,6 +22,14 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { MOCKS_URL } from './env';
 
+/** Date locale dans `days` jours, au format « AAAA-MM-JJ » du catalogue Audible. */
+function inDays(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 test('Audible : rechercher, suivre une série, bibliothèque, fiches du suivi et d’un tome, Chaptarr, vérifier, ne plus suivre', async ({
   page,
   isMobile,
@@ -116,6 +124,9 @@ test('Audible : rechercher, suivre une série, bibliothèque, fiches du suivi et
   const upcoming = page.getByTestId('audible-upcoming');
   await expect(upcoming).toHaveCount(1);
   await expect(upcoming).toContainText('Tome 3 · Le Dernier Gardien');
+  // Sortie dans deux mois : sa date, pas de décompte (#598).
+  await expect(upcoming.getByTestId('audible-release-date')).toBeVisible();
+  await expect(upcoming.getByTestId('audible-release-countdown')).toHaveCount(0);
   // Onglet « Sorties » : les deux tomes sortis, le plus récent d'abord.
   await page.getByTestId('detail-tab-releases').click();
   await expect(page).toHaveURL(/onglet=releases/);
@@ -331,7 +342,7 @@ test('Audible : la carte des paramètres montre « Activé », pas « Vérificat
   await expect(state).toHaveText('Activé');
 });
 
-test('Audible : lien « Ouvrir sur Audible » entier et aligné malgré un titre long (#589)', async ({
+test('Audible : lien « Ouvrir sur Audible » entier et aligné malgré un titre long (#589), décompte de la sortie (#598)', async ({
   page,
   request,
   isMobile,
@@ -341,6 +352,8 @@ test('Audible : lien « Ouvrir sur Audible » entier et aligné malgré un titre
     data: {
       tome3Title:
         'Reborn as a Space Mercenary: I Woke Up Piloting the Strongest Experimental Starship',
+      // Sortie dans 20 jours : décompte, date au survol (#598).
+      tome3Date: inDays(20),
     },
   });
   try {
@@ -377,6 +390,10 @@ test('Audible : lien « Ouvrir sur Audible » entier et aligné malgré un titre
     const upcomingLink = await checkLink(upcoming);
     const title = await box(upcoming.locator('.audible-release__open'));
     expect(title.x + title.width).toBeLessThanOrEqual(upcomingLink.x);
+    const countdown = upcoming.getByTestId('audible-release-countdown');
+    await expect(countdown).toHaveText('dans 20 jours');
+    await countdown.focus();
+    await expect(page.getByRole('tooltip')).toContainText(inDays(20).slice(0, 4));
 
     // Sorties : liens de toutes les lignes dans une même colonne.
     await page.getByTestId('detail-tab-releases').click();

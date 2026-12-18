@@ -638,6 +638,9 @@
       "title_iface": "Netzwerk · {name}",
       "none": "Keine Netzwerkschnittstelle angezeigt."
     },
+    "truenas_disk_io": {
+      "title": "TrueNAS-Festplatten"
+    },
     "watch_stats": {
       "title": "Wiedergabestatistik",
       "cta": "Übersicht",
@@ -734,13 +737,12 @@
       "unreachable": "Transmission nicht erreichbar"
     },
     "plex": {
-      "title": "Aktuelle Plex-Aktivität",
-      "title_tracearr": "Aktuelle Medienaktivität",
+      "title": "Aktuelle Medienaktivität",
       "open_cta": "Öffnen →",
       "streams": "Streams",
       "mbps": "Mbit/s",
       "unknown_title": "Unbekannt",
-      "empty": "Keine aktiven Plex-Streams",
+      "empty": "Keine aktiven Wiedergaben",
       "summary": {
         "direct_play": "{count} Direct Play",
         "direct_stream": "{count} Direct Stream",
@@ -761,22 +763,12 @@
         "direct_stream": "Direct Stream",
         "transcode": "Transkodiert"
       },
-      "error": {
-        "unconfigured": "Tautulli ist nicht konfiguriert",
-        "unreachable": "Tautulli nicht erreichbar",
-        "auth": "Ungültiger Tautulli-API-Schlüssel oder nicht autorisiert"
-      },
-      "error_tracearr": {
-        "unconfigured": "Tracearr ist nicht konfiguriert",
-        "unreachable": "Tracearr nicht erreichbar",
-        "auth": "Ungültiger Tracearr-API-Schlüssel oder nicht autorisiert"
-      },
       "tab": {
         "now": "Aktuelle Wiedergaben",
         "recent": "Kürzlich gesehen"
       },
       "recent": {
-        "empty": "Kein aktueller Plex-Verlauf"
+        "empty": "Keine letzten Wiedergaben"
       },
       "modal": {
         "error": "Dieser Titel konnte nicht geladen werden",
@@ -791,25 +783,6 @@
       "tile": {
         "streams": "{count, plural, one {Wiedergabe} other {Wiedergaben}}",
         "transcodes": "{count, plural, one {# Transkodierung} other {# Transkodierungen}}"
-      }
-    },
-    "emby": {
-      "title": "Aktuelle Emby-Aktivität",
-      "settings_cta": "Einstellungen →",
-      "empty": "Keine aktiven Emby-Streams",
-      "error": {
-        "unconfigured": "Emby ist nicht konfiguriert",
-        "unreachable": "Emby nicht erreichbar",
-        "auth": "Ungültiger Emby-API-Schlüssel oder nicht autorisiert"
-      }
-    },
-    "jellyfin": {
-      "title": "Aktuelle Jellyfin-Aktivität",
-      "empty": "Keine aktiven Jellyfin-Streams",
-      "error": {
-        "unconfigured": "Jellyfin ist nicht konfiguriert",
-        "unreachable": "Jellyfin nicht erreichbar",
-        "auth": "Ungültiger Jellyfin-API-Schlüssel oder nicht autorisiert"
       }
     },
     "type": {
@@ -896,9 +869,7 @@
           "disks": "Speicherplatz der Datenträger mit den Stammordnern.",
           "downloads": "Pro Tag heruntergeladene Daten über 30 Tage.",
           "transmission": "Transmission-Geschwindigkeiten und aktive Downloads.",
-          "plex": "Aktuelle und letzte Wiedergaben (Tautulli oder Tracearr).",
-          "emby": "Aktuelle Wiedergabe auf Emby.",
-          "jellyfin": "Aktuelle Wiedergabe auf Jellyfin.",
+          "plex": "Aktuelle und letzte Wiedergaben von Plex, Emby und Jellyfin.",
           "resume": "Deine begonnenen Titel und nächsten Episoden auf Plex, Emby und Jellyfin.",
           "watch_stats": "Wiedergabezeit und meistgesehene Titel über 30 Tage.",
           "requests": "Offene Seerr-Anfragen.",
@@ -911,6 +882,7 @@
           "updates": "Dienste mit verfügbarem Update.",
           "truenas": "CPU, Arbeitsspeicher und Pool-Zustände.",
           "truenas_network": "Adresse, Geschwindigkeiten und Diagramm der letzten Stunde der Hauptschnittstelle.",
+          "truenas_disk_io": "Gesamte Lese- und Schreibgeschwindigkeit aller Festplatten mit Diagramm der letzten Stunde.",
           "throughput": "Live-Geschwindigkeiten der Download-Clients und VPN-Status.",
           "notifications": "Zuletzt gesendete Benachrichtigungen.",
           "shortcuts": "Deine Links zu Hubarr-Seiten oder externen Diensten.",
@@ -2917,6 +2889,115 @@
         "forbidden": "Dein Seerr-Konto darf diesen Titel nicht anfragen.",
         "already": "In Seerr bereits angefragt oder verfügbar.",
         "no_season": "Wähle mindestens eine Staffel."
+      }
+    },
+    "anime_season": {
+      "title": "Anime-Saison",
+      "subtitle": "Neue Animes einer AniList-Saison in Sonarr importieren",
+      "no_instance": "Keine Sonarr-Instanz verfügbar",
+      "season_label": "Saison",
+      "year_label": "Jahr",
+      "instance_label": "Sonarr-Instanz",
+      "hide_existing": "Ausblenden, was schon in Sonarr ist",
+      "seasons": {
+        "winter": "Winter",
+        "spring": "Frühling",
+        "summer": "Sommer",
+        "fall": "Herbst"
+      },
+      "period": "{start} – {end} {year}",
+      "retry": "Erneut versuchen",
+      "error": {
+        "anilist": "AniList ist nicht erreichbar, bitte gleich erneut versuchen",
+        "preview": "Die Saison konnte nicht geladen werden",
+        "import": "Der Import ist fehlgeschlagen",
+        "config": "Profile und Stammordner von Sonarr konnten nicht geladen werden"
+      },
+      "no_mapping": "Die Zuordnungstabelle AniList → TVDB ist nicht verfügbar: Serien werden nur über den Titel zugeordnet.",
+      "empty": "Keine Anime-Serien in dieser Saison",
+      "all_existing": "Alle Serien dieser Saison sind bereits in Sonarr",
+      "read_only": "Nur Lesezugriff auf diese Sonarr-Instanz: Import nicht verfügbar.",
+      "group": {
+        "new": "Neue Serien",
+        "review": "Zu prüfen",
+        "existing": "Bereits in Sonarr",
+        "sequel": "Fortsetzungen"
+      },
+      "group_help": {
+        "new": "Einer TVDB-Serie zugeordnet und nicht in der Bibliothek: standardmäßig ausgewählt.",
+        "review": "Keine sichere Zuordnung: Wähle die richtige Sonarr-Serie, um sie zu importieren.",
+        "existing": "Bereits in dieser Sonarr-Instanz.",
+        "sequel": "Neue Staffel einer vorhandenen Serie: auswählen, um die in Sonarr fehlende Ursprungsserie hinzuzufügen, alle Staffeln überwacht."
+      },
+      "status": {
+        "new": "Neu",
+        "review": "Zu prüfen",
+        "existing": "In Sonarr",
+        "sequel": "Fortsetzung"
+      },
+      "sequel_origin": {
+        "followed": "Serie verfolgt",
+        "missing": "Serie nicht in Sonarr"
+      },
+      "select_all": "Alle auswählen",
+      "select_none": "Keine auswählen",
+      "episodes": "{count, plural, one {# Folge} other {# Folgen}}",
+      "copy_title": "Titel {title} kopieren",
+      "open_anilist": "{title} auf AniList öffnen",
+      "candidate_label": "Sonarr-Serie",
+      "candidate_in_sonarr": "{title} · bereits in Sonarr",
+      "mapping": {
+        "open": "Gespeicherte Zuordnungen",
+        "title": "Gespeicherte Zuordnungen",
+        "description": "Von Hand gewählte Sonarr-Serien für Animes unter „Zu prüfen“. Sie gelten für alle Saisons und alle Sonarr-Instanzen; vergiss eine, um neu zu wählen.",
+        "empty": "Noch keine gespeicherte Zuordnung. Wähle unter „Zu prüfen“ eine Sonarr-Serie und dann „Speichern“.",
+        "load_error": "Gespeicherte Zuordnungen konnten nicht geladen werden.",
+        "remember": "Speichern",
+        "remember_help": "Diese Zuordnung für künftige Vorschauen speichern",
+        "badge": "Gespeichert",
+        "target": "Sonarr-Serie: {title}",
+        "forget": "Vergessen",
+        "forget_label": "Zuordnung von {title} vergessen",
+        "season": "{season} {year}",
+        "saved": "Zuordnung gespeichert",
+        "forgotten": "Zuordnung vergessen"
+      },
+      "no_candidate": "Keine passende Serie in Sonarr gefunden.",
+      "lookup_failed": "Die Sonarr-Suche ist fehlgeschlagen: später erneut versuchen.",
+      "options": {
+        "title": "Optionen zum Hinzufügen",
+        "description": "Serien werden als Anime hinzugefügt.",
+        "profile": "Qualitätsprofil",
+        "folder": "Stammordner",
+        "search": "Sofort nach Folgen suchen"
+      },
+      "import": "{count, plural, =0 {Importieren} one {# Serie importieren} other {# Serien importieren}}",
+      "report": {
+        "title": "Importbericht",
+        "toast": "Import abgeschlossen: {added} hinzugefügt, {existing} bereits vorhanden, {failed} fehlgeschlagen"
+      },
+      "outcome": {
+        "added": "{count} hinzugefügt",
+        "failed": "{count} fehlgeschlagen",
+        "review": "{count} zu prüfen",
+        "existing": "{count} bereits vorhanden",
+        "sequel": "{count} Fortsetzungen übersprungen",
+        "skipped": "{count} nicht ausgewählt"
+      },
+      "result": {
+        "added": "Hinzugefügt",
+        "failed": "Fehlgeschlagen",
+        "existing": "Bereits vorhanden",
+        "review": "Zu prüfen",
+        "sequel": "Fortsetzung",
+        "skipped": "Nicht ausgewählt"
+      },
+      "failure": {
+        "not_found": "Serie auf TVDB nicht gefunden",
+        "unreachable": "Sonarr nicht erreichbar",
+        "upstream": "Sonarr hat die Serie abgelehnt oder die TVDB-Suche ist fehlgeschlagen: später erneut versuchen",
+        "not_in_season": "Gehört nicht mehr zu dieser Saison",
+        "other": "Hinzufügen fehlgeschlagen"
       }
     }
   },
@@ -7553,12 +7634,7 @@
     },
     "plex": {
       "title": "Plex",
-      "empty": "Keine Plex-Streams aktiv",
-      "error": {
-        "unconfigured": "Plex ist nicht konfiguriert",
-        "unreachable": "Plex ist nicht erreichbar",
-        "auth": "Plex-Token ungültig oder nicht autorisiert"
-      }
+      "empty": "Keine Plex-Streams aktiv"
     },
     "latest": "Kürzlich hinzugefügt",
     "libraries": {
@@ -8348,6 +8424,11 @@
       "hide": "{name} ausblenden",
       "hidden": "{name} ausgeblendet (wieder einblendbar in den TrueNAS-Einstellungen)"
     },
+    "disk_io": {
+      "read": "Lesen",
+      "write": "Schreiben",
+      "chart": "Lese- und Schreibgeschwindigkeit der Festplatten in der letzten Stunde"
+    },
     "uptime": "läuft seit {days} T {hours} Std. {minutes} Min.",
     "clear_api": {
       "title": "Löschen der Festplattenfehler",
@@ -8510,6 +8591,9 @@
       "series_add": "Serie hinzugefügt",
       "series_edit": "Serie bearbeitet",
       "series_delete": "Serie gelöscht",
+      "series_season_import": "Anime-Saison importiert",
+      "series_anime_mapping_save": "Anime-Zuordnung gespeichert",
+      "series_anime_mapping_forget": "Anime-Zuordnung vergessen",
       "artist_add": "Künstler hinzugefügt",
       "artist_edit": "Künstler bearbeitet",
       "artist_delete": "Künstler gelöscht",

@@ -355,10 +355,10 @@ describe('cartes', () => {
     expect(body.missing.map((row) => row.slug)).toEqual([env.sonarr.slug]);
   });
 
-  it('cartes masquées sans service (bibliothèques, Seerr, TMDB, Transmission, Emby, activité)', async () => {
+  it('cartes masquées sans service (bibliothèques, Seerr, TMDB, Transmission, activité)', async () => {
     env = await mediaEnv({ tmdb: false });
     for (const row of [env.radarr, env.radarr4k, env.sonarr]) deleteInstance(env.database.db, row);
-    for (const card of ['recent', 'upcoming', 'requests', 'recommendations', 'emby', 'plex']) {
+    for (const card of ['recent', 'upcoming', 'requests', 'recommendations', 'plex']) {
       const body = (await env.browser.get(`/api/tableau-de-bord/widget/${card}`)).json<{
         available: boolean;
       }>();

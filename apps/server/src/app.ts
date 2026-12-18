@@ -99,6 +99,7 @@ import {
 import { PlexLanguageService } from './modules/plex-languages/service';
 import { OrphanService } from './modules/orphans/service';
 import { glancesRoutes } from './modules/glances/routes';
+import { animeSeasonRoutes } from './modules/anime-season/routes';
 import { audibleRoutes } from './modules/audible/routes';
 import { audiobooksAdminRoutes } from './modules/audiobooks/routes';
 import { AudibleService } from './modules/audible/service';
@@ -242,6 +243,8 @@ export type BuildAppOptions = Pick<FastifyServerOptions, 'logger' | 'trustProxy'
   audiobookImports?: boolean;
   /** Pause entre deux éléments relevés sur Audible (tests : immédiate). */
   audibleSleep?: (ms: number) => Promise<void>;
+  /** Attente imposée par la limite de requêtes d'AniList (#608 ; tests : immédiate). */
+  anilistSleep?: (ms: number) => Promise<void>;
   /** Démarre le sondeur des alertes de lecture (serveur réel) ; les tests appellent `tick()`. */
   playbackAlerts?: boolean;
   /** Démarre l'écoute de Plex des langues automatiques (serveur réel) ; les tests appellent `tick()`. */
@@ -514,6 +517,10 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(watchedRoutes);
   void app.register(seerrRoutes);
   void app.register(discoverRoutes);
+  void app.register(animeSeasonRoutes, {
+    ...(options.now ? { now: options.now } : {}),
+    ...(options.anilistSleep ? { sleep: options.anilistSleep } : {}),
+  });
   void app.register(calendarRoutes, now);
   void app.register(searchRoutes);
   void app.register(dashboardRoutes, now);

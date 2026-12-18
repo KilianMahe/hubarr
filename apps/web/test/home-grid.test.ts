@@ -68,26 +68,26 @@ describe('grille de l’accueil', () => {
     ]);
     expect(addWidget(list, 'stats')).toEqual(list);
     expect(removeAt([item('stats'), item('queue')], 0)).toEqual([item('queue')]);
-    const offered = catalog(list, (id) => id !== 'emby');
+    const offered = catalog(list, (id) => id !== 'transmission');
     expect(offered).not.toContain('stats');
-    expect(offered).not.toContain('emby');
+    expect(offered).not.toContain('transmission');
     expect(offered).toContain('queue');
   });
 
   it('les widgets masqués gardent leur place, les ajouts vont à la fin', () => {
-    const full = [item('stats'), item('emby'), item('queue'), item('disks')];
-    const shown = (id: HomeWidgetId) => id !== 'emby';
+    const full = [item('stats'), item('transmission'), item('queue'), item('disks')];
+    const shown = (id: HomeWidgetId) => id !== 'transmission';
     const next = [item('disks'), item('stats', 8), item('health')];
     expect(mergeShown(full, shown, next)).toEqual([
       item('disks'),
-      item('emby'),
+      item('transmission'),
       item('stats', 8),
       item('health'),
     ]);
     // Retrait : la dernière place affichée disparaît.
     expect(ids(mergeShown(full, shown, [item('queue'), item('disks')]))).toEqual([
       'queue',
-      'emby',
+      'transmission',
       'disks',
     ]);
   });

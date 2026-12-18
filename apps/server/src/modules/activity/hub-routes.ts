@@ -22,19 +22,11 @@ import type { FastifyPluginAsync } from 'fastify';
 import { emptyWatchSummary } from '../../integrations/activity/common';
 import { TracearrClient } from '../../integrations/activity/tracearr';
 import type { ZodTypeProvider } from '../../http/zod';
-import {
-  emptyHubStats,
-  hubStats,
-  hubWatchSummary,
-  mergeSessions,
-  monthTotals,
-  sessionCounts,
-  todayTotals,
-} from './hub';
+import { emptyHubStats, hubStats, hubWatchSummary, monthTotals, todayTotals } from './hub';
 import {
   HUB_SCAN_TTL_MS,
   hubServers,
-  hubSessions,
+  hubNow,
   mergedHistory,
   onServer,
   readableSources,
@@ -61,17 +53,7 @@ export const activityHubRoutes: FastifyPluginAsync = async (instance) => {
   app.get(
     '/api/activite/en-cours',
     { config, schema: { querystring: activityHubQuerySchema, response: { 200: hubNowSchema } } },
-    async (request) => {
-      const sources = readableSources(instance, request);
-      const now = await hubSessions(instance, sources);
-      const sessions = onServer(mergeSessions(now.sessions), request.query.server);
-      return {
-        sources: now.states,
-        ...sessionCounts(sessions),
-        bandwidthKbps: request.query.server === undefined ? now.bandwidth : null,
-        sessions,
-      };
-    },
+    (request) => hubNow(instance, readableSources(instance, request), request.query.server),
   );
 
   app.get(

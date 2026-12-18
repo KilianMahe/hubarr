@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pages de l'accueil (lot 11, refonte §3) : Découverte, Explorateur,
-// Collections (plan des écarts D1) et Watchlist sont reliés par des onglets (`DISCOVER_TABS`, `meta.tabs`) ;
+// Collections (plan des écarts D1), Watchlist et Saison d'animés (#610) sont reliés par des
+// onglets (`DISCOVER_TABS`, `meta.tabs`) ;
 // le tableau de bord et le calendrier ont leur entrée dans la navigation. Une
 // page n'est proposée que si elle est utilisable : Découvrir avec TMDB, le
 // calendrier avec Radarr ou Sonarr, chacun visible dans le menu (`sidebar_hide_*`).
 
-import type { BootstrapServices, ServiceId } from '@hubarr/shared';
-import { msExplore, msManageSearch, msMovie, msStarFill } from '../components/symbols';
+import type { AccessLevel, BootstrapServices, ServiceId } from '@hubarr/shared';
+import { msExplore, msLiveTv, msManageSearch, msMovie, msStarFill } from '../components/symbols';
 import type { RouteTab, RouteTabsContext } from './navigation';
-import { isConfigured, isVisibleInSidebar } from './services';
+import { instancesOf, isConfigured, isVisibleInSidebar } from './services';
 
 /** Services du résumé de la semaine (lot 39) : ajouts et titres les plus regardés. */
 export const WEEKLY_DIGEST_SERVICES: ServiceId[] = [
@@ -28,6 +29,20 @@ export function weeklyDigestVisible(services: BootstrapServices): boolean {
 
 export function discoverTabVisible(services: BootstrapServices): boolean {
   return isConfigured(services, 'tmdb') && isVisibleInSidebar(services, 'tmdb');
+}
+
+/**
+ * Instances Sonarr de l'import d'une saison d'animés (#610) : actives et
+ * lisibles par le compte (l'import demande en plus le droit d'écriture).
+ */
+export function animeSeasonInstances(
+  services: BootstrapServices,
+  can: (service: ServiceId, slug: string | null, level: AccessLevel) => boolean,
+) {
+  if (!isConfigured(services, 'sonarr')) return [];
+  return instancesOf(services, 'sonarr').filter(
+    (row) => row.enabled && can('sonarr', row.slug, 'read'),
+  );
 }
 
 export function calendarTabVisible(services: BootstrapServices): boolean {
@@ -67,6 +82,13 @@ export const DISCOVER_TABS: RouteTab[] = [
     to: { name: 'tmdb-watchlist' },
     testId: 'home-tab-watchlist',
     visible: ({ services }) => discoverTabVisible(services),
+  },
+  {
+    labelKey: 'decouverte.anime_season.title',
+    icon: msLiveTv,
+    to: { name: 'tmdb-anime-season' },
+    testId: 'home-tab-anime-season',
+    visible: ({ services, can }) => animeSeasonInstances(services, can).length > 0,
   },
 ];
 

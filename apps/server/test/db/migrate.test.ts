@@ -68,11 +68,12 @@ describe('prepareDatabase', () => {
     });
     database.close();
 
-    expect(report).toEqual({ applied: 32, backupFile: null });
+    expect(report).toEqual({ applied: 33, backupFile: null });
     expect(tableNames(join(dataDir, DATABASE_FILE))).toEqual([
       '__drizzle_migrations',
       'activity_history',
       'activity_history_sync',
+      'anime_mapping',
       'audible_book',
       'audible_follow',
       'audiobook_download',

@@ -65,8 +65,6 @@ const RULES: Record<HomeWidgetId, Rule> = {
   transmission: { admin: false, needs: ['transmission'] },
   throughput: { admin: false, needs: ['gluetun'] },
   plex: { admin: false, needs: ['tautulli'] },
-  emby: { admin: false, needs: ['emby'] },
-  jellyfin: { admin: false, needs: ['jellyfin'] },
   resume: { admin: false, needs: ['resume'] },
   watch_stats: { admin: false, needs: ['tracearr'] },
   requests: { admin: false, needs: ['seerr'] },
@@ -79,6 +77,7 @@ const RULES: Record<HomeWidgetId, Rule> = {
   status: { admin: false, needs: [] },
   truenas: { admin: false, needs: ['truenas'] },
   truenas_network: { admin: false, needs: ['truenas'] },
+  truenas_disk_io: { admin: false, needs: ['truenas'] },
   updates: { admin: true, needs: [] },
   notifications: { admin: true, needs: [] },
   storage_forecast: { admin: true, needs: [] },
@@ -121,6 +120,15 @@ describe('accès aux widgets de l’accueil', () => {
       expect(widgetAvailable(id, none, admin)).toBe(rule.needs.length === 0);
     },
   );
+});
+
+describe('« Activité média en cours » (#603)', () => {
+  it('proposé dès qu’une source de lectures en cours est lisible', () => {
+    for (const service of ['tracearr', 'tautulli', 'plex', 'emby', 'jellyfin'] as const) {
+      expect(widgetAvailable('plex', only([service]), user), service).toBe(true);
+    }
+    expect(widgetAvailable('plex', only(['radarr', 'resume']), user)).toBe(false);
+  });
 });
 
 describe('« À faire » réservé aux comptes qui peuvent agir (#413)', () => {

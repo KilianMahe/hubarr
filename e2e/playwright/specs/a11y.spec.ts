@@ -183,6 +183,8 @@ for (const [name, path, ready] of [
   ['tâches et cache Seerr', '/jellyseerr/parametres/taches-cache', 'seerr-job'],
   ['collections de Découvrir', '/decouverte/collections', 'collection-tile'],
   ['watchlist', '/decouverte/watchlist', 'watchlist-view'],
+  // #610 : saison d'animés (faux AniList, candidats du faux Sonarr de 2027).
+  ['saison d’animés', '/decouverte/animes?season=WINTER&year=2027', 'anime-season-group-new'],
   // Lot 14D de la refonte Cinéma : profil (cartes de réglages).
   ['profil', '/profil', 'profile-preferences'],
   // Refonte Cinéma, lot 4 : page Plus du mobile (dock compris sur mobile).

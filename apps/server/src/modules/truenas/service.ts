@@ -85,7 +85,7 @@ export const TRUENAS_METRIC_RETENTION_MS = 7 * 24 * 60 * MINUTE;
 const REALTIME_WAIT_MS = 3_000;
 /** Détail des disques relu au plus une fois par minute. */
 const DISKS_TTL_MS = MINUTE;
-/** Historique réseau : un point toutes les 30 s, une heure gardée. */
+/** Historique réseau et disques : un point toutes les 30 s, une heure gardée. */
 const TRAFFIC_STEP_MS = 30_000;
 const TRAFFIC_POINTS = 120;
 
@@ -135,8 +135,12 @@ export class TrueNasService {
   #realtime: Realtime | null = null;
   #realtimeWaiters: (() => void)[] = [];
   #disks: { at: number; value: Inventory } | null = null;
-  /** Débits des interfaces sur la dernière heure (un point toutes les 30 s). */
-  #traffic: { at: number; rates: Record<string, { in: number | null; out: number | null }> }[] = [];
+  /** Débits des interfaces et des disques sur la dernière heure (un point toutes les 30 s). */
+  #traffic: {
+    at: number;
+    rates: Record<string, { in: number | null; out: number | null }>;
+    disks: Realtime['disks'];
+  }[] = [];
   /** Début du dépassement en cours (processeur, mémoire) et notification envoyée. */
   #above: Record<'cpu' | 'memory', { since: number; notified: boolean } | null> = {
     cpu: null,
@@ -383,6 +387,15 @@ export class TrueNasService {
           realtime,
           base.settings.hiddenInterfaces,
         ),
+        diskIo: {
+          readRate: realtime?.disks.readRate ?? null,
+          writeRate: realtime?.disks.writeRate ?? null,
+          history: this.#traffic.map((point) => ({
+            at: new Date(point.at).toISOString(),
+            read: point.disks.readRate,
+            write: point.disks.writeRate,
+          })),
+        },
         pools,
         disks: normalizeDisks(inventory.list, inventory.temperatures, pools),
         alerts: normalizeAlerts(alerts),
@@ -421,7 +434,7 @@ export class TrueNasService {
     return value;
   }
 
-  /** Point d'historique réseau, au plus un toutes les 30 s. */
+  /** Point d'historique réseau et disques, au plus un toutes les 30 s. */
   #recordTraffic(realtime: Realtime): void {
     const now = this.#now();
     const last = this.#traffic.at(-1);
@@ -432,7 +445,7 @@ export class TrueNasService {
         { in: value.inRate, out: value.outRate },
       ]),
     );
-    this.#traffic.push({ at: now, rates });
+    this.#traffic.push({ at: now, rates, disks: realtime.disks });
     if (this.#traffic.length > TRAFFIC_POINTS) this.#traffic.shift();
   }
 

@@ -638,6 +638,9 @@
       "title_iface": "Rede · {name}",
       "none": "Nenhuma interface de rede apresentada."
     },
+    "truenas_disk_io": {
+      "title": "Discos do TrueNAS"
+    },
     "watch_stats": {
       "title": "Estatísticas de visualização",
       "cta": "Resumo",
@@ -734,13 +737,12 @@
       "unreachable": "Não é possível contactar o Transmission"
     },
     "plex": {
-      "title": "Atividade atual do Plex",
-      "title_tracearr": "Atividade multimédia atual",
+      "title": "Atividade multimédia atual",
       "open_cta": "Abrir →",
       "streams": "Transmissões",
       "mbps": "Mbps",
       "unknown_title": "Desconhecido",
-      "empty": "Nenhuma transmissão Plex ativa",
+      "empty": "Nenhuma reprodução em curso",
       "summary": {
         "direct_play": "{count} Direct Play",
         "direct_stream": "{count} Direct Stream",
@@ -761,22 +763,12 @@
         "direct_stream": "Direct Stream",
         "transcode": "Transcodificação"
       },
-      "error": {
-        "unconfigured": "O Tautulli não está configurado",
-        "unreachable": "Não é possível contactar o Tautulli",
-        "auth": "Chave de API do Tautulli inválida ou não autorizada"
-      },
-      "error_tracearr": {
-        "unconfigured": "O Tracearr não está configurado",
-        "unreachable": "Não é possível contactar o Tracearr",
-        "auth": "Chave de API do Tracearr inválida ou não autorizada"
-      },
       "tab": {
         "now": "Em reprodução",
         "recent": "Vistos recentemente"
       },
       "recent": {
-        "empty": "Sem histórico recente do Plex"
+        "empty": "Sem reproduções recentes"
       },
       "modal": {
         "error": "Não foi possível carregar este título",
@@ -791,25 +783,6 @@
       "tile": {
         "streams": "{count, plural, one {reprodução} other {reproduções}}",
         "transcodes": "{count, plural, one {# transcodificação} other {# transcodificações}}"
-      }
-    },
-    "emby": {
-      "title": "Atividade atual do Emby",
-      "settings_cta": "Definições →",
-      "empty": "Nenhuma transmissão Emby ativa",
-      "error": {
-        "unconfigured": "O Emby não está configurado",
-        "unreachable": "Não é possível contactar o Emby",
-        "auth": "Chave de API do Emby inválida ou não autorizada"
-      }
-    },
-    "jellyfin": {
-      "title": "Atividade atual do Jellyfin",
-      "empty": "Nenhuma transmissão Jellyfin ativa",
-      "error": {
-        "unconfigured": "O Jellyfin não está configurado",
-        "unreachable": "Não é possível contactar o Jellyfin",
-        "auth": "Chave de API do Jellyfin inválida ou não autorizada"
       }
     },
     "type": {
@@ -896,9 +869,7 @@
           "disks": "Espaço dos discos que alojam as pastas raiz.",
           "downloads": "Dados transferidos por dia ao longo de 30 dias.",
           "transmission": "Velocidades e transferências ativas do Transmission.",
-          "plex": "Reprodução atual e recente (Tautulli ou Tracearr).",
-          "emby": "Reprodução atual no Emby.",
-          "jellyfin": "Reprodução atual no Jellyfin.",
+          "plex": "Reproduções atuais e recentes do Plex, Emby e Jellyfin.",
           "resume": "Os seus títulos em curso e próximos episódios no Plex, Emby e Jellyfin.",
           "watch_stats": "Tempo de visualização e títulos mais vistos em 30 dias.",
           "requests": "Pedidos Seerr pendentes.",
@@ -911,6 +882,7 @@
           "updates": "Serviços com uma atualização disponível.",
           "truenas": "CPU, memória e estado dos pools.",
           "truenas_network": "Endereço, velocidades e gráfico da última hora da interface principal.",
+          "truenas_disk_io": "Velocidades de leitura e escrita combinadas de todos os discos, com o gráfico da última hora.",
           "throughput": "Velocidades em direto dos clientes de transferências e estado da VPN.",
           "notifications": "Últimas notificações enviadas.",
           "shortcuts": "As suas ligações para páginas do Hubarr ou serviços externos.",
@@ -2917,6 +2889,115 @@
         "forbidden": "A sua conta Seerr não tem permissão para pedir este título.",
         "already": "Já pedido ou disponível no Seerr.",
         "no_season": "Escolha pelo menos uma temporada."
+      }
+    },
+    "anime_season": {
+      "title": "Temporada de anime",
+      "subtitle": "Importar para o Sonarr os novos animes de uma temporada do AniList",
+      "no_instance": "Nenhuma instância do Sonarr disponível",
+      "season_label": "Temporada",
+      "year_label": "Ano",
+      "instance_label": "Instância do Sonarr",
+      "hide_existing": "Ocultar o que já está no Sonarr",
+      "seasons": {
+        "winter": "Inverno",
+        "spring": "Primavera",
+        "summer": "Verão",
+        "fall": "Outono"
+      },
+      "period": "{start} – {end} de {year}",
+      "retry": "Tentar novamente",
+      "error": {
+        "anilist": "Não foi possível contactar o AniList, tente novamente dentro de momentos",
+        "preview": "Não foi possível carregar a temporada",
+        "import": "A importação falhou",
+        "config": "Não foi possível carregar os perfis e pastas raiz do Sonarr"
+      },
+      "no_mapping": "A tabela de correspondência AniList → TVDB está indisponível: as séries são associadas apenas pelo título.",
+      "empty": "Nenhuma série de anime nesta temporada",
+      "all_existing": "Todas as séries desta temporada já estão no Sonarr",
+      "read_only": "Acesso só de leitura a esta instância do Sonarr: a importação não está disponível.",
+      "group": {
+        "new": "Novas séries",
+        "review": "A verificar",
+        "existing": "Já no Sonarr",
+        "sequel": "Sequelas"
+      },
+      "group_help": {
+        "new": "Associadas a uma série do TVDB e ausentes da biblioteca: selecionadas por predefinição.",
+        "review": "Sem correspondência segura: escolha a série certa do Sonarr para a importar.",
+        "existing": "Já existe nesta instância do Sonarr.",
+        "sequel": "Nova temporada de uma série existente: selecione-a para adicionar a série de origem ausente do Sonarr, com todas as temporadas monitorizadas."
+      },
+      "status": {
+        "new": "Nova",
+        "review": "A verificar",
+        "existing": "No Sonarr",
+        "sequel": "Sequela"
+      },
+      "sequel_origin": {
+        "followed": "Série seguida",
+        "missing": "Série ausente do Sonarr"
+      },
+      "select_all": "Selecionar tudo",
+      "select_none": "Desmarcar tudo",
+      "episodes": "{count, plural, one {# episódio} other {# episódios}}",
+      "copy_title": "Copiar o título {title}",
+      "open_anilist": "Abrir {title} no AniList",
+      "candidate_label": "Série do Sonarr",
+      "candidate_in_sonarr": "{title} · já no Sonarr",
+      "mapping": {
+        "open": "Correspondências memorizadas",
+        "title": "Correspondências memorizadas",
+        "description": "Séries do Sonarr escolhidas à mão para animes «a verificar». Valem para todas as temporadas e todas as instâncias do Sonarr; esqueça uma para voltar a escolher.",
+        "empty": "Ainda não há correspondências memorizadas. Escolha uma série do Sonarr em «A verificar» e depois «Memorizar».",
+        "load_error": "Não foi possível carregar as correspondências memorizadas.",
+        "remember": "Memorizar",
+        "remember_help": "Memorizar esta correspondência para as próximas pré-visualizações",
+        "badge": "Memorizada",
+        "target": "Série do Sonarr: {title}",
+        "forget": "Esquecer",
+        "forget_label": "Esquecer a correspondência de {title}",
+        "season": "{season} {year}",
+        "saved": "Correspondência memorizada",
+        "forgotten": "Correspondência esquecida"
+      },
+      "no_candidate": "Nenhuma série correspondente encontrada no Sonarr.",
+      "lookup_failed": "A pesquisa no Sonarr falhou: tente mais tarde.",
+      "options": {
+        "title": "Opções de adição",
+        "description": "As séries são adicionadas como anime.",
+        "profile": "Perfil de qualidade",
+        "folder": "Pasta raiz",
+        "search": "Procurar episódios de imediato"
+      },
+      "import": "{count, plural, =0 {Importar} one {Importar # série} other {Importar # séries}}",
+      "report": {
+        "title": "Relatório da importação",
+        "toast": "Importação concluída: {added} adicionadas, {existing} já presentes, {failed} com falha"
+      },
+      "outcome": {
+        "added": "{count} adicionadas",
+        "failed": "{count} com falha",
+        "review": "{count} a verificar",
+        "existing": "{count} já presentes",
+        "sequel": "{count} sequelas excluídas",
+        "skipped": "{count} não selecionadas"
+      },
+      "result": {
+        "added": "Adicionada",
+        "failed": "Falha",
+        "existing": "Já presente",
+        "review": "A verificar",
+        "sequel": "Sequela",
+        "skipped": "Não selecionada"
+      },
+      "failure": {
+        "not_found": "Série não encontrada no TVDB",
+        "unreachable": "Não foi possível contactar o Sonarr",
+        "upstream": "O Sonarr recusou a série ou a pesquisa no TVDB falhou: tente mais tarde",
+        "not_in_season": "Já não faz parte desta temporada",
+        "other": "Falha ao adicionar"
       }
     }
   },
@@ -7561,12 +7642,7 @@
     },
     "plex": {
       "title": "Plex",
-      "empty": "Nenhuma transmissão Plex em curso",
-      "error": {
-        "unconfigured": "O Plex não está configurado",
-        "unreachable": "O Plex está inacessível",
-        "auth": "Token do Plex inválido ou não autorizado"
-      }
+      "empty": "Nenhuma transmissão Plex em curso"
     },
     "latest": "Adicionados recentemente",
     "libraries": {
@@ -8356,6 +8432,11 @@
       "hide": "Ocultar {name}",
       "hidden": "{name} oculta (volta a ser apresentada nas definições do TrueNAS)"
     },
+    "disk_io": {
+      "read": "Leitura",
+      "write": "Escrita",
+      "chart": "Leitura e escrita dos discos na última hora"
+    },
     "uptime": "ativo há {days} d {hours} h {minutes} min",
     "clear_api": {
       "title": "Limpeza dos erros dos discos",
@@ -8518,6 +8599,9 @@
       "series_add": "Série adicionada",
       "series_edit": "Série editada",
       "series_delete": "Série eliminada",
+      "series_season_import": "Temporada de anime importada",
+      "series_anime_mapping_save": "Correspondência de anime memorizada",
+      "series_anime_mapping_forget": "Correspondência de anime esquecida",
       "artist_add": "Artista adicionado",
       "artist_edit": "Artista editado",
       "artist_delete": "Artista eliminado",

@@ -25,7 +25,7 @@ import {
   upcomingByDay,
   weekdayKey,
 } from '../src/features/dashboard/dashboard-api';
-import { ACTIVITY } from './activity-fixtures';
+import { HUB_NOW, HUB_PLAY } from './activity-fixtures';
 import { useNotifyStore } from '../src/app/stores/notify';
 import {
   ADMIN,
@@ -113,7 +113,6 @@ const SECTIONS: Sections = [
   { key: 'upcoming', visible: true },
   { key: 'requests', visible: true },
   { key: 'plex', visible: true },
-  { key: 'emby', visible: true },
   { key: 'transmission', visible: true },
   { key: 'watchlist', visible: true },
   { key: 'trending', visible: false },
@@ -385,52 +384,61 @@ describe('page', () => {
     expect(user.wrapper.find('[data-test="card-queue"]').exists()).toBe(false);
   });
 
-  it('lecture en cours : lien vers l’onglet En cours de la page Activité, fenêtre de la page Tracearr ou Tautulli', async () => {
+  it('activité média en cours : lectures de Plex et d’Emby réunies, détail de la lecture, historique fusionné (#603)', async () => {
     const layout = [{ key: 'plex', visible: true }] as Sections;
-    const metadata = { metadata: null };
-    const mountWith = async (source: 'tautulli' | 'tracearr') => {
-      fakeFetch(
-        routes({
-          'GET /api/tableau-de-bord': () => ({
-            body: page({ layout, configured: { ...page().configured, [source]: true } }),
-          }),
-          'GET /api/tableau-de-bord/widget/plex': () => ({
-            body: { available: true, source, activity: ACTIVITY, history: [] },
-          }),
-          'GET /api/tautulli/metadata/42': () => ({ body: metadata }),
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: page({ layout, configured: { ...page().configured, emby: true } }),
         }),
-      );
-      const app = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
-      mounted.push(app.wrapper);
-      await settle();
-      await app.wrapper
-        .get('[data-test="card-activity"] [data-test="activity-row"] button')
-        .trigger('click');
-      await settle();
-      return app.wrapper;
-    };
-
-    // Tracearr : détail de la lecture (flux, lecteur, réseau).
-    let wrapper = await mountWith('tracearr');
-    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe(
-      '/activite/en-cours',
+        'GET /api/tableau-de-bord/widget/plex': () => ({
+          body: { available: true, now: HUB_NOW, history: [HUB_PLAY] },
+        }),
+      }),
     );
+    const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    const card = wrapper.get('[data-test="card-activity"]');
+    expect(card.text()).toContain('Current media activity');
+    expect(card.get('a.v-btn').attributes('href')).toBe('/activite/en-cours');
+    const rows = card.findAll('[data-test="activity-row"]');
+    expect(rows.map((row) => row.text())).toEqual([
+      expect.stringContaining('Orbite Basse'),
+      expect.stringContaining('Film Emby'),
+    ]);
+    await rows.at(1)?.get('button').trigger('click');
+    await settle();
     expect(document.querySelector('[data-test="session-detail-title"]')?.textContent).toBe(
-      'Orbite Basse',
+      'Film Emby',
     );
-    expect(document.querySelector('[data-test="tautulli-metadata"]')).toBeNull();
-    wrapper.unmount();
-    mounted.pop();
-    document.body.innerHTML = '';
 
-    // Tautulli : métadonnées Plex du titre.
-    wrapper = await mountWith('tautulli');
-    expect(wrapper.get('[data-test="card-activity"] a.v-btn').attributes('href')).toBe(
-      '/activite/en-cours',
+    // Onglet « Vus récemment » : lecture de l'historique fusionné, son détail au clic.
+    const recentTab = card.findAll('.v-tab').find((tab) => tab.text() === 'Recently watched');
+    await recentTab?.trigger('click');
+    await settle();
+    const recent = card.get('[data-test="activity-recent-row"]');
+    expect(recent.text()).toContain('Station Polaire · S01E01');
+    await recent.trigger('click');
+    await settle();
+    expect(document.querySelector('[data-test="play-detail"]')).not.toBeNull();
+  });
+
+  it('activité média en cours : masquée sans source lisible', async () => {
+    fakeFetch(
+      routes({
+        'GET /api/tableau-de-bord': () => ({
+          body: page({ layout: [{ key: 'plex', visible: true }] as Sections }),
+        }),
+        'GET /api/tableau-de-bord/widget/plex': () => ({
+          body: { available: false, now: { ...HUB_NOW, sessions: [] }, history: [] },
+        }),
+      }),
     );
-    expect(document.querySelector('[data-test="tautulli-metadata"]')).not.toBeNull();
-    expect(document.querySelector('[data-test="session-detail"]')).toBeNull();
-    expect(wrapper.find('[data-test="card-activity"]').exists()).toBe(true);
+    const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    expect(wrapper.find('[data-test="card-activity"]').exists()).toBe(false);
   });
 
   it('widgets dans l’ordre, masqués ou sans service absents, carte en panne isolée', async () => {
@@ -1031,7 +1039,7 @@ describe('page', () => {
       'recent',
       'health',
     ]);
-    expect(widgets.map((w) => w.id)).toEqual(expect.arrayContaining(['requests', 'plex', 'emby']));
+    expect(widgets.map((w) => w.id)).toEqual(expect.arrayContaining(['requests', 'plex']));
     expect(widgets.find((w) => w.id === 'upcoming')).toMatchObject({ w: 11 });
   });
 

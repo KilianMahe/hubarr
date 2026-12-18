@@ -638,6 +638,9 @@
       "title_iface": "Network · {name}",
       "none": "No network interface shown."
     },
+    "truenas_disk_io": {
+      "title": "TrueNAS disks"
+    },
     "watch_stats": {
       "title": "Watch statistics",
       "cta": "Summary",
@@ -734,13 +737,12 @@
       "unreachable": "Unable to reach Transmission"
     },
     "plex": {
-      "title": "Current Plex activity",
-      "title_tracearr": "Current media activity",
+      "title": "Current media activity",
       "open_cta": "Open →",
       "streams": "Streams",
       "mbps": "Mbps",
       "unknown_title": "Unknown",
-      "empty": "No active Plex streams",
+      "empty": "Nothing playing",
       "summary": {
         "direct_play": "{count} Direct Play",
         "direct_stream": "{count} Direct Stream",
@@ -761,22 +763,12 @@
         "direct_stream": "Direct Stream",
         "transcode": "Transcode"
       },
-      "error": {
-        "unconfigured": "Tautulli is not configured",
-        "unreachable": "Unable to reach Tautulli",
-        "auth": "Invalid Tautulli API key or unauthorized"
-      },
-      "error_tracearr": {
-        "unconfigured": "Tracearr is not configured",
-        "unreachable": "Unable to reach Tracearr",
-        "auth": "Invalid Tracearr API key or unauthorized"
-      },
       "tab": {
         "now": "Now playing",
         "recent": "Recently watched"
       },
       "recent": {
-        "empty": "No recent Plex history"
+        "empty": "No recent plays"
       },
       "modal": {
         "error": "Couldn't load this title",
@@ -791,25 +783,6 @@
       "tile": {
         "streams": "{count, plural, one {stream} other {streams}}",
         "transcodes": "{count, plural, one {# transcode} other {# transcodes}}"
-      }
-    },
-    "emby": {
-      "title": "Current Emby activity",
-      "settings_cta": "Settings →",
-      "empty": "No active Emby streams",
-      "error": {
-        "unconfigured": "Emby is not configured",
-        "unreachable": "Unable to reach Emby",
-        "auth": "Invalid Emby API key or unauthorized"
-      }
-    },
-    "jellyfin": {
-      "title": "Current Jellyfin activity",
-      "empty": "No active Jellyfin streams",
-      "error": {
-        "unconfigured": "Jellyfin is not configured",
-        "unreachable": "Unable to reach Jellyfin",
-        "auth": "Invalid Jellyfin API key or unauthorized"
       }
     },
     "type": {
@@ -896,9 +869,7 @@
           "disks": "Space of the disks holding the root folders.",
           "downloads": "Data downloaded per day over 30 days.",
           "transmission": "Transmission speeds and active downloads.",
-          "plex": "Current and recent playback (Tautulli or Tracearr).",
-          "emby": "Current playback on Emby.",
-          "jellyfin": "Current playback on Jellyfin.",
+          "plex": "Current and recent playback on Plex, Emby and Jellyfin.",
           "resume": "Your titles in progress and next episodes on Plex, Emby and Jellyfin.",
           "watch_stats": "Watch time and most watched titles over 30 days.",
           "requests": "Pending Seerr requests.",
@@ -911,6 +882,7 @@
           "updates": "Services with an available update.",
           "truenas": "CPU, memory and pool states.",
           "truenas_network": "Address, speeds and last-hour chart of the main interface.",
+          "truenas_disk_io": "Combined read and write speeds of all disks, with the last-hour chart.",
           "throughput": "Live speeds of the download clients and VPN status.",
           "notifications": "Latest notifications sent.",
           "shortcuts": "Your links to Hubarr pages or external services.",
@@ -2917,6 +2889,115 @@
         "forbidden": "Your Seerr account is not allowed to request this title.",
         "already": "Already requested or available in Seerr.",
         "no_season": "Choose at least one season."
+      }
+    },
+    "anime_season": {
+      "title": "Anime season",
+      "subtitle": "Import a season's new anime from AniList into Sonarr",
+      "no_instance": "No Sonarr instance available",
+      "season_label": "Season",
+      "year_label": "Year",
+      "instance_label": "Sonarr instance",
+      "hide_existing": "Hide what's already in Sonarr",
+      "seasons": {
+        "winter": "Winter",
+        "spring": "Spring",
+        "summer": "Summer",
+        "fall": "Fall"
+      },
+      "period": "{start} – {end} {year}",
+      "retry": "Retry",
+      "error": {
+        "anilist": "AniList could not be reached, try again in a moment",
+        "preview": "Could not load the season",
+        "import": "The import failed",
+        "config": "Could not load the Sonarr profiles and root folders"
+      },
+      "no_mapping": "The AniList → TVDB mapping table is unavailable: series are matched by title only.",
+      "empty": "No TV anime for this season",
+      "all_existing": "Every series of this season is already in Sonarr",
+      "read_only": "Read-only access to this Sonarr instance: the import is not available.",
+      "group": {
+        "new": "New series",
+        "review": "To review",
+        "existing": "Already in Sonarr",
+        "sequel": "Sequels"
+      },
+      "group_help": {
+        "new": "Matched to a TVDB series and missing from the library: checked by default.",
+        "review": "No reliable match: choose the right Sonarr series to import it.",
+        "existing": "Already in this Sonarr instance.",
+        "sequel": "New season of an existing series: check it to add its original series missing from Sonarr, with every season monitored."
+      },
+      "status": {
+        "new": "New",
+        "review": "To review",
+        "existing": "In Sonarr",
+        "sequel": "Sequel"
+      },
+      "sequel_origin": {
+        "followed": "Series followed",
+        "missing": "Series not in Sonarr"
+      },
+      "select_all": "Select all",
+      "select_none": "Select none",
+      "episodes": "{count, plural, one {# episode} other {# episodes}}",
+      "copy_title": "Copy the title {title}",
+      "open_anilist": "Open {title} on AniList",
+      "candidate_label": "Sonarr series",
+      "candidate_in_sonarr": "{title} · already in Sonarr",
+      "mapping": {
+        "open": "Saved matches",
+        "title": "Saved matches",
+        "description": "Sonarr series chosen by hand for anime marked “To review”. They apply to every season and every Sonarr instance; forget one to choose again.",
+        "empty": "No saved match yet. Pick a Sonarr series under “To review”, then “Save”.",
+        "load_error": "Saved matches could not be loaded.",
+        "remember": "Save",
+        "remember_help": "Save this match for future previews",
+        "badge": "Saved",
+        "target": "Sonarr series: {title}",
+        "forget": "Forget",
+        "forget_label": "Forget the match of {title}",
+        "season": "{season} {year}",
+        "saved": "Match saved",
+        "forgotten": "Match forgotten"
+      },
+      "no_candidate": "No matching series found in Sonarr.",
+      "lookup_failed": "The Sonarr search failed: try again later.",
+      "options": {
+        "title": "Add options",
+        "description": "Series are added as anime.",
+        "profile": "Quality profile",
+        "folder": "Root folder",
+        "search": "Search for episodes right away"
+      },
+      "import": "{count, plural, =0 {Import} one {Import # series} other {Import # series}}",
+      "report": {
+        "title": "Import report",
+        "toast": "Import finished: {added} added, {existing} already present, {failed} failed"
+      },
+      "outcome": {
+        "added": "{count} added",
+        "failed": "{count} failed",
+        "review": "{count} to review",
+        "existing": "{count} already present",
+        "sequel": "{count, plural, one {# sequel skipped} other {# sequels skipped}}",
+        "skipped": "{count} not selected"
+      },
+      "result": {
+        "added": "Added",
+        "failed": "Failed",
+        "existing": "Already present",
+        "review": "To review",
+        "sequel": "Sequel",
+        "skipped": "Not selected"
+      },
+      "failure": {
+        "not_found": "Series not found on TVDB",
+        "unreachable": "Sonarr could not be reached",
+        "upstream": "Sonarr refused the series or its TVDB search failed: try again later",
+        "not_in_season": "Not in this season anymore",
+        "other": "Addition failed"
       }
     }
   },
@@ -7553,12 +7634,7 @@
     },
     "plex": {
       "title": "Plex",
-      "empty": "No Plex streams playing",
-      "error": {
-        "unconfigured": "Plex is not configured",
-        "unreachable": "Plex is unreachable",
-        "auth": "Invalid or unauthorized Plex token"
-      }
+      "empty": "No Plex streams playing"
     },
     "latest": "Recently added",
     "libraries": {
@@ -8348,6 +8424,11 @@
       "hide": "Hide {name}",
       "hidden": "{name} hidden (shown again from the TrueNAS settings)"
     },
+    "disk_io": {
+      "read": "Read",
+      "write": "Write",
+      "chart": "Disk read and write speeds over the last hour"
+    },
     "uptime": "up for {days} d {hours} h {minutes} min",
     "clear_api": {
       "title": "Clearing disk errors",
@@ -8510,6 +8591,9 @@
       "series_add": "Series added",
       "series_edit": "Series edited",
       "series_delete": "Series deleted",
+      "series_season_import": "Anime season imported",
+      "series_anime_mapping_save": "Anime match saved",
+      "series_anime_mapping_forget": "Anime match forgotten",
       "artist_add": "Artist added",
       "artist_edit": "Artist edited",
       "artist_delete": "Artist deleted",

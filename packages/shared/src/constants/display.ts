@@ -157,10 +157,10 @@ export const DASHBOARD_SECTIONS = [
   // Statistiques des admins (lot 13) : Go téléchargés par jour, espace disque.
   'downloads',
   'requests',
+  // Activité média en cours, toutes sources (Emby et Jellyfin compris, #603).
   'plex',
   'health',
   'disks',
-  'emby',
   'transmission',
   'watchlist',
   'recent',

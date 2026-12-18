@@ -94,6 +94,7 @@ describe('buildMocks', () => {
         'truenas',
         'glances',
         'audible',
+        'anilist',
         'bookorbit',
       ],
     });

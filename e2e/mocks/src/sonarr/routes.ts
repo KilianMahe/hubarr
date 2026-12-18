@@ -14,6 +14,7 @@ import { createArrAdminMock } from '../arr-admin/routes';
 import { requestedPath, sonarrFilesystem } from '../media-files';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
+  ANIME_LOOKUP_CANDIDATES,
   LOOKUP_CANDIDATES,
   QUALITY_DEFINITIONS,
   QUALITY_PROFILES,
@@ -364,7 +365,7 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
   app.get('/api/v3/series/lookup', async (request) => {
     const term = ((request.query as { term?: string }).term ?? '').toLowerCase();
     const inLibrary = state.series.map((entry) => ({ ...withStats(entry) }));
-    const candidates = LOOKUP_CANDIDATES.map((candidate) => ({
+    const candidates = [...LOOKUP_CANDIDATES, ...ANIME_LOOKUP_CANDIDATES].map((candidate) => ({
       ...candidate,
       sortTitle: candidate.title.toLowerCase(),
       images: [],

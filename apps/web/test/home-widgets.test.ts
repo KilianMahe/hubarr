@@ -98,6 +98,8 @@ describe('widgets du lot 9.2', () => {
     expect(available('truenas', { ...none, truenas: true })).toBe(true);
     expect(available('truenas_network')).toBe(false);
     expect(available('truenas_network', { ...none, truenas: true })).toBe(true);
+    expect(available('truenas_disk_io')).toBe(false);
+    expect(available('truenas_disk_io', { ...none, truenas: true })).toBe(true);
     expect(available('watch_stats', { ...none, tautulli: true })).toBe(true);
     // Recommandations (lot 31) : TMDB et une source de lectures.
     expect(available('recommended', { ...none, tmdb: true })).toBe(false);

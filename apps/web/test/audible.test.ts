@@ -22,6 +22,7 @@ import {
   linkedFollows,
   marketLabel,
   nextBook,
+  releaseCountdown,
   upcomingReleases,
 } from '../src/features/audible/audible-api';
 import { AUDIBLE_SERVICES as services, BOOK, RESPONSE, SERIES } from './audible-fixtures';
@@ -116,6 +117,20 @@ describe('fonctions pures', () => {
     expect(ids({ id: 99, asin: 'b0phare103' })).toEqual([1]);
     expect(ids({ id: 99, asin: 'B0GLACE001' })).toEqual([2]);
     expect(ids({ id: 99, asin: null })).toEqual([]);
+  });
+});
+
+describe('décompte des sorties à venir (#598)', () => {
+  it('jours restants jusqu’à un mois, sinon null', () => {
+    const now = new Date(2026, 11, 18, 23, 30);
+    expect(releaseCountdown('2026-12-18', 'fr', now)).toBe('aujourd’hui');
+    expect(releaseCountdown('2026-12-19', 'en', now)).toBe('tomorrow');
+    expect(releaseCountdown('2027-01-07', 'fr', now)).toBe('dans 20 jours');
+    expect(releaseCountdown('2027-01-17', 'en', now)).toBe('in 30 days');
+    // Au-delà d'un mois, déjà passée, ou sans date : la date telle quelle.
+    expect(releaseCountdown('2027-01-18', 'fr', now)).toBeNull();
+    expect(releaseCountdown('2026-12-17', 'fr', now)).toBeNull();
+    expect(releaseCountdown(null, 'fr', now)).toBeNull();
   });
 });
 

@@ -431,6 +431,18 @@ export const routes: RouteRecordRaw[] = [
         meta: { service: 'tmdb', titleKey: 'decouverte.watchlist.title', tabs: DISCOVER_TABS },
       },
       {
+        // #610 : import d'une saison d'animés AniList dans Sonarr ; saison,
+        // année et instance dans la requête (`?season=&year=&instance=`).
+        path: 'decouverte/animes',
+        name: 'tmdb-anime-season',
+        component: () => import('../../features/discover/AnimeSeasonView.vue'),
+        meta: {
+          titleKey: 'decouverte.anime_season.title',
+          requiresAnyService: ['sonarr'],
+          tabs: DISCOVER_TABS,
+        },
+      },
+      {
         path: 'calendrier',
         name: 'calendar',
         component: () => import('../../features/calendar/CalendarView.vue'),

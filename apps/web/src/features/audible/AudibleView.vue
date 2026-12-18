@@ -61,6 +61,7 @@ import AudiobookQueuePanel from './AudiobookQueuePanel.vue';
 import {
   audibleImageUrl,
   latestReleases,
+  releaseCountdown,
   upcomingReleases,
   type AudibleRelease,
   useAudibleActions,
@@ -83,7 +84,7 @@ import {
   type AudibleLibrarySort,
 } from './library';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const format = useFormat();
 const notify = useNotifyStore();
 const session = useSessionStore();
@@ -295,6 +296,15 @@ function releaseDate(release: AudibleRelease): string {
   const { book } = release;
   const date = book.state === 'unknown' ? null : format.date(book.releaseDate);
   return date ?? t('audible.book.state.unknown');
+}
+
+/**
+ * Décompte d'une sortie annoncée à moins d'un mois (« dans 20 jours »), la
+ * date restant au survol ; `null` au-delà, pour une date inconnue ou déjà passée.
+ */
+function releaseSoon(release: AudibleRelease): string | null {
+  const { book } = release;
+  return book.state === 'announced' ? releaseCountdown(book.releaseDate, locale.value) : null;
 }
 </script>
 
@@ -584,7 +594,18 @@ function releaseDate(release: AudibleRelease): string {
               <div class="hb-list-card__line hb-list-card__line--wrap mt-1 audible-muted">
                 <span v-if="release.follow.kind === 'series'">{{ release.follow.title }}</span>
                 <span v-if="release.follow.authors">{{ release.follow.authors }}</span>
-                <span class="num" data-test="audible-release-date">{{ releaseDate(release) }}</span>
+                <span
+                  v-if="releaseSection.key === 'upcoming' && releaseSoon(release)"
+                  class="num"
+                  tabindex="0"
+                  data-test="audible-release-countdown"
+                >
+                  {{ releaseSoon(release) }}
+                  <v-tooltip activator="parent" location="top" :text="releaseDate(release)" />
+                </span>
+                <span v-else class="num" data-test="audible-release-date">{{
+                  releaseDate(release)
+                }}</span>
               </div>
             </div>
           </li>

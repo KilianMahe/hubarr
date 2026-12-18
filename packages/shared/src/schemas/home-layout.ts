@@ -14,7 +14,8 @@
 // une colonne sur mobile) est convertie à la lecture : hauteur ramenée aux
 // rangées de 150 px, taille mobile par défaut ; elle est réécrite en version 2
 // au prochain enregistrement. Une autre version ou une disposition illisible
-// revient à la disposition par défaut.
+// revient à la disposition par défaut. Un widget retiré dont un autre a repris
+// le rôle (`HOME_WIDGET_ALIASES`) est lu comme ce dernier.
 
 import { z } from 'zod';
 import { DASHBOARD_SECTIONS, type DashboardSection } from '../constants/display';
@@ -49,14 +50,13 @@ export const HOME_EXTRA_WIDGETS = [
   'updates',
   'truenas',
   'truenas_network',
+  'truenas_disk_io',
   'watch_stats',
   'my_requests',
   'search',
   'throughput',
   'notifications',
   'shortcuts',
-  // Lecture en cours sur Jellyfin (lot 28).
-  'jellyfin',
   // Recommandations personnelles (lot 31).
   'recommended',
   // Prévision du stockage (lot 38, admins).
@@ -95,6 +95,24 @@ export type HomeWidgetId = (typeof HOME_WIDGETS)[number];
 
 export function isHomeWidget(value: unknown): value is HomeWidgetId {
   return typeof value === 'string' && (HOME_WIDGETS as readonly string[]).includes(value);
+}
+
+/**
+ * Widgets retirés et celui qui les remplace dans une disposition enregistrée :
+ * les lectures en cours d'Emby et de Jellyfin sont dans « Activité média en
+ * cours » (#603).
+ */
+export const HOME_WIDGET_ALIASES: Readonly<Record<string, HomeWidgetId>> = {
+  emby: 'plex',
+  jellyfin: 'plex',
+};
+
+/** Identifiant de widget lu d'une disposition : actuel, ou remplaçant d'un widget retiré. */
+function homeWidgetOf(value: unknown): HomeWidgetId | null {
+  if (isHomeWidget(value)) return value;
+  return typeof value === 'string' && Object.hasOwn(HOME_WIDGET_ALIASES, value)
+    ? (HOME_WIDGET_ALIASES[value] ?? null)
+    : null;
 }
 
 /**
@@ -170,7 +188,6 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   plex: size([4, 12, 6], [1, 5, 2], LIST_S),
   health: size([3, 12, 6], [1, 5, 2]),
   disks: size([3, 12, 6], [1, 5, 2]),
-  emby: size([4, 12, 6], [1, 5, 2], LIST_S),
   transmission: size([4, 12, 6], [1, 5, 1], COMPACT),
   watchlist: size([6, 12, 12], [2, 3, 2], ROW),
   recent: size([6, 12, 12], [2, 3, 2], ROW),
@@ -181,13 +198,13 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   updates: size([3, 12, 4], [1, 5, 2]),
   truenas: size([3, 12, 12], [1, 4, 2], COMPACT),
   truenas_network: size([3, 12, 6], [1, 4, 2], LIST_S),
+  truenas_disk_io: size([3, 12, 6], [1, 4, 2], LIST_S),
   watch_stats: size([4, 12, 6], [1, 4, 2]),
   my_requests: size([4, 12, 6], [1, 5, 2]),
   search: size([3, 12, 6], [1, 1, 1], { allowed: ['s', 'm'], default: 'm' }),
   throughput: size([3, 12, 6], [1, 4, 1], COMPACT),
   notifications: size([4, 12, 6], [1, 5, 2]),
   shortcuts: size([3, 12, 6], [1, 4, 1]),
-  jellyfin: size([4, 12, 6], [1, 5, 2], LIST_S),
   recommended: size([4, 12, 12], [2, 3, 2], ROW),
   storage_forecast: size([3, 12, 6], [1, 5, 2], LIST_S),
   reclaimable: size([3, 12, 4], [1, 5, 2], COMPACT),
@@ -260,8 +277,9 @@ export function convertV1Height(h: number): number {
 }
 
 /**
- * Disposition lue telle quelle (base, requête) : widgets inconnus ou en
- * double ignorés, tailles ramenées dans les bornes, version 1 convertie.
+ * Disposition lue telle quelle (base, requête) : widgets retirés remplacés
+ * (`HOME_WIDGET_ALIASES`), widgets inconnus ou en double ignorés, tailles
+ * ramenées dans les bornes, version 1 convertie.
  * `null` si elle est illisible ou d'une autre version.
  */
 export function normalizeHomeLayout(raw: unknown): HomeLayout | null {
@@ -273,8 +291,10 @@ export function normalizeHomeLayout(raw: unknown): HomeLayout | null {
   const out: HomeLayoutItem[] = [];
   for (const entry of widgets as unknown[]) {
     if (typeof entry !== 'object' || entry === null) continue;
-    const { id, w, h, m } = entry as { id?: unknown; w?: unknown; h?: unknown; m?: unknown };
-    if (!isHomeWidget(id) || seen.has(id)) continue;
+    const raw = entry as { id?: unknown; w?: unknown; h?: unknown; m?: unknown };
+    const { w, h, m } = raw;
+    const id = homeWidgetOf(raw.id);
+    if (id === null || seen.has(id)) continue;
     seen.add(id);
     const fallback = defaultWidget(id);
     const height = typeof h === 'number' && Number.isFinite(h) ? h : null;

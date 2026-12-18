@@ -1,6 +1,6 @@
 # Connect Jellyfin
 
-Hubarr reads your [Jellyfin](https://jellyfin.org) server's sessions: current streams, Direct Play or transcode, bandwidth split between local network and Internet. They show in the **Jellyfin activity** dashboard widget and on the [Activity](./activity.md) page, merged with the other sources. Jellyfin 10.9 or later is required.
+Hubarr reads your [Jellyfin](https://jellyfin.org) server's sessions: current streams, Direct Play or transcode, bandwidth split between local network and Internet. They show in the **Current media activity** dashboard widget and on the [Activity](./activity.md) page, merged with the other sources. Jellyfin 10.9 or later is required.
 
 ## On the Activity page
 

@@ -9,6 +9,8 @@
 // deux lignes de texte ; case trop basse pour le texte : affiches seules, le
 // titre restant dans le nom accessible et l'infobulle. Emplacement `actions` :
 // commandes de l'en-tête (choix « Tout / Mes séries » de Cette semaine).
+// Dans une case, l'en-tête a la même hauteur avec ou sans lien ni commande :
+// à case égale, toutes les rangées ont des affiches de même taille (#613).
 import type { RouteLocationRaw } from 'vue-router';
 import MediaRow from '../../discover/MediaRow.vue';
 import { useWidgetSize } from '../widget-size';
@@ -56,6 +58,22 @@ const size = useWidgetSize();
   display: flex;
   flex-direction: column;
   margin-bottom: 0;
+}
+/* En-tête d'une ligne à la hauteur d'un bouton (lien « Tout voir », commande),
+   qu'il en ait ou non : la hauteur laissée aux affiches ne dépend que de la
+   case. Titre trop long : tronqué. */
+.poster-row--fit :deep(.media-row__bar) {
+  flex-wrap: nowrap !important;
+  height: 36px;
+}
+.poster-row--fit :deep(.media-row__title) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poster-row--fit :deep(.media-row__bar > .v-btn) {
+  flex-shrink: 0;
 }
 .poster-row--fit :deep(.scroll-row) {
   flex: 1 1 auto;

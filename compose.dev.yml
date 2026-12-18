@@ -113,6 +113,7 @@ services:
       # Faux TMDB, GitHub, plex.tv et Pushover (le conteneur n'a pas accès à Internet).
       HUBARR_TMDB_API_URL: http://e2e-mocks:7171/tmdb
       HUBARR_AUDIBLE_API_URL: http://e2e-mocks:7171/audible
+      HUBARR_ANILIST_API_URL: http://e2e-mocks:7171/anilist
       HUBARR_GITHUB_API_URL: http://e2e-mocks:7171/github
       HUBARR_PLEX_TV_URL: http://e2e-mocks:7171/plextv
       HUBARR_PUSHOVER_API_URL: http://e2e-mocks:7171/pushover

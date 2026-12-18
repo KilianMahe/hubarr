@@ -124,6 +124,7 @@ SQLite im WAL-Modus in `HUBARR_DATA_DIR` (`/data/hubarr.db`). Wichtigste Tabelle
 | `setting`               | Schlüssel-Wert-Einstellungen als validiertes JSON (Einstellungen, Dashboard, Setup-Zustand)                                                                         |
 | `service_instance`      | Eine Zeile pro Dienst oder Instanz: Typ, Slug, Name, URL, Zugangsdaten, Optionen, Standard, aktiviert, Reihenfolge                                                  |
 | `watchlist_item`        | TMDB-Merkliste und ihre Notizen                                                                                                                                     |
+| `anime_mapping`         | Im Tab Anime-Saison gespeicherte AniList → TVDB-Zuordnungen (global, alle Sonarr-Instanzen), mit Titeln und Saison                                                  |
 | `notification_channel`  | Benachrichtigungskanäle (ntfy, Discord, Pushover, Webhook): Name, Einstellungen mit ihren Geheimnissen, Ereignisse und Prioritäten                                  |
 | `notification_log`      | In den letzten 30 Tagen gesendete Benachrichtigungen, pro Kanal (Status, Fehlergrund)                                                                               |
 | `push_subscription`     | Web-Push-Abonnements des Browsers: Konto, Push-Adresse, Browser-Schlüssel, angehakte Ereignisse, letzte Zustellung                                                  |

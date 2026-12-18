@@ -32,6 +32,10 @@ export const AUDIT_ACTIONS = [
   'series.add',
   'series.edit',
   'series.delete',
+  // Import d'une saison d'animés AniList (#608)
+  'series.season_import',
+  'series.anime_mapping_save',
+  'series.anime_mapping_forget',
   // Bibliothèque Lidarr (lot 35)
   'artist.add',
   'artist.edit',

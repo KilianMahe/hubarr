@@ -155,11 +155,6 @@ test('Activité : onglet Tautulli (statistiques détaillées, historique, métad
   await expect(rows).toHaveCount(41);
   await rows.nth(1).click();
   await expect(page.getByTestId('tautulli-metadata')).toBeVisible();
-
-  // Tableau de bord (source Tautulli) : la fenêtre des métadonnées.
-  await page.goto('/tableau-de-bord');
-  await page.getByTestId('card-activity').getByTestId('activity-row').first().click();
-  await expect(page.getByTestId('tautulli-metadata')).toContainText('signal');
 });
 
 test('Activité : utilisateurs (fiches Tracearr, suivi de Plex) et comparaison', async ({

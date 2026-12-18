@@ -7,6 +7,13 @@
 import type { ServiceId } from '@hubarr/shared';
 
 /**
+ * Source d'une requête : un service configurable de Hubarr, ou une source
+ * publique interrogée sans configuration (AniList, #608), qui n'est pas un
+ * service (ni réglage, ni santé dans le monitoring).
+ */
+export type UpstreamSource = ServiceId | 'anilist';
+
+/**
  * - `not_configured` : URL ou identifiants absents (ou service désactivé) ;
  * - `circuit_open` : le service a été vu injoignable il y a moins de 10 s ;
  * - `blocked` : URL refusée avant toute connexion (schéma, hôte, lien local) ;
@@ -27,7 +34,7 @@ export const UPSTREAM_ERROR_KINDS = [
 export type UpstreamErrorKind = (typeof UPSTREAM_ERROR_KINDS)[number];
 
 export interface UpstreamErrorInfo {
-  service: ServiceId;
+  service: UpstreamSource;
   /** Slug de l'instance (Radarr/Sonarr). */
   instance?: string | undefined;
   method?: string | undefined;
@@ -52,7 +59,7 @@ export class UpstreamError extends Error {
     super(info.message ?? kind, info.cause === undefined ? undefined : { cause: info.cause });
   }
 
-  get service(): ServiceId {
+  get service(): UpstreamSource {
     return this.info.service;
   }
 

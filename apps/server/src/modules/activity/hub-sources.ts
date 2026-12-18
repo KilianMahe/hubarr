@@ -10,6 +10,7 @@ import {
   type ActivityServer,
   type ActivityServiceId,
   type ActivitySourceState,
+  type HubNow,
   type HubPlay,
 } from '@hubarr/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -21,7 +22,9 @@ import { canAccess } from '../../plugins/access';
 import { hasRequiredFields, readServiceConfig } from '../services/config';
 import {
   mergePlays,
+  mergeSessions,
   serverKeyOf,
+  sessionCounts,
   type ServerKind,
   type SourcePlay,
   type SourceSession,
@@ -143,6 +146,27 @@ export async function hubSessions(
     })),
     sessions,
     bandwidth,
+  };
+}
+
+/**
+ * Lectures en cours fusionnées et dédoublonnées des sources, sur un serveur
+ * (`key`) ou tous : onglet « En cours » de la page Activité et widget
+ * « Activité média en cours » de l'accueil (#603). La bande passante n'est
+ * donnée que pour tous les serveurs.
+ */
+export async function hubNow(
+  app: FastifyInstance,
+  sources: readonly ActivityServiceId[],
+  server?: string,
+): Promise<HubNow> {
+  const now = await hubSessions(app, sources);
+  const sessions = onServer(mergeSessions(now.sessions), server);
+  return {
+    sources: now.states,
+    ...sessionCounts(sessions),
+    bandwidthKbps: server === undefined ? now.bandwidth : null,
+    sessions,
   };
 }
 

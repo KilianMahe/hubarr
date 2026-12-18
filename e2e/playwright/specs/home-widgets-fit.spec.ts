@@ -24,7 +24,6 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['plex', 6, 1, 5, ['s', 'm', 'l']],
   ['health', 6, 1, 5, ['m', 'l']],
   ['disks', 6, 1, 5, ['m', 'l']],
-  ['emby', 6, 1, 5, ['s', 'm', 'l']],
   ['transmission', 6, 1, 5, ['s', 'm', 'l']],
   ['watchlist', 12, 2, 3, ['m', 'l']],
   ['recent', 12, 2, 3, ['m', 'l']],
@@ -34,13 +33,13 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['updates', 4, 1, 5, ['m', 'l']],
   ['truenas', 12, 1, 4, ['s', 'm', 'l']],
   ['truenas_network', 6, 1, 4, ['s', 'm', 'l']],
+  ['truenas_disk_io', 6, 1, 4, ['s', 'm', 'l']],
   ['watch_stats', 6, 1, 4, ['m', 'l']],
   ['my_requests', 6, 1, 5, ['m', 'l']],
   ['search', 6, 1, 1, ['s', 'm']],
   ['throughput', 6, 1, 4, ['s', 'm', 'l']],
   ['notifications', 6, 1, 5, ['m', 'l']],
   ['shortcuts', 6, 1, 4, ['m', 'l']],
-  ['jellyfin', 6, 1, 5, ['s', 'm', 'l']],
   ['recommended', 12, 2, 3, ['m', 'l']],
   ['storage_forecast', 6, 1, 5, ['s', 'm', 'l']],
   ['reclaimable', 4, 1, 5, ['s', 'm', 'l']],
@@ -168,6 +167,21 @@ test('taille S sur mobile (#587) : nombre de lectures, volume le plus proche de 
   await expect(storage.getByTestId('storage-forecast-row')).toHaveCount(0);
 });
 
+test('Activité média en cours (#603) : lectures de Plex, Emby et Jellyfin réunies', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'case trop basse sur mobile pour toutes les lectures');
+  await showLayout(page, [{ id: 'plex', w: 12, h: 5, m: 'l' }]);
+  const activity = page.getByTestId('card-activity');
+  await expect(activity).toContainText('Activité média en cours');
+  const rows = activity.getByTestId('activity-row');
+  await expect(rows.filter({ hasText: 'Le Phare des Brumes' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Les Lanternes' })).toHaveCount(1);
+  await rows.filter({ hasText: 'Le Phare des Brumes' }).getByRole('button').first().click();
+  await expect(page.getByTestId('session-detail-title')).toHaveText('Le Phare des Brumes');
+});
+
 test('réseau TrueNAS en case compacte (#588) : débits entrant et sortant seuls', async ({
   page,
 }) => {
@@ -176,5 +190,34 @@ test('réseau TrueNAS en case compacte (#588) : débits entrant et sortant seuls
   await expect(network.getByTestId('truenas-network-tile-in')).toBeVisible();
   await expect(network.getByTestId('truenas-network-tile-out')).toBeVisible();
   await expect(network.getByTestId('interface-address')).toHaveCount(0);
+  expect(await scrollers(page)).toEqual([]);
+});
+
+test('réseau TrueNAS en L sur mobile (#607) : adresse, débits et courbe', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'taille propre au mobile');
+  await showLayout(page, [{ id: 'truenas_network', w: 6, h: 2, m: 'l' }]);
+  const network = page.getByTestId('card-truenas-network');
+  await expect(network.getByTestId('interface-address')).toBeVisible();
+  await expect(network.getByTestId('interface-in')).toBeVisible();
+  const chart = network.getByTestId('interface-chart');
+  await expect(chart.locator('svg').first()).toBeVisible();
+  await expect(chart).not.toHaveAttribute('data-fit-hidden');
+  expect(await scrollers(page)).toEqual([]);
+});
+
+test('disques TrueNAS (#605) : débits de lecture et d’écriture, courbe ; case compacte', async ({
+  page,
+}) => {
+  await showLayout(page, [{ id: 'truenas_disk_io', w: 6, h: 2, m: 'l' }]);
+  const card = page.getByTestId('card-truenas-disk-io');
+  await expect(card.getByTestId('disk-io-read')).not.toHaveText('—');
+  await expect(card.getByTestId('disk-io-write')).not.toHaveText('—');
+  await showLayout(page, [{ id: 'truenas_disk_io', w: 6, h: 1, m: 's' }]);
+  await expect(card.getByTestId('truenas-disk-io-tile-read')).toBeVisible();
+  await expect(card.getByTestId('truenas-disk-io-tile-write')).toBeVisible();
+  await expect(card.getByTestId('truenas-disk-io')).toHaveCount(0);
   expect(await scrollers(page)).toEqual([]);
 });

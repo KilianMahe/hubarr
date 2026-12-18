@@ -17,7 +17,7 @@ import {
   type HomeWidgetId,
   type ServiceId,
 } from '@hubarr/shared';
-import { defineComponent, h, type Component } from 'vue';
+import type { Component } from 'vue';
 import AttentionCard from './AttentionCard.vue';
 import HomeStats from './HomeStats.vue';
 import ActivityCard from './cards/ActivityCard.vue';
@@ -26,7 +26,6 @@ import BookorbitRecentCard from './cards/BookorbitRecentCard.vue';
 import BookorbitStatsCard from './cards/BookorbitStatsCard.vue';
 import DisksCard from './cards/DisksCard.vue';
 import DownloadsCard from './cards/DownloadsCard.vue';
-import MediaServerCard from './cards/MediaServerCard.vue';
 import HealthCard from './cards/HealthCard.vue';
 import QueueCard from './cards/QueueCard.vue';
 import RecentRow from './cards/RecentRow.vue';
@@ -42,6 +41,7 @@ import ResumeCard from './cards/ResumeCard.vue';
 import SearchCard from './cards/SearchCard.vue';
 import StatusCard from './cards/StatusCard.vue';
 import TrueNasCard from './cards/TrueNasCard.vue';
+import TrueNasDiskIoCard from './cards/TrueNasDiskIoCard.vue';
 import TrueNasNetworkCard from './cards/TrueNasNetworkCard.vue';
 import TodayCard from './cards/TodayCard.vue';
 import UpdatesCard from './cards/UpdatesCard.vue';
@@ -104,10 +104,6 @@ interface HomeWidgetDef {
   available: (configured: Configured, viewer: HomeWidgetViewer) => boolean;
 }
 
-/** Widget de lecture en cours d'Emby ou de Jellyfin (même carte). */
-const mediaServerCard = (service: 'emby' | 'jellyfin') =>
-  defineComponent({ name: `${service}-card`, setup: () => () => h(MediaServerCard, { service }) });
-
 const always = () => true;
 const libraries = (c: Configured) => c.radarr || c.sonarr;
 const section = (key: DashboardSection) => dashboardSectionLabelKey(key);
@@ -136,16 +132,11 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
   },
   requests: { component: RequestsCard, labelKey: section('requests'), available: (c) => c.seerr },
   health: { component: HealthCard, labelKey: section('health'), available: always },
+  // Toutes les sources de lectures en cours (#603), comme la page Activité.
   plex: {
     component: ActivityCard,
     labelKey: section('plex'),
-    available: (c) => c.tautulli || c.tracearr,
-  },
-  emby: { component: mediaServerCard('emby'), labelKey: section('emby'), available: (c) => c.emby },
-  jellyfin: {
-    component: mediaServerCard('jellyfin'),
-    labelKey: 'dashboard.jellyfin.title',
-    available: (c) => c.jellyfin,
+    available: (c) => c.tracearr || c.tautulli || c.plex || c.emby || c.jellyfin,
   },
   transmission: {
     component: TransmissionCard,
@@ -180,6 +171,11 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
   truenas_network: {
     component: TrueNasNetworkCard,
     labelKey: 'dashboard.truenas_network.title',
+    available: (c) => c.truenas,
+  },
+  truenas_disk_io: {
+    component: TrueNasDiskIoCard,
+    labelKey: 'dashboard.truenas_disk_io.title',
     available: (c) => c.truenas,
   },
   watch_stats: {
@@ -318,8 +314,6 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   throughput: 'downloads',
   indexer_stats: 'downloads',
   plex: 'playback',
-  emby: 'playback',
-  jellyfin: 'playback',
   resume: 'playback',
   watch_stats: 'playback',
   requests: 'requests',
@@ -333,6 +327,7 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   updates: 'monitoring',
   truenas: 'monitoring',
   truenas_network: 'monitoring',
+  truenas_disk_io: 'monitoring',
   notifications: 'monitoring',
   storage_forecast: 'monitoring',
   server_load: 'monitoring',

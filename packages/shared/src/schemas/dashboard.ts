@@ -6,7 +6,7 @@
 // le front à partir de valeurs brutes.
 
 import { z } from 'zod';
-import { activitySchema, quickLookSchema } from './activity';
+import { hubNowSchema, hubPlaySchema } from './activity-hub';
 import { CALENDAR_DOWNLOAD_STATUSES } from './calendar';
 import { homeLayoutResponseSchema } from './home-layout';
 import { MONITORED_STATUSES } from './monitoring';
@@ -338,34 +338,21 @@ export const dashboardRequestTrackingSchema = z.object({
 });
 export type DashboardRequestTracking = z.infer<typeof dashboardRequestTrackingSchema>;
 
-export const activityHistoryItemSchema = z.object({
-  title: nullableString,
-  grandparentTitle: nullableString,
-  episodeCode: nullableString,
-  year: nullableString,
-  mediaType: nullableString,
-  poster: nullableString,
-  userDisplayName: nullableString,
-  /** Secondes Unix. */
-  watchedAt: z.number(),
-  ratingKey: nullableString,
-  quickLook: quickLookSchema.nullable(),
-});
+/** Lectures récentes du widget « Activité média en cours ». */
+export const DASHBOARD_ACTIVITY_HISTORY = 8;
 
+/**
+ * Widget « Activité média en cours » (#603) : lectures en cours fusionnées
+ * de toutes les sources lisibles (Tracearr, Tautulli, Plex, Emby, Jellyfin),
+ * comme l'onglet « En cours » de la page Activité, et dernières lectures de
+ * l'historique fusionné. `available` faux si le compte ne lit aucune source.
+ */
 export const dashboardActivitySchema = z.object({
   available: z.boolean(),
-  source: z.enum(['tautulli', 'tracearr']).nullable(),
-  activity: activitySchema.nullable(),
-  history: z.array(activityHistoryItemSchema),
+  now: hubNowSchema,
+  history: z.array(hubPlaySchema).max(DASHBOARD_ACTIVITY_HISTORY),
 });
 export type DashboardActivity = z.infer<typeof dashboardActivitySchema>;
-
-/** Lecture en cours sur Emby ou Jellyfin (widgets `emby` et `jellyfin`). */
-export const dashboardMediaServerSchema = z.object({
-  available: z.boolean(),
-  activity: activitySchema.nullable(),
-});
-export type DashboardMediaServer = z.infer<typeof dashboardMediaServerSchema>;
 
 export const dashboardTransmissionSchema = z.object({
   available: z.boolean(),

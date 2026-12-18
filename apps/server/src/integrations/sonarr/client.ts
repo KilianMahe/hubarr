@@ -72,8 +72,14 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
     return normalizeSeries(await this.rawSeries(id));
   }
 
-  async rawLookup(term: string): Promise<SonarrSeriesResource[]> {
-    return (await this.api.get('/api/v3/series/lookup', { query: { term } })) ?? [];
+  /** Recherche (serveur de métadonnées de Sonarr) ; `timeoutMs` : délai plus long qu'à l'ordinaire. */
+  async rawLookup(term: string, timeoutMs?: number): Promise<SonarrSeriesResource[]> {
+    return (
+      (await this.api.get('/api/v3/series/lookup', {
+        query: { term },
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      })) ?? []
+    );
   }
 
   async lookup(term: string): Promise<Series[]> {

@@ -20,10 +20,10 @@ import {
   TORRENT_CLIENTS,
   USENET_CLIENTS,
   addDays,
+  DASHBOARD_ACTIVITY_HISTORY,
   dashboardActivitySchema,
   dashboardDisksSchema,
   dashboardDownloadsSchema,
-  dashboardMediaServerSchema,
   dashboardHealthSchema,
   dashboardHeroSchema,
   dashboardPageSchema,
@@ -43,7 +43,6 @@ import {
   dashboardUpcomingSchema,
   dayInZone,
   quickLookDetailSchema,
-  resolveActivitySource,
   type CalendarEpisode,
   type DashboardActivity,
   type DashboardDisks,
@@ -67,8 +66,6 @@ import { z } from 'zod';
 import { watchlistItems } from '../../db/schema';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
-import { TautulliClient } from '../../integrations/activity/tautulli';
-import { TracearrClient } from '../../integrations/activity/tracearr';
 import { SeerrClient, seerrPersonOf } from '../../integrations/seerr/client';
 import {
   linkedSeerrUser,
@@ -80,7 +77,7 @@ import { findUserById } from '../users/users';
 import { myBookorbitAvailable } from '../bookorbit/personal';
 import { dashboardAttention } from './attention';
 import { resultsOf, tmdbImage, tmdbSized, type TmdbClient } from '../../integrations/tmdb/client';
-import { EMBY_FAMILY, embyFamilyClient, httpFor } from '../activity/routes';
+import { hubNow, mergedHistory, readableSources } from '../activity/hub-sources';
 import { type FromInstance } from '../calendar/events';
 import { int, num, obj, str, text } from '../discover/enrich';
 import { tmdbClient } from '../discover/tmdb';
@@ -764,56 +761,22 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
       return readHomeShortcuts(instance.db, userId(request));
     },
   );
-  // n° 37 : activité en cours (Tautulli, ou Tracearr selon la préférence) et historique récent.
+  // n° 37 (#603) : activité média en cours de toutes les sources lisibles
+  // (fusion de la page Activité) et dernières lectures de l'historique fusionné.
   app.get(
     '/api/tableau-de-bord/widget/plex',
     { config: { access: 'user' }, schema: { response: { 200: dashboardActivitySchema } } },
     async (request): Promise<DashboardActivity> => {
-      const source = resolveActivitySource(
-        readResolvedPreferences(instance.db).display_activity_source,
-        (service) => request.access.configured(service),
-      );
-      if (source === null) return { available: false, source: null, activity: null, history: [] };
-      if (source === 'tracearr') {
-        const client = new TracearrClient(httpFor(instance, 'tracearr'), instance.cache.store);
-        const [activity, history] = await Promise.all([
-          client.activity(true, true),
-          cached(instance, 'tracearr_history', async () =>
-            (await client.history(null, 8).catch(() => ({ rows: [] }))).rows.map((r) => ({
-              title: r.title,
-              grandparentTitle: null,
-              episodeCode: null,
-              year: r.year,
-              mediaType: r.mediaType,
-              poster: r.poster,
-              userDisplayName: r.userDisplayName,
-              watchedAt: r.watchedAt,
-              ratingKey: null,
-              quickLook: r.quickLook,
-            })),
-          ),
-        ]);
-        return { available: true, source, activity, history };
-      }
-      const client = new TautulliClient(httpFor(instance, 'tautulli'));
-      const [activity, history] = await Promise.all([
-        client.activity(true, true),
-        cached(instance, 'plex_history', async () =>
-          (await client.history(8, 0, '').catch(() => [])).map((r) => ({
-            title: r.title,
-            grandparentTitle: r.grandparentTitle,
-            episodeCode: r.episodeCode,
-            year: r.year,
-            mediaType: r.mediaType,
-            poster: r.poster,
-            userDisplayName: r.userDisplayName,
-            watchedAt: r.watchedAt,
-            ratingKey: r.ratingKey,
-            quickLook: null,
-          })),
-        ),
+      const sources = readableSources(instance, request);
+      const [now, history] = await Promise.all([
+        hubNow(instance, sources),
+        mergedHistory(instance, sources),
       ]);
-      return { available: true, source, activity, history };
+      return {
+        available: sources.length > 0,
+        now,
+        history: history.plays.slice(0, DASHBOARD_ACTIVITY_HISTORY),
+      };
     },
   );
 
@@ -838,21 +801,6 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
       }
     },
   );
-
-  // n° 39 : lecture en cours sur Emby ; même widget pour Jellyfin (lot 28).
-  for (const service of EMBY_FAMILY) {
-    app.get(
-      `/api/tableau-de-bord/widget/${service}`,
-      { config: { access: 'user' }, schema: { response: { 200: dashboardMediaServerSchema } } },
-      async (request) => {
-        if (!request.access.configured(service)) return { available: false, activity: null };
-        return {
-          available: true,
-          activity: await embyFamilyClient(instance, service).activity(true, true),
-        };
-      },
-    );
-  }
 
   // n° 40 : bandeau (mise en avant, statistiques des bibliothèques, sorties à 7 jours).
   app.get(

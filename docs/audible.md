@@ -45,7 +45,7 @@ A follow opens its page (`/audible/<id>`), built like a series page: cover, stat
 
 A book opens its own page (`/audible/<id>/livres/<ASIN>`), built like a movie page: cover, state and release date, title, author, series (a link back to the follow) and book number, marketplace, status, then the key facts Audible gives: narrators, length, language, publisher and version (unabridged or abridged). The actions are **Search** (an available book, with the [audiobooks chain](#audiobooks-chain)), **Open on Audible**, and **In Chaptarr** or **Add to Chaptarr**; on mobile, they are in the bar at the bottom of the screen. The summary comes last. Hubarr reads these details from the catalog when the page opens and keeps them for 6 hours; if Audible does not answer, the page still shows the book and says the details are unavailable.
 
-The **Upcoming** tab lists the next 15 books announced among your follows, soonest first; books whose release date Audible does not give yet come last, marked **Unknown date**. The **Releases** tab lists the last 15 books released among your follows, newest first. Both show the series, author and release date; a click opens the book's page, the arrow opens the book on Audible.
+The **Upcoming** tab lists the next 15 books announced among your follows, soonest first; books whose release date Audible does not give yet come last, marked **Unknown date**. The **Releases** tab lists the last 15 books released among your follows, newest first. Both show the series, author and release date; in **Upcoming**, a book out within a month shows a countdown instead (**in 20 days**, **tomorrow**, **today**), its date appearing on hover. A click opens the book's page, the arrow opens the book on Audible.
 
 ### Monitoring
 

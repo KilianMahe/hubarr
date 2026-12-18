@@ -9,4 +9,11 @@
 #       - pnpm-lock.yaml
 #     statement: Code vulnérable jamais appelé par Hubarr (…).
 #     expired_at: 2027-01-31
-vulnerabilities: []
+vulnerabilities:
+  # busybox, busybox-binsh, ssl_client 1.38.0-r9 de l'image arm64 (#600).
+  - id: CVE-2026-124747
+    statement: >-
+      Corrigée en 1.38.0-r12, publiée par Alpine v3.25 pour x86_64 mais pas
+      encore pour aarch64 (apk upgrade ne peut pas l'installer). La faille
+      touche la reprise FTP de wget, que Hubarr n'utilise jamais.
+    expired_at: 2027-01-08

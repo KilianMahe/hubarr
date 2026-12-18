@@ -91,7 +91,6 @@ const periods = computed(() =>
       </div>
       <ActivityPanel
         :activity="activity"
-        service="tracearr"
         empty-key="activity.hub.now_empty"
         :limit="2"
         @open="(session) => emit('session', session as HubSession)"

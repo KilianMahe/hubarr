@@ -14,12 +14,16 @@
 // demandé par une stratégie d'authentification (session expirée, jeton
 // Transmission).
 
-import type { ServiceId } from '@hubarr/shared';
 import { Agent, request as undiciRequest, type Dispatcher } from 'undici';
 import { noAuth, type AuthStrategy, type OutgoingRequest, type ResponseHead } from './auth';
 import type { ServiceHealthCache } from './circuit-breaker';
 import { BODY_LIMITS, BodyTooLargeError, readCapped, readCappedText } from './body-limit';
-import { UpstreamError, extractApiErrorMessage, sanitizeLogBody } from './errors';
+import {
+  UpstreamError,
+  extractApiErrorMessage,
+  sanitizeLogBody,
+  type UpstreamSource,
+} from './errors';
 import {
   BLOCKED_LOOKUP_CODE,
   guardedLookup,
@@ -131,7 +135,7 @@ export interface ProbeResult {
 }
 
 export interface HttpClientOptions {
-  service: ServiceId;
+  service: UpstreamSource;
   /** Slug de l'instance (disjoncteur par instance pour Radarr/Sonarr). */
   instance?: string | undefined;
   baseUrl: string;
@@ -158,7 +162,7 @@ interface RawResponse {
 }
 
 export class HttpClient {
-  readonly service: ServiceId;
+  readonly service: UpstreamSource;
   readonly instance: string | undefined;
   readonly baseUrl: string;
   readonly #auth: AuthStrategy;
@@ -457,7 +461,7 @@ export class HttpClient {
 
   #toUpstreamError(
     error: unknown,
-    base: { service: ServiceId; instance: string | undefined; method: string; path: string },
+    base: { service: UpstreamSource; instance: string | undefined; method: string; path: string },
   ): UpstreamError {
     if (error instanceof UpstreamError) return error;
     if (error instanceof BlockedUrlError) {

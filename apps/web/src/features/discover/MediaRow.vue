@@ -49,7 +49,7 @@ const gap = computed(() => (props.posters && !smAndDown.value ? 16 : 12));
         >{{ linkLabel }}</v-btn
       >
     </div>
-    <div v-else class="d-flex flex-wrap align-center mb-2 ga-2">
+    <div v-else class="media-row__bar d-flex flex-wrap align-center mb-2 ga-2">
       <h2 class="media-row__title">{{ title }}</h2>
       <span v-if="subtitle" class="media-row__subtitle text-muted">{{ subtitle }}</span>
       <v-spacer />

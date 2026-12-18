@@ -61,6 +61,8 @@ const envSchema = z.object({
   HUBARR_TMDB_API_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** Faux catalogue Audible des E2E (#459) : API et couvertures. */
   HUBARR_AUDIBLE_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+  /** Faux AniList des E2E (#608) : API, affiches et table de correspondance AniList → TVDB. */
+  HUBARR_ANILIST_API_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** Origine de l'API GitHub (tests de bout en bout seulement : faux GitHub). */
   HUBARR_GITHUB_API_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** Faux plex.tv des tests de bout en bout (comptes et connexion avec Plex). */

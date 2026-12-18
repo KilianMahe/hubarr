@@ -6,7 +6,13 @@
 // Conventions : horodatages en millisecondes (`timestamp_ms`), valeurs libres en
 // JSON validé par zod côté application, e-mails stockés en minuscules.
 
-import { ACCESS_LEVELS, MEDIA_TYPES, STORAGE_SOURCES, USER_ROLES } from '@hubarr/shared';
+import {
+  ACCESS_LEVELS,
+  ANIME_SEASONS,
+  MEDIA_TYPES,
+  STORAGE_SOURCES,
+  USER_ROLES,
+} from '@hubarr/shared';
 import {
   index,
   integer,
@@ -199,6 +205,24 @@ export const watchlistItems = sqliteTable(
   },
   (table) => [uniqueIndex('watchlist_item_tmdb_media_uq').on(table.tmdbId, table.mediaType)],
 );
+
+/**
+ * Correspondances AniList → TVDB mémorisées depuis l'écran « Saison d'animés »
+ * (#610) : choix manuel d'une ligne « à vérifier », repris à chaque aperçu
+ * avant la table AniList → TVDB et la recherche par titre. Globales (toutes
+ * les instances Sonarr) ; titres et saison gardés pour la liste.
+ */
+export const animeMappings = sqliteTable('anime_mapping', {
+  anilistId: integer('anilist_id').primaryKey(),
+  tvdbId: integer('tvdb_id').notNull(),
+  /** Titre affiché de l'animé sur AniList. */
+  title: text('title').notNull(),
+  tvdbTitle: text('tvdb_title').notNull(),
+  tvdbYear: integer('tvdb_year'),
+  season: text('season', { enum: ANIME_SEASONS }),
+  year: integer('year'),
+  createdAt: createdAt(),
+});
 
 /**
  * Lectures Tracearr synchronisées (lot 7, « Vu ») : une ligne par lecture
