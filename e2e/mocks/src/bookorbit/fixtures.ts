@@ -192,6 +192,8 @@ const SEEDS: BookSeed[] = [
     progress: { percent: 31.2, updatedAt: '2026-12-13T10:02:09.814Z' },
     narrators: ['Mil Nicholson'],
     durationSeconds: 14_388,
+    // Livre audio de « Gothic Tales » : série mixte (fiche de série, #625).
+    series: { id: 1, name: 'Gothic Tales', index: '3' },
   },
 ];
 
@@ -663,7 +665,7 @@ export interface BookQueryBody {
 const values = (value: unknown): string[] =>
   Array.isArray(value) ? value.map((item) => String(item)) : [];
 
-/** Règles que Hubarr envoie (format, progression, statut), les autres laissent tout passer. */
+/** Règles que Hubarr envoie (format, progression, statut, série), les autres laissent tout passer. */
 function matches(book: BookorbitBookCard, rule: QueryRule): boolean {
   if (rule.type === 'group') {
     const results = (rule.rules ?? []).map((child) => matches(book, child));
@@ -689,6 +691,8 @@ function matches(book: BookorbitBookCard, rule: QueryRule): boolean {
       return status === null || !values(rule.value).includes(status);
     case 'fileAvailability:isPresent':
       return book.status === 'present';
+    case 'series:isNotEmpty':
+      return book.seriesMemberships.length > 0;
     default:
       return true;
   }

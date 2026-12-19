@@ -191,6 +191,29 @@ describe('paramètres : services', () => {
     );
   });
 
+  it('« Tester » Audiobookshelf : avertit d’une clé d’administrateur (#616)', async () => {
+    const { wrapper } = await open(
+      settingsOf({ audiobookshelf: { saved: true, url: 'http://audiobookshelf:13378' } }),
+      {
+        'POST /api/admin/settings/test/audiobookshelf': () => ({
+          body: {
+            ok: true,
+            service: 'Audiobookshelf',
+            category: 'ok',
+            http: 200,
+            warnings: ['audiobookshelf_admin'],
+          },
+        }),
+      },
+    );
+    const card = wrapper.get('[data-service-card="audiobookshelf"]');
+    await card.get('[data-test="service-test"]').trigger('click');
+    await settle();
+    expect(card.get('[data-test="test-warning-audiobookshelf_admin"]').text()).toBe(
+      t('admin.test.warning.audiobookshelf_admin'),
+    );
+  });
+
   it('recherche : filtre les services, message si rien ne correspond', async () => {
     const { wrapper } = await open(settingsOf());
     await wrapper.get('[data-test="services-search"] input').setValue('tautu');

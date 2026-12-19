@@ -68,6 +68,16 @@ describe('hasAccess', () => {
     expect(accessLevelsFor('emby')).toEqual(['personal', 'read', 'write']);
   });
 
+  it('Audiobookshelf : niveau personnel (« Mon Audiobookshelf »), sans ouvrir ses pages (#619)', () => {
+    expect(accessLevelsFor('audiobookshelf')).toEqual(['personal', 'read', 'write']);
+    expect(userPermissionsSchema.safeParse({ audiobookshelf: 'personal' }).success).toBe(true);
+    expect(pagesAccessLevel('audiobookshelf')).toBe('read');
+    const subject = user({ audiobookshelf: 'personal', tracearr: 'read' });
+    expect(personalOnMediaServer(subject)).toBe(false);
+    expect(hasAccess(subject, 'audiobookshelf', null, 'personal')).toBe(true);
+    expect(hasAccess(subject, 'audiobookshelf', null, 'read')).toBe(false);
+  });
+
   it('BookOrbit : niveau personnel (« Mon BookOrbit »), sans ouvrir ses pages (#527)', () => {
     expect(accessLevelsFor('bookorbit')).toEqual(['personal', 'read', 'write']);
     expect(userPermissionsSchema.safeParse({ bookorbit: 'personal' }).success).toBe(true);

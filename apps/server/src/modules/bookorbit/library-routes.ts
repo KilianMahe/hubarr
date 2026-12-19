@@ -7,9 +7,9 @@
 // de service ; une clé BookOrbit en lecture seule suffit (le parcours passe
 // par des `POST` que BookOrbit autorise à une telle clé).
 //
-// Les bibliothèques et les rayons, communs à tous les comptes qui lisent le
-// service, sont gardés une minute comme les widgets de l'accueil ; le
-// parcours et les fiches sont lus à chaque demande. Les couvertures passent
+// Les bibliothèques, les rayons et les séries filtrées par type (#626), communs
+// à tous les comptes qui lisent le service, sont gardés une minute comme les
+// widgets de l'accueil ; le parcours et les fiches sont lus à chaque demande. Les couvertures passent
 // par la miniature proxifiée du module BookOrbit (`/api/bookorbit/books/:id/thumbnail`),
 // les portraits par `/api/bookorbit/authors/:id/thumbnail`.
 
@@ -20,15 +20,18 @@ import {
   bookorbitBookParamsSchema,
   bookorbitBooksPageSchema,
   bookorbitBooksQuerySchema,
-  bookorbitGroupsQuerySchema,
+  bookGroupsQuerySchema,
   bookorbitLibrariesSchema,
   bookorbitSeriesPageSchema,
+  bookorbitSeriesQuerySchema,
   bookorbitSeriesSchema,
   bookorbitShelvesSchema,
+  type BookorbitBookKind,
   type BookorbitLibrary,
   type BookorbitShelves,
 } from '@hubarr/shared';
 import type { FastifyPluginAsync } from 'fastify';
+import { kindSeriesPage, type BookorbitKindSeries } from '../../integrations/bookorbit/series-kind';
 import type { ZodTypeProvider } from '../../http/zod';
 import { guardServiceModule } from '../../plugins/access';
 import { SharedTtlStore } from '../books/library-store';
@@ -52,6 +55,11 @@ export const bookorbitLibraryRoutes: FastifyPluginAsync<BookorbitLibraryRoutesOp
   const client = () => bookorbitClient(instance);
   const libraries = new SharedTtlStore<BookorbitLibrary[]>(() => client().libraries(), now);
   const shelves = new SharedTtlStore<BookorbitShelves>(() => client().shelves(), now);
+  // Séries regroupées par type (#626) : lecture de tous les livres du type,
+  // gardée une minute pour que recherche, tris et pages ne la refassent pas.
+  const kindStore = (kind: BookorbitBookKind) =>
+    new SharedTtlStore<BookorbitKindSeries[]>(() => client().seriesOfKind(kind), now);
+  const seriesByKind = { ebook: kindStore('ebook'), audiobook: kindStore('audiobook') };
 
   app.get(
     BASE,
@@ -82,7 +90,7 @@ export const bookorbitLibraryRoutes: FastifyPluginAsync<BookorbitLibraryRoutesOp
     {
       config,
       schema: {
-        querystring: bookorbitGroupsQuerySchema,
+        querystring: bookGroupsQuerySchema,
         response: { 200: bookorbitAuthorsPageSchema },
       },
     },
@@ -94,11 +102,15 @@ export const bookorbitLibraryRoutes: FastifyPluginAsync<BookorbitLibraryRoutesOp
     {
       config,
       schema: {
-        querystring: bookorbitGroupsQuerySchema,
+        querystring: bookorbitSeriesQuerySchema,
         response: { 200: bookorbitSeriesPageSchema },
       },
     },
-    async (request) => client().seriesList(request.query),
+    async (request) => {
+      const { kind, ...query } = request.query;
+      if (kind === 'all') return client().seriesList(query);
+      return kindSeriesPage(await seriesByKind[kind].get(), query);
+    },
   );
 
   app.get(

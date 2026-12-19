@@ -2,7 +2,7 @@
 <script setup lang="ts">
 // Carte « Préférences d'affichage » du profil : mode d'ouverture des
 // bibliothèques Radarr et Sonarr, et de celles des livres (Chaptarr, BookOrbit,
-// Audible, #558), mode et filtre de la liste des torrents, tri
+// Audible, #558 ; Audiobookshelf, #618), mode et filtre de la liste des torrents, tri
 // de la page Téléchargements, cadence de rafraîchissement (lot 25), entrées du
 // dock mobile (lot 4B) et du menu (ticket #408 : barre latérale du PC et page
 // Plus du mobile, #557), enregistrées par leur propre fenêtre.
@@ -55,10 +55,12 @@ const downloads = computed(
 );
 
 // Livres : un sélecteur par service configuré. `auto` : grille partout pour
-// Chaptarr et BookOrbit, grille sur ordinateur et étendu sur mobile pour Audible.
+// Chaptarr, BookOrbit et Audiobookshelf, grille sur ordinateur et étendu sur
+// mobile pour Audible.
 const BOOK_VIEW_KEYS = {
   chaptarr: 'chaptarrView',
   bookorbit: 'bookorbitView',
+  audiobookshelf: 'audiobookshelfView',
   audible: 'audibleView',
 } as const satisfies Record<BookService, keyof UserPreferences>;
 const bookViews = computed(() =>

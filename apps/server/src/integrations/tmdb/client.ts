@@ -186,6 +186,11 @@ export class TmdbClient {
     return this.#cached(`search_${query}_${page}`, '/search/multi', { query, page }, TTL_SEARCH_MS);
   }
 
+  /** Recherche de séries seules (`/search/tv`). */
+  searchTv(query: string, page = 1) {
+    return this.#cached(`search_tv_${query}_${page}`, '/search/tv', { query, page }, TTL_SEARCH_MS);
+  }
+
   discoverMovies(params: Query = {}) {
     return this.#cached(
       `discover_movie_${stableKey(params)}`,

@@ -103,15 +103,18 @@ describe('modes des bibliothèques de livres (#558)', () => {
   it('auto par défaut ; étagère ou valeur inconnue ramenée au défaut', () => {
     expect(DEFAULT_USER_PREFERENCES.chaptarrView).toBe('auto');
     expect(DEFAULT_USER_PREFERENCES.bookorbitView).toBe('auto');
+    expect(DEFAULT_USER_PREFERENCES.audiobookshelfView).toBe('auto');
     expect(DEFAULT_USER_PREFERENCES.audibleView).toBe('auto');
     const prefs = parseUserPreferences({
       chaptarrView: 'wall',
       bookorbitView: 'shelf',
+      audiobookshelfView: 'extended',
       audibleView: 'table',
     });
     expect(prefs).toMatchObject({
       chaptarrView: 'wall',
       bookorbitView: 'auto',
+      audiobookshelfView: 'extended',
       audibleView: 'table',
     });
   });
@@ -120,6 +123,7 @@ describe('modes des bibliothèques de livres (#558)', () => {
     const {
       chaptarrView: _chaptarr,
       bookorbitView: _bookorbit,
+      audiobookshelfView: _audiobookshelf,
       audibleView: _audible,
       ...rest
     } = DEFAULT_USER_PREFERENCES;

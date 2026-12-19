@@ -16,6 +16,8 @@ data-dev/
 # Divers
 .DS_Store
 *.log
+# Snapshots, captures et journaux du MCP Playwright (skill apercu-app)
+.playwright-mcp/
 
 # VitePress
 docs/.vitepress/cache/

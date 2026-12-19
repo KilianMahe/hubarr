@@ -2,11 +2,12 @@
 // Chaîne « Livres audio » (#510), desktop et mobile, sur le faux Prowlarr
 // (`e2e/mocks/src/prowlarr/routes.ts`, tag `livres-audio` sur « Archives
 // Ouvertes ») et le faux catalogue Audible : réglage de la carte dans
-// Réglages → Services (tag, client, activation), puis « Chercher » sur un tome
-// disponible d'une série suivie, à côté du bouton de Chaptarr : versions
-// acceptées classées, rejetées repliées avec leurs motifs ; « Télécharger »
-// la meilleure (#531) : le `.torrent` du faux Prowlarr part au faux
-// qBittorrent, l'état « En téléchargement » s'affiche sur le tome. Import
+// Réglages → Services (tag, client, activation), puis « Recherche
+// interactive » sur un tome disponible d'une série suivie (#628), à côté du
+// bouton de Chaptarr : versions classées dans le tableau de Radarr, rejetées
+// avec leurs motifs, filtre « Acceptées » ; « Télécharger » la meilleure
+// (#531) : le `.torrent` du faux Prowlarr part au faux qBittorrent, l'état
+// « En téléchargement » s'affiche sur le tome. Import
 // dans BookOrbit (#511) : clé « Upload », bibliothèque et correspondance de
 // chemins réglées dans la carte (« Tester l'accès » sur le dossier monté en
 // lecture seule, `e2e/fixtures/downloads`), téléchargement fini, puis
@@ -20,6 +21,8 @@
 // « La Lanterne » est envoyée seule à qBittorrent (ou déjà importée par les
 // tests précédents), « La Tempête » n'a aucune version assez bonne (la seule
 // du bon tome n'a pas l'autrice) et passe à « Aucune version acceptable ».
+// « Rechercher » sur un tome (#628) : « La Tempête », aucune version assez
+// bonne (renvoi vers la recherche interactive).
 // File d'attente (#539) : la version envoyée apparaît dans l'onglet « File
 // d'attente » d'Audible (progression lue chez qBittorrent) et dans le widget
 // « Files d'attente » de l'accueil (grand écran), puis « Retirer » avec ses
@@ -69,17 +72,25 @@ async function followSeries(page: Page) {
   return { row, books };
 }
 
+/** Versions acceptées de la recherche interactive (sans icône de rejet). */
+function acceptedVersions(page: Page, versions: Locator): Locator {
+  return versions
+    .getByTestId('release-row')
+    .filter({ hasNot: page.getByTestId('release-rejected') });
+}
+
 /**
- * « Télécharger » une version acceptée du tome 1 (la meilleure par défaut) :
- * envoyée à qBittorrent.
+ * « Télécharger » une version acceptée du tome 1 (la meilleure par défaut)
+ * depuis la recherche interactive : envoyée à qBittorrent, boîte refermée.
  */
 async function downloadVersion(page: Page, books: Locator, rank = 0) {
-  await books.nth(0).getByTestId('audible-audiobook-search').click();
+  await books.nth(0).getByTestId('audible-audiobook-interactive').click();
   const versions = page.getByTestId('audiobook-versions');
-  const accepted = versions.getByTestId('audiobook-version');
+  const accepted = acceptedVersions(page, versions);
   await expect(accepted).toHaveCount(2);
-  await accepted.nth(rank).getByTestId('audiobook-version-download').click();
+  await accepted.nth(rank).getByTestId('release-grab').click();
   await expect(page.getByTestId('toast-region')).toContainText('Version envoyée à qBittorrent');
+  await versions.getByTestId('dialog-close').click();
   await expect(versions).toBeHidden();
   return { versions, accepted };
 }
@@ -176,7 +187,7 @@ async function expectUploaded(request: APIRequestContext): Promise<void> {
   ]);
 }
 
-test('Livres audio : réglages, puis « Chercher » et « Télécharger » un tome disponible', async ({
+test('Livres audio : réglages, puis recherche interactive et « Télécharger » un tome disponible', async ({
   page,
   request,
 }) => {
@@ -184,34 +195,44 @@ test('Livres audio : réglages, puis « Chercher » et « Télécharger » un to
   await expect(card.getByTestId('audiobooks-state')).toContainText('Désactivé');
   await enableChain(page, card);
 
-  // Suivre la série, puis chercher le tome 1 (sorti) ; le tome 3, annoncé, n'a pas le bouton.
+  // Suivre la série, puis chercher le tome 1 (sorti) ; le tome 3, annoncé, n'a pas les boutons.
   const { row, books } = await followSeries(page);
+  await expect(books.nth(2).getByTestId('audible-audiobook-interactive')).toHaveCount(0);
   await expect(books.nth(2).getByTestId('audible-audiobook-search')).toHaveCount(0);
+  await expect(books.nth(0).getByTestId('audible-audiobook-search')).toBeVisible();
   // Chaptarr reste à côté, inchangé.
   await expect(
     books.nth(0).locator('[data-test="audible-add-chaptarr"], [data-test="audible-in-chaptarr"]'),
   ).toHaveCount(1);
-  await books.nth(0).getByTestId('audible-audiobook-search').click();
+  await books.nth(0).getByTestId('audible-audiobook-interactive').click();
 
   const versions = page.getByTestId('audiobook-versions');
   await expect(versions).toContainText('Versions de La Lanterne');
   await expect(versions.getByTestId('audiobook-versions-summary')).toContainText(
     '« La Lanterne » sur 1 indexeur : 4 résultats.',
   );
-  const accepted = versions.getByTestId('audiobook-version');
+  const rows = versions.getByTestId('release-row');
+  await expect(rows).toHaveCount(4);
+  const accepted = acceptedVersions(page, versions);
   await expect(accepted).toHaveCount(2);
   await expect(accepted.first()).toContainText('Maëlle Kerbrat - La Lanterne (Tome 1)');
   await expect(accepted.first().getByTestId('audiobook-version-format')).toHaveText('M4B');
-  await expect(versions.getByTestId('audiobook-version-rejected')).toHaveCount(0);
-  await versions.getByTestId('audiobook-versions-rejected-toggle').click();
-  const rejections = versions.getByTestId('audiobook-version-rejection');
-  await expect(rejections.filter({ hasText: 'Mot exclu : extrait' })).toHaveCount(1);
-  await expect(rejections.filter({ hasText: 'Trop petit' })).toHaveCount(1);
-  await expect(rejections.filter({ hasText: 'Autre tome de la série' })).toHaveCount(1);
+  // Motifs de rejet au survol de l'icône (et en clair sur mobile).
+  const rejected = (reason: string) =>
+    versions.locator(`[data-test="release-rejected"][title*="${reason}"]`);
+  await expect(rejected('Mot exclu : extrait')).toHaveCount(1);
+  await expect(rejected('Trop petit')).toHaveCount(1);
+  await expect(rejected('Autre tome de la série')).toHaveCount(1);
+  // Filtre « Acceptées » : les rejetées disparaissent, « Toutes » les rend.
+  await versions.getByTestId('audiobook-versions-scope-accepted').click();
+  await expect(rows).toHaveCount(2);
+  await versions.getByTestId('audiobook-versions-scope-all').click();
+  await expect(rows).toHaveCount(4);
 
   // « Télécharger » la meilleure version : envoyée à qBittorrent, état sur le tome.
-  await accepted.first().getByTestId('audiobook-version-download').click();
+  await accepted.first().getByTestId('release-grab').click();
   await expect(page.getByTestId('toast-region')).toContainText('Version envoyée à qBittorrent');
+  await versions.getByTestId('dialog-close').click();
   await expect(versions).toBeHidden();
   await expect(books.nth(0).getByTestId('audiobook-download-state')).toContainText(
     'En téléchargement',
@@ -332,6 +353,14 @@ async function autoSearch(page: Page): Promise<void> {
     { timeout: 20_000 },
   );
   await expect(books.nth(0)).toHaveAttribute('data-status', /downloading|present/);
+
+  // « Rechercher » un tome (#628) : sans version assez bonne, renvoi vers la
+  // recherche interactive (rien n'est envoyé : la file du test suivant reste
+  // intacte ; l'envoi est couvert par les tests Vitest).
+  await books.nth(1).getByTestId('audible-audiobook-search').click();
+  await expect(page.getByTestId('toast-region')).toContainText(
+    'Choisissez une version avec la recherche interactive.',
+  );
 
   // Fiche du tome : motif et prochain essai.
   await books.nth(1).getByTestId('audible-book-link').click();

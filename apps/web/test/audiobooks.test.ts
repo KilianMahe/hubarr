@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Chaîne « Livres audio » (#510) : carte des réglages (choix lus à
 // l'ouverture, tag sans indexeur signalé, enregistrement, interrupteur) et
-// « Chercher » sur un tome disponible de la page Audible (versions acceptées,
-// rejetées repliées avec leurs motifs, erreur traduite) ; « Télécharger »
-// (#531) : envoi, droits, échec traduit, état du dernier téléchargement.
+// état du dernier téléchargement d'un tome sur la page Audible (#531, #582 :
+// puce, motif d'échec, « Effacer l'échec »). Recherches d'un tome :
+// `audiobook-searches.test.ts`.
 
-import type {
-  AudibleFollow,
-  AudibleFollowsResponse,
-  AudiobookDownload,
-  AudiobookSearchResponse,
-} from '@hubarr/shared';
-import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../src/app/plugins/i18n';
-import { ADMIN, bootstrapOf, fakeFetch, mountApp, settle } from './helpers';
+import {
+  DOWNLOAD,
+  DOWNLOADABLE,
+  clickOn,
+  mounted,
+  openFollow,
+  withDownload,
+} from './audiobooks-fixtures';
+import { settle } from './helpers';
 import { must, open as openSettings, settingsOf } from './settings-fixtures';
 
 beforeAll(async () => {
   await setLocale('en');
 });
-const mounted: VueWrapper[] = [];
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
   vi.unstubAllGlobals();
@@ -140,277 +140,7 @@ describe('carte « Livres audio » des réglages', () => {
   });
 });
 
-const SERIES: AudibleFollow = {
-  id: 1,
-  kind: 'series',
-  asin: 'B0PHARE001',
-  market: 'fr',
-  title: 'Les Chroniques du Phare',
-  authors: 'Maëlle Kerbrat',
-  image: null,
-  url: 'https://www.audible.fr/pd/B0PHARE001',
-  books: [
-    {
-      asin: 'B0PHARE101',
-      title: 'La Lanterne',
-      subtitle: null,
-      sequence: '1',
-      releaseDate: '2024-03-01',
-      state: 'released',
-      image: null,
-      url: 'https://www.audible.fr/pd/B0PHARE101',
-    },
-    {
-      asin: 'B0PHARE103',
-      title: 'Le Dernier Gardien',
-      subtitle: null,
-      sequence: '3',
-      releaseDate: '2027-02-01',
-      state: 'announced',
-      image: null,
-      url: 'https://www.audible.fr/pd/B0PHARE103',
-    },
-  ],
-  nextAsin: 'B0PHARE103',
-  lastCheckedAt: null,
-  lastError: null,
-  createdAt: '2026-12-01T08:00:00.000Z',
-};
-
-const FOLLOWS: AudibleFollowsResponse = {
-  follows: [SERIES],
-  market: 'fr',
-  chaptarr: false,
-  recipients: { devices: 1, channels: 0 },
-  checking: false,
-  audiobooks: true,
-};
-
-const release = (
-  guid: string,
-  overrides: Partial<AudiobookSearchResponse['releases'][number]>,
-) => ({
-  guid,
-  title: guid,
-  indexerId: 1,
-  indexer: 'Audio',
-  protocol: 'torrent',
-  size: 400_000_000,
-  ageHours: 48,
-  seeders: 12,
-  leechers: 1,
-  format: null,
-  language: null,
-  authorMatch: false,
-  unabridged: false,
-  score: 40,
-  rejections: [],
-  excludedWord: null,
-  ...overrides,
-});
-
-const VERSIONS: AudiobookSearchResponse = {
-  query: 'La Lanterne',
-  indexers: 2,
-  releases: [
-    release('Maelle Kerbrat - La Lanterne T01 m4b', {
-      format: 'm4b',
-      language: 'fr',
-      authorMatch: true,
-      score: 89,
-    }),
-    release('La Lanterne SAMPLE', { rejections: ['excluded'], excludedWord: 'sample' }),
-  ],
-};
-
-const services = {
-  states: { audible: { configured: true, disabled: false } },
-  instances: { radarr: [], sonarr: [] },
-  sidebar: {},
-};
-
-/** Clic sur l'élément (dans `root`, sinon le document) ; échec s'il est absent. */
-function clickOn(selector: string, root: ParentNode | undefined = document): void {
-  must(root.querySelector<HTMLElement>(selector)).click();
-}
-
-async function openFollow(
-  body: AudibleFollowsResponse,
-  versions: () => { status?: number; body?: unknown },
-  extra: Parameters<typeof fakeFetch>[0] = {},
-) {
-  const fetched = fakeFetch({
-    'GET /api/health/services': () => ({ body: { services: { audible: true } } }),
-    'GET /api/audible': () => ({ body }),
-    'GET /api/audible/1/livres/B0PHARE101/versions': versions,
-    ...extra,
-  });
-  const { wrapper } = await mountApp('/audible', bootstrapOf({ user: ADMIN, services }));
-  mounted.push(wrapper);
-  await settle();
-  await wrapper.get('[data-test="audible-follow"] button').trigger('click');
-  await settle();
-  return fetched;
-}
-
-describe('« Chercher » sur la page Audible', () => {
-  it('tomes disponibles seulement ; versions acceptées, rejetées repliées', async () => {
-    await openFollow(FOLLOWS, () => ({ body: VERSIONS }));
-    const books = [...document.querySelectorAll('[data-test="audible-book"]')];
-    expect(books[0]?.querySelector('[data-test="audible-audiobook-search"]')).toBeTruthy();
-    expect(books[1]?.querySelector('[data-test="audible-audiobook-search"]')).toBeNull();
-    clickOn('[data-test="audible-audiobook-search"]', books[0]);
-    await settle();
-    const dialog = document.querySelector('[data-test="audiobook-versions"]');
-    expect(dialog?.textContent).toContain('Versions of La Lanterne');
-    expect(
-      dialog?.querySelector('[data-test="audiobook-versions-summary"]')?.textContent,
-    ).toContain('2 indexers');
-    const accepted = [...document.querySelectorAll('[data-test="audiobook-version"]')];
-    expect(accepted).toHaveLength(1);
-    expect(accepted[0]?.textContent).toContain('M4B');
-    expect(accepted[0]?.textContent).toContain('French');
-    expect(accepted[0]?.querySelector('[data-test="audiobook-version-score"]')?.textContent).toBe(
-      '89',
-    );
-    expect(document.querySelector('[data-test="audiobook-version-rejected"]')).toBeNull();
-    clickOn('[data-test="audiobook-versions-rejected-toggle"]');
-    await settle();
-    expect(
-      document.querySelector('[data-test="audiobook-version-rejection"]')?.textContent,
-    ).toContain('Excluded word: sample');
-  });
-
-  it('chaîne indisponible : aucun bouton', async () => {
-    await openFollow({ ...FOLLOWS, audiobooks: false }, () => ({ body: VERSIONS }));
-    expect(document.querySelector('[data-test="audible-audiobook-search"]')).toBeNull();
-  });
-
-  it('erreur du serveur traduite', async () => {
-    await openFollow(FOLLOWS, () => ({
-      status: 409,
-      body: {
-        code: 'SERVICE_NOT_CONFIGURED',
-        service: 'prowlarr',
-        message: 'audiobooks.error.no_indexer',
-      },
-    }));
-    clickOn('[data-test="audible-audiobook-search"]');
-    await settle();
-    expect(document.querySelector('[data-test="audiobook-versions-error"]')?.textContent).toContain(
-      'No enabled Prowlarr indexer carries the Audiobooks tag.',
-    );
-  });
-});
-
-// ── « Télécharger » (#531) ───────────────────────────────────────────────────
-
-const DOWNLOADABLE: AudiobookSearchResponse = {
-  ...VERSIONS,
-  client: 'qbittorrent',
-  canDownload: true,
-  releases: [
-    ...VERSIONS.releases,
-    release('La Lanterne NZB', { protocol: 'usenet', rejections: ['protocol'] }),
-  ],
-};
-
-const DOWNLOAD: AudiobookDownload = {
-  id: 3,
-  state: 'downloading',
-  client: 'qbittorrent',
-  release: 'Maelle Kerbrat - La Lanterne T01 m4b',
-  indexer: 'Audio',
-  size: 400_000_000,
-  createdAt: '2026-12-13T10:00:00.000Z',
-  updatedAt: '2026-12-13T10:00:00.000Z',
-  error: null,
-};
-
-/** Boîte des versions ouverte (une boîte fermée reste dans le DOM le temps de sa transition). */
-function versionsOpen(): boolean {
-  return (
-    document.querySelector('[data-test="audiobook-versions"]')?.closest('.v-overlay--active') !=
-    null
-  );
-}
-
-/** Suivis dont le tome 1 porte ce téléchargement. */
-function withDownload(download: AudiobookDownload | null): AudibleFollowsResponse {
-  const [first, ...rest] = SERIES.books;
-  return {
-    ...FOLLOWS,
-    follows: [{ ...SERIES, books: [{ ...must(first), download }, ...rest] }],
-  };
-}
-
-describe('« Télécharger » une version', () => {
-  it('envoie la version choisie, toast, boîte fermée, suivis relus', async () => {
-    let follows = 0;
-    const { calls } = await openFollow(FOLLOWS, () => ({ body: DOWNLOADABLE }), {
-      'GET /api/audible': () => {
-        follows += 1;
-        return { body: follows > 1 ? withDownload(DOWNLOAD) : FOLLOWS };
-      },
-      'POST /api/audible/1/livres/B0PHARE101/telecharger': () => ({ body: DOWNLOAD }),
-    });
-    clickOn('[data-test="audible-audiobook-search"]');
-    await settle();
-    const buttons = document.querySelectorAll('[data-test="audiobook-version-download"]');
-    expect(buttons).toHaveLength(1);
-    clickOn('[data-test="audiobook-versions-rejected-toggle"]');
-    await settle();
-    // Rejetée pour un autre motif : envoi possible ; mauvais protocole : non.
-    const rejected = [...document.querySelectorAll('[data-test="audiobook-version-rejected"]')];
-    expect(rejected).toHaveLength(2);
-    expect(rejected[0]?.querySelector('[data-test="audiobook-version-download"]')).toBeTruthy();
-    expect(rejected[1]?.querySelector('[data-test="audiobook-version-download"]')).toBeNull();
-    expect(rejected[1]?.textContent).toContain('Not for the chosen client');
-
-    clickOn('[data-test="audiobook-version"] [data-test="audiobook-version-download"]');
-    await settle();
-    const post = calls.find((call) => call.method === 'POST');
-    expect(post?.body).toEqual({ guid: 'Maelle Kerbrat - La Lanterne T01 m4b' });
-    expect(document.querySelector('[data-test="toast-region"]')?.textContent).toContain(
-      'Version sent to qBittorrent.',
-    );
-    expect(versionsOpen()).toBe(false);
-    expect(follows).toBeGreaterThan(1);
-    const chip = document.querySelector(
-      '[data-test="audible-book"] [data-test="audiobook-download-state"]',
-    );
-    expect(chip?.textContent).toContain('Downloading');
-  });
-
-  it('sans droit d’écriture sur le client : aucun bouton', async () => {
-    await openFollow(FOLLOWS, () => ({ body: { ...DOWNLOADABLE, canDownload: false } }));
-    clickOn('[data-test="audible-audiobook-search"]');
-    await settle();
-    expect(document.querySelector('[data-test="audiobook-version"]')).toBeTruthy();
-    expect(document.querySelector('[data-test="audiobook-version-download"]')).toBeNull();
-  });
-
-  it('échec de l’envoi : motif traduit, boîte gardée', async () => {
-    await openFollow(FOLLOWS, () => ({ body: DOWNLOADABLE }), {
-      'POST /api/audible/1/livres/B0PHARE101/telecharger': () => ({
-        status: 502,
-        body: {
-          code: 'UPSTREAM_ERROR',
-          service: 'qbittorrent',
-          message: 'audiobooks.download_error.client_failed',
-        },
-      }),
-    });
-    clickOn('[data-test="audible-audiobook-search"]');
-    await settle();
-    clickOn('[data-test="audiobook-version-download"]');
-    await settle();
-    expect(document.querySelector('[data-test="toast-region"]')?.textContent).toContain(
-      'The download client refused the version or did not answer.',
-    );
-    expect(versionsOpen()).toBe(true);
-  });
-
+describe('dernier téléchargement d’un tome', () => {
   it('dernier téléchargement : rappelé dans la boîte ; échec avec son motif au survol', async () => {
     const failed = { ...DOWNLOAD, state: 'failed' as const, error: 'fetch_failed' };
     await openFollow(withDownload(failed), () => ({ body: DOWNLOADABLE }));
@@ -423,7 +153,7 @@ describe('« Télécharger » une version', () => {
     expect(chip.getAttribute('title')).toContain(
       'Prowlarr could not fetch the version from the indexer.',
     );
-    clickOn('[data-test="audible-audiobook-search"]');
+    clickOn('[data-test="audible-audiobook-interactive"]');
     await settle();
     expect(document.querySelector('[data-test="audiobook-versions"]')?.textContent).toContain(
       'Last download: Maelle Kerbrat - La Lanterne T01 m4b',

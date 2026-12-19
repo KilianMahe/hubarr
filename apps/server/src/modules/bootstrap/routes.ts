@@ -20,7 +20,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from '../../http/zod';
 import type { Db } from '../../db/client';
-import { myBookorbitAvailable } from '../bookorbit/personal';
+import { personalStatsAvailable } from '../books/personal';
 import { isMediaLoginEnabled } from '../media-auth/media-auth';
 import { oidcLoginName } from '../oidc/oidc';
 import { isPlexLoginEnabled } from '../plex-auth/plex-auth';
@@ -94,7 +94,14 @@ export function readBootstrapServices(
     sidebar: readSidebarVisibility(db),
     bookorbitPersonal: scope?.configured('bookorbit', 'personal') ?? false,
     myBookorbit:
-      scope !== undefined && userId !== undefined && myBookorbitAvailable(db, scope, userId),
+      scope !== undefined &&
+      userId !== undefined &&
+      personalStatsAvailable(db, 'bookorbit', scope, userId),
+    audiobookshelfPersonal: scope?.configured('audiobookshelf', 'personal') ?? false,
+    myAudiobookshelf:
+      scope !== undefined &&
+      userId !== undefined &&
+      personalStatsAvailable(db, 'audiobookshelf', scope, userId),
     bookorbitRequests: isBookorbitRequestsEnabled(db),
   };
 }

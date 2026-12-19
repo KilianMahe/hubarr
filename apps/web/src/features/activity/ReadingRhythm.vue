@@ -7,13 +7,22 @@
 // (720 px au plus) et gardent 8 px au moins : en deçà, la grille défile. Détail d'une
 // case au survol (`title`) ; pour les lecteurs d'écran, la grille est une
 // image nommée par la case la plus lue.
+// Partagé avec « Mon Audiobookshelf » (#619), qui ne compte que de l'écoute.
 import type { BookorbitPeriodStats } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { durationLabel } from './activity-api';
 import { heatLevel, rhythmGrid, rhythmPeak, type RhythmCell } from './reading-stats';
+import type { ReadingMedium } from './reading-view';
 
-const props = defineProps<{ cells: BookorbitPeriodStats['rhythm'] }>();
+const props = withDefaults(
+  defineProps<{
+    cells: BookorbitPeriodStats['rhythm'];
+    /** Vocabulaire : lecture (BookOrbit) ou écoute (Audiobookshelf, #619). */
+    medium?: ReadingMedium;
+  }>(),
+  { medium: 'reading' },
+);
 const { t } = useI18n();
 
 const grid = computed(() => rhythmGrid(props.cells));
@@ -29,14 +38,15 @@ const tip = (cell: RhythmCell) =>
           duration: durationLabel(cell.seconds),
           count: cell.sessions,
         })
-      : t('activity.reading.heatmap.none')
+      : t('activity.reading.heatmap.none', { medium: props.medium })
   }`;
 const label = computed(() =>
   peak.value === null
-    ? t('activity.reading.rhythm.empty')
+    ? t('activity.reading.rhythm.empty', { medium: props.medium })
     : t('activity.reading.rhythm.label', {
         weekday: t(`calendar.weekdays.full.${peak.value.weekday}`),
         hour: peak.value.hour,
+        medium: props.medium,
       }),
 );
 </script>
@@ -44,7 +54,7 @@ const label = computed(() =>
 <template>
   <div class="reading-rhythm">
     <p v-if="peak === null" class="text-center text-muted py-6" data-test="reading-rhythm-empty">
-      {{ t('activity.reading.rhythm.empty') }}
+      {{ t('activity.reading.rhythm.empty', { medium }) }}
     </p>
     <template v-else>
       <p class="text-body-small text-muted mb-3" data-test="reading-rhythm-peak">{{ label }}</p>

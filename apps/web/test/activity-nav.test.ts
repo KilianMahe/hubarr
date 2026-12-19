@@ -31,13 +31,17 @@ import {
 } from '../src/features/activity/activity-nav';
 import { ACTIVITY_REDIRECTS } from '../src/features/activity/activity-redirects';
 
-/** Services configurés ; BookOrbit parmi eux : « Mon BookOrbit » proposé (clé enregistrée). */
+/**
+ * Services configurés ; BookOrbit ou Audiobookshelf parmi eux : « Mon
+ * BookOrbit » ou « Mon Audiobookshelf » proposé (clé enregistrée).
+ */
 function services(...ids: ServiceId[]): BootstrapServices {
   return {
     states: Object.fromEntries(ids.map((id) => [id, { configured: true }])),
     instances: { radarr: [], sonarr: [] },
     sidebar: {},
     myBookorbit: ids.includes('bookorbit'),
+    myAudiobookshelf: ids.includes('audiobookshelf'),
   } as unknown as BootstrapServices;
 }
 /** Compte : admin, même niveau sur chaque source (`level`), ou droits précis. */
@@ -61,12 +65,15 @@ describe('onglets', () => {
   it('toutes les sources, admin : tous les onglets, dans l’ordre', () => {
     expect(
       activitySections(
-        viewer(['tracearr', 'tautulli', 'plex', 'emby', 'jellyfin', 'bookorbit'], true),
+        viewer(
+          ['tracearr', 'tautulli', 'plex', 'emby', 'jellyfin', 'bookorbit', 'audiobookshelf'],
+          true,
+        ),
       ),
     ).toEqual([...ACTIVITY_SECTIONS]);
   });
 
-  it('« Mon Plex / Emby / Jellyfin / BookOrbit » juste après « En cours » (#490, #527)', () => {
+  it('« Mon Plex / Emby / Jellyfin / BookOrbit / Audiobookshelf » juste après « En cours » (#490, #527, #619)', () => {
     expect([...ACTIVITY_SECTIONS]).toEqual([
       'summary',
       'now',
@@ -74,12 +81,25 @@ describe('onglets', () => {
       'mine-emby',
       'mine-jellyfin',
       'mine-bookorbit',
+      'mine-audiobookshelf',
       'stats',
       'history',
       'users',
       'compare',
       'tautulli',
     ]);
+  });
+
+  it('« Mon Audiobookshelf » : seulement avec la clé personnelle, page avec cet onglet seul (#619)', () => {
+    const personal = viewer(['audiobookshelf'], false, 'personal');
+    expect(activitySections(personal)).toEqual(['mine-audiobookshelf']);
+    expect(activityVisible(personal)).toBe(true);
+    expect(hasActivitySource(personal.services)).toBe(true);
+    const noKey = { ...personal, services: { ...personal.services, myAudiobookshelf: false } };
+    expect(activitySections(noKey)).toEqual([]);
+    expect(hasActivitySource(noKey.services)).toBe(false);
+    expect(sectionLabelKey('mine-audiobookshelf')).toBe('activity.nav.mine_audiobookshelf');
+    expect(ACTIVITY_ROUTES['mine-audiobookshelf'].path).toBe('activite/mon-audiobookshelf');
   });
 
   it('« Mon BookOrbit » : seulement avec la clé personnelle, page avec cet onglet seul (#527)', () => {

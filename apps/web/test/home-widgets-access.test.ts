@@ -37,6 +37,8 @@ const none: Configured = {
   truenas: false,
   bookorbit: false,
   myBookorbit: false,
+  audiobookshelf: false,
+  myAudiobookshelf: false,
   gluetun: false,
   downloads: false,
 };
@@ -87,6 +89,9 @@ const RULES: Record<HomeWidgetId, Rule> = {
   bookorbit_recent: { admin: false, needs: ['bookorbit'] },
   bookorbit_reading: { admin: false, needs: ['bookorbit'] },
   bookorbit_stats: { admin: false, needs: ['myBookorbit'] },
+  audiobookshelf_recent: { admin: false, needs: ['audiobookshelf'] },
+  audiobookshelf_listening: { admin: false, needs: ['audiobookshelf'] },
+  audiobookshelf_stats: { admin: false, needs: ['myAudiobookshelf'] },
 };
 
 // Comptes qui peuvent traiter quelque chose dans « À faire » (#413) ; voir plus bas.

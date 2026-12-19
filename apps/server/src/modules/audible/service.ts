@@ -227,23 +227,27 @@ export class AudibleService {
 
   // ── Recherche ──────────────────────────────────────────────────────────────
 
-  /** Recherche par mots-clés, ou fiche d'un ASIN (seul ou dans un lien collé). */
+  /**
+   * Recherche par mots-clés, ou fiche d'un ASIN (seul ou dans un lien collé).
+   * `signal` : navigateur parti, les appels au catalogue s'interrompent (#624).
+   */
   async search(
     userId: number,
     query: string,
     market: AudibleMarket,
+    signal?: AbortSignal,
   ): Promise<AudibleSearchResult[]> {
     const client = this.client();
     let items: AudibleProduct[] | null = null;
     const asin = audibleAsinIn(query);
     if (asin !== null) {
       try {
-        items = [(await client.product(market, asin)).product];
+        items = [(await client.product(market, asin, false, signal)).product];
       } catch (error) {
         if (audibleErrorCode(error) !== 'not_found') throw error;
       }
     }
-    items ??= await client.search(market, query);
+    items ??= await client.search(market, query, signal);
     return items.map((item) => ({
       ...item,
       following: findFollowByItem(this.#app.db, userId, { ...item, market }) !== null,

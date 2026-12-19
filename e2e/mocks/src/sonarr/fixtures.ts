@@ -337,6 +337,9 @@ export const ANIME_LOOKUP_CANDIDATES = [
   { title: 'Castle in the Clouds', year: 2027, firstAired: '2027-01-11', tvdbId: 91_003 },
   { title: 'Hoshizora Kitchen', year: 2019, firstAired: '2019-04-05', tvdbId: 91_004 },
   { title: 'Hoshizora Kitchen Deluxe', year: 2027, firstAired: '2027-01-20', tvdbId: 91_005 },
+  // « Moonlit Bakery » (AniList 9007) sous son titre TVDB : introuvable par ses
+  // titres d'AniList, trouvé par `tvdb:91007` (rapprochement manuel, #633).
+  { title: 'Gekkou Pan Monogatari', year: 2027, firstAired: '2027-01-15', tvdbId: 91_007 },
 ].map((candidate) => ({
   ...candidate,
   status: 'upcoming',

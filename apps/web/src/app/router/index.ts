@@ -51,6 +51,7 @@ import { DISCOVER_TABS, WEEKLY_DIGEST_SERVICES } from '../home-tabs';
 import { SONARR_ROUTE_TABS, SONARR_FAB } from '../../features/series/sonarr-pages';
 import { CHAPTARR_ROUTE_TABS, CHAPTARR_FAB } from '../../features/books/chaptarr-pages';
 import { AUDIBLE_FAB } from '../../features/audible/audible-pages';
+import { AUDIOBOOKSHELF_ROUTE_TABS } from '../../features/audiobookshelf/audiobookshelf-pages';
 import { BOOKORBIT_ROUTE_TABS } from '../../features/bookorbit/bookorbit-pages';
 import { LIDARR_ROUTE_TABS, LIDARR_FAB } from '../../features/music/lidarr-pages';
 import { USENET_ROUTE_TABS, USENET_FAB } from '../../features/usenet/usenet-nav';
@@ -205,10 +206,12 @@ function chaptarrPage(
 }
 
 /**
- * Page BookOrbit de la famille Livres (#508), à côté de Chaptarr comme une
- * instance de Radarr : ses propres onglets, sans FAB (lecture seule).
+ * Page d'une bibliothèque de lecture de la famille Livres, BookOrbit (#508) ou
+ * Audiobookshelf (#618), à côté de Chaptarr comme une instance de Radarr : ses
+ * propres onglets, sans FAB (lecture seule).
  */
-function bookorbitPage(
+function readingPage(
+  service: 'bookorbit' | 'audiobookshelf',
   path: string,
   name: string,
   component: RouteRecordSingleView['component'],
@@ -222,9 +225,9 @@ function bookorbitPage(
     ...(props === undefined ? {} : { props }),
     meta: {
       ...meta,
-      service: 'bookorbit',
+      service,
       titleKey: 'sidebar.nav.books',
-      tabs: BOOKORBIT_ROUTE_TABS,
+      tabs: service === 'bookorbit' ? BOOKORBIT_ROUTE_TABS : AUDIOBOOKSHELF_ROUTE_TABS,
     },
   };
 }
@@ -751,43 +754,97 @@ export const routes: RouteRecordRaw[] = [
         () => import('../../features/books/BookDetailView.vue'),
       ),
       // Livres, BookOrbit : bibliothèque, fiches livre, série et auteur (#508).
-      bookorbitPage(
+      readingPage(
+        'bookorbit',
         'livres/bookorbit',
         'bookorbit',
         () => import('../../features/bookorbit/BookorbitLibraryView.vue'),
         { serviceIndex: true },
       ),
-      bookorbitPage(
+      readingPage(
+        'bookorbit',
         'livres/bookorbit/lecture',
         'bookorbit-reading',
         () => import('../../features/bookorbit/BookorbitShelvesView.vue'),
       ),
-      bookorbitPage(
+      readingPage(
+        'bookorbit',
         'livres/bookorbit/auteurs',
         'bookorbit-authors',
         () => import('../../features/bookorbit/BookorbitGroupsView.vue'),
         { props: { kind: 'authors' } },
       ),
-      bookorbitPage(
+      readingPage(
+        'bookorbit',
         'livres/bookorbit/series',
         'bookorbit-series',
         () => import('../../features/bookorbit/BookorbitGroupsView.vue'),
         { props: { kind: 'series' } },
       ),
-      bookorbitPage(
+      readingPage(
+        'bookorbit',
         'livres/bookorbit/:id(\\d+)',
         'bookorbit-book',
         () => import('../../features/bookorbit/BookorbitBookView.vue'),
       ),
-      bookorbitPage(
+      readingPage(
+        'bookorbit',
         'livres/bookorbit/series/:id(\\d+)',
         'bookorbit-serie',
         () => import('../../features/bookorbit/BookorbitSeriesView.vue'),
       ),
-      bookorbitPage(
+      readingPage(
+        'bookorbit',
         'livres/bookorbit/auteurs/:id(\\d+)',
         'bookorbit-author',
         () => import('../../features/bookorbit/BookorbitAuthorView.vue'),
+      ),
+      // Livres, Audiobookshelf : bibliothèque, écoute, fiches livre, série et
+      // auteur (#618). Identifiants d'Audiobookshelf (UUID ou ancien `li_…`).
+      readingPage(
+        'audiobookshelf',
+        'livres/audiobookshelf',
+        'audiobookshelf',
+        () => import('../../features/audiobookshelf/AudiobookshelfLibraryView.vue'),
+        { serviceIndex: true },
+      ),
+      readingPage(
+        'audiobookshelf',
+        'livres/audiobookshelf/ecoute',
+        'audiobookshelf-listening',
+        () => import('../../features/audiobookshelf/AudiobookshelfListeningView.vue'),
+      ),
+      readingPage(
+        'audiobookshelf',
+        'livres/audiobookshelf/auteurs',
+        'audiobookshelf-authors',
+        () => import('../../features/audiobookshelf/AudiobookshelfGroupsView.vue'),
+        { props: { kind: 'authors' } },
+      ),
+      readingPage(
+        'audiobookshelf',
+        'livres/audiobookshelf/series',
+        'audiobookshelf-series',
+        () => import('../../features/audiobookshelf/AudiobookshelfGroupsView.vue'),
+        { props: { kind: 'series' } },
+      ),
+      readingPage(
+        'audiobookshelf',
+        'livres/audiobookshelf/:id([A-Za-z0-9_-]+)',
+        'audiobookshelf-book',
+        () => import('../../features/audiobookshelf/AudiobookshelfBookView.vue'),
+      ),
+      readingPage(
+        'audiobookshelf',
+        'livres/audiobookshelf/series/:id([A-Za-z0-9_-]+)',
+        'audiobookshelf-serie',
+        () => import('../../features/audiobookshelf/AudiobookshelfSeriesView.vue'),
+      ),
+      readingPage(
+        'audiobookshelf',
+        'livres/audiobookshelf/auteurs/:id([A-Za-z0-9_-]+)',
+        'audiobookshelf-author',
+        () => import('../../features/audiobookshelf/AudiobookshelfAuthorView.vue'),
       ),
       // Demandes de livres de BookOrbit (#509), dans la famille Demandes à
       // côté de Seerr (une page par service, comme les instances d'un Radarr).

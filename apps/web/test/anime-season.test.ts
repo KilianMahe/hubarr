@@ -4,7 +4,7 @@
 // rendu, accès en lecture seule et onglet réservé aux comptes qui voient Sonarr.
 import type { BootstrapServices } from '@hubarr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { VSelect, VSwitch } from 'vuetify/components';
+import { VSwitch } from 'vuetify/components';
 import { animeSeasonInstances, DISCOVER_TABS, visibleRouteTabs } from '../src/app/home-tabs';
 import {
   defaultSelection,
@@ -17,6 +17,7 @@ import {
   seasonYears,
 } from '../src/features/discover/anime-season';
 import {
+  chooseCandidate,
   click,
   mounted,
   open,
@@ -190,24 +191,32 @@ describe('saison d’animés : écran', () => {
     );
   });
 
-  it('une ligne « à vérifier » se coche en choisissant un candidat', async () => {
+  it('une ligne « à vérifier » se coche en choisissant une série proposée par Sonarr', async () => {
     const { calls } = routes({
       'POST /api/decouverte/animes/anime/import': () => ({ body: REPORT }),
     });
-    const { wrapper } = await open();
-    const select = wrapper
-      .findAllComponents(VSelect)
-      .find((item) => item.attributes('data-test') === 'anime-season-candidate');
-    // Candidat déjà dans Sonarr : signalé dans la liste.
-    expect(select?.props('items')).toContainEqual({
-      value: 91_004,
-      title: 'Hoshizora Kitchen (2019) · already in Sonarr',
-    });
-    select?.vm.$emit('update:modelValue', 91_005);
+    await open();
+    const line = '[data-test="anime-season-row-4"]';
+    expect(q(`${line} [data-test="anime-season-choice"]`)?.textContent).toContain(
+      '2 series suggested by Sonarr',
+    );
+    await chooseCandidate(4, 91_005);
+    // Séries proposées dans la fenêtre : celle déjà dans Sonarr est signalée.
+    const dialog = '[data-test="anime-season-manual-dialog"]';
+    const items = [
+      ...document.querySelectorAll(
+        `${dialog} [data-test="anime-season-manual-candidates"] [data-test="anime-season-manual-result"]`,
+      ),
+    ];
+    expect(items).toHaveLength(2);
+    expect(items[0]?.querySelector('[data-test="anime-season-manual-in-sonarr"]')).not.toBeNull();
+    expect(items[1]?.querySelector('[data-test="anime-season-manual-chosen"]')).not.toBeNull();
+    click(`${dialog} [data-test="anime-season-manual-close"]`);
     await settle();
-    expect(
-      q('[data-test="anime-season-row-4"] button[aria-pressed]')?.getAttribute('aria-pressed'),
-    ).toBe('true');
+    expect(q(`${line} [data-test="anime-season-choice"]`)?.textContent).toContain(
+      'Chosen series: Hoshizora Kitchen Deluxe',
+    );
+    expect(q(`${line} button[aria-pressed]`)?.getAttribute('aria-pressed')).toBe('true');
     click('[data-test="anime-season-import"]');
     await settle();
     const body = calls.find((call) => call.method === 'POST')?.body as { items: unknown[] };

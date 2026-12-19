@@ -5,6 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import {
+  AUDIOBOOKSHELF_READ_KEY,
   BOOKORBIT_PERSONAL_KEY,
   BOOKORBIT_READ_KEY,
   BOOKORBIT_REQUESTS_WRITE_KEY,
@@ -175,6 +176,19 @@ for (const [name, path, ready] of [
   ['fiche d’un livre BookOrbit', '/livres/bookorbit/7', 'bookorbit-book-reading'],
   ['série BookOrbit', '/livres/bookorbit/series/1', 'bookorbit-book-row'],
   ['auteur BookOrbit', '/livres/bookorbit/auteurs/1', 'bookorbit-book-row'],
+  ['livres Audiobookshelf', '/livres/audiobookshelf', 'audiobookshelf-book-card'],
+  ['écoute Audiobookshelf', '/livres/audiobookshelf/ecoute', 'listening-shelf-item'],
+  ['auteurs Audiobookshelf', '/livres/audiobookshelf/auteurs', 'audiobookshelf-author-card'],
+  [
+    'fiche d’un livre Audiobookshelf',
+    '/livres/audiobookshelf/d6a4f5e7-9e0b-4fb0-8b3c-4d5e6f708192',
+    'audiobookshelf-chapter',
+  ],
+  [
+    'série Audiobookshelf',
+    '/livres/audiobookshelf/series/cafe0001-5e71-4e5a-9d2b-000000000001',
+    'audiobookshelf-book-row',
+  ],
   // Refonte Cinéma, lot 14C-3 : historique de Bazarr (sans préchauffage de l'index).
   ['historique Bazarr', '/bazarr/history', 'bazarr-history-movies'],
   // Lot 14C-4 de la refonte Cinéma : Seerr hors demandes et Découverte.
@@ -253,6 +267,29 @@ test('noms accessibles : Mon BookOrbit', async ({ page }) => {
     expect(await unnamedControls(page)).toEqual([]);
   } finally {
     await page.request.post('/api/profil/bookorbit/delete', {
+      headers: { 'x-csrf-token': await csrf() },
+    });
+  }
+});
+
+// #619 : « Mon Audiobookshelf » d'Activité, avec la clé personnelle du compte.
+test('noms accessibles : Mon Audiobookshelf', async ({ page }) => {
+  const csrf = async () =>
+    ((await (await page.request.get('/api/auth/csrf')).json()) as { token: string }).token;
+  const saved = await page.request.post('/api/profil/audiobookshelf', {
+    data: { apiKey: AUDIOBOOKSHELF_READ_KEY },
+    headers: { 'x-csrf-token': await csrf() },
+  });
+  expect(saved.ok()).toBe(true);
+  try {
+    await page.goto('/activite/mon-audiobookshelf');
+    await expect(page.getByTestId('reading-heatmap')).toBeVisible();
+    await expect(page.getByTestId('listening-in-progress-book').first()).toBeVisible();
+    await expect(page.getByTestId('listening-history-book').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await unnamedControls(page)).toEqual([]);
+  } finally {
+    await page.request.post('/api/profil/audiobookshelf/delete', {
       headers: { 'x-csrf-token': await csrf() },
     });
   }

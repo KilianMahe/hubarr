@@ -61,6 +61,7 @@ export default {
           { text: 'Connecter Chaptarr', link: '/chaptarr' },
           { text: 'Suivre les sorties Audible', link: '/audible' },
           { text: 'Connecter BookOrbit', link: '/bookorbit' },
+          { text: 'Connecter Audiobookshelf', link: '/audiobookshelf' },
           { text: 'Connecter Prowlarr', link: '/prowlarr' },
           { text: 'Connecter Bazarr', link: '/bazarr' },
           { text: 'Connecter qBittorrent', link: '/qbittorrent' },

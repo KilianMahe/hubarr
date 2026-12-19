@@ -15,7 +15,8 @@ import {
   type BookorbitAuthor,
   type BookorbitAuthorSummary,
   type BookorbitAuthorsPage,
-  type BookorbitGroupsQuery,
+  type BookorbitBookKind,
+  type BookGroupsQuery,
   type BookorbitBookDetail,
   type BookorbitBooksPage,
   type BookorbitBooksQuery,
@@ -35,7 +36,7 @@ import {
   text,
 } from './normalize';
 
-const integer = (value: unknown): number | null => {
+export const integer = (value: unknown): number | null => {
   const n = num(value);
   return n !== null && Number.isInteger(n) ? n : null;
 };
@@ -48,7 +49,7 @@ const strings = (value: unknown): string[] =>
       })
     : [];
 
-function readStatusOf(value: unknown): BookorbitReadStatus | null {
+export function readStatusOf(value: unknown): BookorbitReadStatus | null {
   const status = isRecord(value) ? text(value.status) : null;
   return status !== null && (BOOKORBIT_READ_STATUSES as readonly string[]).includes(status)
     ? (status as BookorbitReadStatus)
@@ -163,7 +164,7 @@ export function normalizeCandidates(raw: unknown, path: string): BookorbitCandid
 
 // ── Requête de parcours ─────────────────────────────────────────────────────
 
-type Rule =
+export type Rule =
   | { type: 'rule'; field: string; operator: string; value?: string[] }
   | { type: 'group'; join: 'AND' | 'OR'; rules: Rule[] };
 
@@ -223,6 +224,16 @@ const SORTS: Record<BookorbitBooksQuery['sort'], { field: string; dir: 'asc' | '
   ],
 };
 
+/** Règle du type de livre : livre audio = au moins un fichier audio, livre = aucun. */
+export function kindRule(kind: BookorbitBookKind): Rule {
+  return {
+    type: 'rule',
+    field: 'format',
+    operator: kind === 'audiobook' ? 'includesAny' : 'excludesAll',
+    value: [...BOOKORBIT_AUDIO_FORMATS],
+  };
+}
+
 /**
  * Corps `BookQuery` du parcours : recherche, type d'après les formats de
  * fichier (livre audio = au moins un fichier audio), état de lecture, tri, page
@@ -232,14 +243,7 @@ export function bookQueryOf(query: BookorbitBooksQuery): Record<string, unknown>
   // Les livres disparus du disque sont écartés, comme dans les widgets et les
   // statistiques (BookOrbit les renvoie sans cette règle).
   const rules: Rule[] = [{ type: 'rule', field: 'fileAvailability', operator: 'isPresent' }];
-  if (query.kind !== 'all') {
-    rules.push({
-      type: 'rule',
-      field: 'format',
-      operator: query.kind === 'audiobook' ? 'includesAny' : 'excludesAll',
-      value: [...BOOKORBIT_AUDIO_FORMATS],
-    });
-  }
+  if (query.kind !== 'all') rules.push(kindRule(query.kind));
   rules.push(...statusRules(query.status));
   return {
     ...(query.q === '' ? {} : { q: query.q }),
@@ -402,7 +406,7 @@ export function normalizeAuthor(
 // ── Listes d'auteurs et de séries ───────────────────────────────────────────
 
 /** Paramètres de `GET /authors` et `GET /series` (BookOrbit compte les pages à partir de 0). */
-export function groupsParamsOf(query: BookorbitGroupsQuery): Record<string, string> {
+export function groupsParamsOf(query: BookGroupsQuery): Record<string, string> {
   const sort = {
     name: ['name', 'asc'],
     books: ['bookCount', 'desc'],

@@ -203,6 +203,7 @@ describe('POST /api/profil/preferences', () => {
     seriesView: 'shelf',
     chaptarrView: 'table',
     bookorbitView: 'wall',
+    audiobookshelfView: 'table',
     audibleView: 'extended',
     torrentsView: 'compact',
     torrentsFilter: 'downloading',
@@ -272,6 +273,7 @@ describe('POST /api/profil/preferences', () => {
     const {
       chaptarrView: _chaptarr,
       bookorbitView: _bookorbit,
+      audiobookshelfView: _audiobookshelf,
       audibleView: _audible,
       ...without
     } = PREFS;

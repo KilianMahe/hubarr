@@ -74,7 +74,7 @@ import {
   seerrUsers,
 } from '../seerr-request/seerr-request';
 import { findUserById } from '../users/users';
-import { myBookorbitAvailable } from '../bookorbit/personal';
+import { personalStatsAvailable } from '../books/personal';
 import { dashboardAttention } from './attention';
 import { resultsOf, tmdbImage, tmdbSized, type TmdbClient } from '../../integrations/tmdb/client';
 import { hubNow, mergedHistory, readableSources } from '../activity/hub-sources';
@@ -288,7 +288,19 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
           truenas: configured('truenas'),
           glances: configured('glances'),
           bookorbit: configured('bookorbit'),
-          myBookorbit: myBookorbitAvailable(instance.db, request.access, userId(request)),
+          myBookorbit: personalStatsAvailable(
+            instance.db,
+            'bookorbit',
+            request.access,
+            userId(request),
+          ),
+          audiobookshelf: configured('audiobookshelf'),
+          myAudiobookshelf: personalStatsAvailable(
+            instance.db,
+            'audiobookshelf',
+            request.access,
+            userId(request),
+          ),
           gluetun: configured('gluetun'),
           downloads: [...TORRENT_CLIENTS, ...USENET_CLIENTS].some((id) => configured(id)),
           audiobooks: audiobookQueueAllowed(instance, request.user),

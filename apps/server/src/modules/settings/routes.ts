@@ -59,6 +59,7 @@ import {
 } from '../services/config';
 import { diagnose, type Diagnosis } from '../services/diagnose';
 import { bookorbitKeyWarnings } from '../bookorbit/key-check';
+import { audiobookshelfKeyWarnings } from '../audiobookshelf/key-check';
 import { readAudibleSettings, saveAudibleSettings } from '../audible/settings';
 import { readAudiobookSettings, saveAudiobookSettings } from '../audiobooks/settings';
 import { applyImport, buildExport, exportCounts, parseImport } from './backup';
@@ -218,6 +219,11 @@ export const settingsRoutes: FastifyPluginAsync = async (instance) => {
         // BookOrbit (#507) : connexion réussie avec une clé plus permissive que nécessaire.
         if (service === 'bookorbit' && diagnosis.ok) {
           const warnings = await bookorbitKeyWarnings(app.db, overrides, app.upstream);
+          if (warnings.length > 0) diagnosis = { ...diagnosis, warnings };
+        }
+        // Audiobookshelf (#616) : clé d'un administrateur ou d'un utilisateur qui peut écrire.
+        if (service === 'audiobookshelf' && diagnosis.ok) {
+          const warnings = await audiobookshelfKeyWarnings(app.db, overrides, app.upstream);
           if (warnings.length > 0) diagnosis = { ...diagnosis, warnings };
         }
       } catch (error) {

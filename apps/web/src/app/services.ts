@@ -43,8 +43,9 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   truenas: { route: 'truenas' },
   glances: { route: 'glances' },
   audible: { route: 'audible' },
-  // Livres : BookOrbit à côté de Chaptarr (#508).
+  // Livres : BookOrbit à côté de Chaptarr (#508), puis Audiobookshelf (#618).
   bookorbit: { route: 'bookorbit', labelKey: 'sidebar.nav.books' },
+  audiobookshelf: { route: 'audiobookshelf', labelKey: 'sidebar.nav.books' },
 };
 
 export function serviceLabel(id: ServiceId): string {
@@ -60,12 +61,16 @@ export function isVisibleInSidebar(services: BootstrapServices, id: string): boo
 }
 
 /**
- * Services de la famille Livres (#508) : Chaptarr, BookOrbit et Audible
- * (#532), présentés comme les instances d'un Radarr (groupe du menu,
- * sélecteur de l'en-tête).
+ * Services de la famille Livres (#508) : Chaptarr, BookOrbit, Audiobookshelf
+ * (#618) et Audible (#532), présentés comme les instances d'un Radarr (groupe
+ * du menu, sélecteur de l'en-tête).
  */
-export const BOOK_SERVICES = ['chaptarr', 'bookorbit', 'audible'] as const;
+export const BOOK_SERVICES = ['chaptarr', 'bookorbit', 'audiobookshelf', 'audible'] as const;
 export type BookService = (typeof BOOK_SERVICES)[number];
+
+export function isBookService(id: string): id is BookService {
+  return (BOOK_SERVICES as readonly string[]).includes(id);
+}
 
 /** Services de livres configurés et affichés dans le menu, dans l'ordre du menu. */
 export function shownBookServices(services: BootstrapServices): BookService[] {

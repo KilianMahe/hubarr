@@ -73,6 +73,13 @@ export const dashboardPageSchema = z.object({
      * enregistrée (widget des statistiques de lecture du compte).
      */
     myBookorbit: z.boolean().optional(),
+    /** Audiobookshelf (#617) : widgets « Livres audio récents », « Écoute en cours » et tuile des Indicateurs. */
+    audiobookshelf: z.boolean().optional(),
+    /**
+     * « Mon Audiobookshelf » (#619) : niveau `personal` au moins et clé
+     * personnelle enregistrée (widget des statistiques d'écoute du compte).
+     */
+    myAudiobookshelf: z.boolean().optional(),
     /** Gluetun (VPN), lisible par le compte. */
     gluetun: z.boolean(),
     /** Au moins un client de téléchargement (torrent ou Usenet) configuré. */

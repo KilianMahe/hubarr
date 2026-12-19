@@ -39,7 +39,7 @@ Hubarr replaces none of these services: it **drives** them through their APIs. I
 | **Administrator** | Created by the setup wizard | Everything: service configuration, settings, Radarr/Sonarr/Prowlarr/Bazarr/Seerr administration, download clients, additions and deletions |
 | **User**          | Created by an administrator | The services the administrator opens to them, read-only, request (Seerr) or read and write, per service and per Radarr/Sonarr instance     |
 
-Accounts and their access are managed in **Settings → Users** ([Users and access](./users.md)). Each account manages its **profile** (display name, e-mail, password, avatar) and its **display preferences**: the view the Radarr and Sonarr libraries and the book pages (Chaptarr, BookOrbit, Audible) open on, the view and filter of the torrent list, the sort of the Downloads page, the **refresh rate** and the entries of the mobile **dock**. These preferences follow the account on every device.
+Accounts and their access are managed in **Settings → Users** ([Users and access](./users.md)). Each account manages its **profile** (display name, e-mail, password, avatar) and its **display preferences**: the view the Radarr and Sonarr libraries and the book pages (Chaptarr, BookOrbit, Audiobookshelf, Audible) open on, the view and filter of the torrent list, the sort of the Downloads page, the **refresh rate** and the entries of the mobile **dock**. These preferences follow the account on every device.
 
 The **refresh rate** sets how often the live data of every page is read again:
 

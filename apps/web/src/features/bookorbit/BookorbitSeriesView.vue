@@ -3,7 +3,10 @@
 // Fiche d'une série BookOrbit (#508, `/livres/bookorbit/series/:id`), composée
 // comme celle d'une série Chaptarr (design/cinema/DESIGN.md §4 bis) :
 // bandeau (couverture du premier livre, livres lus sur le total, auteurs),
-// puis livres de la série dans son ordre. Fil d'Ariane vers BookOrbit ; onglet Séries actif.
+// puis livres de la série dans son ordre. Une série mixte sépare ses livres et
+// ses livres audio en deux cartes, chacune avec ses lus (#625). Fil d'Ariane
+// vers BookOrbit ; onglet Séries actif.
+import type { BookorbitLibraryBook } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -15,7 +18,13 @@ import DetailCard from '../../components/ds/DetailCard.vue';
 import DetailLayout from '../../components/ds/DetailLayout.vue';
 import DetailState from '../../components/ds/DetailState.vue';
 import MetaLine from '../../components/ds/MetaLine.vue';
-import { msBookmark, msCheckCircle, msError, msMenuBook } from '../../components/symbols';
+import {
+  msBookmark,
+  msCheckCircle,
+  msError,
+  msHeadphones,
+  msMenuBook,
+} from '../../components/symbols';
 import BookorbitBookList from './BookorbitBookList.vue';
 import { bookorbitCover, useBookorbitSeries } from './bookorbit-api';
 
@@ -41,6 +50,63 @@ const complete = computed(
     series.value.total > 0 &&
     series.value.readCount >= series.value.total,
 );
+
+/** Carte de livres de la fiche : toute la série, ou un seul type dans une série mixte. */
+interface BookSection {
+  key: 'all' | 'ebook' | 'audiobook';
+  title: string;
+  icon: string;
+  books: BookorbitLibraryBook[];
+  /** Lus sur le total de la carte, seulement dans une série mixte chargée en entier. */
+  readCount: string | null;
+  test: string;
+}
+
+const partial = computed(
+  () => series.value !== undefined && series.value.total > series.value.books.length,
+);
+const sections = computed<BookSection[]>(() => {
+  const books = series.value?.books ?? [];
+  const ebooks = books.filter((book) => book.kind === 'ebook');
+  const audiobooks = books.filter((book) => book.kind === 'audiobook');
+  if (ebooks.length === 0 || audiobooks.length === 0) {
+    return [
+      {
+        key: 'all',
+        title: t('books.series.books'),
+        icon: msMenuBook,
+        books,
+        readCount: null,
+        test: 'bookorbit-series-books',
+      },
+    ];
+  }
+  const readCount = (list: BookorbitLibraryBook[]): string | null =>
+    partial.value
+      ? null
+      : t('books.bookorbit.series.read_count', {
+          read: list.filter((book) => book.readStatus === 'read').length,
+          total: list.length,
+        });
+  return [
+    {
+      key: 'ebook',
+      title: t('books.bookorbit.series.ebooks'),
+      icon: msMenuBook,
+      books: ebooks,
+      readCount: readCount(ebooks),
+      test: 'bookorbit-series-ebooks',
+    },
+    {
+      key: 'audiobook',
+      title: t('books.bookorbit.series.audiobooks'),
+      icon: msHeadphones,
+      books: audiobooks,
+      readCount: readCount(audiobooks),
+      test: 'bookorbit-series-audiobooks',
+    },
+  ];
+});
 
 function goBack(): void {
   const list = router.resolve({ name: 'bookorbit' });
@@ -95,13 +161,25 @@ function goBack(): void {
       </div>
       <div v-else class="detail-page__cards">
         <DetailCard
-          :title="t('books.series.books')"
-          :icon="msMenuBook"
+          v-for="(section, index) in sections"
+          :key="section.key"
+          :title="section.title"
+          :icon="section.icon"
           class="detail-page__wide"
-          data-test="bookorbit-series-books"
+          :data-test="section.test"
         >
-          <BookorbitBookList :books="series.books" show-index />
-          <p v-if="series.total > series.books.length" class="text-body-small text-muted mt-2">
+          <template v-if="section.readCount" #actions>
+            <span
+              class="num text-body-small text-muted"
+              data-test="bookorbit-series-section-read"
+              >{{ section.readCount }}</span
+            >
+          </template>
+          <BookorbitBookList :books="section.books" show-index />
+          <p
+            v-if="partial && index === sections.length - 1"
+            class="text-body-small text-muted mt-2"
+          >
             {{ t('books.bookorbit.partial', { shown: series.books.length, total: series.total }) }}
           </p>
         </DetailCard>

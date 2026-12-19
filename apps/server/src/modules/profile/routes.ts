@@ -184,6 +184,7 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
         sidebar = stored.sidebar,
         chaptarrView = stored.chaptarrView,
         bookorbitView = stored.bookorbitView,
+        audiobookshelfView = stored.audiobookshelfView,
         audibleView = stored.audibleView,
         ...rest
       } = request.body;
@@ -194,6 +195,7 @@ export const profileRoutes: FastifyPluginAsync<ProfileRoutesOptions> = async (
         sidebar,
         chaptarrView,
         bookorbitView,
+        audiobookshelfView,
         audibleView,
       });
       return readUserPreferences(app.db, user.id);

@@ -18,6 +18,7 @@
 // Paramètres › Services : celui de l'interrupteur, sans sonde (#563). Lien
 // « Ouvrir sur Audible » des onglets « À venir » et « Sorties » entier, dans la
 // carte et dans une même colonne malgré un titre très long, à 390 px (#589).
+// Recherche lente annulée par « Annuler » ou en fermant la boîte (#624).
 
 import { expect, test, type Locator } from '@playwright/test';
 import { MOCKS_URL } from './env';
@@ -88,6 +89,7 @@ test('Audible : rechercher, suivre une série, bibliothèque, fiches du suivi et
     "Un récit « lu d'une traite » & plein d'embruns.",
   );
   await expect(bookPage.getByTestId('audible-book-search')).toHaveCount(0);
+  await expect(bookPage.getByTestId('audible-book-interactive')).toHaveCount(0);
   await bookPage.getByTestId('audible-book-series').click();
   await expect(page).toHaveURL(/\/audible\/\d+$/);
   const detail = page.getByTestId('audible-follow-detail');
@@ -104,8 +106,10 @@ test('Audible : rechercher, suivre une série, bibliothèque, fiches du suivi et
   await page.getByTestId('audible-filter-book').click();
   await expect(page).toHaveURL(/filtre=book/);
   await expect(row).toHaveCount(0);
-  await page.getByTestId('audible-filter-upcoming').click();
+  await page.getByTestId('audible-filter-series').click();
   await expect(row).toHaveCount(1);
+  // Plus de filtre « Tomes à venir » (#627).
+  await expect(page.getByTestId('audible-filter-upcoming')).toHaveCount(0);
   await page.getByTestId('audible-filter-all').click();
   await expect(page).toHaveURL(/\/audible$/);
   if (!isMobile) {
@@ -268,6 +272,45 @@ test('Audible : surveiller une série et ses tomes, présence dans BookOrbit (#5
   } finally {
     await request.post(`${MOCKS_URL}/bookorbit/__audible-twins`, { data: { on: false } });
   }
+});
+
+test('Audible : annuler une recherche, par « Annuler » ou en fermant la boîte (#624)', async ({
+  page,
+}) => {
+  await page.goto('/audible');
+  const open = page.getByTestId('audible-follow-open').filter({ visible: true });
+  const search = page.getByTestId('audible-search-dialog');
+  const input = search.getByTestId('audible-search-input').locator('input');
+
+  // Recherche lente du faux catalogue : « Annuler » à la place de « Rechercher ».
+  await open.click();
+  await input.fill('lenteur');
+  await search.getByTestId('audible-search-submit').click();
+  await expect(search.getByTestId('audible-search-loading')).toBeVisible();
+  await expect(search.getByTestId('audible-search-submit')).toHaveCount(0);
+  await search.getByTestId('audible-search-cancel').click();
+  // Retour au formulaire, saisie gardée, sans erreur.
+  await expect(search.getByTestId('audible-search-loading')).toHaveCount(0);
+  await expect(search.getByTestId('audible-search-cancel')).toHaveCount(0);
+  await expect(search.getByTestId('audible-search-submit')).toBeVisible();
+  await expect(input).toHaveValue('lenteur');
+  await expect(search.locator('.v-alert')).toHaveCount(0);
+
+  // Une autre recherche aboutit ensuite normalement.
+  await input.fill('Chroniques du Phare');
+  await search.getByTestId('audible-search-submit').click();
+  await expect(search.getByTestId('audible-search-result')).toHaveCount(1);
+
+  // Fermer la boîte pendant une recherche l'annule : rouverte, elle est vierge.
+  await input.fill('lenteur');
+  await search.getByTestId('audible-search-submit').click();
+  await expect(search.getByTestId('audible-search-cancel')).toBeVisible();
+  await search.getByTestId('dialog-close').click();
+  await expect(search).toBeHidden();
+  await open.click();
+  await expect(search.getByTestId('audible-search-submit')).toBeVisible();
+  await expect(search.getByTestId('audible-search-loading')).toHaveCount(0);
+  await expect(page.getByTestId('toast-region')).not.toContainText('Audible');
 });
 
 test('Audible : ajout en deux étapes, puis modification en masse de la surveillance (#544)', async ({

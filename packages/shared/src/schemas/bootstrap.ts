@@ -50,6 +50,17 @@ export const bootstrapServicesSchema = z.object({
    */
   myBookorbit: z.boolean().optional(),
   /**
+   * Clé Audiobookshelf personnelle proposée dans le Profil (#619) :
+   * Audiobookshelf configuré et actif, niveau `personal` au moins.
+   */
+  audiobookshelfPersonal: z.boolean().optional(),
+  /**
+   * Onglet « Mon Audiobookshelf » d'Activité et widget des statistiques
+   * d'écoute (#619) : comme `audiobookshelfPersonal`, avec une clé
+   * personnelle enregistrée dans le Profil.
+   */
+  myAudiobookshelf: z.boolean().optional(),
+  /**
    * Demandes de livres de BookOrbit (#576) : option « Demandes de livres » de
    * BookOrbit. Absent d'un serveur plus ancien (demandes affichées).
    */

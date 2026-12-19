@@ -17,7 +17,7 @@ Am Computer sind die sechs Gruppen Tabs unter dem Seitentitel, und eine Gruppe m
 
 ## Externe Dienste
 
-Die Dienste sind nach Kategorien gruppiert: Medien (TMDb, Radarr, Sonarr), Indexer und Anfragen (Prowlarr, Seerr), Downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) und Monitoring (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr). Verbundene Dienste stehen zuerst, aufgeklappt.
+Die Dienste sind nach Kategorien gruppiert: Medien (TMDb, Radarr, Sonarr, Lidarr, Chaptarr, Audible, BookOrbit, Audiobookshelf), Indexer und Anfragen (Prowlarr, Seerr), Downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun), Monitoring (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr) und Infrastruktur (TrueNAS, Glances). Verbundene Dienste stehen zuerst, aufgeklappt.
 
 Der Bereich **Externe Dienste** zeigt neben seinem Titel, wie viele Dienste verbunden sind, mit einem Suchfeld rechts. Die Dienste sind nach Familie gruppiert, eine Karte pro Familie, jeder Dienst eine aufklappbare Zeile (Chevron); jeder zeigt seinen Status als Punkt (**Online**, **Nicht erreichbar**, **Nicht konfiguriert**…). Bei Radarr und Sonarr ist jede Instanz eine Zeile: ihre Farbmarkierung, Name und Badge **Standard**, URL, Status (oder das Ergebnis des letzten Tests), **Im Menü**, der Aktivierungsschalter, **Testen**, **Bearbeiten** und ein Menü (als Standard festlegen, löschen); auf dem Smartphone ist **Im Menü** ein Schalter neben **Bearbeiten**, und das Aktivieren der Instanz wandert in ihr Menü. **+ Radarr-Instanz hinzufügen** steht darunter.
 

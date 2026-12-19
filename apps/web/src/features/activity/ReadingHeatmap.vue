@@ -8,17 +8,24 @@
 // horizontalement et s'ouvre sur les semaines les plus récentes. Détail d'un
 // jour au survol (`title`) ; pour les lecteurs d'écran, la carte est une
 // image nommée par son résumé.
+// Partagé avec « Mon Audiobookshelf » (#619), qui ne compte que de l'écoute.
 import type { BookorbitReadingDay } from '@hubarr/shared';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { durationLabel } from './activity-api';
 import { HEATMAP_LEVELS, heatLevel, heatmapWeeks, monthStarts } from './reading-stats';
+import type { ReadingMedium } from './reading-view';
 
-const props = defineProps<{
-  days: readonly BookorbitReadingDay[];
-  /** Nom accessible de la carte (résumé de l'année). */
-  label: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    days: readonly BookorbitReadingDay[];
+    /** Nom accessible de la carte (résumé de l'année). */
+    label: string;
+    /** Vocabulaire du jour vide : lecture (BookOrbit) ou écoute (Audiobookshelf, #619). */
+    medium?: ReadingMedium;
+  }>(),
+  { medium: 'reading' },
+);
 const { t, locale } = useI18n();
 
 const max = computed(() => Math.max(0, ...props.days.map((day) => day.seconds)));
@@ -47,7 +54,7 @@ const tip = (day: BookorbitReadingDay) =>
           duration: durationLabel(day.seconds),
           count: day.sessions,
         })
-      : t('activity.reading.heatmap.none')
+      : t('activity.reading.heatmap.none', { medium: props.medium })
   }`;
 /** Lignes nommées à gauche : lundi, mercredi, vendredi (0 = lundi). */
 const rowLabels = [0, 2, 4];

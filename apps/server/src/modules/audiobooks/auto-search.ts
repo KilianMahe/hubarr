@@ -29,6 +29,8 @@
 //   compter d'essai.
 // - Notifications : `audiobook_download_started` à chaque envoi,
 //   `audiobook_not_found` au premier essai sans version acceptable d'un tome.
+// - À la demande (#628, « Recherche automatique » d'un tome) : `searchBookNow`,
+//   même choix de version, au nom du compte et hors des passages.
 
 import {
   AUDIOBOOK_AUTO_MIN_SCORE,
@@ -36,6 +38,7 @@ import {
   audibleBookState,
   audibleSequenceKey,
   type AccessSubject,
+  type AudiobookAutoSearchResponse,
   type AudiobookRelease,
   type AudiobookSearchFailure,
 } from '@hubarr/shared';
@@ -55,7 +58,8 @@ import { readResolvedPreferences } from '../settings/preferences';
 import type { TaskOutcome } from '../tasks/scheduler';
 import { readUserPermissions } from '../users/users';
 import { bookKey, latestDownloads } from './download-store';
-import { downloadRelease } from './downloads';
+import { downloadRelease, searchKey } from './downloads';
+import type { AudiobookTarget } from './ranking';
 import { clearSearches, recordSearchFailure, searchesOf } from './search-store';
 import { audiobookDownloadAllowed, audiobooksConfigured, searchAudiobook } from './service';
 
@@ -118,6 +122,34 @@ export function rejectedReleases(db: DbExecutor, book: BookRef): Set<string> {
       .all()
       .map((row) => row.guid),
   );
+}
+
+/**
+ * Recherche automatique d'un tome à la demande (#628) : recherche Prowlarr,
+ * puis envoi au client de la meilleure version acceptée (`pickRelease`,
+ * versions écartées depuis la file exclues), au nom du compte. Faite même si
+ * le tome est présent ou en téléchargement, hors de la file des passages et
+ * sans consigner d'essai ; un envoi efface le calendrier des essais du tome.
+ * Les liens restent sous la clé de recherche du compte : « Télécharger »
+ * depuis la recherche interactive réutilise la même recherche.
+ */
+export async function searchBookNow(
+  app: FastifyInstance,
+  input: BookRef & AudiobookTarget & { userId: number },
+): Promise<AudiobookAutoSearchResponse> {
+  const linksKey = searchKey(input.userId, input.market, input.asin);
+  const { releases } = await searchAudiobook(app, input, linksKey);
+  const picked = pickRelease(releases, rejectedReleases(app.db, input));
+  if ('reason' in picked) return { result: picked.reason, download: null };
+  const download = await downloadRelease(app, {
+    userId: input.userId,
+    market: input.market,
+    asin: input.asin,
+    guid: picked.release.guid,
+    linksKey,
+  });
+  clearSearches(app.db, [input]);
+  return { result: 'sent', download };
 }
 
 /** Rôle et droits d'un compte, relus à chaque passage. */

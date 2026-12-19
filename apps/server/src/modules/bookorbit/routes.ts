@@ -53,48 +53,13 @@ import type { ZodTypeProvider } from '../../http/zod';
 import { guardServiceModule } from '../../plugins/access';
 import { SharedTtlStore } from '../books/library-store';
 import { bookorbitClient } from '../services/clients';
-import {
-  personalBookorbitClient,
-  personalBookorbitKey,
-  savePersonalBookorbitKey,
-} from './personal';
+import { PersonalCache, personalKey, savePersonalKey } from '../books/personal';
+import { personalBookorbitClient } from './personal';
 
 const BASE = '/api/bookorbit';
 const config = { service: 'bookorbit' as const };
-/** Lectures gardées par compte et par cache (périodes, années). */
-const MAX_ENTRIES = 12;
 /** Routes de « Mon BookOrbit » : niveau `personal` au moins, mutations comprises. */
 const personal = { service: 'bookorbit' as const, permission: 'personal' as const };
-
-/**
- * Lectures d'un compte avec sa clé personnelle, gardées une minute par compte
- * et par entrée (période, année…) ; une autre clé repart de zéro, et
- * quelques entrées par compte suffisent : au-delà, on vide celles du compte.
- */
-class PersonalCache<T> {
-  readonly #users = new Map<number, { key: string; entries: Map<string, SharedTtlStore<T>> }>();
-
-  constructor(private readonly now: () => number) {}
-
-  get(userId: number, key: string, entry: string, load: () => Promise<T>): Promise<T> {
-    let user = this.#users.get(userId);
-    if (user?.key !== key) {
-      user = { key, entries: new Map() };
-      this.#users.set(userId, user);
-    }
-    let store = user.entries.get(entry);
-    if (store === undefined) {
-      if (user.entries.size >= MAX_ENTRIES) user.entries.clear();
-      store = new SharedTtlStore(load, this.now);
-      user.entries.set(entry, store);
-    }
-    return store.get();
-  }
-
-  forget(userId: number): void {
-    this.#users.delete(userId);
-  }
-}
 
 /** Image proxifiée ; avec la version de la couverture dans l'URL, elle ne change jamais. */
 function sendImage(reply: FastifyReply, image: ProxiedImage | null, version: string | undefined) {
@@ -135,7 +100,7 @@ export const bookorbitRoutes: FastifyPluginAsync<BookorbitRoutesOptions> = async
 
   /** Clé personnelle du compte connecté ; 409 sans clé. */
   function requireKey(userId: number): string {
-    const key = personalBookorbitKey(app.db, userId);
+    const key = personalKey(app.db, 'bookorbit', userId);
     if (key === null) throw new ApiError(409, 'BOOKORBIT_KEY_MISSING', { service: 'bookorbit' });
     return key;
   }
@@ -281,7 +246,7 @@ export const bookorbitRoutes: FastifyPluginAsync<BookorbitRoutesOptions> = async
   app.get(
     '/api/profil/bookorbit',
     { config: personal, schema: { response: { 200: bookorbitKeyStatusSchema } } },
-    async (request) => keyStatus(personalBookorbitKey(app.db, userIdOf(request))),
+    async (request) => keyStatus(personalKey(app.db, 'bookorbit', userIdOf(request))),
   );
 
   // Clé vérifiée par `auth/me` avant d'être enregistrée : une clé refusée ne
@@ -302,7 +267,7 @@ export const bookorbitRoutes: FastifyPluginAsync<BookorbitRoutesOptions> = async
       if (status.problem === 'unreachable') {
         throw new ApiError(502, 'SERVICE_UNREACHABLE', { service: 'bookorbit' });
       }
-      savePersonalBookorbitKey(app.db, userId, apiKey);
+      savePersonalKey(app.db, 'bookorbit', userId, apiKey);
       forgetStats(userId);
       return status;
     },
@@ -316,7 +281,7 @@ export const bookorbitRoutes: FastifyPluginAsync<BookorbitRoutesOptions> = async
     },
     async (request) => {
       const userId = userIdOf(request);
-      savePersonalBookorbitKey(app.db, userId, null);
+      savePersonalKey(app.db, 'bookorbit', userId, null);
       forgetStats(userId);
       return keyStatus(null);
     },

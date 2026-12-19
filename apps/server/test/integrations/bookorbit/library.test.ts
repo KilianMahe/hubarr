@@ -4,7 +4,7 @@
 // résumé en texte brut, avancement), séries et auteurs, listes des onglets
 // Auteurs et Séries.
 
-import { bookorbitBooksQuerySchema, bookorbitGroupsQuerySchema } from '@hubarr/shared';
+import { bookorbitBooksQuerySchema, bookGroupsQuerySchema } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
 import {
   bookQueryOf,
@@ -310,7 +310,7 @@ describe('séries et auteurs', () => {
 });
 
 describe('listes d’auteurs et de séries', () => {
-  const groups = (input: Record<string, unknown> = {}) => bookorbitGroupsQuerySchema.parse(input);
+  const groups = (input: Record<string, unknown> = {}) => bookGroupsQuerySchema.parse(input);
 
   it('paramètres : tri et sens, page à partir de 0, recherche seulement si posée', () => {
     expect(groupsParamsOf(groups())).toEqual({ sort: 'name', order: 'asc', page: '0', size: '48' });

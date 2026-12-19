@@ -3,7 +3,8 @@
 // (#527, #578) : jours de lecture, statistiques du moment et d'une période
 // (année 2026 jusqu'au 13 décembre), livres du compte (#579 : en cours, suite
 // des séries, historique et bilan), montage d'un composant avec session
-// (admin par défaut), routeur, Vuetify et TanStack Query.
+// (admin par défaut), routeur, Vuetify et TanStack Query ; le montage sert
+// aussi à « Mon Audiobookshelf » (#619, `listening-fixtures.ts`).
 
 import type {
   AuthUser,
@@ -63,13 +64,20 @@ export const PERSONAL_USER: AuthUser = {
   permissions: { bookorbit: 'personal' },
 };
 
-export function mountWith(component: Component, user: AuthUser = ADMIN) {
+export function mountWith(
+  component: Component,
+  user: AuthUser = ADMIN,
+  props: Record<string, unknown> = {},
+) {
   const pinia = createPinia();
   useSessionStore(pinia).hydrate(
     bootstrapOf({
       user,
       services: {
-        states: { bookorbit: { configured: true, disabled: false } },
+        states: {
+          bookorbit: { configured: true, disabled: false },
+          audiobookshelf: { configured: true, disabled: false },
+        },
         instances: { radarr: [], sonarr: [] },
         sidebar: {},
       },
@@ -82,10 +90,17 @@ export function mountWith(component: Component, user: AuthUser = ADMIN) {
       { path: '/', component: blank },
       { path: '/activite/mon-bookorbit', name: 'activity-mine-bookorbit', component: blank },
       { path: '/livres/bookorbit/:id', name: 'bookorbit-book', component: blank },
+      {
+        path: '/activite/mon-audiobookshelf',
+        name: 'activity-mine-audiobookshelf',
+        component: blank,
+      },
+      { path: '/livres/audiobookshelf/:id', name: 'audiobookshelf-book', component: blank },
     ],
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return mount(component, {
+    props,
     attachTo: document.body,
     global: {
       plugins: [

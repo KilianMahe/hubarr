@@ -155,8 +155,8 @@ export type UpcomingScope = (typeof UPCOMING_SCOPES)[number];
 /**
  * Préférences du compte : mode d'affichage par défaut des bibliothèques Radarr
  * et Sonarr (`auto` : grille sur grand écran, liste étendue sur mobile) et des
- * bibliothèques de livres (#558 ; `auto` : grille partout pour Chaptarr et
- * BookOrbit, comme Radarr pour Audible), mode et
+ * bibliothèques de livres (#558 ; `auto` : grille partout pour Chaptarr,
+ * BookOrbit et Audiobookshelf, comme Radarr pour Audible), mode et
  * filtre par défaut de la liste des torrents, tri de la page Téléchargements et
  * cadence de rafraîchissement (lot 25). Chaque page s'ouvre sur ces valeurs ;
  * un changement fait sur la page ne vaut que pour la visite.
@@ -166,6 +166,8 @@ export const userPreferencesSchema = z.object({
   seriesView: z.enum(['auto', ...LIBRARY_VIEW_MODES]),
   chaptarrView: z.enum(['auto', ...BOOK_VIEW_MODES]),
   bookorbitView: z.enum(['auto', ...BOOK_VIEW_MODES]),
+  /** Pages Audiobookshelf (#618) ; `auto` : grille, comme BookOrbit. */
+  audiobookshelfView: z.enum(['auto', ...BOOK_VIEW_MODES]),
   audibleView: z.enum(['auto', ...BOOK_VIEW_MODES]),
   torrentsView: z.enum(TORRENT_VIEWS),
   torrentsFilter: z.enum(TORRENT_FILTERS),
@@ -191,6 +193,7 @@ export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 export const userPreferencesRequestSchema = userPreferencesSchema.extend({
   chaptarrView: userPreferencesSchema.shape.chaptarrView.optional(),
   bookorbitView: userPreferencesSchema.shape.bookorbitView.optional(),
+  audiobookshelfView: userPreferencesSchema.shape.audiobookshelfView.optional(),
   audibleView: userPreferencesSchema.shape.audibleView.optional(),
   dock: dockSchema.optional(),
   upcomingScope: z.enum(UPCOMING_SCOPES).optional(),
@@ -203,6 +206,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   seriesView: 'auto',
   chaptarrView: 'auto',
   bookorbitView: 'auto',
+  audiobookshelfView: 'auto',
   audibleView: 'auto',
   torrentsView: 'table',
   torrentsFilter: 'all',

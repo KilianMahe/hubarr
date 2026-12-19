@@ -5,15 +5,16 @@
 // route (`activity-nav.ts`). Les onglets communs (Résumé, En cours,
 // Statistiques, Historique) fusionnent les sources que le compte peut lire ;
 // les onglets propres à une application (Mon Plex / Mon Emby / Mon Jellyfin,
-// Utilisateurs, Comparaison, Tautulli) gardent leurs composants ; « Lecture »
-// montre les statistiques de BookOrbit (#527). Un onglet
+// Utilisateurs, Comparaison, Tautulli) gardent leurs composants ; « Mon
+// BookOrbit » montre les statistiques de lecture de BookOrbit (#527), « Mon
+// Audiobookshelf » celles d'écoute d'Audiobookshelf (#619). Un onglet
 // fermé au compte le ramène au premier qu'il peut voir (« Mon Plex » pour un
 // compte au niveau `personal`, « En cours » sans historique). « Utilisateurs »
 // n'est ouvert qu'au droit d'écriture sur la source (#418). Une lecture en
 // cours ouvre son détail (arrêt par Tracearr), une lecture passée le sien.
 // Une source injoignable a sa bannière en tête (jeton Plex refusé : invitation
 // à se reconnecter), comme sur les anciennes pages de chaque service.
-import type { HubPlay, HubSession } from '@hubarr/shared';
+import type { HubPlay, HubSession, ServiceId } from '@hubarr/shared';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { isConfigured } from '../../app/services';
@@ -21,6 +22,7 @@ import { useSessionStore } from '../../app/stores/session';
 import ServiceDownBanner from '../../components/ServiceDownBanner.vue';
 import ActivityHeader from './ActivityHeader.vue';
 import ActivityHistory from './ActivityHistory.vue';
+import ActivityListening from './ActivityListening.vue';
 import ActivityNow from './ActivityNow.vue';
 import ActivityReading from './ActivityReading.vue';
 import ActivityStats from './ActivityStats.vue';
@@ -91,12 +93,18 @@ const mine = computed(() =>
 );
 // Onglet « Utilisateurs » : droit d'écriture sur la source (#418).
 const userServers = computed(() => serverUsersVisible(viewer.value));
-/** Sources du compte (bannière de panne) ; BookOrbit sur son seul onglet. */
-const readableSources = computed(() =>
-  (section.value === 'mine-bookorbit' ? (['bookorbit'] as const) : ACTIVITY_SOURCE_IDS).filter(
+/** Sources du compte (bannière de panne) ; BookOrbit et Audiobookshelf sur leur seul onglet. */
+const readableSources = computed(() => {
+  const sources: readonly ServiceId[] =
+    section.value === 'mine-bookorbit'
+      ? ['bookorbit']
+      : section.value === 'mine-audiobookshelf'
+        ? ['audiobookshelf']
+        : ACTIVITY_SOURCE_IDS;
+  return sources.filter(
     (id) => isConfigured(session.services, id) && session.can(id, null, 'personal'),
-  ),
-);
+  );
+});
 const tracearrUsers = computed(() => tracearrUsersVisible(viewer.value));
 
 const detail = ref<HubSession | null>(null);
@@ -129,6 +137,7 @@ const play = ref<HubPlay | null>(null);
     <TracearrComparison v-else-if="section === 'compare'" />
     <TautulliStats v-else-if="section === 'tautulli'" />
     <ActivityReading v-else-if="section === 'mine-bookorbit'" />
+    <ActivityListening v-else-if="section === 'mine-audiobookshelf'" />
 
     <SessionDetailDialog
       :session="detail"

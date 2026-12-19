@@ -34,6 +34,7 @@ export const HEALTH_FLAT_SERVICES = [
   'jellyfin',
   'plex',
   'bookorbit',
+  'audiobookshelf',
   'bazarr',
   'truenas',
   'glances',

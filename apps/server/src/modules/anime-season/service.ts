@@ -22,6 +22,7 @@
 import {
   ANIME_SEASON_OUTCOMES,
   type AnimeMapping,
+  type AnimeMatchResult,
   type AnimeMappingSave,
   type AnimeSeason,
   type AnimeSeasonImportReport,
@@ -42,12 +43,14 @@ import {
   type AnilistMedia,
 } from '../../integrations/anilist/client';
 import { anilistApiBase, anilistCoverBase, animeIdsUrl } from '../../integrations/anilist/origin';
-import { HttpClient, isUpstreamError } from '../../integrations/http';
+import { HttpClient, UpstreamError, isUpstreamError } from '../../integrations/http';
 import { LIBRARY_TIMEOUT_MS, type SonarrClient } from '../../integrations/sonarr/client';
 import type { SonarrSeriesResource } from '../../integrations/sonarr/types';
 import type { InstanceRow } from '../instances/instances';
+import { tmdbClient } from '../discover/tmdb';
 import { addSeriesByTvdbId } from '../series/add';
 import { sonarrClient } from '../services/clients';
+import { searchManualMatch, type ManualMatchCriteria } from './manual-match';
 import {
   libraryIndex,
   resolveAnime,
@@ -388,6 +391,30 @@ export class AnimeSeasonService {
       .all();
     this.#resolutions.clear();
     return removed.length > 0;
+  }
+
+  /**
+   * Rapprochement manuel d'une ligne « à vérifier » (#633) : recherche dans
+   * Sonarr ou TMDB (`manual-match.ts`). TMDB non configuré : `not_configured`
+   * (409) dès qu'il est nécessaire.
+   */
+  async manualMatch(
+    instance: InstanceRow,
+    criteria: ManualMatchCriteria,
+  ): Promise<AnimeMatchResult[]> {
+    const sonarr = sonarrClient(this.#app, instance);
+    const tmdb = tmdbClient(this.#app);
+    const usesTmdb = criteria.source === 'tmdb' || criteria.tmdbId !== undefined;
+    if (usesTmdb && !tmdb.configured) {
+      throw new UpstreamError('not_configured', { service: 'tmdb' });
+    }
+    return searchManualMatch(criteria, {
+      lookup: (term) => sonarr.rawLookup(term, LOOKUP_TIMEOUT_MS),
+      tmdbTv: (id) => tmdb.tv(id),
+      tmdbSearch: (query) => tmdb.searchTv(query),
+      tmdbFind: (tvdbId) => tmdb.findTmdbIdByTvdbId(tvdbId),
+      library: await this.#library(instance),
+    });
   }
 
   /** Affiche d'AniList (proxy). */

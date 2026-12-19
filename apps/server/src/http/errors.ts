@@ -58,7 +58,8 @@ export function toApiError(error: unknown): { status: number; body: ApiErrorBody
 
 /**
  * Erreur d'un service tiers (`ApiClientErrorTrait` d'origine) : 409 si le service
- * n'est pas configuré, 503 s'il est injoignable, 502 s'il a répondu en erreur.
+ * n'est pas configuré, 503 s'il est injoignable, 502 s'il a répondu en erreur,
+ * 499 si l'appel a été abandonné par le navigateur.
  * `details` porte la méthode, le chemin et le statut reçus (jamais l'URL ni une clé).
  */
 /**
@@ -89,6 +90,9 @@ export function upstreamToApiError(error: UpstreamError): { status: number; body
     details,
   });
   if (error.kind === 'not_configured') return { status: 409, body: body('SERVICE_NOT_CONFIGURED') };
+  // Navigateur parti (#624) : personne ne lira la réponse, 499 comme Nginx, sans
+  // journal d'erreur interne.
+  if (error.kind === 'aborted') return { status: 499, body: body('UPSTREAM_ERROR') };
   if (error.unreachable) return { status: 503, body: body('SERVICE_UNREACHABLE') };
   return { status: 502, body: body('UPSTREAM_ERROR') };
 }

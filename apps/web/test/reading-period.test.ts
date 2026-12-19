@@ -100,6 +100,7 @@ describe('onglet « Mon BookOrbit »', () => {
         period: tr('activity.reading.period.rolling'),
         count: 110,
         longest: 12,
+        medium: 'reading',
       }),
     );
     expect(heatmap.findAll('[data-day]')).toHaveLength(347);
@@ -110,6 +111,7 @@ describe('onglet « Mon BookOrbit »', () => {
       tr('activity.reading.rhythm.label', {
         weekday: tr('calendar.weekdays.full.6'),
         hour: 21,
+        medium: 'reading',
       }),
     );
 

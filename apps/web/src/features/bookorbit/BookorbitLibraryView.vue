@@ -117,7 +117,7 @@ const kindItems = computed(() =>
   }),
 );
 const libraryItems = computed(() => [
-  { value: 0, title: t('books.bookorbit.library.all') },
+  { value: 0, title: t('books.source_library.all') },
   ...(libraries.data.value?.libraries ?? []).map((row) => ({ value: row.id, title: row.name })),
 ]);
 const sortItems = computed(() =>
@@ -189,7 +189,7 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
              de Chaptarr) : recherche, état en puces, type en segmenté,
              bibliothèque et tri à droite ; sur mobile, la recherche est dans la
              barre du haut. -->
-        <div class="bookorbit-toolbar mb-4">
+        <div class="hb-book-toolbar mb-4">
           <v-filter-field
             v-if="mdAndUp"
             :model-value="search"
@@ -198,7 +198,7 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
             :aria-label="t('books.bookorbit.search')"
             variant="outlined"
             clearable
-            class="bookorbit-toolbar__search"
+            class="hb-book-toolbar__search"
             data-test="bookorbit-search"
             @update:model-value="onSearch"
           />
@@ -207,7 +207,7 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
             :options="statusOptions"
             :label="t('books.bookorbit.filters.label')"
             test-prefix="bookorbit-status"
-            class="bookorbit-toolbar__filters"
+            class="hb-book-toolbar__filters"
             @update:model-value="(status: BookorbitStatusFilter) => navigate({ status })"
           />
           <SegmentedControl
@@ -215,7 +215,7 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
             :options="kindItems"
             :aria-label="t('books.media_filter.label')"
             :block="!mdAndUp"
-            class="bookorbit-toolbar__kind"
+            class="hb-book-toolbar__kind"
             data-test="bookorbit-kind"
             @update:model-value="(kind: BookorbitKindFilter) => navigate({ kind })"
           />
@@ -223,9 +223,9 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
             v-if="libraryItems.length > 2"
             :model-value="query.library ?? 0"
             :items="libraryItems"
-            :label="t('books.bookorbit.library.label')"
+            :label="t('books.source_library.label')"
             variant="outlined"
-            class="bookorbit-toolbar__select"
+            class="hb-book-toolbar__select"
             data-test="bookorbit-library"
             @update:model-value="onLibrary"
           />
@@ -234,17 +234,17 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
             :items="sortItems"
             :label="t('books.bookorbit.sort.label')"
             variant="outlined"
-            class="bookorbit-toolbar__select bookorbit-toolbar__sort"
+            class="hb-book-toolbar__select hb-book-toolbar__sort"
             data-test="bookorbit-sort"
             @update:model-value="(sort: BookorbitSort) => navigate({ sort })"
           />
-          <span class="bookorbit-toolbar__break" aria-hidden="true" />
+          <span class="hb-book-toolbar__break" aria-hidden="true" />
           <ViewModeMenu
             v-model="viewMode"
             :options="viewOptions"
             :label="t('common.view_mode')"
             test-id="bookorbit-view"
-            class="bookorbit-toolbar__view"
+            class="hb-book-toolbar__view"
           />
         </div>
 
@@ -272,8 +272,8 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
         />
         <div
           v-else
-          class="bookorbit-content"
-          :class="{ 'bookorbit-content--loading': books.isPlaceholderData.value }"
+          class="hb-book-content"
+          :class="{ 'hb-book-content--loading': books.isPlaceholderData.value }"
           data-test="bookorbit-content"
           :data-view="viewMode"
         >
@@ -324,80 +324,3 @@ function openBook(book: Pick<BookorbitLibraryBook, 'id'>): void {
     </PullToRefresh>
   </v-container>
 </template>
-
-<style scoped>
-.bookorbit-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-.bookorbit-toolbar__search {
-  flex: 1 1 260px;
-  max-width: 420px;
-}
-.bookorbit-toolbar__filters {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.bookorbit-toolbar__select {
-  flex: 0 0 200px;
-}
-.bookorbit-toolbar__sort {
-  margin-left: auto;
-}
-.bookorbit-toolbar__view {
-  flex: 0 0 auto;
-}
-.bookorbit-content {
-  transition: opacity 0.15s;
-}
-.bookorbit-content--loading {
-  opacity: 0.6;
-}
-/* Sous 1800 px, les puces passent sur leur propre rangée (saut de ligne
-   `__break`), avec le mode d'affichage au bout. */
-.bookorbit-toolbar__break {
-  display: none;
-}
-@media (max-width: 1799px) {
-  .bookorbit-toolbar__break {
-    display: block;
-    flex: 0 0 100%;
-    order: 1;
-    height: 0;
-    /* Rangée vide : pas d'écart en plus. */
-    margin-bottom: -12px;
-  }
-  .bookorbit-toolbar__filters {
-    flex: 1 1 0;
-    order: 2;
-  }
-  .bookorbit-toolbar__view {
-    order: 3;
-  }
-}
-/* Sur mobile, le tri et le mode d'affichage partagent une rangée, les puces
-   passent dessous. */
-@media (max-width: 959px) {
-  .bookorbit-toolbar__break {
-    display: none;
-  }
-  .bookorbit-toolbar__filters {
-    order: 1;
-  }
-  .bookorbit-toolbar__view {
-    order: 0;
-  }
-  .bookorbit-toolbar__filters,
-  .bookorbit-toolbar__kind,
-  .bookorbit-toolbar__select {
-    flex: 1 1 100%;
-  }
-  .bookorbit-toolbar__sort {
-    flex: 1 1 0;
-    min-width: 0;
-    margin-left: 0;
-  }
-}
-</style>

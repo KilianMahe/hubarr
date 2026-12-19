@@ -174,19 +174,35 @@ export class AudibleClient {
     this.#images = options.images;
   }
 
-  #get(market: AudibleMarket, path: string, query: Record<string, string | number>) {
+  #get(
+    market: AudibleMarket,
+    path: string,
+    query: Record<string, string | number>,
+    signal?: AbortSignal,
+  ) {
     return this.#api(market).get(`/1.0${path}`, query, {
       timeoutMs: AUDIBLE_TIMEOUT_MS,
+      ...(signal === undefined ? {} : { signal }),
     });
   }
 
-  async search(market: AudibleMarket, keywords: string): Promise<AudibleProduct[]> {
-    const data = await this.#get(market, '/catalog/products', {
-      keywords,
-      num_results: AUDIBLE_SEARCH_LIMIT,
-      response_groups: AUDIBLE_RESPONSE_GROUPS,
-      products_sort_by: 'Relevance',
-    });
+  /** `signal` : abandon par l'appelant (recherche annulée, #624). */
+  async search(
+    market: AudibleMarket,
+    keywords: string,
+    signal?: AbortSignal,
+  ): Promise<AudibleProduct[]> {
+    const data = await this.#get(
+      market,
+      '/catalog/products',
+      {
+        keywords,
+        num_results: AUDIBLE_SEARCH_LIMIT,
+        response_groups: AUDIBLE_RESPONSE_GROUPS,
+        products_sort_by: 'Relevance',
+      },
+      signal,
+    );
     return records(isRecord(data) ? data.products : null).flatMap(
       (raw) => parseAudibleProduct(raw, market) ?? [],
     );
@@ -210,10 +226,14 @@ export class AudibleClient {
     market: AudibleMarket,
     asin: string,
     withRelationships = false,
+    signal?: AbortSignal,
   ): Promise<{ product: AudibleProduct; raw: Raw }> {
-    const data = await this.#get(market, `/catalog/products/${encodeURIComponent(asin)}`, {
-      response_groups: AUDIBLE_RESPONSE_GROUPS + (withRelationships ? ',relationships' : ''),
-    });
+    const data = await this.#get(
+      market,
+      `/catalog/products/${encodeURIComponent(asin)}`,
+      { response_groups: AUDIBLE_RESPONSE_GROUPS + (withRelationships ? ',relationships' : '') },
+      signal,
+    );
     const raw = isRecord(data) && isRecord(data.product) ? data.product : {};
     const product = parseAudibleProduct(raw, market);
     if (product === null) {

@@ -2,7 +2,7 @@
 // Serveur de faux upstreams : santé, faux Radarr (clé d'API, état
 // réinitialisable, recherche qui remplit la file, pagination) et faux Sonarr.
 import { createHash } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EMBY_ALICE,
   EMBY_API_KEY,
@@ -14,6 +14,7 @@ import {
   TRACEARR_API_KEY,
 } from '../src/activity/routes';
 import { JELLYFIN_API_KEY } from '../src/activity/jellyfin';
+import { AUDIBLE_SLOW_KEYWORD, AUDIBLE_SLOW_MS } from '../src/audible/routes';
 import { buildMocks } from '../src/app';
 import { SEERR_API_KEY } from '../src/seerr/routes';
 import { RADARR_API_KEY } from '../src/radarr/routes';
@@ -96,6 +97,7 @@ describe('buildMocks', () => {
         'audible',
         'anilist',
         'bookorbit',
+        'audiobookshelf',
       ],
     });
   });
@@ -1469,7 +1471,7 @@ describe('faux BookOrbit', () => {
       items: { id: number }[];
       seriesInfo: { name: string };
     }>();
-    expect(series.items.map((book) => book.id)).toEqual([7, 11]);
+    expect(series.items.map((book) => book.id)).toEqual([7, 11, 2]);
     expect(series.seriesInfo.name).toBe('Gothic Tales');
     expect((await get('/series/9/books', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
     expect((await get('/authors/2', BOOKORBIT_READ_KEY)).json()).toMatchObject({
@@ -1502,7 +1504,7 @@ describe('faux BookOrbit', () => {
     expect((await get('/authors/2/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(200);
     expect((await get('/authors/6/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
     expect((await get('/series', BOOKORBIT_READ_KEY)).json()).toMatchObject({
-      items: [{ id: 1, name: 'Gothic Tales', bookCount: 2, coverBookIds: [7, 11] }],
+      items: [{ id: 1, name: 'Gothic Tales', bookCount: 3, coverBookIds: [7, 11, 2] }],
       total: 1,
     });
   });
@@ -1561,6 +1563,25 @@ describe('faux catalogue Audible', () => {
       'image/png',
     );
     await app.inject({ method: 'POST', url: '/audible/__reset' });
+  });
+
+  it('recherche lente : réponse vide au bout de 15 s (#624)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      let done = false;
+      const pending = audible(`/fr/1.0/catalog/products?keywords=${AUDIBLE_SLOW_KEYWORD}`).then(
+        (response) => {
+          done = true;
+          return response;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(AUDIBLE_SLOW_MS - 1);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await pending).json()).toEqual({ products: [] });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('titre du tome 3 remplacé puis rétabli (#589)', async () => {

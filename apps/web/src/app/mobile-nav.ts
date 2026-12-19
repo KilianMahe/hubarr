@@ -89,7 +89,8 @@ const DRAWER_TO_DOCK: Record<string, DockEntry> = {
   chaptarr: 'books',
   bookorbit: 'books',
   audible: 'books',
-  // Groupe Livres (Chaptarr, BookOrbit et Audible, #508, #532).
+  audiobookshelf: 'books',
+  // Groupe Livres (Chaptarr, BookOrbit, Audiobookshelf et Audible, #508, #532, #618).
   books: 'books',
   maintenance: 'maintenance',
   downloads: 'downloads',

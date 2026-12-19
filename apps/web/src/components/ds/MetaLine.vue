@@ -42,6 +42,9 @@ withDefaults(defineProps<{ tag?: string; muted?: boolean }>(), { tag: 'div', mut
 .meta-line__items > :deep(*)::before {
   content: '·';
   display: inline-block;
+  /* Largeur fixe : sans cela, le séparateur se rétrécit à côté d'un élément
+     plus long que la ligne et le texte glisse sous la marge masquée (#630). */
+  flex-shrink: 0;
   width: 16px;
   text-align: center;
   opacity: 0.6;

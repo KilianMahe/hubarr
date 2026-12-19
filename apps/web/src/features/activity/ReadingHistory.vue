@@ -188,11 +188,11 @@ function dates(item: BookorbitHistoryItem): string | null {
       <section
         v-for="group in groups"
         :key="group.month"
-        class="reading-history__month"
+        class="activity-month"
         :data-month="group.month"
         data-test="reading-history-month"
       >
-        <h4 class="reading-history__month-title text-title-small">
+        <h4 class="activity-month__title text-title-small">
           <span>{{ monthLabel(group.month) }}</span>
           <span class="text-body-small text-muted">{{
             t('activity.reading.history.reads', { count: group.reads })
@@ -274,23 +274,5 @@ function dates(item: BookorbitHistoryItem): string | null {
 <style scoped>
 .reading-history__filter {
   overflow-x: auto;
-}
-.reading-history__month + .reading-history__month {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-.reading-history__month-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-  padding: 12px 16px 4px;
-}
-/* Mois en tête de ligne : « Décembre 2026 » (Intl le donne en minuscule en français). */
-.reading-history__month-title > span:first-child {
-  display: inline-block;
-}
-.reading-history__month-title > span:first-child::first-letter {
-  text-transform: uppercase;
 }
 </style>

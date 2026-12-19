@@ -2,7 +2,8 @@
 // Pages BookOrbit de la famille Livres (#508), routes `/api/livres/bookorbit` :
 // parcours (corps `BookQuery` envoyé à BookOrbit, toutes les bibliothèques ou
 // une seule), bibliothèques et rayons gardés une minute, listes d'auteurs et
-// de séries (recherche, tri, page), portrait d'un auteur, fiches d'un livre,
+// de séries (recherche, tri, page ; filtre par type regroupé par Hubarr,
+// #626), portrait d'un auteur, fiches d'un livre,
 // d'une série et d'un auteur (404 de BookOrbit → 404), droits de lecture du
 // service, aucun chemin ni URL de BookOrbit dans les réponses.
 
@@ -97,6 +98,29 @@ function fakeBookorbit(agent: MockAgent) {
             ],
           }[shelf] ?? [];
         return json(200, { books, total: null });
+      }
+      // Lecture des livres d'un type rangés dans une série (#626) : une page
+      // pleine de 200 livres de la série « Bulk », puis un livre lu de « Gothic Tales ».
+      const rules = JSON.stringify(body);
+      if (url.pathname === '/api/v1/books/query' && rules.includes('"field":"series"')) {
+        const page = (body as { pagination: { page: number } }).pagination.page;
+        const items =
+          page === 0
+            ? Array.from({ length: 200 }, (_, index) =>
+                card(1000 + index, {
+                  seriesMemberships: [{ seriesId: 5, seriesName: 'Bulk', seriesIndex: index }],
+                }),
+              )
+            : [
+                card(7, {
+                  authors: ['Mary Shelley'],
+                  readStatus: { status: 'read' },
+                  seriesMemberships: [
+                    { seriesId: 1, seriesName: 'Gothic Tales', seriesIndex: '1' },
+                  ],
+                }),
+              ];
+        return json(201, { items, total: 201, page, size: 200 });
       }
       switch (`${options.method} ${url.pathname}`) {
         case 'POST /api/v1/books/query':
@@ -376,6 +400,57 @@ describe('BookOrbit : pages de la famille Livres', () => {
       size: '48',
     });
     expect((await browser.get('/api/livres/bookorbit/series?sort=nope')).statusCode).toBe(400);
+  });
+
+  it('séries filtrées par type : livres du type lus et regroupés, gardés une minute', async () => {
+    const scans = () =>
+      calls.filter((call) => call.path === '/api/v1/books/query' && call.query === '');
+    const series = bookorbitSeriesPageSchema.parse(
+      (await browser.get('/api/livres/bookorbit/series?kind=audiobook&sort=books')).json(),
+    );
+    expect(series).toMatchObject({ total: 2, page: 1, perPage: 48 });
+    expect(series.items).toEqual([
+      {
+        id: 5,
+        name: 'Bulk',
+        authors: ['Author'],
+        books: 200,
+        readCount: 0,
+        readingCount: 0,
+        coverBookId: 1000,
+      },
+      {
+        id: 1,
+        name: 'Gothic Tales',
+        authors: ['Mary Shelley'],
+        books: 1,
+        readCount: 1,
+        readingCount: 0,
+        coverBookId: 7,
+      },
+    ]);
+    // Deux pages lues (la première était pleine), règle du type livre audio.
+    expect(scans().map((call) => call.body)).toMatchObject([
+      { pagination: { page: 0, size: 200 } },
+      { pagination: { page: 1, size: 200 } },
+    ]);
+    expect(JSON.stringify(scans()[0]?.body)).toContain('"operator":"includesAny"');
+    expect(calls.some((call) => call.path === '/api/v1/series')).toBe(false);
+
+    // Recherche et page servies par le cache ; l'autre type a le sien.
+    const found = bookorbitSeriesPageSchema.parse(
+      (await browser.get('/api/livres/bookorbit/series?kind=audiobook&q=gothic')).json(),
+    );
+    expect(found.items.map((item) => item.id)).toEqual([1]);
+    expect(scans()).toHaveLength(2);
+    await browser.get('/api/livres/bookorbit/series?kind=ebook');
+    expect(scans()).toHaveLength(4);
+    expect(JSON.stringify(scans()[2]?.body)).toContain('"operator":"excludesAll"');
+    now += MINUTE + 1;
+    await browser.get('/api/livres/bookorbit/series?kind=audiobook');
+    expect(scans()).toHaveLength(6);
+
+    expect((await browser.get('/api/livres/bookorbit/series?kind=comic')).statusCode).toBe(400);
   });
 
   it('portrait d’un auteur proxifié ; 404 sans portrait', async () => {

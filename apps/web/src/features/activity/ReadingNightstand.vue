@@ -35,7 +35,9 @@ function lastRead(book: BookorbitNightstandBook): string | null {
 <template>
   <v-card variant="flat" border class="h-100" data-test="activity-reading-nightstand">
     <v-card-title class="d-flex align-center text-title-small">
-      <span class="flex-grow-1">{{ t('activity.reading.nightstand.title') }}</span>
+      <span class="flex-grow-1">{{
+        t('activity.reading.nightstand.title', { medium: 'reading' })
+      }}</span>
       <span v-if="query.data.value" class="text-body-small text-muted num">{{
         query.data.value.total
       }}</span>

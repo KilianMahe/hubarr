@@ -9,3 +9,4 @@ data-dev
 .env*
 !.env.example
 *.log
+.playwright-mcp

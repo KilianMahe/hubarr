@@ -84,6 +84,8 @@ export const MENU_ENTRY_KEY: Record<ServiceId | (typeof INTERNAL_FEATURES)[numbe
   glances: 'sidebar.nav.glances',
   // BookOrbit : pages de la famille Livres (#508), widgets de l'accueil (#507).
   bookorbit: 'sidebar.nav.books',
+  // Audiobookshelf (#616) : famille Livres, comme BookOrbit.
+  audiobookshelf: 'sidebar.nav.books',
   audible: 'sidebar.nav.audible',
   calendar: 'sidebar.nav.calendar',
 };

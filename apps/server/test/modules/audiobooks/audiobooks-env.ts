@@ -97,3 +97,6 @@ export const versionsUrl = (followId: number, asin = BOOK_ASIN) =>
 
 export const downloadUrl = (followId: number, asin = BOOK_ASIN) =>
   `/api/audible/${String(followId)}/livres/${asin}/telecharger`;
+
+export const autoSearchUrl = (followId: number, asin = BOOK_ASIN) =>
+  `/api/audible/${String(followId)}/livres/${asin}/chercher`;

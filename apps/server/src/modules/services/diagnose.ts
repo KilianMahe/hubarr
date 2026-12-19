@@ -196,6 +196,17 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
         baseUrl: url,
         request: { path: '/api/v1/auth/me', headers: { 'x-api-key': apiKey, ...JSON_ACCEPT } },
       };
+    case 'audiobookshelf':
+      if (url === '' || apiKey === '') return null;
+      // `/api/me` valide la clé (`/status`, public, répond sans) ; 401 pour une
+      // clé inconnue, désactivée ou expirée.
+      return {
+        baseUrl: url,
+        request: {
+          path: '/api/me',
+          headers: { authorization: `Bearer ${apiKey}`, ...JSON_ACCEPT },
+        },
+      };
     case 'tracearr':
       if (url === '' || apiKey === '') return null;
       return {

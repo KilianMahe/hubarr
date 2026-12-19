@@ -12,7 +12,7 @@ import type {
   MovieQueueItem,
 } from '@hubarr/shared';
 import { describe, expect, it } from 'vitest';
-import { sortReleasesBy } from '../src/components/release-sort';
+import { ARR_RELEASE_SORT, sortReleasesBy } from '../src/components/release-sort';
 import { fileName, mapLimit, reportedDownloads } from '../src/features/movies/library';
 import {
   leftQueue,
@@ -283,8 +283,13 @@ describe('bilan de la recherche automatique (P2.5)', () => {
   it('tri des colonnes des releases', () => {
     const r = (title: string, seeders: number | null) => ({ title, seeders }) as ArrRelease;
     const list = [r('b', 5), r('A', null), r('c', 9)];
-    expect(sortReleasesBy(list, 'title', true).map((x) => x.title)).toEqual(['A', 'b', 'c']);
-    expect(sortReleasesBy(list, 'seeders', false).map((x) => x.title)).toEqual(['c', 'b', 'A']);
+    const byTitle = (release: ArrRelease) => release.title.toLowerCase();
+    expect(sortReleasesBy(list, byTitle, true).map((x) => x.title)).toEqual(['A', 'b', 'c']);
+    expect(sortReleasesBy(list, ARR_RELEASE_SORT.seeders, false).map((x) => x.title)).toEqual([
+      'c',
+      'b',
+      'A',
+    ]);
   });
 });
 

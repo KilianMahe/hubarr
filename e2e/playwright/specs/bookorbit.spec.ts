@@ -5,7 +5,8 @@
 // couverture, progression, vignette vers la fiche du livre), tuile « Livres »
 // des Indicateurs, pages BookOrbit de la famille Livres (groupe du menu et
 // sélecteur Chaptarr / BookOrbit, onglets Livres, Lecture, Auteurs et Séries,
-// état de lecture, recherche, fiches livre, série et auteur), statistiques de
+// état de lecture, recherche, type de livre des séries (#626), fiches livre,
+// série et auteur, ligne de méta d'une série sans rognage (#630)), statistiques de
 // lecture (#527 : onglet « Lecture » de la page Activité et widget de
 // l'accueil), puce « Dans BookOrbit » de la fiche d'un livre Chaptarr (#528)
 // et « Tester » qui avertit d'une clé en écriture. La disposition du compte est réinitialisée
@@ -140,11 +141,22 @@ test('BookOrbit : menu Livres, onglets Livres et Lecture, fiches livre, série e
   await expect(detail.getByTestId('bookorbit-book-reading')).toContainText('8');
   await expect(detail).not.toContainText('/books/');
 
-  // Série « Gothic Tales » dans l'ordre des tomes, puis l'auteur de Dracula.
+  // Série mixte « Gothic Tales » : livres dans l'ordre des tomes, puis livres
+  // audio, chacun avec ses lus (#625) ; ensuite l'auteur de Dracula.
   await detail.getByTestId('bookorbit-book-series').click();
   await expect(page).toHaveURL(/\/livres\/bookorbit\/series\/1$/);
   await expect(page.getByTestId('bookorbit-series-title')).toHaveText('Gothic Tales');
-  const rows = page.getByTestId('bookorbit-series-books').getByTestId('bookorbit-book-row');
+  await expect(page.getByTestId('bookorbit-series-books')).toHaveCount(0);
+  const audiobooks = page.getByTestId('bookorbit-series-audiobooks');
+  await expect(audiobooks).toContainText('Livres audio');
+  await expect(audiobooks.getByTestId('bookorbit-book-row')).toHaveCount(1);
+  await expect(audiobooks.getByTestId('bookorbit-book-row')).toContainText(
+    'Happy Prince and Other Tales',
+  );
+  await expect(audiobooks.getByTestId('bookorbit-series-section-read')).toHaveText('0 lus sur 1');
+  const ebooks = page.getByTestId('bookorbit-series-ebooks');
+  await expect(ebooks.getByTestId('bookorbit-series-section-read')).toHaveText('0 lus sur 2');
+  const rows = ebooks.getByTestId('bookorbit-book-row');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Frankenstein');
   await expect(rows.nth(1)).toContainText('Dracula');
@@ -158,7 +170,53 @@ test('BookOrbit : menu Livres, onglets Livres et Lecture, fiches livre, série e
   ).toHaveCount(1);
 });
 
-test('BookOrbit : onglets Auteurs et Séries', async ({ page, isMobile }) => {
+test('BookOrbit : ligne de méta d’une série, élément long replié sans rognage', async ({
+  page,
+}) => {
+  // #630 : en 390 px, la liste des auteurs de « Gothic Tales » se replie ; aucune
+  // de ses lignes ne doit commencer sous la marge masquée de `MetaLine`.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/livres/bookorbit/series/1');
+  const meta = page.getByTestId('bookorbit-series-meta');
+  await expect(meta).toContainText('Mary Wollstonecraft Shelley');
+  // Types structurels minimaux : la config TypeScript des E2E n'inclut pas le DOM.
+  interface Box {
+    left: number;
+    top: number;
+  }
+  interface Item {
+    textContent: string | null;
+  }
+  interface Line {
+    getBoundingClientRect(): Box;
+    querySelectorAll(selector: string): Iterable<Item>;
+    ownerDocument: {
+      createRange(): { selectNodeContents(node: Item): void; getClientRects(): Iterable<Box> };
+    };
+  }
+  const overflow = await meta.evaluate((element) => {
+    const line = element as unknown as Line;
+    const left = line.getBoundingClientRect().left;
+    let worst = 0;
+    for (const item of line.querySelectorAll(':scope > .meta-line__items > *')) {
+      const range = line.ownerDocument.createRange();
+      range.selectNodeContents(item);
+      const rects = [...range.getClientRects()];
+      for (const rect of rects) worst = Math.max(worst, left - rect.left);
+      const lines = new Set(rects.map((rect) => Math.round(rect.top)));
+      if (item.textContent?.includes('Oscar Wilde') && lines.size < 2) return -1;
+    }
+    return worst;
+  });
+  // -1 : la liste ne se replie plus, le test ne vérifierait plus rien.
+  expect(overflow).toBeGreaterThanOrEqual(0);
+  expect(overflow).toBeLessThan(0.5);
+});
+
+test('BookOrbit : onglets Auteurs et Séries, type de livre des séries', async ({
+  page,
+  isMobile,
+}) => {
   await page.goto('/livres/bookorbit');
   await expect(page.getByTestId('bookorbit-grid')).toBeVisible();
   const nav = 'bookorbit-nav';
@@ -188,6 +246,15 @@ test('BookOrbit : onglets Auteurs et Séries', async ({ page, isMobile }) => {
   const series = page.getByTestId('bookorbit-series-card');
   await expect(series).toHaveCount(1);
   await expect(series.first()).toContainText('Gothic Tales');
+  await expect(series.first()).toContainText('0 lus sur 3');
+  // Type de livre (#626) : la série mixte reste, ses chiffres ne comptent que ce type.
+  await page.getByTestId('bookorbit-series-kind-audiobook').click();
+  await expect(page).toHaveURL(/\/livres\/bookorbit\/series\?kind=audiobook$/);
+  await expect(series).toHaveCount(1);
+  await expect(series.first()).toContainText('0 lus sur 1');
+  await page.getByTestId('bookorbit-series-kind-ebook').click();
+  await expect(page).toHaveURL(/kind=ebook$/);
+  await expect(series.first()).toContainText('0 lus sur 2');
   await series.first().click();
   await expect(page).toHaveURL(/\/livres\/bookorbit\/series\/1$/);
   await expect(page.getByTestId('bookorbit-series-title')).toHaveText('Gothic Tales');

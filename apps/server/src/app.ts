@@ -32,6 +32,8 @@ import { bazarrRoutes } from './modules/bazarr/routes';
 import { bookorbitLibraryRoutes } from './modules/bookorbit/library-routes';
 import { bookorbitRequestsRoutes } from './modules/bookorbit/requests-routes';
 import { bookorbitRoutes } from './modules/bookorbit/routes';
+import { audiobookshelfLibraryRoutes } from './modules/audiobookshelf/library-routes';
+import { audiobookshelfRoutes } from './modules/audiobookshelf/routes';
 import { bootstrapRoutes } from './modules/bootstrap/routes';
 import { calendarRoutes } from './modules/calendar/routes';
 import { dashboardRoutes } from './modules/dashboard/routes';
@@ -506,6 +508,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(prowlarrRoutes);
   void app.register(bazarrRoutes);
   void app.register(bookorbitRoutes, options.now ? { now: options.now } : {});
+  void app.register(audiobookshelfRoutes, options.now ? { now: options.now } : {});
+  void app.register(audiobookshelfLibraryRoutes, options.now ? { now: options.now } : {});
   void app.register(bookorbitLibraryRoutes, options.now ? { now: options.now } : {});
   void app.register(bookorbitRequestsRoutes, options.now ? { now: options.now } : {});
   void app.register(torrentRoutes);

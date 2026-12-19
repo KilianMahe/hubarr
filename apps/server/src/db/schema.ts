@@ -78,6 +78,12 @@ export const users = sqliteTable(
      * de lecture de son propriétaire (« Mon BookOrbit »). Jamais envoyée au navigateur.
      */
     bookorbitApiKey: text('bookorbit_api_key'),
+    /**
+     * Clé d'API Audiobookshelf personnelle (#619), saisie dans le Profil :
+     * statistiques d'écoute de son utilisateur (« Mon Audiobookshelf »). Jamais
+     * envoyée au navigateur.
+     */
+    audiobookshelfApiKey: text('audiobookshelf_api_key'),
   },
   (table) => [
     uniqueIndex('user_plex_id_uq').on(table.plexId),

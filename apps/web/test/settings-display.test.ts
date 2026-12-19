@@ -84,23 +84,23 @@ describe('paramètres : Affichage (lot 13)', () => {
     );
     const card = wrapper.get('[data-display-card="sidebar"]');
     const count = () => card.get('[data-test="sidebar-count"]').text();
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 24, total: 24 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 25, total: 25 }));
     const preview = () => card.get('[data-test="menu-preview"]');
     expect(
       preview().find('[data-preview-entry="calendar"]').attributes('data-hidden'),
     ).toBeUndefined();
 
     await card.get('[data-test="sidebar-toggle-calendar"]').trigger('click');
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 23, total: 24 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 24, total: 25 }));
     expect(card.get('[data-test="sidebar-toggle-calendar"]').attributes('aria-pressed')).toBe(
       'false',
     );
     expect(preview().get('[data-preview-entry="calendar"]').attributes('data-hidden')).toBe('true');
 
     await card.get('[data-test="sidebar-hide-all"]').trigger('click');
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 0, total: 24 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 0, total: 25 }));
     await card.get('[data-test="sidebar-show-all"]').trigger('click');
-    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 24, total: 24 }));
+    expect(count()).toBe(t('admin.display.sidebar.count', { visible: 25, total: 25 }));
     await card.get('[data-test="sidebar-toggle-sonarr"]').trigger('click');
 
     // Enregistrement immédiat : les changements rapprochés partent ensemble,
@@ -167,7 +167,7 @@ describe('paramètres : Affichage (lot 13)', () => {
     const lidarr = wrapper.get('[data-sidebar-toggle="lidarr"]');
     expect(lidarr.find('input').element.disabled).toBe(true);
     const rows = wrapper.findAll('[data-display-card="sidebar"] .hb-setting-row');
-    expect(rows).toHaveLength(24);
+    expect(rows).toHaveLength(25);
     const indexers = rows.find((row) => row.text().includes(t('sidebar.nav.indexers')));
     expect(indexers?.text()).toContain('Prowlarr');
     expect(wrapper.text()).toContain(t('admin.display.sidebar.inactive', { service: 'Lidarr' }));

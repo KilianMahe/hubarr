@@ -2,7 +2,7 @@
 // Page Audible (#459) : suivis du compte (relus toutes les 5 min), recherche
 // dans le catalogue, suivre (tomes choisis, #544), ne plus suivre, vérifier,
 // surveiller un suivi ou ses tomes (#533), plusieurs suivis à la fois (#544),
-// chercher les tomes manquants (#512) ; fonctions pures
+// chercher les tomes manquants (#512) ou un tome (#628) ; fonctions pures
 // (couverture proxifiée, domaine d'un marché, prochain tome) testées hors
 // composant.
 
@@ -14,6 +14,7 @@ import {
   audibleFollowsResponseSchema,
   audibleMissingSearchResponseSchema,
   audibleSearchResponseSchema,
+  audiobookAutoSearchResponseSchema,
   audiobookDismissResponseSchema,
   audiobookDownloadSchema,
   audiobookSearchResponseSchema,
@@ -38,6 +39,16 @@ import { useSessionStore } from '../../app/stores/session';
 
 export const AUDIBLE_KEY = ['audible'] as const;
 export const AUDIBLE_REFRESH_MS = 5 * 60_000;
+/** File d'attente des livres audio (#539), relue après chaque envoi au client. */
+export const AUDIOBOOK_QUEUE_KEY = [...AUDIBLE_KEY, 'queue'] as const;
+
+/** Après un envoi au client : suivis et file d'attente relus. */
+function afterSend(client: ReturnType<typeof useQueryClient>) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: AUDIBLE_KEY, exact: true }),
+    client.invalidateQueries({ queryKey: AUDIOBOOK_QUEUE_KEY }),
+  ]);
+}
 
 /** Relecture des suivis pendant un import dans BookOrbit (#511) ou une recherche automatique (#512). */
 export const AUDIBLE_IMPORT_REFRESH_MS = 5_000;
@@ -93,9 +104,9 @@ export function useAudiobookVersions(
 
 /**
  * « Télécharger » une version de la dernière recherche d'un tome (#531) :
- * envoyée au client de la chaîne ; les suivis sont relus pour montrer l'état
- * du téléchargement sur le tome (les versions, elles, ne sont pas recherchées
- * de nouveau).
+ * envoyée au client de la chaîne ; les suivis et la file sont relus pour
+ * montrer l'état et la progression du téléchargement sur le tome (les
+ * versions, elles, ne sont pas recherchées de nouveau).
  */
 export function useAudiobookDownload() {
   const client = useQueryClient();
@@ -106,7 +117,25 @@ export function useAudiobookDownload() {
         { guid: input.guid } satisfies AudiobookDownloadRequest,
         audiobookDownloadSchema,
       ),
-    onSettled: () => client.invalidateQueries({ queryKey: AUDIBLE_KEY, exact: true }),
+    onSettled: () => afterSend(client),
+  });
+}
+
+/**
+ * « Recherche automatique » d'un tome (#628) : le serveur cherche puis envoie
+ * au client la meilleure version acceptée ; les suivis et la file sont relus
+ * pour montrer le téléchargement sur le tome.
+ */
+export function useAudiobookAutoSearch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { followId: number; asin: string }) =>
+      api.post(
+        `/api/audible/${String(input.followId)}/livres/${encodeURIComponent(input.asin)}/chercher`,
+        {},
+        audiobookAutoSearchResponseSchema,
+      ),
+    onSettled: () => afterSend(client),
   });
 }
 
@@ -257,7 +286,8 @@ export function useAudibleSearch(
   query: MaybeRefOrGetter<string>,
   market: MaybeRefOrGetter<AudibleMarket>,
 ) {
-  return useQuery({
+  const client = useQueryClient();
+  const search = useQuery({
     queryKey: [...AUDIBLE_KEY, 'search', query, market] as const,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ q: toValue(query), market: toValue(market) });
@@ -271,6 +301,18 @@ export function useAudibleSearch(
     staleTime: 60_000,
     retry: false,
   });
+  return {
+    ...search,
+    /**
+     * Annule la recherche en cours (#624) : la requête est abandonnée (le
+     * serveur interrompt ses appels au catalogue) et la recherche revient à
+     * son état d'avant, sans erreur.
+     */
+    cancel: () =>
+      client.cancelQueries({
+        queryKey: [...AUDIBLE_KEY, 'search', toValue(query), toValue(market)],
+      }),
+  };
 }
 
 /** Mutations : la réponse est la liste à jour, posée telle quelle dans le cache. */

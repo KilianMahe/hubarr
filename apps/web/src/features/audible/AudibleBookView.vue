@@ -5,8 +5,9 @@
 // bandeau (couverture carrée, état et date, titre, auteurs, série et tome,
 // chiffres clés : narrateurs, durée, langue, éditeur, version ; état du
 // dernier téléchargement de la chaîne « Livres audio », #531), rangée
-// d'actions (Chercher, Importer dans BookOrbit #511, Audible, Chaptarr ; sur
-// mobile, la barre d'actions fixe), puis le résumé. Le tome vient de la liste des suivis du compte ; la
+// d'actions (Rechercher et Recherche interactive comme un film de Radarr,
+// #628 ; Importer dans BookOrbit #511, Audible, Chaptarr ; sur mobile, la
+// barre d'actions fixe), puis le résumé. Le tome vient de la liste des suivis du compte ; la
 // fiche du catalogue (`GET /api/audible/:id/livres/:asin`) le complète : si
 // Audible ne répond pas, la page garde le tome et le signale.
 import type { AudibleBook } from '@hubarr/shared';
@@ -31,6 +32,7 @@ import {
   msCheckCircle,
   msError,
   msEventUpcoming,
+  msManageSearch,
   msOpenInNew,
   msSearch,
   msUpload,
@@ -40,6 +42,7 @@ import BookAddDialog from '../books/BookAddDialog.vue';
 import { formatBookDuration } from '../books/books';
 import AudiobookDownloadChip from './AudiobookDownloadChip.vue';
 import AudiobookVersionsDialog from './AudiobookVersionsDialog.vue';
+import { useBookSearches } from './audiobook-search';
 import {
   BOOK_STATE_COLORS,
   BOOK_STATUS_COLORS,
@@ -153,9 +156,20 @@ function openAudible(): void {
   if (book.value !== null) window.open(book.value.url, '_blank', 'noopener');
 }
 
-/** « Chercher » (chaîne « Livres audio », #510) : tome disponible. */
+/**
+ * Recherches du tome disponible (chaîne « Livres audio », #510, #628) :
+ * interactive (versions), et automatique si le compte peut envoyer au client.
+ */
 const searchable = computed(() => audiobooks.value && book.value?.state === 'released');
-const versionsOpen = ref(false);
+const canAutoSearch = computed(() => searchable.value && (data.value?.audiobooksDownload ?? false));
+const searches = useBookSearches(() => follow.value?.id ?? 0);
+const versionsOpen = searches.interactiveOpen;
+const autoSearching = computed(() =>
+  book.value === null ? false : searches.searching(book.value.asin),
+);
+function autoSearch(): void {
+  if (book.value !== null) searches.autoSearch(book.value);
+}
 
 /** « Importer dans BookOrbit » (#511) : dernier téléchargement en cours ou fini. */
 const canImport = computed(() => importable(data.value, book.value));
@@ -191,8 +205,8 @@ function chaptarrAction(): void {
   else showBook(chaptarrId.value);
 }
 
-// Mobile : barre d'actions fixe ; action principale « Chercher » s'il y a
-// lieu, sinon « Ouvrir sur Audible ».
+// Mobile : barre d'actions fixe ; action principale « Rechercher » (sinon
+// « Recherche interactive ») s'il y a lieu, sinon « Ouvrir sur Audible ».
 useActionBar(() => {
   if (!smAndDown.value || book.value === null) return null;
   const open: ActionBarItem = {
@@ -201,7 +215,21 @@ useActionBar(() => {
     testId: 'audible-book-open',
     onClick: openAudible,
   };
+  const auto: ActionBarItem = {
+    icon: msSearch,
+    label: t('audiobooks.action.search'),
+    testId: 'audible-book-search',
+    loading: autoSearching.value,
+    onClick: autoSearch,
+  };
+  const interactive: ActionBarItem = {
+    icon: msManageSearch,
+    label: t('audiobooks.action.interactive'),
+    testId: 'audible-book-interactive',
+    onClick: () => (versionsOpen.value = true),
+  };
   const items: ActionBarItem[] = searchable.value ? [open] : [];
+  if (canAutoSearch.value) items.unshift(interactive);
   if (canImport.value)
     items.unshift({
       icon: msUpload,
@@ -219,14 +247,7 @@ useActionBar(() => {
       onClick: chaptarrAction,
     });
   return {
-    primary: searchable.value
-      ? {
-          icon: msSearch,
-          label: t('audiobooks.action.search'),
-          testId: 'audible-book-search',
-          onClick: () => (versionsOpen.value = true),
-        }
-      : open,
+    primary: canAutoSearch.value ? auto : searchable.value ? interactive : open,
     items,
   };
 });
@@ -286,13 +307,23 @@ useActionBar(() => {
       <!-- Actions (grand écran ; sur mobile, la barre d'actions fixe). -->
       <template v-if="book" #actions>
         <v-btn
-          v-if="searchable"
+          v-if="canAutoSearch"
           :prepend-icon="msSearch"
           color="primary"
           variant="flat"
+          :loading="autoSearching"
           data-test="audible-book-search"
-          @click="versionsOpen = true"
+          @click="autoSearch"
           >{{ t('audiobooks.action.search') }}</v-btn
+        >
+        <v-btn
+          v-if="searchable"
+          :prepend-icon="msManageSearch"
+          :color="canAutoSearch ? undefined : 'primary'"
+          :variant="canAutoSearch ? 'outlined' : 'flat'"
+          data-test="audible-book-interactive"
+          @click="versionsOpen = true"
+          >{{ t('audiobooks.action.interactive') }}</v-btn
         >
         <v-btn
           v-if="canImport"

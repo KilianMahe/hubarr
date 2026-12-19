@@ -72,6 +72,10 @@ export const API_ERROR_CODES = [
   'BOOKORBIT_KEY_INVALID',
   /** Statistiques « Mon BookOrbit » demandées sans clé personnelle enregistrée (#527). */
   'BOOKORBIT_KEY_MISSING',
+  /** Clé d'API Audiobookshelf personnelle refusée par Audiobookshelf (Profil, #619). */
+  'AUDIOBOOKSHELF_KEY_INVALID',
+  /** Statistiques « Mon Audiobookshelf » demandées sans clé personnelle enregistrée (#619). */
+  'AUDIOBOOKSHELF_KEY_MISSING',
   'SERVICE_NOT_CONFIGURED',
   'SERVICE_UNREACHABLE',
   'UPSTREAM_ERROR',

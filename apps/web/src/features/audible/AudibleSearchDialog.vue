@@ -10,6 +10,8 @@
 // 2. formulaire : tomes à surveiller (tous, à venir seulement, aucun) et, pour
 //    une série, surveillance des nouveaux tomes. « Retour » revient aux
 //    résultats (recherche conservée).
+// Une recherche en cours s'annule (#624) par « Annuler », qui remplace
+// « Rechercher » le temps de la réponse, ou en fermant la boîte.
 import {
   AUDIBLE_ADD_MONITOR,
   AUDIBLE_MARKETS,
@@ -68,7 +70,10 @@ const monitorItems = computed(() =>
 );
 
 watch(open, (value) => {
-  if (!value) return;
+  if (!value) {
+    if (search.isFetching.value) cancel();
+    return;
+  }
   market.value = props.market;
   term.value = '';
   submitted.value = '';
@@ -77,6 +82,12 @@ watch(open, (value) => {
 
 function submit(): void {
   submitted.value = term.value.trim();
+}
+
+/** Retour au formulaire, saisie conservée ; relancer la même recherche la refait. */
+function cancel(): void {
+  void search.cancel();
+  submitted.value = '';
 }
 
 /** Étape 2 : formulaire de l'élément choisi, réglages par défaut. */
@@ -184,9 +195,21 @@ function seriesOf(item: AudibleSearchResult) {
           class="audible-search__term"
           data-test="audible-search-input"
         />
-        <v-btn type="submit" color="primary" variant="flat" data-test="audible-search-submit">{{
-          t('audible.search.submit')
-        }}</v-btn>
+        <v-btn
+          v-if="search.isFetching.value"
+          variant="tonal"
+          data-test="audible-search-cancel"
+          @click="cancel"
+          >{{ t('common.action.cancel') }}</v-btn
+        >
+        <v-btn
+          v-else
+          type="submit"
+          color="primary"
+          variant="flat"
+          data-test="audible-search-submit"
+          >{{ t('audible.search.submit') }}</v-btn
+        >
       </form>
 
       <v-progress-linear
@@ -194,6 +217,7 @@ function seriesOf(item: AudibleSearchResult) {
         indeterminate
         color="primary"
         class="mt-4"
+        data-test="audible-search-loading"
       />
       <v-alert
         v-else-if="search.isError.value"

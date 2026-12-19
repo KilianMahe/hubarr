@@ -190,3 +190,24 @@ export const click = (selector: string) => {
   if (!(element instanceof HTMLElement)) throw new Error(`introuvable : ${selector}`);
   element.click();
 };
+
+/**
+ * Choisit pour une ligne la série proposée par Sonarr d'id TVDB donné, dans la
+ * fenêtre du rapprochement manuel (#633), laissée ouverte.
+ */
+export async function chooseCandidate(anilistId: number, tvdbId: number): Promise<void> {
+  click(
+    `[data-test="anime-season-row-${String(anilistId)}"] [data-test="anime-season-manual-open"]`,
+  );
+  await settle();
+  const rows = [
+    ...document.querySelectorAll(
+      '[data-test="anime-season-manual-candidates"] [data-test="anime-season-manual-result"]',
+    ),
+  ];
+  const row = rows.find((item) => item.textContent.includes(`TVDB ${String(tvdbId)}`));
+  const button = row?.querySelector('[data-test="anime-season-manual-choose"]');
+  if (!(button instanceof HTMLElement)) throw new Error(`candidat introuvable : ${String(tvdbId)}`);
+  button.click();
+  await settle();
+}

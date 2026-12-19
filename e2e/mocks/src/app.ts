@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Serveur de faux upstreams. Chaque service simulé est monté sous
 // son propre préfixe (`/radarr`, puis `/sonarr`, `/qbittorrent`… au fil des
-// phases) avec ses fixtures, de faux canaux de notification (`/ntfy`, `/discord`, `/pushover`, `/webhook`), un faux GitHub (`/github`), un faux plex.tv (`/plextv`) et un faux fournisseur OpenID Connect (`/oidc`), un faux Glances (`/glances`), un faux catalogue Audible (`/audible`), un faux AniList (`/anilist`), un faux BookOrbit (`/bookorbit`) ; `POST /<service>/__reset` remet son état à zéro.
+// phases) avec ses fixtures, de faux canaux de notification (`/ntfy`, `/discord`, `/pushover`, `/webhook`), un faux GitHub (`/github`), un faux plex.tv (`/plextv`) et un faux fournisseur OpenID Connect (`/oidc`), un faux Glances (`/glances`), un faux catalogue Audible (`/audible`), un faux AniList (`/anilist`), un faux BookOrbit (`/bookorbit`), un faux Audiobookshelf (`/audiobookshelf`) ; `POST /<service>/__reset` remet son état à zéro.
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import { jellyfinMock } from './activity/jellyfin';
@@ -17,6 +17,7 @@ import {
   transmissionMock,
 } from './downloads/routes';
 import { bookorbitMock } from './bookorbit/routes';
+import { audiobookshelfMock } from './audiobookshelf/routes';
 import { glancesMock, glancesV4Mock } from './glances/routes';
 import { anilistMock } from './anilist/routes';
 import { audibleMock } from './audible/routes';
@@ -66,6 +67,7 @@ export const MOCKED_SERVICES = [
   'audible',
   'anilist',
   'bookorbit',
+  'audiobookshelf',
 ] as const;
 
 export function buildMocks(): FastifyInstance {
@@ -106,6 +108,7 @@ export function buildMocks(): FastifyInstance {
   void app.register(glancesMock, { prefix: '/glances' });
   void app.register(glancesV4Mock, { prefix: '/glances-v4' });
   void app.register(bookorbitMock, { prefix: '/bookorbit' });
+  void app.register(audiobookshelfMock, { prefix: '/audiobookshelf' });
   void app.register(audibleMock, { prefix: '/audible' });
   void app.register(anilistMock, { prefix: '/anilist' });
 

@@ -68,7 +68,12 @@ describe('prepareDatabase', () => {
     });
     database.close();
 
-    expect(report).toEqual({ applied: 33, backupFile: null });
+    // Toutes les migrations du journal, sans nombre figé à relever à chaque migration.
+    const journal = JSON.parse(
+      readFileSync(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
+    ) as Journal;
+    expect(journal.entries.length).toBeGreaterThan(0);
+    expect(report).toEqual({ applied: journal.entries.length, backupFile: null });
     expect(tableNames(join(dataDir, DATABASE_FILE))).toEqual([
       '__drizzle_migrations',
       'activity_history',

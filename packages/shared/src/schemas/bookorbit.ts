@@ -7,6 +7,7 @@
 // couvertures passent par `/api/bookorbit/books/:id/thumbnail`.
 
 import { z } from 'zod';
+import { bookGroupsQuerySchema } from './book-groups';
 
 /** Formats des livres audio (fichier principal), les autres sont des ebooks. */
 export const BOOKORBIT_AUDIO_FORMATS = ['m4b', 'mp3', 'm4a', 'opus', 'ogg', 'flac'] as const;
@@ -256,18 +257,18 @@ export const bookorbitAuthorSchema = z.object({
 export type BookorbitAuthor = z.infer<typeof bookorbitAuthorSchema>;
 
 // ── Onglets Auteurs et Séries (#508) ────────────────────────────────────────
+// Critères communs aux bibliothèques de lecture : `bookGroupsQuerySchema`
+// (`book-groups.ts`), en pages de `BOOKORBIT_PAGE_SIZE`.
 
-/** Tris des listes d'auteurs et de séries : nom, nombre de livres, dernier ajout. */
-export const BOOKORBIT_GROUP_SORTS = ['name', 'books', 'added'] as const;
-export type BookorbitGroupSort = (typeof BOOKORBIT_GROUP_SORTS)[number];
-
-/** Critères d'une liste d'auteurs ou de séries (pages de `BOOKORBIT_PAGE_SIZE`). */
-export const bookorbitGroupsQuerySchema = z.object({
-  q: z.string().trim().max(200).default(''),
-  sort: z.enum(BOOKORBIT_GROUP_SORTS).default('name'),
-  page: z.coerce.number().int().min(1).max(BOOKORBIT_MAX_PAGE).default(1),
+/**
+ * `GET /api/livres/bookorbit/series` : critères communs et type de livre
+ * (#626). Une série figure sous « Livres » ou « Livres audio » si elle contient
+ * au moins un livre de ce type ; ses chiffres ne comptent alors que ceux-là.
+ */
+export const bookorbitSeriesQuerySchema = bookGroupsQuerySchema.extend({
+  kind: z.enum(BOOKORBIT_KIND_FILTERS).default('all'),
 });
-export type BookorbitGroupsQuery = z.infer<typeof bookorbitGroupsQuerySchema>;
+export type BookorbitSeriesQuery = z.infer<typeof bookorbitSeriesQuerySchema>;
 
 /** Auteur d'une liste : nombre de livres, portrait, couverture d'un de ses livres. */
 export const bookorbitAuthorSummarySchema = z.object({

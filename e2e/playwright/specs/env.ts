@@ -60,6 +60,10 @@ export const BOOKORBIT_REQUESTS_WRITE_KEY = 'bok_e2eRequestsWriteKey000000000000
 export const BOOKORBIT_PERSONAL_KEY = 'bok_e2ePersonalKey000000000000000000000000000000';
 /** Clé en écriture avec la permission « Upload » : import des livres audio (#511). */
 export const BOOKORBIT_UPLOAD_KEY = 'bok_e2eUploadKey00000000000000000000000000000000';
+/** Clé du faux Audiobookshelf (`e2e/mocks/src/audiobookshelf/fixtures.ts`) : simple utilisateur, en lecture. */
+export const AUDIOBOOKSHELF_READ_KEY = 'eyJabs.e2e-read-only-user-key';
+/** Clé d'un administrateur du faux Audiobookshelf. */
+export const AUDIOBOOKSHELF_ADMIN_KEY = 'eyJabs.e2e-admin-user-key';
 /** Faux canaux de notification (`e2e/mocks/src/notify/routes.ts`). */
 export const DISCORD_WEBHOOK_PATH = '/api/webhooks/42/e2e-discord-token';
 export const PUSHOVER_APP_TOKEN = 'azGDORePK8gMaC0QOYAMyEEuzJnyUi';

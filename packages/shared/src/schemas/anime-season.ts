@@ -169,6 +169,59 @@ export const animeSeasonImportReportSchema = z.object({
 });
 export type AnimeSeasonImportReport = z.infer<typeof animeSeasonImportReportSchema>;
 
+/**
+ * Rapprochement manuel d'une ligne « à vérifier » (#633) : recherche d'une
+ * série dans Sonarr (fiches TVDB) ou dans TMDB, par titre ou par identifiant
+ * TVDB ou TMDB. Un seul critère par recherche : `q`, `tvdbId` ou `tmdbId`.
+ */
+export const ANIME_MATCH_SOURCES = ['sonarr', 'tmdb'] as const;
+export type AnimeMatchSource = (typeof ANIME_MATCH_SOURCES)[number];
+
+export const ANIME_MATCH_ID_TYPES = ['tvdb', 'tmdb'] as const;
+export type AnimeMatchIdType = (typeof ANIME_MATCH_ID_TYPES)[number];
+
+/** Longueur maximale d'une recherche par titre. */
+export const ANIME_MATCH_QUERY_MAX = 200;
+/** Plus grand identifiant TVDB ou TMDB accepté (entier signé sur 32 bits). */
+export const ANIME_MATCH_ID_MAX = 2_147_483_647;
+
+const matchId = z.coerce.number().int().positive().max(ANIME_MATCH_ID_MAX);
+
+export const animeMatchQuerySchema = z
+  .object({
+    source: z.enum(ANIME_MATCH_SOURCES),
+    q: z.string().trim().min(1).max(ANIME_MATCH_QUERY_MAX).optional(),
+    tvdbId: matchId.optional(),
+    tmdbId: matchId.optional(),
+  })
+  .refine(
+    (query) =>
+      [query.q, query.tvdbId, query.tmdbId].filter((value) => value !== undefined).length === 1,
+    { error: 'decouverte.anime_season.manual.error.criteria', path: ['q'] },
+  );
+export type AnimeMatchQuery = z.infer<typeof animeMatchQuerySchema>;
+
+/** Série trouvée par le rapprochement manuel. */
+export const animeMatchResultSchema = z.object({
+  /** Série TVDB visée par l'import ; `null` : série TMDB sans identifiant TVDB, non importable. */
+  tvdbId: z.number().int().positive().nullable(),
+  tmdbId: z.number().int().positive().nullable(),
+  title: z.string(),
+  /** Titre d'origine (TMDB), s'il diffère du titre affiché. */
+  originalTitle: z.string().nullable(),
+  year: z.number().int().nullable(),
+  /** Première diffusion (`AAAA-MM-JJ`), si connue. */
+  firstAired: z.string().nullable(),
+  /** Affiche sur le CDN public de TheTVDB ou de TMDB (autorisés par la CSP). */
+  poster: z.string().nullable(),
+  /** Série de la bibliothèque si elle y est déjà. */
+  seriesId: z.number().int().nullable(),
+});
+export type AnimeMatchResult = z.infer<typeof animeMatchResultSchema>;
+
+export const animeMatchResultsSchema = z.object({ results: z.array(animeMatchResultSchema) });
+export type AnimeMatchResults = z.infer<typeof animeMatchResultsSchema>;
+
 const mappingTitle = z.string().trim().min(1).max(500);
 
 /** Correspondance AniList → TVDB mémorisée (globale, toutes instances Sonarr). */

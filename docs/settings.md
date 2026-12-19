@@ -17,7 +17,7 @@ On a computer, the six groups are tabs under the page title, and a group with se
 
 ## External services
 
-Services are grouped by category: media (TMDb, Radarr, Sonarr), indexers and requests (Prowlarr, Seerr), downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) and monitoring (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr). Connected services come first, expanded.
+Services are grouped by category: media (TMDb, Radarr, Sonarr, Lidarr, Chaptarr, Audible, BookOrbit, Audiobookshelf), indexers and requests (Prowlarr, Seerr), downloads (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun), monitoring (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr) and infrastructure (TrueNAS, Glances). Connected services come first, expanded.
 
 The **External services** section shows how many services are connected next to its title, with a search field on the right. Services are grouped by family, one card per family, each service a line you can expand (chevron); each one shows its state as a dot (**Online**, **Unreachable**, **Not configured**…). For Radarr and Sonarr, each instance is a line: its colour mark, name and **Default** badge, URL, state (or the result of the last test), **In the menu**, the enable switch, **Test**, **Edit** and a menu (set as default, delete); on mobile, **In the menu** is a switch next to **Edit**, and enabling the instance moves to its menu. **+ Add a Radarr instance** sits below.
 

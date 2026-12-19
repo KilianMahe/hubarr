@@ -468,6 +468,7 @@ describe('profil', () => {
       seriesView: 'auto',
       chaptarrView: 'auto',
       bookorbitView: 'auto',
+      audiobookshelfView: 'auto',
       audibleView: 'wall',
       torrentsView: 'compact',
       torrentsFilter: 'downloading',

@@ -3,7 +3,9 @@
 // `HUBARR_TMDB_API_URL` pendant les E2E. Listes (tendances, populaires…),
 // fiches, recherche, genres, découverte, personnes et collections, sur un
 // petit catalogue inventé ; clé `e2e-tmdb-key` exigée. Les titres
-// 9001 à 9010 correspondent aux films du faux Radarr.
+// 9001 à 9010 correspondent aux films du faux Radarr. Les animés (9701,
+// 9702) ne servent qu'à la recherche de séries (`/search/tv`), à leur fiche et
+// à `/find` : rapprochement manuel de la saison d'animés (#633).
 
 import type { FastifyPluginAsync } from 'fastify';
 
@@ -49,6 +51,28 @@ const MOVIES = [
   movie(9802, 'Nébuleuse 2', 2026, { popularity: 3, vote_count: 4 }),
 ];
 const SHOWS = [tv(9601, 'Les Veilleurs', 2021), tv(9602, 'Marées Hautes', 2023)];
+/** Animés : fiche TVDB 91007 (faux Sonarr) ; le second n'a pas d'id TVDB. */
+const ANIME = [
+  tv(9701, 'Moonlit Bakery', 2027, {
+    original_name: '月明かりベーカリー',
+    first_air_date: '2027-01-15',
+    genre_ids: [16],
+    origin_country: ['JP'],
+    external_ids: { tvdb_id: 91_007 },
+  }),
+  tv(9702, 'Moonlit Bakery: Recipes', 2027, {
+    first_air_date: '2027-03-02',
+    genre_ids: [16],
+    origin_country: ['JP'],
+    external_ids: { tvdb_id: null },
+  }),
+];
+const SERIES = [...SHOWS, ...ANIME];
+/** Id TVDB d'une série : le sien s'il est donné (`null` compris), sinon 81000 + id. */
+const tvdbOf = (item: Row): unknown =>
+  item.external_ids === undefined
+    ? 81000 + Number(item.id)
+    : ((item.external_ids as { tvdb_id?: unknown }).tvdb_id ?? null);
 const ALL = [...MOVIES, ...SHOWS];
 
 const page = (results: Row[], totalPages = 1) => ({
@@ -77,7 +101,7 @@ function detail(item: Row): Row {
     'watch/providers': {
       results: { FR: { flatrate: [{ provider_name: 'Plateforme Fictive', logo_path: null }] } },
     },
-    external_ids: isTv ? { tvdb_id: 81000 + Number(item.id) } : { imdb_id: `tt${String(item.id)}` },
+    external_ids: isTv ? { tvdb_id: tvdbOf(item) } : { imdb_id: `tt${String(item.id)}` },
   };
   if (isTv) {
     return {
@@ -177,10 +201,20 @@ export const tmdbMock: FastifyPluginAsync = async (app) => {
     biography: 'Actrice inventée.',
   }));
   app.get('/3/person/77/combined_credits', async () => ({ cast: [MOVIES[2]], crew: [] }));
-  app.get('/3/find/:id', async () => ({ movie_results: [], tv_results: [] }));
+  app.get('/3/search/tv', async (request) => {
+    const query = ((request.query as { query?: string }).query ?? '').toLowerCase();
+    return page(SERIES.filter((item) => String(item.name).toLowerCase().includes(query)));
+  });
+  // Animés seulement : les autres écrans des E2E supposent `/find` sans résultat.
+  app.get('/3/find/:id', async (request) => {
+    const id = Number((request.params as { id: string }).id);
+    const source = (request.query as { external_source?: string }).external_source;
+    const found = source === 'tvdb_id' ? ANIME.filter((item) => tvdbOf(item) === id) : [];
+    return { movie_results: [], tv_results: found };
+  });
 
   for (const kind of ['movie', 'tv'] as const) {
-    const list = kind === 'movie' ? MOVIES : SHOWS;
+    const list = kind === 'movie' ? MOVIES : SERIES;
     app.get(`/3/${kind}/:id`, async (request, reply) => {
       const id = Number((request.params as { id: string }).id);
       const item = list.find((row) => row.id === id);

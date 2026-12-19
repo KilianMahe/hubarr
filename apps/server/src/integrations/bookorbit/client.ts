@@ -41,9 +41,10 @@ import {
   type BookorbitAuthorsPage,
   type BookorbitBook,
   type BookorbitBookDetail,
+  type BookorbitBookKind,
   type BookorbitBooksPage,
   type BookorbitBooksQuery,
-  type BookorbitGroupsQuery,
+  type BookGroupsQuery,
   type BookorbitHistoryPage,
   type BookorbitHistoryQuery,
   type BookorbitHistorySummary,
@@ -94,6 +95,14 @@ import {
   requestsParamsOf,
 } from './requests';
 import { normalizePeriodStats } from './period';
+import {
+  BOOKORBIT_SERIES_SCAN_MAX_PAGES,
+  BOOKORBIT_SERIES_SCAN_SIZE,
+  aggregateSeries,
+  seriesScanPage,
+  seriesScanQueryOf,
+  type BookorbitKindSeries,
+} from './series-kind';
 import { normalizeReadingCalendar, normalizeReadingStats } from './stats';
 import {
   BOOKORBIT_LIBRARY_UPLOAD,
@@ -434,15 +443,34 @@ export class BookorbitClient {
   }
 
   /** Liste paginée des auteurs des bibliothèques de la clé. */
-  async authors(query: BookorbitGroupsQuery): Promise<BookorbitAuthorsPage> {
+  async authors(query: BookGroupsQuery): Promise<BookorbitAuthorsPage> {
     const path = `${BOOKORBIT_API}/authors`;
     return normalizeAuthorsPage(await this.http.get(path, groupsParamsOf(query)), path, query.page);
   }
 
   /** Liste paginée des séries des bibliothèques de la clé. */
-  async seriesList(query: BookorbitGroupsQuery): Promise<BookorbitSeriesPage> {
+  async seriesList(query: BookGroupsQuery): Promise<BookorbitSeriesPage> {
     const path = `${BOOKORBIT_API}/series`;
     return normalizeSeriesPage(await this.http.get(path, groupsParamsOf(query)), path, query.page);
+  }
+
+  /**
+   * Séries qui contiennent des livres du type (#626), chiffres restreints à
+   * ces livres : lecture de tous les livres du type rangés dans une série, puis
+   * regroupement (`series-kind.ts`), `GET /series` ne filtrant pas par format.
+   */
+  async seriesOfKind(kind: BookorbitBookKind): Promise<BookorbitKindSeries[]> {
+    const path = `${BOOKORBIT_API}/books/query`;
+    const cards: unknown[] = [];
+    for (let page = 0; page < BOOKORBIT_SERIES_SCAN_MAX_PAGES; page += 1) {
+      const { items, total } = seriesScanPage(
+        await this.http.post(path, seriesScanQueryOf(kind, page)),
+        path,
+      );
+      cards.push(...items);
+      if (items.length < BOOKORBIT_SERIES_SCAN_SIZE || cards.length >= total) break;
+    }
+    return aggregateSeries(cards);
   }
 
   /** Portrait d'un auteur (miniature), `null` s'il n'en a pas (404 de BookOrbit). */

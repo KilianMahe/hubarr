@@ -4,6 +4,34 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-19
+
+### Added
+
+- Audiobookshelf: new service in **Settings → Services**, read only and limited to audiobook libraries (Audiobookshelf 2.26 and later). **Test** checks the API key and warns when it belongs to an administrator or to a user who can edit, delete or upload books. Audiobookshelf shows up on the **Monitoring** page with its status, its version and its updates. Its pages are in the **Books** menu (see below).
+- Home: new **Recently added audiobooks** and **Listening now** widgets for Audiobookshelf, in the **Books** group of **Add a widget**: the last audiobooks added to your libraries, and the ones you are listening to with a progress bar under each cover. The **Indicators** widget gets an **Audiobooks** tile with the number of audiobooks and libraries. Covers are served by Hubarr and open the book page.
+- Books: Audiobookshelf joins the **Books** menu group and the header switcher, next to Chaptarr, BookOrbit and Audible. Its **Books** tab lists your audiobooks as a grid, wall, extended list or table (default view in **Profile → Display preferences**), with search, a listening status filter, a library filter and sorts by date added, title, author, duration or last listened; the **Listening** tab shows the audiobooks in progress and the next book of the series you started; **Authors** and **Series** tabs come with search, sorts and the same views. The book page shows the cover, authors, narrators, series, duration, summary, your listening progress and position, the chapters and the details; series and author pages list their audiobooks. Read only: nothing is changed in Audiobookshelf, and no file path is shown.
+- Activity: new **My Audiobookshelf** tab with your own listening statistics, read with a personal Audiobookshelf API key saved in a new **Audiobookshelf** card of your profile (checked before it is saved, never shown again, **Remove key** to delete it): listening time today and over 7 days, streaks, listening per day, books finished and in progress, then over the last 12 months or a chosen year a summary, a calendar, your listening rhythm, session lengths, genres and authors, and the books you finished by month. Hubarr computes these figures from your Audiobookshelf listening sessions (audiobooks only, days in Hubarr's time zone); there is no reading goal and no **Where your books stop**, which Audiobookshelf does not record. A new **Listening statistics** widget sums them up on the home page. The **Personal** access level now also applies to Audiobookshelf.
+- Audible: a search in the **Follow** window can be cancelled. While it runs, **Cancel** replaces **Search** and stops it, along with Hubarr's calls to the Audible catalog, keeping what you typed; closing the window during a search cancels it too.
+- BookOrbit: a series page that mixes books and audiobooks now shows them in two cards, **Books** and **Audiobooks**, each in series order and with how many of them you have read. A series of a single type keeps its single list.
+- BookOrbit: the **Series** tab gets a media type filter (**All**, **Books**, **Audiobooks**). **Books** and **Audiobooks** keep the series that contain at least one book of that type, and their book and read counts then only include those books. The filter is kept in the page address.
+- Anime season: each row to review now has a **Manual match** button, shown even when Sonarr found no candidate, that opens the choice window. It lists the series **Suggested by Sonarr** and can **Find another series** in **Sonarr** or **TMDB**, by title or by **TVDB** or **TMDB identifier**. Results show the poster, title, year, original title and whether the series is already in Sonarr; **Choose** makes one the row's pick and **Remove** cancels it. A TMDB series without a TVDB identifier is shown but cannot be chosen, since Sonarr adds series by TVDB id. The TMDB source needs TMDB to be configured and readable by your account.
+- Audible: an available book now has two searches, as in Radarr and Sonarr, on its row of a follow's page, on its own page and in the actions of a book followed alone. **Search** looks for the book and sends the best accepted version to the download client (picked as the automatic search does), then tells you which version was sent, or why none was. **Interactive search** shows the versions in the same table as the Radarr and Sonarr interactive search, with format, language, unabridged and author columns, the score, size, seeders and age, sortable columns, rejection reasons, and filters for accepted versions, indexer, format and language.
+
+### Changed
+
+- Anime season: choosing the series of a row to review, and **Save**, move from the row to the **Manual match** window; the row now shows the chosen series, or how many series Sonarr suggests.
+- Audible: the **Search** window of an audiobook is replaced by the **Interactive search** (see above); after **Download**, it stays open and marks the version sent.
+
+### Removed
+
+- Audible: the **Upcoming books** filter of the **Following** library is gone. Upcoming books remain in the **Upcoming** tab, under each cover (next announced book), in the **Next release** sort and in the Calendar; older links with this filter show **All**.
+
+### Fixed
+
+- Books: on mobile, the search box of the BookOrbit and Audiobookshelf **Series** tab no longer reads **Search an author…** after coming from the **Authors** tab.
+- Details pages: a metadata item longer than the line (long author list, detailed download state) no longer has the start of each of its lines cut off on the left when it wraps.
+
 ## [2.7.0] - 2026-12-18
 
 ### Added
@@ -587,7 +615,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.7.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.8.0...main
+[2.8.0]: https://github.com/KilianMahe/hubarr/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/KilianMahe/hubarr/compare/v2.6.2...v2.7.0
 [2.6.2]: https://github.com/KilianMahe/hubarr/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/KilianMahe/hubarr/compare/v2.6.0...v2.6.1

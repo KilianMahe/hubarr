@@ -220,6 +220,15 @@ export const SERVICE_SETTINGS = {
     testable: true,
     options: ['requests'],
   },
+  // Audiobookshelf (#616) : clé d'API (2.26 et après) en `Authorization: Bearer`,
+  // d'un utilisateur sans droit d'écriture ni d'administration recommandée.
+  audiobookshelf: {
+    label: 'Audiobookshelf',
+    fields: [URL('http://host.docker.internal:13378'), API_KEY('eyJ…')],
+    required: ['url', 'apiKey'],
+    toggleable: true,
+    testable: true,
+  },
   truenas: {
     label: 'TrueNAS',
     fields: [
@@ -278,7 +287,16 @@ export type FlatServiceId = Exclude<ServiceId, InstanceType>;
 export const SETTINGS_SERVICE_GROUPS = [
   {
     labelKey: 'admin.services.group.media',
-    ids: ['tmdb', 'radarr', 'sonarr', 'lidarr', 'chaptarr', 'audible', 'bookorbit'],
+    ids: [
+      'tmdb',
+      'radarr',
+      'sonarr',
+      'lidarr',
+      'chaptarr',
+      'audible',
+      'bookorbit',
+      'audiobookshelf',
+    ],
   },
   { labelKey: 'admin.services.group.indexers', ids: ['prowlarr', 'seerr'] },
   {
@@ -316,7 +334,14 @@ export type DiagnosisCategory = (typeof DIAGNOSIS_CATEGORIES)[number];
 /**
  * Avertissements de « Tester la connexion » quand la connexion réussit
  * (`admin.test.warning.*`) : clé BookOrbit en écriture, ou administrateur
- * (#507). Hubarr ne fait que lire BookOrbit : une clé en lecture suffit.
+ * (#507) ; clé Audiobookshelf d'un utilisateur qui peut modifier, supprimer
+ * ou envoyer des livres, ou d'un administrateur (#616). Hubarr ne fait que
+ * lire ces services (hors demandes et import de BookOrbit).
  */
-export const SERVICE_TEST_WARNINGS = ['key_write', 'key_admin'] as const;
+export const SERVICE_TEST_WARNINGS = [
+  'key_write',
+  'key_admin',
+  'audiobookshelf_write',
+  'audiobookshelf_admin',
+] as const;
 export type ServiceTestWarning = (typeof SERVICE_TEST_WARNINGS)[number];

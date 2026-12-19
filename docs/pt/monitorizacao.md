@@ -51,7 +51,7 @@ Os volumes mais perto de ficarem cheios aparecem primeiro. O widget **Previsão 
 A versão instalada é lida uma vez por hora, e novamente quando um serviço volta.
 
 - **Radarr, Sonarr, Prowlarr, [Plex](./plex.md) e [TrueNAS](./truenas.md)** indicam as suas próprias atualizações: o Hubarr mostra a versão mais recente que propõem.
-- Para os outros serviços (Bazarr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Tautulli, Emby, Jellyfin, Seerr, Tracearr), o Hubarr compara a versão instalada com a **última versão publicada no GitHub** pelo projeto (pré-versões excluídas), verificada a cada 6 horas.
+- Para os outros serviços (Bazarr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Tautulli, Emby, Jellyfin, Seerr, Tracearr, Glances, BookOrbit, Audiobookshelf), o Hubarr compara a versão instalada com a **última versão publicada no GitHub** pelo projeto (pré-versões excluídas), verificada a cada 6 horas.
 
 O Gluetun não tem versão a comparar.
 

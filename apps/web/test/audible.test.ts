@@ -352,6 +352,72 @@ describe('écran', () => {
     expect(add?.headers['x-csrf-token']).toBe('csrf-1');
   });
 
+  it('recherche annulée par « Annuler » ou en fermant la boîte, sans erreur (#624)', async () => {
+    routes();
+    // Recherche sans réponse : elle ne s'arrête qu'à l'abandon de la requête.
+    const signals: AbortSignal[] = [];
+    const answer = vi.mocked(fetch);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init: RequestInit = {}) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (!url.startsWith('/api/audible/recherche')) return answer(input, init);
+        const signal = init.signal;
+        if (!signal) throw new Error('recherche sans signal');
+        signals.push(signal);
+        return new Promise<Response>((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        });
+      }),
+    );
+    const { wrapper } = await mountApp('/audible', bootstrapOf({ user: ADMIN, services }));
+    mounted.push(wrapper);
+    await settle();
+    await wrapper.get('[data-test="audible-follow-open"]').trigger('click');
+    await settle();
+    const dialog = () => document.querySelector('[data-test="audible-search-dialog"]');
+    const button = (test: string) =>
+      dialog()?.querySelector<HTMLButtonElement>(`[data-test="${test}"]`) ?? null;
+    const search = async () => {
+      const input = dialog()?.querySelector<HTMLInputElement>(
+        '[data-test="audible-search-input"] input',
+      );
+      if (!input) throw new Error('champ de recherche absent');
+      input.value = 'glaces';
+      input.dispatchEvent(new Event('input'));
+      button('audible-search-submit')?.click();
+      await settle();
+    };
+
+    // « Annuler » remplace « Rechercher » le temps de la recherche.
+    await search();
+    expect(signals).toHaveLength(1);
+    expect(dialog()?.querySelector('[data-test="audible-search-loading"]')).not.toBeNull();
+    expect(button('audible-search-submit')).toBeNull();
+    button('audible-search-cancel')?.click();
+    await settle();
+    expect(signals[0]?.aborted).toBe(true);
+    expect(button('audible-search-cancel')).toBeNull();
+    expect(button('audible-search-submit')).not.toBeNull();
+    expect(dialog()?.querySelector('.v-alert')).toBeNull();
+    expect(dialog()?.querySelector('[data-test="audible-search-loading"]')).toBeNull();
+    // Saisie conservée ; la même recherche se relance.
+    expect(
+      dialog()?.querySelector<HTMLInputElement>('[data-test="audible-search-input"] input')?.value,
+    ).toBe('glaces');
+
+    // Fermer la boîte pendant une recherche l'annule aussi.
+    await search();
+    expect(signals).toHaveLength(2);
+    expect(signals[1]?.aborted).toBe(false);
+    button('dialog-close')?.click();
+    await settle();
+    expect(signals[1]?.aborted).toBe(true);
+  });
+
   it('« Tout vérifier » relance le relevé', async () => {
     const calls: FakeCall[] = [];
     routes(calls);

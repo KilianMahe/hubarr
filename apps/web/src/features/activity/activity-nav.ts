@@ -7,7 +7,8 @@
 // compte au niveau `personal`, qui n'a alors aucun accès à Tracearr ni à
 // Tautulli, #418) puis « Mon BookOrbit » (statistiques de lecture du compte,
 // lues avec sa clé BookOrbit personnelle, #527 ; la page s'affiche aussi avec
-// cet onglet seul), juste après « En cours » ; « Utilisateurs » (fiches
+// cet onglet seul) et « Mon Audiobookshelf » (statistiques d'écoute, clé
+// Audiobookshelf personnelle, #619), juste après « En cours » ; « Utilisateurs » (fiches
 // Tracearr et suivi de tous les utilisateurs d'un serveur média, réservés au
 // droit d'écriture sur la source, #418), « Comparaison » (Tracearr),
 // « Tautulli » (statistiques détaillées et bibliothèques).
@@ -30,6 +31,7 @@ export const ACTIVITY_SECTIONS = [
   'mine-emby',
   'mine-jellyfin',
   'mine-bookorbit',
+  'mine-audiobookshelf',
   'stats',
   'history',
   'users',
@@ -53,6 +55,10 @@ export const ACTIVITY_ROUTES: Record<ActivitySection, { name: string; path: stri
   compare: { name: 'activity-compare', path: 'activite/comparaison' },
   tautulli: { name: 'activity-tautulli', path: 'activite/tautulli' },
   'mine-bookorbit': { name: 'activity-mine-bookorbit', path: 'activite/mon-bookorbit' },
+  'mine-audiobookshelf': {
+    name: 'activity-mine-audiobookshelf',
+    path: 'activite/mon-audiobookshelf',
+  },
 };
 
 /** Fiche d'un utilisateur Tracearr, sous l'onglet « Utilisateurs ». */
@@ -88,6 +94,10 @@ const HISTORY_SOURCES: readonly ServiceId[] = ['tracearr', 'tautulli', 'plex'];
  * au moins et clé personnelle enregistrée dans le Profil (calculé par le serveur).
  */
 export const myBookorbitVisible = (services: BootstrapServices) => services.myBookorbit === true;
+
+/** « Mon Audiobookshelf » (#619) : même règle, avec la clé Audiobookshelf personnelle. */
+export const myAudiobookshelfVisible = (services: BootstrapServices) =>
+  services.myAudiobookshelf === true;
 
 /** Ce que le compte peut voir. */
 export type ActivityViewer = Pick<RouteTabsContext, 'services' | 'isAdmin' | 'can'>;
@@ -127,6 +137,8 @@ export function sectionVisible(section: ActivitySection, viewer: ActivityViewer)
       return readable(viewer, 'tautulli');
     case 'mine-bookorbit':
       return myBookorbitVisible(viewer.services);
+    case 'mine-audiobookshelf':
+      return myAudiobookshelfVisible(viewer.services);
   }
 }
 
@@ -139,16 +151,22 @@ export function activityVisible(viewer: ActivityViewer): boolean {
   return activitySections(viewer).length > 0;
 }
 
-/** Une source d'activité est configurée, ou « Mon BookOrbit » proposé (garde de la page). */
+/**
+ * Une source d'activité est configurée, ou « Mon BookOrbit » ou « Mon
+ * Audiobookshelf » proposé (garde de la page).
+ */
 export function hasActivitySource(services: BootstrapServices): boolean {
   return (
-    ACTIVITY_SOURCE_IDS.some((id) => isConfigured(services, id)) || myBookorbitVisible(services)
+    ACTIVITY_SOURCE_IDS.some((id) => isConfigured(services, id)) ||
+    myBookorbitVisible(services) ||
+    myAudiobookshelfVisible(services)
   );
 }
 
 /** Clé i18n du libellé d'un onglet. */
 export function sectionLabelKey(section: ActivitySection): string {
   if (section === 'mine-bookorbit') return 'activity.nav.mine_bookorbit';
+  if (section === 'mine-audiobookshelf') return 'activity.nav.mine_audiobookshelf';
   return section.startsWith('mine-')
     ? `media_server.nav.mine_${section.slice('mine-'.length)}`
     : `activity.nav.${section}`;

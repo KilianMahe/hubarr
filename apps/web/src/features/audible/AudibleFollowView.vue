@@ -4,8 +4,8 @@
 // fiche d'une série (design/cinema/DESIGN.md §4 bis) : bandeau (couverture
 // carrée, état : tomes sortis sur tomes connus ou état du livre, titre,
 // auteurs, marché, prochain tome, dernier relevé), rangée d'actions
-// (Vérifier, Audible, Chaptarr pour un livre suivi seul, Ne plus suivre ; sur
-// mobile, la barre d'actions fixe), puis la liste des tomes. Le suivi est lu
+// (Vérifier, Audible, recherches et Chaptarr pour un livre suivi seul, Ne
+// plus suivre ; sur mobile, la barre d'actions fixe), puis la liste des tomes. Le suivi est lu
 // dans la liste du compte (`GET /api/audible`, relue toutes les 5 min).
 // Suivi par tome (#533), comme une série de Sonarr : « Surveiller » dans la
 // rangée d'actions (état repris dans les métadonnées), « Surveiller les
@@ -36,6 +36,7 @@ import {
   msError,
   msEventUpcoming,
   msHeadphones,
+  msManageSearch,
   msOpenInNew,
   msSearch,
   msSync,
@@ -44,6 +45,7 @@ import {
 import BookAddDialog from '../books/BookAddDialog.vue';
 import AudibleBookList from './AudibleBookList.vue';
 import AudiobookVersionsDialog from './AudiobookVersionsDialog.vue';
+import { useBookSearches } from './audiobook-search';
 import {
   audibleImageUrl,
   chaptarrTerm,
@@ -209,13 +211,15 @@ function chaptarrAction(book: AudibleBook): void {
   else addToChaptarr(book);
 }
 
-// « Chercher » (chaîne « Livres audio », #510) : versions d'un tome disponible.
-const searched = ref<AudibleBook | null>(null);
-const versionsOpen = ref(false);
-function searchVersions(book: AudibleBook): void {
-  searched.value = book;
-  versionsOpen.value = true;
-}
+// Recherches d'un tome disponible (chaîne « Livres audio », #510, #628) :
+// automatique (envoi de la meilleure version) et interactive (versions).
+const searches = useBookSearches(() => follow.value?.id ?? 0);
+const { interactiveBook, interactiveOpen } = searches;
+const canDownload = computed(() => data.value?.audiobooksDownload ?? false);
+/** Livre suivi seul et disponible : ses recherches dans la rangée d'actions. */
+const soleSearchable = computed(() =>
+  audiobooks.value && soleBook.value?.state === 'released' ? soleBook.value : null,
+);
 
 // Mobile : barre d'actions fixe, « Vérifier » en action principale.
 useActionBar(() => {
@@ -236,6 +240,27 @@ useActionBar(() => {
       onClick: openAudible,
     },
   ];
+  const sole = soleSearchable.value;
+  if (sole !== null) {
+    if (canDownload.value)
+      items.push({
+        icon: msSearch,
+        label: t('audiobooks.action.search'),
+        testId: 'audible-follow-search',
+        loading: searches.searching(sole.asin),
+        onClick: () => {
+          searches.autoSearch(sole);
+        },
+      });
+    items.push({
+      icon: msManageSearch,
+      label: t('audiobooks.action.interactive'),
+      testId: 'audible-follow-interactive',
+      onClick: () => {
+        searches.interactive(sole);
+      },
+    });
+  }
   if (canSearchMissing.value)
     items.push({
       icon: msSearch,
@@ -345,6 +370,24 @@ useActionBar(() => {
           @click="toggleMonitor"
           >{{ t(monitored ? 'audible.monitor.unmonitor' : 'audible.monitor.monitor') }}</v-btn
         >
+        <template v-if="soleSearchable">
+          <v-btn
+            v-if="canDownload"
+            :prepend-icon="msSearch"
+            variant="outlined"
+            :loading="searches.searching(soleSearchable.asin)"
+            data-test="audible-follow-search"
+            @click="searches.autoSearch(soleSearchable)"
+            >{{ t('audiobooks.action.search') }}</v-btn
+          >
+          <v-btn
+            :prepend-icon="msManageSearch"
+            variant="outlined"
+            data-test="audible-follow-interactive"
+            @click="searches.interactive(soleSearchable)"
+            >{{ t('audiobooks.action.interactive') }}</v-btn
+          >
+        </template>
         <v-btn
           v-if="canSearchMissing"
           :prepend-icon="msSearch"
@@ -432,10 +475,13 @@ useActionBar(() => {
             :books="follow.books"
             :chaptarr="chaptarr"
             :audiobooks="audiobooks"
+            :can-download="canDownload"
+            :searching="searches.searching"
             :follow-monitored="monitored"
             :monitor-busy="monitorBusy"
             @monitor="monitorTomes"
-            @search="searchVersions"
+            @search="searches.autoSearch"
+            @interactive="searches.interactive"
             @add-chaptarr="addToChaptarr"
             @show-chaptarr="showBook"
           />
@@ -453,9 +499,9 @@ useActionBar(() => {
     />
     <AudiobookVersionsDialog
       v-if="follow && audiobooks"
-      v-model="versionsOpen"
+      v-model="interactiveOpen"
       :follow-id="follow.id"
-      :book="searched"
+      :book="interactiveBook"
     />
     <BookAddDialog
       v-if="follow && chaptarr"

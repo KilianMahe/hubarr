@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pages BookOrbit de la famille Livres (#508) : critères du parcours (onglet
-// Livres) et des listes (onglets Auteurs et Séries) lus dans l'URL et écrits
-// dedans (valeurs par défaut omises), paramètres de l'API,
+// Livres) lus dans l'URL et écrits dedans (valeurs par défaut omises),
+// paramètres de l'API (ceux des onglets Auteurs et Séries sont dans
+// `books/groups-criteria.ts`),
 // badge de l'état de lecture d'un livre, durée d'un livre audio, liens des
 // fiches. Fonctions pures testées hors composant.
 
 import {
-  BOOKORBIT_GROUP_SORTS,
   BOOKORBIT_KIND_FILTERS,
   BOOKORBIT_MAX_PAGE,
   BOOKORBIT_SORTS,
   BOOKORBIT_STATUS_FILTERS,
   type BookorbitBooksQuery,
-  type BookorbitGroupsQuery,
   type BookorbitReadStatus,
 } from '@hubarr/shared';
 import type { LocationQuery } from 'vue-router';
@@ -54,29 +53,6 @@ export function bookorbitRouteQuery(query: BookorbitBooksQuery): Record<string, 
 
 export function bookorbitApiParams(query: BookorbitBooksQuery): URLSearchParams {
   return new URLSearchParams(bookorbitRouteQuery(query));
-}
-
-/** Critères d'une liste d'auteurs ou de séries lus dans l'URL (valeur inconnue → défaut). */
-export function groupsQueryOf(query: LocationQuery): BookorbitGroupsQuery {
-  const page = Number.parseInt(first(query.page), 10);
-  return {
-    q: first(query.q).trim().slice(0, 200),
-    sort: oneOf(BOOKORBIT_GROUP_SORTS, first(query.sort), 'name'),
-    page: Number.isInteger(page) && page > 0 ? Math.min(page, BOOKORBIT_MAX_PAGE) : 1,
-  };
-}
-
-/** Requête de l'URL et de l'API d'une liste : seules les valeurs différentes du défaut. */
-export function groupsRouteQuery(query: BookorbitGroupsQuery): Record<string, string> {
-  return {
-    ...(query.q === '' ? {} : { q: query.q }),
-    ...(query.sort === 'name' ? {} : { sort: query.sort }),
-    ...(query.page > 1 ? { page: String(query.page) } : {}),
-  };
-}
-
-export function groupsApiParams(query: BookorbitGroupsQuery): URLSearchParams {
-  return new URLSearchParams(groupsRouteQuery(query));
 }
 
 /** Badge d'un état de lecture (clé i18n `books.bookorbit.status.*`, couleur du thème). */

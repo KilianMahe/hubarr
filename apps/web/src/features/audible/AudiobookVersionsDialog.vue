@@ -1,17 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-// « Chercher » sur un tome disponible d'un suivi Audible (#510) : versions
+// Recherche interactive d'un tome d'un suivi Audible (#510, #628) : versions
 // trouvées par Prowlarr sur les indexeurs du tag « Livres audio », classées
-// par Hubarr. Acceptées d'abord (meilleur score en tête), puis les rejetées,
-// repliées, chacune avec ses motifs. Ligne de liste Cinéma (DESIGN.md §4 bis) :
-// nom de la version, puis indexeur, taille, sources (ou usenet), âge ; puces
-// du format, de la langue, de l'intégrale et de l'auteur reconnu.
-// « Télécharger » (#531, compte qui peut écrire sur le client) envoie la
-// version au client de la chaîne, rejetée comprise (sauf mauvais protocole),
-// puis ferme la boîte ; l'état du dernier téléchargement du tome est rappelé
-// en tête.
+// par Hubarr (acceptées d'abord, meilleur score en tête). Présentées comme la
+// recherche interactive de Radarr et Sonarr (`ReleaseList`) : version,
+// indexeur, format, langue, intégrale et auteur reconnu, score, taille,
+// sources (ou usenet), âge ; tri par colonne, motifs de rejet. Filtres :
+// acceptées seulement, indexeur, format, langue. « Télécharger » (#531,
+// compte qui peut écrire sur le client) envoie la version au client de la
+// chaîne, rejetée comprise (sauf mauvais protocole) ; l'état du dernier
+// téléchargement du tome est rappelé en tête.
 import type { AudibleBook, AudiobookRelease } from '@hubarr/shared';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { apiErrorText } from '../../app/api/error-text';
 import { notifyError } from '../../app/api/error-toast';
@@ -20,12 +20,21 @@ import { languageNameFromCode } from '../../app/language-names';
 import { serviceLabel } from '../../app/services';
 import { useNotifyStore } from '../../app/stores/notify';
 import EmptyState from '../../components/EmptyState.vue';
+import ReleaseList from '../../components/ReleaseList.vue';
 import ResponsiveDialog from '../../components/ResponsiveDialog.vue';
+import FilterChips from '../../components/ds/FilterChips.vue';
 import StatusChip from '../../components/ds/StatusChip.vue';
-import SubPageHead from '../../components/ds/SubPageHead.vue';
-import { msDownload, msSearchOff, msWarning } from '../../components/symbols';
+import type { GrabState } from '../../components/release-sort';
+import { msFilterAlt, msSearchOff, msWarning } from '../../components/symbols';
 import AudiobookDownloadChip from './AudiobookDownloadChip.vue';
 import { useAudiobookDownload, useAudiobookVersions } from './audible-api';
+import {
+  AUDIOBOOK_RELEASE_COLUMNS,
+  EMPTY_RELEASE_FILTERS,
+  filterReleases,
+  releaseFilterOptions,
+  type ReleaseFilters,
+} from './audiobook-releases';
 
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{ followId: number; book: AudibleBook | null }>();
@@ -38,14 +47,53 @@ const versions = useAudiobookVersions(
   () => open.value && props.book !== null,
 );
 const data = computed(() => versions.data.value);
-const accepted = computed(
-  () => data.value?.releases.filter((r) => r.rejections.length === 0) ?? [],
-);
-const rejected = computed(() => data.value?.releases.filter((r) => r.rejections.length > 0) ?? []);
-const showRejected = ref(false);
+const releases = computed(() => data.value?.releases ?? []);
 
+// ── Filtres ────────────────────────────────────────────────────────────────
+const filters = reactive<ReleaseFilters>({ ...EMPTY_RELEASE_FILTERS });
+function clearFilters(): void {
+  Object.assign(filters, EMPTY_RELEASE_FILTERS);
+}
+// Autre tome : filtres remis à zéro.
+watch(
+  () => props.book?.asin,
+  () => {
+    clearFilters();
+  },
+);
+const filtered = computed(() => filterReleases(releases.value, filters));
+const acceptedCount = computed(
+  () => releases.value.filter((r) => r.rejections.length === 0).length,
+);
+const scopeOptions = computed(() => [
+  { value: 'all' as const, label: t('audiobooks.filter.all'), count: releases.value.length },
+  {
+    value: 'accepted' as const,
+    label: t('audiobooks.filter.accepted'),
+    count: acceptedCount.value,
+  },
+]);
+const options = computed(() => releaseFilterOptions(releases.value));
+const ALL = '';
+function selectItems(values: string[], label: (value: string) => string) {
+  return [
+    { value: ALL, title: t('audiobooks.filter.any') },
+    ...values.map((value) => ({ value, title: label(value) })),
+  ];
+}
+const indexerItems = computed(() => selectItems(options.value.indexers, (value) => value));
+const formatItems = computed(() =>
+  selectItems(options.value.formats, (value) => value.toUpperCase()),
+);
+const languageItems = computed(() => selectItems(options.value.languages, language));
+
+// ── Téléchargement ─────────────────────────────────────────────────────────
 const notify = useNotifyStore();
 const download = useAudiobookDownload();
+const grabs = ref<Record<string, GrabState>>({});
+watch(open, (value) => {
+  if (value) grabs.value = {};
+});
 const clientName = computed(() =>
   data.value?.client === undefined ? '' : serviceLabel(data.value.client),
 );
@@ -53,20 +101,19 @@ const clientName = computed(() =>
 function downloadable(release: AudiobookRelease): boolean {
   return data.value?.canDownload === true && !release.rejections.includes('protocol');
 }
-function sending(release: AudiobookRelease): boolean {
-  return download.isPending.value && download.variables.value?.guid === release.guid;
-}
 function send(release: AudiobookRelease): void {
   const book = props.book;
-  if (book === null) return;
+  if (book === null || grabs.value[release.guid] === 'pending') return;
+  grabs.value[release.guid] = 'pending';
   download.mutate(
     { followId: props.followId, asin: book.asin, guid: release.guid },
     {
       onSuccess: () => {
+        grabs.value[release.guid] = 'done';
         notify.success('audiobooks.download.sent', { client: clientName.value });
-        open.value = false;
       },
       onError: (error) => {
+        grabs.value[release.guid] = 'failed';
         notifyError(notify, error, t, 'audiobooks.download.failed');
       },
     },
@@ -86,24 +133,29 @@ function sources(release: AudiobookRelease): string {
     leechers: release.leechers ?? 0,
   });
 }
-
-function age(release: AudiobookRelease): string {
-  return t('audiobooks.release.age', { days: Math.round(release.ageHours / 24) });
+/** Colonne Sources (comme Seeds de Radarr) : sources seules, détail au survol. */
+function seeds(release: AudiobookRelease): string {
+  if (release.protocol === 'usenet') return t('audiobooks.release.usenet');
+  return release.seeders === null ? '—' : String(release.seeders);
 }
-
+function age(release: AudiobookRelease): string {
+  return t('profile.stats.days_short', { count: Math.round(release.ageHours / 24) });
+}
 function language(code: string): string {
   return languageNameFromCode(code, locale.value) ?? code;
 }
-
 function rejection(release: AudiobookRelease, code: AudiobookRelease['rejections'][number]) {
   return code === 'excluded'
     ? t('audiobooks.rejection.excluded_word', { word: release.excludedWord ?? '' })
     : t(`audiobooks.rejection.${code}`);
 }
+const approved = (release: AudiobookRelease) => release.rejections.length === 0;
+const rejections = (release: AudiobookRelease) =>
+  release.rejections.map((code) => rejection(release, code));
 </script>
 
 <template>
-  <ResponsiveDialog v-model="open" :title="title" :max-width="820" data-test="audiobook-versions">
+  <ResponsiveDialog v-model="open" :title="title" :max-width="1280" data-test="audiobook-versions">
     <div v-if="versions.isFetching.value" class="audiobook-versions__loading">
       <v-progress-linear indeterminate color="primary" />
       <p class="text-body-medium text-muted mt-3">{{ t('audiobooks.search.searching') }}</p>
@@ -134,42 +186,88 @@ function rejection(release: AudiobookRelease, code: AudiobookRelease['rejections
         }}
       </p>
 
-      <SubPageHead :title="t('audiobooks.search.accepted')" :count="accepted.length" />
       <EmptyState
-        v-if="accepted.length === 0"
+        v-if="releases.length === 0"
         inline
         :icon="msSearchOff"
         :title="t('audiobooks.search.none')"
       />
-      <ul v-else class="hb-list-card hb-list-card--flush mb-4">
-        <li
-          v-for="release in accepted"
-          :key="release.guid"
-          class="hb-list-card__row audiobook-versions__row"
-          data-test="audiobook-version"
+      <template v-else>
+        <div class="audiobook-versions__filters mb-3" data-test="audiobook-versions-filters">
+          <FilterChips
+            v-model="filters.scope"
+            :options="scopeOptions"
+            :label="t('audiobooks.filter.label')"
+            test-prefix="audiobook-versions-scope"
+          />
+          <div class="audiobook-versions__selects">
+            <v-select
+              v-if="options.indexers.length > 1"
+              v-model="filters.indexer"
+              :items="indexerItems"
+              :label="t('audiobooks.filter.indexer')"
+              density="compact"
+              hide-details
+              data-test="audiobook-versions-indexer"
+            />
+            <v-select
+              v-if="options.formats.length > 1"
+              v-model="filters.format"
+              :items="formatItems"
+              :label="t('audiobooks.filter.format')"
+              density="compact"
+              hide-details
+              data-test="audiobook-versions-format"
+            />
+            <v-select
+              v-if="options.languages.length > 1"
+              v-model="filters.language"
+              :items="languageItems"
+              :label="t('audiobooks.filter.language')"
+              density="compact"
+              hide-details
+              data-test="audiobook-versions-language"
+            />
+          </div>
+        </div>
+        <EmptyState
+          v-if="filtered.length === 0"
+          inline
+          :icon="msFilterAlt"
+          :title="t('audiobooks.filter.none')"
+          data-test="audiobook-versions-filtered-out"
         >
-          <div class="hb-list-card__main">
-            <div class="hb-list-card__line hb-list-card__line--wrap">
-              <span class="audiobook-versions__name">{{ release.title }}</span>
-            </div>
-            <div class="hb-list-card__line hb-list-card__line--wrap mt-1 audiobook-versions__muted">
-              <span>{{ release.indexer }}</span>
-              <span v-if="release.size > 0" class="num">{{ format.bytes(release.size) }}</span>
-              <span class="num">{{ sources(release) }}</span>
-              <span class="num">{{ age(release) }}</span>
-            </div>
-            <div class="audiobook-versions__chips mt-2">
-              <StatusChip
-                v-if="release.format"
-                :label="release.format.toUpperCase()"
-                color="info"
-                data-test="audiobook-version-format"
-              />
-              <StatusChip
-                v-if="release.language"
-                :label="language(release.language)"
-                color="muted"
-              />
+          <v-btn variant="tonal" @click="clearFilters">{{ t('audiobooks.filter.clear') }}</v-btn>
+        </EmptyState>
+        <ReleaseList
+          v-else
+          :releases="filtered"
+          :columns="AUDIOBOOK_RELEASE_COLUMNS"
+          :grabs="grabs"
+          :approved="approved"
+          :rejections="rejections"
+          :can-grab="downloadable"
+          title-label="audiobooks.release.version_col"
+          count-label="audiobooks.release.count"
+          @grab="send"
+        >
+          <template #cell-indexer="{ release }">
+            <span class="text-muted">{{ release.indexer }}</span>
+          </template>
+          <template #cell-format="{ release }">
+            <StatusChip
+              v-if="release.format"
+              :label="release.format.toUpperCase()"
+              color="info"
+              data-test="audiobook-version-format"
+            />
+            <span v-else class="text-muted">—</span>
+          </template>
+          <template #cell-language="{ release }">
+            {{ release.language ? language(release.language) : '—' }}
+          </template>
+          <template #cell-details="{ release }">
+            <span class="audiobook-versions__chips">
               <StatusChip
                 v-if="release.unabridged"
                 :label="t('audiobooks.release.unabridged')"
@@ -180,94 +278,65 @@ function rejection(release: AudiobookRelease, code: AudiobookRelease['rejections
                 :label="t('audiobooks.release.author')"
                 color="success"
               />
-            </div>
-          </div>
-          <div class="audiobook-versions__side">
+              <span v-if="!release.unabridged && !release.authorMatch" class="text-muted">—</span>
+            </span>
+          </template>
+          <template #cell-score="{ release }">
             <span
-              class="audiobook-versions__score num"
+              class="audiobook-versions__score"
               :title="t('audiobooks.release.score_hint')"
               data-test="audiobook-version-score"
               >{{ release.score }}</span
             >
-            <v-btn
-              v-if="downloadable(release)"
-              size="small"
-              variant="tonal"
-              color="primary"
-              :prepend-icon="msDownload"
-              :loading="sending(release)"
-              :disabled="download.isPending.value"
-              :title="t('audiobooks.download.send', { client: clientName })"
-              data-test="audiobook-version-download"
-              @click="send(release)"
-              >{{ t('audiobooks.action.download') }}</v-btn
+          </template>
+          <template #cell-size="{ release }">
+            <span class="text-muted">{{
+              release.size > 0 ? format.bytes(release.size) : '—'
+            }}</span>
+          </template>
+          <template #cell-sources="{ release }">
+            <span
+              :class="release.protocol === 'torrent' ? 'text-success' : 'text-muted'"
+              :title="sources(release)"
+              >{{ seeds(release) }}</span
             >
-          </div>
-        </li>
-      </ul>
-
-      <template v-if="rejected.length > 0">
-        <v-btn
-          variant="text"
-          size="small"
-          class="mb-2"
-          data-test="audiobook-versions-rejected-toggle"
-          @click="showRejected = !showRejected"
-          >{{
-            t(
-              showRejected ? 'audiobooks.search.hide_rejected' : 'audiobooks.search.show_rejected',
-              {
-                count: rejected.length,
-              },
-            )
-          }}</v-btn
-        >
-        <ul v-if="showRejected" class="hb-list-card hb-list-card--flush">
-          <li
-            v-for="release in rejected"
-            :key="release.guid"
-            class="hb-list-card__row audiobook-versions__row"
-            data-test="audiobook-version-rejected"
-          >
-            <div class="hb-list-card__main">
-              <div class="hb-list-card__line hb-list-card__line--wrap">
-                <span class="audiobook-versions__name audiobook-versions__muted">{{
-                  release.title
-                }}</span>
-              </div>
-              <div
-                class="hb-list-card__line hb-list-card__line--wrap mt-1 audiobook-versions__muted"
-              >
-                <span>{{ release.indexer }}</span>
-                <span v-if="release.size > 0" class="num">{{ format.bytes(release.size) }}</span>
-                <span class="num">{{ sources(release) }}</span>
-              </div>
-              <div class="audiobook-versions__chips mt-2">
-                <StatusChip
-                  v-for="code in release.rejections"
-                  :key="code"
-                  :label="rejection(release, code)"
-                  color="warning"
-                  data-test="audiobook-version-rejection"
-                />
-              </div>
-            </div>
-            <div v-if="downloadable(release)" class="audiobook-versions__side">
-              <v-btn
-                size="small"
-                variant="text"
-                :prepend-icon="msDownload"
-                :loading="sending(release)"
-                :disabled="download.isPending.value"
-                :title="t('audiobooks.download.send', { client: clientName })"
-                data-test="audiobook-version-download"
-                @click="send(release)"
-                >{{ t('audiobooks.action.download') }}</v-btn
-              >
-            </div>
-          </li>
-        </ul>
+          </template>
+          <template #cell-age="{ release }">
+            <span class="text-muted">{{ age(release) }}</span>
+          </template>
+          <template #meta="{ release }">
+            <StatusChip
+              v-if="release.format"
+              :label="release.format.toUpperCase()"
+              color="info"
+              data-test="audiobook-version-format"
+            />
+            <StatusChip
+              v-if="release.unabridged"
+              :label="t('audiobooks.release.unabridged')"
+              color="success"
+            />
+            <StatusChip
+              v-if="release.authorMatch"
+              :label="t('audiobooks.release.author')"
+              color="success"
+            />
+            <span v-if="release.language">{{ language(release.language) }}</span>
+            <span>· {{ release.indexer }}</span>
+            <span v-if="release.size > 0">· {{ format.bytes(release.size) }}</span>
+            <span>· {{ sources(release) }}</span>
+            <span>· {{ age(release) }}</span>
+            <span class="audiobook-versions__score" data-test="audiobook-version-score"
+              >· {{ release.score }}</span
+            >
+          </template>
+        </ReleaseList>
       </template>
+    </template>
+    <template #actions>
+      <v-btn variant="text" data-test="audiobook-versions-close" @click="open = false">{{
+        t('common.action.close')
+      }}</v-btn>
     </template>
   </ResponsiveDialog>
 </template>
@@ -276,54 +345,38 @@ function rejection(release: AudiobookRelease, code: AudiobookRelease['rejections
 .audiobook-versions__loading {
   padding: 8px 0 16px;
 }
-.audiobook-versions__name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.audiobook-versions__muted {
-  color: rgb(var(--v-theme-muted));
-  font-size: 12px;
-}
-.audiobook-versions__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .audiobook-versions__current {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
 }
-/* Score et « Télécharger », à droite de la version ; sur mobile, en dessous. */
-.audiobook-versions__side {
+.audiobook-versions__filters {
   display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  align-items: flex-end;
-  align-self: center;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.audiobook-versions__selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.audiobook-versions__selects > * {
+  flex: 0 1 200px;
+  min-width: 160px;
+}
+.audiobook-versions__chips {
+  display: inline-flex;
   gap: 6px;
-  margin-inline-start: auto;
 }
 .audiobook-versions__score {
-  min-width: 32px;
-  text-align: end;
   font-family: var(--hb-font-heading);
   font-weight: 700;
 }
 @media (max-width: 599px) {
-  .audiobook-versions__row {
-    flex-wrap: wrap;
-  }
-  .audiobook-versions__side {
-    flex-basis: 100%;
-    flex-direction: row;
-    justify-content: flex-end;
-    align-items: center;
-  }
-  .audiobook-versions__score {
-    margin-inline-end: auto;
-    text-align: start;
+  .audiobook-versions__selects > * {
+    flex: 1 1 140px;
   }
 }
 </style>

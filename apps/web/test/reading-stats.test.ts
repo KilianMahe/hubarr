@@ -14,8 +14,8 @@ import {
   weekTrend,
   weekdayIndex,
 } from '../src/features/activity/reading-stats';
-import BookorbitStatsCard from '../src/features/dashboard/cards/BookorbitStatsCard.vue';
-import BookorbitKeyCard from '../src/features/profile/BookorbitKeyCard.vue';
+import PersonalStatsCard from '../src/features/dashboard/cards/PersonalStatsCard.vue';
+import PersonalKeyCard from '../src/features/profile/PersonalKeyCard.vue';
 import { ADMIN, bootstrapOf, fakeFetch, settle } from './helpers';
 import { STATS, days, mountWith } from './reading-fixtures';
 
@@ -67,7 +67,7 @@ describe('widget Statistiques de lecture', () => {
 
   it('série et semaine, lecture par jour, lien vers l’onglet « Mon BookOrbit »', async () => {
     fakeFetch({ 'GET /api/activite/mon-bookorbit': () => ({ body: STATS }) });
-    const wrapper = mountWith(BookorbitStatsCard);
+    const wrapper = mountWith(PersonalStatsCard, ADMIN, { service: 'bookorbit' });
     await settle();
     expect(wrapper.find('[data-test="bookorbit-stats-streak"]').text()).toContain(
       i18n.global.t('activity.reading.days', { count: 6 }),
@@ -96,7 +96,7 @@ describe('carte BookOrbit du Profil', () => {
         body: { code: 'BOOKORBIT_KEY_INVALID', service: 'bookorbit' },
       }),
     });
-    const wrapper = mountWith(BookorbitKeyCard);
+    const wrapper = mountWith(PersonalKeyCard, ADMIN, { service: 'bookorbit' });
     await settle();
     expect(wrapper.find('[data-test="profile-bookorbit-account"]').text()).toBe(
       i18n.global.t('profile.bookorbit.no_key'),
@@ -130,7 +130,7 @@ describe('carte BookOrbit du Profil', () => {
         }),
       }),
     });
-    const wrapper = mountWith(BookorbitKeyCard);
+    const wrapper = mountWith(PersonalKeyCard, ADMIN, { service: 'bookorbit' });
     await settle();
     await wrapper.find('[data-test="profile-bookorbit-key"] input').setValue('bok_mine');
     await wrapper.find('[data-test="profile-bookorbit-save"]').trigger('click');
@@ -158,7 +158,7 @@ describe('carte BookOrbit du Profil', () => {
         body: { hasKey: true, account: null, problem: 'invalid_key' },
       }),
     });
-    const wrapper = mountWith(BookorbitKeyCard);
+    const wrapper = mountWith(PersonalKeyCard, ADMIN, { service: 'bookorbit' });
     await settle();
     expect(wrapper.find('[data-test="profile-bookorbit-account"]').text()).toBe(
       i18n.global.t('profile.bookorbit.key_refused'),

@@ -476,7 +476,9 @@
       "vpn_up": "VPN on",
       "vpn_down": "VPN down",
       "books": "Books",
-      "books_detail": "{ebooks, plural, one {# ebook} other {# ebooks}} · {audiobooks, plural, one {# audiobook} other {# audiobooks}}"
+      "books_detail": "{ebooks, plural, one {# ebook} other {# ebooks}} · {audiobooks, plural, one {# audiobook} other {# audiobooks}}",
+      "audiobooks": "Audiobooks",
+      "audiobooks_detail": "{count, plural, one {# library} other {# libraries}}"
     },
     "attention": {
       "title": "To do",
@@ -895,7 +897,10 @@
           "request_tracking": "Actual stage of each Seerr request, until it is available.",
           "bookorbit_recent": "Books recently added to BookOrbit.",
           "bookorbit_reading": "Books and audiobooks in progress on BookOrbit.",
-          "bookorbit_stats": "Reading streak, reading time this week and reading per day of your BookOrbit account (personal key in your Profile)."
+          "bookorbit_stats": "Reading streak, reading time this week and reading per day of your BookOrbit account (personal key in your Profile).",
+          "audiobookshelf_recent": "Audiobooks recently added to Audiobookshelf.",
+          "audiobookshelf_listening": "Audiobooks in progress on Audiobookshelf.",
+          "audiobookshelf_stats": "Listening streak, listening time this week and listening per day of your Audiobookshelf account (personal key in your Profile)."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Preview"
@@ -1109,6 +1114,11 @@
       "net_title_glances": "Network of the machine read by Glances, against the peak of the last hour",
       "glances_cta": "Open the Glances page"
     },
+    "audiobookshelf": {
+      "recent_title": "Recently added audiobooks",
+      "listening_title": "Listening now",
+      "unknown_author": "Unknown author"
+    },
     "bookorbit": {
       "recent_title": "Recently added books",
       "reading_title": "Reading now",
@@ -1127,6 +1137,16 @@
       "week": "Last 7 days",
       "daily": "Reading per day · {days} d",
       "daily_label": "Reading per day over 30 days: {days}"
+    },
+    "audiobookshelf_stats": {
+      "title": "Listening statistics",
+      "cta": "My Audiobookshelf",
+      "unavailable": "Statistics unavailable.",
+      "empty": "No listening in the last 12 months.",
+      "streak": "Day streak",
+      "week": "Last 7 days",
+      "daily": "Listening per day · {days} d",
+      "daily_label": "Listening per day over 30 days: {days}"
     }
   },
   "tautulli": {
@@ -1311,7 +1331,8 @@
         "eco": "Reads three times less often: fewer calls to your services and less battery.",
         "normal": "Default pace: speeds every 3 s, CPU every 10 s.",
         "fast": "Speeds every second, CPU every 2 s, now playing every 5 s."
-      }
+      },
+      "audiobookshelf_view": "Books display (Audiobookshelf)"
     },
     "dock": {
       "title": "In the dock",
@@ -1399,6 +1420,24 @@
       "removed": "BookOrbit key removed",
       "invalid": "BookOrbit refuses this key.",
       "unreachable": "BookOrbit is not responding: try again later."
+    },
+    "audiobookshelf": {
+      "section": "Audiobookshelf",
+      "hint": "Your personal Audiobookshelf API key shows your listening statistics in the “My Audiobookshelf” tab of the Activity page and in the home widget. Create it in Audiobookshelf (Settings → API Keys) for your own user; a user without upload, update or delete rights is enough.",
+      "no_key": "No key saved: the “My Audiobookshelf” tab appears once you add your key.",
+      "linked_to": "Audiobookshelf user: {name}",
+      "key_saved": "Key saved",
+      "key_refused": "Audiobookshelf refuses the saved key: replace it.",
+      "key_unchecked": "Key saved, but Audiobookshelf is not responding to check it.",
+      "key": "Audiobookshelf API key",
+      "replace": "New key",
+      "key_hint": "Never shown again once saved.",
+      "save": "Save",
+      "remove": "Remove key",
+      "saved": "Audiobookshelf key saved",
+      "removed": "Audiobookshelf key removed",
+      "invalid": "Audiobookshelf refuses this key.",
+      "unreachable": "Audiobookshelf is not responding: try again later."
     },
     "activity": {
       "title": "My recent actions",
@@ -1627,7 +1666,8 @@
         "truenas": "Storage and system (via TrueNAS SCALE)",
         "glances": "System and containers (via Glances)",
         "audible": "Audiobook release tracking (public catalog, no key)",
-        "bookorbit": "Reading library: ebooks and audiobooks (via BookOrbit)"
+        "bookorbit": "Reading library: ebooks and audiobooks (via BookOrbit)",
+        "audiobookshelf": "Audiobook library (via Audiobookshelf, read only)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Show in sidebar",
@@ -2011,7 +2051,9 @@
       },
       "warning": {
         "key_write": "This key can write to BookOrbit, but cannot manage book requests: Hubarr only writes to approve or reject them, a read-only key is enough.",
-        "key_admin": "This key has administrator rights in BookOrbit: create a read-only key without administrator access."
+        "key_admin": "This key has administrator rights in BookOrbit: create a read-only key without administrator access.",
+        "audiobookshelf_write": "This key belongs to an Audiobookshelf user who can edit, delete or upload books: Hubarr only reads Audiobookshelf, a key of a user without these permissions is enough.",
+        "audiobookshelf_admin": "This key belongs to an Audiobookshelf administrator: create a key for a regular user without editing permissions."
       }
     },
     "import": {
@@ -2944,8 +2986,8 @@
       "episodes": "{count, plural, one {# episode} other {# episodes}}",
       "copy_title": "Copy the title {title}",
       "open_anilist": "Open {title} on AniList",
-      "candidate_label": "Sonarr series",
-      "candidate_in_sonarr": "{title} · already in Sonarr",
+      "choice": "Chosen series: {title}",
+      "candidates_count": "{count, plural, one {# series suggested by Sonarr: choose it in Manual match.} other {# series suggested by Sonarr: choose one in Manual match.}}",
       "mapping": {
         "open": "Saved matches",
         "title": "Saved matches",
@@ -2964,6 +3006,49 @@
       },
       "no_candidate": "No matching series found in Sonarr.",
       "lookup_failed": "The Sonarr search failed: try again later.",
+      "manual": {
+        "open": "Manual match",
+        "open_label": "Manual match for {title}",
+        "title": "Manual match — {title}",
+        "description": "Find the series in Sonarr (TVDB) or TMDB, by title or by identifier. The chosen series becomes this anime's pick, and can then be saved.",
+        "candidates": "Suggested by Sonarr",
+        "search_title": "Find another series",
+        "source_label": "Source",
+        "source": {
+          "sonarr": "Sonarr",
+          "tmdb": "TMDB"
+        },
+        "mode_label": "Search by",
+        "mode": {
+          "title": "Title",
+          "id": "Identifier"
+        },
+        "tmdb_unavailable": "TMDB is not configured or not available to your account: only Sonarr can be searched.",
+        "query": "Title",
+        "id_type": "Type",
+        "id_types": {
+          "tvdb": "TVDB",
+          "tmdb": "TMDB"
+        },
+        "id": "Identifier",
+        "search": "Search",
+        "empty": "No series found.",
+        "empty_id": "No series found with this identifier.",
+        "in_sonarr": "Already in Sonarr",
+        "no_tvdb": "No TVDB id",
+        "tvdb_id": "TVDB {id}",
+        "choose": "Choose",
+        "choose_label": "Choose {title}",
+        "chosen": "Chosen",
+        "clear": "Remove",
+        "clear_label": "Remove the choice of {title}",
+        "error": {
+          "criteria": "Enter a title, or a TVDB or TMDB identifier.",
+          "invalid_id": "The identifier must be a positive whole number.",
+          "search": "The search failed: try again later.",
+          "tmdb_unconfigured": "TMDB is not configured: search Sonarr instead."
+        }
+      },
       "options": {
         "title": "Add options",
         "description": "Series are added as anime.",
@@ -7659,7 +7744,8 @@
       "users": "Users",
       "compare": "Comparison",
       "tautulli": "Tautulli",
-      "mine_bookorbit": "My BookOrbit"
+      "mine_bookorbit": "My BookOrbit",
+      "mine_audiobookshelf": "My Audiobookshelf"
     },
     "servers": {
       "all": "All",
@@ -7715,7 +7801,7 @@
       "error": "Reading statistics unavailable: BookOrbit is not responding.",
       "empty": "No reading recorded on BookOrbit.",
       "minutes": "Minutes",
-      "daily": "Reading per day · {days} d",
+      "daily": "{medium, select, listening {Listening per day · {days} d} other {Reading per day · {days} d}}",
       "calendar": "Calendar · {period}",
       "days": "{count, plural, one {# day} other {# days}}",
       "tiles": {
@@ -7724,17 +7810,17 @@
         "trend": "{percent}% vs previous week",
         "streak": "Day streak",
         "record": "{count, plural, one {Best: # day} other {Best: # days}}",
-        "active_days": "Reading days in a year",
+        "active_days": "{medium, select, listening {Listening days in a year} other {Reading days in a year}}",
         "completed": "Books finished",
         "in_progress": "{count, plural, =0 {None in progress} other {# in progress}}",
         "progress": "Average progress"
       },
       "heatmap": {
         "tip": "{duration}, {count, plural, one {# session} other {# sessions}}",
-        "none": "no reading",
+        "none": "{medium, select, listening {no listening} other {no reading}}",
         "less": "Less",
         "more": "More",
-        "label": "{count, plural, =0 {No reading days} one {# reading day} other {# reading days}} ({period}), longest streak: {longest, plural, one {# day} other {# days}}"
+        "label": "{medium, select, listening {{count, plural, =0 {No listening days} one {# listening day} other {# listening days}} ({period}), longest streak: {longest, plural, one {# day} other {# days}}} other {{count, plural, =0 {No reading days} one {# reading day} other {# reading days}} ({period}), longest streak: {longest, plural, one {# day} other {# days}}}}"
       },
       "period": {
         "title": "Over the period",
@@ -7742,21 +7828,21 @@
         "rolling": "Last 12 months"
       },
       "summary": {
-        "total": "Reading time",
+        "total": "{medium, select, listening {Listening time} other {Reading time}}",
         "trend": "{percent}% vs previous period",
         "finished": "Books finished",
         "goal": "{count, plural, one {Goal: # book} other {Goal: # books}}",
         "goal_reached": "Goal reached on {date}",
-        "days_read": "Reading days",
+        "days_read": "{medium, select, listening {Listening days} other {Reading days}}",
         "days_elapsed": "{count, plural, one {out of # day} other {out of # days}}",
         "longest": "Longest streak",
         "longest_end": "Ended on {date}"
       },
       "rhythm": {
-        "title": "Reading rhythm",
+        "title": "{medium, select, listening {Listening rhythm} other {Reading rhythm}}",
         "hour": "{hour}h",
-        "label": "Busiest time: {weekday} around {hour}h",
-        "empty": "No reading in this period."
+        "label": "{medium, select, listening {Busiest listening time} other {Busiest reading time}}: {weekday} around {hour}h",
+        "empty": "{medium, select, listening {No listening in this period.} other {No reading in this period.}}"
       },
       "genres": {
         "title": "Genres and authors",
@@ -7797,10 +7883,10 @@
           "extended": "1 h or more"
         },
         "weekly": "Typical session, week by week",
-        "weekly_label": "Typical session length per week, {count, plural, =0 {no weeks with reading} one {# week with reading} other {# weeks with reading}}"
+        "weekly_label": "{medium, select, listening {Typical session length per week, {count, plural, =0 {no weeks with listening} one {# week with listening} other {# weeks with listening}}} other {Typical session length per week, {count, plural, =0 {no weeks with reading} one {# week with reading} other {# weeks with reading}}}}"
       },
       "nightstand": {
-        "title": "In progress",
+        "title": "{medium, select, listening {In progress} other {In progress}}",
         "empty": "No book in progress.",
         "stalled": "Stalled",
         "time_left": "≈ {duration} left",
@@ -7843,6 +7929,19 @@
         "reread": "Read #{count}",
         "sessions": "{count, plural, one {# session} other {# sessions}}",
         "rating": "Rating: {rating} out of 5"
+      }
+    },
+    "listening": {
+      "scope": "Your Audiobookshelf account",
+      "error": "Listening statistics unavailable: Audiobookshelf is not responding.",
+      "empty": "No listening recorded on Audiobookshelf.",
+      "history": {
+        "title": "Finished books",
+        "empty": "No finished audiobook yet.",
+        "books": "{count, plural, one {# book} other {# books}}",
+        "duration": "Length {duration}",
+        "listened": "Listened {duration}",
+        "more": "Show more"
       }
     }
   },
@@ -7904,7 +8003,7 @@
       "title": "Service access",
       "admin_all": "An admin has every right on every service, and on Hubarr's settings.",
       "set_all": "All:",
-      "hint": "Personal (Plex, Emby, Jellyfin, BookOrbit): only their own progress (“My Plex”, “My BookOrbit” tabs). Read: view the service pages. Request (Seerr): also request movies and series from Discover. Write: also act on them (add, edit, delete, run a search…). Service settings remain admin-only.",
+      "hint": "Personal (Plex, Emby, Jellyfin, BookOrbit, Audiobookshelf): only their own progress (“My Plex”, “My BookOrbit”, “My Audiobookshelf” tabs). Read: view the service pages. Request (Seerr): also request movies and series from Discover. Write: also act on them (add, edit, delete, run a search…). Service settings remain admin-only.",
       "no_service": "No service is configured yet."
     },
     "error": {
@@ -9065,7 +9164,8 @@
       "books": "Books",
       "authors": "Authors",
       "series": "Series",
-      "reading": "Reading"
+      "reading": "Reading",
+      "listening": "Listening"
     },
     "media": {
       "ebook": "Book",
@@ -9122,7 +9222,10 @@
       "size": "Size",
       "progress": "Progress",
       "state": "Status",
-      "reading": "Reading"
+      "reading": "Reading",
+      "duration": "Duration",
+      "narrators": "Narrators",
+      "listening": "Listening"
     },
     "pagination": {
       "no_results": "No books match the current filters.",
@@ -9254,6 +9357,11 @@
     "switcher": {
       "label": "Switch book service"
     },
+    "group_sort": {
+      "name": "Name",
+      "books": "Most books",
+      "added": "Recently added"
+    },
     "bookorbit": {
       "search": "Search title or author",
       "empty": "No books in BookOrbit yet.",
@@ -9264,10 +9372,6 @@
         "up_next": "Next in series",
         "want_to_read": "Want to read",
         "empty": "Nothing in progress, to read or next in a series for now."
-      },
-      "library": {
-        "label": "Library",
-        "all": "All libraries"
       },
       "filters": {
         "label": "Reading status",
@@ -9314,6 +9418,8 @@
         "series_index": "{name} · #{index}"
       },
       "series": {
+        "audiobooks": "Audiobooks",
+        "ebooks": "Books",
         "read_count": "{read} of {total} read"
       },
       "author": {
@@ -9324,12 +9430,63 @@
         "book_not_found": "Book not found in BookOrbit.",
         "series_not_found": "Series not found in BookOrbit.",
         "author_not_found": "Author not found in BookOrbit."
-      },
-      "group_sort": {
-        "name": "Name",
-        "books": "Most books",
-        "added": "Recently added"
       }
+    },
+    "audiobookshelf": {
+      "books_count": "{count, plural, one {# audiobook} other {# audiobooks}}",
+      "search": "Search audiobooks",
+      "empty": "No audiobooks in Audiobookshelf.",
+      "no_books": "No audiobooks.",
+      "status": {
+        "not_started": "Not started",
+        "in_progress": "Listening",
+        "finished": "Finished"
+      },
+      "filters": {
+        "label": "Listening status",
+        "all": "All",
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "finished": "Finished"
+      },
+      "sort": {
+        "added": "Recently added",
+        "title": "Title",
+        "author": "Author",
+        "duration": "Longest",
+        "last_listened": "Last listened"
+      },
+      "shelves": {
+        "listening": "Continue listening",
+        "continue_series": "Next in series",
+        "empty": "Nothing to listen to right now: start an audiobook in Audiobookshelf."
+      },
+      "series": {
+        "finished_count": "{finished} of {total} finished"
+      },
+      "errors": {
+        "book_not_found": "This audiobook is not in Audiobookshelf.",
+        "series_not_found": "This series is not in Audiobookshelf.",
+        "author_not_found": "This author is not in Audiobookshelf."
+      },
+      "book": {
+        "listening": "Listening",
+        "not_started": "Not started yet.",
+        "position": "Position",
+        "started": "Started",
+        "finished": "Finished",
+        "last_listened": "Last listened",
+        "asin": "ASIN",
+        "edition": "Edition",
+        "abridged": "Abridged",
+        "explicit": "Explicit",
+        "chapters": "{count, plural, one {# chapter} other {# chapters}}",
+        "chapter": "Chapter {number}"
+      }
+    },
+    "source_library": {
+      "label": "Library",
+      "all": "All libraries"
     }
   },
   "weekly_digest": {
@@ -9596,7 +9753,6 @@
         "all": "All",
         "series": "Series",
         "book": "Books",
-        "upcoming": "Upcoming books",
         "monitored": "Monitored",
         "unmonitored": "Unmonitored",
         "complete": "Complete",
@@ -9730,26 +9886,39 @@
   "audiobooks": {
     "action": {
       "search": "Search",
-      "download": "Download",
-      "import": "Import into BookOrbit"
+      "import": "Import into BookOrbit",
+      "interactive": "Interactive search"
     },
     "search": {
       "title": "Versions",
       "title_book": "Versions of {title}",
       "searching": "Prowlarr is searching the tagged indexers, this can take up to a minute and a half…",
       "summary": "“{query}” on {indexers, plural, one {# indexer} other {# indexers}}: {total, plural, =0 {no result} one {# result} other {# results}}.",
-      "accepted": "Accepted versions",
-      "none": "No acceptable version",
-      "show_rejected": "Show rejected versions ({count, number})",
-      "hide_rejected": "Hide rejected versions ({count, number})"
+      "none": "No version found"
+    },
+    "filter": {
+      "label": "Shown versions",
+      "all": "All",
+      "accepted": "Accepted",
+      "any": "Any",
+      "indexer": "Indexer",
+      "format": "Format",
+      "language": "Language",
+      "none": "No version matches the filters.",
+      "clear": "Clear filters"
     },
     "release": {
       "usenet": "Usenet",
       "seeders": "{seeders, plural, one {# seeder} other {# seeders}} · {leechers, plural, one {# leecher} other {# leechers}}",
-      "age": "{days, plural, =0 {Today} one {# day ago} other {# days ago}}",
       "unabridged": "Unabridged",
       "author": "Author found",
-      "score_hint": "Ranking score: title, author, book number, format, sources"
+      "score_hint": "Ranking score: title, author, book number, format, sources",
+      "version_col": "Version",
+      "count": "{count, plural, one {# version} other {# versions}}",
+      "format_col": "Format",
+      "language_col": "Language",
+      "details_col": "Highlights",
+      "sources_col": "Sources"
     },
     "rejection": {
       "title": "Title not found",
@@ -9768,7 +9937,6 @@
       "failed": "The search failed."
     },
     "download": {
-      "send": "Send to {client}",
       "dismiss": "Clear the failure",
       "dismissed": "Failure cleared: the book is missing again.",
       "dismiss_failed": "The failure could not be cleared.",
@@ -9830,10 +9998,12 @@
       },
       "queued_hint": "Hubarr will search for this book automatically.",
       "retry": "{reason} Next try on {date, date, medium} at {date, time, short}.",
-      "gave_up": "{reason} No more automatic tries since {date, date, medium}: use Search to look again.",
+      "gave_up": "{reason} No more automatic tries since {date, date, medium}: use Search or the interactive search to look again.",
       "search_missing": "Search missing",
       "search_missing_hint": "Searches now for the monitored books that are released and missing, and downloads the best version.",
-      "queued": "{count, plural, =0 {No missing book to search} one {# book queued for search} other {# books queued for search}}"
+      "queued": "{count, plural, =0 {No missing book to search} one {# book queued for search} other {# books queued for search}}",
+      "running": "Automatic search for {title}…",
+      "try_interactive": "Pick a version with the interactive search."
     },
     "queue": {
       "title": "Audiobook queue",

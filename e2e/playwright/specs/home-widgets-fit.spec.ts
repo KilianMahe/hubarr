@@ -51,6 +51,8 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['bookorbit_recent', 6, 2, 3, ['m', 'l']],
   ['bookorbit_reading', 6, 1, 4, ['m', 'l']],
   ['bookorbit_stats', 6, 1, 4, ['m', 'l']],
+  ['audiobookshelf_recent', 6, 2, 3, ['m', 'l']],
+  ['audiobookshelf_listening', 6, 1, 4, ['m', 'l']],
 ];
 
 async function csrf(page: Page): Promise<string> {

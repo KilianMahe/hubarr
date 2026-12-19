@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<script setup lang="ts">
-// Liste des auteurs ou des séries des onglets Auteurs et Séries de Chaptarr et
-// de BookOrbit (#558), dans le mode d'affichage choisi : grille ou mur
+<script setup lang="ts" generic="Id extends number | string">
+// Liste des auteurs ou des séries des onglets Auteurs et Séries de Chaptarr,
+// de BookOrbit (#558) et d'Audiobookshelf (#618, identifiants textuels), dans le mode d'affichage choisi : grille ou mur
 // d'affiches (`PosterCard`), lignes (`MediaListItem` : auteurs, nombre de
 // livres, état, type de média, avancement) ou tableau (colonnes Auteurs et
 // État seulement si une entrée en a). Une entrée ouvre sa fiche.
@@ -15,19 +15,19 @@ import MediaTypeChip from './MediaTypeChip.vue';
 import type { BookGroupItem } from './view-modes';
 
 const props = defineProps<{
-  items: readonly BookGroupItem[];
+  items: readonly BookGroupItem<Id>[];
   mode: BookViewMode;
-  /** Affiche carrée (portrait d'auteur BookOrbit). */
+  /** Affiche carrée (portrait d'auteur BookOrbit, couvertures de livres audio). */
   square?: boolean;
   /** Préfixe des `data-test` : `<testId>-card`, `<testId>-row`, `<testId>-table-row`. */
   testId: string;
 }>();
-const emit = defineEmits<{ open: [id: number] }>();
+const emit = defineEmits<{ open: [id: Id] }>();
 const { t } = useI18n();
 
 const withAuthors = computed(() => props.items.some((item) => item.authors !== null));
 const withStatus = computed(() => props.items.some((item) => item.status !== null));
-const progressText = (item: BookGroupItem) => item.status?.label ?? item.progressLabel;
+const progressText = (item: BookGroupItem<Id>) => item.status?.label ?? item.progressLabel;
 </script>
 
 <template>

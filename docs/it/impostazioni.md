@@ -17,7 +17,7 @@ Su computer, i sei gruppi sono tab sotto il titolo della pagina, e un gruppo con
 
 ## Servizi esterni
 
-I servizi sono raggruppati per categoria: media (TMDb, Radarr, Sonarr), indexer e richieste (Prowlarr, Seerr), download (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) e monitoraggio (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr). I servizi collegati vengono per primi, espansi.
+I servizi sono raggruppati per categoria: media (TMDb, Radarr, Sonarr, Lidarr, Chaptarr, Audible, BookOrbit, Audiobookshelf), indexer e richieste (Prowlarr, Seerr), download (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun), monitoraggio (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr) e infrastruttura (TrueNAS, Glances). I servizi collegati vengono per primi, espansi.
 
 La sezione **Servizi esterni** mostra accanto al titolo quanti servizi sono collegati, con un campo di ricerca a destra. I servizi sono raggruppati per famiglia, una scheda per famiglia, ogni servizio una riga che puoi espandere (chevron); ognuno mostra il suo stato con un pallino (**Online**, **Irraggiungibile**, **Non configurato**…). Per Radarr e Sonarr, ogni istanza è una riga: il suo colore distintivo, il nome e il badge **Predefinita**, l'URL, lo stato (o il risultato dell'ultima prova), **Nel menu**, l'interruttore di attivazione, **Prova**, **Modifica** e un menu (imposta come predefinita, elimina); su mobile, **Nel menu** è un interruttore accanto a **Modifica**, e l'attivazione dell'istanza passa nel suo menu. **+ Aggiungi un'istanza Radarr** si trova sotto.
 

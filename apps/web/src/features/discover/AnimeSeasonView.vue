@@ -7,16 +7,20 @@
 //   (`?season=&year=&instance=`) ; saison courante par défaut, sa période
 //   (mois de début et de fin) sous le segmenté.
 // - Liste par groupes : nouvelles séries (cochées par défaut), « à vérifier »
-//   (décochées, un candidat Sonarr à choisir), déjà présentes et suites
-//   (affichées, jamais importables).
+//   (décochées, une série à choisir), déjà présentes et suites (affichées,
+//   jamais importables).
 // - « Masquer ce qui est déjà dans Sonarr » cache ce groupe et les suites d'une
 //   série déjà suivie (`?hide_existing=1`) ; chaque suite dit si sa série
 //   d'origine est dans Sonarr, quand ses ids sont connus.
-// - Le candidat choisi d'une ligne « à vérifier » peut être mémorisé
-//   (correspondance AniList → TVDB globale, reprise aux aperçus suivants) ;
-//   une ligne mémorisée porte un badge et « Oublier », et la liste de toutes
-//   les correspondances s'ouvre depuis les filtres (`AnimeMappingsDialog`).
-//   Sélection et choix sont gardés d'un aperçu à l'autre de la même saison.
+// - Ligne à choisir : la série choisie (ou le nombre de séries proposées par
+//   Sonarr) et « Rapprochement manuel » (#633), qui ouvre la fenêtre du choix
+//   (`AnimeManualMatchDialog`) : séries proposées par Sonarr, recherche d'une
+//   autre série dans Sonarr ou TMDB (ajoutée aux candidats de la ligne), et
+//   « Mémoriser » le choix (correspondance AniList → TVDB globale, reprise aux
+//   aperçus suivants). Une ligne mémorisée porte un badge et « Oublier », et
+//   la liste de toutes les correspondances s'ouvre depuis les filtres
+//   (`AnimeMappingsDialog`). Sélection et choix sont gardés d'un aperçu à
+//   l'autre de la même saison.
 // - Options d'ajout (profil de qualité, dossier racine, recherche immédiate)
 //   et compte rendu de l'import. Sans droit d'écriture : aperçu seul.
 // Cinéma (design/cinema/DESIGN.md §4 bis, modèle Découvrir et bibliothèques) :
@@ -27,6 +31,7 @@ import {
   anilistAnimeUrl,
   type AnimeMappingSave,
   type AnimeSeason,
+  type AnimeSeasonCandidate,
   type AnimeSeasonImportReport,
   type AnimeSeasonPreview,
   type AnimeSeasonRow,
@@ -40,6 +45,7 @@ import { useDisplay } from 'vuetify';
 import { ApiError, validationMessages } from '../../app/api/client';
 import { copyText } from '../../app/clipboard';
 import { animeSeasonInstances } from '../../app/home-tabs';
+import { isConfigured } from '../../app/services';
 import { useActionBar } from '../../app/service-chrome';
 import { useNotifyStore } from '../../app/stores/notify';
 import { useSessionStore } from '../../app/stores/session';
@@ -49,16 +55,17 @@ import SegmentedControl from '../../components/ds/SegmentedControl.vue';
 import SettingsCard from '../../components/ds/SettingsCard.vue';
 import StatusChip from '../../components/ds/StatusChip.vue';
 import {
-  msBookmark,
   msBookmarkFill,
   msBookmarkRemove,
   msContentCopy,
   msDownload,
   msLiveTv,
+  msManageSearch,
   msOpenInNew,
   msTune,
 } from '../../components/symbols';
 import { seriesApi, seriesKeys } from '../series/series-api';
+import AnimeManualMatchDialog from './AnimeManualMatchDialog.vue';
 import AnimeMappingsDialog from './AnimeMappingsDialog.vue';
 import DiscoverHeader from './DiscoverHeader.vue';
 import {
@@ -66,6 +73,7 @@ import {
   OUTCOME_ORDER,
   ROW_GROUPS,
   STATUS_COLORS,
+  addManualCandidate,
   animeCoverUrl,
   animeSeasonApi,
   animeSeasonKeys,
@@ -87,6 +95,7 @@ import {
   seasonPeriod,
   seasonYears,
   titleWithYear,
+  withManualCandidates,
 } from './anime-season';
 
 const { t, locale } = useI18n();
@@ -153,7 +162,15 @@ const preview = useQuery({
   staleTime: 300_000,
   retry: false,
 });
-const rows = computed(() => preview.data.value?.rows ?? []);
+/** Candidats ajoutés par un rapprochement manuel, par id AniList (saison affichée). */
+const manualCandidates = ref(new Map<number, AnimeSeasonCandidate[]>());
+/** Aperçu avec ces candidats : sélection, choix et import s'en servent comme des autres. */
+const shownPreview = computed(() =>
+  preview.data.value === undefined
+    ? undefined
+    : withManualCandidates(preview.data.value, manualCandidates.value),
+);
+const rows = computed(() => shownPreview.value?.rows ?? []);
 const groups = computed(() => rowsByStatus(rows.value));
 const visible = computed(() => visibleGroups(groups.value, hideExisting.value));
 const shownGroups = computed(() => ROW_GROUPS.filter((status) => visible.value[status].length > 0));
@@ -181,7 +198,7 @@ watch(
 /** Dernier aperçu affiché et sa clé : un nouvel aperçu de la même saison garde la sélection. */
 let shown: { key: string; preview: AnimeSeasonPreview } | null = null;
 watch(
-  () => preview.data.value,
+  () => shownPreview.value,
   (value) => {
     const key = `${slug.value ?? ''}:${season.value}:${String(year.value)}`;
     if (value === undefined) {
@@ -194,6 +211,7 @@ watch(
     } else {
       choices.value = new Map();
       selected.value = defaultSelection(value);
+      if (manualCandidates.value.size > 0) manualCandidates.value = new Map();
     }
     shown = value === undefined ? null : { key, preview: value };
   },
@@ -231,18 +249,35 @@ function selectGroup(status: AnimeSeasonRowStatus, value: boolean): void {
 }
 const items = computed(() => importItems(rows.value, selected.value, choices.value));
 const selectable = computed(() => rows.value.some(isSelectable));
-const candidateItems = (row: AnimeSeasonRow) =>
-  row.candidates.map((candidate) => {
-    const title = candidateLabel(candidate, locale.value);
-    return {
-      value: candidate.tvdbId,
-      // Candidat déjà dans Sonarr : l'importer ne l'ajoute pas une seconde fois.
-      title:
-        candidate.seriesId === null
-          ? title
-          : t('decouverte.anime_season.candidate_in_sonarr', { title }),
-    };
-  });
+/** Série choisie d'une ligne (« Hoshizora Kitchen · 20 janv. 2027 »), sinon `null`. */
+function choiceLabel(row: AnimeSeasonRow): string | null {
+  const tvdbId = choices.value.get(row.anilistId);
+  const candidate = row.candidates.find((entry) => entry.tvdbId === tvdbId);
+  return candidate === undefined ? null : candidateLabel(candidate, locale.value);
+}
+
+// ── Rapprochement manuel ───────────────────────────────────────────────────
+/** Id AniList de la ligne du dernier rapprochement ouvert (gardé pendant la fermeture). */
+const manualId = ref<number | null>(null);
+const manualOpen = ref(false);
+/** Ligne à jour : les candidats ajoutés par une recherche y apparaissent aussitôt. */
+const manualRow = computed(
+  () => rows.value.find((row) => row.anilistId === manualId.value) ?? null,
+);
+function openManual(row: AnimeSeasonRow): void {
+  manualId.value = row.anilistId;
+  manualOpen.value = true;
+}
+const tmdbAvailable = computed(
+  () => isConfigured(session.services, 'tmdb') && session.can('tmdb', null, 'read'),
+);
+/** Série choisie à la main : ajoutée aux candidats de la ligne, puis choisie. */
+function chooseManual(candidate: AnimeSeasonCandidate): void {
+  const row = manualRow.value;
+  if (row === null) return;
+  manualCandidates.value = addManualCandidate(manualCandidates.value, row.anilistId, candidate);
+  choose(row, candidate.tvdbId);
+}
 
 /** Copie le titre affiché d'une ligne (recherche manuelle dans Sonarr ou un indexeur). */
 async function copyTitle(row: AnimeSeasonRow): Promise<void> {
@@ -276,15 +311,13 @@ const remembering = useMutation({
   mutationFn: (body: AnimeMappingSave) => animeSeasonApi.saveMapping(slug.value ?? '', body),
   onSuccess: async () => {
     notify.success('decouverte.anime_season.mapping.saved', undefined, { history: false });
+    manualOpen.value = false;
     await refreshMappings();
   },
   onError: () => {
     notify.error('error.generic.message');
   },
 });
-const rememberingId = computed(() =>
-  remembering.isPending.value ? (remembering.variables.value?.anilistId ?? null) : null,
-);
 function remember(row: AnimeSeasonRow): void {
   const tvdbId = choices.value.get(row.anilistId);
   if (tvdbId === undefined || remembering.isPending.value) return;
@@ -796,40 +829,38 @@ const reportCounts = computed(() =>
                       >
                     </div>
                     <div v-if="needsChoice(row)" class="anime-season__resolve">
-                      <div v-if="row.candidates.length > 0" class="anime-season__choice">
-                        <v-select
-                          :model-value="choices.get(row.anilistId) ?? null"
-                          :items="candidateItems(row)"
-                          :label="t('decouverte.anime_season.candidate_label')"
-                          :disabled="!canWrite"
-                          density="compact"
-                          hide-details
-                          clearable
-                          data-test="anime-season-candidate"
-                          @update:model-value="choose(row, $event)"
-                        />
-                        <v-btn
-                          v-if="canWrite"
-                          variant="tonal"
-                          height="40"
-                          :prepend-icon="msBookmark"
-                          :disabled="!choices.has(row.anilistId)"
-                          :loading="rememberingId === row.anilistId"
-                          :title="t('decouverte.anime_season.mapping.remember_help')"
-                          data-test="anime-season-remember"
-                          @click="remember(row)"
-                          >{{ t('decouverte.anime_season.mapping.remember') }}</v-btn
-                        >
-                      </div>
-                      <p v-else class="text-body-small text-muted mb-0">
+                      <p
+                        class="text-body-small mb-0"
+                        :class="{ 'text-muted': !choiceLabel(row) }"
+                        data-test="anime-season-choice"
+                      >
                         {{
-                          t(
-                            row.lookupFailed
-                              ? 'decouverte.anime_season.lookup_failed'
-                              : 'decouverte.anime_season.no_candidate',
-                          )
+                          choiceLabel(row)
+                            ? t('decouverte.anime_season.choice', { title: choiceLabel(row) })
+                            : row.candidates.length > 0
+                              ? t('decouverte.anime_season.candidates_count', {
+                                  count: row.candidates.length,
+                                })
+                              : t(
+                                  row.lookupFailed
+                                    ? 'decouverte.anime_season.lookup_failed'
+                                    : 'decouverte.anime_season.no_candidate',
+                                )
                         }}
                       </p>
+                      <v-btn
+                        v-if="canWrite"
+                        variant="text"
+                        size="small"
+                        class="anime-season__manual-open"
+                        :prepend-icon="msManageSearch"
+                        :aria-label="
+                          t('decouverte.anime_season.manual.open_label', { title: row.title })
+                        "
+                        data-test="anime-season-manual-open"
+                        @click="openManual(row)"
+                        >{{ t('decouverte.anime_season.manual.open') }}</v-btn
+                      >
                     </div>
                   </div>
                 </v-card>
@@ -838,6 +869,17 @@ const reportCounts = computed(() =>
           </div>
         </div>
       </template>
+      <AnimeManualMatchDialog
+        v-model="manualOpen"
+        :slug="slug ?? ''"
+        :row="manualRow"
+        :chosen="manualRow ? (choices.get(manualRow.anilistId) ?? null) : null"
+        :tmdb-available="tmdbAvailable"
+        :remembering="remembering.isPending.value"
+        @choose="chooseManual"
+        @clear="manualRow && choose(manualRow, null)"
+        @remember="manualRow && remember(manualRow)"
+      />
       <AnimeMappingsDialog
         v-model="mappingsOpen"
         :items="mappingItems"
@@ -950,16 +992,9 @@ const reportCounts = computed(() =>
     max-width: 640px;
   }
 }
-.anime-season__choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-/* Mobile : « Mémoriser » passe sous le choix plutôt que de le tronquer. */
-.anime-season__choice > .v-select {
-  flex: 1 1 260px;
-  min-width: 0;
+.anime-season__manual-open {
+  margin-top: 4px;
+  margin-inline-start: -8px;
 }
 .anime-season__manual {
   display: flex;

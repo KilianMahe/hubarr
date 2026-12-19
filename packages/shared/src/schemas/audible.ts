@@ -325,7 +325,7 @@ export const audibleFollowsResponseSchema = z.object({
   checking: z.boolean(),
   /**
    * Chaîne « Livres audio » prête (#510) et ouverte au compte (écriture sur
-   * Prowlarr) : bouton « Chercher » sur les livres disponibles.
+   * Prowlarr) : « Recherche interactive » des livres disponibles (#628).
    */
   audiobooks: z.boolean().optional(),
   /**
@@ -337,7 +337,8 @@ export const audibleFollowsResponseSchema = z.object({
   bookorbit: z.boolean().optional(),
   /**
    * Envoi au client ouvert au compte (#531 : écriture sur Prowlarr et sur le
-   * client) : bouton « Chercher les manquants » (#512).
+   * client) : « Chercher les manquants » (#512) et « Rechercher » un livre
+   * disponible (recherche automatique, #628).
    */
   audiobooksDownload: z.boolean().optional(),
   /** Recherche automatique des livres audio en cours (#512). */

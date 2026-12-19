@@ -373,6 +373,19 @@ export const audiobookDownloadRequestSchema = z.object({
 });
 export type AudiobookDownloadRequest = z.infer<typeof audiobookDownloadRequestSchema>;
 
+/**
+ * Recherche automatique d'un tome à la demande (#628) : `sent` (meilleure
+ * version acceptée envoyée au client), `no_result` (aucune version trouvée) ou
+ * `no_acceptable` (aucune version acceptable, mêmes règles que #512).
+ */
+export const AUDIOBOOK_AUTO_SEARCH_RESULTS = ['sent', 'no_result', 'no_acceptable'] as const;
+export const audiobookAutoSearchResponseSchema = z.object({
+  result: z.enum(AUDIOBOOK_AUTO_SEARCH_RESULTS),
+  /** Téléchargement créé (`sent`), sinon `null`. */
+  download: audiobookDownloadSchema.nullable(),
+});
+export type AudiobookAutoSearchResponse = z.infer<typeof audiobookAutoSearchResponseSchema>;
+
 // ── File d'attente (#539) ────────────────────────────────────────────────────
 
 /**

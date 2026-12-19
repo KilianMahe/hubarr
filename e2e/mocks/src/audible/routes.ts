@@ -14,7 +14,9 @@
 //   annoncé dans 20 jours.
 // Chaque tome a un résumé HTML, un éditeur, une durée et sa version (#532).
 // La recherche garde les fiches dont le titre et les auteurs contiennent tous
-// les mots demandés (`keywords`), ou dont un auteur contient `author`.
+// les mots demandés (`keywords`), ou dont un auteur contient `author` ; le
+// mot-clé `lenteur` fait attendre la réponse 15 s (recherche à annuler, #624),
+// sans état partagé entre les projets Playwright qui tournent en parallèle.
 // `POST /audible/__state` annonce un tome 4 (`{ "tome4": true }`), change la
 // date du tome 3 (`{ "tome3Date": "AAAA-MM-JJ" }`) ou son titre
 // (`{ "tome3Title": "…" }`, titre très long de #589) ; `POST /audible/__reset`
@@ -25,6 +27,9 @@ import type { FastifyPluginAsync } from 'fastify';
 type Row = Record<string, unknown>;
 
 const DAY = 86_400_000;
+/** Mot-clé d'une recherche lente, et son délai (sous les 20 s de Hubarr). */
+export const AUDIBLE_SLOW_KEYWORD = 'lenteur';
+export const AUDIBLE_SLOW_MS = 15_000;
 const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
 export const AUDIBLE_SERIES_ASIN = 'B0PHARE001';
@@ -185,6 +190,10 @@ export const audibleMock: FastifyPluginAsync = async (app) => {
     const words = fold(request.query.keywords ?? '')
       .split(/\s+/)
       .filter((word) => word !== '');
+    if (words.includes(AUDIBLE_SLOW_KEYWORD)) {
+      await new Promise((resolve) => setTimeout(resolve, AUDIBLE_SLOW_MS));
+      return { products: [] };
+    }
     const found = all.filter((p) => {
       const names = (p.authors as { name: string }[]).map((a) => fold(a.name));
       if (author !== undefined) return names.some((name) => name.includes(fold(author)));

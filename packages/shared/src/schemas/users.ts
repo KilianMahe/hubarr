@@ -9,7 +9,8 @@
 // de moins (lot 26.3) : `personal`, le suivi de lecture du compte seul (onglet
 // « Mon Plex »), sans les lectures, statistiques ni utilisateurs du serveur.
 // BookOrbit aussi (#527) : `personal` n'ouvre que l'onglet « Mon BookOrbit »
-// d'Activité, avec la clé d'API personnelle du compte, sans ses pages.
+// d'Activité, avec la clé d'API personnelle du compte, sans ses pages ;
+// Audiobookshelf de même (#619) avec l'onglet « Mon Audiobookshelf ».
 // Côté serveur, une requête `GET` demande la lecture, toute autre l'écriture.
 
 import { z } from 'zod';
@@ -23,13 +24,23 @@ import { WATCH_PROGRESS_SERVICES, embyUserIdSchema } from './watch-progress';
 export const ACCESS_LEVELS = ['personal', 'read', 'request', 'write'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
-/** Services qui ont un niveau `personal` hors des serveurs média : BookOrbit (#527). */
-const PERSONAL_SERVICES: readonly ServiceId[] = [...WATCH_PROGRESS_SERVICES, 'bookorbit'];
+/**
+ * Services dont le niveau `personal` n'ouvre qu'un onglet de statistiques
+ * personnelles d'Activité, lues avec la clé du compte : BookOrbit (#527) et
+ * Audiobookshelf (#619).
+ */
+const PERSONAL_KEY_SERVICES: readonly ServiceId[] = ['bookorbit', 'audiobookshelf'];
+
+/** Services qui ont un niveau `personal` : serveurs média et services à clé personnelle. */
+const PERSONAL_SERVICES: readonly ServiceId[] = [
+  ...WATCH_PROGRESS_SERVICES,
+  ...PERSONAL_KEY_SERVICES,
+];
 
 /**
  * Niveaux qu'on peut accorder sur un service : `request` n'existe que pour
  * Seerr, `personal` que pour les serveurs média qui ont un suivi de lecture
- * et pour BookOrbit (statistiques de lecture du compte, #527).
+ * et pour BookOrbit et Audiobookshelf (statistiques du compte, #527, #619).
  */
 export function accessLevelsFor(service: ServiceId): readonly AccessLevel[] {
   if (service === 'seerr') return ['read', 'request', 'write'];
@@ -39,11 +50,12 @@ export function accessLevelsFor(service: ServiceId): readonly AccessLevel[] {
 
 /**
  * Niveau qui ouvre les pages du service (menu, gardes du routeur) : le plus
- * faible, sauf pour BookOrbit, dont le niveau `personal` n'ouvre que l'onglet
- * « Mon BookOrbit » d'Activité (#527), pas les pages Livres ni Demandes.
+ * faible, sauf pour BookOrbit et Audiobookshelf, dont le niveau `personal`
+ * n'ouvre que l'onglet « Mon BookOrbit » ou « Mon Audiobookshelf » d'Activité
+ * (#527, #619), pas les pages Livres ni Demandes.
  */
 export function pagesAccessLevel(service: ServiceId): AccessLevel {
-  return service === 'bookorbit' ? 'read' : (accessLevelsFor(service)[0] ?? 'read');
+  return PERSONAL_KEY_SERVICES.includes(service) ? 'read' : (accessLevelsFor(service)[0] ?? 'read');
 }
 
 /** Droits d'un compte : clé `service` ou `service:slug` (Radarr/Sonarr) → niveau. */

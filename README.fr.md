@@ -40,7 +40,7 @@ Une stack média compte vite une dizaine de services, chacun avec son interface,
 
 | Famille | Services |
 | --- | --- |
-| Bibliothèques | **Radarr**, **Sonarr**, **Lidarr** (plusieurs instances chacun), **Chaptarr** (livres et livres audio), **Audible** (tomes annoncés et sortis des séries suivies), **BookOrbit** (bibliothèque, lectures en cours, séries et auteurs) |
+| Bibliothèques | **Radarr**, **Sonarr**, **Lidarr** (plusieurs instances chacun), **Chaptarr** (livres et livres audio), **Audible** (tomes annoncés et sortis des séries suivies), **BookOrbit** (bibliothèque, lectures en cours, séries et auteurs), **Audiobookshelf** (livres audio, écoutes en cours, séries et auteurs) |
 | Indexeurs et sous-titres | **Prowlarr**, **Bazarr** |
 | Téléchargement | **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, **NZBGet**, **Gluetun** (VPN) |
 | Demandes | **Seerr** (Jellyseerr, Overseerr) |

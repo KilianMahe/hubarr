@@ -17,13 +17,14 @@ import {
   type HomeWidgetId,
   type ServiceId,
 } from '@hubarr/shared';
-import type { Component } from 'vue';
+import { h, type Component, type FunctionalComponent } from 'vue';
 import AttentionCard from './AttentionCard.vue';
 import HomeStats from './HomeStats.vue';
 import ActivityCard from './cards/ActivityCard.vue';
+import AudiobookshelfListeningCard from './cards/AudiobookshelfListeningCard.vue';
+import AudiobookshelfRecentCard from './cards/AudiobookshelfRecentCard.vue';
 import BookorbitReadingCard from './cards/BookorbitReadingCard.vue';
 import BookorbitRecentCard from './cards/BookorbitRecentCard.vue';
-import BookorbitStatsCard from './cards/BookorbitStatsCard.vue';
 import DisksCard from './cards/DisksCard.vue';
 import DownloadsCard from './cards/DownloadsCard.vue';
 import HealthCard from './cards/HealthCard.vue';
@@ -48,6 +49,7 @@ import UpdatesCard from './cards/UpdatesCard.vue';
 import WatchStatsCard from './cards/WatchStatsCard.vue';
 import NotificationsCard from './cards/NotificationsCard.vue';
 import ShortcutsCard from './cards/ShortcutsCard.vue';
+import PersonalStatsCard from './cards/PersonalStatsCard.vue';
 import ReclaimableCard from './cards/ReclaimableCard.vue';
 import StorageForecastCard from './cards/StorageForecastCard.vue';
 import ThroughputCard from './cards/ThroughputCard.vue';
@@ -105,6 +107,13 @@ interface HomeWidgetDef {
 }
 
 const always = () => true;
+
+/** Statistiques personnelles d'un service à clé personnelle (#527, #619). */
+const personalStats = (service: 'bookorbit' | 'audiobookshelf'): FunctionalComponent => {
+  const card: FunctionalComponent = () => h(PersonalStatsCard, { service });
+  card.displayName = `${service}StatsCard`;
+  return card;
+};
 const libraries = (c: Configured) => c.radarr || c.sonarr;
 const section = (key: DashboardSection) => dashboardSectionLabelKey(key);
 
@@ -259,9 +268,26 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
   },
   // #527 : statistiques de lecture (onglet « Mon BookOrbit » de la page Activité) : clé personnelle du compte.
   bookorbit_stats: {
-    component: BookorbitStatsCard,
+    component: personalStats('bookorbit'),
     labelKey: 'dashboard.bookorbit_stats.title',
     available: (c) => c.myBookorbit === true,
+  },
+  // #617 : livres audio d'Audiobookshelf (utilisateur de la clé), service lisible.
+  audiobookshelf_recent: {
+    component: AudiobookshelfRecentCard,
+    labelKey: 'dashboard.audiobookshelf.recent_title',
+    available: (c) => c.audiobookshelf === true,
+  },
+  audiobookshelf_listening: {
+    component: AudiobookshelfListeningCard,
+    labelKey: 'dashboard.audiobookshelf.listening_title',
+    available: (c) => c.audiobookshelf === true,
+  },
+  // #619 : statistiques d'écoute (onglet « Mon Audiobookshelf ») : clé personnelle du compte.
+  audiobookshelf_stats: {
+    component: personalStats('audiobookshelf'),
+    labelKey: 'dashboard.audiobookshelf_stats.title',
+    available: (c) => c.myAudiobookshelf === true,
   },
 };
 
@@ -334,6 +360,9 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   bookorbit_recent: 'books',
   bookorbit_reading: 'books',
   bookorbit_stats: 'books',
+  audiobookshelf_recent: 'books',
+  audiobookshelf_listening: 'books',
+  audiobookshelf_stats: 'books',
 };
 
 /** Widgets proposés, rangés par groupe (ordre du catalogue) ; groupes vides omis. */
@@ -352,7 +381,7 @@ export const HOME_WIDGET_GROUP_SERVICES: Record<HomeWidgetGroup, readonly Servic
   libraries: ['radarr', 'sonarr'],
   downloads: ['qbittorrent', 'transmission', 'deluge', 'sabnzbd', 'nzbget', 'gluetun'],
   playback: ['plex', 'emby', 'jellyfin', 'tautulli', 'tracearr'],
-  books: ['bookorbit'],
+  books: ['bookorbit', 'audiobookshelf'],
   requests: ['seerr'],
   discover: ['tmdb'],
   monitoring: ['truenas'],

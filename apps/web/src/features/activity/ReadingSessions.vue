@@ -4,6 +4,7 @@
 // (la moitié du temps de lecture s'est passée en sessions de cette durée ou
 // moins), sessions par tranche de durée (lignes de progression, part des
 // sessions) et durée typique de chaque semaine (petit histogramme).
+// Partagé avec « Mon Audiobookshelf » (#619), qui ne compte que de l'écoute.
 import type { BookorbitPeriodStats } from '@hubarr/shared';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -12,8 +13,16 @@ import ProgressRow from '../../components/ds/ProgressRow.vue';
 import StatTile from '../../components/ds/StatTile.vue';
 import { durationLabel } from './activity-api';
 import { share } from './reading-stats';
+import type { ReadingMedium } from './reading-view';
 
-const props = defineProps<{ sessions: BookorbitPeriodStats['sessions'] }>();
+const props = withDefaults(
+  defineProps<{
+    sessions: BookorbitPeriodStats['sessions'];
+    /** Vocabulaire : lecture (BookOrbit) ou écoute (Audiobookshelf, #619). */
+    medium?: ReadingMedium;
+  }>(),
+  { medium: 'reading' },
+);
 const { t } = useI18n();
 
 const total = computed(() =>
@@ -23,6 +32,7 @@ const weekly = computed(() => props.sessions.weeks.map((week) => week.typicalSec
 const weeklyLabel = computed(() =>
   t('activity.reading.sessions.weekly_label', {
     count: props.sessions.weeks.filter((week) => week.sessions > 0).length,
+    medium: props.medium,
   }),
 );
 </script>

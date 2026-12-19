@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fabrique des clients HTTP des services à clé d'API (Radarr, Sonarr, Lidarr, Prowlarr,
-// Seerr, Bazarr, BookOrbit) sur le socle `integrations/http`, et clients typés par service.
+// Seerr, Bazarr, BookOrbit, Audiobookshelf) sur le socle `integrations/http`, et clients typés par service.
 //
 // Pas de cache de clients : un client à clé d'API ne garde aucun état (le
 // disjoncteur vit dans `app.upstream.health`, partagé), et le reconstruire à
 // chaque requête suit sans effort une modification de l'instance.
 
 import type { FastifyInstance } from 'fastify';
-import { HttpClient, UpstreamError, apiKeyHeader } from '../../integrations/http';
+import { HttpClient, UpstreamError, apiKeyHeader, bearer } from '../../integrations/http';
 import { arrApiPath } from '../../integrations/arr/client';
 import { RadarrClient } from '../../integrations/radarr/client';
 import { ChaptarrClient } from '../../integrations/chaptarr/client';
 import { BOOKORBIT_DEFAULT_TIMEOUT_MS, BookorbitClient } from '../../integrations/bookorbit/client';
+import {
+  AUDIOBOOKSHELF_DEFAULT_TIMEOUT_MS,
+  AudiobookshelfClient,
+} from '../../integrations/audiobookshelf/client';
 import { LidarrClient } from '../../integrations/lidarr/client';
 import { SonarrClient } from '../../integrations/sonarr/client';
 import { apiKeyOf, type InstanceRow } from '../instances/instances';
@@ -71,6 +75,30 @@ export function chaptarrClient(app: FastifyInstance): ChaptarrClient {
 /** Client typé de BookOrbit (#507) ; lève `not_configured` s'il ne l'est pas. */
 export function bookorbitClient(app: FastifyInstance): BookorbitClient {
   return new BookorbitClient(apiKeyServiceClient(app, 'bookorbit'));
+}
+
+/**
+ * Client typé d'Audiobookshelf (#616), clé en `Authorization: Bearer` : celle
+ * de l'administration, ou la clé personnelle d'un compte (#619), toujours à
+ * l'adresse configurée par l'admin ; lève `not_configured` s'il ne l'est pas.
+ */
+export function audiobookshelfClient(
+  app: FastifyInstance,
+  personalKey?: string,
+): AudiobookshelfClient {
+  if (!isServiceConfigured(app.db, 'audiobookshelf')) {
+    throw new UpstreamError('not_configured', { service: 'audiobookshelf' });
+  }
+  const config = readServiceConfig(app.db, 'audiobookshelf');
+  return new AudiobookshelfClient(
+    new HttpClient({
+      service: 'audiobookshelf',
+      baseUrl: config.url,
+      auth: bearer(personalKey ?? config.apiKey),
+      timeoutMs: AUDIOBOOKSHELF_DEFAULT_TIMEOUT_MS,
+      ...options(app),
+    }),
+  );
 }
 
 /**

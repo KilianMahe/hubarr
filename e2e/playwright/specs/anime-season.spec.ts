@@ -2,12 +2,13 @@
 // Saison d'animés (#610), en desktop et en mobile, contre le faux AniList et
 // le faux Sonarr : onglet de Découvrir, aperçu par groupes, choix d'un
 // candidat pour une ligne « à vérifier », import et compte rendu ;
-// correspondance mémorisée puis oubliée. Les séries ajoutées et les
+// correspondance mémorisée puis oubliée ; rapprochement manuel par TMDB et par
+// identifiant TVDB (#633). Les séries ajoutées et les
 // correspondances sont supprimées par l'API de Hubarr après le test : la
 // remise à zéro du faux Sonarr ne vide ni le cache de bibliothèque de Hubarr,
 // ni sa base.
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { MOCKS_URL } from './env';
 
 /** Instance Sonarr des E2E (`global-setup.ts`). */
@@ -27,6 +28,23 @@ test.afterEach(async ({ page }) => {
   });
   added = [];
 });
+
+/** Choisit, dans la fenêtre du rapprochement manuel, une série proposée par Sonarr. */
+async function chooseSuggested(page: Page, anilistId: number, title: string): Promise<void> {
+  await page
+    .getByTestId(`anime-season-row-${String(anilistId)}`)
+    .getByTestId('anime-season-manual-open')
+    .click();
+  await page
+    .getByTestId('anime-season-manual-candidates')
+    .getByTestId('anime-season-manual-result')
+    .filter({ hasText: title })
+    .getByTestId('anime-season-manual-choose')
+    .click();
+  await expect(
+    page.getByTestId('anime-season-manual-candidates').getByTestId('anime-season-manual-chosen'),
+  ).toBeVisible();
+}
 
 test.beforeEach(async ({ request }) => {
   for (const service of ['sonarr', 'anilist', 'tmdb']) {
@@ -56,9 +74,12 @@ test('saison d’animés : onglet de Découvrir, aperçu, candidat choisi, impor
   await expect(
     page.getByTestId('anime-season-row-9002').getByTestId('anime-season-sequel-origin'),
   ).toHaveText('Série suivie');
-  // Suite sans série d'origine connue : candidats de Sonarr à choisir, décochée.
+  // Suite sans série d'origine connue : séries de Sonarr à choisir, décochée.
   await expect(
-    page.getByTestId('anime-season-row-9006').getByTestId('anime-season-candidate'),
+    page.getByTestId('anime-season-row-9006').getByTestId('anime-season-choice'),
+  ).toContainText('proposée');
+  await expect(
+    page.getByTestId('anime-season-row-9006').getByTestId('anime-season-manual-open'),
   ).toBeVisible();
   await expect(
     page.getByTestId('anime-season-row-9006').locator('button[aria-pressed]'),
@@ -90,10 +111,13 @@ test('saison d’animés : onglet de Découvrir, aperçu, candidat choisi, impor
   await page.getByTestId('anime-season-row-9004').getByTestId('anime-season-copy').click();
   await expect(page.getByTestId('toast-region')).toContainText('Copié');
 
-  // Candidat choisi : la ligne se coche.
-  await page.getByTestId('anime-season-row-9004').getByTestId('anime-season-candidate').click();
-  await page.getByRole('option', { name: 'Hoshizora Kitchen Deluxe · 20 janv. 2027' }).click();
+  // Série choisie dans la fenêtre du rapprochement : la ligne se coche.
+  await chooseSuggested(page, 9004, 'Hoshizora Kitchen Deluxe');
+  await page.getByTestId('anime-season-manual-close').click();
   await expect(toggle(9004)).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByTestId('anime-season-row-9004').getByTestId('anime-season-choice'),
+  ).toContainText('Série choisie : Hoshizora Kitchen Deluxe · 20 janv. 2027');
 
   await expect(page.getByTestId('anime-season-folder')).toContainText('/');
   const imported = page.waitForResponse(
@@ -129,12 +153,15 @@ test('saison d’animés : correspondance mémorisée, reprise à l’aperçu, p
   const kitchen = () => page.getByTestId('anime-season-row-9004');
   await expect(group('review')).toContainText('Hoshizora Kitchen');
 
-  // « Mémoriser » s'active une fois le candidat choisi.
-  await expect(kitchen().getByTestId('anime-season-remember')).toBeDisabled();
-  await kitchen().getByTestId('anime-season-candidate').click();
-  await page.getByRole('option', { name: 'Hoshizora Kitchen Deluxe · 20 janv. 2027' }).click();
-  await kitchen().getByTestId('anime-season-remember').click();
+  // « Mémoriser », dans la fenêtre du choix, s'active une fois la série choisie.
+  await kitchen().getByTestId('anime-season-manual-open').click();
+  const dialog = page.getByTestId('anime-season-manual-dialog');
+  await expect(dialog.getByTestId('anime-season-remember')).toBeDisabled();
+  await dialog.getByTestId('anime-season-manual-close').click();
+  await chooseSuggested(page, 9004, 'Hoshizora Kitchen Deluxe');
+  await dialog.getByTestId('anime-season-remember').click();
   await expect(page.getByTestId('toast-region')).toContainText('Correspondance mémorisée');
+  await expect(dialog).toBeHidden();
 
   // Aperçu relu : nouvelle série cochée, avec son badge et la série retenue.
   await expect(group('new').getByTestId('anime-season-row-9004')).toBeVisible();
@@ -160,4 +187,68 @@ test('saison d’animés : correspondance mémorisée, reprise à l’aperçu, p
   // La ligne redevient « à vérifier ».
   await expect(group('review').getByTestId('anime-season-row-9004')).toBeVisible();
   await expect(kitchen().getByTestId('anime-season-manual-badge')).toHaveCount(0);
+});
+
+test('saison d’animés : rapprochement manuel par TMDB, puis par identifiant TVDB', async ({
+  page,
+}) => {
+  await page.goto('/decouverte/animes?season=WINTER&year=2027');
+  const bakery = page.getByTestId('anime-season-row-9007');
+  await expect(page.getByTestId('anime-season-group-review')).toContainText('Moonlit Bakery');
+  await expect(bakery.getByTestId('anime-season-choice')).toHaveText(
+    'Aucune série correspondante trouvée dans Sonarr.',
+  );
+
+  // Ouverture : titre d'AniList cherché dans Sonarr, sans résultat.
+  await bakery.getByTestId('anime-season-manual-open').click();
+  const dialog = page.getByTestId('anime-season-manual-dialog');
+  await expect(dialog).toContainText('Rapprochement manuel — Moonlit Bakery');
+  await expect(dialog.getByTestId('anime-season-manual-query').locator('input')).toHaveValue(
+    'Moonlit Bakery',
+  );
+  await expect(dialog.getByTestId('anime-season-manual-empty')).toContainText(
+    'Aucune série trouvée.',
+  );
+
+  // TMDB : titre d'origine, série sans id TVDB non choisissable.
+  await dialog
+    .getByTestId('anime-season-manual-source')
+    .getByRole('button', { name: 'TMDB' })
+    .click();
+  const results = dialog
+    .getByTestId('anime-season-manual-results')
+    .getByTestId('anime-season-manual-result');
+  await expect(results).toHaveCount(2);
+  await expect(results.nth(0)).toContainText('月明かりベーカリー');
+  await expect(results.nth(0)).toContainText('TVDB 91007');
+  await expect(results.nth(1).getByTestId('anime-season-manual-no-tvdb')).toBeVisible();
+  await expect(results.nth(1).getByTestId('anime-season-manual-choose')).toBeDisabled();
+  await results.nth(0).getByTestId('anime-season-manual-choose').click();
+
+  // Choix : la série rejoint les séries proposées, marquée « Choisie ».
+  await expect(
+    dialog.getByTestId('anime-season-manual-candidates').getByTestId('anime-season-manual-chosen'),
+  ).toBeVisible();
+  await expect(bakery.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bakery.getByTestId('anime-season-choice')).toContainText(
+    'Série choisie : Moonlit Bakery',
+  );
+
+  // Par identifiant TVDB dans Sonarr : la fiche TVDB, sous son titre.
+  await dialog
+    .getByTestId('anime-season-manual-mode')
+    .getByRole('button', { name: 'Identifiant' })
+    .click();
+  await dialog.getByTestId('anime-season-manual-query').locator('input').fill('0');
+  await dialog.getByTestId('anime-season-manual-search').click();
+  await expect(dialog).toContainText("L'identifiant doit être un nombre entier positif.");
+  await dialog.getByTestId('anime-season-manual-query').locator('input').fill('91007');
+  await dialog.getByTestId('anime-season-manual-search').click();
+  const found = dialog
+    .getByTestId('anime-season-manual-results')
+    .getByTestId('anime-season-manual-result');
+  await expect(found).toHaveCount(1);
+  await expect(found).toContainText('Gekkou Pan Monogatari');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });

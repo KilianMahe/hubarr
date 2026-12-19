@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // Sélecteur des services d'une famille, sur le modèle d'`InstanceSwitcher`
-// (Radarr, Sonarr) : Livres (Chaptarr, BookOrbit et Audible, #508, #532) et Demandes (Seerr
-// et BookOrbit, #509). Sur grand écran, bouton « ● Nom ▾ » et menu des
+// (Radarr, Sonarr) : Livres (Chaptarr, BookOrbit, Audiobookshelf et Audible,
+// #508, #532, #618) et Demandes (Seerr et BookOrbit, #509). Sur grand écran, bouton « ● Nom ▾ » et menu des
 // services ; sur mobile, contrôle segmenté pleine largeur. Rien quand un seul
 // service est affiché. Changer de service ouvre sa page de la famille (les
 // services n'ont pas les mêmes pages).
@@ -135,5 +135,11 @@ function go(id: ServiceId): void {
 }
 .family-switcher__segmented {
   margin-bottom: 4px;
+}
+/* Segments à la largeur de leur nom (« Audiobookshelf » est long) : quatre
+   services tiennent en 390 px ; au-delà, le contrôle défile. */
+.family-switcher__segmented :deep(.segmented__item) {
+  flex: 1 1 auto;
+  padding: 0 10px;
 }
 </style>

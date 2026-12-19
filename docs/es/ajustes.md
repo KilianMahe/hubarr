@@ -17,7 +17,7 @@ En un ordenador, los seis grupos son pestañas bajo el título de la página, y 
 
 ## Servicios externos
 
-Los servicios se agrupan por categoría: multimedia (TMDb, Radarr, Sonarr), indexadores y solicitudes (Prowlarr, Seerr), descargas (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun) y monitorización (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr). Los servicios conectados aparecen primero, desplegados.
+Los servicios se agrupan por categoría: multimedia (TMDb, Radarr, Sonarr, Lidarr, Chaptarr, Audible, BookOrbit, Audiobookshelf), indexadores y solicitudes (Prowlarr, Seerr), descargas (qBittorrent, Deluge, Transmission, SABnzbd, NZBGet, Gluetun), monitorización (Tautulli, Tracearr, Emby, Jellyfin, Plex, Bazarr) e infraestructura (TrueNAS, Glances). Los servicios conectados aparecen primero, desplegados.
 
 La sección **Servicios externos** muestra cuántos servicios están conectados junto a su título, con un campo de búsqueda a la derecha. Los servicios se agrupan por familia, una tarjeta por familia, y cada servicio es una línea que puedes desplegar (chevron); cada uno muestra su estado con un punto (**En línea**, **Inaccesible**, **No configurado**…). Para Radarr y Sonarr, cada instancia es una línea: su marca de color, su nombre y la insignia **Predeterminada**, la URL, el estado (o el resultado de la última prueba), **En el menú**, el interruptor de activación, **Probar**, **Editar** y un menú (definir como predeterminada, eliminar); en el móvil, **En el menú** es un interruptor junto a **Editar**, y la activación de la instancia pasa a su menú. **+ Añadir una instancia de Radarr** está debajo.
 

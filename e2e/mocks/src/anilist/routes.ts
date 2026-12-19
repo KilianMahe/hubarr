@@ -16,7 +16,10 @@
 //   mais diffusé en 2019, ou autre titre) → à vérifier ;
 // - 9005 « Les Veilleurs » : table → TVDB 70001, déjà dans la bibliothèque ;
 // - 9006 « Castle in the Clouds: Second Siege » : relation `PREQUEL` → suite,
-//   série d'origine (9003, hors table) inconnue.
+//   série d'origine (9003, hors table) inconnue ;
+// - 9007 « Moonlit Bakery » : hors table, aucun candidat dans Sonarr (fiche
+//   TVDB 91007 sous un autre titre) → à vérifier, rapprochement manuel (#633)
+//   par TMDB (9701) ou par son id TVDB.
 // Les fiches sont servies par pages de deux (`perPage` ignoré) pour exercer la
 // pagination. `POST /anilist/__state` simule la limite de requêtes
 // (`{ "rateLimited": n }` : les n requêtes suivantes reçoivent un 429) ;
@@ -77,6 +80,7 @@ const SEASON = [
   media(9006, 'Kumo no Shiro: Dai Ni Shou', 'Castle in the Clouds: Second Siege', {
     prequel: 9003,
   }),
+  media(9007, 'Tsukiakari Bakery', 'Moonlit Bakery'),
 ];
 
 /** Table d'ids de Fribb : une fiche par animé AniDB, comme le vrai fichier. */

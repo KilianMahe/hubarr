@@ -1,6 +1,6 @@
 # Atividade
 
-A página **Atividade** (`/activite`) reúne tudo o que os seus servidores multimédia comunicam: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) e [Jellyfin](./jellyfin.md). Tem uma única entrada no menu, na dock e na página **Mais**, mostrada assim que um destes serviços está configurado e visível no menu. O seu distintivo conta as transmissões em curso. Mostra também as suas estatísticas de leitura no [BookOrbit](./bookorbit.md#estatisticas-de-leitura), no separador **O meu BookOrbit**.
+A página **Atividade** (`/activite`) reúne tudo o que os seus servidores multimédia comunicam: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) e [Jellyfin](./jellyfin.md). Tem uma única entrada no menu, na dock e na página **Mais**, mostrada assim que um destes serviços está configurado e visível no menu. O seu distintivo conta as transmissões em curso. Mostra também as suas estatísticas de leitura no [BookOrbit](./bookorbit.md#estatisticas-de-leitura) e as suas estatísticas de audição no [Audiobookshelf](./audiobookshelf.md#estatisticas-de-audicao), nos separadores **O meu BookOrbit** e **O meu Audiobookshelf**.
 
 ## Uma página, dados combinados
 
@@ -15,6 +15,7 @@ Os outros separadores pertencem a uma aplicação e só aparecem quando esta exi
 
 - **O meu Plex**, **O meu Emby**, **O meu Jellyfin**: o seu próprio progresso de visualização em cada servidor (ver [Plex](./plex.md#o-meu-plex)).
 - **O meu BookOrbit** (`/activite/mon-bookorbit`): as suas estatísticas de leitura no BookOrbit, atuais e dos últimos 12 meses ou do ano que escolher, os seus livros em curso, a continuação das suas séries e o seu histórico de leitura, lidas com a chave de API pessoal do seu perfil (ver [BookOrbit](./bookorbit.md#estatisticas-de-leitura)). Quando é o único separador, a página mostra-o sozinho.
+- **O meu Audiobookshelf** (`/activite/mon-audiobookshelf`): as suas estatísticas de audição no Audiobookshelf, atuais e dos últimos 12 meses ou do ano que escolher, os seus livros em curso e os livros que terminou, lidas com a chave de API pessoal do seu perfil (ver [Audiobookshelf](./audiobookshelf.md#estatisticas-de-audicao)). Quando é o único separador, a página mostra-o sozinho.
 - **Utilizadores**: os utilizadores do Tracearr, com o seu perfil e, depois, o progresso de visualização de todos os utilizadores do Plex, Emby e Jellyfin, para as contas com acesso de **Escrita** a essa fonte.
 - **Comparação**: a comparação de utilizadores do Tracearr (ver [Tracearr](./tracearr.md#comparacao)).
 - **Tautulli**: as estatísticas detalhadas, gráficos, histórico, bibliotecas e utilizadores do Tautulli (ver [Tautulli](./tautulli.md#o-separador-tautulli)).
@@ -44,7 +45,7 @@ O Emby e o Jellyfin não guardam histórico de reprodução sem um plugin: alime
 
 ## Acesso
 
-Cada separador usa apenas as fontes que a conta pode ler. Uma conta com o nível de acesso [**Pessoal**](./utilizadores.md#niveis-de-acesso) no Plex, Emby ou Jellyfin só tem o seu separador **O meu Plex**, **O meu Emby** ou **O meu Jellyfin**, seja qual for o seu acesso ao Tracearr e ao Tautulli, que vigiam esses servidores; os outros separadores reconduzem-na ao primeiro que pode abrir. **Utilizadores** e os perfis de utilizador exigem acesso de **Escrita**: ao Tracearr para os perfis do Tracearr, ao Plex, Emby ou Jellyfin para o progresso dos utilizadores desse servidor; as ligações para um perfil (estatísticas, resumo, comparação, detalhes de uma reprodução) só aparecem com esse acesso. **Comparação** só exige leitura do Tracearr. **O meu BookOrbit** requer pelo menos o nível de acesso **Pessoal** no BookOrbit e uma chave pessoal do BookOrbit guardada no perfil.
+Cada separador usa apenas as fontes que a conta pode ler. Uma conta com o nível de acesso [**Pessoal**](./utilizadores.md#niveis-de-acesso) no Plex, Emby ou Jellyfin só tem o seu separador **O meu Plex**, **O meu Emby** ou **O meu Jellyfin**, seja qual for o seu acesso ao Tracearr e ao Tautulli, que vigiam esses servidores; os outros separadores reconduzem-na ao primeiro que pode abrir. **Utilizadores** e os perfis de utilizador exigem acesso de **Escrita**: ao Tracearr para os perfis do Tracearr, ao Plex, Emby ou Jellyfin para o progresso dos utilizadores desse servidor; as ligações para um perfil (estatísticas, resumo, comparação, detalhes de uma reprodução) só aparecem com esse acesso. **Comparação** só exige leitura do Tracearr. **O meu BookOrbit** requer pelo menos o nível de acesso **Pessoal** no BookOrbit e uma chave pessoal do BookOrbit guardada no perfil. Do mesmo modo, **O meu Audiobookshelf** requer pelo menos o nível de acesso **Pessoal** no Audiobookshelf e uma chave pessoal do Audiobookshelf.
 
 ## Endereços antigos
 

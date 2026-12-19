@@ -149,7 +149,7 @@ function serviceRow(
 }
 
 /**
- * Livres (#508) : Chaptarr, BookOrbit et Audible (#532) comme les instances
+ * Livres (#508) : Chaptarr, BookOrbit, Audiobookshelf (#618) et Audible (#532) comme les instances
  * d'un Radarr, un groupe « Livres » avec une ligne par service (nom du
  * service), ou un lien direct « Livres » s'il n'y en a qu'un.
  */

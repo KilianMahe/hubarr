@@ -20,7 +20,9 @@ export type UpstreamSource = ServiceId | 'anilist';
  * - `network` : échec de connexion (DNS, refus, délai de connexion, TLS) ;
  * - `timeout` : connecté, mais la réponse n'est pas arrivée à temps ;
  * - `http` : réponse hors 2xx ;
- * - `invalid_response` : corps illisible (JSON invalide, forme inattendue).
+ * - `invalid_response` : corps illisible (JSON invalide, forme inattendue) ;
+ * - `aborted` : appel abandonné par l'appelant (`signal`, navigateur parti,
+ *   #624) ; ne dit rien de l'état du service.
  */
 export const UPSTREAM_ERROR_KINDS = [
   'not_configured',
@@ -30,6 +32,7 @@ export const UPSTREAM_ERROR_KINDS = [
   'timeout',
   'http',
   'invalid_response',
+  'aborted',
 ] as const;
 export type UpstreamErrorKind = (typeof UPSTREAM_ERROR_KINDS)[number];
 

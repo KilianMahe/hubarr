@@ -66,7 +66,7 @@ import MovieCredits from '../movies/MovieCredits.vue';
 import WatchedBadge from '../activity/WatchedBadge.vue';
 import { showEpisodes, useWatched, watchedCount, watchedProgress } from '../activity/watched';
 import DetailSuggestions from '../discover/DetailSuggestions.vue';
-import ReleaseList from '../../components/ReleaseList.vue';
+import ArrReleaseList from '../../components/ArrReleaseList.vue';
 import type { GrabState } from '../../components/release-sort';
 import { reportedDownloads } from '../movies/library';
 import { posterUrl } from '../movies/movie-display';
@@ -1068,7 +1068,7 @@ useActionBar(() =>
           <p v-else-if="releases.list.length === 0" class="text-muted text-body-small pa-3">
             {{ t('media.series.detail.no_release_found') }}
           </p>
-          <ReleaseList
+          <ArrReleaseList
             v-else
             :releases="releases.list"
             :grabs="releases.grabs"

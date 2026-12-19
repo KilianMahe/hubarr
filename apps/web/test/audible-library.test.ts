@@ -78,13 +78,15 @@ describe('fonctions pures', () => {
     expect(
       audibleRouteQueryOf(
         { onglet: 'follows', q: 'old', tri: 'author' },
-        { q: '', filter: 'upcoming', sort: 'title' },
+        { q: '', filter: 'series', sort: 'title' },
       ),
-    ).toEqual({ onglet: 'follows', filtre: 'upcoming' });
+    ).toEqual({ onglet: 'follows', filtre: 'series' });
+    // Ancien filtre « Tomes à venir » (#627) : revient à « Tous ».
+    expect(audibleQueryFromRoute({ filtre: 'upcoming' }).filter).toBe('all');
   });
 
   it('recherche sans accents (titre, auteurs, tomes), filtre et compteurs', () => {
-    const titles = (q: string, filter: 'all' | 'series' | 'book' | 'upcoming' = 'all') =>
+    const titles = (q: string, filter: 'all' | 'series' | 'book' = 'all') =>
       audibleLibrary(FOLLOWS, { q, filter, sort: 'title' }).map((follow) => follow.id);
     expect(titles('echos')).toEqual([3]);
     expect(titles('maelle')).toEqual([2, 1]);
@@ -92,14 +94,11 @@ describe('fonctions pures', () => {
     expect(titles('gardien')).toEqual([1]);
     expect(titles('', 'book')).toEqual([2]);
     expect(titles('', 'series')).toEqual([3, 1]);
-    // Avec un tome annoncé ou à date inconnue.
-    expect(titles('', 'upcoming')).toEqual([1]);
     // Sans statut dans la réponse : tome sorti manquant, tome annoncé à venir.
     expect(audibleFilterCounts(FOLLOWS, '')).toEqual({
       all: 3,
       series: 2,
       book: 1,
-      upcoming: 1,
       monitored: 3,
       unmonitored: 0,
       complete: 0,
@@ -110,7 +109,6 @@ describe('fonctions pures', () => {
       all: 2,
       series: 1,
       book: 1,
-      upcoming: 1,
     });
   });
 

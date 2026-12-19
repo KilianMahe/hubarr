@@ -3,7 +3,7 @@
 // d'ouverture ; pages Livres de Chaptarr et de BookOrbit montées (préférence
 // du compte, `auto` en grille sur mobile aussi, passage en mur, étendu et
 // tableau) ; onglets Auteurs et Séries des deux services, sur la même
-// préférence.
+// préférence ; filtre par type des séries BookOrbit (#626).
 
 import {
   DEFAULT_USER_PREFERENCES,
@@ -175,7 +175,7 @@ const ORBIT_SERIES: BookorbitSeriesPage = {
 };
 
 async function mount(path: string, prefs: Partial<UserPreferences> = {}) {
-  fakeFetch({
+  const { calls } = fakeFetch({
     'GET /api/livres/auteurs': () => ({ body: { items: [AUTHOR] } }),
     'GET /api/livres/series': () => ({ body: { items: [SERIES] } }),
     'GET /api/livres/bookorbit/auteurs': () => ({ body: ORBIT_AUTHORS }),
@@ -194,7 +194,7 @@ async function mount(path: string, prefs: Partial<UserPreferences> = {}) {
   );
   mounted.push(app.wrapper);
   await settle();
-  return app;
+  return { ...app, calls };
 }
 
 const view = (wrapper: VueWrapper, prefix: string) =>
@@ -283,5 +283,24 @@ describe('onglets Auteurs et Séries (préférence du service)', () => {
     const row = wrapper.get('[data-test="bookorbit-series-table-row"]');
     expect(row.text()).toContain('Aurélien Bois');
     expect(row.text()).toContain(t('books.bookorbit.series.read_count', { read: 1, total: 4 }));
+  });
+
+  it('BookOrbit : séries filtrées par type en puces, dans l’URL et l’API (#626) ; pas sur les auteurs', async () => {
+    // Même vue pour les deux onglets : le type suit l'onglet affiché.
+    const { wrapper, router, calls } = await mount('/livres/bookorbit/auteurs');
+    expect(wrapper.find('[data-test="bookorbit-series-kind-all"]').exists()).toBe(false);
+    await router.push('/livres/bookorbit/series?sort=books&page=2');
+    await settle();
+    const all = wrapper.get('[data-test="bookorbit-series-kind-all"]');
+    expect(all.attributes('aria-pressed')).toBe('true');
+    expect(all.text()).toBe(t('books.media_filter.all'));
+    await wrapper.get('[data-test="bookorbit-series-kind-audiobook"]').trigger('click');
+    await settle();
+    // Le type garde le tri et revient à la première page.
+    expect(router.currentRoute.value.query).toEqual({ kind: 'audiobook', sort: 'books' });
+    expect(calls.at(-1)?.url).toBe('/api/livres/bookorbit/series?kind=audiobook&sort=books');
+    expect(
+      wrapper.get('[data-test="bookorbit-series-kind-audiobook"]').attributes('aria-pressed'),
+    ).toBe('true');
   });
 });

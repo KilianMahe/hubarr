@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `audiobookshelf_api_key` text;

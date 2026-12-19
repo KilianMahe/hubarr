@@ -51,7 +51,7 @@ The volumes closest to filling up come first. The **Storage forecast** dashboard
 The installed version is read once an hour, and again when a service comes back.
 
 - **Radarr, Sonarr, Prowlarr, [Plex](./plex.md) and [TrueNAS](./truenas.md)** report their own updates: Hubarr shows the latest version they offer.
-- For the other services (Bazarr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Tautulli, Emby, Jellyfin, Seerr, Tracearr), Hubarr compares the installed version with the **latest release published on GitHub** by the project (pre-releases excluded), checked every 6 hours.
+- For the other services (Bazarr, qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Tautulli, Emby, Jellyfin, Seerr, Tracearr, Glances, BookOrbit, Audiobookshelf), Hubarr compares the installed version with the **latest release published on GitHub** by the project (pre-releases excluded), checked every 6 hours.
 
 Gluetun has no version to compare.
 

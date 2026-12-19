@@ -19,9 +19,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { api } from '../../app/api/client';
 import { currentRefreshInterval } from '../../app/live';
-import { AUDIBLE_KEY } from './audible-api';
+import { AUDIBLE_KEY, AUDIOBOOK_QUEUE_KEY } from './audible-api';
 
-export const AUDIOBOOK_QUEUE_KEY = [...AUDIBLE_KEY, 'queue'] as const;
+export { AUDIOBOOK_QUEUE_KEY };
 /** Relecture au rythme « Normal » pendant un téléchargement (famille `downloads`). */
 export const AUDIOBOOK_QUEUE_POLL_MS = 5_000;
 /** Relecture sans rien en cours : nouveaux envois de la recherche automatique. */

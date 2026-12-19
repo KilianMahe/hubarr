@@ -1,6 +1,6 @@
 # Attività
 
-La pagina **Attività** (`/activite`) riunisce tutto ciò che riportano i tuoi media server: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) e [Jellyfin](./jellyfin.md). Ha una sola voce nel menu, nel dock e nella pagina **Altro**, mostrata non appena uno di questi servizi è configurato e visibile nel menu. Il suo badge conta gli stream in corso. Mostra anche le tue statistiche di lettura su [BookOrbit](./bookorbit.md#statistiche-di-lettura), nella scheda **Il mio BookOrbit**.
+La pagina **Attività** (`/activite`) riunisce tutto ciò che riportano i tuoi media server: [Tracearr](./tracearr.md), [Tautulli](./tautulli.md), [Plex](./plex.md), [Emby](./emby.md) e [Jellyfin](./jellyfin.md). Ha una sola voce nel menu, nel dock e nella pagina **Altro**, mostrata non appena uno di questi servizi è configurato e visibile nel menu. Il suo badge conta gli stream in corso. Mostra anche le tue statistiche di lettura su [BookOrbit](./bookorbit.md#statistiche-di-lettura) e le tue statistiche di ascolto su [Audiobookshelf](./audiobookshelf.md#statistiche-di-ascolto), nelle schede **Il mio BookOrbit** e **Il mio Audiobookshelf**.
 
 ## Una pagina, dati uniti
 
@@ -15,6 +15,7 @@ Le altre schede appartengono a una sola applicazione e compaiono solo quando que
 
 - **Il mio Plex**, **Il mio Emby**, **Il mio Jellyfin**: il tuo avanzamento di visione su ciascun server (vedi [Plex](./plex.md#il-mio-plex)).
 - **Il mio BookOrbit** (`/activite/mon-bookorbit`): le tue statistiche di lettura su BookOrbit, attuali e degli ultimi 12 mesi o dell'anno che scegli, i tuoi libri in corso, il seguito delle tue serie e la tua cronologia di lettura, lette con la chiave API personale del tuo profilo (vedi [BookOrbit](./bookorbit.md#statistiche-di-lettura)). Se è l'unica scheda, la pagina mostra solo quella.
+- **Il mio Audiobookshelf** (`/activite/mon-audiobookshelf`): le tue statistiche di ascolto su Audiobookshelf, attuali e degli ultimi 12 mesi o dell'anno che scegli, i tuoi libri in corso e i libri che hai finito, lette con la chiave API personale del tuo profilo (vedi [Audiobookshelf](./audiobookshelf.md#statistiche-di-ascolto)). Se è l'unica scheda, la pagina mostra solo quella.
 - **Utenti**: gli utenti di Tracearr, con il loro profilo, poi l'avanzamento di visione di ogni utente di Plex, Emby e Jellyfin, per gli account con accesso in **Scrittura** a quella fonte.
 - **Confronto**: il confronto tra utenti di Tracearr (vedi [Tracearr](./tracearr.md#confronto)).
 - **Tautulli**: le statistiche dettagliate, i grafici, la cronologia, le librerie e gli utenti di Tautulli (vedi [Tautulli](./tautulli.md#la-scheda-tautulli)).
@@ -44,7 +45,7 @@ Emby e Jellyfin non conservano la cronologia delle riproduzioni senza un plugin:
 
 ## Accesso
 
-Ogni scheda usa solo le fonti che l'account può leggere. Un account con il livello di accesso [**Personale**](./utenti.md#livelli-di-accesso) su Plex, Emby o Jellyfin ha solo la sua scheda **Il mio Plex**, **Il mio Emby** o **Il mio Jellyfin**, qualunque sia il suo accesso a Tracearr e Tautulli, che osservano quei server; le altre schede lo riportano alla prima che può aprire. **Utenti** e i profili utente richiedono l'accesso in **Scrittura**: a Tracearr per i profili di Tracearr, a Plex, Emby o Jellyfin per l'avanzamento degli utenti di quel server; i link a un profilo (statistiche, riepilogo, confronto, dettagli della riproduzione) compaiono solo con questo accesso. **Confronto** richiede solo la lettura di Tracearr. **Il mio BookOrbit** richiede almeno il livello di accesso **Personale** su BookOrbit e una chiave BookOrbit personale salvata nel profilo.
+Ogni scheda usa solo le fonti che l'account può leggere. Un account con il livello di accesso [**Personale**](./utenti.md#livelli-di-accesso) su Plex, Emby o Jellyfin ha solo la sua scheda **Il mio Plex**, **Il mio Emby** o **Il mio Jellyfin**, qualunque sia il suo accesso a Tracearr e Tautulli, che osservano quei server; le altre schede lo riportano alla prima che può aprire. **Utenti** e i profili utente richiedono l'accesso in **Scrittura**: a Tracearr per i profili di Tracearr, a Plex, Emby o Jellyfin per l'avanzamento degli utenti di quel server; i link a un profilo (statistiche, riepilogo, confronto, dettagli della riproduzione) compaiono solo con questo accesso. **Confronto** richiede solo la lettura di Tracearr. **Il mio BookOrbit** richiede almeno il livello di accesso **Personale** su BookOrbit e una chiave BookOrbit personale salvata nel profilo. Allo stesso modo, **Il mio Audiobookshelf** richiede almeno il livello di accesso **Personale** su Audiobookshelf e una chiave Audiobookshelf personale.
 
 ## Indirizzi precedenti
 

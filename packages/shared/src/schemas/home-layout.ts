@@ -78,6 +78,11 @@ export const HOME_EXTRA_WIDGETS = [
   'bookorbit_reading',
   // Statistiques de lecture (#527, BookOrbit).
   'bookorbit_stats',
+  // Livres audio récents et écoute en cours (#617, Audiobookshelf).
+  'audiobookshelf_recent',
+  'audiobookshelf_listening',
+  // Statistiques d'écoute (#619, Audiobookshelf).
+  'audiobookshelf_stats',
 ] as const;
 
 /**
@@ -218,6 +223,11 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   bookorbit_reading: size([4, 12, 6], [1, 4, 2], ROW),
   // Comme « Statistiques de visionnage » : histogramme seul sur une rangée.
   bookorbit_stats: size([4, 12, 6], [1, 4, 2]),
+  // Mêmes tailles que les rangées de BookOrbit.
+  audiobookshelf_recent: size([4, 12, 6], [2, 3, 2], ROW),
+  audiobookshelf_listening: size([4, 12, 6], [1, 4, 2], ROW),
+  // Comme les statistiques de lecture de BookOrbit.
+  audiobookshelf_stats: size([4, 12, 6], [1, 4, 2]),
 };
 
 const homeWidgetSchema = z.enum(HOME_WIDGETS);

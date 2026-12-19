@@ -683,6 +683,28 @@ button.hb-nav-card__row:focus-visible {
   background: rgb(var(--v-theme-surface));
 }
 
+/* Mois d'un historique de livres dans une `activity-card` (« Mon BookOrbit »,
+   « Mon Audiobookshelf ») : filet entre les mois, titre « Décembre 2026 »
+   (majuscule ajoutée : Intl la donne en minuscule en français) et compte à
+   droite. */
+.activity-month + .activity-month {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.activity-month__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px 4px;
+}
+.activity-month__title > span:first-child {
+  display: inline-block;
+}
+.activity-month__title > span:first-child::first-letter {
+  text-transform: uppercase;
+}
+
 /* Titre d'une section de la page Activité (« En cours de lecture »,
    « Visionnage ») : Sora 17, méta en dessous, action à droite (« Tout
    voir » en `link`, segmenté compact). */
@@ -1021,6 +1043,84 @@ button.hb-nav-card__row:focus-visible {
 }
 .hb-library-list {
   overflow: hidden;
+}
+
+/* Barre d'outils des bibliothèques de lecture (BookOrbit, #508 ; Audiobookshelf,
+   #618) : recherche, filtres en puces, type en segmenté, bibliothèque et tri à
+   droite, mode d'affichage. Sous 1800 px, les puces passent sur leur propre
+   rangée (saut de ligne `__break`), avec le mode d'affichage au bout ; sur
+   mobile, le tri et le mode d'affichage partagent une rangée, les puces
+   passent dessous. `--groups` : onglets Auteurs et Séries (recherche, tri,
+   mode d'affichage). `.hb-book-content--loading` : page suivante en cours. */
+.hb-book-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.hb-book-toolbar__search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.hb-book-toolbar__filters {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.hb-book-toolbar__select {
+  flex: 0 0 200px;
+}
+.hb-book-toolbar__sort {
+  margin-left: auto;
+}
+.hb-book-toolbar__view {
+  flex: 0 0 auto;
+}
+.hb-book-toolbar__break {
+  display: none;
+}
+.hb-book-content {
+  transition: opacity 0.15s;
+}
+.hb-book-content--loading {
+  opacity: 0.6;
+}
+@media (max-width: 1799px) {
+  .hb-book-toolbar:not(.hb-book-toolbar--groups) .hb-book-toolbar__break {
+    display: block;
+    flex: 0 0 100%;
+    order: 1;
+    height: 0;
+    /* Rangée vide : pas d'écart en plus. */
+    margin-bottom: -12px;
+  }
+  .hb-book-toolbar:not(.hb-book-toolbar--groups) .hb-book-toolbar__filters {
+    flex: 1 1 0;
+    order: 2;
+  }
+  .hb-book-toolbar:not(.hb-book-toolbar--groups) .hb-book-toolbar__view {
+    order: 3;
+  }
+}
+@media (max-width: 959px) {
+  .hb-book-toolbar .hb-book-toolbar__break {
+    display: none;
+  }
+  .hb-book-toolbar .hb-book-toolbar__filters {
+    order: 1;
+  }
+  .hb-book-toolbar .hb-book-toolbar__view {
+    order: 0;
+  }
+  .hb-book-toolbar__filters,
+  .hb-book-toolbar__kind,
+  .hb-book-toolbar__select {
+    flex: 1 1 100%;
+  }
+  .hb-book-toolbar .hb-book-toolbar__sort {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: 0;
+  }
 }
 
 /* Titre de section des pages Découvrir (rangées, résultats) : Sora 15 / 17. */

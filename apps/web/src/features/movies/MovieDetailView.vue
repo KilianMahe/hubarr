@@ -59,7 +59,7 @@ import MetaLine from '../../components/ds/MetaLine.vue';
 import DetailState from '../../components/ds/DetailState.vue';
 import DetailTabs from '../../components/ds/DetailTabs.vue';
 import { useDetailTab } from '../../app/detail-tab';
-import ReleaseList from '../../components/ReleaseList.vue';
+import ArrReleaseList from '../../components/ArrReleaseList.vue';
 import type { GrabState } from '../../components/release-sort';
 import BulkDeleteDialog from '../../components/BulkDeleteDialog.vue';
 import MovieSubtitles from '../bazarr/MovieSubtitles.vue';
@@ -1416,7 +1416,7 @@ function onFilesChanged(): void {
         >
           {{ t('media.films.detail.no_release_found') }}
         </p>
-        <ReleaseList
+        <ArrReleaseList
           v-else
           :releases="releasesPanel.items"
           :grabs="releasesPanel.grabs"

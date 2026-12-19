@@ -6,10 +6,13 @@
 //   GET    /api/decouverte/animes/:slug/mappings             correspondances mémorisées
 //   POST   /api/decouverte/animes/:slug/mappings             mémoriser une correspondance
 //   POST   /api/decouverte/animes/:slug/mappings/:anilistId/delete  l'oublier
+//   GET    /api/decouverte/animes/:slug/match?source=&q=|tvdbId=|tmdbId=
+//          rapprochement manuel (#633) : séries Sonarr ou TMDB
 // Droits de Sonarr : lecture de l'instance pour l'aperçu et la liste des
 // correspondances, écriture pour l'import et les correspondances (garde de
 // service, CSRF sur les mutations) ; l'affiche suit le droit de lecture sur
-// une instance Sonarr au moins. Les correspondances valent pour toutes les
+// une instance Sonarr au moins ; le rapprochement manuel exige en plus la
+// lecture de TMDB quand il l'interroge. Les correspondances valent pour toutes les
 // instances : `:slug` ne sert qu'à vérifier les droits.
 
 import {
@@ -17,6 +20,8 @@ import {
   animeMappingListSchema,
   animeMappingSaveSchema,
   animeMappingSchema,
+  animeMatchQuerySchema,
+  animeMatchResultsSchema,
   animeSeasonImportReportSchema,
   animeSeasonImportRequestSchema,
   animeSeasonPreviewSchema,
@@ -27,7 +32,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors';
 import type { ZodTypeProvider } from '../../http/zod';
-import { guardServiceModule } from '../../plugins/access';
+import { assertServiceAccess, guardServiceModule } from '../../plugins/access';
 import { slugParams, sonarrInstance, SONARR_CONFIG } from '../series/common';
 import { AnimeSeasonService, type AnimeSeasonServiceOptions } from './service';
 
@@ -87,6 +92,24 @@ export const animeSeasonRoutes: FastifyPluginAsync<AnimeSeasonServiceOptions> = 
       },
     },
     async (request) => service.import(sonarrInstance(request), request.body),
+  );
+
+  app.get(
+    `${ANIME_SEASON_BASE}/:slug/match`,
+    {
+      config,
+      schema: {
+        params: slugParams,
+        querystring: animeMatchQuerySchema,
+        response: { 200: animeMatchResultsSchema },
+      },
+    },
+    async (request) => {
+      const instance = sonarrInstance(request);
+      const { source, tmdbId } = request.query;
+      if (source === 'tmdb' || tmdbId !== undefined) assertServiceAccess(request, 'tmdb', null);
+      return { results: await service.manualMatch(instance, request.query) };
+    },
   );
 
   app.get(

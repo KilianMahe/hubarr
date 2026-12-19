@@ -7,38 +7,10 @@
 // par l'admin (aucune URL saisie par le compte). La clé de l'administration
 // reste celle des widgets, des demandes et de l'ajout de livres.
 
-import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import type { Db, DbExecutor } from '../../db/client';
-import { users } from '../../db/schema';
 import { BOOKORBIT_DEFAULT_TIMEOUT_MS, BookorbitClient } from '../../integrations/bookorbit/client';
 import { HttpClient, UpstreamError, apiKeyHeader } from '../../integrations/http';
 import { isServiceConfigured, readServiceConfig } from '../services/config';
-import type { AccessScope } from '../users/access-scope';
-
-/** Clé personnelle du compte, `null` s'il n'en a pas. */
-export function personalBookorbitKey(db: DbExecutor, userId: number): string | null {
-  const row = db
-    .select({ key: users.bookorbitApiKey })
-    .from(users)
-    .where(eq(users.id, userId))
-    .get();
-  const key = row?.key ?? null;
-  return key === null || key === '' ? null : key;
-}
-
-/** Enregistre (ou retire, avec `null`) la clé personnelle du compte. */
-export function savePersonalBookorbitKey(db: Db, userId: number, key: string | null): void {
-  db.update(users).set({ bookorbitApiKey: key }).where(eq(users.id, userId)).run();
-}
-
-/**
- * « Mon BookOrbit » proposé au compte : BookOrbit configuré et actif, niveau
- * `personal` au moins, et clé personnelle enregistrée.
- */
-export function myBookorbitAvailable(db: DbExecutor, access: AccessScope, userId: number): boolean {
-  return access.configured('bookorbit', 'personal') && personalBookorbitKey(db, userId) !== null;
-}
 
 /**
  * Client de BookOrbit avec une clé personnelle, à l'adresse configurée par

@@ -115,6 +115,11 @@ export interface RequestOptions {
    * applique sa propre règle (`multiGet` : seul l'échec du lot entier compte).
    */
   trackHealth?: boolean;
+  /**
+   * Abandon par l'appelant (requête du navigateur fermée, #624), en plus du
+   * délai : l'appel échoue en `aborted`, sans effet sur le disjoncteur.
+   */
+  signal?: AbortSignal;
 }
 
 export interface UpstreamResponse<T> {
@@ -276,6 +281,12 @@ export class HttpClient {
         response = await this.#send(options, method);
       }
     } catch (error) {
+      if (options.signal?.aborted === true) {
+        const aborted = new UpstreamError('aborted', { ...base, message: 'aborted', cause: error });
+        // Abandon voulu : rien d'anormal à signaler.
+        this.#logFailure(aborted, elapsed(), 'debug');
+        throw aborted;
+      }
       const upstream = this.#toUpstreamError(error, base);
       if (track && upstream.kind === 'network') this.#health.markDown(this.service, this.instance);
       this.#logFailure(upstream, elapsed());
@@ -301,6 +312,17 @@ export class HttpClient {
     try {
       data = await this.#parse<T>(response, options.responseType ?? 'json', { ...base, status });
     } catch (error) {
+      if (options.signal?.aborted === true) {
+        // Abandon pendant la lecture du corps.
+        const aborted = new UpstreamError('aborted', {
+          ...base,
+          status,
+          message: 'aborted',
+          cause: error,
+        });
+        this.#logFailure(aborted, elapsed(), 'debug');
+        throw aborted;
+      }
       if (error instanceof UpstreamError) this.#logFailure(error, elapsed());
       throw error;
     }
@@ -422,7 +444,10 @@ export class HttpClient {
       dispatcher: this.#dispatcher,
       headersTimeout: timeoutMs,
       bodyTimeout: timeoutMs,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal:
+        options.signal === undefined
+          ? AbortSignal.timeout(timeoutMs)
+          : AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)]),
     });
     return { status: response.statusCode, headers: response.headers, body: response.body };
   }

@@ -250,6 +250,19 @@ describe('API et relevé', () => {
       .get().id;
   }
 
+  it('recherche abandonnée par le navigateur : appels au catalogue interrompus (#624)', async () => {
+    env = await audibleEnv();
+    const aborted = AbortSignal.abort();
+    await expect(env.app.audible.search(env.adminId, 'phare', 'us', aborted)).rejects.toMatchObject(
+      { kind: 'aborted' },
+    );
+    // Par ASIN : l'abandon n'est pas pris pour un ASIN inconnu (pas de repli sur le texte).
+    await expect(env.app.audible.search(env.adminId, SERIES, 'us', aborted)).rejects.toMatchObject({
+      kind: 'aborted',
+    });
+    expect(env.up.calls).toEqual([]);
+  });
+
   it('recherche par texte ou lien collé, suivi (état initial), liste, accès par compte', async () => {
     env = await audibleEnv();
     const emitted = capture(env);

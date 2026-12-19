@@ -5,6 +5,7 @@
 // ligne de progression par genre (part du temps total), avec sa durée et ses
 // principaux auteurs ; les autres genres sont résumés en une ligne. Un genre
 // ou un auteur sans nom est affiché « Sans genre » / « Sans auteur ».
+// Partagé avec « Mon Audiobookshelf » (#619), qui ne compte que de l'écoute.
 import type { BookorbitPeriodStats } from '@hubarr/shared';
 import { useI18n } from 'vue-i18n';
 import MetaLine from '../../components/ds/MetaLine.vue';

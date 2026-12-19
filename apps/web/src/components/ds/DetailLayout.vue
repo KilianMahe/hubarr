@@ -14,7 +14,7 @@
 // `tabs` (onglets de la fiche) suit le bandeau ; le contenu vient ensuite.
 import { instanceColor, isInstanceType, type InstanceType } from '@hubarr/shared';
 import type { RouteLocationRaw } from 'vue-router';
-import { instancesOf } from '../../app/services';
+import { instancesOf, isBookService, type BookService } from '../../app/services';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDisplay } from 'vuetify';
@@ -37,10 +37,10 @@ const props = defineProps<{
   tone?: 'movie' | 'series' | 'music' | 'book';
   /**
    * Instance de la fiche (fil d'Ariane) ; Chaptarr, BookOrbit (onglet
-   * Lecture, #508) et Audible (fiche d'un suivi, #532), à instance unique :
-   * « Livres » sans instance.
+   * Lecture, #508), Audiobookshelf (#618) et Audible (fiche d'un suivi, #532),
+   * à instance unique : « Livres » sans instance.
    */
-  service?: InstanceType | 'chaptarr' | 'bookorbit' | 'audible';
+  service?: InstanceType | BookService;
   slug?: string;
   /** Affiche carrée (artiste, pochette d'album). */
   square?: boolean;
@@ -60,9 +60,9 @@ const FAMILY_LABELS: Record<InstanceType, string> = {
 };
 const crumb = computed(() => {
   // Service à instance unique (Livres : Chaptarr, lot 36 ; BookOrbit, #508 ;
-  // Audible, #532) : la
-  // famille seule, sans instance, qui ramène à la page du service.
-  if (props.service === 'chaptarr' || props.service === 'bookorbit' || props.service === 'audible')
+  // Audiobookshelf, #618 ; Audible, #532) : la famille seule, sans instance,
+  // qui ramène à la page du service.
+  if (props.service !== undefined && isBookService(props.service))
     return {
       family: t('sidebar.nav.books'),
       name: null,

@@ -28,11 +28,13 @@ import {
   bookorbitApiParams,
   bookorbitQueryOf,
   bookorbitRouteQuery,
+  readStatusChip,
+} from '../src/features/bookorbit/library';
+import {
   groupsApiParams,
   groupsQueryOf,
   groupsRouteQuery,
-  readStatusChip,
-} from '../src/features/bookorbit/library';
+} from '../src/features/books/groups-criteria';
 
 describe('critères du parcours BookOrbit', () => {
   it('lit l’URL de façon tolérante', () => {
@@ -74,11 +76,21 @@ describe('critères du parcours BookOrbit', () => {
       q: 'king',
       sort: 'name',
       page: 1,
+      kind: 'all',
     });
     expect(groupsRouteQuery(groupsQueryOf({}))).toEqual({});
     const query = groupsQueryOf({ sort: 'books', page: '3' });
     expect(groupsRouteQuery(query)).toEqual({ sort: 'books', page: '3' });
     expect(groupsApiParams(query).toString()).toBe('sort=books&page=3');
+  });
+
+  it('type de livre des séries (#626) : lu seulement si la liste le propose', () => {
+    expect(groupsQueryOf({ kind: 'audiobook' }).kind).toBe('all');
+    expect(groupsQueryOf({ kind: 'comic' }, true).kind).toBe('all');
+    const query = groupsQueryOf({ kind: 'ebook', q: 'nord' }, true);
+    expect(query.kind).toBe('ebook');
+    expect(groupsApiParams(query).toString()).toBe('q=nord&kind=ebook');
+    expect(groupsRouteQuery({ ...query, kind: 'all' })).toEqual({ q: 'nord' });
   });
 
   it('portrait d’un auteur proxifié, sinon rien ; couverture par identifiant', () => {

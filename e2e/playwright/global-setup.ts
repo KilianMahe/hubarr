@@ -21,6 +21,7 @@ import {
   TRUENAS_KEY,
   GLANCES_PASSWORD,
   BOOKORBIT_READ_KEY,
+  AUDIOBOOKSHELF_READ_KEY,
 } from './specs/env';
 
 async function csrf(api: APIRequestContext): Promise<string> {
@@ -88,6 +89,8 @@ export default async function globalSetup(): Promise<void> {
       glances: { url: `${MOCKS_URL}/glances`, password: GLANCES_PASSWORD },
       // Clé en lecture seule, celle que recommande la documentation (#507).
       bookorbit: { url: `${MOCKS_URL}/bookorbit`, apiKey: BOOKORBIT_READ_KEY },
+      // Clé d'un simple utilisateur, celle que recommande la documentation (#616).
+      audiobookshelf: { url: `${MOCKS_URL}/audiobookshelf`, apiKey: AUDIOBOOKSHELF_READ_KEY },
       // Sans clé : activé seulement (faux catalogue par HUBARR_AUDIBLE_API_URL, ticket #459).
       audible: { enabled: true },
     },

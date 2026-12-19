@@ -3,18 +3,27 @@
 // #608 (`/api/decouverte/animes/…`) et logique de l'écran, sans rendu :
 // saison courante, sélection par défaut (nouvelles séries cochées, lignes « à
 // vérifier » décochées jusqu'au choix d'un candidat, gardée d'un aperçu à
-// l'autre de la même saison), requête d'import, correspondances mémorisées.
+// l'autre de la même saison), requête d'import, correspondances mémorisées,
+// rapprochement manuel (#633 : séries trouvées dans Sonarr ou TMDB, ajoutées
+// aux candidats de la ligne).
 
 import {
+  ANIME_MATCH_ID_MAX,
   ANIME_SEASONS,
   ANIME_SEASON_MAX_YEAR,
   ANIME_SEASON_MIN_YEAR,
   animeMappingListSchema,
+  animeMatchResultsSchema,
   animeMappingSchema,
   animeSeasonImportReportSchema,
   okResponseSchema,
   type AnimeMapping,
   type AnimeMappingSave,
+  type AnimeMatchIdType,
+  type AnimeMatchQuery,
+  type AnimeMatchResult,
+  type AnimeMatchSource,
+  type AnimeSeasonCandidate,
   animeSeasonPreviewSchema,
   type AnimeSeason,
   type AnimeSeasonImportRequest,
@@ -36,6 +45,8 @@ export const animeSeasonKeys = {
     ['anime-season', slug, season, year] as const,
   /** Correspondances mémorisées : globales, quelle que soit l'instance qui les lit. */
   mappings: ['anime-season-mappings'] as const,
+  /** Recherche du rapprochement manuel. */
+  match: (slug: string, query: AnimeMatchQuery) => ['anime-season-match', slug, query] as const,
 };
 
 export const animeSeasonApi = {
@@ -53,7 +64,92 @@ export const animeSeasonApi = {
     api.post(`${base(slug)}/mappings`, body, animeMappingSchema),
   forgetMapping: (slug: string, anilistId: number) =>
     api.post(`${base(slug)}/mappings/${String(anilistId)}/delete`, undefined, okResponseSchema),
+  match: (slug: string, query: AnimeMatchQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ source: query.source });
+    if (query.q !== undefined) params.set('q', query.q);
+    if (query.tvdbId !== undefined) params.set('tvdbId', String(query.tvdbId));
+    if (query.tmdbId !== undefined) params.set('tmdbId', String(query.tmdbId));
+    return api.get(`${base(slug)}/match?${params.toString()}`, animeMatchResultsSchema, signal);
+  },
 };
+
+/** Identifiant TVDB ou TMDB saisi : entier positif, sinon `null`. */
+export function parseMatchId(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d{1,10}$/.test(trimmed)) return null;
+  const id = Number(trimmed);
+  return id > 0 && id <= ANIME_MATCH_ID_MAX ? id : null;
+}
+
+/**
+ * Critère de recherche du rapprochement manuel : titre, ou identifiant du
+ * type choisi ; `null` si la saisie est vide ou invalide.
+ */
+export function matchQuery(
+  source: AnimeMatchSource,
+  mode: 'title' | 'id',
+  text: string,
+  idType: AnimeMatchIdType,
+): AnimeMatchQuery | null {
+  if (mode === 'title') {
+    const q = text.trim();
+    return q === '' ? null : { source, q };
+  }
+  const id = parseMatchId(text);
+  if (id === null) return null;
+  return idType === 'tvdb' ? { source, tvdbId: id } : { source, tmdbId: id };
+}
+
+/** Résultat choisi → candidat de la ligne ; `null` sans id TVDB (non importable). */
+export function matchCandidate(result: AnimeMatchResult): AnimeSeasonCandidate | null {
+  if (result.tvdbId === null) return null;
+  return {
+    tvdbId: result.tvdbId,
+    title: result.title,
+    year: result.year,
+    firstAired: result.firstAired,
+    poster: result.poster,
+    seriesId: result.seriesId,
+  };
+}
+
+/** Candidat de la ligne, affiché comme un résultat du rapprochement manuel. */
+export function candidateResult(candidate: AnimeSeasonCandidate): AnimeMatchResult {
+  return { ...candidate, tmdbId: null, originalTitle: null };
+}
+
+/** Ajoute le candidat d'un rapprochement manuel à une ligne (sans doublon d'id TVDB). */
+export function addManualCandidate(
+  extras: ReadonlyMap<number, readonly AnimeSeasonCandidate[]>,
+  anilistId: number,
+  candidate: AnimeSeasonCandidate,
+): Map<number, AnimeSeasonCandidate[]> {
+  const next = new Map([...extras].map(([id, list]) => [id, [...list]]));
+  const list = next.get(anilistId) ?? [];
+  if (!list.some((entry) => entry.tvdbId === candidate.tvdbId)) list.push(candidate);
+  next.set(anilistId, list);
+  return next;
+}
+
+/**
+ * Aperçu avec les candidats ajoutés à la main : ceux qui ne sont pas déjà
+ * proposés s'ajoutent à la fin de la liste de leur ligne.
+ */
+export function withManualCandidates(
+  preview: AnimeSeasonPreview,
+  extras: ReadonlyMap<number, readonly AnimeSeasonCandidate[]>,
+): AnimeSeasonPreview {
+  if (extras.size === 0) return preview;
+  return {
+    ...preview,
+    rows: preview.rows.map((row) => {
+      const added = (extras.get(row.anilistId) ?? []).filter(
+        (extra) => !row.candidates.some((candidate) => candidate.tvdbId === extra.tvdbId),
+      );
+      return added.length === 0 ? row : { ...row, candidates: [...row.candidates, ...added] };
+    }),
+  };
+}
 
 /** Titre d'une série avec son année : « Hoshizora Kitchen (2027) ». */
 export function titleWithYear(title: string, year: number | null): string {

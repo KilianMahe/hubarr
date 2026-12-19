@@ -3,7 +3,8 @@
 // Indicateurs de l'accueil (design/cinema/DESIGN.md §4) : débit actuel des
 // clients torrent (↓/↑, torrents actifs), files d'attente (problèmes à
 // traiter en orange), sorties sous 7 jours (prochaine sortie), lectures en
-// cours, livres de BookOrbit (ebooks et livres audio, #507). Chaque tuile n'apparaît que si son service est utilisable ; les
+// cours, livres de BookOrbit (ebooks et livres audio, #507), livres audio
+// d'Audiobookshelf (#617). Chaque tuile n'apparaît que si son service est utilisable ; les
 // files, sorties et lectures reprennent les lectures des cartes de l'accueil
 // (mêmes clés), le débit relit les statistiques des clients toutes les 10 s.
 import {
@@ -22,6 +23,7 @@ import { isConfigured } from '../../app/services';
 import { useSessionStore } from '../../app/stores/session';
 import { useStreamCount } from '../../app/streams';
 import StatTile from '../../components/ds/StatTile.vue';
+import { useAudiobookshelfStats } from '../audiobookshelf/audiobookshelf-api';
 import { useBookorbitStats } from '../bookorbit/bookorbit-api';
 import { torrentsApi } from '../downloads/torrents-api';
 import { LIVE_POLL_MS, dashboardApi, weekdayKey } from './dashboard-api';
@@ -123,6 +125,13 @@ const bookorbit = computed(
 );
 const books = useBookorbitStats(bookorbit);
 
+// Livres audio d'Audiobookshelf (#617) : bibliothèques de livres visibles par la clé.
+const audiobookshelf = computed(
+  () =>
+    isConfigured(session.services, 'audiobookshelf') && session.can('audiobookshelf', null, 'read'),
+);
+const audiobooks = useAudiobookshelfStats(audiobookshelf);
+
 interface Tile {
   key: string;
   label: string;
@@ -203,6 +212,17 @@ const tiles = computed<Tile[]>(() => {
       detail: data
         ? t('dashboard.home.books_detail', { ebooks: data.ebooks, audiobooks: data.audiobooks })
         : 'BookOrbit',
+    });
+  }
+  if (audiobookshelf.value && !audiobooks.isError.value) {
+    const data = audiobooks.data.value;
+    list.push({
+      key: 'audiobooks',
+      label: t('dashboard.home.audiobooks'),
+      value: data ? String(data.audiobooks) : '…',
+      detail: data
+        ? t('dashboard.home.audiobooks_detail', { count: data.libraries })
+        : 'Audiobookshelf',
     });
   }
   return list;

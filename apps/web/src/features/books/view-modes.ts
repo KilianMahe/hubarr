@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Modes d'affichage des bibliothèques de livres (Chaptarr, BookOrbit, Audible,
-// #558) : options de `ViewModeMenu`, mode d'ouverture d'après la préférence
+// #558 ; Audiobookshelf, #618) : options de `ViewModeMenu`, mode d'ouverture d'après la préférence
 // du compte (`auto` : mode propre à chaque page) et entrée des onglets Auteurs
 // et Séries (`BookGroupList`).
 import { BOOK_VIEW_MODES, type BookMediaType, type BookViewMode } from '@hubarr/shared';
@@ -31,9 +31,9 @@ export function initialBookViewMode(
   return preference === 'auto' ? auto : preference;
 }
 
-/** Auteur ou série d'un onglet Auteurs ou Séries (Chaptarr, BookOrbit). */
-export interface BookGroupItem {
-  id: number;
+/** Auteur ou série d'un onglet Auteurs ou Séries (Chaptarr, BookOrbit, Audiobookshelf). */
+export interface BookGroupItem<Id extends number | string = number> {
+  id: Id;
   title: string;
   /** Légende sous l'affiche (grille). */
   subtitle: string;

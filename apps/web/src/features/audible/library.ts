@@ -6,7 +6,8 @@
 // Filtres sur le statut des tomes (#533) : surveillés ou non, complets (au
 // moins un tome présent, aucun manquant ni en téléchargement), avec tomes
 // manquants (en recherche ou sans version acceptable compris, #512), avec un
-// tome sans version acceptable (#512).
+// tome sans version acceptable (#512). Le filtre « Tomes à venir » est retiré
+// (#627) : son ancien lien (`filtre=upcoming`) revient à « Tous ».
 
 import type { AudibleFollow } from '@hubarr/shared';
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
@@ -16,7 +17,6 @@ export const AUDIBLE_LIBRARY_FILTERS = [
   'all',
   'series',
   'book',
-  'upcoming',
   'monitored',
   'unmonitored',
   'complete',
@@ -77,11 +77,6 @@ export function audibleRouteQueryOf(
   };
 }
 
-/** Le suivi a au moins un tome annoncé ou à date inconnue. */
-export function hasUpcoming(follow: AudibleFollow): boolean {
-  return follow.books.some((book) => book.state !== 'released');
-}
-
 /** Statuts d'un tome surveillé, sorti et absent (#512 : en recherche ou sans version comprise). */
 const MISSING_STATUSES: readonly string[] = ['missing', 'searching', 'not_found'];
 
@@ -121,8 +116,6 @@ function matchesFilter(follow: AudibleFollow, filter: AudibleLibraryFilter): boo
     case 'series':
     case 'book':
       return follow.kind === filter;
-    case 'upcoming':
-      return hasUpcoming(follow);
   }
 }
 

@@ -142,6 +142,33 @@ describe('HttpClient', () => {
     expect(health.isDown('radarr', 'radarr-1')).toBe(false);
   });
 
+  it('abandon par l’appelant (#624) : `aborted`, disjoncteur fermé, 499 sans journal d’erreur', async () => {
+    agent.get(ORIGIN).intercept({ path: '/api/v3/movie' }).reply(200, []).delay(500);
+    const controller = new AbortController();
+    const pending = rejection(
+      client().get('/api/v3/movie', undefined, { signal: controller.signal, timeoutMs: 2_000 }),
+    );
+    setTimeout(() => {
+      controller.abort();
+    }, 20);
+    const error = await pending;
+    expect(error.kind).toBe('aborted');
+    expect(error.unreachable).toBe(false);
+    expect(health.isDown('radarr', 'radarr-1')).toBe(false);
+    expect(toApiError(error).status).toBe(499);
+  });
+
+  it('signal non déclenché : le délai de l’appel reste appliqué', async () => {
+    agent.get(ORIGIN).intercept({ path: '/api/v3/movie' }).reply(200, []).delay(200);
+    const error = await rejection(
+      client().get('/api/v3/movie', undefined, {
+        signal: new AbortController().signal,
+        timeoutMs: 50,
+      }),
+    );
+    expect(error.kind).toBe('timeout');
+  });
+
   it('une réponse en erreur garde méthode, chemin, statut et message extrait', async () => {
     agent
       .get(ORIGIN)
@@ -272,6 +299,18 @@ describe('journal des appels en échec', () => {
       circuit: 'open',
     });
     expect(log.lines[1]?.obj).toMatchObject({ kind: 'circuit_open', circuit: 'open' });
+  });
+
+  it('abandon par l’appelant journalisé en debug seulement (#624)', async () => {
+    const log = recorder();
+    agent.get(ORIGIN).intercept({ path: '/x' }).reply(200, []).delay(500);
+    const controller = new AbortController();
+    controller.abort();
+    await rejection(
+      client({ logger: log.logger }).get('/x', undefined, { signal: controller.signal }),
+    );
+    expect(log.lines.map((line) => line.level)).toEqual(['debug']);
+    expect(log.lines[0]?.obj).toMatchObject({ kind: 'aborted', circuit: 'closed' });
   });
 
   it('JSON illisible journalisé', async () => {

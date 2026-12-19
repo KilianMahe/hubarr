@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Correspondances AniList → TVDB mémorisées de l'onglet « Saison d'animés »
 // (#610) : sélection gardée d'un aperçu à l'autre, « Mémoriser » d'une ligne
-// « à vérifier », badge et « Oublier » d'une ligne mémorisée, liste de toutes
-// les correspondances, lecture seule.
+// « à vérifier » (dans la fenêtre du choix, #633), badge et « Oublier » d'une
+// ligne mémorisée, liste de toutes les correspondances, lecture seule.
 import type { AnimeMapping, AnimeSeasonPreview } from '@hubarr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { VSelect } from 'vuetify/components';
+import AnimeManualMatchDialog from '../src/features/discover/AnimeManualMatchDialog.vue';
 import {
   candidateLabel,
   rowsByStatus,
@@ -14,7 +14,16 @@ import {
   mappingToSave,
   titleWithYear,
 } from '../src/features/discover/anime-season';
-import { click, mounted, open, PREVIEW, q, routes, row } from './anime-season-fixtures';
+import {
+  chooseCandidate,
+  click,
+  mounted,
+  open,
+  PREVIEW,
+  q,
+  routes,
+  row,
+} from './anime-season-fixtures';
 import { ADMIN, settle } from './helpers';
 
 afterEach(() => {
@@ -61,11 +70,6 @@ const AFTER_SAVE: AnimeSeasonPreview = {
       : item,
   ),
 };
-
-const candidateSelect = (wrapper: Awaited<ReturnType<typeof open>>['wrapper']) =>
-  wrapper
-    .findAllComponents(VSelect)
-    .find((item) => item.attributes('data-test') === 'anime-season-candidate');
 
 describe('correspondances mémorisées : logique', () => {
   it('titre avec année, correspondance à mémoriser pour le candidat choisi', () => {
@@ -126,15 +130,20 @@ describe('correspondances mémorisées : écran', () => {
     });
     const { wrapper } = await open();
     const remember = () =>
-      q('[data-test="anime-season-row-4"] [data-test="anime-season-remember"]');
-    expect(remember()?.hasAttribute('disabled')).toBe(true);
+      q('[data-test="anime-season-manual-dialog"] [data-test="anime-season-remember"]');
 
     // Décocher « Castle in the Clouds » : ce choix survit au nouvel aperçu.
     click('[data-test="anime-season-row-3"] button[aria-pressed]');
-    candidateSelect(wrapper)?.vm.$emit('update:modelValue', 91_005);
     await settle();
+    // « Mémoriser », dans la fenêtre du choix, s'active une fois la série choisie.
+    click('[data-test="anime-season-row-4"] [data-test="anime-season-manual-open"]');
+    await settle();
+    expect(remember()?.hasAttribute('disabled')).toBe(true);
+    click('[data-test="anime-season-manual-dialog"] [data-test="anime-season-manual-close"]');
+    await settle();
+    await chooseCandidate(4, 91_005);
     expect(remember()?.hasAttribute('disabled')).toBe(false);
-    click('[data-test="anime-season-row-4"] [data-test="anime-season-remember"]');
+    click('[data-test="anime-season-manual-dialog"] [data-test="anime-season-remember"]');
     await settle();
 
     const post = calls.find(
@@ -150,6 +159,8 @@ describe('correspondances mémorisées : écran', () => {
       year: 2027,
     });
     expect(post?.headers['x-csrf-token']).toBe('csrf-1');
+    // Mémorisée : la fenêtre se ferme.
+    expect(wrapper.findComponent(AnimeManualMatchDialog).props('modelValue')).toBe(false);
     expect(q('[data-test="toast-region"]')?.textContent).toContain('Match saved');
     // Aperçu relu : la ligne est passée dans « Nouvelles séries », cochée, avec son badge.
     const fresh = q('[data-test="anime-season-group-new"] [data-test="anime-season-row-4"]');
@@ -213,13 +224,13 @@ describe('correspondances mémorisées : écran', () => {
     expect(q('[data-test="anime-season-mappings-empty"]')).not.toBeNull();
   });
 
-  it('lecture seule : ni « Mémoriser », ni « Oublier »', async () => {
+  it('lecture seule : ni rapprochement manuel, ni « Oublier »', async () => {
     routes({
       'GET /api/decouverte/animes/anime': () => ({ body: WITH_MANUAL }),
       'GET /api/decouverte/animes/anime/mappings': () => ({ body: { items: [MAPPING] } }),
     });
     await open({ ...ADMIN, role: 'user', permissions: { 'sonarr:anime': 'read' } });
-    expect(q('[data-test="anime-season-remember"]')).toBeNull();
+    expect(q('[data-test="anime-season-manual-open"]')).toBeNull();
     expect(q('[data-test="anime-season-forget"]')).toBeNull();
     expect(q('[data-test="anime-season-manual-badge"]')).not.toBeNull();
     click('[data-test="anime-season-mappings-open"]');

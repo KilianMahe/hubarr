@@ -3,8 +3,9 @@
 // Tomes d'un suivi Audible sur la fiche (#532), sur le modèle des épisodes
 // d'une saison (`SeriesSeasons`) : pastille « T3 » à la couleur de l'état
 // (le libellé de l'état suit, l'information ne tient pas qu'à la couleur),
-// couverture, titre (lien vers la fiche du tome, `audible-book`), date ; actions du tome : « Chercher »
-// (chaîne « Livres audio », #510, tome disponible) et, avec Chaptarr, badge
+// couverture, titre (lien vers la fiche du tome, `audible-book`), date ; actions du tome : recherche
+// automatique et recherche interactive comme un épisode de Sonarr (chaîne
+// « Livres audio », #510, #628, tome disponible) et, avec Chaptarr, badge
 // « Dans Chaptarr » (lien vers la fiche) ou « Ajouter à Chaptarr ». Puce de
 // l'état du dernier téléchargement de la chaîne (#531) à côté de la date.
 // Suivi par tome (#533), comme les épisodes : signet « surveiller » en tête de
@@ -23,6 +24,7 @@ import {
   msBookmarkFill,
   msCheckCircle,
   msHeadphones,
+  msManageSearch,
   msSearch,
 } from '../../components/symbols';
 import { monitorRange } from '../series/series-detail';
@@ -35,8 +37,12 @@ const props = defineProps<{
   books: AudibleBook[];
   /** Chaptarr configuré et lisible : badge ou bouton d'ajout. */
   chaptarr: boolean;
-  /** Chaîne « Livres audio » prête et ouverte au compte. */
+  /** Chaîne « Livres audio » prête et ouverte au compte : recherche interactive. */
   audiobooks: boolean;
+  /** Envoi au client ouvert au compte : recherche automatique (#628). */
+  canDownload?: boolean;
+  /** Recherche automatique du tome en cours. */
+  searching?: (asin: string) => boolean;
   /** Suivi surveillé (#533) : sinon, le suivi des tomes est désactivé. */
   followMonitored: boolean;
   /** Changement de suivi en cours. */
@@ -45,6 +51,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   monitor: [asins: string[], monitored: boolean];
   search: [book: AudibleBook];
+  interactive: [book: AudibleBook];
   addChaptarr: [book: AudibleBook];
   showChaptarr: [id: number];
 }>();
@@ -56,7 +63,7 @@ function badge(book: AudibleBook): string | null {
   return book.sequence === null ? null : t('audible.book.badge', { sequence: book.sequence });
 }
 
-/** Le tome a au moins une action (« Chercher », BookOrbit ou Chaptarr). */
+/** Le tome a au moins une action (recherches, BookOrbit ou Chaptarr). */
 function hasActions(book: AudibleBook): boolean {
   return (
     (props.audiobooks && book.state === 'released') ||
@@ -158,15 +165,28 @@ function bookTitle(book: AudibleBook): string {
         </span>
       </div>
       <div v-if="hasActions(book)" class="audible-book__actions">
-        <v-btn
-          v-if="audiobooks && book.state === 'released'"
-          size="small"
-          variant="text"
-          :prepend-icon="msSearch"
-          data-test="audible-audiobook-search"
-          @click="emit('search', book)"
-          >{{ t('audiobooks.action.search') }}</v-btn
-        >
+        <template v-if="audiobooks && book.state === 'released'">
+          <v-btn
+            v-if="canDownload"
+            :icon="msSearch"
+            variant="text"
+            class="audible-book__action"
+            :loading="searching?.(book.asin) ?? false"
+            :aria-label="t('audiobooks.action.search')"
+            :title="t('audiobooks.action.search')"
+            data-test="audible-audiobook-search"
+            @click="emit('search', book)"
+          />
+          <v-btn
+            :icon="msManageSearch"
+            variant="text"
+            class="audible-book__action"
+            :aria-label="t('audiobooks.action.interactive')"
+            :title="t('audiobooks.action.interactive')"
+            data-test="audible-audiobook-interactive"
+            @click="emit('interactive', book)"
+          />
+        </template>
         <router-link
           v-if="book.bookorbitId != null"
           :to="{ name: 'bookorbit-book', params: { id: String(book.bookorbitId) } }"
@@ -296,6 +316,17 @@ function bookTitle(book: AudibleBook): string {
 }
 .audible-book__monitor {
   flex-shrink: 0;
+}
+/* Recherches du tome, comme celles d'un épisode (`SeriesSeasons`). */
+.audible-book__action.v-btn {
+  width: 40px;
+  height: 44px;
+  border-radius: 22px;
+  color: rgb(var(--v-theme-muted));
+}
+.audible-book__action:hover,
+.audible-book__action:focus-visible {
+  color: rgb(var(--v-theme-primary));
 }
 .audible-book__in-bookorbit {
   display: inline-flex;
