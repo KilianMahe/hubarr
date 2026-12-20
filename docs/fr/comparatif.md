@@ -3,7 +3,7 @@
 Hubarr n'est pas la seule interface self-hosted pour une stack média. Cette page le compare à deux projets proches : [Prismarr](https://github.com/Shoshuo/Prismarr), dont Hubarr s'inspire (voir `NOTICE.md`), et [StreamForge](https://github.com/ashveebee/streamforge). Le but est de vous aider à choisir l'outil qui convient à votre stack, pas de les classer : tous trois sont des logiciels libres, construits par des particuliers, et chacun fait des choix différents.
 
 ::: info Date et sources
-Comparatif réalisé le **19 décembre 2026**, avec Hubarr 2.8.0, Prismarr 1.4.0 (décembre 2026) et StreamForge 3.1.0 (décembre 2026). Il s'appuie sur le README, la documentation et les notes de version de chaque projet à cette date ; ces projets évoluent vite, vérifiez leurs pages avant de décider. Un tiret (—) signifie que la fonction n'est pas mentionnée dans le README du projet, pas qu'elle est impossible.
+Comparatif réalisé le **20 décembre 2026**, avec Hubarr 2.8.1, Prismarr 1.4.0 (décembre 2026) et StreamForge 3.1.0 (décembre 2026). Il s'appuie sur le README, la documentation et les notes de version de chaque projet à cette date ; ces projets évoluent vite, vérifiez leurs pages avant de décider. Un tiret (—) signifie que la fonction n'est pas mentionnée dans le README du projet, pas qu'elle est impossible.
 :::
 
 ## En un coup d'œil

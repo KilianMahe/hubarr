@@ -216,7 +216,7 @@ function pickLanguages(ids: number[]): void {
     </div>
 
     <v-row density="compact" class="mt-1">
-      <v-col cols="12" :md="service === 'radarr' ? 12 : 6">
+      <v-col cols="12">
         <v-autocomplete
           v-model:search="search"
           :model-value="mediaValue"
@@ -243,7 +243,7 @@ function pickLanguages(ids: number[]): void {
         />
       </v-col>
       <template v-if="service === 'sonarr'">
-        <v-col cols="4" md="2">
+        <v-col cols="12" sm="4">
           <v-select
             :model-value="row.seasonNumber"
             :items="seasonItems"
@@ -257,7 +257,7 @@ function pickLanguages(ids: number[]): void {
             @update:model-value="pickSeason($event)"
           />
         </v-col>
-        <v-col cols="8" md="4">
+        <v-col cols="12" sm="8">
           <v-select
             :model-value="row.episodeIds"
             :items="episodeItems"

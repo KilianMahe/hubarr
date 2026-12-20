@@ -213,6 +213,64 @@ function baseRoutes(extra: Record<string, FakeHandler>): Record<string, FakeHand
   };
 }
 
+const SONARR_SERVICES: BootstrapServices = {
+  states: { sonarr: { configured: true, disabled: false } },
+  instances: {
+    radarr: [],
+    sonarr: [{ slug: 'tv', name: 'TV', enabled: true, isDefault: true }],
+  },
+  sidebar: {},
+};
+
+/** Import Sonarr bloqué de la série 1 (téléchargement HASH5). */
+const SONARR_BLOCKED = {
+  id: 5,
+  seriesId: 1,
+  episodeId: 25,
+  seriesTitle: 'Show',
+  episode: 'S02E05',
+  size: 100,
+  sizeleft: 0,
+  status: 'completed',
+  trackedStatus: 'warning',
+  trackedState: 'importBlocked',
+  quality: 'WEBDL-1080p',
+  protocol: 'torrent',
+  eta: null,
+  indexer: null,
+  downloadId: 'HASH5',
+  outputPath: '/dl/Show',
+  downloadClient: null,
+  statusMessages: [],
+  infoUrl: null,
+};
+
+function episodeOf(id: number, seasonNumber: number, episodeNumber: number, title: string) {
+  return {
+    id,
+    seriesId: 1,
+    seasonNumber,
+    episodeNumber,
+    title,
+    airDate: null,
+    airDateUtc: null,
+    overview: null,
+    hasFile: false,
+    monitored: true,
+    episodeFileId: 0,
+    runtime: null,
+  };
+}
+
+/** Ouvre un `v-select` du dialogue et rend les titres de sa liste. */
+async function optionsOf(selector: string): Promise<string[]> {
+  const field = $(`${selector} .v-field`);
+  if (field === null) throw new Error(`introuvable : ${selector}`);
+  field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  await settle();
+  return $$('.v-overlay--active .v-list-item').map((item) => item.textContent.trim());
+}
+
 async function mountDashboard(services: BootstrapServices, routes: Record<string, FakeHandler>) {
   const fetch = fakeFetch(baseRoutes(routes));
   const { wrapper } = await mountApp('/tableau-de-bord', bootstrapOf({ user: ADMIN, services }));
@@ -362,40 +420,8 @@ describe('carte des files d’attente', () => {
   });
 
   it('Sonarr : épisodes reconnus cochés, import par épisodes', async () => {
-    const services: BootstrapServices = {
-      states: { sonarr: { configured: true, disabled: false } },
-      instances: {
-        radarr: [],
-        sonarr: [{ slug: 'tv', name: 'TV', enabled: true, isDefault: true }],
-      },
-      sidebar: {},
-    };
-    const { wrapper, fetch } = await mountDashboard(services, {
-      'GET /api/medias/tv/series/queue': () => ({
-        body: [
-          {
-            id: 5,
-            seriesId: 1,
-            episodeId: 25,
-            seriesTitle: 'Show',
-            episode: 'S02E05',
-            size: 100,
-            sizeleft: 0,
-            status: 'completed',
-            trackedStatus: 'warning',
-            trackedState: 'importBlocked',
-            quality: 'WEBDL-1080p',
-            protocol: 'torrent',
-            eta: null,
-            indexer: null,
-            downloadId: 'HASH5',
-            outputPath: '/dl/Show',
-            downloadClient: null,
-            statusMessages: [],
-            infoUrl: null,
-          },
-        ],
-      }),
+    const { wrapper, fetch } = await mountDashboard(SONARR_SERVICES, {
+      'GET /api/medias/tv/series/queue': () => ({ body: [SONARR_BLOCKED] }),
       'GET /api/medias/tv/series/quality-definitions': () => ({
         body: [{ id: 3, name: 'WEBDL-1080p' }],
       }),
@@ -433,6 +459,44 @@ describe('carte des files d’attente', () => {
     expect($('[data-test="queue-manage-error"]')?.textContent).toContain(
       t('dashboard.queue.manage.import_failed'),
     );
+  });
+
+  it('Sonarr : toutes les saisons de la série proposées, épisodes de la saison choisie', async () => {
+    const { wrapper } = await mountDashboard(SONARR_SERVICES, {
+      'GET /api/medias/tv/series/queue': () => ({ body: [SONARR_BLOCKED] }),
+      'GET /api/medias/tv/series/quality-definitions': () => ({
+        body: [{ id: 3, name: 'WEBDL-1080p' }],
+      }),
+      // Release S03E12 que Sonarr a lue comme 1x12.
+      'GET /api/medias/tv/series/queue/5/manual-import': () => ({
+        body: {
+          files: [
+            episodeFile({
+              seasonNumber: 1,
+              episodes: [{ id: 112, seasonNumber: 1, episodeNumber: 12, title: 'Twelve' }],
+            }),
+          ],
+        },
+      }),
+      'GET /api/medias/tv/series/1/episodes': () => ({
+        body: [
+          episodeOf(112, 1, 12, 'Twelve'),
+          episodeOf(211, 2, 11, 'Eleven'),
+          episodeOf(312, 3, 12, 'Hold Me Close'),
+        ],
+      }),
+    });
+    await wrapper.get('[data-test="queue-row-manage"]').trigger('click');
+    await settle();
+    const seasonTitle = (n: number) => t('dashboard.queue.manage.season_n', { n });
+    expect(await optionsOf('[data-test="manual-file-season"]')).toEqual([1, 2, 3].map(seasonTitle));
+    $$('.v-overlay--active .v-list-item')
+      .find((item) => item.textContent.trim() === seasonTitle(3))
+      ?.click();
+    await settle();
+    expect(await optionsOf('[data-test="manual-file-episodes"]')).toEqual([
+      'S03E12 — Hold Me Close',
+    ]);
   });
 });
 

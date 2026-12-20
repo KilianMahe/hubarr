@@ -7,8 +7,17 @@ SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
 # Fichiers générés par les conteneurs : propriété de l'utilisateur de l'hôte.
+# Sous Windows (Docker Desktop), les propriétaires des montages sont ignorés et
+# `id -u` de Git Bash renvoie un identifiant Windows (197609) : on garde 1000,
+# la valeur par défaut de compose.dev.yml, pour que `make` et `docker compose`
+# créent les volumes node_modules au même propriétaire.
+ifeq ($(OS),Windows_NT)
+export HOST_UID ?= 1000
+export HOST_GID ?= 1000
+else
 export HOST_UID ?= $(shell id -u)
 export HOST_GID ?= $(shell id -g)
+endif
 
 COMPOSE := docker compose -f compose.dev.yml
 PROD    := docker compose -f docker-compose.yml
