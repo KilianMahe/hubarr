@@ -17,26 +17,26 @@ Ouvrez `http://localhost:5173`. Le front (Vite) et l'API (`tsx watch`) se rechar
 
 ## Commandes
 
-| Commande                                     | Effet                                                                                       |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `make dev`, `make stack`, `make down`        | Environnement de développement (avec ou sans vraie stack)                                   |
-| `make install`                               | Installe les dépendances (après un changement de `package.json`)                            |
-| `make sh`                                    | Shell dans le conteneur `server`                                                            |
-| `make lint`, `make typecheck`, `make test`   | ESLint + Prettier, types, tests Vitest                                                      |
-| `make check-fast`                            | Lint + types de tout le dépôt                                                               |
-| `make check-staged`                          | Hook pre-commit : lint et format des fichiers indexés (avec cache), types incrémentaux      |
-| `make check`                                 | Lint + types + tests + licences                                                             |
-| `make scan`                                  | Analyse Trivy des vulnérabilités des dépendances et de l'image `hubarr:local`, à la demande |
-| `make e2e`                                   | Build de l'image puis Playwright en desktop et mobile (`GREP=motif` pour filtrer)           |
-| `make screenshots`                           | Régénère les captures de la documentation et du README                                      |
-| `make build`, `make prod`                    | Image `hubarr:local` et lancement comme en production                                       |
-| `make db-generate NAME=…`, `make db-migrate` | Migration Drizzle depuis `schema.ts`, application                                           |
-| `make openapi SERVICE=radarr`                | Régénère les types d'un service depuis sa spécification OpenAPI                             |
-| `make docs`                                  | Build de la documentation                                                                   |
-| `make publish VERSION=x.y.z`                 | Construit et pousse `naroner/hubarr:x.y.z` et `latest` (amd64 + arm64) sur Docker Hub       |
-| `make smoke-arm64`                           | Démarre l'image arm64 sous émulation QEMU et vérifie sa santé                               |
-| `make release VERSION=x.y.z`                 | Prépare une version (voir plus bas)                                                         |
-| `make help`                                  | Toutes les cibles                                                                           |
+| Commande                                     | Effet                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `make dev`, `make stack`, `make down`        | Environnement de développement (avec ou sans vraie stack)                                     |
+| `make install`                               | Installe les dépendances (après un changement de `package.json`)                              |
+| `make sh`                                    | Shell dans le conteneur `server`                                                              |
+| `make lint`, `make typecheck`, `make test`   | ESLint + Prettier, types, tests Vitest                                                        |
+| `make check-fast`                            | Lint + types de tout le dépôt                                                                 |
+| `make check-staged`                          | Hook pre-commit : lint et format des fichiers indexés (avec cache), types incrémentaux        |
+| `make check`                                 | Lint + types + tests + licences                                                               |
+| `make scan`                                  | Analyse Trivy des vulnérabilités des dépendances et de l'image `hubarr:local`, à la demande   |
+| `make e2e`                                   | Build de l'image puis Playwright en desktop et mobile (`GREP=motif` pour filtrer)             |
+| `make screenshots`                           | Régénère les captures de la documentation et du README                                        |
+| `make build`, `make prod`                    | Image `hubarr:local` et lancement comme en production                                         |
+| `make db-generate NAME=…`, `make db-migrate` | Migration Drizzle depuis `schema.ts`, application                                             |
+| `make openapi SERVICE=radarr`                | Régénère les types d'un service depuis sa spécification OpenAPI                               |
+| `make docs`                                  | Build de la documentation                                                                     |
+| `make publish VERSION=x.y.z`                 | Construit et pousse `ghcr.io/kilianmahe/hubarr:x.y.z` et `latest` (amd64 + arm64) sur ghcr.io |
+| `make smoke-arm64`                           | Démarre l'image arm64 sous émulation QEMU et vérifie sa santé                                 |
+| `make release VERSION=x.y.z`                 | Prépare une version (voir plus bas)                                                           |
+| `make help`                                  | Toutes les cibles                                                                             |
 
 ## Conventions
 
@@ -102,11 +102,10 @@ make release VERSION=1.2.0
 
 La cible vérifie que vous êtes sur `main` avec un arbre propre, lance `make e2e` (la CI ne lance pas les tests de bout en bout : c'est leur passage complet avant une version), reporte la section « Non publié » du `CHANGELOG.md` sous la nouvelle version, régénère les liens de comparaison du bas du `CHANGELOG.md` (`tools/changelog-links.sh` : `[Unreleased]` par rapport à la nouvelle version, chaque version par rapport à la précédente), puis crée le commit (qui inclut aussi les captures de référence Playwright que `make e2e` vient de régénérer dans `e2e/playwright/screenshots`) et le tag `v1.2.0`. Elle ne lance pas `make check`, que la CI a déjà passé sur la pull request fusionnée dans `main`, et ne construit pas l'image de la version, que la CI construit elle-même (`make prod` construit `hubarr:local` pour essayer la version en local).
 
-Le push du tag (`git push origin main --follow-tags`) lance la chaîne de publication de la CI du projet, qui publie tout : l'image Docker Hub (`1.2.0`, et `latest` sauf pour une préversion comme `1.2.0-rc.1`, pour amd64 et arm64, après un test de fumée de l'image arm64 sous émulation), le dépôt public GitHub, la release GitHub et la description Docker Hub. Elle vérifie d'abord que le tag est sur `main`, que `package.json` et `CHANGELOG.md` portent la version, que le commit de version ne change que ce que change `make release`, et que le job `check` est passé sur le commit de `main` dont il part. Chaque étape peut être relancée sans risque : une version déjà sur GitHub est laissée telle quelle et la page de release est mise à jour. Un tag contenant `dryrun` (par exemple `v0.0.0-dryrun.1`), lui aussi sur un commit de `main`, déroule la même chaîne sans rien publier : il construit l'image des deux architectures, teste celle d'arm64, vérifie la connexion à Docker Hub et l'accès en écriture à GitHub, et affiche les notes de version.
+Le push du tag (`git push origin main --follow-tags`) lance la chaîne de publication de la CI du projet, qui publie tout : l'image GitHub Container Registry (`1.2.0`, et `latest` sauf pour une préversion comme `1.2.0-rc.1`, pour amd64 et arm64, après un test de fumée de l'image arm64 sous émulation), le dépôt public GitHub et la release GitHub. Elle vérifie d'abord que le tag est sur `main`, que `package.json` et `CHANGELOG.md` portent la version, que le commit de version ne change que ce que change `make release`, et que le job `check` est passé sur le commit de `main` dont il part. Chaque étape peut être relancée sans risque : une version déjà sur GitHub est laissée telle quelle et la page de release est mise à jour. Un tag contenant `dryrun` (par exemple `v0.0.0-dryrun.1`), lui aussi sur un commit de `main`, déroule la même chaîne sans rien publier : il construit l'image des deux architectures, teste celle d'arm64, vérifie la connexion à ghcr.io et l'accès en écriture à GitHub, et affiche les notes de version.
 
 Les mêmes étapes se lancent aussi à la main :
 
-- `make publish VERSION=1.2.0` : Docker Hub, amd64 et arm64 dans une même image multi-architecture (`DRY_RUN=1` construit sans pousser). Sur une machine amd64, arm64 demande l'émulation QEMU, enregistrée une fois par machine : `docker run --privileged --rm tonistiigi/binfmt --install arm64` ;
+- `make publish VERSION=1.2.0` : GitHub Container Registry (connexion préalable par `docker login ghcr.io`, jeton de portée `write:packages`), amd64 et arm64 dans une même image multi-architecture (`DRY_RUN=1` construit sans pousser). Sur une machine amd64, arm64 demande l'émulation QEMU, enregistrée une fois par machine : `docker run --privileged --rm tonistiigi/binfmt --install arm64` ;
 - `make publish-github VERSION=1.2.0` : dépôt public GitHub, un commit par version (en SSH avec le remote `github`, ou en HTTPS avec `GITHUB_PUSH_TOKEN` ; `DRY_RUN=1` vérifie l'accès sans pousser) ;
 - `GITHUB_TOKEN=… make github-release VERSION=1.2.0` : page de release GitHub à partir du changelog (`DRY_RUN=1` pour un aperçu) ;
-- `DOCKERHUB_TOKEN=… make dockerhub-description` (jeton de portée « Read, Write, Delete ») : description Docker Hub depuis `docker/DOCKERHUB.md`.

@@ -1,6 +1,8 @@
 # Installation
 
-Hubarr wird als Docker-Image auf Docker Hub veröffentlicht: [`naroner/hubarr`](https://hub.docker.com/r/naroner/hubarr).
+Hubarr wird als Docker-Image in der GitHub Container Registry veröffentlicht: [`ghcr.io/kilianmahe/hubarr`](https://github.com/KilianMahe/hubarr/pkgs/container/hubarr).
+
+> **Umstieg von Docker Hub:** Das Image `naroner/hubarr` auf Docker Hub endet mit 2.8.1. Ersetze es in deiner Compose-Datei durch `ghcr.io/kilianmahe/hubarr` und führe dann `docker compose pull && docker compose up -d` aus; dein Datenvolume bleibt unverändert.
 
 ## Voraussetzungen
 
@@ -16,7 +18,7 @@ name: hubarr
 
 services:
   hubarr:
-    image: naroner/hubarr:latest
+    image: ghcr.io/kilianmahe/hubarr:latest
     container_name: hubarr
     restart: unless-stopped
     environment:
@@ -44,12 +46,12 @@ Ohne Compose:
 ```sh
 docker run -d --name hubarr --restart unless-stopped \
   -p 7070:7070 -v hubarr_data:/data -e TZ=Europe/Paris \
-  -e PUID=$(id -u) -e PGID=$(id -g) naroner/hubarr:latest
+  -e PUID=$(id -u) -e PGID=$(id -g) ghcr.io/kilianmahe/hubarr:latest
 ```
 
 Hubarr antwortet unter `http://<dein-server>:7070`. Für HTTPS-Zugriff von außen siehe [Reverse Proxy und Fernzugriff](./reverse-proxy.md). Das Volume `hubarr_data` enthält die Datenbank, ihre Sicherung und die Avatare. Um diese Dateien in einem Host-Ordner zu behalten, ersetze es durch `./data:/data`: Beim Start übergibt Hubarr `/data` an den Benutzer `PUID` und die Gruppe `PGID` (standardmäßig 1000) und läuft dann unter dieser Identität; setze deine eigene (`id -u`, `id -g`), damit die Dateien dir gehören. Mit `user:` in Compose startet Hubarr direkt als dieser Benutzer, ohne etwas zu ändern. Die Datenbank enthält die API-Schlüssel der Dienste: Hubarr hält sie nur für ihren Eigentümer lesbar und legt seine anderen Dateien ohne Zugriff für andere Benutzer des Hosts an. Vermeide `PUID=0` oder `PGID=0`, die den Server als root ausführen (Hubarr warnt beim Start davor).
 
-Um eine Version festzulegen, ersetze `latest` durch ihre Nummer (`naroner/hubarr:1.0.0`); die Versionen sind im [CHANGELOG](https://github.com/KilianMahe/hubarr/blob/main/CHANGELOG.md) aufgeführt.
+Um eine Version festzulegen, ersetze `latest` durch ihre Nummer (`ghcr.io/kilianmahe/hubarr:1.0.0`); die Versionen sind im [CHANGELOG](https://github.com/KilianMahe/hubarr/blob/main/CHANGELOG.md) aufgeführt.
 
 ## Umgebungsvariablen
 
@@ -90,4 +92,4 @@ cd hubarr
 make build
 ```
 
-`make build` erzeugt das Image `hubarr:local` (verwende es anstelle von `naroner/hubarr:latest`). Der Build prüft, dass die nativen Module (SQLite, argon2) im finalen Image laden, und schlägt andernfalls fehl. Aktualisieren: `git pull && make build`, dann `docker compose up -d`.
+`make build` erzeugt das Image `hubarr:local` (verwende es anstelle von `ghcr.io/kilianmahe/hubarr:latest`). Der Build prüft, dass die nativen Module (SQLite, argon2) im finalen Image laden, und schlägt andernfalls fehl. Aktualisieren: `git pull && make build`, dann `docker compose up -d`.

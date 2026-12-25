@@ -416,6 +416,7 @@ export * from './schemas/storage-forecast';
 export * from './schemas/weekly-digest';
 export * from './constants/service-releases';
 export * from './schemas/app-update';
+export * from './schemas/github-releases';
 export * from './schemas/stalled';
 export * from './schemas/cleanup';
 export * from './schemas/orphans';

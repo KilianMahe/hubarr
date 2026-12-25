@@ -25,7 +25,7 @@ Hubarr legge `/proc`, `/sys` e il suo cgroup, che ogni container può leggere. A
 ```yaml
 services:
   hubarr:
-    image: naroner/hubarr:latest
+    image: ghcr.io/kilianmahe/hubarr:latest
     network_mode: host # network of the machine on the Host page
     volumes:
       - hubarr_data:/data

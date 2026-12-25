@@ -21,10 +21,10 @@
 # `make smoke-arm64` teste l'image arm64 par émulation).
 # La publication suit le push du tag (`git push origin main --follow-tags`) :
 # la CI Forgejo (`.forgejo/workflows/release.yml`) attend le `check` vert du
-# commit, pousse l'image sur Docker Hub, publie le dépôt public GitHub, la
-# release et la description Docker Hub. À la main, à défaut : `make publish`
-# (construit et pousse l'image amd64 + arm64), `make publish-github`,
-# `make github-release` et `make dockerhub-description`.
+# commit, pousse l'image sur ghcr.io, publie le dépôt public GitHub et la
+# release. À la main, à défaut : `make publish`
+# (construit et pousse l'image amd64 + arm64), `make publish-github`
+# et `make github-release`.
 set -eu
 
 VERSION="${1:-}"

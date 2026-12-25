@@ -21,6 +21,7 @@ import {
   msSettingsBackupRestore,
   msSubtitles,
   msTranslate,
+  msUpdate,
 } from '../../components/symbols';
 import type { RouteLocationRaw } from 'vue-router';
 
@@ -55,6 +56,12 @@ export const SETTINGS_SECTIONS = [
     group: 'automation',
     labelKey: 'admin.nav.monitoring',
     icon: msMonitorHeart,
+  },
+  {
+    id: 'github-releases',
+    group: 'automation',
+    labelKey: 'admin.nav.github_releases',
+    icon: msUpdate,
   },
   {
     id: 'notifications',

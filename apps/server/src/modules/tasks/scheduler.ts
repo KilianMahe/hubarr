@@ -2,7 +2,7 @@
 // Planificateur des tâches de Hubarr (Paramètres › Tâches planifiées).
 //
 // Chaque tâche a ses réglages (`task_<id>` : activation, horaire ; désactivée
-// par défaut, sauf `audiobook_import` et `audiobook_search`) et son dernier
+// par défaut, sauf `audiobook_import`, `audiobook_search` et `github_releases`) et son dernier
 // passage (`task_<id>_last_run`) dans la table `setting`. Deux horaires :
 // - `interval` : la tâche repasse `intervalMinutes` après la fin du passage
 //   précédent, ou après l'enregistrement de ses réglages ; un redémarrage de
@@ -52,6 +52,8 @@ const RUNNERS: Record<ScheduledTaskId, TaskRunner> = {
   audiobook_import: (app) => app.audiobookImports.tick(true),
   // Idem pour la recherche automatique des livres audio (#512).
   audiobook_search: (app) => app.audiobookSearch.tick(true),
+  // Veille des releases GitHub (Vikunja #287).
+  github_releases: (app) => app.githubReleases.run(),
 };
 
 const configKey = (id: ScheduledTaskId) => `task_${id}` as const;

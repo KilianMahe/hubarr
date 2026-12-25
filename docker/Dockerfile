@@ -90,6 +90,9 @@ RUN --mount=type=cache,id=hubarr-pnpm,target=/pnpm-store \
 # ---------------------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS runtime
 ARG HUBARR_VERSION=0.0.0-local
+# Dépôt source de l'image : relie le paquet ghcr.io au dépôt GitHub public.
+LABEL org.opencontainers.image.source="https://github.com/KilianMahe/hubarr" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
 # `hubarr <commande>` : CLI d'administration (`docker exec -it hubarr hubarr user:reset-password <email>`),
 # exécutée sous PUID:PGID comme le serveur pour ne pas créer de fichiers root dans /data.
 # su-exec : abandon des droits root au démarrage (PUID/PGID, docker/entrypoint.sh).

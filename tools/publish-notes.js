@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pages publiques d'une version, avec des jetons fournis par l'environnement
+// Page publique d'une version, avec des jetons fournis par l'environnement
 // (jamais écrits dans le dépôt ni dans la commande) :
 //
 //   node tools/publish-notes.js github-release 1.0.0   (GITHUB_TOKEN)
@@ -8,18 +8,13 @@
 //     (DRY_RUN=1 : affiche les notes, celles d'« Unreleased » si la version
 //     n'a pas encore sa section, et vérifie le droit d'écriture du jeton
 //     s'il est fourni, sans rien publier) ;
-//   node tools/publish-notes.js dockerhub              (DOCKERHUB_TOKEN)
-//     met à jour la description du dépôt Docker Hub (docker/DOCKERHUB.md)
-//     (DRY_RUN=1 : vérifie seulement la connexion).
 //
-// Cibles : `make github-release VERSION=x.y.z`, `make dockerhub-description`.
+// Cibles : `make github-release VERSION=x.y.z`.
 
 import { readFileSync } from 'node:fs';
 
 const GITHUB_REPO = process.env.GITHUB_REPO || 'KilianMahe/hubarr';
-const DOCKER_REPO = process.env.DOCKER_REPO || 'naroner/hubarr';
-const SHORT_DESCRIPTION =
-  'Self-hosted dashboard for your media stack: Radarr, Sonarr, Prowlarr, Seerr, download clients…';
+const DOCKER_REPO = process.env.DOCKER_REPO || 'ghcr.io/kilianmahe/hubarr';
 
 function fail(message) {
   console.error(message);
@@ -115,41 +110,6 @@ See the [installation guide](https://github.com/${GITHUB_REPO}/blob/${tag}/docs/
   console.log(`Release GitHub : ${release.html_url}`);
 }
 
-async function dockerHub() {
-  const token = requireEnv(
-    'DOCKERHUB_TOKEN',
-    'jeton d’accès Docker Hub de portée « Read, Write, Delete » (seule portée qui autorise la description)',
-  );
-  const username = process.env.DOCKERHUB_USERNAME || DOCKER_REPO.split('/')[0];
-  const login = await call(
-    'https://hub.docker.com/v2/users/login/',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password: token }),
-    },
-    'Connexion à Docker Hub',
-  );
-  if (process.env.DRY_RUN === '1') {
-    console.log(`Essai : connexion à Docker Hub réussie (${username}), description non modifiée.`);
-    return;
-  }
-  await call(
-    `https://hub.docker.com/v2/repositories/${DOCKER_REPO}/`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `JWT ${login.token}` },
-      body: JSON.stringify({
-        description: SHORT_DESCRIPTION,
-        full_description: readFileSync('docker/DOCKERHUB.md', 'utf8'),
-      }),
-    },
-    'Mise à jour de la description (portée « Read, Write, Delete » requise)',
-  );
-  console.log(`Description Docker Hub à jour : https://hub.docker.com/r/${DOCKER_REPO}`);
-}
-
 const [command, version] = process.argv.slice(2);
 if (command === 'github-release' && version) await githubRelease(version);
-else if (command === 'dockerhub') await dockerHub();
-else fail('usage : node tools/publish-notes.js github-release <version> | dockerhub');
+else fail('usage : node tools/publish-notes.js github-release <version>');

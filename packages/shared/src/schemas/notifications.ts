@@ -34,6 +34,7 @@ export const NOTIFICATION_EVENTS = [
   'audiobook_import_failed',
   'audiobook_download_started',
   'audiobook_not_found',
+  'github_release',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
@@ -233,6 +234,14 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
     enabled: true,
     severity: 'warning',
     tags: ['mag'],
+    repeatMinutes: 30 * DAY,
+  },
+  // Veille des releases GitHub (Vikunja #287) : une fois par release d'un dépôt suivi.
+  github_release: {
+    priority: 3,
+    enabled: true,
+    severity: 'info',
+    tags: ['package'],
     repeatMinutes: 30 * DAY,
   },
 };

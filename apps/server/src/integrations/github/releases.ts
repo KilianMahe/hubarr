@@ -8,6 +8,8 @@
 // garde 6 h en cache et n'en fait aucun si l'option est désactivée. L'origine
 // est fixe en production ; `HUBARR_GITHUB_API_URL` la remplace pour les tests
 // de bout en bout (faux GitHub, le conteneur E2E n'a pas accès à Internet).
+// Veille des releases (Vikunja #287) : dernière release d'un dépôt quelconque,
+// avec le jeton facultatif de l'admin.
 // Lève en cas d'échec : l'appelant garde la valeur précédente.
 
 import { compareVersions, parseVersion, type ReleaseSource } from '@hubarr/shared';
@@ -38,10 +40,22 @@ export interface LatestRelease {
 
 export interface GithubDeps {
   dispatcher?: Dispatcher | undefined;
+  /** Jeton GitHub (veille des releases) : 5 000 requêtes par heure au lieu de 60. */
+  token?: string | undefined;
 }
 
 export class GithubError extends Error {
   override readonly name = 'GithubError';
+
+  constructor(
+    message: string,
+    /** Statut HTTP de GitHub, absent pour une panne réseau ou une réponse illisible. */
+    readonly status?: number,
+    /** Limite de l'API atteinte (403 ou 429 avec `x-ratelimit-remaining: 0`). */
+    readonly rateLimited = false,
+  ) {
+    super(message);
+  }
 }
 
 async function getJson(path: string, deps: GithubDeps): Promise<unknown> {
@@ -51,6 +65,9 @@ async function getJson(path: string, deps: GithubDeps): Promise<unknown> {
       accept: 'application/vnd.github+json',
       'user-agent': 'Hubarr',
       'x-github-api-version': '2022-11-28',
+      ...(deps.token === undefined || deps.token === ''
+        ? {}
+        : { authorization: `Bearer ${deps.token}` }),
     },
     dispatcher: deps.dispatcher ?? defaultDispatcher(),
     headersTimeout: GITHUB_TIMEOUT_MS,
@@ -59,7 +76,10 @@ async function getJson(path: string, deps: GithubDeps): Promise<unknown> {
   });
   if (response.statusCode !== 200) {
     await response.body.dump();
-    throw new GithubError(`GitHub ${path} : HTTP ${String(response.statusCode)}`);
+    const status = response.statusCode;
+    const rateLimited =
+      status === 429 || (status === 403 && response.headers['x-ratelimit-remaining'] === '0');
+    throw new GithubError(`GitHub ${path} : HTTP ${String(status)}`, status, rateLimited);
   }
   let text: string;
   try {
@@ -139,7 +159,7 @@ export async function latestReleaseDetails(
     release = await getJson(`/repos/${repo}/releases/latest`, deps);
   } catch (error) {
     // 404 : le dépôt n'a encore aucune release publiée.
-    if (error instanceof GithubError && error.message.endsWith('HTTP 404')) return null;
+    if (error instanceof GithubError && error.status === 404) return null;
     throw error;
   }
   if (!isRecord(release) || typeof release.tag_name !== 'string') return null;
@@ -161,5 +181,51 @@ export async function latestReleaseDetails(
     notes: typeof release.body === 'string' ? release.body.slice(0, RELEASE_NOTES_MAX_LENGTH) : '',
     publishedAt,
     prerelease: release.prerelease === true || release.draft === true,
+  };
+}
+
+/** Dernière release d'un dépôt suivi (veille des releases GitHub). */
+export interface WatchedRelease {
+  tag: string;
+  /** Nom de la release, vide s'il n'en a pas. */
+  name: string;
+  url: string;
+  publishedAt: string | null;
+}
+
+/**
+ * Dernière release publiée d'un dépôt quelconque (veille des releases,
+ * Vikunja #287) : `null` si le dépôt existe sans release. Lève une
+ * `GithubError` (statut 404) si le dépôt est introuvable.
+ */
+export async function watchedRelease(
+  repo: string,
+  deps: GithubDeps = {},
+): Promise<WatchedRelease | null> {
+  let release: unknown;
+  try {
+    release = await getJson(`/repos/${repo}/releases/latest`, deps);
+  } catch (error) {
+    if (!(error instanceof GithubError) || error.status !== 404) throw error;
+    // 404 : dépôt sans release, ou dépôt introuvable (la seconde lève à son tour).
+    await getJson(`/repos/${repo}`, deps);
+    return null;
+  }
+  if (!isRecord(release) || typeof release.tag_name !== 'string') {
+    throw new GithubError(`GitHub ${repo} : release illisible`);
+  }
+  const tag = release.tag_name;
+  const publishedAt =
+    typeof release.published_at === 'string' && !Number.isNaN(Date.parse(release.published_at))
+      ? new Date(release.published_at).toISOString()
+      : null;
+  return {
+    tag,
+    name: typeof release.name === 'string' ? release.name.trim().slice(0, 200) : '',
+    url:
+      typeof release.html_url === 'string' && release.html_url.startsWith('https://github.com/')
+        ? release.html_url
+        : `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`,
+    publishedAt,
   };
 }

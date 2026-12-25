@@ -11,9 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue" alt="Licence AGPL-3.0-or-later" /></a>
-  <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/v/naroner/hubarr?label=docker%20hub&sort=semver" alt="Docker Hub" /></a>
-  <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/pulls/naroner/hubarr?label=t%C3%A9l%C3%A9chargements" alt="Téléchargements Docker" /></a>
-  <a href="https://hub.docker.com/r/naroner/hubarr/tags"><img src="https://img.shields.io/docker/image-size/naroner/hubarr/latest?label=taille%20de%20l%27image" alt="Taille de l’image Docker" /></a>
+  <a href="https://github.com/KilianMahe/hubarr/pkgs/container/hubarr"><img src="https://img.shields.io/github/v/release/KilianMahe/hubarr?label=ghcr.io&sort=semver" alt="Image sur ghcr.io" /></a>
   <a href="https://github.com/KilianMahe/hubarr/commits/main"><img src="https://img.shields.io/github/last-commit/KilianMahe/hubarr?label=dernier%20commit" alt="Dernier commit" /></a>
   <img src="https://img.shields.io/badge/langues-FR%20%7C%20EN%20%7C%20ES%20%7C%20DE%20%7C%20IT%20%7C%20PT-6366f1" alt="Français, anglais, espagnol, allemand, italien et portugais" />
 </p>
@@ -92,14 +90,16 @@ Et par rapport aux projets proches ? Voir le [comparatif avec Prismarr et Stream
 
 ## Installation
 
-L'image est publiée sur Docker Hub : [`naroner/hubarr`](https://hub.docker.com/r/naroner/hubarr), pour amd64 et arm64 (Raspberry Pi 4/5 avec un système 64 bits, Apple Silicon, NAS arm64). Avec Docker Compose (voir [`docker-compose.example.yml`](docker-compose.example.yml)) :
+L'image est publiée sur GitHub Container Registry : [`ghcr.io/kilianmahe/hubarr`](https://github.com/KilianMahe/hubarr/pkgs/container/hubarr), pour amd64 et arm64 (Raspberry Pi 4/5 avec un système 64 bits, Apple Silicon, NAS arm64). Avec Docker Compose (voir [`docker-compose.example.yml`](docker-compose.example.yml)) :
+
+> **Depuis Docker Hub :** l'image `naroner/hubarr` de Docker Hub s'arrête à la 2.8.1. Remplacez-la par `ghcr.io/kilianmahe/hubarr` dans votre fichier Compose, puis `docker compose pull && docker compose up -d` ; votre volume de données reste tel quel.
 
 ```yaml
 name: hubarr
 
 services:
   hubarr:
-    image: naroner/hubarr:latest
+    image: ghcr.io/kilianmahe/hubarr:latest
     container_name: hubarr
     restart: unless-stopped
     environment:

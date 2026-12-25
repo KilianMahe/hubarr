@@ -15,6 +15,7 @@ export const SCHEDULED_TASK_IDS = [
   'plex_episode_tba_refresh',
   'audiobook_import',
   'audiobook_search',
+  'github_releases',
 ] as const;
 export type ScheduledTaskId = (typeof SCHEDULED_TASK_IDS)[number];
 export const scheduledTaskIdSchema = z.enum(SCHEDULED_TASK_IDS);
@@ -39,7 +40,7 @@ export const scheduledTaskTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\
 /** Jour d'un passage hebdomadaire, comme `Date.getDay()` : 0 = dimanche, 1 = lundi… 6 = samedi. */
 export const scheduledTaskWeekdaySchema = z.number().int().min(0).max(6);
 
-/** Réglages d'une tâche ; désactivée par défaut, sauf `audiobook_import` et `audiobook_search`. */
+/** Réglages d'une tâche ; désactivée par défaut, sauf `audiobook_import`, `audiobook_search` et `github_releases`. */
 export const scheduledTaskConfigSchema = z.object({
   enabled: z.boolean(),
   mode: scheduledTaskModeSchema,
@@ -61,12 +62,22 @@ export const storedScheduledTaskConfigSchema = scheduledTaskConfigSchema.partial
  * `plex_metadata_refresh` (chaque jour à minuit), `plex_episode_tba_refresh`
  * (chaque lundi à 03:00), `audiobook_import` (#541, active toutes les 15 min :
  * l'import automatique ne fait rien tant que l'import dans BookOrbit n'est pas
- * réglé, et son sondeur de 2 min suit l'activation de la tâche) et
+ * réglé, et son sondeur de 2 min suit l'activation de la tâche),
  * `audiobook_search` (#512, active toutes les heures : ne fait rien tant que la
  * chaîne « Livres audio » n'est pas réglée ; passe aussi après chaque relevé
- * Audible).
+ * Audible) et `github_releases` (Vikunja #287, active chaque jour à 09:00 : ne
+ * fait rien tant qu'aucun dépôt n'est suivi).
  */
 export function defaultScheduledTaskConfig(id: ScheduledTaskId): ScheduledTaskConfig {
+  if (id === 'github_releases') {
+    return {
+      enabled: true,
+      mode: 'daily',
+      intervalMinutes: 1440,
+      dailyTime: '09:00',
+      weeklyDay: 1,
+    };
+  }
   if (id === 'audiobook_search') {
     return {
       enabled: true,
@@ -106,7 +117,7 @@ export function defaultScheduledTaskConfig(id: ScheduledTaskId): ScheduledTaskCo
 /** Bilan du dernier passage. */
 export const scheduledTaskRunSchema = z.object({
   at: z.iso.datetime(),
-  /** Éléments traités (séries actualisées pour `sonarr_tba_refresh`, téléchargements importés pour `arr_auto_import`, suggestions pour `cleanup_suggestions`, entrées pour `orphan_files`, films et épisodes actualisés pour `plex_metadata_refresh`, épisodes en TBA actualisés pour `plex_episode_tba_refresh`, livres dont l'import dans BookOrbit est lancé pour `audiobook_import`, tomes envoyés au client pour `audiobook_search`). */
+  /** Éléments traités (séries actualisées pour `sonarr_tba_refresh`, téléchargements importés pour `arr_auto_import`, suggestions pour `cleanup_suggestions`, entrées pour `orphan_files`, films et épisodes actualisés pour `plex_metadata_refresh`, épisodes en TBA actualisés pour `plex_episode_tba_refresh`, livres dont l'import dans BookOrbit est lancé pour `audiobook_import`, tomes envoyés au client pour `audiobook_search`, nouvelles releases pour `github_releases`). */
   processed: z.number().int().nonnegative(),
   /** Instances injoignables pendant le passage. */
   failed: z.array(z.string()),

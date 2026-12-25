@@ -1629,6 +1629,7 @@
       "playback_alerts": "Alertas de reproducción",
       "audit": "Registro de actividad",
       "monitoring": "Monitorización",
+      "github_releases": "Releases de GitHub",
       "group_services": "Servicios",
       "group_automation": "Automatización",
       "cleanup": "Limpieza",
@@ -2206,6 +2207,11 @@
         "title": "Búsqueda de audiolibros",
         "description": "Busca en Prowlarr los libros de Audible seguidos que ya han salido y faltan (no están en BookOrbit, sin descarga en curso) y envía la mejor versión al cliente de descarga: sin motivo de rechazo y con una puntuación de al menos 60. Sin versión aceptable, vuelve a intentarlo tras 6 horas, tras 24 horas y luego una vez al día durante 30 días. También se ejecuta tras cada comprobación de Audible, 10 libros como máximo por pasada. Solo se buscan los libros seguidos por cuentas autorizadas a descargar. No hace nada mientras la cadena de audiolibros no esté configurada.",
         "processed": "{count, plural, =0 {ninguna descarga iniciada} one {# descarga iniciada} other {# descargas iniciadas}}"
+      },
+      "github_releases": {
+        "title": "Releases de GitHub",
+        "description": "Lee la última release de cada repositorio seguido en Ajustes › Automatizaciones › Releases de GitHub y envía la notificación «Nueva release de GitHub» por cada nueva. No hace nada mientras no se siga ningún repositorio.",
+        "processed": "{count, plural, =0 {ninguna release nueva} one {# release nueva} other {# releases nuevas}}"
       }
     },
     "notifications": {
@@ -2336,6 +2342,10 @@
         "audiobook_not_found": {
           "label": "Ninguna versión de audiolibro encontrada",
           "hint": "La cadena de audiolibros no encontró ninguna versión aceptable de un libro de Audible seguido en su primer intento. Sigue intentándolo durante 30 días."
+        },
+        "github_release": {
+          "label": "Nueva release de GitHub",
+          "hint": "Un repositorio seguido en Releases de GitHub ha publicado una nueva release."
         }
       },
       "saved": "Canal guardado",
@@ -2619,6 +2629,56 @@
         "missing": "Carpeta no encontrada: ¿está montado el volumen en el contenedor de Hubarr?",
         "not_directory": "Esta ruta es un archivo, no una carpeta.",
         "unreadable": "Hubarr no puede leer esta carpeta (permisos)."
+      }
+    },
+    "github_releases": {
+      "title": "Releases de GitHub",
+      "description": "Sigue repositorios públicos de GitHub: Hubarr lee su última release una vez al día y envía una notificación por cada nueva (sin preversiones ni borradores). La primera comprobación de un repositorio solo registra su release actual.",
+      "repos_title": "Repositorios seguidos",
+      "add_label": "Repositorio",
+      "add_placeholder": "owner/repo o https://github.com/owner/repo",
+      "add": "Seguir",
+      "added": "Repositorio seguido",
+      "removed": "Repositorio ya no seguido",
+      "empty": "Todavía no se sigue ningún repositorio.",
+      "published": "{tag}, publicada el {date}",
+      "no_release": "Ninguna release publicada",
+      "never_checked": "Aún no comprobado",
+      "checked_at": "comprobado el {date}",
+      "paused": "En pausa",
+      "enabled": "Seguir {repo}",
+      "remove": "Dejar de seguir {repo}",
+      "check": "Comprobar ahora",
+      "checked": "Repositorios comprobados",
+      "test": "Enviar una prueba",
+      "test_sent": "Notificación de prueba enviada",
+      "test_failed": "No se pudo enviar la notificación de prueba: ver Ajustes › Notificaciones.",
+      "test_skipped": "Ningún canal recibe el evento «Nueva release de GitHub»: márquelo en un canal de Ajustes › Notificaciones.",
+      "next_run": "Próxima comprobación el {date}",
+      "task_disabled": "La tarea programada «Releases de GitHub» está desactivada: los repositorios solo se comprueban a petición.",
+      "open_tasks": "Tareas programadas",
+      "not_notified": "Ningún canal recibe todavía el evento «Nueva release de GitHub»: márquelo en un canal (ntfy, Discord…).",
+      "open_notifications": "Notificaciones",
+      "token_title": "Token de GitHub",
+      "token_label": "Token de acceso",
+      "token_hint": "Opcional. Sin token, GitHub permite 60 solicitudes por hora; un token de acceso personal de grano fino sin ningún permiso (solo repositorios públicos) eleva el límite a 5000.",
+      "token_placeholder_set": "••••••••",
+      "token_set": "Hay un token guardado.",
+      "token_unset": "Sin token: solicitudes anónimas.",
+      "token_clear": "Quitar el token",
+      "token_saved": "Token guardado",
+      "token_cleared": "Token quitado",
+      "error": {
+        "invalid": "Introduzca un repositorio como owner/repo o su dirección de GitHub.",
+        "duplicate": "Este repositorio ya se sigue.",
+        "limit": "Puede seguir 50 repositorios como máximo.",
+        "not_found": "Este repositorio no existe en GitHub o es privado."
+      },
+      "errors": {
+        "not_found": "Repositorio no encontrado en GitHub (eliminado, renombrado o privado).",
+        "rate_limited": "Límite de solicitudes de GitHub alcanzado: añada un token o espere a la próxima comprobación.",
+        "unauthorized": "GitHub ha rechazado el token: compruébelo o quítelo.",
+        "unreachable": "GitHub inaccesible: nuevo intento en la próxima comprobación."
       }
     }
   },
@@ -8257,6 +8317,10 @@
       "audiobook_not_found": {
         "title": "Ninguna versión encontrada: {title}",
         "message": "{reason}\nHubarr volverá a intentarlo automáticamente."
+      },
+      "github_release": {
+        "title": "{repo} {tag} publicada",
+        "message": "{name}\nNueva release de {repo} en GitHub."
       }
     },
     "actions": {
@@ -8287,7 +8351,8 @@
       "books": "{count, plural, one {# libro} other {# libros}}"
     },
     "link": {
-      "audible": "Abrir en Audible"
+      "audible": "Abrir en Audible",
+      "github": "Abrir en GitHub"
     }
   },
   "monitoring": {

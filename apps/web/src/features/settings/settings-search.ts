@@ -185,6 +185,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     ],
     ['monitoring-github', 'monitoring.settings.github', 'monitoring.settings.github_hint'],
   ]),
+  ...fields('github-releases', [
+    ['github-releases-repos', 'admin.github_releases.repos_title'],
+    [
+      'github-releases-token',
+      'admin.github_releases.token_label',
+      'admin.github_releases.token_hint',
+    ],
+  ]),
   ...fields('notifications', [
     ['notifications-channels', 'admin.notifications.channels_title'],
     [

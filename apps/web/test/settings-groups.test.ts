@@ -53,6 +53,7 @@ describe('paramètres : groupes et adresses (lot 13)', () => {
       'tab-orphans',
       'tab-plex-languages',
       'tab-monitoring',
+      'tab-github-releases',
     ]);
     expect(wrapper.get('[data-test="tab-tasks"]').attributes('aria-current')).toBe('page');
     await wrapper.get('[data-test="tab-stalled"]').trigger('click');
@@ -77,7 +78,7 @@ describe('paramètres : groupes et adresses (lot 13)', () => {
     expect(router.currentRoute.value.name).toBe('settings');
     expect($('[data-test="route-tabs"]')).toBeNull();
     expect($('[data-test="mobile-nav-more"]')?.getAttribute('aria-current')).toBe('page');
-    expect(wrapper.findAll('[data-test^="tab-"]')).toHaveLength(15);
+    expect(wrapper.findAll('[data-test^="tab-"]')).toHaveLength(16);
     expect(wrapper.find('.settings-content').exists()).toBe(false);
     expect($('[data-test="page-header"] .page-header__meta')?.textContent.trim()).toBe(
       t('admin.page.subtitle_short'),

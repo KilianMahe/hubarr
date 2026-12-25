@@ -4,6 +4,16 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-21
+
+### Added
+
+- GitHub releases: new **Settings → Automation → GitHub releases** section, for administrators only, that follows public GitHub repositories (`owner/repo` or the repository address, 50 at most) and notifies each new release. A new **GitHub releases** scheduled task, on by default, reads the latest release of every followed repository every day at 09:00; **Check now** runs it at once. The first check of a repository only records its current release; pre-releases, drafts and a return to an older release are not notified. Each new release sends the new **New GitHub release** event to the channels that tick it (ntfy, Discord, Pushover, webhook) and to the browsers of subscribed administrators, with a click that opens the release on GitHub; **Send a test** sends an example, and a banner warns while no channel receives the event. Each repository shows its latest release, the date of its last check and the error of a failed check, and can be paused or removed. An optional GitHub token, never shown again, raises the GitHub request limit from 60 to 5,000 per hour.
+
+### Changed
+
+- **Docker image**: Hubarr is now published on GitHub Container Registry as `ghcr.io/kilianmahe/hubarr` (amd64 and arm64, same `x.y.z` and `latest` tags). The Docker Hub image `naroner/hubarr` is no longer updated and stops at 2.8.1: replace the image name in your Compose file, then `docker compose pull && docker compose up -d`; the data volume is kept as it is.
+
 ## [2.8.1] - 2026-12-21
 
 ### Fixed
@@ -625,7 +635,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.8.1...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.9.0...main
+[2.9.0]: https://github.com/KilianMahe/hubarr/compare/v2.8.1...v2.9.0
 [2.8.1]: https://github.com/KilianMahe/hubarr/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/KilianMahe/hubarr/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/KilianMahe/hubarr/compare/v2.6.2...v2.7.0

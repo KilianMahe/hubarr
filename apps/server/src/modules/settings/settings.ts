@@ -68,6 +68,11 @@ export const SETTING_KEYS = {
    * token ; jamais exporté.
    */
   truenasClearApi: 'truenas_clear_api',
+  /**
+   * Veille des releases GitHub (`modules/github-releases`, Vikunja #287) : dépôts
+   * suivis, dernière release vue et jeton GitHub ; jamais exporté.
+   */
+  githubReleases: 'github_releases',
 } as const;
 
 /** Clés construites : visibilité dans le menu, mise en page du dashboard (P1.5). */

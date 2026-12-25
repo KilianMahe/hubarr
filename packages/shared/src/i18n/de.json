@@ -1629,6 +1629,7 @@
       "playback_alerts": "Wiedergabe-Warnungen",
       "audit": "Aktivitätsprotokoll",
       "monitoring": "Monitoring",
+      "github_releases": "GitHub-Releases",
       "group_services": "Dienste",
       "group_automation": "Automatisierung",
       "cleanup": "Bereinigung",
@@ -2206,6 +2207,11 @@
         "title": "Hörbuchsuche",
         "description": "Sucht in Prowlarr nach überwachten Audible-Büchern, die erschienen sind und fehlen (nicht in BookOrbit, kein laufender Download), und sendet die beste Version an den Download-Client: ohne Ablehnungsgrund und mit einer Punktzahl von mindestens 60. Ohne akzeptable Version folgt ein neuer Versuch nach 6 Stunden, nach 24 Stunden und dann einmal täglich für 30 Tage. Läuft auch nach jeder Audible-Prüfung, höchstens 10 Bücher pro Durchlauf. Nur Bücher, denen Konten mit Download-Recht folgen, werden gesucht. Tut nichts, solange die Hörbuch-Kette nicht eingerichtet ist.",
         "processed": "{count, plural, =0 {kein Download gestartet} one {# Download gestartet} other {# Downloads gestartet}}"
+      },
+      "github_releases": {
+        "title": "GitHub-Releases",
+        "description": "Liest das neueste Release jedes unter Einstellungen › Automatisierungen › GitHub-Releases verfolgten Repositorys und sendet für jedes neue die Benachrichtigung „Neues GitHub-Release“. Tut nichts, solange kein Repository verfolgt wird.",
+        "processed": "{count, plural, =0 {kein neues Release} one {# neues Release} other {# neue Releases}}"
       }
     },
     "notifications": {
@@ -2336,6 +2342,10 @@
         "audiobook_not_found": {
           "label": "Keine Hörbuch-Version gefunden",
           "hint": "Die Hörbuch-Kette hat beim ersten Versuch keine akzeptable Version eines überwachten Audible-Buchs gefunden. Sie versucht es 30 Tage lang weiter."
+        },
+        "github_release": {
+          "label": "Neues GitHub-Release",
+          "hint": "Ein unter GitHub-Releases verfolgtes Repository hat ein neues Release veröffentlicht."
         }
       },
       "saved": "Kanal gespeichert",
@@ -2619,6 +2629,56 @@
         "missing": "Ordner nicht gefunden: Ist das Volume im Hubarr-Container eingebunden?",
         "not_directory": "Dieser Pfad ist eine Datei, kein Ordner.",
         "unreadable": "Hubarr kann diesen Ordner nicht lesen (Berechtigungen)."
+      }
+    },
+    "github_releases": {
+      "title": "GitHub-Releases",
+      "description": "Verfolgt öffentliche GitHub-Repositorys: Hubarr liest einmal täglich ihr neuestes Release und sendet für jedes neue eine Benachrichtigung (ohne Vorabversionen und Entwürfe). Die erste Prüfung eines Repositorys speichert nur sein aktuelles Release.",
+      "repos_title": "Verfolgte Repositorys",
+      "add_label": "Repository",
+      "add_placeholder": "owner/repo oder https://github.com/owner/repo",
+      "add": "Verfolgen",
+      "added": "Repository wird verfolgt",
+      "removed": "Repository wird nicht mehr verfolgt",
+      "empty": "Noch kein Repository verfolgt.",
+      "published": "{tag}, veröffentlicht am {date}",
+      "no_release": "Noch kein Release veröffentlicht",
+      "never_checked": "Noch nicht geprüft",
+      "checked_at": "geprüft am {date}",
+      "paused": "Pausiert",
+      "enabled": "{repo} verfolgen",
+      "remove": "{repo} nicht mehr verfolgen",
+      "check": "Jetzt prüfen",
+      "checked": "Repositorys geprüft",
+      "test": "Test senden",
+      "test_sent": "Testbenachrichtigung gesendet",
+      "test_failed": "Die Testbenachrichtigung konnte nicht gesendet werden: siehe Einstellungen › Benachrichtigungen.",
+      "test_skipped": "Kein Kanal empfängt das Ereignis „Neues GitHub-Release“: Aktivieren Sie es in einem Kanal unter Einstellungen › Benachrichtigungen.",
+      "next_run": "Nächste Prüfung am {date}",
+      "task_disabled": "Die geplante Aufgabe „GitHub-Releases“ ist deaktiviert: Repositorys werden nur auf Anfrage geprüft.",
+      "open_tasks": "Geplante Aufgaben",
+      "not_notified": "Noch kein Kanal empfängt das Ereignis „Neues GitHub-Release“: Aktivieren Sie es in einem Kanal (ntfy, Discord…).",
+      "open_notifications": "Benachrichtigungen",
+      "token_title": "GitHub-Token",
+      "token_label": "Zugriffstoken",
+      "token_hint": "Optional. Ohne Token erlaubt GitHub 60 Anfragen pro Stunde; ein feingranulares persönliches Zugriffstoken ohne Berechtigung (nur öffentliche Repositorys) hebt die Grenze auf 5.000.",
+      "token_placeholder_set": "••••••••",
+      "token_set": "Ein Token ist gespeichert.",
+      "token_unset": "Kein Token: anonyme Anfragen.",
+      "token_clear": "Token entfernen",
+      "token_saved": "Token gespeichert",
+      "token_cleared": "Token entfernt",
+      "error": {
+        "invalid": "Geben Sie ein Repository als owner/repo oder seine GitHub-Adresse ein.",
+        "duplicate": "Dieses Repository wird bereits verfolgt.",
+        "limit": "Sie können höchstens 50 Repositorys verfolgen.",
+        "not_found": "Dieses Repository existiert nicht auf GitHub oder ist privat."
+      },
+      "errors": {
+        "not_found": "Repository auf GitHub nicht gefunden (gelöscht, umbenannt oder privat).",
+        "rate_limited": "GitHub-Anfragelimit erreicht: Fügen Sie ein Token hinzu oder warten Sie auf die nächste Prüfung.",
+        "unauthorized": "GitHub hat das Token abgelehnt: Prüfen oder entfernen Sie es.",
+        "unreachable": "GitHub nicht erreichbar: neuer Versuch bei der nächsten Prüfung."
       }
     }
   },
@@ -8257,6 +8317,10 @@
       "audiobook_not_found": {
         "title": "Keine Version gefunden: {title}",
         "message": "{reason}\nHubarr versucht es automatisch erneut."
+      },
+      "github_release": {
+        "title": "{repo} {tag} veröffentlicht",
+        "message": "{name}\nNeues Release von {repo} auf GitHub."
       }
     },
     "actions": {
@@ -8287,7 +8351,8 @@
       "books": "{count, plural, one {# Buch} other {# Bücher}}"
     },
     "link": {
-      "audible": "Bei Audible öffnen"
+      "audible": "Bei Audible öffnen",
+      "github": "Auf GitHub öffnen"
     }
   },
   "monitoring": {

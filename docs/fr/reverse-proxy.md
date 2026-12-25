@@ -35,7 +35,7 @@ server {
 ```yaml [Traefik (labels)]
 services:
   hubarr:
-    image: naroner/hubarr:latest
+    image: ghcr.io/kilianmahe/hubarr:latest
     labels:
       - traefik.enable=true
       - traefik.http.routers.hubarr.rule=Host(`hubarr.exemple.fr`)

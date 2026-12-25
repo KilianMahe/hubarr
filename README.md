@@ -11,9 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="AGPL-3.0-or-later license" /></a>
-  <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/v/naroner/hubarr?label=docker%20hub&sort=semver" alt="Docker Hub" /></a>
-  <a href="https://hub.docker.com/r/naroner/hubarr"><img src="https://img.shields.io/docker/pulls/naroner/hubarr?label=pulls" alt="Docker pulls" /></a>
-  <a href="https://hub.docker.com/r/naroner/hubarr/tags"><img src="https://img.shields.io/docker/image-size/naroner/hubarr/latest?label=image%20size" alt="Docker image size" /></a>
+  <a href="https://github.com/KilianMahe/hubarr/pkgs/container/hubarr"><img src="https://img.shields.io/github/v/release/KilianMahe/hubarr?label=ghcr.io&sort=semver" alt="Image on ghcr.io" /></a>
   <a href="https://github.com/KilianMahe/hubarr/commits/main"><img src="https://img.shields.io/github/last-commit/KilianMahe/hubarr?label=last%20commit" alt="Last commit" /></a>
   <img src="https://img.shields.io/badge/languages-EN%20%7C%20FR%20%7C%20ES%20%7C%20DE%20%7C%20IT%20%7C%20PT-6366f1" alt="English, French, Spanish, German, Italian and Portuguese" />
 </p>
@@ -90,14 +88,16 @@ How does it compare with similar projects? See the [comparison with Prismarr and
 
 ## Installation
 
-The image is published on Docker Hub: [`naroner/hubarr`](https://hub.docker.com/r/naroner/hubarr), for amd64 and arm64 (Raspberry Pi 4/5 with a 64-bit system, Apple Silicon, arm64 NAS). With Docker Compose (see [`docker-compose.example.yml`](docker-compose.example.yml)):
+The image is published on GitHub Container Registry: [`ghcr.io/kilianmahe/hubarr`](https://github.com/KilianMahe/hubarr/pkgs/container/hubarr), for amd64 and arm64 (Raspberry Pi 4/5 with a 64-bit system, Apple Silicon, arm64 NAS). With Docker Compose (see [`docker-compose.example.yml`](docker-compose.example.yml)):
+
+> **Moving from Docker Hub:** the `naroner/hubarr` image on Docker Hub stops at 2.8.1. Replace it with `ghcr.io/kilianmahe/hubarr` in your Compose file, then `docker compose pull && docker compose up -d`; your data volume stays as it is.
 
 ```yaml
 name: hubarr
 
 services:
   hubarr:
-    image: naroner/hubarr:latest
+    image: ghcr.io/kilianmahe/hubarr:latest
     container_name: hubarr
     restart: unless-stopped
     environment:

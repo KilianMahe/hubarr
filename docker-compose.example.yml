@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Example Hubarr deployment, using the image published on Docker Hub.
+# Example Hubarr deployment, using the image published on GitHub Container Registry (ghcr.io).
 #
 #   mkdir -p /srv/hubarr && cd /srv/hubarr
 #   (copy this file as docker-compose.yml)
 #   docker compose up -d
 #
 # Update: docker compose pull && docker compose up -d (an installed PWA follows
-# the image version). To pin a version: naroner/hubarr:1.0.0.
+# the image version). To pin a version: ghcr.io/kilianmahe/hubarr:1.0.0.
 # Backup: the hubarr_data volume holds all the data (see /docs/troubleshooting).
 # To mount a host folder instead: - ./data:/data, with PUID/PGID set to your IDs.
 # Image built from source (make build): use hubarr:local instead.
@@ -16,7 +16,7 @@ name: hubarr
 
 services:
   hubarr:
-    image: naroner/hubarr:latest
+    image: ghcr.io/kilianmahe/hubarr:latest
     container_name: hubarr
     restart: unless-stopped
     environment:

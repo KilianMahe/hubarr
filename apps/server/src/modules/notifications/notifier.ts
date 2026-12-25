@@ -75,6 +75,11 @@ export interface NotificationPayload {
   values?: MessageValues;
   /** Page de Hubarr ouverte au clic (`/telechargements`), relative à l'adresse publique. */
   path?: string;
+  /**
+   * Adresse externe publique ouverte au clic à la place de la page de Hubarr
+   * (release GitHub, Vikunja #287) ; le web push garde `path`.
+   */
+  click?: string;
   /** Image publique jointe par les canaux qui le permettent (`NotifyMessage.image`). */
   image?: string;
   /** Lien externe public (« Ouvrir sur Audible ») : URL et clé i18n de son libellé. */
@@ -188,7 +193,7 @@ export class Notifier {
     const content: Content = {
       title: t(`notifications.ntfy.${event}.title`, payload.values),
       message: t(`notifications.ntfy.${event}.message`, payload.values),
-      click: clickUrl(readGeneral(this.#db).publicUrl, payload.path),
+      click: payload.click ?? clickUrl(readGeneral(this.#db).publicUrl, payload.path),
       image: payload.image,
       link:
         payload.link === undefined

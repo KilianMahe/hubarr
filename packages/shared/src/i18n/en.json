@@ -1629,6 +1629,7 @@
       "playback_alerts": "Playback alerts",
       "audit": "Activity log",
       "monitoring": "Monitoring",
+      "github_releases": "GitHub releases",
       "group_services": "Services",
       "group_automation": "Automation",
       "cleanup": "Cleanup",
@@ -2206,6 +2207,11 @@
         "title": "Audiobook search",
         "description": "Searches Prowlarr for the monitored Audible books that are released and missing (not in BookOrbit, no download in progress), and sends the best version to the download client: no rejection and a score of at least 60. Without an acceptable version, it tries again after 6 hours, after 24 hours, then once a day for 30 days. Also runs after each Audible check, up to 10 books per run. Only books followed by accounts allowed to download are searched. Does nothing until the Audiobooks chain is set up.",
         "processed": "{count, plural, =0 {no download started} one {# download started} other {# downloads started}}"
+      },
+      "github_releases": {
+        "title": "GitHub releases",
+        "description": "Reads the latest release of each repository followed in Settings › Automations › GitHub releases and sends the \"New GitHub release\" notification for each new one. Does nothing until a repository is followed.",
+        "processed": "{count, plural, =0 {no new release} one {# new release} other {# new releases}}"
       }
     },
     "notifications": {
@@ -2336,6 +2342,10 @@
         "audiobook_not_found": {
           "label": "No audiobook version found",
           "hint": "The Audiobooks chain found no acceptable version of a monitored Audible book on its first try. It keeps trying for 30 days."
+        },
+        "github_release": {
+          "label": "New GitHub release",
+          "hint": "A repository followed in GitHub releases published a new release."
         }
       },
       "saved": "Channel saved",
@@ -2619,6 +2629,56 @@
         "missing": "Folder not found: is the volume mounted in the Hubarr container?",
         "not_directory": "This path is a file, not a folder.",
         "unreadable": "Hubarr cannot read this folder (permissions)."
+      }
+    },
+    "github_releases": {
+      "title": "GitHub releases",
+      "description": "Follows public GitHub repositories: Hubarr reads their latest release once a day and sends a notification for each new one (pre-releases and drafts excluded). The first check of a repository only records its current release.",
+      "repos_title": "Followed repositories",
+      "add_label": "Repository",
+      "add_placeholder": "owner/repo or https://github.com/owner/repo",
+      "add": "Follow",
+      "added": "Repository followed",
+      "removed": "Repository no longer followed",
+      "empty": "No repository followed yet.",
+      "published": "{tag}, published on {date}",
+      "no_release": "No release published yet",
+      "never_checked": "Not checked yet",
+      "checked_at": "checked on {date}",
+      "paused": "Paused",
+      "enabled": "Follow {repo}",
+      "remove": "Stop following {repo}",
+      "check": "Check now",
+      "checked": "Repositories checked",
+      "test": "Send a test",
+      "test_sent": "Test notification sent",
+      "test_failed": "The test notification could not be sent: see Settings › Notifications.",
+      "test_skipped": "No channel receives the \"New GitHub release\" event: tick it in a channel of Settings › Notifications.",
+      "next_run": "Next check on {date}",
+      "task_disabled": "The \"GitHub releases\" scheduled task is off: repositories are only checked on demand.",
+      "open_tasks": "Scheduled tasks",
+      "not_notified": "No channel receives the \"New GitHub release\" event yet: tick it in a channel (ntfy, Discord…).",
+      "open_notifications": "Notifications",
+      "token_title": "GitHub token",
+      "token_label": "Access token",
+      "token_hint": "Optional. Without a token, GitHub allows 60 requests per hour; a fine-grained personal access token with no permission (public repositories only) raises the limit to 5,000.",
+      "token_placeholder_set": "••••••••",
+      "token_set": "A token is saved.",
+      "token_unset": "No token: anonymous requests.",
+      "token_clear": "Remove the token",
+      "token_saved": "Token saved",
+      "token_cleared": "Token removed",
+      "error": {
+        "invalid": "Enter a repository as owner/repo or its GitHub address.",
+        "duplicate": "This repository is already followed.",
+        "limit": "You can follow up to 50 repositories.",
+        "not_found": "This repository does not exist on GitHub, or it is private."
+      },
+      "errors": {
+        "not_found": "Repository not found on GitHub (deleted, renamed or private).",
+        "rate_limited": "GitHub request limit reached: add a token, or wait for the next check.",
+        "unauthorized": "GitHub refused the token: check it or remove it.",
+        "unreachable": "GitHub could not be reached: new try at the next check."
       }
     }
   },
@@ -8257,6 +8317,10 @@
       "audiobook_not_found": {
         "title": "No version found: {title}",
         "message": "{reason}\nHubarr will try again automatically."
+      },
+      "github_release": {
+        "title": "{repo} {tag} released",
+        "message": "{name}\nNew release of {repo} on GitHub."
       }
     },
     "actions": {
@@ -8287,7 +8351,8 @@
       "books": "{count, plural, one {# book} other {# books}}"
     },
     "link": {
-      "audible": "Open on Audible"
+      "audible": "Open on Audible",
+      "github": "Open on GitHub"
     }
   },
   "monitoring": {

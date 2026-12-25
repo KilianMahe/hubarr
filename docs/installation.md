@@ -1,6 +1,8 @@
 # Installation
 
-Hubarr ships as a Docker image published on Docker Hub: [`naroner/hubarr`](https://hub.docker.com/r/naroner/hubarr).
+Hubarr ships as a Docker image published on GitHub Container Registry: [`ghcr.io/kilianmahe/hubarr`](https://github.com/KilianMahe/hubarr/pkgs/container/hubarr).
+
+> **Moving from Docker Hub:** the `naroner/hubarr` image on Docker Hub stops at 2.8.1. Replace it with `ghcr.io/kilianmahe/hubarr` in your Compose file, then `docker compose pull && docker compose up -d`; your data volume stays as it is.
 
 ## Requirements
 
@@ -16,7 +18,7 @@ name: hubarr
 
 services:
   hubarr:
-    image: naroner/hubarr:latest
+    image: ghcr.io/kilianmahe/hubarr:latest
     container_name: hubarr
     restart: unless-stopped
     environment:
@@ -46,14 +48,14 @@ Without Compose:
 ```sh
 docker run -d --name hubarr --restart unless-stopped \
   -p 7070:7070 -v hubarr_data:/data -e TZ=Europe/Paris \
-  -e PUID=$(id -u) -e PGID=$(id -g) naroner/hubarr:latest
+  -e PUID=$(id -u) -e PGID=$(id -g) ghcr.io/kilianmahe/hubarr:latest
 ```
 
 Hubarr answers on `http://<your-server>:7070`. For HTTPS access from outside, see [Reverse proxy and remote access](./reverse-proxy.md). The `hubarr_data` volume holds the database, its backup and the avatars. To keep these files in a host folder, replace it with `./data:/data`: at startup, Hubarr hands `/data` to user `PUID` and group `PGID` (1000 by default) and then runs under that identity; set yours (`id -u`, `id -g`) so the files belong to you. With `user:` in Compose, Hubarr starts directly as that user, without changing anything. The database holds the services' API keys: Hubarr keeps it readable by its owner only, and creates its other files without access for other users of the host. Avoid `PUID=0` or `PGID=0`, which run the server as root (Hubarr warns about it at startup).
 
 To [import audiobooks into BookOrbit](./audible.md#import-into-bookorbit), also mount your download folder, **read-only**: `- /srv/downloads:/media/downloads:ro` under `volumes:`. Hubarr never writes there; nothing else needs to be mounted.
 
-To pin a version, replace `latest` with its number (`naroner/hubarr:1.0.0`); versions are listed in the [CHANGELOG](https://github.com/KilianMahe/hubarr/blob/main/CHANGELOG.md).
+To pin a version, replace `latest` with its number (`ghcr.io/kilianmahe/hubarr:1.0.0`); versions are listed in the [CHANGELOG](https://github.com/KilianMahe/hubarr/blob/main/CHANGELOG.md).
 
 ## Environment variables
 
@@ -94,4 +96,4 @@ cd hubarr
 make build
 ```
 
-`make build` produces the `hubarr:local` image (use it instead of `naroner/hubarr:latest`). The build checks that the native modules (SQLite, argon2) load in the final image and fails otherwise. Update: `git pull && make build`, then `docker compose up -d`.
+`make build` produces the `hubarr:local` image (use it instead of `ghcr.io/kilianmahe/hubarr:latest`). The build checks that the native modules (SQLite, argon2) load in the final image and fails otherwise. Update: `git pull && make build`, then `docker compose up -d`.

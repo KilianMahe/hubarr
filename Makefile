@@ -46,7 +46,7 @@ endif
 .PHONY: help dev stack down logs ps image install sh lint lint-files lint-fix \
         format typecheck test test-watch check outdated clean hooks build prod \
         prod-down prod-logs db-generate db-migrate openapi docs e2e \
-        screenshots check-fast check-staged scan release smoke-arm64 publish publish-github github-release dockerhub-description
+        screenshots check-fast check-staged scan release smoke-arm64 publish publish-github github-release
 
 help: ## Affiche cette aide
 	@grep -E '^[a-z][a-z-]+:.*## ' $(MAKEFILE_LIST) \
@@ -182,11 +182,12 @@ scan: build ## Analyse Trivy à la demande (dépendances + image hubarr:local), 
 smoke-arm64: ## Test de fumée de l'image sur arm64 par émulation (prérequis : binfmt arm64, voir tools/smoke-arm64.sh)
 	./tools/smoke-arm64.sh $(VERSION)
 
-DOCKER_REPO ?= naroner/hubarr
+# Dépôt de l'image publiée : GitHub Container Registry (Docker Hub n'est plus
+# alimenté depuis la 2.8.1).
+DOCKER_REPO ?= ghcr.io/kilianmahe/hubarr
 # Node des scripts de publication : le conteneur de dev en local ; la CI de
 # publication (`.forgejo/workflows/release.yml`) passe `PUBLISH_NODE=node`.
-PUBLISH_NODE ?= $(COMPOSE) run --rm --no-deps -e GITHUB_TOKEN -e DOCKERHUB_TOKEN \
-                -e DOCKERHUB_USERNAME -e DOCKER_REPO -e DRY_RUN server node
+PUBLISH_NODE ?= $(COMPOSE) run --rm --no-deps -e GITHUB_TOKEN -e DOCKER_REPO -e DRY_RUN server node
 
 # Architectures publiées (manifeste multi-architecture). Pour arm64 sur une
 # machine amd64 : émulation QEMU (binfmt, voir tools/smoke-arm64.sh) et un
@@ -194,7 +195,7 @@ PUBLISH_NODE ?= $(COMPOSE) run --rm --no-deps -e GITHUB_TOKEN -e DOCKERHUB_TOKEN
 # `docker buildx create --use`).
 PLATFORMS ?= linux/amd64,linux/arm64
 
-publish: ## Construit et pousse l'image multi-architecture d'une version sur Docker Hub (VERSION=x.y.z ; PLATFORMS, DOCKER_REPO ; pas latest pour une préversion ; DRY_RUN=1 : sans pousser)
+publish: ## Construit et pousse l'image multi-architecture d'une version sur ghcr.io (VERSION=x.y.z ; PLATFORMS, DOCKER_REPO ; pas latest pour une préversion ; DRY_RUN=1 : sans pousser)
 	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make publish VERSION=1.0.0'; exit 2; }
 	@# Préversion (x.y.z-rc.1) : `latest` reste sur la dernière version stable.
 	docker buildx build --platform $(PLATFORMS) -f docker/Dockerfile --target runtime \
@@ -211,9 +212,6 @@ publish-github: ## Publie une version sur GitHub (VERSION=x.y.z) : historique pu
 github-release: ## Page de release GitHub d'une version (VERSION=x.y.z, jeton dans GITHUB_TOKEN)
 	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make github-release VERSION=1.0.0'; exit 2; }
 	$(PUBLISH_NODE) tools/publish-notes.js github-release $(VERSION)
-
-dockerhub-description: ## Description du dépôt Docker Hub depuis docker/DOCKERHUB.md (jeton dans DOCKERHUB_TOKEN)
-	$(PUBLISH_NODE) tools/publish-notes.js dockerhub
 
 release: ## Prépare une version (VERSION=x.y.z) sur main : e2e, CHANGELOG, commit et tag (publiés par la CI au push du tag)
 	@test -n "$(filter-out 0.0.0-local+%,$(VERSION))" || { echo 'VERSION est requis, par exemple : make release VERSION=1.0.0'; exit 2; }

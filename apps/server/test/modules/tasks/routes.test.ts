@@ -37,12 +37,14 @@ describe('tâches planifiées', () => {
     await env.close();
   });
 
-  it('sont désactivées par défaut : toutes les heures, chaque jour à minuit ou chaque lundi à 03:00 ; l’import (15 min) et la recherche (1 h) des livres audio sont actifs', async () => {
+  it('sont désactivées par défaut : toutes les heures, chaque jour à minuit ou chaque lundi à 03:00 ; l’import (15 min) et la recherche (1 h) des livres audio et la veille GitHub (09:00) sont actifs', async () => {
     const response = await env.browser.get(BASE);
     expect(response.statusCode).toBe(200);
     const idle = { enabled: false, running: false, lastRun: null, nextRunAt: null };
     const tasks = scheduledTasksResponseSchema.parse(response.json()).tasks;
-    expect(tasks.filter((task) => !task.id.startsWith('audiobook_'))).toEqual(
+    expect(
+      tasks.filter((task) => !task.id.startsWith('audiobook_') && task.id !== 'github_releases'),
+    ).toEqual(
       [
         'sonarr_tba_refresh',
         'arr_auto_import',
@@ -65,12 +67,13 @@ describe('tâches planifiées', () => {
       })),
     );
     // Import (#541) et recherche (#512) des livres audio : actifs d'office, sans effet tant
-    // que la chaîne n'est pas réglée.
-    expect(tasks.slice(-2)).toMatchObject([
+    // que la chaîne n'est pas réglée ; veille GitHub (Vikunja #287) : sans effet sans dépôt suivi.
+    expect(tasks.slice(-3)).toMatchObject([
       { id: 'audiobook_import', enabled: true, mode: 'interval', intervalMinutes: 15 },
       { id: 'audiobook_search', enabled: true, mode: 'interval', intervalMinutes: 60 },
+      { id: 'github_releases', enabled: true, mode: 'daily', dailyTime: '09:00' },
     ]);
-    for (const task of tasks.slice(-2)) {
+    for (const task of tasks.slice(-3)) {
       expect(task).toMatchObject({ running: false, lastRun: null });
       expect(task.nextRunAt).not.toBeNull();
     }

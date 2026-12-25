@@ -58,6 +58,8 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   // Recherche automatique des livres audio (#512) : comptes qui lisent Audible.
   audiobook_download_started: { services: ['audible'], level: 'read' },
   audiobook_not_found: { services: ['audible'], level: 'read' },
+  // Veille des releases GitHub (Vikunja #287) : réglage des admins.
+  github_release: 'admin',
 };
 
 /** Types d'événements qu'un compte peut recevoir sur ses appareils. */

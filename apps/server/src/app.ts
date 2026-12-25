@@ -76,6 +76,8 @@ import { TracearrWatchSync, WATCH_SYNC_INTERVAL_MS } from './modules/tracearr-wa
 import { ActivityHistoryStore } from './modules/activity/history-store';
 import { AppUpdateChecker } from './modules/app-update/checker';
 import { appUpdateRoutes } from './modules/app-update/routes';
+import { githubReleasesRoutes } from './modules/github-releases/routes';
+import { GithubReleaseWatcher } from './modules/github-releases/watcher';
 import { monitoringRoutes } from './modules/monitoring/routes';
 import { ServiceMonitor } from './modules/monitoring/monitor';
 import { notificationRoutes } from './modules/notifications/routes';
@@ -154,6 +156,8 @@ declare module 'fastify' {
     monitoring: ServiceMonitor;
     /** Avis de nouvelle version de Hubarr (vérifiée avec les mises à jour du monitoring). */
     appUpdate: AppUpdateChecker;
+    /** Veille des releases GitHub : dépôts suivis, relevé quotidien, notification `github_release` (Vikunja #287). */
+    githubReleases: GithubReleaseWatcher;
     /** Téléchargements bloqués : sondeur, liste d'« À traiter », actions. */
     stalled: StalledWatcher;
     /** Fins de téléchargement (torrent et Usenet) : notification `download_completed` (#356). */
@@ -332,6 +336,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       ...(options.now ? { now: options.now } : {}),
     }),
   );
+  app.decorate('githubReleases', new GithubReleaseWatcher(app, options.now));
   app.decorate('monitoring', new ServiceMonitor(app, options.now ? { now: options.now } : {}));
   const stopMonitoring = options.monitoring === true ? app.monitoring.start() : () => undefined;
   app.decorate(
@@ -477,6 +482,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(mediaImportRoutes);
   void app.register(monitoringRoutes, now);
   void app.register(appUpdateRoutes);
+  void app.register(githubReleasesRoutes);
   void app.register(stalledSettingsRoutes);
   void app.register(stalledActionRoutes);
   void app.register(playbackAlertRoutes);

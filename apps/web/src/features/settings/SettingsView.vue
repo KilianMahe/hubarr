@@ -28,6 +28,7 @@ import CleanupSettingsSection from '../cleanup/CleanupSettingsSection.vue';
 import OrphanSettingsSection from '../orphans/OrphanSettingsSection.vue';
 import PlexLanguagesSection from '../plex-languages/PlexLanguagesSection.vue';
 import MonitoringSettingsSection from '../monitoring/MonitoringSettingsSection.vue';
+import GithubReleasesSection from '../github-releases/GithubReleasesSection.vue';
 import NotificationsSection from './NotificationsSection.vue';
 import StalledSection from './StalledSection.vue';
 import PlaybackAlertsSection from './PlaybackAlertsSection.vue';
@@ -227,6 +228,7 @@ const chips = computed(() => {
         <OrphanSettingsSection v-else-if="section === 'orphans'" />
         <PlexLanguagesSection v-else-if="section === 'plex-languages'" />
         <MonitoringSettingsSection v-else-if="section === 'monitoring'" />
+        <GithubReleasesSection v-else-if="section === 'github-releases'" />
         <NotificationsSection v-else-if="section === 'notifications'" />
         <BackupSection v-else-if="section === 'backup'" :settings="settings.data.value" />
         <AuditSection v-else-if="section === 'audit'" />
