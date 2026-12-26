@@ -186,6 +186,16 @@ describe('normalizeQueueRecord', () => {
         { title: '', messages: [] },
       ],
     });
+    // Message du client de téléchargement : premier motif.
+    expect(
+      normalizeQueueRecord({
+        errorMessage: 'The download is stalled with no connections',
+        statusMessages: [{ title: 'a.mkv', messages: ['Sample'] }],
+      }).statusMessages,
+    ).toEqual([
+      { title: '', messages: ['The download is stalled with no connections'] },
+      { title: 'a.mkv', messages: ['Sample'] },
+    ]);
     expect(normalizeQueueRecord({ title: 'Release.Only' }).title).toBe('Release.Only');
   });
 });

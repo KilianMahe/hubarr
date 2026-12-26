@@ -41,6 +41,8 @@ const queryClient = useQueryClient();
 const service = computed(() => props.row.service);
 const slug = computed(() => props.row.slug);
 const queueId = computed(() => props.row.item.id ?? 0);
+// Radarr et Sonarr ne lisent les fichiers d'un téléchargement qu'une fois terminé.
+const downloaded = computed(() => props.row.item.status === 'completed');
 const apiOf = () => (service.value === 'radarr' ? moviesApi : seriesApi);
 const commands = useArrCommand({
   statusOf: (instance, cmdId) => apiOf().commandStatus(instance, cmdId),
@@ -59,7 +61,7 @@ const preview = useQuery({
     service.value === 'radarr'
       ? movieRows((await moviesApi.manualImportPreview(slug.value, queueId.value, signal)).files)
       : episodeRows((await seriesApi.manualImportPreview(slug.value, queueId.value, signal)).files),
-  enabled: computed(() => open.value && queueId.value > 0),
+  enabled: computed(() => open.value && downloaded.value && queueId.value > 0),
   staleTime: Infinity,
   gcTime: 0,
   refetchOnWindowFocus: false,
@@ -87,7 +89,7 @@ watch(open, (isOpen) => {
   progress.value = null;
   deleting.value = false;
   Object.assign(deleteOptions, { removeFromClient: false, blocklist: false });
-  if (preview.data.value !== undefined) void preview.refetch();
+  if (downloaded.value && preview.data.value !== undefined) void preview.refetch();
 });
 
 const selected = computed(() => importable(rows.value, service.value));
@@ -195,10 +197,19 @@ function updateRow(index: number, value: ImportRow): void {
       </ul>
 
       <h3 class="text-title-small mb-1">{{ t('dashboard.queue.manage.files') }}</h3>
-      <p class="text-body-small text-muted mb-2">{{ t('dashboard.queue.manage.files_help') }}</p>
-      <v-progress-linear v-if="preview.isPending.value" indeterminate color="primary" />
+      <p v-if="!downloaded" class="text-body-medium text-muted" data-test="queue-manage-unfinished">
+        {{ t('dashboard.queue.manage.not_downloaded') }}
+      </p>
+      <p v-else class="text-body-small text-muted mb-2">
+        {{ t('dashboard.queue.manage.files_help') }}
+      </p>
+      <v-progress-linear
+        v-if="downloaded && preview.isPending.value"
+        indeterminate
+        color="primary"
+      />
       <v-alert
-        v-else-if="preview.isError.value"
+        v-else-if="downloaded && preview.isError.value"
         type="error"
         variant="tonal"
         density="compact"
@@ -208,7 +219,7 @@ function updateRow(index: number, value: ImportRow): void {
         }}</v-alert
       >
       <p
-        v-else-if="rows.length === 0"
+        v-else-if="downloaded && rows.length === 0"
         class="text-body-medium text-muted"
         data-test="queue-manage-empty"
       >

@@ -964,6 +964,7 @@
         "open": "Gérer l'import de {title}",
         "reason": "Motif",
         "reason_line": "{title} : {text}",
+        "not_downloaded": "Le téléchargement n'est pas terminé : ses fichiers pourront être importés une fois le téléchargement fini.",
         "no_reason": "L'instance n'a pas indiqué de motif.",
         "open_queue": "File d'attente",
         "files": "Fichiers du téléchargement",

@@ -4,6 +4,13 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-26
+
+### Fixed
+
+- Radarr and Sonarr queues: **Manage import** on a download that is not finished no longer fails with "Object reference not set to an instance of an object". Sonarr 4 answers with that error until the download completes, so the window now says that the files can be imported once it does.
+- Radarr and Sonarr queues: the message of the download client, such as "The download is stalled with no connections", is now shown as the reason on the queue pages, on the home page and in **Manage import**, and a download the client flags with a warning or as failed is shown as such instead of "Queued".
+
 ## [2.9.0] - 2026-12-21
 
 ### Added
@@ -635,7 +642,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.9.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.9.1...main
+[2.9.1]: https://github.com/KilianMahe/hubarr/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/KilianMahe/hubarr/compare/v2.8.1...v2.9.0
 [2.8.1]: https://github.com/KilianMahe/hubarr/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/KilianMahe/hubarr/compare/v2.7.0...v2.8.0

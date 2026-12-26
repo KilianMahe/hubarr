@@ -120,6 +120,9 @@ describe('normalisation', () => {
       trackedState: 'importBlocked',
       trackedStatus: 'ok',
     });
+    expect(
+      normalizeSeriesQueueRecord({ errorMessage: 'The download is stalled' }).statusMessages,
+    ).toEqual([{ title: '', messages: ['The download is stalled'] }]);
     expect(normalizeSeriesQueueRecord({ title: 'Release.S02' }).episode).toBe('Release.S02');
   });
 

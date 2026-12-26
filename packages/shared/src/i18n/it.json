@@ -964,6 +964,7 @@
         "open": "Gestisci l'importazione di {title}",
         "reason": "Motivo",
         "reason_line": "{title}: {text}",
+        "not_downloaded": "Il download non è terminato: i file potranno essere importati al completamento.",
         "no_reason": "L'istanza non ha fornito alcun motivo.",
         "open_queue": "Coda",
         "files": "File scaricati",

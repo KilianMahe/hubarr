@@ -964,6 +964,7 @@
         "open": "Import von {title} verwalten",
         "reason": "Grund",
         "reason_line": "{title}: {text}",
+        "not_downloaded": "Der Download ist noch nicht abgeschlossen: Die Dateien können importiert werden, sobald er fertig ist.",
         "no_reason": "Die Instanz hat keinen Grund angegeben.",
         "open_queue": "Warteschlange",
         "files": "Heruntergeladene Dateien",

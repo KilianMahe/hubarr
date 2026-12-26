@@ -964,6 +964,7 @@
         "open": "Gestionar la importación de {title}",
         "reason": "Motivo",
         "reason_line": "{title}: {text}",
+        "not_downloaded": "La descarga no ha terminado: sus archivos se podrán importar cuando finalice.",
         "no_reason": "La instancia no ha indicado ningún motivo.",
         "open_queue": "Cola",
         "files": "Archivos descargados",

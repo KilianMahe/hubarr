@@ -359,6 +359,23 @@ describe('faux Sonarr', () => {
     expect(reset.totalRecords).toBe(before.totalRecords);
   });
 
+  it('torrent sans source : motif du client, import manuel en erreur comme Sonarr 4', async () => {
+    await app.inject({ method: 'POST', url: '/sonarr/__stalled' });
+    const queue = (await sonarr('GET', '/api/v3/queue')).json<{
+      records: { status: string; errorMessage: string; downloadId: string }[];
+    }>();
+    expect(queue.records[0]).toMatchObject({
+      status: 'warning',
+      errorMessage: 'The download is stalled with no connections',
+    });
+    const preview = await sonarr(
+      'GET',
+      `/api/v3/manualimport?downloadId=${queue.records[0]?.downloadId ?? ''}`,
+    );
+    expect(preview.statusCode).toBe(500);
+    await app.inject({ method: 'POST', url: '/sonarr/__reset' });
+  });
+
   it('ajout : doublon refusé comme Sonarr', async () => {
     const response = await sonarr('POST', '/api/v3/series', {
       tvdbId: 70_001,

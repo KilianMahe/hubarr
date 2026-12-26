@@ -58,7 +58,11 @@ import {
   upstreamSort,
 } from '../arr/list-query';
 import { arrSystemResponse } from '../arr/system';
-import { movieImportFiles, normalizeMoviePreview } from '../media/manual-import';
+import {
+  isDownloadCompleted,
+  movieImportFiles,
+  normalizeMoviePreview,
+} from '../media/manual-import';
 import {
   RADARR_CONFIG,
   boundInstance,
@@ -119,6 +123,7 @@ export const moviePagesRoutes: FastifyPluginAsync = async (instance) => {
         details: { reason: 'media.api.queue_item_not_found' },
       });
     }
+    if (!isDownloadCompleted(raw)) return { radarr, previews: [], downloadId: null };
     const previews = await radarr.manualImportPreview(
       downloadId !== '' ? { downloadId } : { folder },
       false,

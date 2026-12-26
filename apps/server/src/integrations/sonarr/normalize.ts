@@ -5,6 +5,7 @@
 // l'original ; dates en ISO 8601.
 
 import type { CalendarEpisode, SeasonSummary, Series, SeriesQueueItem } from '@hubarr/shared';
+import { queueMessages } from '../queue-messages';
 import { isoDate } from '../radarr/normalize';
 import type {
   SonarrEpisodeResource,
@@ -135,10 +136,7 @@ export function normalizeSeriesQueueRecord(r: SonarrQueueResource): SeriesQueueI
     downloadId: r.downloadId ?? null,
     outputPath: r.outputPath ?? null,
     downloadClient: r.downloadClient ?? null,
-    statusMessages: (r.statusMessages ?? []).map((message) => ({
-      title: message.title ?? '',
-      messages: message.messages ?? [],
-    })),
+    statusMessages: queueMessages(r),
     // Complétée par la file partagée (`modules/media/info-url`).
     infoUrl: null,
   };

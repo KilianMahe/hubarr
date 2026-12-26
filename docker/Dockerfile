@@ -20,7 +20,7 @@ ARG PNPM_VERSION=12.29.0
 # Node ne livre plus corepack depuis la 25 : installé depuis npm, version figée
 # (à garder alignée sur `.forgejo/workflows/check.yml`).
 ARG COREPACK_VERSION=0.37.0
-ARG PLAYWRIGHT_VERSION=1.66.0
+ARG PLAYWRIGHT_VERSION=1.66.1
 
 # ---------------------------------------------------------------------------
 # base : Node + pnpm (corepack), commun à toutes les cibles Node

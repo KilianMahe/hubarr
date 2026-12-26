@@ -56,8 +56,8 @@ In the **Queues** section, each line has two buttons, for users with write acces
 
 A download whose import is blocked, or that Radarr or Sonarr flag with a warning or an error, also shows the reason under its title. The management window offers:
 
-- **Reason**: the messages given by Radarr or Sonarr.
-- **Downloaded files**: the files of the download, as Radarr or Sonarr read them, with the reasons they refuse to import each one. For each file you can fix the **movie** (Radarr) or the **series, season and episodes** (Sonarr), searched in the instance's library, as well as the **quality**, the **languages** and the **release group**. Files that were recognized and not refused are ticked; tick the others yourself to import them anyway.
+- **Reason**: the messages given by Radarr or Sonarr, including the one of the download client (a stalled torrent, for example).
+- **Downloaded files**: the files of the download, as Radarr or Sonarr read them, with the reasons they refuse to import each one. For each file you can fix the **movie** (Radarr) or the **series, season and episodes** (Sonarr), searched in the instance's library, as well as the **quality**, the **languages** and the **release group**. Files that were recognized and not refused are ticked; tick the others yourself to import them anyway. While the download is not finished, no file is listed: Radarr and Sonarr only read the files of a finished download.
 - **Import** sends the ticked files to Radarr or Sonarr (manual import, in the instance's import mode: a torrent still seeding is copied or hard-linked, not moved). The window follows the import to its end, then the download leaves the queue.
 - **Remove from queue** takes the download out of the queue, optionally removing it from the download client too and adding the release to the blocklist.
 

@@ -211,7 +211,7 @@ function statusLabel(item: SeriesQueueItem): string {
                 class="text-body-small text-error series-queue__message"
                 :title="statusMessagesText(item)"
               >
-                {{ item.statusMessages[0]?.title }}
+                {{ item.statusMessages[0]?.title || item.statusMessages[0]?.messages[0] }}
               </div>
             </td>
             <td class="text-end text-no-wrap series-queue__actions">

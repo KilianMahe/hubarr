@@ -964,6 +964,7 @@
         "open": "Gerir a importação de {title}",
         "reason": "Motivo",
         "reason_line": "{title}: {text}",
+        "not_downloaded": "A transferência não está concluída: os ficheiros poderão ser importados quando terminar.",
         "no_reason": "A instância não indicou nenhum motivo.",
         "open_queue": "Fila",
         "files": "Ficheiros transferidos",

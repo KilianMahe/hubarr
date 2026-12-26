@@ -51,7 +51,11 @@ import {
   upstreamSort,
 } from '../arr/list-query';
 import { arrSystemResponse } from '../arr/system';
-import { episodeImportFiles, normalizeEpisodePreview } from '../media/manual-import';
+import {
+  episodeImportFiles,
+  isDownloadCompleted,
+  normalizeEpisodePreview,
+} from '../media/manual-import';
 import {
   SERIES_BASE,
   SONARR_CONFIG,
@@ -159,6 +163,7 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
         details: { reason: 'media.api.queue_item_not_found' },
       });
     }
+    if (!isDownloadCompleted(raw)) return { sonarr, previews: [], downloadId: null };
     const previews = await sonarr.manualImportPreview(
       downloadId === '' ? folder : null,
       downloadId === '' ? null : downloadId,

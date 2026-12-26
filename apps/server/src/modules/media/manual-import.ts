@@ -51,6 +51,15 @@ export interface QualityDefinitionResource {
   quality?: { id?: number; name?: string | null };
 }
 
+/**
+ * Téléchargement terminé, donc importable : Radarr et Sonarr ne connaissent ses
+ * fichiers qu'à ce moment. Interrogé plus tôt, Sonarr 4 répond par une erreur 500
+ * (« Object reference not set to an instance of an object »).
+ */
+export function isDownloadCompleted(item: { status?: string | null | undefined }): boolean {
+  return item.status === undefined || item.status === null || item.status === 'completed';
+}
+
 function baseName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }

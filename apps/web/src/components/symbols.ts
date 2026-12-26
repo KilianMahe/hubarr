@@ -706,4 +706,6 @@ export const symbolAliases: IconAliases = {
   volumeLow: msVolumeMute,
   volumeOff: msVolumeOff,
   search: msSearch,
+  eye: msVisibility,
+  eyeOff: msVisibilityOff,
 };

@@ -77,6 +77,31 @@ describe('File d’attente', () => {
     expect(document.querySelector('[data-test="queue-manage"]')).not.toBeNull();
   });
 
+  it('torrent sans source : motif affiché, fichiers non demandés à Sonarr', async () => {
+    const reason = 'The download is stalled with no connections';
+    const { wrapper, fetch } = await mountSeries('/medias/sonarr/series/file-attente', {
+      'GET /api/medias/sonarr/series/queue': () => ({
+        body: [
+          queueItem(1, { status: 'warning', statusMessages: [{ title: '', messages: [reason] }] }),
+        ],
+      }),
+    });
+    expect(wrapper.get('[data-test="series-queue-row"]').text()).toContain(reason);
+    await wrapper.get('[data-test="queue-row-manage"]').trigger('click');
+    await settle();
+    expect(document.querySelector('[data-test="queue-manage-reasons"]')?.textContent).toContain(
+      reason,
+    );
+    expect(
+      document.querySelector('[data-test="queue-manage-unfinished"]')?.textContent.trim(),
+    ).toBe(t('dashboard.queue.manage.not_downloaded'));
+    expect(document.querySelector('[data-test="queue-manage-preview-error"]')).toBeNull();
+    expect(
+      document.querySelector<HTMLButtonElement>('[data-test="queue-manage-import"]')?.disabled,
+    ).toBe(true);
+    expect(fetch.calls.some((call) => call.url.endsWith('/manual-import'))).toBe(false);
+  });
+
   it('onglet « File d’attente » (V18) : dépliée, fiche de la série, actualiser et scanner en un bouton', async () => {
     const { wrapper, fetch } = await mountSeries('/medias/sonarr/series/file-attente', {
       'GET /api/medias/sonarr/series/queue': () => ({ body: [queueItem(1)] }),

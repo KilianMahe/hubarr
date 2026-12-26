@@ -154,6 +154,31 @@ describe('import manuel d’un élément de la file', () => {
     expect(env.libraryCached()).toBe(false);
   });
 
+  it('téléchargement non terminé : aucun fichier, Sonarr n’est pas interrogé (500 de Sonarr 4)', async () => {
+    env.sonarr.on('GET', '/api/v3/queue', {
+      records: [{ id: 5, seriesId: 1, status: 'warning', downloadId: 'HASH5' }],
+    });
+    env.sonarr.on('GET', '/api/v3/qualitydefinition', []);
+    const preview = await env.browser.get(env.url('/queue/5/manual-import'));
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toEqual({ files: [] });
+    const refused = await env.browser.post(env.url('/queue/5/manual-import'), {
+      files: [
+        {
+          path: '/dl/Show/E05.mkv',
+          seriesId: 1,
+          episodeIds: [25],
+          qualityId: 3,
+          languages: [],
+          releaseGroup: null,
+        },
+      ],
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(env.sonarr.callsTo('GET', '/api/v3/manualimport')).toHaveLength(0);
+    expect(env.sonarr.callsTo('POST', '/api/v3/command')).toHaveLength(0);
+  });
+
   it('sans downloadId : aperçu du dossier ; fichier étranger → 400 ; sans épisode → 400', async () => {
     env.sonarr.on('GET', '/api/v3/queue', { records: [{ id: 5, outputPath: '/dl/Show' }] });
     env.sonarr.on('GET', '/api/v3/manualimport', [{ path: '/dl/Show/E05.mkv' }]);

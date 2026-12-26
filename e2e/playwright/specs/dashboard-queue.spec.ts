@@ -61,6 +61,26 @@ test('file d’attente Sonarr : import manuel depuis la ligne bloquée', async (
   await expect(manage).toHaveCount(0, { timeout: 15_000 });
 });
 
+test('file d’attente Sonarr : torrent sans source, motif et import indisponible', async ({
+  page,
+  request,
+}) => {
+  await request.post(`${MOCKS_URL}/sonarr/__stalled`);
+  await page.goto('/medias/series/series/file-attente');
+  const row = page.getByTestId('series-queue-row');
+  // Le serveur garde 3 s la file du passage précédent.
+  await expect(row).toContainText('The download is stalled with no connections', {
+    timeout: 15_000,
+  });
+  await row.getByTestId('queue-row-manage').click();
+  await expect(page.getByTestId('queue-manage-reasons')).toContainText(
+    'The download is stalled with no connections',
+  );
+  await expect(page.getByTestId('queue-manage-unfinished')).toBeVisible();
+  await expect(page.getByTestId('queue-manage-preview-error')).toHaveCount(0);
+  await expect(page.getByTestId('queue-manage-import')).toBeDisabled();
+});
+
 test('accueil mobile : files d’attente en S, compteur et flèche vers la file', async ({
   page,
   isMobile,

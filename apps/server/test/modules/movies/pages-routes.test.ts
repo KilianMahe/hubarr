@@ -142,6 +142,15 @@ describe('file d’attente', () => {
     });
   });
 
+  it('import manuel : téléchargement non terminé, aucun fichier et Radarr n’est pas interrogé', async () => {
+    env.radarr.on('GET', '/api/v3/queue', {
+      records: [{ id: 9, movieId: 1, status: 'downloading', downloadId: 'HASH9' }],
+    });
+    const preview = await env.browser.get(env.url('/queue/9/manual-import'));
+    expect(preview.json()).toEqual({ files: [] });
+    expect(env.radarr.callsTo('GET', '/api/v3/manualimport')).toHaveLength(0);
+  });
+
   it('import manuel : fichier hors du téléchargement → 400 ; élément inconnu → 404', async () => {
     env.radarr.on('GET', '/api/v3/queue', {
       records: [{ id: 9, movieId: 1, downloadId: 'HASH9' }, { id: 10 }],

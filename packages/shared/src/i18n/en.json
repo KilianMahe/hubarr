@@ -964,6 +964,7 @@
         "open": "Manage the import of {title}",
         "reason": "Reason",
         "reason_line": "{title}: {text}",
+        "not_downloaded": "The download is not finished: its files can be imported once it completes.",
         "no_reason": "The instance gave no reason.",
         "open_queue": "Queue",
         "files": "Downloaded files",

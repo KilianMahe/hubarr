@@ -435,6 +435,9 @@ test('Audible : lien « Ouvrir sur Audible » entier et aligné malgré un titre
     expect(title.x + title.width).toBeLessThanOrEqual(upcomingLink.x);
     const countdown = upcoming.getByTestId('audible-release-countdown');
     await expect(countdown).toHaveText('dans 20 jours');
+    // Focus au clavier : depuis Vuetify 4.4, l'infobulle ne s'ouvre qu'au focus
+    // visible (`:focus-visible`), qu'un focus par script ne donne pas après un clic.
+    await page.keyboard.press('Shift');
     await countdown.focus();
     await expect(page.getByRole('tooltip')).toContainText(inDays(20).slice(0, 4));
 

@@ -359,6 +359,9 @@ describe('file d’attente et système (P2.7)', () => {
     expect(queueState(item({ trackedState: 'importBlocked' }), true)).toBe('importing');
     expect(queueState(item({ trackedState: 'importPending' }), false)).toBe('pending');
     expect(queueState(item({ trackedStatus: 'warning' }), false)).toBe('warning');
+    // Problème signalé par le client seul (torrent sans source, échec).
+    expect(queueState(item({ status: 'warning' }), false)).toBe('warning');
+    expect(queueState(item({ status: 'failed' }), false)).toBe('error');
     expect(queueState(item({ status: 'completed', trackedState: '' }), false)).toBe('completed');
     expect(queueState(item({ status: 'delay', trackedState: '' }), false)).toBe('other');
     expect(queueActions(item({ trackedState: 'importBlocked', status: 'completed' }))).toEqual({

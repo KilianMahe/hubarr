@@ -12,7 +12,9 @@ test('journal d’activité : liste, détail, filtres et téléchargement', asyn
   await page.goto('/admin/settings/system/audit');
   const list = page.getByTestId('audit-list');
   await expect(list.locator('[data-action]').first()).toBeVisible();
-  await page.getByTestId('audit-action').click();
+  // La liste des actions est virtualisée : seules les premières options sont
+  // rendues, la saisie filtre jusqu'à celle cherchée.
+  await page.getByTestId('audit-action').locator('input').fill('Création du compte');
   await page.getByRole('option', { name: 'Création du compte administrateur' }).click();
   const setup = list.locator('[data-action="setup.admin"]').first();
   await expect(setup).toBeVisible();

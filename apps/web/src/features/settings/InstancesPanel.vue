@@ -86,7 +86,8 @@ function received(list: InstanceListResponse, flash?: string): void {
 }
 
 const action = useMutation({
-  mutationFn: ({ run }: { run: () => Promise<InstanceListResponse>; flash: string }) => run(),
+  // `flash` sert à onSuccess : la fonction de mutation ne lit que `run`.
+  mutationFn: (vars: { run: () => Promise<InstanceListResponse>; flash: string }) => vars.run(),
   onSuccess: (list, { flash }) => {
     received(list, flash);
   },

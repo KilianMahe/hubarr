@@ -44,6 +44,8 @@ interface QueueRecord {
   downloadClient: string;
   downloadId: string;
   outputPath: string;
+  /** Message du client de téléchargement (torrent sans source…). */
+  errorMessage?: string;
   statusMessages: { title: string; messages: string[] }[];
 }
 
@@ -195,7 +197,7 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
   admin.register(app);
 
   app.addHook('onRequest', async (request, reply) => {
-    if (request.url.endsWith('/__reset')) return;
+    if (request.url.endsWith('/__reset') || request.url.endsWith('/__stalled')) return;
     if (request.headers['x-api-key'] !== SONARR_API_KEY) {
       await reply.code(401).send({ message: 'Unauthorized' });
     }
@@ -204,6 +206,21 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
   app.post('/__reset', async () => {
     state = initialState();
     admin.reset();
+    return { ok: true };
+  });
+
+  // Import bloqué remplacé par un torrent sans source : avertissement du client, rien à importer.
+  app.post('/__stalled', async () => {
+    for (const item of state.queue) {
+      Object.assign(item, {
+        sizeleft: item.size / 4,
+        status: 'warning',
+        trackedDownloadStatus: 'ok',
+        trackedDownloadState: 'downloading',
+        errorMessage: 'The download is stalled with no connections',
+        statusMessages: [],
+      });
+    }
     return { ok: true };
   });
 
@@ -790,10 +807,16 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
     return {};
   });
   app.post('/api/v3/queue/grab/:id', async () => ({}));
-  app.get('/api/v3/manualimport', async (request) => {
+  app.get('/api/v3/manualimport', async (request, reply) => {
     const downloadId = (request.query as { downloadId?: string }).downloadId;
     const item = state.queue.find((candidate) => candidate.downloadId === downloadId);
     if (item === undefined) return [];
+    // Sonarr 4 : aucun fichier connu avant la fin du téléchargement, et une erreur interne.
+    if (item.status !== 'completed') {
+      return reply
+        .code(500)
+        .send({ message: 'Object reference not set to an instance of an object.' });
+    }
     const episode = episodeRef(item.episodeId);
     return [
       {

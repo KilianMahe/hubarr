@@ -5,6 +5,7 @@
 //.
 
 import type { Movie, MovieQueueItem } from '@hubarr/shared';
+import { queueMessages } from '../queue-messages';
 import type { RadarrMovieResource, RadarrQueueResource } from './types';
 
 const GIB = 1_073_741_824;
@@ -163,10 +164,7 @@ export function normalizeQueueRecord(r: RadarrQueueResource): MovieQueueItem {
     downloadId: r.downloadId ?? null,
     outputPath: r.outputPath ?? null,
     downloadClient: r.downloadClient ?? null,
-    statusMessages: (r.statusMessages ?? []).map((message) => ({
-      title: message.title ?? '',
-      messages: message.messages ?? [],
-    })),
+    statusMessages: queueMessages(r),
     // Complétée par la file partagée (`modules/media/info-url`).
     infoUrl: null,
   };

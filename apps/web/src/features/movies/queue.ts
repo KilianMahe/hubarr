@@ -34,8 +34,8 @@ export function queueState(
   if (state === 'importPending') return 'pending';
   if (state === 'importBlocked') return 'blocked';
   if (state === 'importing') return 'importing';
-  if (item.trackedStatus === 'warning') return 'warning';
-  if (item.trackedStatus === 'error') return 'error';
+  if (item.trackedStatus === 'error' || item.status === 'failed') return 'error';
+  if (item.trackedStatus === 'warning' || item.status === 'warning') return 'warning';
   if (item.status === 'completed') return 'completed';
   if (item.status === 'downloading') return 'downloading';
   return 'other';

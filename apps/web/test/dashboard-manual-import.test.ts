@@ -398,7 +398,7 @@ describe('carte des files d’attente', () => {
     const { wrapper, fetch } = await mountDashboard(radarrServices, {
       'GET /api/medias/films/films/queue': () => ({
         body: [
-          queueItem({ trackedState: 'downloading', trackedStatus: 'error', status: 'failed' }),
+          queueItem({ trackedState: 'importFailed', trackedStatus: 'error', status: 'completed' }),
         ],
       }),
       'GET /api/medias/films/films/queue/9/manual-import': () => ({

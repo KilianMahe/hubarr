@@ -57,8 +57,8 @@ Dans la section **Files d'attente**, chaque ligne a deux boutons, pour les compt
 
 Un téléchargement dont l'import est bloqué, ou que Radarr ou Sonarr signalent en avertissement ou en erreur, affiche aussi son motif sous son titre. La fenêtre de gestion propose :
 
-- **Motif** : les messages donnés par Radarr ou Sonarr.
-- **Fichiers du téléchargement** : les fichiers du téléchargement tels que Radarr ou Sonarr les lisent, avec les raisons pour lesquelles ils refusent de les importer. Pour chaque fichier, vous pouvez corriger le **film** (Radarr) ou la **série, la saison et les épisodes** (Sonarr), cherchés dans la bibliothèque de l'instance, ainsi que la **qualité**, les **langues** et le **groupe de release**. Les fichiers reconnus et non refusés sont cochés ; cochez les autres vous-même pour les importer malgré tout.
+- **Motif** : les messages donnés par Radarr ou Sonarr, y compris celui du client de téléchargement (un torrent sans source, par exemple).
+- **Fichiers du téléchargement** : les fichiers du téléchargement tels que Radarr ou Sonarr les lisent, avec les raisons pour lesquelles ils refusent de les importer. Pour chaque fichier, vous pouvez corriger le **film** (Radarr) ou la **série, la saison et les épisodes** (Sonarr), cherchés dans la bibliothèque de l'instance, ainsi que la **qualité**, les **langues** et le **groupe de release**. Les fichiers reconnus et non refusés sont cochés ; cochez les autres vous-même pour les importer malgré tout. Tant que le téléchargement n'est pas terminé, aucun fichier n'est listé : Radarr et Sonarr ne lisent que les fichiers d'un téléchargement terminé.
 - **Importer** envoie les fichiers cochés à Radarr ou Sonarr (import manuel, dans le mode d'import de l'instance : un torrent encore en partage est copié ou lié, pas déplacé). La fenêtre suit l'import jusqu'à sa fin, puis le téléchargement quitte la file.
 - **Retirer de la file** sort le téléchargement de la file, en le supprimant aussi du client de téléchargement et en ajoutant la release à la liste de blocage si vous le souhaitez.
 

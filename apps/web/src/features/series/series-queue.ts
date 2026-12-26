@@ -12,11 +12,11 @@ export type SeriesQueueTone = 'importing' | 'warning' | 'error' | 'ok';
 
 /** Couleur du statut (`statusClass` d'origine) : import, avertissement, erreur, sinon normal. */
 export function seriesQueueTone(
-  item: Pick<SeriesQueueItem, 'trackedState' | 'trackedStatus'>,
+  item: Pick<SeriesQueueItem, 'trackedState' | 'trackedStatus' | 'status'>,
 ): SeriesQueueTone {
   if (item.trackedState === 'importing') return 'importing';
-  if (item.trackedStatus === 'warning') return 'warning';
-  if (item.trackedStatus === 'error') return 'error';
+  if (item.trackedStatus === 'error' || item.status === 'failed') return 'error';
+  if (item.trackedStatus === 'warning' || item.status === 'warning') return 'warning';
   return 'ok';
 }
 
@@ -30,9 +30,8 @@ export const SERIES_QUEUE_TONE_COLORS: Record<SeriesQueueTone, string> = {
 /** Tous les messages d'un élément, un par ligne (infobulle). */
 export function statusMessagesText(item: Pick<SeriesQueueItem, 'statusMessages'>): string {
   return item.statusMessages
-    .map(
-      (message) =>
-        message.title + (message.messages.length > 0 ? `: ${message.messages.join(', ')}` : ''),
+    .map((message) =>
+      [message.title, message.messages.join(', ')].filter((part) => part !== '').join(': '),
     )
     .join('\n');
 }
