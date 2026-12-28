@@ -62,7 +62,11 @@ const config = { service: 'bookorbit' as const };
 const personal = { service: 'bookorbit' as const, permission: 'personal' as const };
 
 /** Image proxifiée ; avec la version de la couverture dans l'URL, elle ne change jamais. */
-function sendImage(reply: FastifyReply, image: ProxiedImage | null, version: string | undefined) {
+export function sendImage(
+  reply: FastifyReply,
+  image: ProxiedImage | null,
+  version: string | undefined,
+) {
   if (image === null) throw new ApiError(404, 'NOT_FOUND', { service: 'bookorbit' });
   return reply
     .type(image.contentType)

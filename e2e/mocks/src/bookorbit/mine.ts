@@ -15,6 +15,10 @@ const isAudio = (book: BookorbitBookCard) => book.files[0]?.format !== 'epub';
 /** Livres délaissés (pas ouverts depuis plus de 14 jours). */
 const STALLED = new Set([7]);
 
+/** Comme BookOrbit, `nightstand` ignore l'avancement d'écoute : un livre audio y est à 0 %. */
+const nightstandPercentage = (book: BookorbitBookCard) =>
+  isAudio(book) ? 0 : (book.readingProgress ?? 0);
+
 export function nightstand() {
   const books = BOOKS.filter(
     (book) =>
@@ -26,10 +30,10 @@ export function nightstand() {
       authors: book.authors,
       hasCover: book.hasCover,
       coverVersion: book.hasCover ? book.coverVersion : null,
-      percentage: book.readingProgress ?? 0,
+      percentage: nightstandPercentage(book),
       lastReadAt: book.readStatus?.updatedAt ?? book.updatedAt,
       medium: isAudio(book) ? 'listening' : 'reading',
-      timeLeftSeconds: Math.round((100 - (book.readingProgress ?? 0)) * 180),
+      timeLeftSeconds: Math.round((100 - nightstandPercentage(book)) * 180),
       stalled: STALLED.has(book.id),
       ...(book.seriesName === null ? {} : { seriesName: book.seriesName }),
     }))

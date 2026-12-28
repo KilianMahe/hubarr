@@ -37,18 +37,27 @@ Einige Details:
 
 Im Menü funktioniert **Bücher** wie die Radarr-Instanzen: Wird auch [Chaptarr](./chaptarr.md) angezeigt, ist es eine Gruppe mit einer Zeile **Chaptarr** und einer Zeile **BookOrbit**; mit nur einem der beiden öffnet **Bücher** ihn direkt. Auf den BookOrbit-Seiten (`/livres/bookorbit`) wechselt ein Auswahlfeld neben **Bücher** in der Kopfzeile zu Chaptarr; auf dem Handy lautet der Titel **Bücher** und das Auswahlfeld steht darunter.
 
-BookOrbit hat vier Tabs (auf dem Handy in der Tab-Reihe unter dem Titel):
+BookOrbit hat fünf Tabs (auf dem Handy in der Tab-Reihe unter dem Titel):
 
 - **Bücher** (`/livres/bookorbit`): deine BookOrbit-Bibliotheken, 48 Bücher pro Seite, mit einem Suchfeld (Titel oder Autor; auf dem Handy oben am Bildschirm), dem **Lesestatus** (**Alle**, **Ungelesen**, **In Arbeit**, **Möchte ich lesen**, **Beendet**), dem **Medientyp** (**Alle**, **Bücher** für E-Books, **Hörbücher**), der **Bibliothek**, wenn BookOrbit mehrere hat, und der **Sortierung** (**Zuletzt hinzugefügt**, **Titel**, **Autor**, **Zuletzt gelesen**). Vier Ansichten: **Raster**, **Wand** (kleinere Cover ohne Beschriftung), **Erweitert** (eine Zeile pro Buch mit Autoren, Jahr, Reihe und Nummer, Medientyp, Lesestatus und Fortschritt) oder **Tabelle**; der Reiter öffnet sich in der Ansicht, die in deinem **Profil** gewählt ist (**Profil → Anzeigeeinstellungen**; standardmäßig das Raster, auch auf dem Handy), und eine auf der Seite gewählte Ansicht gilt nur für den aktuellen Besuch;
 - **Lesen** (`/livres/bookorbit/lecture`): drei Regale, **Gerade gelesen** (mit dem Fortschritt unter jedem Cover), **Weiter in der Reihe** und **Möchte ich lesen**;
 - **Autoren** (`/livres/bookorbit/auteurs`): alle Autoren, mit ihrem Porträt, wenn BookOrbit eines hat (sonst dem Cover eines ihrer Bücher), und der Zahl ihrer Bücher;
-- **Reihen** (`/livres/bookorbit/series`): alle Reihen, mit ihren Autoren, der Zahl ihrer Bücher und der Zahl der gelesenen Bücher. Der **Medientyp** (**Alle**, **Bücher**, **Hörbücher**) behält die Reihen, die mindestens ein Buch dieses Typs enthalten, und zählt dann nur diese Bücher: Eine Reihe mit Büchern und Hörbüchern erscheint unter beiden.
+- **Reihen** (`/livres/bookorbit/series`): alle Reihen, mit ihren Autoren, der Zahl ihrer Bücher und der Zahl der gelesenen Bücher. Der **Medientyp** (**Alle**, **Bücher**, **Hörbücher**) behält die Reihen, die mindestens ein Buch dieses Typs enthalten, und zählt dann nur diese Bücher: Eine Reihe mit Büchern und Hörbüchern erscheint unter beiden;
+- **Entdecken** (`/livres/bookorbit/decouvrir`): Bücher, die du noch nicht hast, vorgeschlagen anhand deiner eigenen Lektüre (siehe [Entdecken](#entdecken)).
 
 **Autoren** und **Reihen** haben ein Suchfeld und drei Sortierungen: **Name**, **Meiste Bücher**, **Zuletzt hinzugefügt**. Die Kriterien jedes Tabs bleiben in der Adresse: Eine gefilterte Liste lässt sich als Lesezeichen speichern oder teilen. Beide Tabs bieten dieselben Ansichten wie der Tab **Bücher** (**Raster**, **Wand**, **Erweitert**, **Tabelle**) und öffnen sich in der Ansicht, die in deinem **Profil** für BookOrbit gewählt ist.
 
 Ein Buch öffnet seine Seite (`/livres/bookorbit/<id>`): Cover, Autoren, Reihe und Bandnummer, Jahr, Dauer (Hörbücher) oder Seiten, Sprecher, dann seine Beschreibung, eine Karte **Lesen** (Fortschritt, Beginn- und Enddatum) und eine Karte **Details** (Bibliothek, Formate, Dateien, Größe, Verlag, Sprache, ISBN, Genres, Tags, Hinzufügedatum). Die Reihe öffnet ihre Seite (`/livres/bookorbit/series/<id>`) mit ihren Büchern in der Reihenfolge der Bände und der Zahl der gelesenen Bücher; eine Reihe aus Büchern und Hörbüchern zeigt sie in zwei Karten, **Bücher** und **Hörbücher**, jeweils in der Reihenfolge der Bände und mit der Zahl der gelesenen; ein Autor öffnet seine (`/livres/bookorbit/auteurs/<id>`) mit Porträt, Beschreibung und Büchern (bis zu 100 Bücher pro Seite).
 
 Abgesehen von den Anfragen liest Hubarr BookOrbit nur: Lesen und das Ändern des Fortschritts oder eines Status bleiben in BookOrbit. Dateipfade auf dem BookOrbit-Server werden nie angezeigt.
+
+### Entdecken
+
+Der Tab **Entdecken** zeigt die Vorschläge der Discover-Funktion von BookOrbit: Bücher, die in deiner Bibliothek fehlen, gefunden auf Audible und, wenn der BookOrbit-Administrator es aktiviert hat, auf Goodreads. **Für dich** geht von den Büchern aus, die du bewertet oder beendet hast oder besitzt; **Neuerscheinungen** listet kommende und kürzlich erschienene Hörbücher deiner Autoren (nur Audible). Eine Zeile öffnet die Beschreibung, die Gründe und einen Link zum Buch auf jeder Website.
+
+BookOrbit fragt die Websites nur ab, wenn du auf **Suchen** oder **Mehr Vorschläge** klickst; vorher zeigt der Tab die bereits gespeicherten Vorschläge. Auch die Seite eines BookOrbit-Buchs hat eine Karte **Ähnliche Bücher**. Der Tab bietet dieselben Ansichten wie **Bücher**, eine Suche, Filter (Typ, Erscheinungsdatum, Mindestbewertung) und eine Sortierung; sie gelten für die bereits geladenen Vorschläge.
+
+Voraussetzungen: **BookOrbit 3.14 oder neuer** mit aktiviertem Discover und ohne Inhaltsfilter für dein Konto; **dein persönlicher API-Schlüssel** im Profil mit der Berechtigung **Discover** (Lesezugriff genügt); der Hinweis von BookOrbit, einmal auf dessen Discover-Seite bestätigt, denn BookOrbit sendet Titel und Autoren deiner Bücher an die abgefragten Websites. Fehlt etwas davon, nennt es der Tab.
 
 ## Buchanfragen
 

@@ -418,15 +418,71 @@ describe('suggestions personnelles (lot 8)', () => {
 
     const first = (await env.browser.get('/api/decouverte/dossiers')).json<FolderSuggestions>();
     expect(
-      first.folders.map((f) => [f.service, f.instance, f.label, f.results.map((c) => c.id)]),
+      first.folders.map((f) => [f.service, f.instances, f.label, f.results.map((c) => c.id)]),
     ).toEqual([
-      ['radarr', 'Films', 'kids', [800]],
-      ['radarr', 'Films', 'movies', [701, 700]],
-      ['sonarr', 'Séries', 'tv', [66732]],
+      ['radarr', ['Films'], 'kids', [800]],
+      ['radarr', ['Films'], 'movies', [701, 700]],
+      ['sonarr', ['Séries'], 'tv', [66732]],
     ]);
     expect(first.folders[1]?.results[0]).toMatchObject({ type: 'movie', inLibrary: false });
     await env.browser.get('/api/decouverte/dossiers');
     expect(calls).toBe(1);
+  });
+
+  it('dossiers de même nom : une seule rangée, instances lisibles réunies (Vikunja #300)', async () => {
+    const setup = async (readable4k: boolean) => {
+      const current = await mediaEnv({
+        role: 'user',
+        permissions: ({ radarr, radarr4k, sonarr }) => ({
+          [`radarr:${radarr.slug}`]: 'read',
+          ...(readable4k ? { [`radarr:${radarr4k.slug}`]: 'read' as const } : {}),
+          [`sonarr:${sonarr.slug}`]: 'read',
+          tmdb: 'read',
+        }),
+      });
+      env = current;
+      current.up.radarr.on('GET /api/v3/movie', {
+        body: [
+          movie(1, { tmdbId: 501, rootFolderPath: '/data/Films' }),
+          movie(2, { tmdbId: 502, rootFolderPath: '/data2/films/' }),
+        ],
+      });
+      current.up.radarr4k.on('GET /api/v3/movie', {
+        body: [movie(1, { tmdbId: 503, rootFolderPath: '/4k/Films' })],
+      });
+      current.up.sonarr.on('GET /api/v3/series', {
+        body: [series(1, { tmdbId: 1399, rootFolderPath: '/tv/Films' })],
+      });
+      const recommend = (id: number, ids: number[]) => {
+        current.up.tmdb.on(
+          `GET /3/movie/${String(id)}/recommendations`,
+          tmdbPage(ids.map((n) => ({ id: n, title: `T${String(n)}`, popularity: 1000 - n }))),
+        );
+      };
+      recommend(501, [700, 701]);
+      recommend(502, [700, 702]);
+      recommend(503, [703, 704]);
+      current.up.tmdb.on(
+        'GET /3/tv/1399/recommendations',
+        tmdbPage([{ id: 66732, name: 'Série' }]),
+      );
+      const body = (
+        await current.browser.get('/api/decouverte/dossiers')
+      ).json<FolderSuggestions>();
+      return body.folders.map((f) => [f.service, f.instances, f.label, f.results.map((c) => c.id)]);
+    };
+
+    // Films et séries restent à part ; les listes s'alternent, sans titre répété.
+    expect(await setup(true)).toEqual([
+      ['radarr', ['Films', 'Films 4K'], 'Films', [700, 703, 701, 702, 704]],
+      ['sonarr', ['Séries'], 'Films', [66732]],
+    ]);
+    await env?.close();
+    // Rien d'une instance que le compte ne peut pas lire.
+    expect(await setup(false)).toEqual([
+      ['radarr', ['Films'], 'Films', [700, 701, 702]],
+      ['sonarr', ['Séries'], 'Films', [66732]],
+    ]);
   });
 
   it('dossiers : TMDB non configuré → 409', async () => {

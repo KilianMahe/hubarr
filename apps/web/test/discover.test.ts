@@ -298,11 +298,10 @@ describe('découverte', () => {
           body: {
             folders: [
               {
-                key: 'radarr:films:/movies/kids',
+                key: 'radarr:kids',
                 service: 'radarr',
-                instance: 'Films',
+                instances: ['Films', 'Films 4K'],
                 label: 'kids',
-                path: '/movies/kids',
                 results: [card(51, { title: 'Kids Pick' })],
               },
             ],
@@ -342,7 +341,7 @@ describe('découverte', () => {
     expect(rows[0]?.attributes('data-test')).toBe('discover-watched');
     const folder = wrapper.get('[data-test="discover-folder"]');
     expect(folder.text()).toContain('For “kids”');
-    expect(folder.text()).toContain('Films folder');
+    expect(folder.text()).toContain('Films, Films 4K folder');
     expect(folder.text()).toContain('Kids Pick');
     await wrapper.get('[data-test="discover-tab-par-annee"]').trigger('click');
     await settle();

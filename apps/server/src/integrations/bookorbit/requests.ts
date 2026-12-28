@@ -26,7 +26,7 @@ const intOrNull = (value: unknown): number | null => {
   return n !== null && Number.isInteger(n) ? n : null;
 };
 
-const isStatus = (value: unknown): value is BookorbitRequestStatus =>
+export const isRequestStatus = (value: unknown): value is BookorbitRequestStatus =>
   typeof value === 'string' && (BOOKORBIT_REQUEST_STATUSES as readonly string[]).includes(value);
 
 /** Paramètres de `GET admin/book-requests` (valeurs par défaut omises). */
@@ -65,7 +65,7 @@ function downloadOf(raw: unknown): BookorbitRequestDownload | null {
 export function normalizeRequest(raw: unknown): BookorbitRequest | null {
   if (!isRecord(raw)) return null;
   const id = intOrNull(raw.id);
-  if (id === null || !isStatus(raw.status)) return null;
+  if (id === null || !isRequestStatus(raw.status)) return null;
   const decided = raw.decidedAt === null ? null : text(raw.decidedAt);
   return {
     id,

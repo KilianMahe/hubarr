@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
 // En-tête des pages BookOrbit de la famille Livres (#508), sur `BookServiceNav`
-// : onglets livres, lecture, auteurs et séries ; méta : livres et taille des
+// : onglets livres, lecture, auteurs, séries et découvrir ; méta : livres et taille des
 // bibliothèques visibles par la clé.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

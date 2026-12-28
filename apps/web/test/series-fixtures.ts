@@ -7,6 +7,7 @@ import {
   type SeriesLibraryItem,
   type AuthUser,
   type SeriesLibraryResponse,
+  type SeriesRelease,
   type UserPreferences,
 } from '@hubarr/shared';
 import { vi } from 'vitest';
@@ -156,4 +157,35 @@ export function clickIn(selector: string): void {
   const element = document.querySelector<HTMLElement>(selector);
   if (element === null) throw new Error(`introuvable : ${selector}`);
   element.click();
+}
+
+/** Release de Sonarr (recherche interactive) : pack de la saison 1. */
+export function release(overrides: Partial<SeriesRelease> = {}): SeriesRelease {
+  return {
+    guid: 'g1',
+    indexerId: 1,
+    title: 'Severance.S01.1080p',
+    indexer: 'Idx',
+    quality: 'WEBDL-1080p',
+    sizeMb: 2048,
+    seeders: 12,
+    leechers: 1,
+    protocol: 'torrent',
+    age: 3,
+    approved: true,
+    rejections: [],
+    customFormatScore: 0,
+    scoreDetails: [],
+    customFormats: [],
+    languages: ['English'],
+    infoUrl: null,
+    fullSeason: true,
+    episodeRequested: true,
+    seasonNumber: 1,
+    episodeNumbers: [],
+    mappedSeasonNumber: null,
+    mappedEpisodeNumbers: [],
+    releaseGroup: 'GRP',
+    ...overrides,
+  };
 }

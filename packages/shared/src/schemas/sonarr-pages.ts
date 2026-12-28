@@ -43,6 +43,35 @@ export type WantedEpisode = z.infer<typeof wantedEpisodeSchema>;
 export const wantedEpisodePageSchema = paged(wantedEpisodeSchema);
 export type WantedEpisodePage = z.infer<typeof wantedEpisodePageSchema>;
 
+/** Épisodes manquants d'une série (page « manquants », affichage par série). */
+export const missingSeriesSchema = z.object({
+  seriesId: nullableNumber,
+  seriesTitle: z.string(),
+  /** Année de sortie de la série. */
+  year: nullableNumber,
+  poster: nullableString,
+  /** Du plus récent au plus ancien, épisodes spéciaux en dernier. */
+  episodes: z.array(
+    wantedEpisodeSchema.pick({
+      id: true,
+      seasonNumber: true,
+      episodeNumber: true,
+      title: true,
+      airDate: true,
+    }),
+  ),
+});
+export type MissingSeries = z.infer<typeof missingSeriesSchema>;
+/**
+ * Page de séries : `totalRecords` compte les séries trouvées, `totalEpisodes` leurs
+ * épisodes manquants, `allRecords` les séries sans recherche ni filtre.
+ */
+export const missingSeriesPageSchema = paged(missingSeriesSchema).extend({
+  totalEpisodes: z.number(),
+  allRecords: z.number(),
+});
+export type MissingSeriesPage = z.infer<typeof missingSeriesPageSchema>;
+
 export const seriesHistoryPageSchema = paged(seriesHistoryItemSchema);
 export type SeriesHistoryPage = z.infer<typeof seriesHistoryPageSchema>;
 

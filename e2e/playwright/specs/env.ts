@@ -58,6 +58,8 @@ export const BOOKORBIT_REQUESTS_READ_KEY = 'bok_e2eRequestsReadKey00000000000000
 export const BOOKORBIT_REQUESTS_WRITE_KEY = 'bok_e2eRequestsWriteKey0000000000000000000000000';
 /** Clé personnelle d'un lecteur (« Mon BookOrbit », #527), utilisateur BookOrbit « Alice ». */
 export const BOOKORBIT_PERSONAL_KEY = 'bok_e2ePersonalKey000000000000000000000000000000';
+/** Clé personnelle du même lecteur, en écriture (actions de Découvrir, Vikunja #302). */
+export const BOOKORBIT_PERSONAL_WRITE_KEY = 'bok_e2ePersonalWriteKey0000000000000000000000000';
 /** Clé en écriture avec la permission « Upload » : import des livres audio (#511). */
 export const BOOKORBIT_UPLOAD_KEY = 'bok_e2eUploadKey00000000000000000000000000000000';
 /** Clé du faux Audiobookshelf (`e2e/mocks/src/audiobookshelf/fixtures.ts`) : simple utilisateur, en lecture. */

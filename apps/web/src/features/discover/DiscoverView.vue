@@ -10,7 +10,7 @@
 //   Touche « / » : focus sur la recherche.
 // - Accueil en sous-onglets (lot 12, chips sous la recherche, `?onglet=`) :
 //   « Pour vous » (d'après la bibliothèque, d'après Tracearr, une rangée par
-//   dossier racine Radarr/Sonarr, consultés récemment), « Tendances » (titres
+//   nom de dossier racine Radarr/Sonarr, consultés récemment), « Tendances » (titres
 //   tendance film et série, sections TMDB), « Les mieux notés » (films,
 //   séries), « Par année » (sélecteur d'année, films ou séries). Seules les
 //   requêtes de l'onglet affiché partent ; sans onglet dans l'URL, « Pour
@@ -662,7 +662,9 @@ const initials = (name: string) =>
           )"
           :key="folder.key"
           :title="t('decouverte.section.folder.title', { folder: folder.label })"
-          :subtitle="t('decouverte.section.folder.subtitle', { instance: folder.instance })"
+          :subtitle="
+            t('decouverte.section.folder.subtitle', { instance: folder.instances.join(', ') })
+          "
           posters
           data-test="discover-folder"
         >

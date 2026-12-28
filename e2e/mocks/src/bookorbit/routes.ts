@@ -20,6 +20,9 @@
 // personnelle d'un compte (`BOOKORBIT_PERSONAL_KEY`, utilisateur « Alice »
 // d'`auth/me`) ; `user-statistics/activity-*` refusent les clés, comme dans
 // BookOrbit.
+// Découvrir de BookOrbit 3.14 (Vikunja #298, `discover.ts`), réservé aux clés
+// portant la permission `discover_external` ; ses actions (Vikunja #302) exigent
+// une clé en écriture, et les demandes la permission `book_request_access`.
 // Import de la chaîne « Livres audio » (#511, `uploads.ts`) : API d'upload,
 // fiche et ASIN des livres importés ; `GET /bookorbit/__uploads` liste ces
 // livres pour les tests.
@@ -71,6 +74,23 @@ import {
   sessionLength,
   whereYouStop,
 } from './stats';
+import {
+  DISCOVER_STATUS,
+  availability,
+  createRequest,
+  discoverBook,
+  discoverHasCover,
+  discoverLibrary,
+  discoverReleases,
+  hiddenWorks,
+  mutedNames,
+  resetDiscover,
+  savedWorks,
+  setDismissal,
+  setMute,
+  setSaved,
+  type DiscoverParams,
+} from './discover';
 import { nightstand, readingHistory, readingHistorySummary, type HistoryParams } from './mine';
 import {
   UPLOAD_CHUNK_SIZE,
@@ -129,6 +149,7 @@ export const bookorbitMock: FastifyPluginAsync = async (app) => {
   app.post('/__reset', async () => {
     resetRequests();
     resetUploads();
+    resetDiscover();
     setChaptarrTwins(false);
     setAudibleTwins(false);
     return { ok: true };
@@ -220,6 +241,79 @@ export const bookorbitMock: FastifyPluginAsync = async (app) => {
       });
     });
   }
+
+  // ── Découvrir (Vikunja #298) : permission `discover_external` ────────────
+  await app.register(async (discover) => {
+    discover.addHook('preHandler', async (request, reply) => {
+      const permissions = keyPermissions(keyOf(request));
+      if (!permissions.includes('*') && !permissions.includes('discover_external')) {
+        return error(request, reply, 403, 'Missing permission: discover_external');
+      }
+    });
+    discover.get('/api/v1/discover/status', async () => DISCOVER_STATUS);
+    discover.get<{ Querystring: DiscoverParams }>(
+      '/api/v1/discover/library',
+      async (request, reply) =>
+        discoverLibrary(request.query) ??
+        error(request, reply, 409, 'Discover suggestions changed, start again'),
+    );
+    discover.get('/api/v1/discover/releases', async () => discoverReleases());
+    discover.get('/api/v1/discover/saved', async () => savedWorks());
+    discover.get('/api/v1/discover/hidden', async () => hiddenWorks());
+    discover.get('/api/v1/discover/mutes', async () => mutedNames());
+    for (const [path, change] of [
+      ['saved', setSaved],
+      ['dismissal', setDismissal],
+      ['mute', setMute],
+    ] as const) {
+      discover.put<{ Body: Record<string, unknown> | null }>(
+        `/api/v1/discover/${path}`,
+        async (request, reply) =>
+          change(request.body)
+            ? reply.code(204).send()
+            : error(request, reply, 400, 'Validation failed'),
+      );
+    }
+    discover.get<{ Params: { id: string } }>(
+      '/api/v1/discover/books/:id',
+      async (request, reply) => {
+        const book = bookById(Number(request.params.id));
+        return book === undefined
+          ? error(request, reply, 404, `Book ${request.params.id} not found`)
+          : discoverBook(book.id, book.title);
+      },
+    );
+    discover.get<{ Params: { source: string; image: string } }>(
+      '/api/v1/discover/covers/:source/:image',
+      async (request, reply) =>
+        discoverHasCover(request.params.image)
+          ? reply.type('image/png').send(PIXEL)
+          : error(request, reply, 404, 'Cover not found'),
+    );
+  });
+
+  // Demandes d'un lecteur : permission `book_request_access`.
+  await app.register(async (own) => {
+    own.addHook('preHandler', async (request, reply) => {
+      const permissions = keyPermissions(keyOf(request));
+      if (!permissions.includes('*') && !permissions.includes('book_request_access')) {
+        return error(request, reply, 403, 'Missing permission: book_request_access');
+      }
+    });
+    own.post<{ Body: { items?: { title?: string; mediaKind?: string }[] } | null }>(
+      '/api/v1/book-requests/availability',
+      async (request, reply) => reply.code(200).send(availability(request.body?.items ?? [])),
+    );
+    own.post<{ Body: Record<string, unknown> | null }>(
+      '/api/v1/book-requests',
+      async (request, reply) => {
+        const created = createRequest(request.body);
+        return created === null
+          ? error(request, reply, 400, 'Validation failed')
+          : reply.code(201).send(created);
+      },
+    );
+  });
 
   app.get('/api/v1/app-info', async () => APP_INFO);
 

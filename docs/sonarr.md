@@ -61,10 +61,24 @@ Clicking a series opens its **page**, at `/medias/<slug>/series/<id>` (older `?o
 - **Rename files**: current and new names, to tick.
 - **Manage files**: season and episode (reassign a file), quality, languages, group, release type and indexer flags, editable row by row or for a selection; on mobile, each file is a card with its fields under their column names.
 - **Edit**: monitoring, new seasons, season folders, profile, type, path (with a browser of the Sonarr server folders) and tags.
+- **Change series match** (**Settings** tab): when Sonarr matched the series to the wrong TheTVDB entry, see [Series matched to the wrong entry](#series-matched-to-the-wrong-entry).
 - **History**, **refresh and scan**, **delete** (with or without files).
 - **Recommendations** and **Similar** (when TMDB is configured): two rows of TMDB series, with those already in a library marked. A series you own opens its Hubarr page; another one opens its TMDB page, from which you can add it.
 
+### Series matched to the wrong entry
+
+Sonarr cannot change the TheTVDB entry of a series once it is added. **Change series match**, in the **Settings** tab of the series page, does it for you: find the right series by title, or with `tvdb:` followed by its TheTVDB number, click **Choose**, then confirm after comparing the current and new entries.
+
+- Hubarr removes the current entry from Sonarr **without its files**, adds the new one on the same folder, then has Sonarr scan the files. The quality profile, series type, season monitoring, season folders and tags are kept, and no episode search is started.
+- Sonarr loses the history of the previous entry and the monitoring set episode by episode.
+- The new entry is checked before anything is removed: an entry that cannot be found, or that is already in Sonarr, changes nothing. If Sonarr then refuses to add it, Hubarr puts the previous entry back; if that fails too, the message gives the folder and the TheTVDB number to add the series again by hand.
+- Files are matched to episodes by their season and episode numbers. If the numbering of the two entries differs, check the episodes before renaming files or searching for missing ones.
+
+If the entry is right in Sonarr but wrong in Plex, Emby or Jellyfin, correct it in that server instead.
+
 ## Instance pages
+
+On the Missing page, **Episodes** lists one episode per line, the latest aired first, and **By series** groups them by series, with the number of missing episodes and the seasons concerned. This view has the display modes of the Series page (grid, poster wall, detailed list, table; it opens on the one chosen in your **profile**, the grid in place of shelves) and its pagination, above and below the list. Click a series to see its missing episodes: under its line in the detailed list, in a window in the other modes. The search field filters both views by series title. In **By series**, the chips under the search field keep only the series missing **1 episode**, **2 to 5**, **6 to 20** or **21 or more**, and **Sort** orders them by latest missing episode aired (default), newest or oldest series (date of the first episode), most recently added to Sonarr, or title. The magnifier of a series searches everything it is missing (a season missing entirely is searched as a pack), the one of an episode searches that episode alone. The choice between **Episodes** and **By series** is remembered on the device.
 
 On a computer, the tabs at the top of each page lead to the other pages. On mobile, a segmented control under the title gives access to **Series**, **Upcoming**, **Queue** and **Server** (missing, history, other pages and instance commands), and the floating **+** button adds a series.
 
@@ -72,7 +86,7 @@ On a computer, the tabs at the top of each page lead to the other pages. On mobi
 | --------- | --------------------------------------------------------------------------------------------- |
 | History   | Sonarr events (grabbed, imported, deleted, renamed, failed)                                   |
 | Blocklist | Blocked releases, single or bulk removal                                                      |
-| Missing   | Monitored episodes without a file, with the series poster; search one by one or all missing   |
+| Missing   | Monitored episodes without a file, by episode or by series; search one, a whole series or all |
 | Cutoff    | Episodes below their profile's quality cutoff, with the series poster and the current quality |
 | System    | Version, health, disk space, download clients, indexers, recent logs                          |
 

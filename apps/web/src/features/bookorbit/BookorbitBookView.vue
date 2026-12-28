@@ -5,7 +5,8 @@
 // (couverture proxifiée, état de lecture et avancement, type, auteurs vers
 // leur fiche, série vers la sienne, année, durée ou pages, narrateurs),
 // résumé, lecture (avancement, dates) et informations (bibliothèque,
-// formats, taille, éditeur, langue, ISBN, ajout). Lecture seule : aucun
+// formats, taille, éditeur, langue, ISBN, ajout), livres proches suggérés par
+// Découvrir (Vikunja #298). Lecture seule : aucun
 // chemin ni lien vers BookOrbit. Le fil d'Ariane passe par la série.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -23,6 +24,7 @@ import MetaLine from '../../components/ds/MetaLine.vue';
 import ProgressRow from '../../components/ds/ProgressRow.vue';
 import { msBookmark, msCheckCircle, msError } from '../../components/symbols';
 import MediaTypeChip from '../books/MediaTypeChip.vue';
+import BookorbitBookSuggestions from './BookorbitBookSuggestions.vue';
 import { bookorbitCover, useBookorbitBook } from './bookorbit-api';
 import {
   bookorbitAuthorRoute,
@@ -249,6 +251,7 @@ function goBack(): void {
             </template>
           </dl>
         </DetailCard>
+        <BookorbitBookSuggestions :book-id="book.id" class="detail-page__wide" />
       </div>
     </DetailLayout>
   </div>

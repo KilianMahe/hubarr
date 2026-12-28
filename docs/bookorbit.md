@@ -37,12 +37,13 @@ Some details:
 
 In the menu, **Books** works like the Radarr instances: with [Chaptarr](./chaptarr.md) also shown, it is a group with one row for **Chaptarr**, one for **BookOrbit** and one for [Audible](./audible.md); with only one of them, **Books** opens it directly. On the BookOrbit pages (`/livres/bookorbit`), a selector next to **Books** in the header switches to Chaptarr or Audible; on mobile, the title reads **Books** and the selector sits under it.
 
-BookOrbit has four tabs (on mobile, in the row of tabs under the title):
+BookOrbit has five tabs (on mobile, in the row of tabs under the title):
 
 - **Books** (`/livres/bookorbit`): your BookOrbit libraries, 48 books per page, with a search box (title or author; at the top of the screen on mobile), the **reading status** (**All**, **Unread**, **Reading**, **Want to read**, **Finished**), the **media type** (**All**, **Books** for ebooks, **Audiobooks**), the **library** when BookOrbit has several, and the **sort** (**Recently added**, **Title**, **Author**, **Last read**). Four views: **Grid**, **Wall** (smaller covers without captions), **Extended** (one row per book with its authors, year, series and book number, media type, reading status and progress) or **Table**; the tab opens on the view chosen in your **profile** (**Profile → Display preferences**; by default the grid, on mobile too), and a view picked on the page only lasts for the current visit;
 - **Reading** (`/livres/bookorbit/lecture`): three shelves, **Reading now** (with the progress under each cover), **Next in series** and **Want to read**;
 - **Authors** (`/livres/bookorbit/auteurs`): every author, with their portrait when BookOrbit has one (else the cover of one of their books) and their number of books;
-- **Series** (`/livres/bookorbit/series`): every series, with its authors, its number of books and how many you have read. The **media type** (**All**, **Books**, **Audiobooks**) keeps the series that contain at least one book of that type, and then only counts those books: a series that mixes books and audiobooks shows up under both.
+- **Series** (`/livres/bookorbit/series`): every series, with its authors, its number of books and how many you have read. The **media type** (**All**, **Books**, **Audiobooks**) keeps the series that contain at least one book of that type, and then only counts those books: a series that mixes books and audiobooks shows up under both;
+- **Discover** (`/livres/bookorbit/decouvrir`): books you do not have yet, suggested from your own reading (see [Discover](#discover)).
 
 **Authors** and **Series** have a search box and three sorts: **Name**, **Most books**, **Recently added**. The criteria of every tab are kept in the address, so a filtered list can be bookmarked or shared. Both tabs offer the same views as the **Books** tab (**Grid**, **Wall**, **Extended**, **Table**) and open on the view chosen for BookOrbit in your **profile**.
 
@@ -51,6 +52,36 @@ A book opens its page (`/livres/bookorbit/<id>`): cover, authors, series and boo
 Apart from the requests, Hubarr only reads BookOrbit: reading, changing your progress or a status stays in BookOrbit. File paths on the BookOrbit server are never shown.
 
 On a [Chaptarr](./chaptarr.md#book-page) book's page, **In BookOrbit** shows when the book is also in BookOrbit, with your progress, and opens its BookOrbit page.
+
+### Discover
+
+The **Discover** tab shows the suggestions of BookOrbit's Discover feature: books missing from your library, found on Audible and, if the BookOrbit administrator turned it on, Goodreads. **For you** starts from the books you rated, finished or own; **Releases** lists the upcoming and recent audiobooks of your authors (Audible only). A suggestion opens its description, narrators, rating, all the books it comes from and a link to the book on each site.
+
+The tab works like **Books**: the same views (**Grid**, **Wall**, **Extended**, **Table**), opening on the view chosen for BookOrbit in your profile, a search box (title, author, series, narrator), filters and a sort (relevance, release date, rating, title, author, duration), all kept in the address:
+
+- **All / Books / Audiobooks**, in **For you** when BookOrbit queries both sites: Audible only suggests audiobooks and Goodreads only books;
+- **Release date**: upcoming, last 3 or 12 months, over a year ago. A book without a date is left out as soon as a period is chosen, and Goodreads gives none;
+- **Minimum rating**.
+
+They apply to the suggestions already loaded: **More suggestions** adds to them. There is no reading status or library filter, as these books are not in your library yet.
+
+The tab opens on the suggestions BookOrbit has already saved. BookOrbit only contacts the sites when you click **Search** or **More suggestions**, which can take several seconds. The page of a BookOrbit book also has a **Similar books** card, which searches from that book when you click **Search**.
+
+Suggestions are personal, so this tab needs:
+
+- **BookOrbit 3.14 or later**, with Discover turned on by its administrator and no content filter on your BookOrbit account;
+- **your personal API key** in your profile (see [Reading statistics](#reading-statistics)), with the **Discover** permission; a read-only key is enough to browse, the actions below need more;
+- BookOrbit's own notice accepted once, in its Discover page: BookOrbit sends the titles and authors of your books to the sites it queries.
+
+When one of these is missing, the tab says which.
+
+Click a suggestion to open its details and act on it. Everything is done in your own BookOrbit account, and shows in BookOrbit too:
+
+- **Request**: choose **Book** or **Audiobook**, then confirm. BookOrbit receives the request in your name and uses its default library for that format. If your account approves its own requests, BookOrbit can start searching and downloading right away. A book already requested has a **Requested** badge, with the status of the request in its details; if another reader requested it first, you follow their request;
+- **Save**: keeps the book in the **Saved** list, next to **For you** and **Releases**. A saved book leaves the list once it reaches your library;
+- **Hide**: **Not interested**, **Already read**, or every book by an author or in a series. The message that follows offers **Undo**, and the **Hidden books** button (crossed-out eye) lists everything you have hidden, with **Restore**.
+
+These actions need **Write** access to BookOrbit in Hubarr and a personal key that is **read and write**; with a read-only key, the tab says so and you can still browse. Requesting also needs the BookOrbit permission to request books on that key, and **Book requests** ticked in the BookOrbit settings of Hubarr (see [Book requests](#book-requests)). They are recorded in the [activity log](./settings.md#activity-log).
 
 ## Book requests
 
@@ -68,7 +99,7 @@ For a pending request, an account with **Write** access to BookOrbit gets:
 - **Approve**: BookOrbit then searches for the book and downloads it into that library;
 - **Reject**: a confirmation window takes an optional note, shown to the requester in BookOrbit.
 
-Every decision is recorded in the [activity log](./settings.md#activity-log). Requests are only created in BookOrbit.
+Every decision is recorded in the [activity log](./settings.md#activity-log). Requests are created in BookOrbit, or from its [**Discover**](#discover) tab in Hubarr.
 
 The page needs an API key with the **Manage book requests** permission: without it, the page explains how to fix the key. With a read-only key, the requests are listed but the decisions stay in BookOrbit, which the page says above the list. Covers come from your library only: a request whose book is not in BookOrbit yet shows an icon, never a picture from another site.
 

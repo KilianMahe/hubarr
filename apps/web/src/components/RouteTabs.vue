@@ -7,8 +7,9 @@
 // accessible reste le libellé complet. Un onglet à menu (groupe des
 // paramètres d'un service) ouvre la liste de ses pages ; un compteur
 // (`badge`) suit le libellé. `data-test` des onglets : `route-tab-<clé>`
-// ou leur `testId`.
-import { computed } from 'vue';
+// ou leur `testId`. L'onglet actif est amené au centre de la rangée, sinon le
+// dernier d'une rangée longue s'ouvrirait coupé.
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { routeTabActive, routeTabMenuActive, type RouteTab } from '../app/navigation';
@@ -21,10 +22,21 @@ const active = computed(() => props.items.find((item) => routeTabActive(item, ro
 const testId = (item: RouteTab) => item.testId ?? `route-tab-${item.labelKey}`;
 /** Libellé affiché : court, s'il existe. */
 const shown = (item: RouteTab) => t(item.shortLabelKey ?? item.labelKey);
+
+const row = ref<HTMLElement | null>(null);
+function centerActive(): void {
+  const tab = row.value?.querySelector<HTMLElement>('.route-tabs__tab--active');
+  if (!row.value || !tab) return;
+  const offset = tab.getBoundingClientRect().left - row.value.getBoundingClientRect().left;
+  row.value.scrollLeft += offset - (row.value.clientWidth - tab.offsetWidth) / 2;
+}
+onMounted(centerActive);
+watch(active, () => void nextTick(centerActive));
 </script>
 
 <template>
   <nav
+    ref="row"
     class="route-tabs"
     :aria-label="active ? t(active.labelKey) : undefined"
     data-test="route-tabs"

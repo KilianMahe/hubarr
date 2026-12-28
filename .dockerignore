@@ -4,6 +4,7 @@
 **/coverage
 **/*.tsbuildinfo
 data-dev
+.claude
 .git
 .devcontainer
 .env*

@@ -86,9 +86,21 @@ export class SonarrClient extends ArrClient<SonarrPaths> {
     return (await this.rawLookup(term)).map(normalizeSeries);
   }
 
-  async addSeries(data: SonarrSeriesResource): Promise<Series> {
+  /** Série de la bibliothèque portant cet identifiant TVDB, `null` si absente. */
+  async seriesByTvdbId(tvdbId: number): Promise<Series | null> {
+    const found = (await this.api.get('/api/v3/series', { query: { tvdbId } })) ?? [];
+    const match = found.find((series) => series.tvdbId === tvdbId);
+    return match === undefined ? null : normalizeSeries(match);
+  }
+
+  /** Ajoute une série ; `timeoutMs` : délai plus long qu'à l'ordinaire. */
+  async addSeries(data: SonarrSeriesResource, timeoutMs?: number): Promise<Series> {
     const path = '/api/v3/series';
-    return normalizeSeries(this.required(await this.api.post(path, { body: data }), path));
+    const created = await this.api.post(path, {
+      body: data,
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    });
+    return normalizeSeries(this.required(created, path));
   }
 
   async updateSeries(id: number, data: SonarrSeriesResource): Promise<Series> {

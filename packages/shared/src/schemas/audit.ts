@@ -32,6 +32,7 @@ export const AUDIT_ACTIONS = [
   'series.add',
   'series.edit',
   'series.delete',
+  'series.rematch',
   // Import d'une saison d'animés AniList (#608)
   'series.season_import',
   'series.anime_mapping_save',
@@ -73,6 +74,9 @@ export const AUDIT_ACTIONS = [
   // Demandes de livres BookOrbit (#509)
   'bookorbit.request_approve',
   'bookorbit.request_reject',
+  // Découvrir de BookOrbit (Vikunja #302) : demande, livre enregistré ou masqué
+  'bookorbit.request_create',
+  'bookorbit.discover_update',
   // Téléchargements bloqués
   'stalled.retry',
   'stalled.remove',

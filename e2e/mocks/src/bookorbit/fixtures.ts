@@ -22,9 +22,12 @@ export const BOOKORBIT_REQUESTS_READ_KEY = 'bok_e2eRequestsReadKey00000000000000
 export const BOOKORBIT_REQUESTS_WRITE_KEY = 'bok_e2eRequestsWriteKey0000000000000000000000000';
 /**
  * Clé personnelle d'un lecteur (#527), saisie dans son Profil Hubarr pour
- * « Mon BookOrbit » : en lecture, d'un autre utilisateur BookOrbit.
+ * « Mon BookOrbit » : en lecture, d'un autre utilisateur BookOrbit ; porte la
+ * permission de Découvrir (`discover_external`, Vikunja #298).
  */
 export const BOOKORBIT_PERSONAL_KEY = 'bok_e2ePersonalKey000000000000000000000000000000';
+/** Clé personnelle du même lecteur, en écriture : actions de Découvrir (Vikunja #302). */
+export const BOOKORBIT_PERSONAL_WRITE_KEY = 'bok_e2ePersonalWriteKey0000000000000000000000000';
 /** Clé en écriture portant la permission « Upload » (`library_upload`, #511). */
 export const BOOKORBIT_UPLOAD_KEY = 'bok_e2eUploadKey00000000000000000000000000000000';
 /** Clé en lecture portant la permission « Upload » : l'envoi reste refusé (#511). */
@@ -39,6 +42,7 @@ export function keyAccess(key: string | undefined): BookorbitKeyAccess | null {
   if (key === BOOKORBIT_REQUESTS_READ_KEY) return 'read';
   if (key === BOOKORBIT_REQUESTS_WRITE_KEY) return 'write';
   if (key === BOOKORBIT_PERSONAL_KEY) return 'read';
+  if (key === BOOKORBIT_PERSONAL_WRITE_KEY) return 'write';
   if (key === BOOKORBIT_UPLOAD_KEY) return 'write';
   if (key === BOOKORBIT_UPLOAD_READ_KEY) return 'read';
   return null;
@@ -50,10 +54,12 @@ export function keyPermissions(key: string | undefined): string[] {
   if (key === BOOKORBIT_REQUESTS_READ_KEY) return ['manage_book_requests'];
   if (key === BOOKORBIT_REQUESTS_WRITE_KEY) return ['book_request_access', 'manage_book_requests'];
   if (key === BOOKORBIT_UPLOAD_KEY || key === BOOKORBIT_UPLOAD_READ_KEY) return ['library_upload'];
+  if (key === BOOKORBIT_PERSONAL_KEY) return ['discover_external'];
+  if (key === BOOKORBIT_PERSONAL_WRITE_KEY) return ['book_request_access', 'discover_external'];
   return [];
 }
 
-export const BOOKORBIT_VERSION = 'v3.12.0';
+export const BOOKORBIT_VERSION = 'v3.14.0';
 
 interface BookSeed {
   id: number;
@@ -447,7 +453,7 @@ export function libraryStats(id: number) {
 export function me(access: BookorbitKeyAccess, permissions: string[], key?: string) {
   const admin = access === 'admin';
   // La clé personnelle (#527) est celle d'un autre utilisateur BookOrbit.
-  const personal = key === BOOKORBIT_PERSONAL_KEY;
+  const personal = key === BOOKORBIT_PERSONAL_KEY || key === BOOKORBIT_PERSONAL_WRITE_KEY;
   return {
     id: personal ? 2 : 1,
     username: personal ? 'alice' : 'reader',
@@ -456,7 +462,8 @@ export function me(access: BookorbitKeyAccess, permissions: string[], key?: stri
     active: true,
     isSuperuser: admin,
     isDefaultPassword: false,
-    settings: {},
+    // Avertissement de Découvrir accepté (Vikunja #298).
+    settings: personal ? { discoveryAcknowledged: true } : {},
     avatarUrl: null,
     provisioningMethod: 'local',
     authenticationMethod: 'api_key',

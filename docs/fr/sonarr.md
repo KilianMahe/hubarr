@@ -61,20 +61,34 @@ Un clic sur une série ouvre sa **page**, à l'adresse `/medias/<slug>/series/<i
 - **Renommer les fichiers** : noms actuels et nouveaux, à cocher.
 - **Gérer les fichiers** : saison et épisode (réattribution d'un fichier), qualité, langues, groupe, type de release et drapeaux d'indexeur, modifiables ligne par ligne ou pour une sélection ; sur mobile, chaque fichier est une carte, ses champs sous le nom de leur colonne.
 - **Modifier** : suivi, nouvelles saisons, dossiers par saison, profil, type, chemin (avec un explorateur des dossiers du serveur Sonarr) et étiquettes.
+- **Changer la fiche** (onglet **Réglages**) : quand Sonarr a associé la série à la mauvaise fiche TheTVDB, voir [Série associée à la mauvaise fiche](#serie-associee-a-la-mauvaise-fiche).
 - **Historique**, **actualiser et scanner**, **supprimer** (avec ou sans les fichiers).
 - **Recommandations** et **Similaires** (si TMDB est configuré) : deux rangées de séries TMDB, celles déjà en bibliothèque marquées. Une série possédée ouvre sa fiche Hubarr ; une autre ouvre sa fiche TMDB, d'où l'ajouter.
 
+### Série associée à la mauvaise fiche
+
+Sonarr ne permet pas de changer la fiche TheTVDB d'une série déjà ajoutée. **Changer la fiche**, dans l'onglet **Réglages** de la page de la série, s'en charge : cherchez la bonne série par titre, ou avec `tvdb:` suivi de son numéro TheTVDB, cliquez sur **Choisir**, puis confirmez après avoir comparé la fiche actuelle et la nouvelle.
+
+- Hubarr retire la fiche actuelle de Sonarr **sans ses fichiers**, ajoute la nouvelle sur le même dossier, puis fait analyser les fichiers par Sonarr. Le profil de qualité, le type de série, le suivi des saisons, les dossiers par saison et les étiquettes sont gardés, et aucune recherche d'épisodes n'est lancée.
+- Sonarr perd l'historique de l'ancienne fiche et le suivi réglé épisode par épisode.
+- La nouvelle fiche est vérifiée avant tout retrait : une fiche introuvable, ou déjà présente dans Sonarr, ne change rien. Si Sonarr refuse ensuite de l'ajouter, Hubarr remet l'ancienne ; si cela échoue aussi, le message donne le dossier et le numéro TheTVDB pour rajouter la série à la main.
+- Les fichiers sont rattachés aux épisodes par leurs numéros de saison et d'épisode. Si la numérotation des deux fiches diffère, vérifiez les épisodes avant de renommer les fichiers ou de chercher les manquants.
+
+Si la fiche est bonne dans Sonarr mais fausse dans Plex, Emby ou Jellyfin, corrigez-la dans ce serveur.
+
 ## Pages de l'instance
+
+Sur la page Manquants, **Épisodes** liste un épisode par ligne, le dernier diffusé en premier, et **Par série** les regroupe par série, avec le nombre d'épisodes manquants et les saisons concernées. Cet affichage a les modes de la page Séries (grille, mur d'affiches, liste détaillée, tableau ; il s'ouvre sur celui choisi dans votre **profil**, la grille à la place des étagères) et sa pagination, au-dessus et au-dessous de la liste. Un clic sur une série montre ses épisodes manquants : sous sa ligne dans la liste détaillée, dans une fenêtre dans les autres modes. Le champ de recherche filtre les deux affichages par titre de série. Dans **Par série**, les puces sous le champ de recherche ne gardent que les séries auxquelles il manque **1 épisode**, de **2 à 5**, de **6 à 20** ou **21 et plus**, et **Tri** les classe par dernière diffusion manquante (par défaut), séries les plus récentes ou les plus anciennes (date du premier épisode), ajout récent dans Sonarr ou titre. La loupe d'une série cherche tout ce qui lui manque (une saison entièrement manquante est cherchée en pack), celle d'un épisode ne cherche que lui. Le choix entre **Épisodes** et **Par série** est mémorisé sur l'appareil.
 
 Sur ordinateur, les onglets en haut de chaque page mènent aux autres pages. Sur mobile, un contrôle segmenté sous le titre donne accès à **Séries**, **Prochains**, **File** (file d'attente) et **Serveur** (manquants, historique, autres pages et commandes de l'instance), et le bouton flottant **+** ajoute une série.
 
-| Page       | Contenu                                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| Historique | Évènements de Sonarr (capturé, importé, supprimé, renommé, échec)                                                 |
-| Blocklist  | Releases bloquées, suppression unitaire ou groupée                                                                |
-| Manquants  | Épisodes suivis sans fichier, avec l'affiche de la série ; recherche épisode par épisode ou de tous les manquants |
-| Cutoff     | Épisodes sous le seuil de qualité de leur profil, avec l'affiche de la série et la qualité actuelle               |
-| Système    | Version, santé, espace disque, clients de téléchargement, indexeurs, journaux récents                             |
+| Page       | Contenu                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| Historique | Évènements de Sonarr (capturé, importé, supprimé, renommé, échec)                                       |
+| Blocklist  | Releases bloquées, suppression unitaire ou groupée                                                      |
+| Manquants  | Épisodes suivis sans fichier, par épisode ou par série ; recherche d'un épisode, d'une série ou de tous |
+| Cutoff     | Épisodes sous le seuil de qualité de leur profil, avec l'affiche de la série et la qualité actuelle     |
+| Système    | Version, santé, espace disque, clients de téléchargement, indexeurs, journaux récents                   |
 
 L'historique et la liste de blocage montrent d'abord les plus récents ; un clic sur un en-tête (date, série, et pour la liste de blocage source) trie la colonne, un second l'inverse, et le champ de recherche filtre par titre de série. Le cutoff se filtre par titre de série et par profil de qualité. Ces critères restent dans l'adresse de la page.
 

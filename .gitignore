@@ -12,6 +12,8 @@ data-dev/
 !.env.example
 # Réglages locaux de Claude Code (jetons FORGEJO_TOKEN, GITHUB_TOKEN, DOCKERHUB_TOKEN)
 .claude/settings.local.json
+# Worktrees git des sessions Claude Code
+.claude/worktrees/
 
 # Divers
 .DS_Store

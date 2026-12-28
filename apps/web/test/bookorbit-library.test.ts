@@ -145,6 +145,7 @@ describe('navigation de la famille Livres', () => {
       '/livres/bookorbit/lecture',
       '/livres/bookorbit/auteurs',
       '/livres/bookorbit/series',
+      '/livres/bookorbit/decouvrir',
       '/livres/bookorbit/7',
       '/livres/bookorbit/series/3',
       '/livres/bookorbit/auteurs/2',
@@ -154,6 +155,7 @@ describe('navigation de la famille Livres', () => {
       'bookorbit-reading',
       'bookorbit-authors',
       'bookorbit-series',
+      'bookorbit-discover',
       'bookorbit-book',
       'bookorbit-serie',
       'bookorbit-author',
@@ -174,6 +176,7 @@ describe('navigation de la famille Livres', () => {
         routeTabActive(tab, router.resolve(path) as RouteLocationNormalizedLoaded),
       ).map((tab) => tab.to.name);
     expect(active('/livres/bookorbit/lecture')).toEqual(['bookorbit-reading']);
+    expect(active('/livres/bookorbit/decouvrir')).toEqual(['bookorbit-discover']);
     expect(active('/livres/bookorbit/7')).toEqual(['bookorbit']);
     expect(active('/livres/bookorbit/auteurs/2')).toEqual(['bookorbit-authors']);
     expect(active('/livres/bookorbit/series/3')).toEqual(['bookorbit-series']);

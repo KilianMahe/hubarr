@@ -3,7 +3,12 @@
 // téléchargements bloqués, relecture des clients), manquants, cutoff,
 // historique, liste de blocage, système, import par lot.
 
-import type { ArrSystemResponse, SeriesBlocklistPage, WantedEpisodePage } from '@hubarr/shared';
+import type {
+  ArrSystemResponse,
+  MissingSeriesPage,
+  SeriesBlocklistPage,
+  WantedEpisodePage,
+} from '@hubarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoteUser } from '../../helpers';
 import { EMAIL } from '../movies/radarr-env';
@@ -245,6 +250,121 @@ describe('manquants, cutoff (n° 154, 155)', () => {
       '3',
       'airDateUtc',
       'true',
+    ]);
+  });
+
+  it('manquants par série : ordre de diffusion, épisodes récents d’abord, spéciaux à la fin', async () => {
+    const episode = (id: number, seriesId: number, season: number, number: number) => ({
+      id,
+      seriesId,
+      seasonNumber: season,
+      episodeNumber: number,
+      title: `Ep ${id}`,
+      airDate: '2024-03-03',
+      series: { title: seriesId === 1 ? 'Dark' : 'Severance' },
+    });
+    env.sonarr.on('GET', '/api/v3/wanted/missing', {
+      totalRecords: 5,
+      records: [
+        episode(10, 2, 2, 1),
+        episode(11, 1, 0, 3),
+        episode(12, 1, 1, 1),
+        episode(13, 1, 2, 4),
+        episode(14, 1, 2, 5),
+      ],
+    });
+    const body = (await env.browser.get(env.url('/manquants/series'))).json<MissingSeriesPage>();
+    expect(
+      body.records.map((group) => [group.seriesTitle, group.episodes.map(({ id }) => id)]),
+    ).toEqual([
+      ['Severance', [10]],
+      ['Dark', [14, 13, 12, 11]],
+    ]);
+    expect(body).toMatchObject({
+      totalRecords: 2,
+      totalEpisodes: 5,
+      allRecords: 2,
+      page: 1,
+      pageSize: 50,
+    });
+    // Tout est lu en une fois : la pagination porte sur les séries.
+    expect(env.sonarr.callsTo('GET', '/api/v3/wanted/missing')).toHaveLength(1);
+    const second = await env.browser.get(env.url('/manquants/series?page=2'));
+    expect(second.json<MissingSeriesPage>()).toMatchObject({ records: [], totalRecords: 2 });
+
+    // Recherche par titre : séries trouvées, et le total sans la recherche.
+    const search = await env.browser.get(env.url('/manquants/series?q=dark'));
+    expect(search.json<MissingSeriesPage>()).toMatchObject({
+      records: [{ seriesTitle: 'Dark' }],
+      totalRecords: 1,
+      totalEpisodes: 4,
+      allRecords: 2,
+    });
+
+    // Nombre d'épisodes manquants, seul ou avec la recherche ; valeur inconnue ignorée.
+    const titles = async (query: string) =>
+      (await env.browser.get(env.url(`/manquants/series?${query}`)))
+        .json<MissingSeriesPage>()
+        .records.map((group) => group.seriesTitle);
+    expect(await titles('count=1')).toEqual(['Severance']);
+    expect(await titles('count=2-5')).toEqual(['Dark']);
+    expect(await titles('count=1&q=dark')).toEqual([]);
+    expect(await titles('count=4')).toEqual(['Severance', 'Dark']);
+    const tier = await env.browser.get(env.url('/manquants/series?count=2-5'));
+    expect(tier.json<MissingSeriesPage>()).toMatchObject({
+      totalRecords: 1,
+      totalEpisodes: 4,
+      allRecords: 2,
+    });
+    const episodes = (
+      await env.browser.get(env.url('/manquants?q=dark'))
+    ).json<WantedEpisodePage>();
+    expect(episodes.records.map(({ id }) => id)).toEqual([11, 12, 13, 14]);
+    expect(episodes.totalRecords).toBe(4);
+  });
+
+  it('manquants par série : tri par sortie, ajout ou titre, dates inconnues à la fin', async () => {
+    const episode = (id: number, series: object) => ({
+      id,
+      seriesId: id,
+      seasonNumber: 1,
+      episodeNumber: 1,
+      airDate: '2024-03-03',
+      series,
+    });
+    env.sonarr.on('GET', '/api/v3/wanted/missing', {
+      totalRecords: 4,
+      records: [
+        episode(1, { title: 'Inconnue', year: 0 }),
+        episode(2, {
+          title: 'Émeraude',
+          year: 2017,
+          firstAired: '2017-12-01T00:00:00Z',
+          added: '2020-01-01T00:00:00Z',
+        }),
+        episode(3, { title: 'Zodiaque', year: 2022, added: '2023-01-01T00:00:00Z' }),
+        episode(4, {
+          title: 'Dark',
+          year: 2017,
+          firstAired: '2017-03-01T00:00:00Z',
+          added: '2024-01-01T00:00:00Z',
+        }),
+      ],
+    });
+    const listed = async (sort: string) =>
+      (await env.browser.get(env.url(`/manquants/series?sort=${sort}`))).json<MissingSeriesPage>()
+        .records;
+    const ids = async (sort: string) => (await listed(sort)).map(({ seriesId }) => seriesId);
+    expect(await ids('aired-desc')).toEqual([1, 2, 3, 4]);
+    expect(await ids('release-desc')).toEqual([3, 2, 4, 1]);
+    expect(await ids('release-asc')).toEqual([4, 2, 3, 1]);
+    expect(await ids('added-desc')).toEqual([4, 3, 2, 1]);
+    expect(await ids('title-asc')).toEqual([4, 2, 1, 3]);
+    expect((await listed('release-desc')).map(({ year }) => year)).toEqual([
+      2022,
+      2017,
+      2017,
+      null,
     ]);
   });
 

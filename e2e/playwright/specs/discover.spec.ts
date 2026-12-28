@@ -275,6 +275,7 @@ test('découverte : sous-onglets, suggestions d’après Tracearr, par dossier r
 
     // Dossier racine « /movies » du faux Radarr : sans les films possédés.
     const folder = page.getByTestId('discover-folder').filter({ hasText: 'Pour « movies »' });
+    await expect(folder).toHaveCount(1);
     await expect(folder).toContainText('Nébuleuse');
     await expect(folder.getByTestId('media-card-movie-9001')).toHaveCount(0);
 

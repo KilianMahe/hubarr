@@ -9,6 +9,7 @@ import {
   seriesBlocklistPageSchema,
   seriesHistoryPageSchema,
   seriesQueueItemSchema,
+  missingSeriesPageSchema,
   wantedEpisodePageSchema,
   type QueueDeleteRequest,
   episodeFileSchema,
@@ -26,6 +27,7 @@ import {
   type SeasonMonitorRequest,
   type SeriesDeleteRequest,
   type SeriesEditRequest,
+  type SeriesRematchRequest,
   arrTagSchema,
   commandStartedResponseSchema,
   filteredIdsResponseSchema,
@@ -138,6 +140,9 @@ export const seriesApi = {
     ),
   edit: (slug: string, id: number, body: SeriesEditRequest) =>
     api.post(`${base(slug)}/${id}/edit`, body, seriesEditResponseSchema),
+  /** Change la fiche TVDB, fichiers gardés : la série renvoyée a un nouvel id. */
+  rematch: (slug: string, id: number, body: SeriesRematchRequest) =>
+    api.post(`${base(slug)}/${id}/rematch`, body, seriesEditResponseSchema),
   remove: (slug: string, id: number, body: SeriesDeleteRequest) =>
     api.post(`${base(slug)}/${id}/delete`, body, okResponseSchema),
   episodeMonitor: (slug: string, episodeId: number, monitored: boolean) =>
@@ -192,8 +197,15 @@ export const seriesApi = {
     api.post(`${base(slug)}/queue/${queueId}/grab`, undefined, okResponseSchema),
   queueRefresh: (slug: string) =>
     api.post(`${base(slug)}/queue/refresh`, undefined, okResponseSchema),
-  missing: (slug: string, page: number, signal?: AbortSignal) =>
-    api.get(`${base(slug)}/manquants?page=${page}`, wantedEpisodePageSchema, signal),
+  missing: (slug: string, params: Record<string, string>, signal?: AbortSignal) =>
+    api.get(`${base(slug)}/manquants${queryString(params)}`, wantedEpisodePageSchema, signal),
+  /** Manquants regroupés par série (pagination par série). */
+  missingBySeries: (slug: string, params: Record<string, string>, signal?: AbortSignal) =>
+    api.get(
+      `${base(slug)}/manquants/series${queryString(params)}`,
+      missingSeriesPageSchema,
+      signal,
+    ),
   // Critères de liste (page, tri, recherche, filtres) déjà sérialisés (P5c.5).
   cutoff: (slug: string, params: Record<string, string>, signal?: AbortSignal) =>
     api.get(`${base(slug)}/cutoff${queryString(params)}`, wantedEpisodePageSchema, signal),

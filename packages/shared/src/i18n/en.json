@@ -1406,7 +1406,7 @@
     },
     "bookorbit": {
       "section": "BookOrbit",
-      "hint": "Your personal BookOrbit API key shows your reading statistics in the “My BookOrbit” tab of the Activity page and in the home widget. Create it in BookOrbit with your own account; a read-only key is enough.",
+      "hint": "Your personal BookOrbit API key shows your reading statistics in the “My BookOrbit” tab of the Activity page and in the home widget. Create it in BookOrbit with your own account; a read-only key is enough. With the Discover permission, it is also used by the Discover tab of BookOrbit.",
       "no_key": "No key saved: the “My BookOrbit” tab appears once you add your key.",
       "linked_to": "BookOrbit account: {name}",
       "key_saved": "Key saved",
@@ -4014,6 +4014,21 @@
         "loading_episodes": "Loading episodes...",
         "history": "History",
         "modify": "Edit",
+        "rematch_title": "Change series match",
+        "rematch_help": "If Sonarr matched this series to the wrong TheTVDB entry, choose the right one here. The files stay where they are.",
+        "rematch_search": "Find the right series",
+        "rematch_search_hint": "Title, or tvdb: followed by the TheTVDB number",
+        "rematch_choose": "Choose",
+        "rematch_choose_label": "Choose {title}",
+        "rematch_current": "Current entry",
+        "rematch_new": "New entry",
+        "rematch_keeps": "The files, folder, quality profile, series type, season monitoring and tags are kept. No episode search is started.",
+        "rematch_loses": "Sonarr loses the history of the current entry and the monitoring set episode by episode. If the numbering differs, some files may not be recognized: check the episodes before renaming files or searching for missing ones.",
+        "rematch_same": "This is already the entry of this series.",
+        "rematch_already": "This series is already in Sonarr.",
+        "rematch_not_found": "Sonarr cannot find this series on TheTVDB.",
+        "rematch_restored": "Sonarr refused the new entry: the previous one was put back, and no file was changed.",
+        "rematch_lost": "The previous entry was removed but could not be put back. The files are untouched in {path}: add the series again in Sonarr with tvdb:{tvdbId} and this folder.",
         "delete_series": "Delete series",
         "synopsis": "Overview",
         "no_synopsis": "No overview available.",
@@ -4312,14 +4327,34 @@
     "series_missing": {
       "title": "Missing episodes",
       "col_series": "Series",
-      "col_episode": "Episode",
-      "col_title": "Episode title",
       "col_air_date": "Air date",
-      "col_actions": "Actions",
       "empty": "No missing episode.",
+      "view_label": "View",
+      "view_episodes": "Episodes",
+      "view_series": "By series",
+      "col_seasons": "Seasons",
+      "open_series": "View series page",
+      "count": "{count, plural, one {# missing episode} other {# missing episodes}}",
+      "search_series": "Search the missing episodes of {title}",
+      "toggle_series": "Missing episodes of {title}",
+      "count_filter": {
+        "label": "Number of missing episodes",
+        "all": "All",
+        "1": "1 episode",
+        "2-5": "2 to 5 episodes",
+        "6-20": "6 to 20 episodes",
+        "21-plus": "21 episodes or more"
+      },
+      "sort_label": "Sort",
+      "sort": {
+        "aired_desc": "Latest missing episode",
+        "release_desc": "Newest series",
+        "release_asc": "Oldest series",
+        "added_desc": "Recently added",
+        "title_asc": "Title (A → Z)"
+      },
       "search_title": "Search",
       "search_all": "Search all missing",
-      "searching_all": "Searching...",
       "searching_label": "Searching for all missing episodes...",
       "search_launched": "Search started.",
       "error": "Error.",
@@ -8756,6 +8791,7 @@
       "series_add": "Series added",
       "series_edit": "Series edited",
       "series_delete": "Series deleted",
+      "series_rematch": "Series match changed",
       "series_season_import": "Anime season imported",
       "series_anime_mapping_save": "Anime match saved",
       "series_anime_mapping_forget": "Anime match forgotten",
@@ -8784,6 +8820,8 @@
       "seerr_request_delete": "Request deleted",
       "bookorbit_request_approve": "Book request approved",
       "bookorbit_request_reject": "Book request rejected",
+      "bookorbit_request_create": "Book requested from BookOrbit",
+      "bookorbit_discover_update": "BookOrbit suggestion saved or hidden",
       "stalled_retry": "Stalled download retried",
       "stalled_remove": "Stalled download replaced",
       "stalled_ignore": "Stalled download ignored",
@@ -9231,7 +9269,8 @@
       "authors": "Authors",
       "series": "Series",
       "reading": "Reading",
-      "listening": "Listening"
+      "listening": "Listening",
+      "discover": "Discover"
     },
     "media": {
       "ebook": "Book",
@@ -9491,6 +9530,151 @@
       "author": {
         "about": "About",
         "books": "Books"
+      },
+      "discover": {
+        "lists": "List shown",
+        "for_you": "For you",
+        "releases": "Releases",
+        "upcoming": "Upcoming",
+        "recent": "Recent",
+        "similar": "Similar books",
+        "similar_text": "Find books similar to this one that are not in your library.",
+        "start_title": "Find your next read",
+        "start_text": "BookOrbit will query {sites} based on your reading, to suggest books missing from your library.",
+        "search": "Search",
+        "search_more": "Keep searching",
+        "more": "More suggestions",
+        "partial": "One of the sites did not answer: the list may be incomplete.",
+        "search_failed": "The search failed: try again in a moment.",
+        "unreachable": "BookOrbit is not responding: try again later.",
+        "open_profile": "Open my profile",
+        "open_on": "View on {site}",
+        "rating": "Rating: {rating} out of 5",
+        "site_rating": "{site}: {rating} out of 5",
+        "site_rating_count": "{site}: {rating} out of 5 ({count} ratings)",
+        "sort": {
+          "relevance": "Relevance",
+          "release": "Release date",
+          "rating": "Rating",
+          "title": "Title",
+          "author": "Author",
+          "duration": "Duration",
+          "added": "Recently added"
+        },
+        "date": {
+          "label": "Release date",
+          "all": "All",
+          "upcoming": "Upcoming",
+          "quarter": "Last 3 months",
+          "year": "Last 12 months",
+          "older": "Over a year ago"
+        },
+        "min_rating": {
+          "label": "Minimum rating",
+          "all": "All",
+          "at_least": "{rating} and up"
+        },
+        "table": {
+          "release": "Release",
+          "rating": "Rating",
+          "reason": "Reason"
+        },
+        "reset": "Reset filters",
+        "reason": {
+          "book": "Similar to “{title}”",
+          "favorite": "Because you liked “{title}”",
+          "finished": "Because you finished “{title}”",
+          "library": "Similar to “{title}”"
+        },
+        "state": {
+          "no_key": {
+            "title": "Add your BookOrbit key",
+            "text": "Suggestions come from your own reading: save your personal BookOrbit API key in your profile, with the Discover permission."
+          },
+          "key_refused": {
+            "title": "BookOrbit rejects your key",
+            "text": "Replace the BookOrbit API key saved in your profile."
+          },
+          "outdated": {
+            "title": "BookOrbit is too old",
+            "text": "Discover needs BookOrbit 3.14 or later."
+          },
+          "no_permission": {
+            "title": "Missing permission",
+            "text": "Your BookOrbit key does not have the Discover permission. Ask the BookOrbit administrator for it, then create a key that includes it."
+          },
+          "disabled": {
+            "title": "Discover is turned off",
+            "text": "The BookOrbit administrator turned this feature off, or your BookOrbit account has content filters."
+          },
+          "not_acknowledged": {
+            "title": "Notice to accept",
+            "text": "Open Discover once in BookOrbit and accept its notice: the titles and authors of your books are sent to the sites it queries."
+          }
+        },
+        "outcome": {
+          "noMatch": "No suggestions from your reading.",
+          "allOwned": "You already own every book found.",
+          "allHidden": "Every book found is hidden in BookOrbit.",
+          "empty": "No suggestions for now.",
+          "unavailable": "The sites are not responding for now."
+        },
+        "saved": "Saved",
+        "saved_empty": "No saved books yet.",
+        "read_only": "Your BookOrbit key is read-only: create a read and write key to request, save or hide books.",
+        "badge": {
+          "saved": "Saved",
+          "requested": "Requested"
+        },
+        "action": {
+          "request": "Request",
+          "save": "Save",
+          "unsave": "Remove from saved",
+          "hide": "Hide",
+          "not_interested": "Not interested",
+          "already_read": "Already read",
+          "hide_author": "Hide books by {name}",
+          "hide_series": "Hide the series “{name}”",
+          "undo": "Undo"
+        },
+        "toast": {
+          "saved": "“{title}” is saved.",
+          "unsaved": "“{title}” is no longer saved.",
+          "hidden": "“{title}” is hidden.",
+          "read": "“{title}” is hidden, as already read.",
+          "muted_author": "Books by {name} are hidden.",
+          "muted_series": "The series “{name}” is hidden.",
+          "requested": "“{title}” has been requested from BookOrbit.",
+          "joined": "“{title}” was already requested: you now follow that request."
+        },
+        "request": {
+          "title": "Request this book",
+          "state": "{kind}: {status}",
+          "owned": "This format is already in your library.",
+          "mine": "You have already requested this format.",
+          "other": "Another reader has already requested this format: you will follow their request.",
+          "hint": "BookOrbit receives the request in your name. If your requests are approved automatically, the search and download can start right away.",
+          "no_permission": "To request a book, your BookOrbit key needs the permission to request books."
+        },
+        "hidden": {
+          "title": "Hidden books",
+          "empty": "Nothing is hidden.",
+          "author": "Author",
+          "series": "Series",
+          "restore": "Restore",
+          "restore_name": "Restore “{name}”",
+          "reason": {
+            "hidden": "Not interested",
+            "read": "Already read"
+          }
+        },
+        "error": {
+          "action_failed": "The action failed.",
+          "detail": "{reason}",
+          "key_read_only": "Your BookOrbit key is read-only: replace it in your profile.",
+          "key_permission": "Your BookOrbit key lacks the required permission.",
+          "destination_required": "BookOrbit has no default library for this format: make this request in BookOrbit, or ask its administrator to choose one."
+        }
       },
       "errors": {
         "book_not_found": "Book not found in BookOrbit.",

@@ -70,6 +70,63 @@ export function arrListParams(query: ArrListQuery): Record<string, string> {
   return params;
 }
 
+// ── Manquants de Sonarr ─────────────────────────────────────────────────────
+
+/** Tranches du nombre d'épisodes manquants d'une série (affichage par série). */
+export const MISSING_COUNTS = ['all', '1', '2-5', '6-20', '21-plus'] as const;
+export type MissingCount = (typeof MISSING_COUNTS)[number];
+
+const MISSING_COUNT_BOUNDS: Record<MissingCount, readonly [min: number, max: number]> = {
+  all: [0, Infinity],
+  '1': [1, 1],
+  '2-5': [2, 5],
+  '6-20': [6, 20],
+  '21-plus': [21, Infinity],
+};
+
+export function missingCountMatches(episodes: number, count: MissingCount): boolean {
+  const [min, max] = MISSING_COUNT_BOUNDS[count];
+  return episodes >= min && episodes <= max;
+}
+
+/** Tris de l'affichage par série ; le premier est le défaut (dernière diffusion manquante). */
+export const MISSING_SERIES_SORTS = [
+  'aired-desc',
+  'release-desc',
+  'release-asc',
+  'added-desc',
+  'title-asc',
+] as const;
+export type MissingSeriesSort = (typeof MISSING_SERIES_SORTS)[number];
+
+export interface MissingEpisodesQuery {
+  page: number;
+  /** Recherche par titre de série. */
+  q: string;
+  /** Affichage par série seulement. */
+  count: MissingCount;
+  /** Affichage par série seulement. */
+  sort: MissingSeriesSort;
+}
+
+export function missingEpisodesQueryFrom(raw: Record<string, RawQueryValue>): MissingEpisodesQuery {
+  return {
+    page: pageOf(raw.page),
+    q: searchOf(raw.q),
+    count: oneOf(MISSING_COUNTS, firstQueryValue(raw.count)) ?? 'all',
+    sort: oneOf(MISSING_SERIES_SORTS, firstQueryValue(raw.sort)) ?? 'aired-desc',
+  };
+}
+
+export function missingEpisodesParams(query: MissingEpisodesQuery): Record<string, string> {
+  const params: Record<string, string> = {};
+  if (query.page > 1) params.page = String(query.page);
+  if (query.q !== '') params.q = query.q;
+  if (query.count !== 'all') params.count = query.count;
+  if (query.sort !== 'aired-desc') params.sort = query.sort;
+  return params;
+}
+
 // ── Cutoff ──────────────────────────────────────────────────────────────────
 
 export interface CutoffQuery {

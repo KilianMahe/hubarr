@@ -37,18 +37,27 @@ Alguns pormenores:
 
 No menu, **Livros** funciona como as instâncias do Radarr: com o [Chaptarr](./chaptarr.md) também mostrado, é um grupo com uma linha **Chaptarr** e uma linha **BookOrbit**; com apenas um dos dois, **Livros** abre-o diretamente. Nas páginas do BookOrbit (`/livres/bookorbit`), um seletor ao lado de **Livros** no cabeçalho muda para o Chaptarr; no telemóvel, o título é **Livros** e o seletor fica por baixo.
 
-O BookOrbit tem quatro separadores (no telemóvel, na fila de separadores sob o título):
+O BookOrbit tem cinco separadores (no telemóvel, na fila de separadores sob o título):
 
 - **Livros** (`/livres/bookorbit`): as suas bibliotecas do BookOrbit, 48 livros por página, com um campo de pesquisa (título ou autor; no topo do ecrã no telemóvel), o **estado de leitura** (**Todos**, **Não lidos**, **Em curso**, **Para ler**, **Terminados**), o **tipo de multimédia** (**Todos**, **Livros** para os ebooks, **Audiolivros**), a **biblioteca** quando o BookOrbit tem várias, e a **ordenação** (**Adicionados recentemente**, **Título**, **Autor**, **Última leitura**). Quatro vistas: **Grelha**, **Mural** (capas mais pequenas, sem legenda), **Expandido** (uma linha por livro com os autores, o ano, a série e o número, o tipo de multimédia, o estado de leitura e o progresso) ou **Tabela**; o separador abre na vista escolhida no seu **perfil** (**Perfil → Preferências de apresentação**; por omissão a grelha, também no telemóvel), e uma vista escolhida na página só vale para a visita atual;
 - **Leitura** (`/livres/bookorbit/lecture`): três prateleiras, **A ler** (com o progresso sob cada capa), **Seguinte da série** e **Para ler**;
 - **Autores** (`/livres/bookorbit/auteurs`): todos os autores, com o retrato quando o BookOrbit tem um (senão a capa de um dos seus livros) e o número de livros;
-- **Séries** (`/livres/bookorbit/series`): todas as séries, com os autores, o número de livros e quantos já leu. O **tipo de multimédia** (**Todos**, **Livros**, **Audiolivros**) mantém as séries que contêm pelo menos um livro desse tipo, e só conta então esses livros: uma série que mistura livros e audiolivros aparece em ambos.
+- **Séries** (`/livres/bookorbit/series`): todas as séries, com os autores, o número de livros e quantos já leu. O **tipo de multimédia** (**Todos**, **Livros**, **Audiolivros**) mantém as séries que contêm pelo menos um livro desse tipo, e só conta então esses livros: uma série que mistura livros e audiolivros aparece em ambos;
+- **Descobrir** (`/livres/bookorbit/decouvrir`): livros que ainda não tem, sugeridos a partir das suas próprias leituras (ver [Descobrir](#descobrir)).
 
 **Autores** e **Séries** têm um campo de pesquisa e três ordenações: **Nome**, **Mais livros**, **Adicionados recentemente**. Os critérios de cada separador ficam no endereço: uma lista filtrada pode ser guardada nos marcadores ou partilhada. Os dois separadores oferecem as mesmas vistas que o separador **Livros** (**Grelha**, **Mural**, **Expandido**, **Tabela**) e abrem na vista escolhida para o BookOrbit no seu **perfil**.
 
 Um livro abre a sua página (`/livres/bookorbit/<id>`): capa, autores, série e número do volume, ano, duração (audiolivros) ou páginas, narradores, depois a descrição, um cartão **Leitura** (progresso, datas de início e de fim) e um cartão **Informações** (biblioteca, formatos, ficheiros, tamanho, editora, idioma, ISBN, géneros, etiquetas, data de adição). A série abre a sua página (`/livres/bookorbit/series/<id>`) com os livros pela ordem da série e quantos já leu; uma série que junta livros e audiolivros mostra-os em dois cartões, **Livros** e **Audiolivros**, cada um pela ordem da série e com quantos já leu; um autor abre a sua (`/livres/bookorbit/auteurs/<id>`) com o retrato, a apresentação e os livros (até 100 livros por página).
 
 Fora os pedidos, o Hubarr só lê o BookOrbit: ler, alterar o progresso ou um estado continua a fazer-se no BookOrbit. Os caminhos dos ficheiros no servidor do BookOrbit nunca são mostrados.
+
+### Descobrir
+
+O separador **Descobrir** mostra as sugestões da função Discover do BookOrbit: livros que faltam na sua biblioteca, encontrados na Audible e, se o administrador do BookOrbit o ativou, no Goodreads. **Para si** parte dos livros que classificou, terminou ou possui; **Lançamentos** lista os audiolivros próximos e recentes dos seus autores (apenas Audible). Uma linha abre a descrição, os motivos e uma ligação para o livro em cada site.
+
+O BookOrbit só consulta os sites quando clica em **Pesquisar** ou **Mais sugestões**; antes disso, o separador mostra as sugestões já guardadas. A página de um livro do BookOrbit tem também um cartão **Livros semelhantes**. O separador oferece as mesmas vistas que **Livros**, uma pesquisa, filtros (tipo, data de lançamento, classificação mínima) e uma ordenação; aplicam-se às sugestões já carregadas.
+
+Requisitos: **BookOrbit 3.14 ou mais recente**, com o Discover ativado e sem filtros de conteúdo na sua conta; **a sua chave de API pessoal** no perfil, com a permissão **Discover** (basta uma chave só de leitura); e o aviso do BookOrbit aceite uma vez na sua página Discover, pois o BookOrbit envia os títulos e autores dos seus livros aos sites consultados. Se faltar algo, o separador indica-o.
 
 ## Pedidos de livros
 

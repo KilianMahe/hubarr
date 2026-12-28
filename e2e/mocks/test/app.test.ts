@@ -1282,7 +1282,7 @@ describe('faux BookOrbit', () => {
     expect((await get('/books/5/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(200);
     expect((await get('/books/2/thumbnail', BOOKORBIT_READ_KEY)).statusCode).toBe(404);
     expect((await get('/app-info', BOOKORBIT_READ_KEY)).json()).toMatchObject({
-      version: 'v3.12.0',
+      version: 'v3.14.0',
     });
   });
 
@@ -1360,11 +1360,15 @@ describe('faux BookOrbit', () => {
   it('livres du lecteur (#579) : en cours, historique filtré et paginé, bilan d’une année', async () => {
     const nightstand = (await get('/user-statistics/nightstand', BOOKORBIT_READ_KEY)).json<{
       total: number;
-      books: { bookId: number; medium: string; stalled: boolean }[];
+      books: { bookId: number; medium: string; stalled: boolean; percentage: number }[];
     }>();
     expect(nightstand.total).toBe(nightstand.books.length);
     expect(nightstand.books.map((book) => book.bookId)).toEqual([2, 5, 7]);
-    expect(nightstand.books.find((book) => book.bookId === 2)?.medium).toBe('listening');
+    // Livre audio à 0 % : l'écoute n'est que dans `audio-progress`, comme dans BookOrbit.
+    expect(nightstand.books.find((book) => book.bookId === 2)).toMatchObject({
+      medium: 'listening',
+      percentage: 0,
+    });
     expect(nightstand.books.find((book) => book.bookId === 7)?.stalled).toBe(true);
 
     interface History {

@@ -37,18 +37,27 @@ Alcuni dettagli:
 
 Nel menu, **Libri** funziona come le istanze di Radarr: se è mostrato anche [Chaptarr](./chaptarr.md), è un gruppo con una riga **Chaptarr** e una riga **BookOrbit**; con uno solo dei due, **Libri** lo apre direttamente. Nelle pagine BookOrbit (`/livres/bookorbit`), un selettore accanto a **Libri** nell'intestazione passa a Chaptarr; su mobile, il titolo è **Libri** e il selettore sta sotto.
 
-BookOrbit ha quattro schede (su mobile, nella fila di schede sotto il titolo):
+BookOrbit ha cinque schede (su mobile, nella fila di schede sotto il titolo):
 
 - **Libri** (`/livres/bookorbit`): le tue librerie BookOrbit, 48 libri per pagina, con un campo di ricerca (titolo o autore; in alto sullo schermo su mobile), lo **stato di lettura** (**Tutti**, **Non letti**, **In corso**, **Da leggere**, **Finiti**), il **tipo di media** (**Tutti**, **Libri** per gli ebook, **Audiolibri**), la **biblioteca** quando BookOrbit ne ha più di una, e l'**ordinamento** (**Aggiunti di recente**, **Titolo**, **Autore**, **Ultima lettura**). Quattro viste: **Griglia**, **Muro** (copertine più piccole, senza didascalia), **Esteso** (una riga per libro con autori, anno, serie e numero, tipo di media, stato di lettura e avanzamento) o **Tabella**; la scheda si apre sulla vista scelta nel tuo **profilo** (**Profilo → Preferenze di visualizzazione**; per impostazione predefinita la griglia, anche su mobile), e una vista scelta nella pagina vale solo per la visita in corso;
 - **Lettura** (`/livres/bookorbit/lecture`): tre scaffali, **In lettura** (con l'avanzamento sotto ogni copertina), **Prossimo della serie** e **Da leggere**;
 - **Autori** (`/livres/bookorbit/auteurs`): tutti gli autori, con il ritratto quando BookOrbit ne ha uno (altrimenti la copertina di uno dei loro libri) e il numero di libri;
-- **Serie** (`/livres/bookorbit/series`): tutte le serie, con gli autori, il numero di libri e quanti ne hai letti. Il **tipo di media** (**Tutti**, **Libri**, **Audiolibri**) tiene le serie che contengono almeno un libro di quel tipo, e conta allora solo quei libri: una serie che mescola libri e audiolibri compare in entrambi.
+- **Serie** (`/livres/bookorbit/series`): tutte le serie, con gli autori, il numero di libri e quanti ne hai letti. Il **tipo di media** (**Tutti**, **Libri**, **Audiolibri**) tiene le serie che contengono almeno un libro di quel tipo, e conta allora solo quei libri: una serie che mescola libri e audiolibri compare in entrambi;
+- **Scopri** (`/livres/bookorbit/decouvrir`): libri che non hai ancora, suggeriti in base alle tue letture (vedi [Scopri](#scopri)).
 
 **Autori** e **Serie** hanno un campo di ricerca e tre ordinamenti: **Nome**, **Più libri**, **Aggiunti di recente**. I criteri di ogni scheda restano nell'indirizzo: un elenco filtrato si può salvare nei preferiti o condividere. Le due schede offrono le stesse viste della scheda **Libri** (**Griglia**, **Muro**, **Esteso**, **Tabella**) e si aprono sulla vista scelta per BookOrbit nel tuo **profilo**.
 
 Un libro apre la sua pagina (`/livres/bookorbit/<id>`): copertina, autori, serie e numero del volume, anno, durata (audiolibri) o pagine, narratori, poi la descrizione, una scheda **Lettura** (avanzamento, date di inizio e di fine) e una scheda **Informazioni** (biblioteca, formati, file, dimensione, editore, lingua, ISBN, generi, tag, data di aggiunta). La serie apre la sua pagina (`/livres/bookorbit/series/<id>`) con i libri nell'ordine della serie e quanti ne hai letti; una serie che unisce libri e audiolibri li mostra in due schede, **Libri** e **Audiolibri**, ciascuna nell'ordine della serie e con quanti ne hai letti; un autore apre la sua (`/livres/bookorbit/auteurs/<id>`) con il ritratto, la presentazione e i libri (fino a 100 libri per pagina).
 
 Richieste a parte, Hubarr legge soltanto BookOrbit: leggere, cambiare l'avanzamento o uno stato resta in BookOrbit. I percorsi dei file sul server BookOrbit non vengono mai mostrati.
+
+### Scopri
+
+La scheda **Scopri** mostra i suggerimenti della funzione Discover di BookOrbit: libri che mancano nella tua libreria, trovati su Audible e, se l'amministratore di BookOrbit l'ha attivato, su Goodreads. **Per te** parte dai libri che hai valutato, finito o che possiedi; **Uscite** elenca gli audiolibri in arrivo e recenti dei tuoi autori (solo Audible). Una riga apre la descrizione, i motivi e un link al libro su ogni sito.
+
+BookOrbit interroga i siti solo quando fai clic su **Cerca** o **Altri suggerimenti**; prima, la scheda mostra i suggerimenti già salvati. Anche la pagina di un libro BookOrbit ha una scheda **Libri simili**. La scheda offre le stesse viste di **Libri**, una ricerca, filtri (tipo, data di uscita, voto minimo) e un ordinamento; si applicano ai suggerimenti già caricati.
+
+Requisiti: **BookOrbit 3.14 o successivo**, con Discover attivo e senza filtri sui contenuti per il tuo account; **la tua chiave API personale** nel profilo, con il permesso **Discover** (basta una chiave di sola lettura); e l'avviso di BookOrbit accettato una volta nella sua pagina Discover, perché BookOrbit invia titoli e autori dei tuoi libri ai siti interrogati. Se manca qualcosa, la scheda lo indica.
 
 ## Richieste di libri
 

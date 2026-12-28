@@ -243,6 +243,24 @@ export const seriesEditResponseSchema = z.object({
   series: seriesDetailSchema,
 });
 
+/** Changement de fiche TVDB, fichiers gardés (Vikunja #297). */
+export const seriesRematchRequestSchema = z.object({ tvdbId: z.number().int().positive() });
+export type SeriesRematchRequest = z.infer<typeof seriesRematchRequestSchema>;
+
+/** `details` d'un changement de fiche refusé ou en échec. */
+export const seriesRematchFailureSchema = z.discriminatedUnion('reason', [
+  // Refus : rien n'a été modifié.
+  z.object({ reason: z.literal('same_series') }),
+  z.object({ reason: z.literal('not_supported') }),
+  z.object({ reason: z.literal('already_in_library') }),
+  z.object({ reason: z.literal('not_found') }),
+  /** Ajout refusé : l'ancienne fiche est remise, sous un nouvel id. */
+  z.object({ reason: z.literal('restored'), seriesId: z.number() }),
+  /** Ancienne fiche retirée et non remise : de quoi l'ajouter à la main. */
+  z.object({ reason: z.literal('lost'), path: z.string(), tvdbId: z.number() }),
+]);
+export type SeriesRematchFailure = z.infer<typeof seriesRematchFailureSchema>;
+
 export const seriesDeleteRequestSchema = z.object({
   deleteFiles: z.boolean().default(false),
   addImportExclusion: z.boolean().default(false),

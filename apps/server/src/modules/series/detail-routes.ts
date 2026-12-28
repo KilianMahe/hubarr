@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fiche d'une série Sonarr (`MediaController::serie*`, `seriesRefresh`,
 // `seriesHistory`, `seriesRename*`, `sonarrFilesystemJson`) : fiche, actualiser,
-// rechercher les épisodes manquants, suivre, éditer, supprimer, historique,
+// rechercher les épisodes manquants, suivre, éditer, supprimer, changer de fiche, historique,
 // renommage, explorateur de dossiers. Saisons, épisodes, fichiers et releases :
 // `episode-routes.ts`.
 //
@@ -22,6 +22,7 @@ import {
   seriesEditResponseSchema,
   seriesHistoryItemSchema,
   seriesHistoryQuerySchema,
+  seriesRematchRequestSchema,
   seriesRenameProposalSchema,
   seriesRenameRequestSchema,
   seriesSearchResponseSchema,
@@ -53,6 +54,7 @@ import {
   sonarrOf,
   sonarrOrNotFound,
 } from './common';
+import { rematchSeries } from './rematch';
 
 /** Fiche normalisée ; une série sans id (impossible pour `/series/{id}`) est refusée. */
 function detailOf(series: Series): SeriesDetail {
@@ -238,6 +240,33 @@ export const seriesDetailRoutes: FastifyPluginAsync<SeriesDetailRoutesOptions> =
       auditTarget(request, { label: title });
       invalidateSeries(instance, request);
       return { ok: true as const };
+    },
+  );
+
+  // Vikunja #297 : changer la fiche TVDB en gardant les fichiers (`rematch.ts`).
+  app.post(
+    `${base}/:id/rematch`,
+    {
+      config: { ...config, audit: { action: 'series.rematch', fields: ['tvdbId'] } },
+      schema: {
+        params: idParams,
+        body: seriesRematchRequestSchema,
+        response: { 200: seriesEditResponseSchema },
+      },
+    },
+    async (request) => {
+      const sonarr = clientOf(request);
+      const { id } = request.params;
+      const previous = await sonarrOrNotFound(() => sonarr.rawSeries(id));
+      auditTarget(request, { label: previous.title ?? null });
+      try {
+        const series = await rematchSeries(sonarr, { ...previous, id }, request.body.tvdbId);
+        auditTarget(request, { label: `${previous.title ?? ''} → ${series.title}` });
+        return { ok: true as const, series: detailOf(series) };
+      } finally {
+        // Même en échec : une fiche remise a un nouvel id.
+        invalidateSeries(instance, request);
+      }
     },
   );
 

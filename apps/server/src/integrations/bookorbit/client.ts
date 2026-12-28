@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Client de l'API REST de BookOrbit (#507), sur `integrations/http` : clé
 // `bok_…` en en-tête `X-Api-Key` (jamais en paramètre d'URL, ignoré par
-// BookOrbit). Hors des demandes (#509) et de l'import des livres audio (#511),
-// Hubarr ne fait que lire : une clé en lecture seule suffit, et elle peut être
+// BookOrbit). Hors des demandes (#509), de l'import des livres audio (#511) et
+// des actions de Découvrir (Vikunja #302, clé personnelle du compte), Hubarr ne
+// fait que lire : une clé en lecture seule suffit, et elle peut être
 // limitée à certaines bibliothèques (BookOrbit filtre alors lui-même livres,
 // chiffres et couvertures).
 //
@@ -28,6 +29,11 @@
 // écriture (403 `API_KEY_READ_ONLY` sinon). Ces refus remontent en
 // `BookorbitRefusedError`, traduits par le module.
 //
+// Découvrir de BookOrbit 3.14 (Vikunja #298, `discover.ts`), avec la clé
+// personnelle du compte : `discover/status`, `discover/library`,
+// `discover/releases`, `discover/books/{id}` et `discover/covers/*`, ouverts à
+// une clé en lecture qui porte la permission `discover_external`.
+//
 // Import de la chaîne « Livres audio » (#511) : envoi de fichiers par l'API
 // d'upload (`upload.ts`), qui exige une clé en écriture portant la permission
 // `library_upload`.
@@ -45,6 +51,18 @@ import {
   type BookorbitBooksPage,
   type BookorbitBooksQuery,
   type BookGroupsQuery,
+  type BookorbitDiscoverCover,
+  type BookorbitDiscoverHidden,
+  type BookorbitDiscoverHide,
+  type BookorbitDiscoverMuteChange,
+  type BookorbitDiscoverPage,
+  type BookorbitDiscoverQuery,
+  type BookorbitDiscoverRequest,
+  type BookorbitDiscoverRequestState,
+  type BookorbitDiscoverRequested,
+  type BookorbitDiscoverSave,
+  type BookorbitDiscoverStatus,
+  type BookorbitDiscoverWork,
   type BookorbitHistoryPage,
   type BookorbitHistoryQuery,
   type BookorbitHistorySummary,
@@ -65,7 +83,20 @@ import {
   type ServiceTestWarning,
 } from '@hubarr/shared';
 import { fetchImage, type ProxiedImage } from '../activity/common';
-import type { HttpClient, Query } from '../http';
+import { isUpstreamError, type HttpClient, type Query } from '../http';
+import {
+  BOOKORBIT_DISCOVER_TIMEOUT_MS,
+  REQUEST_LOOKUP_SIZE,
+  availabilityBodyOf,
+  discoverStatusOf,
+  normalizeAvailability,
+  normalizeDiscoverPage,
+  normalizeHidden,
+  normalizeRequested,
+  normalizeSavedPage,
+  requestBodyOf,
+  workBodyOf,
+} from './discover';
 import {
   bookQueryOf,
   candidatesQueryOf,
@@ -84,7 +115,13 @@ import {
   type BookorbitCandidate,
   type BookorbitIdentifiers,
 } from './library';
-import { normalizeHistoryPage, normalizeHistorySummary, normalizeNightstand } from './mine';
+import {
+  needsAudioProgress,
+  normalizeHistoryPage,
+  normalizeHistorySummary,
+  normalizeNightstand,
+  withAudioProgress,
+} from './mine';
 import {
   BookorbitRefusedError,
   countsParamsOf,
@@ -152,12 +189,12 @@ export class BookorbitClient {
   constructor(private readonly http: HttpClient) {}
 
   /**
-   * Appel d'une route des demandes : un refus de BookOrbit (400, 403, 404)
+   * Appel d'une route des demandes ou d'une action de Découvrir : un refus de BookOrbit (400, 403, 404)
    * lève `BookorbitRefusedError` avec son `errorCode`, et non l'erreur amont
    * générique, pour être traduit au navigateur.
    */
   async #requestsCall(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT',
     path: string,
     options: { query?: Query; json?: unknown } = {},
   ): Promise<unknown> {
@@ -322,10 +359,26 @@ export class BookorbitClient {
     );
   }
 
-  /** Livres en cours du propriétaire de la clé (#579), le plus récemment lu d'abord. */
+  /**
+   * Livres en cours du propriétaire de la clé (#579), le plus récemment lu
+   * d'abord (25 au plus). L'avancement des livres audio se lit livre par livre
+   * (Vikunja #299) ; une lecture en échec garde celui de `nightstand`.
+   */
   async nightstand(): Promise<BookorbitNightstand> {
     const path = `${BOOKORBIT_API}/user-statistics/nightstand`;
-    return normalizeNightstand(await this.http.get(path), path);
+    const { total, books } = normalizeNightstand(await this.http.get(path), path);
+    return {
+      total,
+      books: await Promise.all(
+        books.map(async (book) => {
+          if (!needsAudioProgress(book)) return book;
+          const audio = await this.http
+            .get(`${BOOKORBIT_API}/books/${String(book.id)}/audio-progress`)
+            .catch(() => null);
+          return withAudioProgress(book, audio);
+        }),
+      ),
+    };
   }
 
   /** Tome suivant de chaque série commencée par le propriétaire de la clé (#579). */
@@ -356,6 +409,112 @@ export class BookorbitClient {
       await this.http.get(path, year === undefined ? {} : { year }),
       path,
     );
+  }
+
+  /** Discover est-il utilisable avec cette clé, et sinon pourquoi (Vikunja #298) ? */
+  async discoverStatus(): Promise<BookorbitDiscoverStatus> {
+    const path = `${BOOKORBIT_API}/discover/status`;
+    const [status, me] = await Promise.all([
+      this.http.probe({ path }),
+      this.http.probe({ path: `${BOOKORBIT_API}/auth/me` }),
+    ]);
+    const result = discoverStatusOf(status, me, path);
+    return result.state === 'ready'
+      ? discoverStatusOf(status, me, path, await this.canWrite())
+      : result;
+  }
+
+  /**
+   * Suggestions ou sorties du propriétaire de la clé. Sans curseur, BookOrbit
+   * ne rend que ses réponses gardées ; avec, il interroge les sites. Curseur
+   * périmé (409, lectures changées depuis) : la liste repart du début.
+   */
+  async discover({ list, cursor }: BookorbitDiscoverQuery): Promise<BookorbitDiscoverPage> {
+    if (list === 'saved') {
+      const saved = `${BOOKORBIT_API}/discover/saved`;
+      return normalizeSavedPage(await this.http.get(saved, { offset: cursor ?? 0 }), saved);
+    }
+    const path = `${BOOKORBIT_API}/discover/${list === 'releases' ? 'releases' : 'library'}`;
+    const read = (query: Query) =>
+      this.http.get(path, query, { timeoutMs: BOOKORBIT_DISCOVER_TIMEOUT_MS });
+    if (cursor === undefined) return normalizeDiscoverPage(await read({ cached: true }), path);
+    try {
+      return normalizeDiscoverPage(await read({ cursor }), path);
+    } catch (error) {
+      if (!isUpstreamError(error) || error.info.status !== 409) throw error;
+      return normalizeDiscoverPage(await read({}), path, true);
+    }
+  }
+
+  /** Suggestions à partir d'un livre de la bibliothèque : BookOrbit interroge les sites. */
+  async discoverFromBook(id: number): Promise<BookorbitDiscoverPage> {
+    const path = `${BOOKORBIT_API}/discover/books/${String(id)}`;
+    const raw = await this.http.get(path, {}, { timeoutMs: BOOKORBIT_DISCOVER_TIMEOUT_MS });
+    return normalizeDiscoverPage(raw, path);
+  }
+
+  /** Livres masqués à partir de `offset`, et avec les premiers les auteurs et séries masqués. */
+  async discoverHidden(offset: number): Promise<BookorbitDiscoverHidden> {
+    const path = `${BOOKORBIT_API}/discover/hidden`;
+    const [hidden, mutes] = await Promise.all([
+      this.http.get(path, { offset }),
+      offset === 0 ? this.http.get(`${BOOKORBIT_API}/discover/mutes`) : [],
+    ]);
+    return normalizeHidden(hidden, mutes, path);
+  }
+
+  /** Garde un livre pour plus tard, ou le retire. */
+  async setDiscoverSaved({ saved, work }: BookorbitDiscoverSave): Promise<void> {
+    await this.#requestsCall('PUT', `${BOOKORBIT_API}/discover/saved`, {
+      json: { workKey: work.key, saved, ...(saved ? { work: workBodyOf(work) } : {}) },
+    });
+  }
+
+  /** Masque un livre dans Découvrir, ou le rétablit. */
+  async setDiscoverHidden({ hidden, reason, work }: BookorbitDiscoverHide): Promise<void> {
+    await this.#requestsCall('PUT', `${BOOKORBIT_API}/discover/dismissal`, {
+      json: {
+        workKey: work.key,
+        dismissed: hidden,
+        ...(hidden ? { reason: reason ?? 'hidden', work: workBodyOf(work) } : {}),
+      },
+    });
+  }
+
+  /** Masque tous les livres d'un auteur ou d'une série, ou les rétablit. */
+  async setDiscoverMuted({ kind, name, muted }: BookorbitDiscoverMuteChange): Promise<void> {
+    await this.#requestsCall('PUT', `${BOOKORBIT_API}/discover/mute`, {
+      json: { kind, name, muted },
+    });
+  }
+
+  /** Livres déjà demandés ou présents, par type. */
+  async discoverRequestStates(
+    works: readonly BookorbitDiscoverWork[],
+  ): Promise<BookorbitDiscoverRequestState[]> {
+    const path = `${BOOKORBIT_API}/book-requests/availability`;
+    const states: BookorbitDiscoverRequestState[] = [];
+    for (let start = 0; start < works.length; start += REQUEST_LOOKUP_SIZE) {
+      const part = works.slice(start, start + REQUEST_LOOKUP_SIZE);
+      const raw = await this.#requestsCall('POST', path, { json: availabilityBodyOf(part) });
+      states.push(...normalizeAvailability(raw, part, path));
+    }
+    return states;
+  }
+
+  /** Demande un livre au nom du propriétaire de la clé. */
+  async requestBook({ work, kind }: BookorbitDiscoverRequest): Promise<BookorbitDiscoverRequested> {
+    const path = `${BOOKORBIT_API}/book-requests`;
+    return normalizeRequested(
+      await this.#requestsCall('POST', path, { json: requestBodyOf(work, kind) }),
+      path,
+    );
+  }
+
+  /** Couverture d'une suggestion, que BookOrbit va chercher sur le site. */
+  discoverCover({ source, image }: BookorbitDiscoverCover): Promise<ProxiedImage | null> {
+    const path = `${BOOKORBIT_API}/discover/covers/${source}/${encodeURIComponent(image)}`;
+    return fetchImage(this.http, path, {});
   }
 
   async #libraryStats(id: number) {

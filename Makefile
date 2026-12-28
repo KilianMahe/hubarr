@@ -175,7 +175,7 @@ TRIVY := docker run --rm -v "$(CURDIR)":/src:ro -w /src -v hubarr-trivy-cache:/r
          -e TRIVY_NO_PROGRESS=true aquasec/trivy:$(TRIVY_VERSION)
 
 scan: build ## Analyse Trivy à la demande (dépendances + image hubarr:local), comme la CI ; jamais lancée automatiquement
-	$(TRIVY) fs --skip-dirs '**/node_modules' --skip-dirs data-dev .
+	$(TRIVY) fs --skip-dirs '**/node_modules' --skip-dirs data-dev --skip-dirs .claude/worktrees .
 	docker save -o .trivy-image.tar $(IMAGE)
 	$(TRIVY) image --input .trivy-image.tar; status=$$?; rm -f .trivy-image.tar; exit $$status
 

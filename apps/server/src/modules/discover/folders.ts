@@ -9,7 +9,9 @@
 // périmée est servie telle quelle et reconstruite en arrière-plan par
 // `FolderSuggestionsRefresher` ; seul le tout premier calcul se fait pendant
 // la requête. L'état en bibliothèque est réappliqué à chaque lecture : un
-// titre ajouté depuis le calcul disparaît aussitôt de la rangée.
+// titre ajouté depuis le calcul disparaît aussitôt de la rangée. Les dossiers
+// de même nom d'un service (deux instances, ou deux disques) sont réunis à la
+// lecture, après le filtrage par droits d'accès (Vikunja #300).
 
 import type { Movie, Series, TmdbCard } from '@hubarr/shared';
 import type { CacheLogger, StaleWhileRevalidateCache } from '../../cache/swr-cache';
@@ -49,6 +51,58 @@ export interface FolderSuggestionsDeps {
   library: () => Promise<{ movies: Owned<Movie>[]; series: Owned<Series>[] }>;
   index: (tmdb: TmdbClient) => Promise<LibraryIndex>;
   logger?: CacheLogger;
+}
+
+/** Dossiers de même nom d'un même service, réunis en une rangée. */
+export interface MergedFolder {
+  key: string;
+  service: 'radarr' | 'sonarr';
+  instances: string[];
+  label: string;
+  results: TmdbCard[];
+}
+
+/** Alterne les listes (1er de chacune, puis 2e…) sans répéter un titre. */
+function interleave(lists: readonly (readonly TmdbCard[])[]): TmdbCard[] {
+  const out = new Map<string, TmdbCard>();
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let rank = 0; rank < longest; rank += 1) {
+    for (const list of lists) {
+      const card = list[rank];
+      if (card === undefined) continue;
+      const key = `${card.type}_${String(card.id)}`;
+      if (!out.has(key)) out.set(key, card);
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * Réunit les dossiers de même nom d'un même service (casse ignorée), à la
+ * place du premier. À appeler sur les seuls dossiers que le compte peut lire :
+ * le résultat mêle les titres et les noms des instances.
+ */
+export function mergeFolders(folders: readonly StoredFolder[]): MergedFolder[] {
+  const groups = new Map<string, StoredFolder[]>();
+  for (const folder of folders) {
+    const key = `${folder.service}:${folder.label.normalize('NFC').toLowerCase()}`;
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [folder]);
+    else group.push(folder);
+  }
+  return [...groups].flatMap(([key, group]) => {
+    const [first] = group;
+    if (first === undefined) return [];
+    return [
+      {
+        key,
+        service: first.service,
+        instances: [...new Set(group.map((folder) => folder.instance))],
+        label: first.label,
+        results: interleave(group.map((folder) => folder.results)),
+      },
+    ];
+  });
 }
 
 /** Regroupe des titres possédés par instance (ordre d'apparition conservé). */
@@ -97,13 +151,9 @@ export class FolderSuggestions {
 
   /** Rangées de la page : état en bibliothèque à jour, titres possédés retirés. */
   static present(folders: readonly StoredFolder[], index: LibraryIndex) {
-    return folders
-      .map(({ key, service, instance, label, path, results }) => ({
-        key,
-        service,
-        instance,
-        label,
-        path,
+    return mergeFolders(folders)
+      .map(({ results, ...folder }) => ({
+        ...folder,
         results: results
           .map((card) => withLibrary(card, index))
           .filter((card) => !card.inLibrary)

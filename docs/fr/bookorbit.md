@@ -37,12 +37,13 @@ Quelques précisions :
 
 Dans le menu, **Livres** fonctionne comme les instances de Radarr : avec [Chaptarr](./chaptarr.md) également affiché, c'est un groupe avec une ligne **Chaptarr**, une ligne **BookOrbit** et une ligne [Audible](./audible.md) ; avec un seul des trois, **Livres** l'ouvre directement. Sur les pages BookOrbit (`/livres/bookorbit`), un sélecteur à côté de **Livres** dans l'en-tête passe à Chaptarr ou à Audible ; sur mobile, le titre est **Livres** et le sélecteur se place dessous.
 
-BookOrbit a quatre onglets (sur mobile, dans la rangée d'onglets sous le titre) :
+BookOrbit a cinq onglets (sur mobile, dans la rangée d'onglets sous le titre) :
 
 - **Livres** (`/livres/bookorbit`) : vos bibliothèques BookOrbit, 48 livres par page, avec un champ de recherche (titre ou auteur ; en haut de l'écran sur mobile), l'**état de lecture** (**Tous**, **Non lus**, **En cours**, **À lire**, **Terminés**), le **type de média** (**Tous**, **Livres** pour les ebooks, **Livres audio**), la **bibliothèque** quand BookOrbit en compte plusieurs, et le **tri** (**Ajout récent**, **Titre**, **Auteur**, **Dernière lecture**). Quatre vues : **Grille**, **Mur** (couvertures plus petites, sans légende), **Étendu** (une ligne par livre avec ses auteurs, son année, sa série et son numéro, son type de média, son état de lecture et son avancement) ou **Tableau** ; l'onglet s'ouvre sur la vue choisie dans votre **profil** (**Profil → Préférences d'affichage** ; par défaut la grille, sur mobile aussi), et une vue choisie sur la page ne vaut que pour la visite en cours ;
 - **Lecture** (`/livres/bookorbit/lecture`) : trois rayons, **En cours** (avec la progression sous chaque couverture), **Suite de la série** et **À lire** ;
 - **Auteurs** (`/livres/bookorbit/auteurs`) : tous les auteurs, avec leur portrait quand BookOrbit en a un (sinon la couverture d'un de leurs livres) et leur nombre de livres ;
-- **Séries** (`/livres/bookorbit/series`) : toutes les séries, avec leurs auteurs, leur nombre de livres et le nombre de livres lus. Le **type de média** (**Tous**, **Livres**, **Livres audio**) garde les séries qui contiennent au moins un livre de ce type, et ne compte alors que ces livres : une série qui mêle livres et livres audio figure sous les deux.
+- **Séries** (`/livres/bookorbit/series`) : toutes les séries, avec leurs auteurs, leur nombre de livres et le nombre de livres lus. Le **type de média** (**Tous**, **Livres**, **Livres audio**) garde les séries qui contiennent au moins un livre de ce type, et ne compte alors que ces livres : une série qui mêle livres et livres audio figure sous les deux ;
+- **Découvrir** (`/livres/bookorbit/decouvrir`) : des livres que vous n'avez pas encore, suggérés d'après vos propres lectures (voir [Découvrir](#decouvrir)).
 
 **Auteurs** et **Séries** ont un champ de recherche et trois tris : **Nom**, **Le plus de livres**, **Ajout récent**. Les critères de chaque onglet sont gardés dans l'adresse : une liste filtrée peut être mise en favori ou partagée. Les deux onglets proposent les mêmes vues que l'onglet **Livres** (**Grille**, **Mur**, **Étendu**, **Tableau**) et s'ouvrent sur la vue choisie pour BookOrbit dans votre **profil**.
 
@@ -51,6 +52,36 @@ Un livre ouvre sa fiche (`/livres/bookorbit/<id>`) : couverture, auteurs, série
 Hors demandes, Hubarr ne fait que lire BookOrbit : lire, modifier sa progression ou un état reste dans BookOrbit. Les chemins des fichiers sur le serveur BookOrbit ne sont jamais affichés.
 
 Sur la fiche d'un livre de [Chaptarr](./chaptarr.md#fiche-d-un-livre), **Dans BookOrbit** s'affiche quand le livre est aussi dans BookOrbit, avec votre progression, et ouvre sa fiche BookOrbit.
+
+### Découvrir
+
+L'onglet **Découvrir** affiche les suggestions de la fonction Discover de BookOrbit : des livres absents de votre bibliothèque, trouvés sur Audible et, si l'administrateur de BookOrbit l'a activé, sur Goodreads. **Pour vous** part des livres que vous avez notés, terminés ou que vous possédez ; **Sorties** liste les livres audio à venir et récents de vos auteurs (Audible seulement). Une suggestion ouvre son résumé, ses narrateurs, sa note, tous les livres dont elle vient et un lien vers le livre sur chaque site.
+
+L'onglet fonctionne comme **Livres** : les mêmes affichages (**Grille**, **Mur**, **Étendu**, **Tableau**), ouverts sur celui choisi pour BookOrbit dans votre profil, une recherche (titre, auteur, série, narrateur), des filtres et un tri (pertinence, date de sortie, note, titre, auteur, durée), le tout gardé dans l'adresse :
+
+- **Tous / Livres / Livres audio**, dans **Pour vous** quand BookOrbit interroge les deux sites : Audible ne propose que des livres audio, Goodreads que des livres ;
+- **Date de sortie** : à venir, 3 ou 12 derniers mois, plus d'un an. Un livre sans date est écarté dès qu'une période est choisie, et Goodreads n'en donne pas ;
+- **Note minimale**.
+
+Ils portent sur les suggestions déjà affichées : **Plus de suggestions** en ajoute. Il n'y a pas de filtre par état de lecture ni par bibliothèque, puisque ces livres ne sont pas encore dans la vôtre.
+
+L'onglet s'ouvre sur les suggestions que BookOrbit a déjà gardées. BookOrbit n'interroge les sites qu'au clic sur **Rechercher** ou **Plus de suggestions**, ce qui peut prendre plusieurs secondes. La fiche d'un livre BookOrbit a aussi une carte **Livres proches**, qui cherche à partir de ce livre au clic sur **Rechercher**.
+
+Les suggestions sont personnelles ; cet onglet demande donc :
+
+- **BookOrbit 3.14 ou plus récent**, avec Discover activé par son administrateur et sans filtre de contenu sur votre compte BookOrbit ;
+- **votre clé d'API personnelle** dans votre profil (voir [Statistiques de lecture](#statistiques-de-lecture)), avec la permission **Discover** ; une clé en lecture seule suffit pour consulter, les actions ci-dessous demandent plus ;
+- l'avertissement de BookOrbit accepté une fois, dans sa page Discover : BookOrbit envoie les titres et les auteurs de vos livres aux sites qu'il interroge.
+
+Quand l'un d'eux manque, l'onglet dit lequel.
+
+Cliquez sur une suggestion pour ouvrir son détail et agir. Tout se fait dans votre propre compte BookOrbit, et se retrouve aussi dans BookOrbit :
+
+- **Demander** : choisissez **Livre** ou **Livre audio**, puis confirmez. BookOrbit reçoit la demande en votre nom et utilise sa bibliothèque par défaut pour ce format. Si votre compte approuve ses propres demandes, BookOrbit peut lancer aussitôt la recherche et le téléchargement. Un livre déjà demandé porte le badge **Demandé**, et son détail donne l'état de la demande ; si un autre lecteur l'a demandé avant vous, vous suivez sa demande ;
+- **Enregistrer** : garde le livre dans la liste **Enregistrés**, à côté de **Pour vous** et **Sorties**. Un livre enregistré quitte la liste dès qu'il arrive dans votre bibliothèque ;
+- **Masquer** : **Pas intéressé**, **Déjà lu**, ou tous les livres d'un auteur ou d'une série. Le message qui suit propose **Annuler**, et le bouton **Livres masqués** (œil barré) liste tout ce que vous avez masqué, avec **Rétablir**.
+
+Ces actions demandent l'accès **Écriture** à BookOrbit dans Hubarr et une clé personnelle en **lecture et écriture** ; avec une clé en lecture seule, l'onglet le signale et la consultation reste possible. Demander un livre exige aussi, sur cette clé, la permission BookOrbit de demander des livres, et **Demandes de livres** cochée dans les réglages BookOrbit de Hubarr (voir [Demandes de livres](#demandes-de-livres)). Elles sont consignées au [journal d'activité](./parametres.md#journal-d-activite).
 
 ## Demandes de livres
 
@@ -68,7 +99,7 @@ Pour une demande en attente, un compte avec l'accès **Écriture** à BookOrbit 
 - d'**Approuver** : BookOrbit recherche alors le livre et le télécharge dans cette bibliothèque ;
 - de **Refuser** : une fenêtre de confirmation accepte une note facultative, montrée au demandeur dans BookOrbit.
 
-Chaque décision est consignée au [journal d'activité](./parametres.md#journal-d-activite). Les demandes ne se créent que dans BookOrbit.
+Chaque décision est consignée au [journal d'activité](./parametres.md#journal-d-activite). Les demandes se créent dans BookOrbit, ou depuis son onglet [**Découvrir**](#decouvrir) dans Hubarr.
 
 La page demande une clé d'API avec la permission **Manage book requests** : sans elle, la page explique comment corriger la clé. Avec une clé en lecture seule, les demandes sont listées mais les décisions restent dans BookOrbit, ce que la page signale au-dessus de la liste. Les couvertures viennent uniquement de votre bibliothèque : une demande dont le livre n'est pas encore dans BookOrbit affiche une icône, jamais une image d'un autre site.
 

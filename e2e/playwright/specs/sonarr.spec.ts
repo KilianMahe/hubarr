@@ -167,6 +167,36 @@ test('ajout d’une série depuis la recherche', async ({ page, isMobile }) => {
   await expect(page.getByTestId('series-content')).toContainText('Archipel Nord');
 });
 
+test('fiche : changer la fiche TVDB en gardant le dossier', async ({ page, request }) => {
+  await openLibrary(page);
+  await page.getByTestId('series-content').getByText('Brume').first().click();
+  await page.getByTestId('detail-tab-reglages').click();
+  const path = await page.getByTestId('series-settings').getByLabel('Chemin').first().inputValue();
+  const before = new URL(page.url());
+  await page.getByTestId('series-rematch-search').locator('input').fill('tvdb:81001');
+  await expect(page.getByTestId('series-rematch-result')).toHaveCount(1);
+  await page.getByTestId('series-rematch-choose').click();
+  const dialog = page.getByTestId('series-rematch-dialog');
+  await expect(dialog).toContainText('Brume');
+  await expect(dialog).toContainText('Archipel Nord (2022)');
+  await dialog.getByTestId('series-rematch-confirm').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('series-detail')).toContainText('Archipel Nord');
+  expect(new URL(page.url()).pathname).not.toBe(before.pathname);
+  await page.getByTestId('detail-tab-reglages').click();
+  await expect(page.getByTestId('series-settings').getByLabel('Chemin').first()).toHaveValue(path);
+
+  // « Brume » revient dans le faux Sonarr ; une modification vide le cache de la
+  // bibliothèque (45 s), que les tests suivants liraient sans elle.
+  await request.post(`${MOCKS_URL}/sonarr/__reset`);
+  const { token } = (await (await page.request.get('/api/auth/csrf')).json()) as { token: string };
+  const reset = await page.request.post(`/api${before.pathname}/monitor`, {
+    data: { monitored: true },
+    headers: { 'x-csrf-token': token },
+  });
+  expect(reset.ok()).toBe(true);
+});
+
 test('pages de l’instance : manquants, historique, liste de blocage, système', async ({
   page,
   isMobile,
@@ -193,6 +223,98 @@ test('pages de l’instance : manquants, historique, liste de blocage, système'
   // État du système : administration, depuis les paramètres de Hubarr (P5c.4, D140).
   await openServiceAdmin(page, 'sonarr', 'instance-settings-series', 'sonarr-system');
   await expect(page.getByTestId('system-status')).toContainText('4.0.20.3014');
+});
+
+test('manquants par série : modes d’affichage, recherche interactive, filtre par nombre, tri, recherche par titre, épisodes, affichage mémorisé', async ({
+  page,
+  isMobile,
+}) => {
+  const choose = async (mode: string) => {
+    if (isMobile) await page.getByTestId('missing-series-view-menu').click();
+    await page.getByTestId(`view-${mode}`).click();
+    await expect(page.getByTestId('missing-series-content')).toHaveAttribute('data-view', mode);
+  };
+  await page.goto(`${SERIES_LIBRARY}/manquants`);
+  await expect(page.getByTestId('missing-row').first()).toBeVisible();
+  // Recherche interactive d'un épisode : releases dans une fenêtre.
+  const releases = page.getByTestId('missing-releases-dialog');
+  await page.getByTestId('missing-row').first().getByTestId('missing-interactive').click();
+  await expect(releases.getByTestId('release-row').first()).toBeVisible();
+  await page.getByTestId('missing-releases-close').click();
+  await expect(releases).toBeHidden();
+  await page.getByTestId('missing-view-series').click();
+  await expect(page.getByTestId('missing-row')).toHaveCount(0);
+  const series = page.getByTestId('missing-series');
+  // Mode d'ouverture de la page Séries : grille sur PC, liste sur mobile.
+  await expect(page.getByTestId('missing-series-content')).toHaveAttribute(
+    'data-view',
+    isMobile ? 'extended' : 'grid',
+  );
+
+  // Liste : épisodes sous la série, recherche de la série.
+  await choose('extended');
+  await expect(series.first().getByTestId('missing-series-count')).toContainText(/manquants?$/);
+  await series.first().getByTestId('missing-series-toggle').click();
+  await expect(series.first().getByTestId('missing-series-episode').first()).toContainText(
+    /S\d+E\d+/,
+  );
+  const search = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && /\/(\d+|episode)\/search$/.test(response.url()),
+  );
+  await series.first().getByTestId('missing-series-search').click();
+  expect((await search).ok()).toBe(true);
+
+  // Grille et tableau : épisodes dans une fenêtre.
+  for (const mode of ['grid', 'table']) {
+    await choose(mode);
+    await series.first().getByRole('button').first().click();
+    const dialog = page.getByTestId('missing-series-dialog');
+    await expect(dialog.getByTestId('missing-series-episode').first()).toBeVisible();
+    // Recherche interactive de la saison, par-dessus la fenêtre de la série.
+    await dialog.getByTestId('missing-season-interactive').first().click();
+    await expect(releases.getByTestId('release-label').first()).toContainText('Saison');
+    await page.getByTestId('missing-releases-close').click();
+    await expect(releases).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
+  await choose('wall');
+
+  // Nombre d'épisodes manquants : quatre par série dans les données de test.
+  const all = await series.count();
+  await page.getByTestId('missing-count-21-plus').click();
+  await expect(page).toHaveURL(/count=21-plus/);
+  await expect(page.getByText('Aucun élément ne correspond aux filtres.')).toBeVisible();
+  await page.getByTestId('missing-count-2-5').click();
+  await expect(page.getByTestId('missing-count-2-5')).toHaveAttribute('aria-pressed', 'true');
+  await expect(series).toHaveCount(all);
+
+  // Séries les plus récentes d'abord : années décroissantes, puis croissantes.
+  await choose('extended');
+  const years = async () =>
+    (await series.allInnerTexts()).map((text) => Number(/· (\d{4})/.exec(text)?.[1]));
+  const sortBy = async (name: string, param: string) => {
+    await page.getByTestId('missing-sort').click();
+    await page.getByRole('option', { name }).click();
+    await expect(page).toHaveURL(new RegExp(`sort=${param}`));
+  };
+  await sortBy('Séries les plus récentes', 'release-desc');
+  await expect.poll(years).toEqual((await years()).toSorted((a, b) => b - a));
+  const newest = await years();
+  expect(new Set(newest).size).toBeGreaterThan(1);
+  await sortBy('Séries les plus anciennes', 'release-asc');
+  await expect.poll(years).toEqual(newest.toReversed());
+  await choose('wall');
+
+  // Recherche par titre, dans l'adresse ; l'affichage par série est mémorisé.
+  await page.getByTestId('missing-search-field').locator('input').fill('polaire');
+  await expect(page).toHaveURL(/q=polaire/);
+  await expect(series).toHaveCount(1);
+  await page.reload();
+  await expect(series).toHaveCount(1);
+  await expect(page.getByTestId('pagination-range').first()).toContainText('sur 1');
 });
 
 test('page d’une série (n° 195) : la fiche en page', async ({ page }) => {

@@ -247,7 +247,7 @@ test('noms accessibles : demandes BookOrbit', async ({ page }) => {
 });
 
 // #527, #579 : « Mon BookOrbit » d'Activité (statistiques et livres), avec la clé personnelle du compte.
-test('noms accessibles : Mon BookOrbit', async ({ page }) => {
+test('noms accessibles : Mon BookOrbit et Découvrir', async ({ page }) => {
   const csrf = async () =>
     ((await (await page.request.get('/api/auth/csrf')).json()) as { token: string }).token;
   const saved = await page.request.post('/api/profil/bookorbit', {
@@ -264,6 +264,14 @@ test('noms accessibles : Mon BookOrbit', async ({ page }) => {
     await expect(page.getByTestId('reading-up-next-book').first()).toBeVisible();
     await expect(page.getByTestId('reading-history-item').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
+    expect(await unnamedControls(page)).toEqual([]);
+    // Découvrir (Vikunja #298) : suggestions trouvées, puis détail de l'une d'elles.
+    await page.goto('/livres/bookorbit/decouvrir');
+    await page.getByTestId('bookorbit-discover-search').click();
+    await expect(page.getByTestId('bookorbit-suggestion').first()).toBeVisible();
+    expect(await unnamedControls(page)).toEqual([]);
+    await page.getByTestId('bookorbit-suggestion').first().getByRole('button').click();
+    await expect(page.getByTestId('bookorbit-suggestion-audible')).toBeVisible();
     expect(await unnamedControls(page)).toEqual([]);
   } finally {
     await page.request.post('/api/profil/bookorbit/delete', {

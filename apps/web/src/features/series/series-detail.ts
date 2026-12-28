@@ -133,6 +133,8 @@ export function monitorRange<T extends number | string>(
 
 /** État d'un bouton de recherche de la fiche (épisode ou saison). */
 export type SearchState = 'running' | 'done';
+/** État d'une recherche des manquants : l'échec du lancement reste sur la ligne. */
+export type MissingSearchState = SearchState | 'failed';
 
 // ── Informations d'un épisode ───────────────────────────────────────────────
 
@@ -243,6 +245,28 @@ export function releaseLabels(t: Translate, releases: readonly SeriesRelease[]) 
     }),
   );
 }
+
+/** Cible d'une recherche interactive : un épisode ou une saison entière. */
+export type ReleaseTarget =
+  | { kind: 'episode'; episodeId: number; seasonNumber: number; episodeNumber: number }
+  | { kind: 'season'; seriesId: number; season: number };
+
+export const episodeTarget = (
+  episode: Pick<Episode, 'id' | 'seasonNumber' | 'episodeNumber'>,
+): ReleaseTarget => ({
+  kind: 'episode',
+  episodeId: episode.id,
+  seasonNumber: episode.seasonNumber,
+  episodeNumber: episode.episodeNumber,
+});
+
+/** « Releases — Saison 2 » ou « Releases — S02E05 ». */
+export const releaseTargetTitle = (t: Translate, target: ReleaseTarget): string =>
+  target.kind === 'season'
+    ? t('media.series.detail.releases_season_tpl', { n: target.season })
+    : t('media.series.detail.releases_episode_tpl', {
+        label: episodeCode(target.seasonNumber, target.episodeNumber),
+      });
 
 // ── Historique ──────────────────────────────────────────────────────────────
 

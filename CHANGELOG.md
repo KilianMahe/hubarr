@@ -4,6 +4,23 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-28
+
+### Added
+
+- Sonarr, **Missing** page: new **By series** view, next to the list by episode. It works like the Series page, with the same display modes (grid, poster wall, detailed list, table) and pagination. Each series shows its number of missing episodes and the seasons concerned, opens on its episodes with a click, and can be searched as a whole (a season missing entirely is searched as a pack) or episode by episode. The choice between the two views is remembered on the device.
+- Sonarr, **Missing** page: search by series title, in both views.
+- Sonarr, **Missing** page, **By series** view: filter by number of missing episodes (1, 2 to 5, 6 to 20, 21 or more) and sort by latest missing episode, newest or oldest series, recently added or title; the year of each series is shown.
+- Sonarr, **Missing** page: interactive search, in both views, next to the automatic one. It lists the releases found by Sonarr for a missing episode, or for a whole season in the **By series** view, to choose which one to download, as on the series page.
+- Sonarr, series page: new **Change series match** section in the **Settings** tab, for a series Sonarr matched to the wrong TheTVDB entry. Find the right series by title or TheTVDB number, compare both entries and confirm: the files, folder, quality profile, series type, season monitoring and tags are kept, and no search is started. Sonarr loses the history of the previous entry. If Sonarr refuses the new entry, the previous one is put back.
+- BookOrbit: new **Discover** tab, with the suggestions of BookOrbit 3.14: books missing from your library, found on Audible or Goodreads from your own reading, and the upcoming and recent audiobooks of your authors, with the reason of each suggestion, narrators, duration and rating. It has the same views as the **Books** tab (grid, wall, extended, table), a search box, filters (books or audiobooks, release date, minimum rating) and a sort. The page of a BookOrbit book gets a **Similar books** card. BookOrbit only contacts these sites when you start a search. Needs your personal BookOrbit API key, with the Discover permission; the tab explains what is missing otherwise.
+- BookOrbit, **Discover** tab: request a book or audiobook, save it for later in the new **Saved** list, or hide it (not interested, already read, or every book by an author or in a series), with **Undo** and a **Hidden books** window to restore them. Books already requested have a badge. Everything is done in your own BookOrbit account: it needs a read and write personal API key, with the permission to request books for requests.
+
+### Fixed
+
+- Discover, **For you**: root folders with the same name, in two Radarr (or Sonarr) instances or on two disks, no longer show several rows with the same title. They now share one row, without repeated titles, subtitled with every instance concerned that your account can read.
+- Activity, **My BookOrbit**: the audiobooks **In progress** now show how far you have listened. BookOrbit lists them at 0%, or at the progress of their ebook; Hubarr now reads the listening progress of each one, and corrects the estimated time left or hides it when it cannot be trusted.
+
 ## [2.9.1] - 2026-12-26
 
 ### Fixed
@@ -642,7 +659,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.9.1...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.10.0...main
+[2.10.0]: https://github.com/KilianMahe/hubarr/compare/v2.9.1...v2.10.0
 [2.9.1]: https://github.com/KilianMahe/hubarr/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/KilianMahe/hubarr/compare/v2.8.1...v2.9.0
 [2.8.1]: https://github.com/KilianMahe/hubarr/compare/v2.8.0...v2.8.1

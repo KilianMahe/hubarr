@@ -400,6 +400,7 @@ export * from './schemas/audiobookshelf-mine';
 export * from './schemas/bookorbit-requests';
 export * from './schemas/bookorbit-stats';
 export * from './schemas/bookorbit-mine';
+export * from './schemas/bookorbit-discover';
 export * from './schemas/audible';
 export * from './schemas/anime-season';
 export * from './schemas/audiobooks';

@@ -98,20 +98,20 @@ export type MyRecommendations = z.infer<typeof myRecommendationsSchema>;
 
 /**
  * Suggestions par dossier racine (`GET /api/decouverte/dossiers`, lot 8) :
- * une rangée par dossier racine Radarr/Sonarr, recommandations TMDB agrégées
- * à partir des titres du dossier, sans les titres déjà en bibliothèque.
+ * recommandations TMDB agrégées à partir des titres de chaque dossier racine
+ * Radarr/Sonarr, sans les titres déjà en bibliothèque. Les dossiers de même
+ * nom d'un même service forment une seule rangée (Vikunja #300).
  */
 export const folderSuggestionsSchema = z.object({
   folders: z.array(
     z.object({
-      /** Identifiant stable de la rangée (`<service>:<slug>:<chemin>`). */
+      /** Identifiant stable de la rangée (`<service>:<nom du dossier>`). */
       key: z.string(),
       service: z.enum(['radarr', 'sonarr']),
-      /** Nom de l'instance qui porte le dossier. */
-      instance: z.string(),
+      /** Noms des instances qui ont un dossier de ce nom. */
+      instances: z.array(z.string()),
       /** Dernier segment du chemin (« Films enfants »). */
       label: z.string(),
-      path: z.string(),
       results: z.array(tmdbCardSchema),
     }),
   ),

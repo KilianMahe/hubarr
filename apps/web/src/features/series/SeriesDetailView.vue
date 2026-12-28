@@ -14,13 +14,7 @@
 // le renommage de la série et la recherche interactive s'ouvrent en feuille
 // (bottom sheet sur mobile, dialogue sur desktop).
 import { formatGb } from '../../app/format';
-import type {
-  Episode,
-  SeriesDetail,
-  SeriesEditRequest,
-  SeriesLibraryItem,
-  SeriesRelease,
-} from '@hubarr/shared';
+import type { Episode, SeriesDetail, SeriesEditRequest, SeriesLibraryItem } from '@hubarr/shared';
 import {
   msBookmark,
   msBookmarkFill,
@@ -28,6 +22,7 @@ import {
   msDelete,
   msEdit,
   msEditSquare,
+  msManageSearch,
   msError,
   msFileCopy,
   msHistory,
@@ -36,7 +31,7 @@ import {
   msTv,
 } from '../../components/symbols';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { historyState } from '../../app/router/history-state';
@@ -66,21 +61,26 @@ import MovieCredits from '../movies/MovieCredits.vue';
 import WatchedBadge from '../activity/WatchedBadge.vue';
 import { showEpisodes, useWatched, watchedCount, watchedProgress } from '../activity/watched';
 import DetailSuggestions from '../discover/DetailSuggestions.vue';
-import ArrReleaseList from '../../components/ArrReleaseList.vue';
-import type { GrabState } from '../../components/release-sort';
 import { reportedDownloads } from '../movies/library';
 import { posterUrl } from '../movies/movie-display';
 import { useArrCommand } from '../movies/useArrCommand';
 import SeriesEditPanel from './SeriesEditPanel.vue';
 import SeriesFileManager from './SeriesFileManager.vue';
 import SeriesHistoryPanel from './SeriesHistoryPanel.vue';
+import SeriesRematchPanel from './SeriesRematchPanel.vue';
 import SeriesRenamePanel from './SeriesRenamePanel.vue';
 import SeriesSeasons from './SeriesSeasons.vue';
 import SubtitleSearchDialog from '../bazarr/SubtitleSearchDialog.vue';
 import { useSeriesSubtitles } from '../bazarr/bazarr-api';
-import { episodeCode } from './library';
 import { seriesApi, seriesKeys } from './series-api';
-import { queuedEpisodes, releaseLabels, type SearchState } from './series-detail';
+import SeriesReleaseSearch from './SeriesReleaseSearch.vue';
+import {
+  episodeTarget,
+  queuedEpisodes,
+  releaseTargetTitle,
+  type ReleaseTarget,
+  type SearchState,
+} from './series-detail';
 import { SERIES_QUEUE_POLL_MS } from './series-queue';
 import { useServiceAccess, vWrite } from '../../app/access';
 
@@ -461,7 +461,6 @@ async function deleteFile(): Promise<void> {
 
 // ── Panneaux (historique, fichiers, renommage, édition, releases) ──────────
 
-type ReleaseTarget = { kind: 'episode'; episode: Episode } | { kind: 'season'; season: number };
 type Panel =
   | { kind: 'history'; season: number }
   | { kind: 'files'; season: number }
@@ -480,14 +479,7 @@ const panelTitle = computed(() => {
     case 'rename':
       return t('media.series.detail.rename_files');
     case 'releases':
-      return value.target.kind === 'season'
-        ? t('media.series.detail.releases_season_tpl', { n: value.target.season })
-        : t('media.series.detail.releases_episode_tpl', {
-            label: episodeCode(
-              value.target.episode.seasonNumber,
-              value.target.episode.episodeNumber,
-            ),
-          });
+      return releaseTargetTitle(t, value.target);
   }
 });
 
@@ -500,58 +492,12 @@ const history = useQuery({
 });
 
 function openPanel(next: Panel): void {
-  if (next.kind === 'releases') void loadReleases(next.target);
   panel.value = next;
 }
 
 async function onPanelSaved(): Promise<void> {
   emitChanged();
   await reloadAll();
-}
-
-// Recherche interactive.
-interface ReleasesState {
-  loading: boolean;
-  error: 'timeout' | 'error' | null;
-  list: SeriesRelease[];
-  grabs: Record<string, GrabState>;
-}
-const releases = reactive<ReleasesState>({ loading: false, error: null, list: [], grabs: {} });
-let releaseSeq = 0;
-async function loadReleases(target: ReleaseTarget): Promise<void> {
-  const seq = ++releaseSeq;
-  Object.assign(releases, { loading: true, error: null, list: [], grabs: {} });
-  try {
-    const list =
-      target.kind === 'episode'
-        ? await seriesApi.episodeReleases(props.value.slug, target.episode.id)
-        : await seriesApi.seasonReleases(props.value.slug, id.value, target.season);
-    if (seq === releaseSeq) releases.list = list;
-  } catch (error) {
-    if (seq !== releaseSeq) return;
-    releases.error =
-      error instanceof ApiError && error.code === 'SEARCH_TIMED_OUT' ? 'timeout' : 'error';
-  } finally {
-    if (seq === releaseSeq) releases.loading = false;
-  }
-}
-const labels = computed(() => releaseLabels(t, releases.list));
-async function grab(release: SeriesRelease): Promise<void> {
-  releases.grabs = { ...releases.grabs, [release.guid]: 'pending' };
-  try {
-    await seriesApi.grab(props.value.slug, release.guid, release.indexerId);
-    releases.grabs = { ...releases.grabs, [release.guid]: 'done' };
-    showBanner('success', t('media.series.detail.download_started'));
-  } catch (error) {
-    releases.grabs = { ...releases.grabs, [release.guid]: 'failed' };
-    const message = error instanceof ApiError ? (error.serverMessage ?? '') : '';
-    showBanner(
-      'error',
-      t('media.series.detail.grab_error_tpl', {
-        error: message || t('media.series.detail.unknown_error'),
-      }),
-    );
-  }
 }
 
 // ── Édition, suppression ────────────────────────────────────────────────────
@@ -578,6 +524,28 @@ async function updatePath(path: string): Promise<void> {
   } catch (error) {
     showBanner('error', t('media.series.detail.save_error_tpl', { error: errorText(error) }));
   }
+}
+
+/**
+ * Fiche TVDB changée (ou ancienne fiche remise) : Sonarr a donné un nouvel id à
+ * la série. La page le suit, puis attend l'analyse des fichiers.
+ */
+async function openRematched(seriesId: number, restored: boolean): Promise<void> {
+  const { slug } = props.value;
+  const previousId = id.value;
+  await router.replace({
+    name: 'sonarr-series',
+    params: { slug, id: String(seriesId) },
+    ...(restored ? { query: route.query } : {}),
+  });
+  await nextTick();
+  queryClient.removeQueries({ queryKey: seriesKeys.series(slug, previousId) });
+  void queryClient.invalidateQueries({ queryKey: seriesKeys.all(slug) });
+  if (restored) {
+    showBanner('error', t('media.series.detail.rematch_restored'));
+    return;
+  }
+  await refresh();
 }
 
 const deleteOpen = ref(false);
@@ -912,11 +880,12 @@ useActionBar(() =>
               @episode-monitor="episodeMonitor"
               @search-episode="searchEpisode"
               @interactive-episode="
-                (episode) => openPanel({ kind: 'releases', target: { kind: 'episode', episode } })
+                (episode) => openPanel({ kind: 'releases', target: episodeTarget(episode) })
               "
               @search-season="searchSeason"
               @interactive-season="
-                (season) => openPanel({ kind: 'releases', target: { kind: 'season', season } })
+                (season) =>
+                  openPanel({ kind: 'releases', target: { kind: 'season', seriesId: id, season } })
               "
               @season-files="(season) => openPanel({ kind: 'files', season })"
               @season-rename="(season) => openPanel({ kind: 'rename', season })"
@@ -994,6 +963,20 @@ useActionBar(() =>
               @cancel="tab = 'saisons'"
             />
           </DetailCard>
+          <!-- Mauvaise fiche TVDB : remplacement, fichiers gardés -->
+          <DetailCard
+            v-write
+            :title="t('media.series.detail.rematch_title')"
+            :icon="msManageSearch"
+            class="mt-4"
+          >
+            <SeriesRematchPanel
+              :slug="props.slug"
+              :series="series"
+              @changed="(seriesId) => openRematched(seriesId, false)"
+              @restored="(seriesId) => openRematched(seriesId, true)"
+            />
+          </DetailCard>
           <!-- Suppression, repliée -->
           <v-expansion-panels v-write variant="accordion" class="mt-4 detail-more">
             <v-expansion-panel elevation="0" rounded="lg" eager>
@@ -1047,35 +1030,12 @@ useActionBar(() =>
           :season="panel.season"
           @done="onPanelSaved"
         />
-        <div v-else-if="panel.kind === 'releases'" data-test="series-releases">
-          <div v-if="releases.loading" class="d-flex align-center ga-2 pa-3 text-body-small">
-            <v-progress-circular indeterminate size="16" width="2" />
-            {{
-              panel.target.kind === 'season'
-                ? t('media.series.detail.interrogating_indexers_season_tpl', {
-                    n: panel.target.season,
-                  })
-                : t('media.series.detail.interrogating_indexers')
-            }}
-          </div>
-          <p v-else-if="releases.error" class="text-error text-body-small pa-3">
-            {{
-              releases.error === 'timeout'
-                ? t('media.series.detail.loading_error_indexers')
-                : t('media.series.detail.loading_error_full')
-            }}
-          </p>
-          <p v-else-if="releases.list.length === 0" class="text-muted text-body-small pa-3">
-            {{ t('media.series.detail.no_release_found') }}
-          </p>
-          <ArrReleaseList
-            v-else
-            :releases="releases.list"
-            :grabs="releases.grabs"
-            :labels="labels"
-            @grab="(release) => grab(release as SeriesRelease)"
-          />
-        </div>
+        <SeriesReleaseSearch
+          v-else-if="panel.kind === 'releases'"
+          :slug="props.slug"
+          :target="panel.target"
+          @result="showBanner"
+        />
       </div>
       <template #actions>
         <v-btn variant="text" data-test="series-panel-back" @click="panel = null">{{

@@ -783,6 +783,12 @@ export const routes: RouteRecordRaw[] = [
       ),
       readingPage(
         'bookorbit',
+        'livres/bookorbit/decouvrir',
+        'bookorbit-discover',
+        () => import('../../features/bookorbit/BookorbitDiscoverView.vue'),
+      ),
+      readingPage(
+        'bookorbit',
         'livres/bookorbit/:id(\\d+)',
         'bookorbit-book',
         () => import('../../features/bookorbit/BookorbitBookView.vue'),

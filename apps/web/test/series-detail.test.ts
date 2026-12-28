@@ -4,7 +4,7 @@
 // simulée (lien profond, suivi, épisodes, recherche interactive, renommage,
 // fichiers, édition, suppression, page n° 195 et redirection de `?open=`).
 
-import type { Episode, EpisodeFile, SeriesDetail, SeriesRelease } from '@hubarr/shared';
+import type { Episode, EpisodeFile, SeriesDetail } from '@hubarr/shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { defaultDisplayValues } from '@hubarr/shared';
@@ -28,6 +28,7 @@ import {
   clickIn,
   hiddenByWrite,
   mountSeries,
+  release,
   seriesItem,
 } from './series-fixtures';
 
@@ -74,36 +75,6 @@ function file(id: number, overrides: Partial<EpisodeFile> = {}): EpisodeFile {
     customFormats: [],
     customFormatScore: 15,
     mediaInfo: null,
-    ...overrides,
-  };
-}
-
-function release(overrides: Partial<SeriesRelease> = {}): SeriesRelease {
-  return {
-    guid: 'g1',
-    indexerId: 1,
-    title: 'Severance.S01.1080p',
-    indexer: 'Idx',
-    quality: 'WEBDL-1080p',
-    sizeMb: 2048,
-    seeders: 12,
-    leechers: 1,
-    protocol: 'torrent',
-    age: 3,
-    approved: true,
-    rejections: [],
-    customFormatScore: 0,
-    scoreDetails: [],
-    customFormats: [],
-    languages: ['English'],
-    infoUrl: null,
-    fullSeason: true,
-    episodeRequested: true,
-    seasonNumber: 1,
-    episodeNumbers: [],
-    mappedSeasonNumber: null,
-    mappedEpisodeNumbers: [],
-    releaseGroup: 'GRP',
     ...overrides,
   };
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Livres de « Mon BookOrbit » (#579), d'après BookOrbit 3.13 :
-// - `user-statistics/nightstand` (`NightstandResponse`) → lectures en cours ;
+// - `user-statistics/nightstand` (`NightstandResponse`) → lectures en cours,
+//   dont l'avancement d'écoute est relu dans `books/{id}/audio-progress`
+//   (Vikunja #299) : BookOrbit n'y compte que celui des ebooks ;
 // - `reading-history` (`ReadingHistoryPage`) → lectures finies, paginées ;
 // - `reading-history/summary` (`ReadingHistorySummary`) → bilan d'une année.
 // Lecture tolérante : champ absent = 0 ou `null`, élément illisible écarté ;
@@ -67,6 +69,41 @@ export function normalizeNightstand(raw: unknown, path: string): BookorbitNights
   if (!isRecord(raw) || !Array.isArray(raw.books)) throw invalid(path);
   const books = raw.books.flatMap((book) => nightstandBook(book) ?? []);
   return { total: Math.max(count(raw.total), books.length), books };
+}
+
+/**
+ * Livre dont l'avancement est à relire dans `audio-progress` : il est écouté,
+ * ou BookOrbit ne lui connaît aucun avancement (une écoute sans session y est
+ * donnée comme une lecture à 0 %).
+ */
+export function needsAudioProgress(book: BookorbitNightstandBook): boolean {
+  return book.medium === 'listening' || book.progress === 0;
+}
+
+/** En deçà (en %), BookOrbit estime le temps restant au rythme habituel du lecteur. */
+const USUAL_PACE_MAX_PROGRESS = 0.5;
+
+/**
+ * Remplace l'avancement de `nightstand` par celui de l'écoute (`null` ou
+ * illisible : livre inchangé). Le temps restant de BookOrbit part du même
+ * avancement faux : il est ramené à la part qui reste quand il vient du rythme
+ * habituel, sinon (rythme calculé sur l'avancement de l'ebook) retiré.
+ */
+export function withAudioProgress(
+  book: BookorbitNightstandBook,
+  audio: unknown,
+): BookorbitNightstandBook {
+  const progress = isRecord(audio) ? percent(audio.percentage) : null;
+  if (progress === null) return book;
+  const listened = { ...book, medium: 'listening' as const, progress };
+  if (progress === book.progress || book.timeLeftSeconds === null) return listened;
+  const usable = progress < 100 && book.progress <= USUAL_PACE_MAX_PROGRESS;
+  return {
+    ...listened,
+    timeLeftSeconds: usable
+      ? count((book.timeLeftSeconds * (100 - progress)) / (100 - book.progress))
+      : null,
+  };
 }
 
 function historyItem(raw: unknown): BookorbitHistoryItem | null {

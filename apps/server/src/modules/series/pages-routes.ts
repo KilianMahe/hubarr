@@ -16,7 +16,10 @@ import {
   cutoffFiltered,
   cutoffQueryFrom,
   titleMatches,
+  missingCountMatches,
+  missingEpisodesQueryFrom,
   idsRequestSchema,
+  missingSeriesPageSchema,
   okResponseSchema,
   queueDeleteRequestSchema,
   seriesBlocklistPageSchema,
@@ -24,6 +27,8 @@ import {
   seriesImportBatchRequestSchema,
   seriesQueueItemSchema,
   wantedEpisodePageSchema,
+  type MissingSeries,
+  type MissingSeriesSort,
   type WantedEpisode,
   commandStartedResponseSchema,
   episodeManualImportPreviewSchema,
@@ -61,7 +66,6 @@ import {
   SONARR_CONFIG,
   idParams,
   invalidateSeries,
-  positiveInt,
   rawQuery,
   slugParams,
   sonarrInstance,
@@ -94,6 +98,81 @@ function wantedEpisode(episode: SonarrEpisodeResource): WantedEpisode[] {
   ];
 }
 
+/** Pages lues au plus pour la liste complète (garde-fou). */
+const MISSING_PAGES_MAX = 10;
+
+/** Tous les épisodes manquants de l'instance, du plus récent au plus ancien. */
+async function allMissing(sonarr: SonarrClient): Promise<SonarrEpisodeResource[]> {
+  const episodes: SonarrEpisodeResource[] = [];
+  for (let page = 1; page <= MISSING_PAGES_MAX; page += 1) {
+    const { records = [], totalRecords = 0 } = await sonarr.missing(page, CUTOFF_FETCH_MAX);
+    episodes.push(...(records ?? []));
+    if (!records?.length || episodes.length >= totalRecords) break;
+  }
+  return episodes;
+}
+
+/** Saison la plus récente d'abord, dernier épisode en premier, spéciaux à la fin (comme la fiche). */
+const latestFirst = (a: MissingSeries['episodes'][number], b: MissingSeries['episodes'][number]) =>
+  b.seasonNumber - a.seasonNumber || b.episodeNumber - a.episodeNumber;
+
+interface MissingGroup {
+  series: MissingSeries;
+  /** Première diffusion de la série, à défaut son année. */
+  released: string | null;
+  added: string | null;
+}
+
+/** Regroupe les manquants par série, dans l'ordre de leur diffusion la plus récente. */
+function groupMissing(resources: readonly SonarrEpisodeResource[]): MissingGroup[] {
+  const groups = new Map<number | string, MissingGroup>();
+  for (const [resource, episode] of resources.flatMap((entry) =>
+    wantedEpisode(entry).map((wanted) => [entry, wanted] as const),
+  )) {
+    const { seriesId, seriesTitle, id, seasonNumber, episodeNumber, title, airDate } = episode;
+    const key = seriesId ?? seriesTitle;
+    let group = groups.get(key);
+    if (group === undefined) {
+      const { series } = resource;
+      // 0 : année inconnue de Sonarr.
+      const year = series?.year === 0 ? null : (series?.year ?? null);
+      group = {
+        series: { seriesId, seriesTitle, year, poster: episode.poster ?? null, episodes: [] },
+        released: isoDate(series?.firstAired) ?? (year === null ? null : String(year)),
+        added: isoDate(series?.added),
+      };
+      groups.set(key, group);
+    }
+    group.series.episodes.push({ id, seasonNumber, episodeNumber, title, airDate });
+  }
+  for (const { series } of groups.values()) series.episodes.sort(latestFirst);
+  return [...groups.values()];
+}
+
+/** Dates inconnues à la fin, quel que soit le sens. */
+function byDate(key: 'released' | 'added', direction: 1 | -1) {
+  return ({ [key]: a }: MissingGroup, { [key]: b }: MissingGroup): number => {
+    if (a === null || b === null) return Number(a === null) - Number(b === null);
+    return direction * a.localeCompare(b);
+  };
+}
+
+/** Tris de l'affichage par série ; sans comparateur : ordre de `groupMissing`. */
+const MISSING_SERIES_ORDER: Record<
+  MissingSeriesSort,
+  ((a: MissingGroup, b: MissingGroup) => number) | null
+> = {
+  'aired-desc': null,
+  'release-desc': byDate('released', -1),
+  'release-asc': byDate('released', 1),
+  'added-desc': byDate('added', -1),
+  'title-asc': (a, b) =>
+    a.series.seriesTitle.localeCompare(b.series.seriesTitle, undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    }),
+};
+
 export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   guardServiceModule(app);
@@ -101,7 +180,6 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
   const base = SERIES_BASE;
   const config = SONARR_CONFIG;
   const clientOf = (request: FastifyRequest): SonarrClient => sonarrOf(instance, request);
-  const pageOf = (query: Record<string, unknown>) => positiveInt(query.page, 1);
 
   // ── File d'attente ──────────────────────────────────────────────────────────
 
@@ -234,14 +312,50 @@ export const seriesPagesRoutes: FastifyPluginAsync = async (instance) => {
       },
     },
     async (request, reply) => {
-      const page = pageOf(request.query);
+      // Recherche par titre de série : liste complète, filtrée puis paginée.
+      const { page, q } = missingEpisodesQueryFrom(request.query);
       void reply.header('cache-control', 'no-store');
+      if (q !== '') {
+        const episodes = (await allMissing(clientOf(request))).flatMap(wantedEpisode);
+        const found = episodes.filter((episode) => titleMatches(episode.seriesTitle, q));
+        return paginate(found, page, SONARR_PAGE_SIZE);
+      }
       const missing = await clientOf(request).missing(page, SONARR_PAGE_SIZE);
       return {
         records: (missing.records ?? []).flatMap(wantedEpisode),
         totalRecords: missing.totalRecords ?? 0,
         page,
         pageSize: SONARR_PAGE_SIZE,
+      };
+    },
+  );
+
+  // Manquants regroupés par série : liste complète, groupée puis paginée par série.
+  app.get(
+    `${base}/manquants/series`,
+    {
+      config,
+      schema: {
+        params: slugParams,
+        querystring: rawQuery,
+        response: { 200: missingSeriesPageSchema },
+      },
+    },
+    async (request, reply) => {
+      void reply.header('cache-control', 'no-store');
+      const { page, q, count, sort } = missingEpisodesQueryFrom(request.query);
+      const all = groupMissing(await allMissing(clientOf(request)));
+      const order = MISSING_SERIES_ORDER[sort];
+      const found = (order === null ? all : all.sort(order))
+        .map(({ series }) => series)
+        .filter(
+          ({ seriesTitle, episodes }) =>
+            titleMatches(seriesTitle, q) && missingCountMatches(episodes.length, count),
+        );
+      return {
+        ...paginate(found, page, SONARR_PAGE_SIZE),
+        totalEpisodes: found.reduce((total, group) => total + group.episodes.length, 0),
+        allRecords: all.length,
       };
     },
   );

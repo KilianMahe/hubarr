@@ -29,6 +29,7 @@ import { activityRoutes } from './modules/activity/routes';
 import { arrAdminRoutes } from './modules/arr-admin/routes';
 import { authRoutes } from './modules/auth/routes';
 import { bazarrRoutes } from './modules/bazarr/routes';
+import { bookorbitDiscoverRoutes } from './modules/bookorbit/discover-routes';
 import { bookorbitLibraryRoutes } from './modules/bookorbit/library-routes';
 import { bookorbitRequestsRoutes } from './modules/bookorbit/requests-routes';
 import { bookorbitRoutes } from './modules/bookorbit/routes';
@@ -517,6 +518,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(audiobookshelfRoutes, options.now ? { now: options.now } : {});
   void app.register(audiobookshelfLibraryRoutes, options.now ? { now: options.now } : {});
   void app.register(bookorbitLibraryRoutes, options.now ? { now: options.now } : {});
+  void app.register(bookorbitDiscoverRoutes, options.now ? { now: options.now } : {});
   void app.register(bookorbitRequestsRoutes, options.now ? { now: options.now } : {});
   void app.register(torrentRoutes);
   void app.register(usenetRoutes);

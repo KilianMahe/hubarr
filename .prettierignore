@@ -2,6 +2,8 @@ pnpm-lock.yaml
 dist/
 coverage/
 data-dev/
+# Worktrees git des sessions Claude Code (copies du dépôt)
+.claude/worktrees/
 # Documents de pilotage rédigés à la main (tableaux alignés)
 /*.md
 LICENSE

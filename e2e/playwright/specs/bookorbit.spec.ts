@@ -8,12 +8,18 @@
 // état de lecture, recherche, type de livre des séries (#626), fiches livre,
 // série et auteur, ligne de méta d'une série sans rognage (#630)), statistiques de
 // lecture (#527 : onglet « Lecture » de la page Activité et widget de
-// l'accueil), puce « Dans BookOrbit » de la fiche d'un livre Chaptarr (#528)
-// et « Tester » qui avertit d'une clé en écriture. La disposition du compte est réinitialisée
-// après chaque test ; rien n'est enregistré dans les paramètres.
+// l'accueil), puce « Dans BookOrbit » de la fiche d'un livre Chaptarr (#528),
+// onglet Découvrir et livres proches d'une fiche (Vikunja #298, clé
+// personnelle), ses actions (Vikunja #302) et « Tester » qui avertit d'une clé en écriture. La disposition
+// du compte est réinitialisée après chaque test ; rien n'est enregistré dans les paramètres.
 
 import { expect, test } from '@playwright/test';
-import { BOOKORBIT_PERSONAL_KEY, BOOKORBIT_WRITE_KEY, MOCKS_URL } from './env';
+import {
+  BOOKORBIT_PERSONAL_KEY,
+  BOOKORBIT_PERSONAL_WRITE_KEY,
+  BOOKORBIT_WRITE_KEY,
+  MOCKS_URL,
+} from './env';
 import { librarySearch, openServicePage } from './nav';
 
 test.afterEach(async ({ page }) => {
@@ -343,6 +349,8 @@ test('BookOrbit : clé personnelle du Profil, onglet « Mon BookOrbit » d’Act
     await expect(current).toHaveCount(3);
     await expect(current.first()).toContainText('Happy Prince and Other Tales');
     await expect(current.first()).toContainText('restantes');
+    // Avancement d'écoute du livre audio, que la liste de BookOrbit donne à 0 %.
+    await expect(current.first()).toContainText('31%');
     await expect(nightstand.locator('[data-book="7"]')).toContainText('Délaissé');
     await expect(
       page.getByTestId('activity-reading-up-next').getByTestId('reading-up-next-book'),
@@ -448,4 +456,152 @@ test('BookOrbit : « Tester » avertit d’une clé en écriture', async ({ page
   await expect(card.getByTestId('test-warning-key_write')).toContainText(
     'une clé en lecture seule suffit',
   );
+});
+
+// Vikunja #298 : suggestions de BookOrbit 3.14, lues avec la clé personnelle du compte.
+test('BookOrbit : Découvrir, suggestions, sorties et livres proches', async ({
+  page,
+  isMobile,
+}) => {
+  const csrf = async () =>
+    ((await (await page.request.get('/api/auth/csrf')).json()) as { token: string }).token;
+  await page.goto('/livres/bookorbit');
+  await expect(page.getByTestId('bookorbit-grid')).toBeVisible();
+  await openServicePage(page, isMobile, {
+    nav: 'bookorbit-nav',
+    tab: 'Découvrir',
+    bottomLabel: 'Découvrir',
+  });
+  await expect(page).toHaveURL(/\/livres\/bookorbit\/decouvrir$/);
+  // Sans clé personnelle : explication et lien vers le profil.
+  await expect(page.getByTestId('bookorbit-discover-no_key')).toContainText('permission Discover');
+  await expect(page.getByTestId('bookorbit-discover-profile')).toHaveAttribute('href', /profil$/);
+
+  const saved = await page.request.post('/api/profil/bookorbit', {
+    data: { apiKey: BOOKORBIT_PERSONAL_KEY },
+    headers: { 'x-csrf-token': await csrf() },
+  });
+  expect(saved.ok()).toBe(true);
+  try {
+    // Rien de gardé par BookOrbit : la recherche se lance au clic, puis se poursuit.
+    await page.reload();
+    const rows = page.getByTestId('bookorbit-suggestion');
+    await page.getByTestId('bookorbit-discover-search').click();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('Carmilla');
+    await expect(rows.first().locator('img')).toHaveAttribute(
+      'src',
+      'api/livres/bookorbit/decouvrir/couvertures/audible/51carmilla',
+    );
+    await page.getByTestId('bookorbit-discover-more').click();
+    await expect(rows).toHaveCount(3);
+    await expect(page.getByTestId('bookorbit-discover-more')).toHaveCount(0);
+
+    // Affichage étendu : raison de chaque suggestion ; type et note minimale dans l'adresse.
+    await expect(page.getByTestId('bookorbit-suggestion-grid')).toBeVisible();
+    if (isMobile) await page.getByTestId('bookorbit-discover-view-menu').click();
+    await page.getByTestId('view-extended').click();
+    await expect(rows.first()).toContainText('Parce que vous avez aimé « Dracula »');
+    await page.getByTestId('bookorbit-discover-kind-ebook').click();
+    await expect(page).toHaveURL(/decouvrir\?kind=ebook$/);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('The Haunting of Hill House');
+    await page.goto('/livres/bookorbit/decouvrir?rating=4');
+    await page.getByTestId('bookorbit-discover-search').click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Carmilla');
+
+    // Sorties de ses auteurs, gardées dans l'adresse.
+    await page.getByTestId('bookorbit-discover-releases').click();
+    await expect(page).toHaveURL(/decouvrir\?list=releases&rating=4$/);
+    await expect(page.getByTestId('discover-upcoming')).toHaveCount(0);
+    await page.goto('/livres/bookorbit/decouvrir?list=releases');
+    await expect(page.getByTestId('discover-upcoming')).toContainText('The Lost Letters');
+    await expect(page.getByTestId('discover-recent')).toContainText('The Last Man');
+
+    // Détail : page publique du livre, et fiche du livre à l'origine de la suggestion.
+    await page
+      .getByTestId('discover-upcoming')
+      .getByTestId('bookorbit-suggestion')
+      .getByRole('button')
+      .click();
+    await expect(page.getByTestId('bookorbit-suggestion-audible')).toHaveAttribute(
+      'href',
+      'https://www.audible.com/pd/B0MOCK0011',
+    );
+    await page.getByTestId('bookorbit-suggestion-source').click();
+    await expect(page).toHaveURL(/\/livres\/bookorbit\/11$/);
+
+    // Livres proches, cherchés au clic.
+    const similar = page.getByTestId('bookorbit-book-suggestions');
+    await expect(rows).toHaveCount(0);
+    await similar.getByTestId('bookorbit-book-suggestions-search').click();
+    await expect(rows).toHaveCount(2);
+  } finally {
+    await page.request.post('/api/profil/bookorbit/delete', {
+      headers: { 'x-csrf-token': await csrf() },
+    });
+  }
+});
+
+// Vikunja #302 : actions faites avec une clé personnelle en écriture.
+test('BookOrbit : Découvrir, demander, enregistrer et masquer un livre', async ({ page }) => {
+  const csrf = async () =>
+    ((await (await page.request.get('/api/auth/csrf')).json()) as { token: string }).token;
+  await page.request.post(`${MOCKS_URL}/bookorbit/__reset`);
+  const stored = await page.request.post('/api/profil/bookorbit', {
+    data: { apiKey: BOOKORBIT_PERSONAL_WRITE_KEY },
+    headers: { 'x-csrf-token': await csrf() },
+  });
+  expect(stored.ok()).toBe(true);
+  try {
+    await page.goto('/livres/bookorbit/decouvrir?list=releases');
+    const rows = page.getByTestId('bookorbit-suggestion');
+    const detail = page.getByTestId('bookorbit-suggestion-detail');
+    await expect(rows).toHaveCount(2);
+
+    // Demande : livre audio proposé d'office, puis badge sur la suggestion.
+    const letters = page.getByTestId('discover-upcoming').getByTestId('bookorbit-suggestion');
+    await letters.getByRole('button').click();
+    await detail.getByTestId('bookorbit-suggestion-ask').click();
+    const dialog = page.getByTestId('bookorbit-request-dialog');
+    await expect(dialog.getByTestId('bookorbit-request-kind-audiobook')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await dialog.getByTestId('bookorbit-request-submit').click();
+    await expect(dialog).toBeHidden();
+    await expect(detail.getByTestId('bookorbit-suggestion-request-audiobook')).toContainText(
+      'En attente',
+    );
+
+    // Enregistré : dans la liste du même nom.
+    await detail.getByTestId('bookorbit-suggestion-save').click();
+    await expect(detail.getByTestId('bookorbit-suggestion-save')).toContainText('Ne plus garder');
+    await page.keyboard.press('Escape');
+    await expect(detail).toBeHidden();
+    await page.getByTestId('bookorbit-discover-saved').click();
+    await expect(page).toHaveURL(/decouvrir\?list=saved$/);
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId('discover-saved')).toContainText('The Lost Letters');
+
+    // Masqué (il quitte aussi les livres enregistrés), puis rétabli depuis la fenêtre.
+    await rows.first().getByRole('button').click();
+    await detail.getByTestId('bookorbit-suggestion-hide').click();
+    await page.getByTestId('bookorbit-hide-read').click();
+    await expect(detail).toBeHidden();
+    await expect(rows).toHaveCount(0);
+    await page.getByTestId('bookorbit-discover-hidden').click();
+    const hidden = page.getByTestId('bookorbit-hidden-book');
+    await expect(hidden).toContainText('Déjà lu');
+    await hidden.getByTestId('bookorbit-hidden-restore').click();
+    await expect(hidden).toHaveCount(0);
+    await page.goto('/livres/bookorbit/decouvrir?list=releases');
+    await expect(rows).toHaveCount(2);
+  } finally {
+    await page.request.post(`${MOCKS_URL}/bookorbit/__reset`);
+    await page.request.post('/api/profil/bookorbit/delete', {
+      headers: { 'x-csrf-token': await csrf() },
+    });
+  }
 });

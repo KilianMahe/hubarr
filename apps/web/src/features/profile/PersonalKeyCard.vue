@@ -3,7 +3,8 @@
 // Carte de clé d'API personnelle du profil, pour BookOrbit (#527) et
 // Audiobookshelf (#619) : la clé du compte alimente l'onglet « Mon BookOrbit »
 // ou « Mon Audiobookshelf » de la page Activité et le widget des statistiques
-// de lecture ou d'écoute. Proposée aux comptes qui ont au moins le niveau
+// de lecture ou d'écoute ; celle de BookOrbit sert aussi à sa page Découvrir
+// (Vikunja #298). Proposée aux comptes qui ont au moins le niveau
 // `personal` sur le service. La clé est vérifiée par le service avant d'être
 // enregistrée et ne revient jamais au navigateur : la carte n'affiche que
 // l'utilisateur du service qui la possède. Libellés sous `profile.<service>`.
@@ -19,6 +20,7 @@ import PasswordField from '../../components/PasswordField.vue';
 import { msHeadphones, msMenuBook } from '../../components/symbols';
 import { LISTENING_STATS_KEY } from '../activity/listening-stats';
 import { READING_STATS_KEY } from '../activity/reading-stats';
+import { BOOKORBIT_DISCOVER_KEY } from '../bookorbit/discover';
 
 const props = defineProps<{ service: 'bookorbit' | 'audiobookshelf' }>();
 
@@ -61,6 +63,8 @@ const fieldError = ref<string | null>(null);
 async function received(next: { hasKey: boolean }): Promise<void> {
   queryClient.setQueryData(KEY_STATUS, next);
   queryClient.removeQueries({ queryKey: config.stats });
+  if (props.service === 'bookorbit')
+    queryClient.removeQueries({ queryKey: BOOKORBIT_DISCOVER_KEY });
   void queryClient.invalidateQueries({ queryKey: ['dashboard', 'page'] });
   await session.refreshServices();
 }

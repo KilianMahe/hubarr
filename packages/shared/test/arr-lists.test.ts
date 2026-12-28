@@ -12,8 +12,12 @@ import {
   cutoffQueryFrom,
   foldTitle,
   missingFiltered,
+  missingCountMatches,
+  missingEpisodesParams,
+  missingEpisodesQueryFrom,
   missingParams,
   missingQueryFrom,
+  MISSING_COUNTS,
   titleMatches,
 } from '../src';
 
@@ -21,6 +25,40 @@ describe('critères des listes *arr', () => {
   it('défaut : date décroissante, page 1, sans recherche', () => {
     expect(arrListQueryFrom('history', {})).toEqual(DEFAULT_ARR_LIST_QUERY);
     expect(arrListParams(DEFAULT_ARR_LIST_QUERY)).toEqual({});
+  });
+
+  it('manquants de Sonarr : recherche par titre, nombre d’épisodes et tri', () => {
+    const query = missingEpisodesQueryFrom({
+      page: '2',
+      q: '  dark ',
+      count: '2-5',
+      sort: 'release-desc',
+    });
+    expect(query).toEqual({ page: 2, q: 'dark', count: '2-5', sort: 'release-desc' });
+    expect(missingEpisodesParams(query)).toEqual({
+      page: '2',
+      q: 'dark',
+      count: '2-5',
+      sort: 'release-desc',
+    });
+    expect(
+      missingEpisodesParams(missingEpisodesQueryFrom({ page: 'x', count: '3', sort: 'title' })),
+    ).toEqual({});
+  });
+
+  it('nombre d’épisodes manquants : chaque nombre dans une seule tranche', () => {
+    const tierOf = (episodes: number) =>
+      MISSING_COUNTS.filter((count) => count !== 'all' && missingCountMatches(episodes, count));
+    expect([1, 2, 5, 6, 20, 21, 500].map(tierOf)).toEqual([
+      ['1'],
+      ['2-5'],
+      ['2-5'],
+      ['6-20'],
+      ['6-20'],
+      ['21-plus'],
+      ['21-plus'],
+    ]);
+    expect(missingCountMatches(500, 'all')).toBe(true);
   });
 
   it('colonnes propres à chaque liste ; sens par défaut selon la colonne', () => {

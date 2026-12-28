@@ -40,6 +40,29 @@ const NIGHTSTAND = {
       stalled: false,
     },
     { bookId: 'x' },
+    // Livres audio : BookOrbit ignore leur avancement d'écoute (Vikunja #299).
+    {
+      bookId: 16,
+      title: 'The Primal Hunter 16',
+      authors: ['Zogarth'],
+      hasCover: false,
+      percentage: 0,
+      lastReadAt: '2026-12-12T09:00:00.000Z',
+      medium: 'listening',
+      timeLeftSeconds: 100_000,
+      stalled: false,
+    },
+    {
+      bookId: 17,
+      title: 'Écoute illisible',
+      authors: [],
+      hasCover: false,
+      percentage: 0,
+      lastReadAt: '2026-12-11T09:00:00.000Z',
+      medium: 'listening',
+      timeLeftSeconds: null,
+      stalled: false,
+    },
   ],
 };
 
@@ -128,6 +151,10 @@ function fakeBookorbit(agent: MockAgent) {
           return json(200, { id: 1, username: 'reader', permissions: [] });
         case '/api/v1/user-statistics/nightstand':
           return json(200, NIGHTSTAND);
+        case '/api/v1/books/16/audio-progress':
+          return json(200, { bookId: 16, percentage: 73.4 });
+        case '/api/v1/books/17/audio-progress':
+          return json(500, { statusCode: 500 });
         case '/api/v1/dashboard/scrollers/up-next-in-series':
           return json(200, { books: UP_NEXT, total: null });
         case '/api/v1/reading-history':
@@ -212,8 +239,16 @@ describe('« Mon BookOrbit » : livres du compte (#579)', () => {
           timeLeftSeconds: 7200,
           stalled: false,
         },
+        expect.objectContaining({ id: 16, progress: 73.4, timeLeftSeconds: 26_600 }),
+        expect.objectContaining({ id: 17, progress: 0, timeLeftSeconds: null }),
       ],
     });
+    // Avancement d'écoute lu avec la clé personnelle, pour les seuls livres audio.
+    const audio = calls.filter((call) => call.path.endsWith('/audio-progress'));
+    expect(new Set(audio.map((call) => call.path))).toEqual(
+      new Set(['/api/v1/books/16/audio-progress', '/api/v1/books/17/audio-progress']),
+    );
+    expect(new Set(audio.map((call) => call.key))).toEqual(new Set([PERSONAL_KEY]));
     await browser.get('/api/activite/mon-bookorbit/en-cours');
     const reads = () => calls.filter((call) => call.path.endsWith('/nightstand'));
     expect(reads().map((call) => call.key)).toEqual([PERSONAL_KEY]);

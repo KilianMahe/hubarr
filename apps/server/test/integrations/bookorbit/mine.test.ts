@@ -4,9 +4,11 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  needsAudioProgress,
   normalizeHistoryPage,
   normalizeHistorySummary,
   normalizeNightstand,
+  withAudioProgress,
 } from '../../../src/integrations/bookorbit/mine';
 import { isUpstreamError } from '../../../src/integrations/http';
 
@@ -63,6 +65,48 @@ describe('BookOrbit : livres du lecteur (#579)', () => {
       ],
     });
     expect(invalidResponse(() => normalizeNightstand({ total: 2 }, '/nightstand'))).toBe(true);
+  });
+
+  it('avancement d’écoute : remplace celui de `nightstand`, temps restant recalculé ou retiré', () => {
+    const [book] = normalizeNightstand(
+      {
+        total: 1,
+        books: [
+          {
+            bookId: 2,
+            title: 'Audio',
+            percentage: 0,
+            lastReadAt: '2026-12-13T10:02:09.814Z',
+            medium: 'listening',
+            timeLeftSeconds: 10_000,
+          },
+        ],
+      },
+      '/nightstand',
+    ).books;
+    if (book === undefined) throw new Error('livre attendu');
+
+    expect(withAudioProgress(book, { percentage: 60 })).toMatchObject({
+      progress: 60,
+      timeLeftSeconds: 4_000,
+    });
+    // Fini, ou temps restant calculé sur l'avancement de l'ebook : pas d'estimation.
+    expect(withAudioProgress(book, { percentage: 100 }).timeLeftSeconds).toBeNull();
+    expect(withAudioProgress({ ...book, progress: 12 }, { percentage: 60 })).toMatchObject({
+      progress: 60,
+      timeLeftSeconds: null,
+    });
+    // Déjà juste, jamais écouté ou illisible : rien ne change.
+    expect(withAudioProgress({ ...book, progress: 12 }, { percentage: 12 }).timeLeftSeconds).toBe(
+      10_000,
+    );
+    expect(withAudioProgress(book, null)).toEqual(book);
+    expect(withAudioProgress(book, { percentage: 'x' })).toEqual(book);
+    // Écoute sans session : donnée comme une lecture à 0 %.
+    const unknown = { ...book, medium: 'reading' as const };
+    expect(needsAudioProgress(unknown)).toBe(true);
+    expect(withAudioProgress(unknown, { percentage: 5 }).medium).toBe('listening');
+    expect(needsAudioProgress({ ...unknown, progress: 42 })).toBe(false);
   });
 
   it('historique : fin inconnue écartée, livre retiré sans couverture, numéro des seules lectures terminées', () => {

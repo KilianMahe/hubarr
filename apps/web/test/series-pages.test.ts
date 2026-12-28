@@ -8,7 +8,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { i18n, setLocale } from '../src/app/plugins/i18n';
 import { seriesLeftQueue } from '../src/features/series/series-queue';
 import { settle } from './helpers';
-import { cleanupMounted, clickIn, mountSeries } from './series-fixtures';
+import { cleanupMounted, clickIn, mountSeries, release } from './series-fixtures';
 
 const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
 
@@ -191,6 +191,199 @@ describe('Pages de l’instance', () => {
     expect(wrapper.find('[data-test="missing-banner"]').text()).toBe(
       t('media.series_missing.search_launched'),
     );
+  });
+
+  describe('manquants par série', () => {
+    const episode = (id: number, seasonNumber: number, episodeNumber: number) => ({
+      id,
+      seasonNumber,
+      episodeNumber,
+      title: `Episode ${id}`,
+      airDate: '2025-02-14',
+    });
+    const severance = {
+      seriesId: 2,
+      seriesTitle: 'Severance',
+      year: 2022,
+      poster: null,
+      episodes: [episode(7, 2, 5), episode(6, 1, 4), episode(5, 0, 1)],
+    };
+    async function mountMissing(url = '/medias/sonarr/series/manquants') {
+      const mounted = await mountSeries(url, {
+        'GET /api/medias/sonarr/series/manquants': () => ({
+          body: { records: [], totalRecords: 0, page: 1, pageSize: 50 },
+        }),
+        'GET /api/medias/sonarr/series/manquants/series': () => ({
+          body: {
+            records: [severance],
+            totalRecords: 120,
+            totalEpisodes: 3,
+            allRecords: 130,
+            page: 1,
+            pageSize: 50,
+          },
+        }),
+        'POST /api/medias/sonarr/series/2/search': () => ({
+          body: { ok: true, cmdId: 1, count: 2 },
+        }),
+        'POST /api/medias/sonarr/series/episode/search': () => ({ body: { ok: true, cmdId: 2 } }),
+        'GET /api/medias/sonarr/series/episode/7/releases': () => ({ body: [] }),
+        'GET /api/medias/sonarr/series/2/season/2/releases': () => ({ body: [release()] }),
+        'POST /api/medias/sonarr/series/release/grab': () => ({ body: { ok: true } }),
+      });
+      await mounted.wrapper.get('[data-test="missing-view-series"]').trigger('click');
+      await settle();
+      return mounted;
+    }
+
+    it('liste : dépliage, recherche de la série et d’un épisode, choix mémorisé', async () => {
+      const { wrapper, fetch } = await mountMissing();
+      expect(localStorage.getItem('hubarr.sonarr-missing-view')).toBe('series');
+      await wrapper.get('[data-test="view-extended"]').trigger('click');
+      const row = wrapper.get('[data-test="missing-series-row"]');
+      expect(row.text()).toContain(t('media.series_missing.count', { count: 3 }));
+      expect(row.text()).toContain('S02, S01, S00 · 2022');
+
+      expect(wrapper.findAll('[data-test="missing-series-episode"]')).toHaveLength(0);
+      await wrapper.get('[data-test="missing-series-toggle"]').trigger('click');
+      expect(wrapper.get('[data-test="missing-series-toggle"]').attributes('aria-expanded')).toBe(
+        'true',
+      );
+      const rows = wrapper.findAll('[data-test="missing-series-episode"]');
+      expect(rows.map((entry) => entry.text().slice(0, 6))).toEqual(['S02E05', 'S01E04', 'S00E01']);
+
+      // Série entière : recherche de Sonarr, et les spéciaux qu'elle ignore à part.
+      await wrapper.get('[data-test="missing-series-search"]').trigger('click');
+      await settle();
+      const searches = () => fetch.calls.filter((call) => call.method === 'POST');
+      expect(searches().map((call) => call.url)).toEqual([
+        '/api/medias/sonarr/series/2/search',
+        '/api/medias/sonarr/series/episode/search',
+      ]);
+      expect(searches()[1]?.body).toEqual({ episodeIds: [5] });
+      // La recherche ne replie pas la ligne.
+      expect(wrapper.findAll('[data-test="missing-series-episode"]')).toHaveLength(3);
+
+      await rows[0]?.get('[data-test="missing-search"]').trigger('click');
+      await settle();
+      expect(searches().at(-1)?.body).toEqual({ episodeIds: [7] });
+    });
+
+    it('grille, mur et tableau : les épisodes s’ouvrent dans une fenêtre', async () => {
+      const { wrapper } = await mountMissing();
+      const view = () =>
+        wrapper.get('[data-test="missing-series-content"]').attributes('data-view');
+      // Préférence « auto » du compte sur grand écran, comme la page Séries.
+      expect(view()).toBe('grid');
+      expect(wrapper.get('[data-test="missing-series"]').text()).toContain('Severance');
+      expect(wrapper.get('[data-test="missing-series"]').text()).toContain('2022 · ');
+      await wrapper.get('[data-test="missing-series"] .poster-card__hit').trigger('click');
+      await settle();
+      const dialog = document.querySelector('[data-test="missing-series-dialog"]');
+      expect(dialog?.querySelectorAll('[data-test="missing-series-episode"]')).toHaveLength(3);
+      expect(dialog?.querySelector('[data-test="missing-series-open"]')?.getAttribute('href')).toBe(
+        '/medias/sonarr/series/2',
+      );
+      await wrapper.get('[data-test="view-wall"]').trigger('click');
+      expect(view()).toBe('wall');
+      await wrapper.get('[data-test="view-table"]').trigger('click');
+      expect(wrapper.get('tbody [data-test="missing-series"]').text()).toContain('2025-02-14');
+    });
+
+    it('recherche interactive d’une saison puis d’un épisode : releases, téléchargement', async () => {
+      const { wrapper, fetch } = await mountMissing();
+      await wrapper.get('[data-test="missing-series"] .poster-card__hit').trigger('click');
+      await settle();
+      const inDialog = (id: string) =>
+        document.querySelector(`[data-test="missing-releases-dialog"] [data-test="${id}"]`);
+      expect(document.querySelectorAll('[data-test="missing-series-season"]')).toHaveLength(3);
+      clickIn('[data-test="missing-season-interactive"]');
+      await settle();
+      expect(
+        document.querySelector('[data-test="missing-releases-dialog"]')?.textContent,
+      ).toContain(`Severance · ${t('media.series.detail.releases_season_tpl', { n: 2 })}`);
+      expect(inDialog('release-label')).not.toBeNull();
+      // Ouvrir la recherche ne lance aucun téléchargement.
+      expect(fetch.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+      clickIn('[data-test="release-row"] button');
+      await settle();
+      const posts = fetch.calls.filter((call) => call.method === 'POST');
+      expect(posts.map((call) => call.url)).toEqual(['/api/medias/sonarr/series/release/grab']);
+      expect(posts[0]?.body).toEqual({ guid: 'g1', indexerId: 1 });
+      expect(inDialog('missing-releases-result')?.textContent).toContain(
+        t('media.series.detail.download_started'),
+      );
+      clickIn('[data-test="missing-releases-close"]');
+      await settle();
+
+      clickIn('[data-test="missing-interactive"]');
+      await settle();
+      expect(
+        document.querySelector('[data-test="missing-releases-dialog"]')?.textContent,
+      ).toContain('S02E05');
+      expect(inDialog('missing-releases-result')).toBeNull();
+      expect(inDialog('series-releases')?.textContent).toContain(
+        t('media.series.detail.no_release_found'),
+      );
+    });
+
+    it('recherche et page dans l’URL et à l’API ; pagination de la page Séries', async () => {
+      const { wrapper, fetch, router } = await mountMissing(
+        '/medias/sonarr/series/manquants?q=sev',
+      );
+      const calls = () =>
+        fetch.calls.filter((call) => call.url.includes('/manquants/series')).map(({ url }) => url);
+      expect(calls().at(-1)).toContain('q=sev');
+      const range = wrapper.get('[data-test="pagination-range"]').text();
+      expect(range).toContain(
+        t('media.series.pagination.range', { first: 1, last: 50, total: 120 }),
+      );
+      expect(range).toContain(t('media.series.pagination.filtered_from', { total: 130 }));
+      const next = t('media.series.pagination.next');
+      await wrapper.get(`[aria-label="${next}"]`).trigger('click');
+      await settle();
+      expect(router.currentRoute.value.query).toEqual({ q: 'sev', page: '2' });
+      expect(calls().at(-1)).toContain('page=2');
+      // L'autre affichage garde la recherche et repart de la première page.
+      await wrapper.get('[data-test="missing-view-episodes"]').trigger('click');
+      await settle();
+      expect(router.currentRoute.value.query).toEqual({ q: 'sev' });
+    });
+
+    it('filtre par nombre et tri : URL, API et première page', async () => {
+      const { wrapper, fetch, router } = await mountMissing(
+        '/medias/sonarr/series/manquants?q=sev&page=2',
+      );
+      const chips = wrapper.findAll('[data-test^="missing-count-"]');
+      expect(chips.map((chip) => chip.text())).toEqual([
+        'All',
+        '1 episode',
+        '2 to 5 episodes',
+        '6 to 20 episodes',
+        '21 episodes or more',
+      ]);
+      await wrapper.get('[data-test="missing-count-2-5"]').trigger('click');
+      await settle();
+      expect(router.currentRoute.value.query).toEqual({ q: 'sev', count: '2-5' });
+      expect(fetch.calls.at(-1)?.url).toContain('/manquants/series?q=sev&count=2-5');
+      expect(wrapper.get('[data-test="missing-count-2-5"]').attributes('aria-pressed')).toBe(
+        'true',
+      );
+      await wrapper.findComponent({ name: 'VFilterSelect' }).setValue('release-desc');
+      await settle();
+      expect(router.currentRoute.value.query).toEqual({
+        q: 'sev',
+        count: '2-5',
+        sort: 'release-desc',
+      });
+      expect(fetch.calls.at(-1)?.url).toContain('count=2-5&sort=release-desc');
+      // Ils ne valent que par série : l'autre affichage les oublie.
+      await wrapper.get('[data-test="missing-view-episodes"]').trigger('click');
+      await settle();
+      expect(router.currentRoute.value.query).toEqual({ q: 'sev' });
+      expect(wrapper.findAll('[data-test^="missing-count-"]')).toHaveLength(0);
+      expect(wrapper.find('[data-test="missing-sort"]').exists()).toBe(false);
+    });
   });
 
   it('cutoff et historique : qualité actuelle, évènement traduit', async () => {

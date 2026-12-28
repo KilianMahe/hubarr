@@ -378,7 +378,12 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
   });
 
   // ── Séries ────────────────────────────────────────────────────────────────
-  app.get('/api/v3/series', async () => state.series.map(withStats));
+  app.get('/api/v3/series', async (request) => {
+    const { tvdbId } = request.query as { tvdbId?: string };
+    return state.series
+      .filter((entry) => tvdbId === undefined || entry.tvdbId === Number(tvdbId))
+      .map(withStats);
+  });
   app.get('/api/v3/series/lookup', async (request) => {
     const term = ((request.query as { term?: string }).term ?? '').toLowerCase();
     const inLibrary = state.series.map((entry) => ({ ...withStats(entry) }));
@@ -466,7 +471,7 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
       runtime: 45,
       certification: '',
       qualityProfileId: body.qualityProfileId ?? 1,
-      path: `${body.rootFolderPath ?? '/tv'}/${body.title ?? 'serie'}`,
+      path: body.path ?? `${body.rootFolderPath ?? '/tv'}/${body.title ?? 'serie'}`,
       rootFolderPath: body.rootFolderPath ?? '/tv',
       tags: body.tags ?? [],
       added: new Date().toISOString(),
@@ -610,7 +615,9 @@ export const sonarrMock: FastifyPluginAsync = async (app) => {
   });
   const withSeries = (episode: MockEpisode) => {
     const series = findSeries(episode.seriesId);
-    return { ...episode, series: series === undefined ? undefined : { title: series.title } };
+    if (series === undefined) return { ...episode, series };
+    const { title, year, added } = series;
+    return { ...episode, series: { title, year, added } };
   };
   app.get('/api/v3/wanted/missing', async (request) =>
     paged(

@@ -19,6 +19,8 @@ export default tseslint.config(
       '**/dist/',
       '**/coverage/',
       'data-dev/',
+      // Worktrees git des sessions Claude Code : copies du dépôt, sans node_modules.
+      '.claude/worktrees/',
       // Maquettes internes (non publiées).
       'design/',
       'pnpm-lock.yaml',
