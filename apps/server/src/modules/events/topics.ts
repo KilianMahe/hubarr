@@ -8,6 +8,8 @@
 //   downloads.usenet.<sabnzbd|nzbget>  file Usenet (3 s)
 //   queue.<radarr|sonarr>.<slug>   file d'attente d'une instance (5 s)
 //   seerr.pending                  demandes en attente (60 s)
+//   animes.<slug>.<saison>-<année> avancement du chargement d'une saison
+//                                  d'animés (1 s, en mémoire)
 //
 // Intervalles « Normal » : la famille de rafraîchissement de chaque sujet
 // (`TOPIC_FAMILIES`) les adapte à la cadence choisie par le compte (lot 25).
@@ -19,6 +21,7 @@
 
 import {
   ownSeerrRequestsOnly,
+  parseAnimeSeasonTopic,
   type AuthUser,
   type RefreshFamily,
   type TorrentClientId,
@@ -52,6 +55,7 @@ export const TOPIC_INTERVALS = {
   seerr: 60_000,
   library: 300_000,
   vpn: 60_000,
+  animes: 1_000,
 } as const;
 
 /** Famille de rafraîchissement des sujets (les autres gardent leur intervalle). */
@@ -142,6 +146,15 @@ export function resolveTopic(app: FastifyInstance, name: string, user: AuthUser)
     if (!row?.enabled || !scope.can(a, row.slug)) return null;
     return topic(name, 'queue', () =>
       a === 'radarr' ? sharedMovieQueue(app, row) : sharedSeriesQueue(app, row),
+    );
+  }
+  // Chargement d'une saison d'animés (Découvrir) : état en mémoire, aucun appel au service.
+  if (kind === 'animes' && a !== undefined && b !== undefined) {
+    const row = getInstanceBySlug(app.db, 'sonarr', a);
+    const query = parseAnimeSeasonTopic(b);
+    if (!row?.enabled || !scope.can('sonarr', row.slug) || query === null) return null;
+    return topic(name, 'animes', () =>
+      Promise.resolve(app.animeSeasonProgress.get(row.slug, query.season, query.year)),
     );
   }
   // État du VPN (Gluetun) pour l'indicateur de débit de l'accueil (plan des écarts B3).

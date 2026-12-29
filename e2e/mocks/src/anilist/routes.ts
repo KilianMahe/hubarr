@@ -19,7 +19,9 @@
 //   série d'origine (9003, hors table) inconnue ;
 // - 9007 « Moonlit Bakery » : hors table, aucun candidat dans Sonarr (fiche
 //   TVDB 91007 sous un autre titre) → à vérifier, rapprochement manuel (#633)
-//   par TMDB (9701) ou par son id TVDB.
+//   par TMDB (9701) ou par son id TVDB ;
+// - 9008 « The Café Beyond the Snow » : hors table, trouvé par son dernier
+//   synonyme seulement (TVDB 91008) → nouvelle.
 // Les fiches sont servies par pages de deux (`perPage` ignoré) pour exercer la
 // pagination. `POST /anilist/__state` simule la limite de requêtes
 // (`{ "rateLimited": n }` : les n requêtes suivantes reçoivent un 429) ;
@@ -81,6 +83,9 @@ const SEASON = [
     prequel: 9003,
   }),
   media(9007, 'Tsukiakari Bakery', 'Moonlit Bakery'),
+  media(9008, 'Yukiguni no Kissaten', 'The Café Beyond the Snow', {
+    synonyms: ['Yukikissa', 'Snow Country Coffee', 'Café des neiges', 'Snowbound Café'],
+  }),
 ];
 
 /** Table d'ids de Fribb : une fiche par animé AniDB, comme le vrai fichier. */

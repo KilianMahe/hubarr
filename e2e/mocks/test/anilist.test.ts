@@ -41,7 +41,7 @@ describe('faux AniList', () => {
       expect(body.data.Page.media.every((m) => m.seasonYear === 2031)).toBe(true);
       if (!body.data.Page.pageInfo.hasNextPage) break;
     }
-    expect(ids).toEqual([9001, 9002, 9003, 9004, 9005, 9006, 9007]);
+    expect(ids).toEqual([9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008]);
   });
 
   it('limite de requêtes simulée, puis rétablie', async () => {

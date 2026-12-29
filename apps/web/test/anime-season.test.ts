@@ -4,7 +4,8 @@
 // rendu, accès en lecture seule et onglet réservé aux comptes qui voient Sonarr.
 import type { BootstrapServices } from '@hubarr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { VSwitch } from 'vuetify/components';
+import { VSelect, VSwitch } from 'vuetify/components';
+import { live } from '../src/app/live';
 import { animeSeasonInstances, DISCOVER_TABS, visibleRouteTabs } from '../src/app/home-tabs';
 import {
   defaultSelection,
@@ -12,6 +13,8 @@ import {
   isSelectable,
   needsChoice,
   parseSeasonYear,
+  progressPhase,
+  progressSteps,
   seasonOf,
   seasonPeriod,
   seasonYears,
@@ -57,6 +60,27 @@ describe('saison d’animés : logique', () => {
     expect(seasonPeriod('SPRING', 2027, 'fr')).toEqual({ start: 'Avril', end: 'juin' });
     expect(seasonPeriod('SUMMER', 2027, 'en')).toEqual({ start: 'July', end: 'September' });
     expect(seasonPeriod('FALL', 2027, 'en')).toEqual({ start: 'October', end: 'December' });
+  });
+
+  it('étapes du chargement : préparation en parallèle, puis rapprochement', () => {
+    const progress = {
+      anilist: true,
+      library: false,
+      mapping: true,
+      matched: 0,
+      total: null,
+      title: null,
+    };
+    const states = (
+      value: typeof progress | (Omit<typeof progress, 'total'> & { total: number }),
+    ) => progressSteps(value).map((step) => step.state);
+    expect(states(progress)).toEqual(['done', 'running', 'done', 'waiting']);
+    expect(progressPhase(progress)).toBe('library');
+    const matching = { ...progress, library: true, matched: 3, total: 6 };
+    expect(states(matching)).toEqual(['done', 'done', 'done', 'running']);
+    expect(progressPhase(matching)).toBe('match');
+    expect(states({ ...matching, matched: 6 })).toEqual(['done', 'done', 'done', 'done']);
+    expect(progressPhase(null)).toBe('loading');
   });
 
   it('coche les nouvelles séries ; une ligne « à vérifier » n’est importée qu’avec un candidat', () => {
@@ -189,6 +213,91 @@ describe('saison d’animés : écran', () => {
     expect(q('[data-test="toast-region"]')?.textContent).toContain(
       'Import finished: 1 added, 0 already present, 1 failed',
     );
+  });
+
+  it('rien n’est chargé avant « Rechercher » : ni à l’ouverture, ni en changeant de saison', async () => {
+    const { calls } = routes();
+    const previews = () =>
+      calls.filter((call) => call.url.startsWith('/api/decouverte/animes/anime?'));
+    const { wrapper, router } = await open(ADMIN, '/decouverte/animes');
+    expect(q('[data-test="anime-season-idle"]')).not.toBeNull();
+    expect(q('[data-test="anime-season-loading"]')).toBeNull();
+
+    click('[data-test="anime-season-season"] button:nth-child(1)');
+    const year = wrapper
+      .findAllComponents(VSelect)
+      .find((item) => item.attributes('data-test') === 'anime-season-year');
+    year?.vm.$emit('update:modelValue', 2027);
+    await settle();
+    expect(q('[data-test="anime-season-period"]')?.textContent.trim()).toBe('January – March 2027');
+    expect(previews()).toHaveLength(0);
+    expect(router.currentRoute.value.query).toEqual({});
+
+    await wrapper.get('.anime-season__filters').trigger('submit');
+    await settle();
+    expect(previews()).toHaveLength(1);
+    expect(previews()[0]?.url).toContain('season=WINTER&year=2027');
+    expect(router.currentRoute.value.query).toEqual({
+      season: 'WINTER',
+      year: '2027',
+      instance: 'anime',
+    });
+    expect(q('[data-test="anime-season-idle"]')).toBeNull();
+    expect(q('[data-test="anime-season-shown-target"]')).toBeNull();
+
+    // Autre saison choisie sans lancer : résultats gardés, leur saison rappelée.
+    click('[data-test="anime-season-season"] button:nth-child(2)');
+    await settle();
+    expect(previews()).toHaveLength(1);
+    expect(q('[data-test="anime-season-group-new"]')).not.toBeNull();
+    expect(q('[data-test="anime-season-shown-target"]')?.textContent).toContain(
+      'Winter 2027 · Anime',
+    );
+  });
+
+  it('chargement : étapes et avancement reçus du flux temps réel', async () => {
+    let push: ((data: unknown) => void) | undefined;
+    const topics: string[] = [];
+    const subscribe = vi.spyOn(live, 'subscribe').mockImplementation((topic, handler) => {
+      if (topic.startsWith('animes.')) {
+        topics.push(topic);
+        push = handler;
+      }
+      return () => undefined;
+    });
+    const { spy } = routes();
+    const answer = spy.getMockImplementation();
+    // L'aperçu ne répond jamais : l'écran reste en chargement.
+    spy.mockImplementation((input, init) =>
+      typeof input === 'string' && input.includes('/animes/anime?')
+        ? new Promise<Response>(() => undefined)
+        : (answer?.(input, init) ?? Promise.reject(new Error('sans réponse'))),
+    );
+    try {
+      await open();
+      expect(topics).toEqual(['animes.anime.winter-2027']);
+      const phase = () => q('[data-test="anime-season-phase"]')?.textContent.trim();
+      const state = (name: string) =>
+        q(`[data-test="anime-season-step-${name}"]`)?.getAttribute('data-state');
+      expect(phase()).toBe('Loading the season…');
+      push?.(null);
+      const start = { anilist: false, mapping: true, library: true };
+      push?.({ ...start, matched: 0, total: null, title: null });
+      await settle();
+      expect(phase()).toBe('Reading the season from AniList');
+      expect([state('anilist'), state('library'), state('match')]).toEqual([
+        'running',
+        'done',
+        'waiting',
+      ]);
+      push?.({ ...start, anilist: true, matched: 23, total: 58, title: 'Moonlit Bakery' });
+      await settle();
+      expect(phase()).toBe('Looking up the series in Sonarr');
+      expect(q('[data-test="anime-season-count"]')?.textContent.trim()).toBe('23 of 58');
+      expect(q('[data-test="anime-season-current"]')?.textContent).toContain('Moonlit Bakery');
+    } finally {
+      subscribe.mockRestore();
+    }
   });
 
   it('une ligne « à vérifier » se coche en choisissant une série proposée par Sonarr', async () => {

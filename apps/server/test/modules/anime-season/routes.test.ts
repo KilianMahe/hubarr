@@ -10,7 +10,11 @@ import type {
   AnimeMappingList,
   AnimeSeasonImportReport,
   AnimeSeasonPreview,
+  AnimeSeasonProgress,
+  AuthUser,
 } from '@hubarr/shared';
+import { animeSeasonTopic } from '@hubarr/shared';
+import { resolveTopic } from '../../../src/modules/events/topics';
 import { setAnilistApiOrigin } from '../../../src/integrations/anilist/origin';
 import { demoteUser } from '../../helpers';
 import { EMAIL } from '../movies/radarr-env';
@@ -200,6 +204,40 @@ describe('import d’une saison d’animés', () => {
     expect(anilist.callsTo('POST /graphql/')).toHaveLength(2);
     expect(anilist.callsTo('GET /anime-list-full.json')).toHaveLength(1);
     expect(env.sonarr.callsTo('GET', '/api/v3/series/lookup')).toHaveLength(6);
+  });
+
+  it('avancement suivi pendant le chargement, retiré à la fin', async () => {
+    const store = env.app.animeSeasonProgress;
+    const seen: (AnimeSeasonProgress | null)[] = [];
+    env.sonarr.onCall('GET', '/api/v3/series/lookup', (call) => {
+      const current = store.get(env.instance.slug, 'WINTER', 2027);
+      seen.push(current === null ? null : { ...current });
+      return { status: 200, body: LOOKUP[call.query.get('term') ?? ''] ?? [] };
+    });
+    expect((await preview()).statusCode).toBe(200);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const item of seen) {
+      expect(item).toMatchObject({ anilist: true, mapping: true, library: true, total: 6 });
+      expect(item?.title).not.toBeNull();
+    }
+    expect(seen.at(-1)?.matched).toBeGreaterThan(0);
+    expect(store.get(env.instance.slug, 'WINTER', 2027)).toBeNull();
+  });
+
+  it('avancement retiré aussi après un échec', async () => {
+    anilist.on('POST /graphql/', { status: 500, body: {} });
+    expect((await preview()).statusCode).toBeGreaterThanOrEqual(500);
+    expect(env.app.animeSeasonProgress.get(env.instance.slug, 'WINTER', 2027)).toBeNull();
+  });
+
+  it('sujet du flux temps réel : instance lisible, saison valide', () => {
+    const user = { id: 1, role: 'user', permissions: {} } as unknown as AuthUser;
+    const admin = { ...user, role: 'admin' } as AuthUser;
+    const topic = animeSeasonTopic(env.instance.slug, 'WINTER', 2027);
+    expect(resolveTopic(env.app, topic, admin)?.name).toBe(topic);
+    expect(resolveTopic(env.app, topic, user)).toBeNull();
+    expect(resolveTopic(env.app, `animes.${env.instance.slug}.monsoon-2027`, admin)).toBeNull();
+    expect(resolveTopic(env.app, animeSeasonTopic('absente', 'WINTER', 2027), admin)).toBeNull();
   });
 
   it('table indisponible : recherche par titre seule', async () => {

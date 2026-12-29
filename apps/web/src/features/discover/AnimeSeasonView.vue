@@ -3,9 +3,14 @@
 // Onglet « Saison d'animés » de Découvrir (#610, API de #608) : séries TV
 // d'une saison d'AniList, chacune rapprochée d'une série TVDB, puis import en
 // un clic dans une instance Sonarr (`seriesType: anime`).
-// - Saison, année et instance choisies dans l'écran, gardées dans l'URL
-//   (`?season=&year=&instance=`) ; saison courante par défaut, sa période
-//   (mois de début et de fin) sous le segmenté.
+// - Saison, année et instance choisies dans l'écran (saison courante par
+//   défaut, sa période sous le segmenté), puis « Rechercher » : rien n'est
+//   chargé avant. La recherche lancée est gardée dans l'URL
+//   (`?season=&year=&instance=`) : une adresse qui porte la saison et l'année
+//   la relance. Des choix modifiés ensuite laissent les résultats affichés,
+//   avec le rappel de leur saison.
+// - Chargement : étapes et avancement poussés par le flux temps réel
+//   (`AnimeSeasonProgress`).
 // - Liste par groupes : nouvelles séries (cochées par défaut), « à vérifier »
 //   (décochées, une série à choisir), déjà présentes et suites (affichées,
 //   jamais importables).
@@ -29,11 +34,14 @@
 import {
   ANIME_SEASONS,
   anilistAnimeUrl,
+  animeSeasonProgressSchema,
+  animeSeasonTopic,
   type AnimeMappingSave,
   type AnimeSeason,
   type AnimeSeasonCandidate,
   type AnimeSeasonImportReport,
   type AnimeSeasonPreview,
+  type AnimeSeasonProgress as Progress,
   type AnimeSeasonRow,
   type AnimeSeasonRowStatus,
 } from '@hubarr/shared';
@@ -45,6 +53,7 @@ import { useDisplay } from 'vuetify';
 import { ApiError, validationMessages } from '../../app/api/client';
 import { copyText } from '../../app/clipboard';
 import { animeSeasonInstances } from '../../app/home-tabs';
+import { useLiveTopics } from '../../app/live';
 import { isConfigured } from '../../app/services';
 import { useActionBar } from '../../app/service-chrome';
 import { useNotifyStore } from '../../app/stores/notify';
@@ -62,11 +71,13 @@ import {
   msLiveTv,
   msManageSearch,
   msOpenInNew,
+  msSearch,
   msTune,
 } from '../../components/symbols';
 import { seriesApi, seriesKeys } from '../series/series-api';
 import AnimeManualMatchDialog from './AnimeManualMatchDialog.vue';
 import AnimeMappingsDialog from './AnimeMappingsDialog.vue';
+import AnimeSeasonProgress from './AnimeSeasonProgress.vue';
 import DiscoverHeader from './DiscoverHeader.vue';
 import {
   OUTCOME_COLORS,
@@ -106,13 +117,17 @@ const client = useQueryClient();
 const notify = useNotifyStore();
 const { smAndDown } = useDisplay();
 
-// ── Saison, année et instance (URL) ────────────────────────────────────────
+// ── Recherche lancée : saison, année et instance (URL) ─────────────────────
 const now = seasonOf(new Date());
 const instances = computed(() => animeSeasonInstances(session.services, session.can));
 const season = computed<AnimeSeason>(() =>
   isAnimeSeason(route.query.season) ? route.query.season : now.season,
 );
 const year = computed(() => parseSeasonYear(route.query.year) ?? now.year);
+/** Recherche lancée : l'adresse porte une saison et une année. */
+const launched = computed(
+  () => isAnimeSeason(route.query.season) && parseSeasonYear(route.query.year) !== null,
+);
 const slug = computed(() => {
   const wanted = route.query.instance;
   const rows = instances.value;
@@ -131,6 +146,35 @@ function setQuery(patch: Record<string, string | undefined>): void {
   void router.replace({ query });
 }
 const hideExisting = computed(() => route.query.hide_existing === '1');
+
+// ── Choix en cours, envoyés par « Rechercher » ─────────────────────────────
+const pickedSeason = ref<AnimeSeason>(season.value);
+const pickedYear = ref(year.value);
+const pickedSlug = ref(slug.value);
+// Adresse changée (recherche lancée, retour du navigateur) : les choix la suivent.
+watch([season, year, slug], () => {
+  pickedSeason.value = season.value;
+  pickedYear.value = year.value;
+  pickedSlug.value = slug.value;
+});
+/** Choix différents de la recherche affichée. */
+const changed = computed(
+  () =>
+    pickedSeason.value !== season.value ||
+    pickedYear.value !== year.value ||
+    pickedSlug.value !== slug.value,
+);
+function launch(): void {
+  if (launched.value && !changed.value) {
+    if (!preview.isFetching.value) void preview.refetch();
+    return;
+  }
+  setQuery({
+    season: pickedSeason.value,
+    year: String(pickedYear.value),
+    instance: instances.value.length > 1 ? pickedSlug.value : undefined,
+  });
+}
 const seasonOptions = computed(() =>
   ANIME_SEASONS.map((value) => ({
     value,
@@ -139,16 +183,25 @@ const seasonOptions = computed(() =>
 );
 /** Période de la saison choisie (« Janvier – mars 2027 »). */
 const period = computed(() => {
-  const { start, end } = seasonPeriod(season.value, year.value, locale.value);
-  return t('decouverte.anime_season.period', { start, end, year: year.value });
+  const { start, end } = seasonPeriod(pickedSeason.value, pickedYear.value, locale.value);
+  return t('decouverte.anime_season.period', { start, end, year: pickedYear.value });
 });
 const yearItems = computed(() => {
   const years = seasonYears(now.year);
-  return years.includes(year.value) ? years : [year.value, ...years];
+  return years.includes(pickedYear.value) ? years : [pickedYear.value, ...years];
 });
 const instanceItems = computed(() =>
   instances.value.map((row) => ({ value: row.slug, title: row.name })),
 );
+/** Saison (et instance, s'il y en a plusieurs) des résultats affichés. */
+const shownTarget = computed(() => {
+  const label = t('decouverte.anime_season.mapping.season', {
+    season: t(`decouverte.anime_season.seasons.${season.value.toLowerCase()}`),
+    year: year.value,
+  });
+  const name = instances.value.find((row) => row.slug === slug.value)?.name;
+  return instances.value.length > 1 && name !== undefined ? `${label} · ${name}` : label;
+});
 const canWrite = computed(
   () => slug.value !== undefined && session.can('sonarr', slug.value, 'write'),
 );
@@ -158,10 +211,31 @@ const preview = useQuery({
   queryKey: computed(() => animeSeasonKeys.preview(slug.value ?? '', season.value, year.value)),
   queryFn: ({ signal }) =>
     animeSeasonApi.preview(slug.value ?? '', season.value, year.value, signal),
-  enabled: computed(() => slug.value !== undefined),
+  enabled: computed(() => slug.value !== undefined && launched.value),
   staleTime: 300_000,
   retry: false,
 });
+/** Avancement du chargement en cours ; `null` tant que le flux n'en a pas donné. */
+const progress = ref<Progress | null>(null);
+const progressTopic = computed(() =>
+  slug.value !== undefined && preview.isFetching.value
+    ? animeSeasonTopic(slug.value, season.value, year.value)
+    : null,
+);
+watch(progressTopic, () => {
+  progress.value = null;
+});
+useLiveTopics(
+  () => (progressTopic.value === null ? [] : [progressTopic.value]),
+  (topic, data) => {
+    // `null` : chargement pas encore commencé, ou fini (la réponse arrive).
+    const parsed = animeSeasonProgressSchema.safeParse(data);
+    if (parsed.success && topic === progressTopic.value) progress.value = parsed.data;
+  },
+  () => {
+    progress.value = null;
+  },
+);
 /** Candidats ajoutés par un rapprochement manuel, par id AniList (saison affichée). */
 const manualCandidates = ref(new Map<number, AnimeSeasonCandidate[]>());
 /** Aperçu avec ces candidats : sélection, choix et import s'en servent comme des autres. */
@@ -456,15 +530,14 @@ const reportCounts = computed(() =>
       data-test="anime-season-no-instance"
     />
     <template v-else>
-      <div class="anime-season__filters">
+      <form class="anime-season__filters" @submit.prevent="launch">
         <div class="anime-season__season">
           <SegmentedControl
-            :model-value="season"
+            v-model="pickedSeason"
             :options="seasonOptions"
             :aria-label="t('decouverte.anime_season.season_label')"
             :block="smAndDown"
             data-test="anime-season-season"
-            @update:model-value="setQuery({ season: $event })"
           />
           <p
             class="anime-season__period text-body-small text-muted num"
@@ -475,26 +548,35 @@ const reportCounts = computed(() =>
         </div>
         <div class="anime-season__selects">
           <v-select
-            :model-value="year"
+            v-model="pickedYear"
             :items="yearItems"
             :label="t('decouverte.anime_season.year_label')"
             density="compact"
             hide-details
             class="anime-season__year"
             data-test="anime-season-year"
-            @update:model-value="setQuery({ year: String($event) })"
           />
           <v-select
             v-if="instanceItems.length > 1"
-            :model-value="slug"
+            v-model="pickedSlug"
             :items="instanceItems"
             :label="t('decouverte.anime_season.instance_label')"
             density="compact"
             hide-details
             class="anime-season__instance"
             data-test="anime-season-instance"
-            @update:model-value="setQuery({ instance: $event })"
           />
+          <v-btn
+            type="submit"
+            color="primary"
+            variant="flat"
+            height="48"
+            :prepend-icon="msSearch"
+            :loading="preview.isFetching.value && !changed"
+            class="anime-season__launch"
+            data-test="anime-season-launch"
+            >{{ t('decouverte.anime_season.launch') }}</v-btn
+          >
           <v-switch
             :model-value="hideExisting"
             :label="t('decouverte.anime_season.hide_existing')"
@@ -520,14 +602,26 @@ const reportCounts = computed(() =>
             }}</span>
           </v-btn>
         </div>
-      </div>
+      </form>
 
-      <v-progress-linear
+      <EmptyState
+        v-if="!launched"
+        :icon="msSearch"
+        :title="t('decouverte.anime_season.idle.title')"
+        :text="t('decouverte.anime_season.idle.text')"
+        data-test="anime-season-idle"
+      />
+      <p
+        v-else-if="changed"
+        class="text-body-small text-muted mb-4"
+        data-test="anime-season-shown-target"
+      >
+        {{ t('decouverte.anime_season.shown', { target: shownTarget }) }}
+      </p>
+      <AnimeSeasonProgress
         v-if="preview.isFetching.value"
-        indeterminate
-        color="primary"
-        class="mb-4"
-        data-test="anime-season-loading"
+        :progress="progress"
+        :compact="preview.data.value !== undefined"
       />
       <v-alert
         v-if="previewError && !preview.isFetching.value"
@@ -897,7 +991,7 @@ const reportCounts = computed(() =>
 .anime-season__filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px 16px;
   margin-bottom: 20px;
 }
@@ -919,6 +1013,7 @@ const reportCounts = computed(() =>
 .anime-season__selects {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
   flex: 1 1 260px;
 }
@@ -928,6 +1023,15 @@ const reportCounts = computed(() =>
 }
 .anime-season__hide {
   flex: 0 0 auto;
+}
+.anime-season__launch {
+  flex: 0 0 auto;
+}
+@media (max-width: 599px) {
+  .anime-season__year,
+  .anime-season__launch {
+    flex: 1 1 120px;
+  }
 }
 .anime-season__instance {
   flex: 1 1 200px;

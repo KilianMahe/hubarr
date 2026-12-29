@@ -7,6 +7,7 @@
 //   recherches, fiches `tvdb:` comprises, passent par Sonarr ; une même
 //   recherche n'est faite qu'une fois par rapprochement de saison) ;
 // - la table d'ids des animés de Fribb, 24 h (`AnimeIdsTable`).
+// L'avancement d'un rapprochement est suivi pendant son calcul (`progress.ts`).
 // Règles du rapprochement : `matching.ts`. Le statut « déjà présent » est
 // relu dans la bibliothèque à chaque aperçu (id TVDB, IMDb ou TMDB).
 //
@@ -29,6 +30,7 @@ import {
   type AnimeSeasonImportResult,
   type AnimeSeasonOutcome,
   type AnimeSeasonPreview,
+  type AnimeSeasonProgress,
   type SERIES_ADD_MONITOR,
   type Series,
 } from '@hubarr/shared';
@@ -52,6 +54,7 @@ import { addSeriesByTvdbId } from '../series/add';
 import { sonarrClient } from '../services/clients';
 import { searchManualMatch, type ManualMatchCriteria } from './manual-match';
 import {
+  displayTitle,
   libraryIndex,
   resolveAnime,
   rowOf,
@@ -196,16 +199,23 @@ export class AnimeSeasonService {
 
   #resolve(instance: InstanceRow, season: AnimeSeason, year: number): Promise<ResolvedAnime[]> {
     const key = `${instance.slug}:${season}-${String(year)}`;
-    return this.#cached(this.#resolutions, key, RESOLUTION_TTL_MS, async () => {
+    const load = async (progress: AnimeSeasonProgress) => {
+      const step = async <T>(name: 'anilist' | 'mapping' | 'library', value: Promise<T>) => {
+        const result = await value;
+        progress[name] = true;
+        return result;
+      };
       const [medias, ids, library] = await Promise.all([
-        this.#season(season, year),
-        this.#ids.get(),
-        this.#library(instance),
+        step('anilist', this.#season(season, year)),
+        step('mapping', this.#ids.get()),
+        step('library', this.#library(instance)),
       ]);
+      progress.total = medias.length;
       const lookup = this.#lookups(sonarrClient(this.#app, instance));
       const manual = this.#manual();
-      const resolved = await mapLimit(medias, LOOKUP_CONCURRENCY, (media) =>
-        resolveAnime(media, {
+      const resolved = await mapLimit(medias, LOOKUP_CONCURRENCY, async (media) => {
+        progress.title = displayTitle(media);
+        const result = await resolveAnime(media, {
           ids: ids?.get(media.id),
           manual: manual.get(media.id),
           prequels: media.prequels.map((prequel) => ({
@@ -214,14 +224,19 @@ export class AnimeSeasonService {
           })),
           library,
           lookup,
-        }),
-      );
+        });
+        progress.matched += 1;
+        return result;
+      });
       const entry = this.#resolutions.get(key);
       if (entry !== undefined && resolved.some((item) => item.lookupFailed)) {
         entry.expiresAt = Math.min(entry.expiresAt, this.#now() + FAILED_RESOLUTION_TTL_MS);
       }
       return resolved;
-    });
+    };
+    return this.#cached(this.#resolutions, key, RESOLUTION_TTL_MS, () =>
+      this.#app.animeSeasonProgress.track(instance.slug, season, year, load),
+    );
   }
 
   /** Bibliothèque de l'instance : id TVDB → id de série, ids IMDb et TMDB → id TVDB. */

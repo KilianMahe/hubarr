@@ -108,6 +108,37 @@ export const animeSeasonPreviewSchema = z.object({
 });
 export type AnimeSeasonPreview = z.infer<typeof animeSeasonPreviewSchema>;
 
+/**
+ * Avancement du chargement d'une saison, poussé par le flux temps réel (sujet
+ * `animeSeasonTopic`) ; `null` quand aucun chargement n'est en cours.
+ */
+export const animeSeasonProgressSchema = z.object({
+  /** Saison lue sur AniList. */
+  anilist: z.boolean(),
+  /** Table d'ids des animés lue (ou indisponible). */
+  mapping: z.boolean(),
+  /** Bibliothèque de l'instance Sonarr lue. */
+  library: z.boolean(),
+  /** Animés rapprochés, sur `total` (`null` tant que la préparation n'est pas finie). */
+  matched: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative().nullable(),
+  /** Dernier animé dont le rapprochement a commencé. */
+  title: z.string().nullable(),
+});
+export type AnimeSeasonProgress = z.infer<typeof animeSeasonProgressSchema>;
+
+/** Sujet du flux temps réel : avancement d'une saison (`animes.anime.winter-2027`). */
+export function animeSeasonTopic(slug: string, season: AnimeSeason, year: number): string {
+  return `animes.${slug}.${season.toLowerCase()}-${String(year)}`;
+}
+
+/** Saison et année de la fin d'un sujet (`winter-2027`), sinon `null`. */
+export function parseAnimeSeasonTopic(value: string): AnimeSeasonQuery | null {
+  const [season, year] = value.split('-');
+  const parsed = animeSeasonQuerySchema.safeParse({ season: season?.toUpperCase(), year });
+  return parsed.success ? parsed.data : null;
+}
+
 /** Lignes importées au plus par appel (une saison compte rarement plus de 100 séries TV). */
 export const ANIME_SEASON_IMPORT_MAX = 200;
 

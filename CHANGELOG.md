@@ -4,6 +4,14 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-29
+
+### Changed
+
+- Discover, **Anime season**: choose the season, the year and the Sonarr instance, then press **Search**. Nothing is loaded any more when the tab opens or when you change a choice.
+- Discover, **Anime season**: while a season loads, the page shows the step in progress (AniList, the Sonarr library, the mapping table, then the search in Sonarr), the number of anime done and the one being looked up.
+- Discover, **Anime season**: every AniList synonym written in Latin letters is now tried in Sonarr when the first titles find nothing, instead of the first ones only, so fewer anime are left **To review**.
+
 ## [2.10.1] - 2026-12-29
 
 ### Fixed
@@ -665,7 +673,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.10.1...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.11.0...main
+[2.11.0]: https://github.com/KilianMahe/hubarr/compare/v2.10.1...v2.11.0
 [2.10.1]: https://github.com/KilianMahe/hubarr/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/KilianMahe/hubarr/compare/v2.9.1...v2.10.0
 [2.9.1]: https://github.com/KilianMahe/hubarr/compare/v2.9.0...v2.9.1

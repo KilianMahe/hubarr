@@ -67,13 +67,21 @@ describe('titres', () => {
     expect(normalizeTitle('葬送のフリーレン')).not.toBe('');
   });
 
-  it('titres cherchés : anglais, romaji, synonymes, sans doublon, quatre au plus', () => {
-    expect(lookupTitles(media({ synonyms: ['sousou no frieren', 'A', 'B', 'C'] }))).toEqual([
+  it('titres cherchés : anglais, romaji, tous les synonymes, sans doublon', () => {
+    const anime = media({ synonyms: ['sousou no frieren', 'A', 'B', 'C', 'c'] });
+    expect(lookupTitles(anime)).toEqual([
       "Frieren: Beyond Journey's End",
       'Sousou no Frieren',
       'A',
       'B',
+      'C',
     ]);
+    // Les quatre premiers d'abord, les synonymes restants en dernier recours.
+    expect(searchTitles(anime)).toEqual({
+      full: ["Frieren: Beyond Journey's End", 'Sousou no Frieren', 'A', 'B'],
+      variants: ['Frieren'],
+      others: ['C'],
+    });
   });
 
   it('écarte les titres sans lettre latine (SkyHook ne les cherche pas)', () => {
@@ -334,6 +342,33 @@ describe('rapprochement', () => {
     const { result, terms } = await resolve(gup, { 'Girls und Panzer': [found] });
     expect(result.match).toMatchObject({ tvdbId: 777, source: 'title' });
     expect(terms).toEqual(['Girls und Panzer: Motto Love Love Sakusen Desu!', 'Girls und Panzer']);
+  });
+
+  it('synonymes au-delà des premiers titres : cherchés en dernier, et reconnus comme titres', async () => {
+    const anime = media({ synonyms: ['A', 'B', 'C', 'Elfe', 'D'] });
+    const found = lookup('Elfe', 2027, 778, { firstAired: '2027-01-09' });
+    expect(titleScore(anime, found)).toBe('exact');
+    const { result, terms } = await resolve(anime, { Elfe: [found] });
+    expect(result.match).toMatchObject({ tvdbId: 778, source: 'title' });
+    expect(terms).toEqual([
+      "Frieren: Beyond Journey's End",
+      'Sousou no Frieren',
+      'A',
+      'B',
+      'Frieren',
+      'C',
+      'Elfe',
+    ]);
+  });
+
+  it('suite sans série d’origine connue : synonymes restants seulement sans aucun candidat', async () => {
+    const sequel = media({ prequels: [3], synonyms: ['A', 'B', 'C', 'D'] });
+    const found = lookup('Elfe', 2020, 779);
+    const early = await resolve(sequel, { A: [found] });
+    expect(early.terms).not.toContain('C');
+    const late = await resolve(sequel, { C: [found] });
+    expect(late.result.candidates.map((item) => item.tvdbId)).toEqual([779]);
+    expect(late.terms.at(-1)).toBe('C');
   });
 
   it('à vérifier : candidats classés (titre puis date), sans doublon, six au plus', async () => {

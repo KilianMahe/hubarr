@@ -12,7 +12,8 @@
 // 3. indice TVDB de la table confirmé par sa fiche (recherche Sonarr
 //    `tvdb:<id>`) : titre proche, ou première diffusion à quelques jours ;
 // 4. recherche Sonarr par titres (anglais, romaji, synonymes en lettres
-//    latines, puis variantes sans suffixe de suite ni sous-titre) : retenue si
+//    latines, puis variantes sans suffixe de suite ni sous-titre, enfin les
+//    synonymes restants si rien n'est retenu) : retenue si
 //    le titre concorde (identique ou variante) **et** la première diffusion est
 //    à quelques jours ; dates inconnues : titre identique et même année ;
 // 5. sinon « à vérifier », avec les candidats classés (titre, puis date), la
@@ -32,8 +33,11 @@ import type { AnilistMedia } from '../../integrations/anilist/client';
 import { seriesImage } from '../../integrations/sonarr/normalize';
 import type { SonarrSeriesResource } from '../../integrations/sonarr/types';
 
-/** Titres complets cherchés au plus dans Sonarr pour un animé. */
-export const MAX_LOOKUP_TITLES = 4;
+/**
+ * Titres complets cherchés d'abord dans Sonarr pour un animé ; les suivants
+ * (autres synonymes) ne le sont que si ceux-ci et leurs variantes ne donnent rien.
+ */
+export const FIRST_LOOKUP_TITLES = 4;
 /** Variantes (sans suffixe de suite, sans sous-titre) cherchées au plus. */
 export const MAX_VARIANT_TITLES = 2;
 /** Candidats proposés au plus pour une ligne « à vérifier ». */
@@ -77,7 +81,6 @@ export function lookupTitles(media: AnilistMedia): string[] {
     if (key === '' || seen.has(key)) continue;
     seen.add(key);
     out.push(title);
-    if (out.length === MAX_LOOKUP_TITLES) break;
   }
   return out;
 }
@@ -108,9 +111,18 @@ export function titleVariants(title: string): string[] {
   return out;
 }
 
-/** Titres complets et variantes d'un animé, sans doublon (normalisés). */
-export function searchTitles(media: AnilistMedia): { full: string[]; variants: string[] } {
-  const full = lookupTitles(media);
+/**
+ * Titres d'un animé, sans doublon (normalisés) : premiers titres complets,
+ * leurs variantes, et synonymes restants (dernier recours).
+ */
+export function searchTitles(media: AnilistMedia): {
+  full: string[];
+  variants: string[];
+  others: string[];
+} {
+  const titles = lookupTitles(media);
+  const full = titles.slice(0, FIRST_LOOKUP_TITLES);
+  const others = titles.slice(FIRST_LOOKUP_TITLES);
   const seen = new Set(full.map(normalizeTitle));
   const variants: string[] = [];
   for (const title of full) {
@@ -121,7 +133,7 @@ export function searchTitles(media: AnilistMedia): { full: string[]; variants: s
       variants.push(variant);
     }
   }
-  return { full, variants };
+  return { full, variants, others };
 }
 
 /** Jour (depuis l'époque) d'une date complète `AAAA-MM-JJ…`, sinon `null`. */
@@ -159,8 +171,8 @@ function titlesOf(raw: SonarrSeriesResource): string[] {
 export type TitleScore = 'exact' | 'close' | 'none';
 
 export function titleScore(media: AnilistMedia, raw: SonarrSeriesResource): TitleScore {
-  const { full, variants } = searchTitles(media);
-  const exact = new Set(full.map(normalizeTitle));
+  const { full, variants, others } = searchTitles(media);
+  const exact = new Set([...full, ...others].map(normalizeTitle));
   const titles = titlesOf(raw);
   if (titles.some((title) => exact.has(title))) return 'exact';
   const close = new Set([...exact, ...variants.map(normalizeTitle)]);
@@ -365,9 +377,9 @@ export function originFollowed(origin: OriginIds | null, library: LibraryIndex):
 
 /**
  * Suite : la série d'origine par son id TVDB ; sinon, candidats de la
- * recherche par titres (complets puis variantes sans suffixe de suite), sans
- * en retenir aucun (la première diffusion d'une suite n'est pas celle de la
- * série).
+ * recherche par titres (variantes sans suffixe de suite puis titres complets ;
+ * synonymes restants si elle ne trouve rien), sans en retenir aucun (la
+ * première diffusion d'une suite n'est pas celle de la série).
  */
 async function resolveSequel(
   media: AnilistMedia,
@@ -381,8 +393,11 @@ async function resolveSequel(
   }
   const judged: Judged[] = [];
   let failed = false;
-  const { full, variants } = searchTitles(media);
-  for (const title of [...variants, ...full]) {
+  const { full, variants, others } = searchTitles(media);
+  const first = [...variants, ...full];
+  for (const [index, title] of [...first, ...others].entries()) {
+    // Synonymes restants : seulement si les premiers titres n'ont rien donné.
+    if (index >= first.length && judged.length > 0) break;
     const results = await lookup(title);
     if (results === null) failed = true;
     else judged.push(...results.map((raw) => judge(media, raw)));
@@ -434,9 +449,10 @@ export async function resolveAnime(
     }
   }
 
-  // Recherche par titres complets, puis par variantes, jusqu'à un résultat retenu.
-  const { full, variants } = searchTitles(media);
-  for (const title of [...full, ...variants]) {
+  // Recherche par titres complets, par variantes, puis par les synonymes
+  // restants, jusqu'à un résultat retenu.
+  const { full, variants, others } = searchTitles(media);
+  for (const title of [...full, ...variants, ...others]) {
     const results = await lookup(title);
     if (results === null) {
       failed = true;
@@ -451,6 +467,11 @@ export async function resolveAnime(
 
   const candidates = rankedCandidates(judged);
   return resolved(media, { candidates, lookupFailed: failed && candidates.length === 0 });
+}
+
+/** Titre affiché d'un animé : anglais, sinon romaji, sinon d'origine. */
+export function displayTitle(media: AnilistMedia): string {
+  return media.titleEnglish ?? media.titleRomaji ?? media.titleNative ?? `#${String(media.id)}`;
 }
 
 /**
@@ -476,7 +497,7 @@ export function rowOf(entry: ResolvedAnime, library: LibraryIndex): AnimeSeasonR
   const seriesId = match === null ? null : (library.byTvdb.get(match.tvdbId) ?? null);
   return {
     anilistId: media.id,
-    title: media.titleEnglish ?? media.titleRomaji ?? media.titleNative ?? `#${String(media.id)}`,
+    title: displayTitle(media),
     titleRomaji: media.titleRomaji,
     titleEnglish: media.titleEnglish,
     titleNative: media.titleNative,

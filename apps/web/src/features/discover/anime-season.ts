@@ -29,6 +29,7 @@ import {
   type AnimeSeasonImportRequest,
   type AnimeSeasonOutcome,
   type AnimeSeasonPreview,
+  type AnimeSeasonProgress,
   type AnimeSeasonRow,
   type AnimeSeasonRowStatus,
 } from '@hubarr/shared';
@@ -253,6 +254,31 @@ export function seasonYears(current: number): number[] {
   return Array.from({ length: 16 }, (_, index) => first - index).filter(
     (year) => year >= ANIME_SEASON_MIN_YEAR,
   );
+}
+
+/** Étapes du chargement d'une saison, dans l'ordre d'affichage. */
+export const PROGRESS_STEPS = ['anilist', 'library', 'mapping', 'match'] as const;
+export type ProgressStep = (typeof PROGRESS_STEPS)[number];
+export type ProgressState = 'done' | 'running' | 'waiting';
+
+/**
+ * État de chaque étape : les trois premières se font en même temps, le
+ * rapprochement ne commence qu'ensuite (`total` connu).
+ */
+export function progressSteps(
+  progress: AnimeSeasonProgress,
+): { name: ProgressStep; state: ProgressState }[] {
+  return PROGRESS_STEPS.map((name) => {
+    if (name !== 'match') return { name, state: progress[name] ? 'done' : 'running' };
+    if (progress.total === null) return { name, state: 'waiting' };
+    return { name, state: progress.matched >= progress.total ? 'done' : 'running' };
+  });
+}
+
+/** Étape à annoncer : la première en cours, `loading` sans avancement connu. */
+export function progressPhase(progress: AnimeSeasonProgress | null): ProgressStep | 'loading' {
+  if (progress === null) return 'loading';
+  return progressSteps(progress).find((step) => step.state === 'running')?.name ?? 'match';
 }
 
 /** Groupes de la liste, dans l'ordre d'affichage. */

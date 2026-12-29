@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Saison d'animés (#610), en desktop et en mobile, contre le faux AniList et
-// le faux Sonarr : onglet de Découvrir, aperçu par groupes, choix d'un
+// le faux Sonarr : onglet de Découvrir, recherche lancée à la demande, aperçu
+// par groupes, choix d'un
 // candidat pour une ligne « à vérifier », import et compte rendu ;
 // correspondance mémorisée puis oubliée ; rapprochement manuel par TMDB et par
 // identifiant TVDB (#633). Les séries ajoutées et les
@@ -62,12 +63,26 @@ test('saison d’animés : onglet de Découvrir, aperçu, candidat choisi, impor
   await expect(page).toHaveURL(/\/decouverte\/animes$/);
   await expect(page.getByTestId('anime-season-view')).toBeVisible();
 
+  // Rien n'est cherché avant « Rechercher », même en changeant de saison.
+  let previews = 0;
+  page.on('request', (request) => {
+    if (request.url().includes(`/api/decouverte/animes/${SLUG}?`)) previews += 1;
+  });
+  await expect(page.getByTestId('anime-season-idle')).toBeVisible();
+  await page.getByTestId('anime-season-season').getByRole('button', { name: 'Hiver' }).click();
+  await page.getByTestId('anime-season-year').click();
   // Saison du faux AniList : les candidats du faux Sonarr sont de 2027.
-  await page.goto('/decouverte/animes?season=WINTER&year=2027');
-  const group = (status: string) => page.getByTestId(`anime-season-group-${status}`);
+  await page.getByRole('option', { name: '2027' }).click();
   await expect(page.getByTestId('anime-season-period')).toHaveText('Janvier – mars 2027');
+  await expect(page).toHaveURL(/\/decouverte\/animes$/);
+  expect(previews).toBe(0);
+  await page.getByTestId('anime-season-launch').click();
+  await expect(page).toHaveURL(/season=WINTER&year=2027/);
+  const group = (status: string) => page.getByTestId(`anime-season-group-${status}`);
   await expect(group('new')).toContainText('Lantern of the Tides');
   await expect(group('new')).toContainText('Castle in the Clouds');
+  // Trouvé dans Sonarr par son dernier synonyme AniList.
+  await expect(group('new')).toContainText('The Café Beyond the Snow');
   await expect(group('review')).toContainText('Hoshizora Kitchen');
   await expect(group('existing')).toContainText('Les Veilleurs');
   await expect(group('sequel')).toContainText('Sakura Express 2nd Season');
@@ -135,11 +150,11 @@ test('saison d’animés : onglet de Découvrir, aperçu, candidat choisi, impor
 
   const report = page.getByTestId('anime-season-report');
   await expect(report).toBeVisible();
-  // Compte rendu des trois séries envoyées, et toast de fin d'import.
-  await expect(page.getByTestId('anime-season-report-added')).toContainText('3');
+  // Compte rendu des quatre séries envoyées, et toast de fin d'import.
+  await expect(page.getByTestId('anime-season-report-added')).toContainText('4');
   await expect(page.getByTestId('anime-season-report-existing')).toHaveCount(0);
   await expect(page.getByTestId('anime-season-result-9004')).toContainText('Ajoutée');
-  await expect(page.getByTestId('toast-region')).toContainText('Import terminé : 3 ajoutée(s)');
+  await expect(page.getByTestId('toast-region')).toContainText('Import terminé : 4 ajoutée(s)');
   // Aperçu rechargé : les séries importées sont désormais dans Sonarr.
   await expect(group('existing')).toContainText('Lantern of the Tides');
   await expect(group('new')).toHaveCount(0);

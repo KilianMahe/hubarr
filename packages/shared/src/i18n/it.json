@@ -3144,6 +3144,27 @@
         "upstream": "Sonarr ha rifiutato la serie o la ricerca TVDB non è riuscita: riprova più tardi",
         "not_in_season": "Non fa più parte di questa stagione",
         "other": "Aggiunta non riuscita"
+      },
+      "launch": "Cerca",
+      "idle": {
+        "title": "Scegli una stagione e un anno",
+        "text": "Poi avvia la ricerca: le serie della stagione vengono lette da AniList e cercate in Sonarr."
+      },
+      "shown": "Risultati mostrati: {target}. Avvia la ricerca per sostituirli.",
+      "progress": {
+        "loading": "Caricamento della stagione…",
+        "anilist": "Lettura della stagione su AniList",
+        "library": "Lettura della libreria di Sonarr",
+        "mapping": "Lettura della tabella di corrispondenza AniList → TVDB",
+        "match": "Ricerca delle serie in Sonarr",
+        "count": "{matched} di {total}",
+        "current": "In corso: {title}",
+        "hint": "Il primo caricamento di una stagione può richiedere tempo: le sue serie vengono cercate una a una in Sonarr.",
+        "state": {
+          "done": "Completato",
+          "running": "In corso",
+          "waiting": "In attesa"
+        }
       }
     }
   },

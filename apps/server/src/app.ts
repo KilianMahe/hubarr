@@ -104,6 +104,7 @@ import {
 import { PlexLanguageService } from './modules/plex-languages/service';
 import { OrphanService } from './modules/orphans/service';
 import { glancesRoutes } from './modules/glances/routes';
+import { AnimeSeasonProgressStore } from './modules/anime-season/progress';
 import { animeSeasonRoutes } from './modules/anime-season/routes';
 import { audibleRoutes } from './modules/audible/routes';
 import { audiobooksAdminRoutes } from './modules/audiobooks/routes';
@@ -143,6 +144,8 @@ declare module 'fastify' {
     cache: AppCache;
     /** Lectures partagées et pollers du flux temps réel (P5.1). */
     live: LiveHub;
+    /** Avancement des saisons d'animés en cours de chargement (Découvrir). */
+    animeSeasonProgress: AnimeSeasonProgressStore;
     /** Dernières entrées du journal (page « Journaux »). */
     logs: LogBuffer;
     /** Synchronisation des lectures Tracearr (« Vu », lot 7). */
@@ -308,6 +311,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     'live',
     new LiveHub({ ...(options.now ? { now: options.now } : {}), logger: app.log }),
   );
+  app.decorate('animeSeasonProgress', new AnimeSeasonProgressStore());
   const stopMetrics = startMetricsLog(app);
   app.decorate('watchSync', new TracearrWatchSync(app, options.now));
   const watchSyncInterval = options.watchSyncIntervalMs ?? WATCH_SYNC_INTERVAL_MS;
