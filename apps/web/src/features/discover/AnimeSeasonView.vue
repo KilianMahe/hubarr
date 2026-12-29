@@ -900,7 +900,7 @@ const reportCounts = computed(() =>
                     >
                       <span
                         v-if="manualTarget(row)"
-                        class="text-body-small text-muted text-truncate"
+                        class="anime-season__manual-target text-body-small text-muted"
                         data-test="anime-season-manual-target"
                         >{{
                           t('decouverte.anime_season.mapping.target', {
@@ -912,6 +912,7 @@ const reportCounts = computed(() =>
                         v-if="canWrite"
                         variant="text"
                         size="small"
+                        class="anime-season__forget"
                         :prepend-icon="msBookmarkRemove"
                         :loading="forgettingId === row.anilistId"
                         :aria-label="
@@ -1100,13 +1101,21 @@ const reportCounts = computed(() =>
   margin-top: 4px;
   margin-inline-start: -8px;
 }
+/* « Oublier » reste au bord droit de la ligne, sous les actions de la vignette,
+   quelle que soit la longueur du nom : c'est le nom qui passe à la ligne. */
 .anime-season__manual {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
+  gap: 12px;
+  max-width: none;
+}
+.anime-season__manual-target {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.anime-season__forget {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
 }
 .anime-season__options {
   display: flex;

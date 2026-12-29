@@ -186,6 +186,19 @@ test('saison d’animés : correspondance mémorisée, reprise à l’aperçu, p
   );
   await expect(kitchen().locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
 
+  // « Oublier » ne bouge pas quand le nom de la série s'allonge.
+  const forgetX = async () =>
+    (await kitchen().getByTestId('anime-season-forget').boundingBox())?.x ?? null;
+  const initialX = await forgetX();
+  expect(initialX).not.toBeNull();
+  await kitchen()
+    .getByTestId('anime-season-manual-target')
+    .evaluate((element) => {
+      (element as unknown as { textContent: string }).textContent =
+        'Série Sonarr : un nom de série vraiment très long '.repeat(6);
+    });
+  expect(await forgetX()).toBe(initialX);
+
   // Toujours là après un rechargement de la page.
   await page.reload();
   await expect(group('new').getByTestId('anime-season-row-9004')).toBeVisible();

@@ -4,6 +4,12 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-29
+
+### Fixed
+
+- Discover, **Anime season**: the **Forget** button of a remembered match now always sits at the right edge of the row, whatever the length of the Sonarr series name. A long name wraps instead of being cut off.
+
 ## [2.11.0] - 2026-12-29
 
 ### Changed
@@ -673,7 +679,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.11.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.11.1...main
+[2.11.1]: https://github.com/KilianMahe/hubarr/compare/v2.11.0...v2.11.1
 [2.11.0]: https://github.com/KilianMahe/hubarr/compare/v2.10.1...v2.11.0
 [2.10.1]: https://github.com/KilianMahe/hubarr/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/KilianMahe/hubarr/compare/v2.9.1...v2.10.0
