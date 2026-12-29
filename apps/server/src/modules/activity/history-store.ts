@@ -23,7 +23,7 @@ import type { FastifyInstance } from 'fastify';
 import { activityHistory, activityHistorySync } from '../../db/schema';
 import { PlexProgressClient, type PlexHistoryRow } from '../../integrations/activity/plex-progress';
 import { TautulliClient, type TautulliPlay } from '../../integrations/activity/tautulli';
-import { TracearrClient } from '../../integrations/activity/tracearr';
+import { TracearrClient, tracearrUserKey } from '../../integrations/activity/tracearr';
 import { hasRequiredFields, readServiceConfig } from '../services/config';
 import { httpFor } from './routes';
 
@@ -47,10 +47,21 @@ const WRITE_CHUNK = 500;
 export type PlexStoredRow = PlexHistoryRow & { durationMs: number };
 export type TracearrStoredRow = TracearrHistory['rows'][number];
 
+/**
+ * Lecture de Tracearr telle qu'elle est écrite en base : l'identifiant de
+ * l'utilisateur, et non son jeton, qui change à chaque démarrage du serveur.
+ */
+type TracearrRecord = Omit<TracearrStoredRow, 'userKey'> & { userId: string | null };
+
 export interface StoredRowMap {
   plex: PlexStoredRow;
   tautulli: TautulliPlay;
   tracearr: TracearrStoredRow;
+}
+
+/** Forme écrite en base ; `Adapter.decode` en tire la forme lue (`StoredRowMap`). */
+interface RecordMap extends Omit<StoredRowMap, 'tracearr'> {
+  tracearr: TracearrRecord;
 }
 
 export interface FetchedRow<T> {
@@ -75,7 +86,9 @@ interface Adapter<S extends HistorySource> {
     app: FastifyInstance,
     sinceSec: number,
     store: ActivityHistoryStore,
-  ): Promise<Fetched<StoredRowMap[S]> | null>;
+  ): Promise<Fetched<RecordMap[S]> | null>;
+  /** Ligne lue à partir de la ligne écrite, si elles diffèrent. */
+  decode?(data: unknown): StoredRowMap[S];
 }
 
 const plexAdapter: Adapter<'plex'> = {
@@ -125,7 +138,7 @@ const tautulliAdapter: Adapter<'tautulli'> = {
 };
 
 const tracearrAdapter: Adapter<'tracearr'> = {
-  version: 1,
+  version: 2,
   async fetch(app, sinceSec) {
     const http = httpFor(app, 'tracearr');
     if (http === null) return null;
@@ -133,13 +146,21 @@ const tracearrAdapter: Adapter<'tracearr'> = {
     if (scan.failed) return null;
     return {
       truncated: scan.truncated,
-      rows: scan.rows.map((row, i) => ({
-        id: scan.ids[i] ?? `${row.watchedAt}:${row.userKey ?? ''}:${row.title ?? ''}`,
-        at: row.watchedAt,
-        mediaKey: null,
-        data: row,
-      })),
+      rows: scan.rows.map(({ userKey: _userKey, ...row }, i) => {
+        const userId = scan.userIds[i] ?? null;
+        return {
+          id: scan.ids[i] ?? `${row.watchedAt}:${userId ?? ''}:${row.title ?? ''}`,
+          at: row.watchedAt,
+          mediaKey: null,
+          data: { ...row, userId },
+        };
+      }),
     };
+  },
+  // L'identifiant ne sort pas de la base : seul le jeton du démarrage en cours est rendu.
+  decode(data) {
+    const { userId, ...row } = data as TracearrRecord;
+    return { ...row, userKey: tracearrUserKey(userId) };
   },
 };
 
@@ -293,12 +314,17 @@ export class ActivityHistoryStore {
   #rows(source: HistorySource): { at: number; data: unknown }[] {
     const cached = this.#decoded.get(source);
     if (cached !== undefined) return cached;
+    const adapter = ADAPTERS[source];
     const rows = this.app.db
       .select({ at: activityHistory.at, data: activityHistory.data })
       .from(activityHistory)
       .where(eq(activityHistory.source, source))
       .orderBy(desc(activityHistory.at))
-      .all();
+      .all()
+      .map(({ at, data }) => ({
+        at,
+        data: adapter.decode === undefined ? data : adapter.decode(data),
+      }));
     this.#decoded.set(source, rows);
     return rows;
   }

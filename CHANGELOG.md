@@ -4,6 +4,12 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.10.1] - 2026-12-29
+
+### Fixed
+
+- Activity, **Comparison**: the same Tracearr user no longer appears on several rows after Hubarr restarts or is updated. The weekly digest, which could count and rank the same viewer twice, is fixed too, as are the links to a user's page from older plays. The copy of the Tracearr history is read again once after the update.
+
 ## [2.10.0] - 2026-12-28
 
 ### Added
@@ -659,7 +665,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.10.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.10.1...main
+[2.10.1]: https://github.com/KilianMahe/hubarr/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/KilianMahe/hubarr/compare/v2.9.1...v2.10.0
 [2.9.1]: https://github.com/KilianMahe/hubarr/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/KilianMahe/hubarr/compare/v2.8.1...v2.9.0

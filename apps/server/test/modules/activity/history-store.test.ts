@@ -6,7 +6,7 @@
 
 import type { FastifyInstance } from 'fastify';
 import { MockAgent } from 'undici';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../../src/app';
 import type { AppDatabase } from '../../../src/db/client';
 import { activityHistory } from '../../../src/db/schema';
@@ -15,6 +15,7 @@ import {
   HISTORY_OVERLAP_SEC,
   HISTORY_SYNC_TTL_MS,
 } from '../../../src/modules/activity/history-store';
+import { storedTracearrComparison } from '../../../src/modules/activity/tracearr-stored';
 import { plexHistoryScan } from '../../../src/modules/activity/plex-history';
 import { applyServicePatch } from '../../../src/modules/services/config';
 import { UNUSED_DATA_DIR, createClock, createTestDatabase } from '../../helpers';
@@ -30,6 +31,7 @@ const NOW = Math.floor(START / 1000);
 
 interface Env {
   app: FastifyInstance;
+  agent: MockAgent;
   database: AppDatabase;
   clock: ReturnType<typeof createClock>;
   plex: FakeUpstream;
@@ -61,6 +63,7 @@ async function open(): Promise<Env> {
   applyServicePatch(database.db, 'tracearr', { url: TRACEARR, apiKey: 'tr-key' });
   current = {
     app,
+    agent,
     database,
     clock,
     plex: fakeUpstream(agent, PLEX),
@@ -314,5 +317,60 @@ describe('Tracearr', () => {
       new Date((NOW - 3_600 - HISTORY_OVERLAP_SEC) * 1000).toISOString(),
     );
     expect(storedCount(env)).toBe(3);
+  });
+
+  it('redémarrage entre deux passages : un utilisateur ne compte qu’une fois', async () => {
+    const env = await open();
+    const play = (id: string, startedAt: number) => ({
+      id,
+      mediaType: 'movie',
+      mediaTitle: `Lecture ${id}`,
+      user: { id: 'tracearr-u1', username: 'alice' },
+      startedAt: new Date(startedAt * 1000).toISOString(),
+      durationMs: 60_000,
+    });
+    // La plus ancienne est hors du recouvrement : le second passage ne la relit pas.
+    const plays = [play('p1', NOW - 3_600), play('p0', NOW - 5 * DAY)];
+    env.tracearr.on('GET /api/v2/public/history', (call) => {
+      const from = Date.parse(call.query.get('since') ?? '') / 1000;
+      return {
+        body: {
+          data: plays.filter((p) => Date.parse(p.startedAt) / 1000 >= from),
+          meta: { nextCursor: null },
+        },
+      };
+    });
+    env.tracearr.on('GET /api/v1/public/users', () => ({
+      body: { data: [{ id: 'tracearr-u1', username: 'alice' }] },
+    }));
+    const before = await storedTracearrComparison(env.app, '30d', env.clock.now());
+    expect(before.users.map((u) => [u.displayName, u.plays])).toEqual([['alice', 2]]);
+
+    // Autre processus : modules rechargés, donc nouvelle clé des jetons, sur la même base.
+    vi.resetModules();
+    const restarted = await import('../../../src/app');
+    const stored = await import('../../../src/modules/activity/tracearr-stored');
+    later(env);
+    plays.unshift(play('p2', NOW));
+    const app = restarted.buildApp({
+      database: env.database,
+      dataDir: UNUSED_DATA_DIR,
+      dispatcher: env.agent,
+      now: env.clock.now,
+      ...noDns,
+    });
+    try {
+      await app.ready();
+      const after = await stored.storedTracearrComparison(app, '30d', env.clock.now());
+      expect(after.users.map((u) => [u.displayName, u.plays])).toEqual([['alice', 3]]);
+      expect(after.users[0]?.key).toMatch(/^[A-Za-z0-9_-]{22}$/);
+      expect(after.users[0]?.key).not.toBe(before.users[0]?.key);
+      // L'identifiant Tracearr ne sort pas de la base.
+      expect(JSON.stringify(await app.activityHistory.read('tracearr'))).not.toContain(
+        'tracearr-u1',
+      );
+    } finally {
+      await app.close();
+    }
   });
 });

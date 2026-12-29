@@ -362,6 +362,14 @@ export function tracearrHistoryIds(data: Record<string, unknown>): (string | nul
   return rows(data.data).map((raw) => text(camelize(raw).id));
 }
 
+/** Identifiant Tracearr de l'utilisateur de chaque ligne d'une page d'historique, dans l'ordre. */
+export function tracearrHistoryUserIds(data: Record<string, unknown>): (string | null)[] {
+  return rows(data.data).map((raw) => {
+    const r = camelize(raw);
+    return text(record(r.user).id) ?? text(r.userId);
+  });
+}
+
 /** Dernière lecture par utilisateur, tirée de l'historique (`lastSeenByUser`). */
 export function lastSeenByUser(data: Record<string, unknown>): Map<string, number> {
   const out = new Map<string, number>();
@@ -396,7 +404,8 @@ export const USER_HISTORY_ROWS = 50;
 
 // Clé tirée au démarrage : les identifiants Tracearr des utilisateurs ne sont
 // jamais envoyés au navigateur (règle de `TracearrClientTest`), seul un jeton
-// HMAC l'est. Il change à chaque redémarrage, ce qui suffit à une adresse de page.
+// HMAC l'est. Il change à chaque redémarrage, ce qui suffit à une adresse de page :
+// ne jamais l'enregistrer (l'historique en base garde l'identifiant, #303 de Vikunja).
 const USER_KEY_SECRET = randomBytes(32);
 
 /** Jeton opaque et stable (pour ce processus) d'un utilisateur Tracearr. */
@@ -468,6 +477,8 @@ export interface HistoryScan {
   rows: TracearrHistory['rows'];
   /** Identifiant Tracearr de chaque ligne de `rows` (même ordre), `null` s'il manque. */
   ids: (string | null)[];
+  /** Identifiant Tracearr de l'utilisateur de chaque ligne de `rows` (même ordre). */
+  userIds: (string | null)[];
   scannedRows: number;
   /** La période compte plus de lectures que celles parcourues. */
   truncated: boolean;
@@ -987,6 +998,7 @@ export class TracearrClient {
     const sinceSec = sinceMs === null ? 0 : Math.floor(sinceMs / 1000);
     const found: TracearrHistory['rows'] = [];
     const ids: (string | null)[] = [];
+    const userIds: (string | null)[] = [];
     let scanned = 0;
     let more = false;
     let failed = false;
@@ -994,11 +1006,13 @@ export class TracearrClient {
     const take = (data: Record<string, unknown>, hasNext: boolean): boolean => {
       const page = normalizeTracearrHistory(data, null);
       const pageIds = tracearrHistoryIds(data);
+      const pageUserIds = tracearrHistoryUserIds(data);
       scanned += page.length;
       page.forEach((row, i) => {
         if (row.watchedAt < sinceSec) return;
         found.push(row);
         ids.push(pageIds[i] ?? null);
+        userIds.push(pageUserIds[i] ?? null);
       });
       const oldest = page.reduce((min, row) => Math.min(min, row.watchedAt), Infinity);
       const reachedStart = sinceMs !== null && oldest < sinceSec;
@@ -1037,7 +1051,7 @@ export class TracearrClient {
         if (!take(response.data, page * 100 < total)) break;
       }
     }
-    return { rows: found, ids, scannedRows: scanned, truncated: more, failed };
+    return { rows: found, ids, userIds, scannedRows: scanned, truncated: more, failed };
   }
 
   /**
