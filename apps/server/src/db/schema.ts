@@ -586,6 +586,9 @@ export const truenasMetrics = sqliteTable(
     /** Débits entrant et sortant cumulés des interfaces (octets/s). */
     netIn: real('net_in'),
     netOut: real('net_out'),
+    /** Lecture et écriture cumulées de tous les disques (octets/s) ; null avant leur relevé. */
+    diskRead: real('disk_read'),
+    diskWrite: real('disk_write'),
   },
   (table) => [index('truenas_metric_at_idx').on(table.at)],
 );

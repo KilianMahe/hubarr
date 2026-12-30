@@ -4,7 +4,8 @@
 //   partagée (une par seconde au plus, quel que soit le nombre d'onglets en
 //   cadence Rapide, lot 25), relue après l'enregistrement des seuils ;
 // - `GET /api/truenas/history?range=24h|7d` : courbes du processeur, de la
-//   mémoire et de la température (mesures du monitoring) ;
+//   mémoire, de la température, du réseau et des disques (mesures du
+//   monitoring) ;
 // - `POST /api/truenas/settings` (admins) : seuils des notifications ;
 // - `POST /api/truenas/alerts/:id/dismiss` et `…/restore` (admins, #409) :
 //   ignore ou rétablit une alerte, puis relit l'aperçu partagé ;

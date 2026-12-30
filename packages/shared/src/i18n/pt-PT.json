@@ -8523,7 +8523,8 @@
       "cpu": "CPU",
       "memory": "Memória",
       "temperature": "Temperatura",
-      "network": "Rede"
+      "network": "Rede",
+      "disks": "Discos"
     },
     "range": {
       "label": "Período",

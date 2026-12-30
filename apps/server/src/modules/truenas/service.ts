@@ -507,6 +507,8 @@ export class TrueNasService {
         // Interfaces masquées exclues du cumul.
         netIn: sum(shown.map((item) => item.inRate)),
         netOut: sum(shown.map((item) => item.outRate)),
+        diskRead: overview.diskIo?.readRate ?? null,
+        diskWrite: overview.diskIo?.writeRate ?? null,
       })
       .run();
     this.#app.db
@@ -732,6 +734,8 @@ export class TrueNasService {
       temperature: number | null;
       netIn: number | null;
       netOut: number | null;
+      diskRead: number | null;
+      diskWrite: number | null;
     }>(sql`
       SELECT CAST((at - ${start}) / ${size} AS INTEGER) AS bucket,
              avg(cpu) AS cpu,
@@ -742,7 +746,9 @@ export class TrueNasService {
                AS memoryUsed,
              avg(temperature) AS temperature,
              avg(net_in) AS netIn,
-             avg(net_out) AS netOut
+             avg(net_out) AS netOut,
+             avg(disk_read) AS diskRead,
+             avg(disk_write) AS diskWrite
       FROM truenas_metric WHERE at >= ${start} GROUP BY bucket`);
     const empty = () => Array.from({ length: buckets }, (): number | null => null);
     const cpu = empty();
@@ -752,6 +758,8 @@ export class TrueNasService {
     const temperature = empty();
     const netIn = empty();
     const netOut = empty();
+    const diskRead = empty();
+    const diskWrite = empty();
     const round = (value: number | null) => (value === null ? null : Math.round(value * 10) / 10);
     const whole = (value: number | null) => (value === null ? null : Math.round(value));
     for (const row of rows) {
@@ -763,6 +771,8 @@ export class TrueNasService {
       temperature[row.bucket] = round(row.temperature);
       netIn[row.bucket] = whole(row.netIn);
       netOut[row.bucket] = whole(row.netOut);
+      diskRead[row.bucket] = whole(row.diskRead);
+      diskWrite[row.bucket] = whole(row.diskWrite);
     }
     return {
       range,
@@ -775,6 +785,8 @@ export class TrueNasService {
       temperature,
       netIn,
       netOut,
+      diskRead,
+      diskWrite,
     };
   }
 }

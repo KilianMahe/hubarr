@@ -45,7 +45,7 @@ import {
   useTrueNasSettingsSave,
 } from './truenas-api';
 
-type Metric = 'cpu' | 'memory' | 'temperature' | 'network';
+type Metric = 'cpu' | 'memory' | 'temperature' | 'network' | 'disks';
 
 const GIB = 1024 ** 3;
 
@@ -138,7 +138,7 @@ const rangeOptions = computed(() =>
   })),
 );
 const metricOptions = computed(() =>
-  (['cpu', 'memory', 'temperature', 'network'] as const).map((value) => ({
+  (['cpu', 'memory', 'temperature', 'network', 'disks'] as const).map((value) => ({
     value,
     label: t(`truenas.metric.${value}`),
     dataTest: `truenas-metric-${value}`,
@@ -151,7 +151,8 @@ function labelsOf(value: TrueNasHistory): string[] {
   });
 }
 /**
- * Série affichée, et les suivantes : débit sortant pour le réseau ; services
+ * Série affichée, et les suivantes : débit sortant pour le réseau ; écriture
+ * pour les disques (lecture en aire, comme le widget de l'accueil) ; services
  * et total utilisé (pointillé) pour la mémoire (couleurs du donut du widget :
  * cache ZFS en primary, services en warning). Mémoire tracée en Gio pour une échelle ronde (0, 5, 10… Go), puis
  * remise en octets à l'affichage.
@@ -165,6 +166,8 @@ function seriesOf(value: TrueNasHistory): {
 } {
   if (metric.value === 'network')
     return { values: value.netIn, secondary: value.netOut, tertiary: undefined };
+  if (metric.value === 'disks')
+    return { values: value.diskRead ?? [], secondary: value.diskWrite, tertiary: undefined };
   if (metric.value === 'memory')
     return {
       values: toGib(value.memoryZfsCache),
@@ -176,12 +179,14 @@ function seriesOf(value: TrueNasHistory): {
 const seriesNames = computed((): [string, string] | [string, string, string] | undefined =>
   metric.value === 'network'
     ? [t('truenas.network.in'), t('truenas.network.out')]
-    : metric.value === 'memory'
-      ? [t('truenas.memory.zfs'), t('truenas.memory.services'), t('truenas.memory.used')]
-      : undefined,
+    : metric.value === 'disks'
+      ? [t('truenas.disk_io.read'), t('truenas.disk_io.write')]
+      : metric.value === 'memory'
+        ? [t('truenas.memory.zfs'), t('truenas.memory.services'), t('truenas.memory.used')]
+        : undefined,
 );
 const chartFormat = (value: number) =>
-  metric.value === 'network'
+  metric.value === 'network' || metric.value === 'disks'
     ? format.speed(value)
     : metric.value === 'memory'
       ? format.bytes(value * GIB)
@@ -270,6 +275,7 @@ const chartEmpty = computed(() => {
                 :options="metricOptions"
                 :aria-label="t('truenas.metric.label')"
                 :block="smAndDown"
+                :wrap="smAndDown"
               />
               <SegmentedControl
                 v-model="range"

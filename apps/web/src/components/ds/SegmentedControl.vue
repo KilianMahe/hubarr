@@ -19,6 +19,8 @@ const props = defineProps<{
   ariaLabel?: string | undefined;
   /** Prend toute la largeur disponible, segments de même taille (mobile). */
   block?: boolean;
+  /** Passe à la ligne quand les libellés ne tiennent pas (mobile, avec `block`). */
+  wrap?: boolean;
   /** `large` : conteneur de 52 px, segments de 44 px. */
   size?: 'default' | 'large';
   /**
@@ -39,6 +41,7 @@ function select(value: V): void {
     class="segmented"
     :class="{
       'segmented--block': block,
+      'segmented--wrap': wrap,
       'segmented--large': size === 'large',
       'segmented--primary': tone === 'primary',
       'segmented--background': tone === 'background',
@@ -100,6 +103,14 @@ function select(value: V): void {
 }
 .segmented--block .segmented__item {
   flex: 1 1 0;
+}
+.segmented--wrap {
+  flex-wrap: wrap;
+  /* Arrondi d'une seule ligne, gardé sur plusieurs. */
+  border-radius: calc(var(--segment-height) / 2 + 4px);
+}
+.segmented--wrap .segmented__item {
+  flex: 1 1 auto;
 }
 .segmented__item {
   display: inline-flex;

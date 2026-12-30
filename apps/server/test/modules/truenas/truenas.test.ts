@@ -718,6 +718,8 @@ describe('service', () => {
     expect(history.temperature.filter((value) => value !== null)).toEqual([50]);
     expect(history.netIn.filter((value) => value !== null)).toEqual([1500]);
     expect(history.netOut.filter((value) => value !== null)).toEqual([3000]);
+    expect(history.diskRead?.filter((value) => value !== null)).toEqual([8000]);
+    expect(history.diskWrite?.filter((value) => value !== null)).toEqual([2000]);
 
     // Interface masquée : signalée à la page, exclue du cumul réseau.
     app.truenas.saveSettings({ hiddenInterfaces: ['eth1'] });

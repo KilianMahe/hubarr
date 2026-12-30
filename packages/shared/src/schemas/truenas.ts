@@ -236,6 +236,12 @@ export const trueNasHistorySchema = z.object({
   /** Débits entrant et sortant cumulés des interfaces (octets/s). */
   netIn: z.array(nullableNumber),
   netOut: z.array(nullableNumber),
+  /**
+   * Lecture et écriture cumulées de tous les disques (octets/s) ; optionnel :
+   * absent des réponses antérieures.
+   */
+  diskRead: z.array(nullableNumber).optional(),
+  diskWrite: z.array(nullableNumber).optional(),
 });
 export type TrueNasHistory = z.infer<typeof trueNasHistorySchema>;
 /** `POST /api/truenas/alerts/:id/dismiss` et `…/restore` (admins). */

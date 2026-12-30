@@ -146,6 +146,8 @@ const HISTORY = {
   temperature: Array.from({ length: 96 }, () => null),
   netIn: Array.from({ length: 96 }, (_, i) => (i > 93 ? 1000 * i : null)),
   netOut: Array.from({ length: 96 }, (_, i) => (i > 93 ? 500 * i : null)),
+  diskRead: Array.from({ length: 96 }, (_, i) => (i > 93 ? 2_000_000 : null)),
+  diskWrite: Array.from({ length: 96 }, (_, i) => (i > 93 ? 1_000_000 : null)),
 };
 
 describe('présentation', () => {
@@ -259,6 +261,15 @@ describe('écran', () => {
     await settle();
     expect(wrapper.findAll('[data-test="truenas-chart"] .area-chart__line')).toHaveLength(2);
     expect(wrapper.get('[data-test="truenas-chart"]').text()).toContain('Out');
+    // Historique des disques : lecture en aire, écriture en trait.
+    await wrapper.get('[data-test="truenas-metric-disks"]').trigger('click');
+    await settle();
+    expect(wrapper.findAll('[data-test="truenas-chart"] .area-chart__line')).toHaveLength(2);
+    expect(
+      wrapper
+        .findAll('[data-test="truenas-chart"] .area-chart__legend > span')
+        .map((key) => key.text()),
+    ).toEqual(['Read', 'Write']);
     // Historique mémoire : cache ZFS en aire, services en trait, total en pointillé.
     await wrapper.get('[data-test="truenas-metric-memory"]').trigger('click');
     await settle();

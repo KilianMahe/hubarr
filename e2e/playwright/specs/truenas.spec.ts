@@ -53,10 +53,24 @@ test('TrueNAS : jauges, pools, alertes, seuils, repli 24.10', async ({ page, isM
   await expect(disks.locator('[data-disk="sdc"]')).toContainText('41 °C');
   await expect(disks.locator('[data-disk="nvme0n1"]')).toContainText('SSD');
 
-  // En-tête : version et durée de fonctionnement (desktop) ; historique réseau.
+  // En-tête : version et durée de fonctionnement (desktop) ; historique réseau, puis disques.
   if (!isMobile)
     await expect(page.getByTestId('page-header')).toContainText('24.10.2 · en marche depuis 12 j');
   await page.getByTestId('truenas-metric-network').click();
+  await expect(
+    page.getByTestId('truenas-chart').or(page.getByTestId('truenas-chart-empty')),
+  ).toBeVisible();
+  await page.getByTestId('truenas-metric-disks').click();
+  await expect(page.getByTestId('truenas-metric-disks')).toHaveAttribute('aria-pressed', 'true');
+  // Cinq onglets : aucun libellé ne déborde de son segment (mobile).
+  expect(
+    await page
+      .locator('[data-test^="truenas-metric-"]')
+      .evaluateAll(
+        (items: { scrollWidth: number; clientWidth: number }[]) =>
+          items.filter((item) => item.scrollWidth > item.clientWidth).length,
+      ),
+  ).toBe(0);
   await expect(
     page.getByTestId('truenas-chart').or(page.getByTestId('truenas-chart-empty')),
   ).toBeVisible();

@@ -8515,7 +8515,8 @@
       "cpu": "CPU",
       "memory": "Memoria",
       "temperature": "Temperatura",
-      "network": "Red"
+      "network": "Red",
+      "disks": "Discos"
     },
     "range": {
       "label": "Periodo",
