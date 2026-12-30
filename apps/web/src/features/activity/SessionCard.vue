@@ -187,6 +187,6 @@ const progress = computed(() =>
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: rgb(var(--v-theme-bar));
+  background: rgb(var(--v-theme-primary));
 }
 </style>

@@ -84,6 +84,10 @@ test('Activité : en cours, filtre par serveur, arrêt d’une lecture, statisti
   await expect(cards.filter({ hasText: 'Les Veilleurs — S01E03 · Le Guet' })).toHaveCount(1);
   await expect(cards.filter({ hasText: 'Le Phare des Brumes' })).toHaveCount(1);
   await expect(cards.filter({ hasText: 'Les Lanternes' })).toHaveCount(1);
+  // Débit total seul : la répartition LAN · WAN est inconnue des données fusionnées.
+  const summary = page.getByTestId('activity-summary');
+  await expect(summary).toContainText('Mbps');
+  await expect(summary).not.toContainText('WAN');
   // Affiches proxifiées par Hubarr.
   await expect(cards.first().locator('img')).toHaveAttribute('src', /^api\//);
   // Derniers ajouts de chaque serveur ; bibliothèques de Plex (l'album est écarté).
@@ -100,6 +104,12 @@ test('Activité : en cours, filtre par serveur, arrêt d’une lecture, statisti
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText('Le Phare des Brumes');
   await expect(cards.getByTestId('session-progress')).toHaveText('20 / 100 min');
+  // Barre de progression : partie lue en couleur d'accent, distincte du rail
+  // (`primary` de la palette, variante sombre ou claire).
+  const accent = /^rgb\((124, 151, 255|43, 80, 240)\)$/;
+  const bar = cards.locator('.session-card__bar');
+  await expect(bar.locator('span')).toHaveCSS('background-color', accent);
+  await expect(bar).not.toHaveCSS('background-color', accent);
   await expect(page.getByTestId('plex-latest')).toHaveCount(0);
   await expect(page.getByTestId('emby-latest')).toContainText('Marées Hautes');
   await servers.getByRole('button', { name: 'Tous' }).click();

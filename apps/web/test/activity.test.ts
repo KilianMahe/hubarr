@@ -19,6 +19,7 @@ import {
   sessionTech,
   stackChart,
 } from '../src/features/activity/activity-api';
+import { hubActivity } from '../src/features/activity/activity-hub';
 import { barIndexAt, niceScale } from '../src/app/chart-hover';
 import { ACTIVITY } from './activity-fixtures';
 import { click } from './arr-admin-fixtures';
@@ -80,6 +81,18 @@ describe('logique', () => {
         tr,
       ),
     ).toBe('2 streams · 1 direct play · 1 transcode · 18 Mbps (LAN 12 · WAN 6)');
+    // Répartition inconnue (données fusionnées) : le total seul.
+    const merged = hubActivity({
+      sources: [],
+      streamCount: 1,
+      directPlayCount: 1,
+      directStreamCount: 0,
+      transcodeCount: 0,
+      bandwidthKbps: 38_300,
+      sessions: [],
+    });
+    if (merged === undefined) throw new Error('activité absente');
+    expect(activitySummary(merged, tr)).toBe('1 stream · 1 direct play · 38.3 Mbps');
   });
 });
 

@@ -261,7 +261,11 @@ export function sessionTech(session: ActivitySession, mbpsUnit: string): string 
     .join(' · ');
 }
 
-/** Résumé des lectures en cours : compteurs et débit (LAN · WAN), nuls omis. */
+/**
+ * Résumé des lectures en cours : compteurs et débit, nuls omis. La répartition
+ * LAN · WAN n'est donnée que si elle est connue (les données fusionnées n'ont
+ * que le total : les deux parts y valent 0).
+ */
 export function activitySummary(
   activity: Activity,
   t: (key: string, values?: Record<string, unknown>) => string,
@@ -279,11 +283,13 @@ export function activitySummary(
       ? t('activity.summary.transcode', { count: activity.transcodeCount })
       : null,
     bandwidth && bandwidth.totalKbps > 0
-      ? t('activity.summary.bandwidth', {
-          total: mbpsOf(bandwidth.totalKbps),
-          lan: mbpsOf(bandwidth.lanKbps),
-          wan: mbpsOf(bandwidth.wanKbps),
-        })
+      ? bandwidth.lanKbps + bandwidth.wanKbps > 0
+        ? t('activity.summary.bandwidth', {
+            total: mbpsOf(bandwidth.totalKbps),
+            lan: mbpsOf(bandwidth.lanKbps),
+            wan: mbpsOf(bandwidth.wanKbps),
+          })
+        : `${mbpsOf(bandwidth.totalKbps)} ${t('dashboard.plex.mbps')}`
       : (activity.totalBitrate ?? null),
   ]
     .filter((part): part is string => part !== null && part !== '')
