@@ -373,13 +373,17 @@ function remove(row: ServiceInstance): void {
 </template>
 
 <style scoped>
+/* Interligne explicite : celui du titre d'un volet (1) colle les deux lignes et coupe le bas des lettres. */
 .inst-panel__name {
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.35;
 }
 .inst-panel__subtitle {
+  margin-top: 2px;
   color: rgb(var(--v-theme-muted));
   font-size: 12px;
+  line-height: 1.4;
 }
 .inst-rows {
   margin: 0 -20px;

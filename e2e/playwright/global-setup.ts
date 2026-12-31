@@ -20,6 +20,7 @@ import {
   TMDB_KEY,
   TRUENAS_KEY,
   GLANCES_PASSWORD,
+  GPU_KEY,
   BOOKORBIT_READ_KEY,
   AUDIOBOOKSHELF_READ_KEY,
 } from './specs/env';
@@ -87,6 +88,7 @@ export default async function globalSetup(): Promise<void> {
       truenas: { url: `${MOCKS_URL}/truenas`, apiKey: TRUENAS_KEY },
       // Mot de passe seul : utilisateur `glances` par défaut (ticket #398).
       glances: { url: `${MOCKS_URL}/glances`, password: GLANCES_PASSWORD },
+      gpu: { url: `${MOCKS_URL}/gpu`, apiKey: GPU_KEY },
       // Clé en lecture seule, celle que recommande la documentation (#507).
       bookorbit: { url: `${MOCKS_URL}/bookorbit`, apiKey: BOOKORBIT_READ_KEY },
       // Clé d'un simple utilisateur, celle que recommande la documentation (#616).

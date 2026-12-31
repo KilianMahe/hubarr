@@ -271,6 +271,13 @@ export function probeFor(service: ServiceId, values: ProbeValues): ProbeSpec | n
           headers: JSON_ACCEPT,
         },
       };
+    case 'gpu':
+      if (url === '' || apiKey === '') return null;
+      // `/healthz` est public : la version, elle, exige la clé.
+      return {
+        baseUrl: url,
+        request: { path: '/api/v1/version', headers: { 'x-api-key': apiKey, ...JSON_ACCEPT } },
+      };
     case 'glances': {
       if (url === '') return null;
       // API v5 : un Glances 4 répond 404 (« introuvable »). Utilisateur `glances` par défaut.

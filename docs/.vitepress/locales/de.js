@@ -79,6 +79,7 @@ export default {
           { text: 'Seerr verbinden', link: '/seerr' },
           { text: 'TrueNAS verbinden', link: '/truenas' },
           { text: 'Glances verbinden', link: '/glances' },
+          { text: 'gpu-dashboard verbinden', link: '/gpu-dashboard' },
         ],
       },
       {

@@ -42,7 +42,7 @@ A media stack quickly grows to a dozen services, each with its own interface, pa
 | Requests | **Seerr** (Jellyseerr, Overseerr) |
 | Activity | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex** |
 | Discover | **TMDB** (trends, details, collections, watchlist) |
-| Infrastructure | **TrueNAS** (CPU, memory, network, ZFS pools), **Glances** (resources and containers of a machine) |
+| Infrastructure | **TrueNAS** (CPU, memory, network, ZFS pools), **Glances** (resources and containers of a machine), [**gpu-dashboard**](https://github.com/KilianMahe/gpu-dashboard) (graphics cards of a server) |
 
 ## Features
 

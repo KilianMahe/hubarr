@@ -86,6 +86,8 @@ describe('prepareDatabase', () => {
       'audit_log',
       'glances_metric',
       'glances_metric_hourly',
+      'gpu_metric',
+      'gpu_metric_hourly',
       'host_metric',
       'host_metric_hourly',
       'media_follow',

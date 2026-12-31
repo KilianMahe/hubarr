@@ -50,6 +50,7 @@ const none: DashboardPage['configured'] = {
   prowlarr: false,
   resume: false,
   truenas: false,
+  gpu: false,
   gluetun: false,
   downloads: false,
 };
@@ -96,6 +97,10 @@ describe('widgets du lot 9.2', () => {
     expect(available('resume', { ...none, emby: true })).toBe(false);
     expect(available('resume', { ...none, resume: true })).toBe(true);
     expect(available('truenas', { ...none, truenas: true })).toBe(true);
+    // Carte graphique (Vikunja #308) : admins, gpu-dashboard configuré.
+    expect(available('gpu', none, admin)).toBe(false);
+    expect(available('gpu', { ...none, gpu: true })).toBe(false);
+    expect(available('gpu', { ...none, gpu: true }, admin)).toBe(true);
     expect(available('truenas_network')).toBe(false);
     expect(available('truenas_network', { ...none, truenas: true })).toBe(true);
     expect(available('truenas_disk_io')).toBe(false);

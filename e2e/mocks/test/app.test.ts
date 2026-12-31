@@ -27,6 +27,7 @@ import { NTFY_TOKEN } from '../src/ntfy/routes';
 import { DISCORD_WEBHOOK_PATH, PUSHOVER_APP_TOKEN, PUSHOVER_USER_KEY } from '../src/notify/routes';
 import { TRUENAS_API_KEY } from '../src/truenas/routes';
 import { GLANCES_PASSWORD, GLANCES_USER } from '../src/glances/routes';
+import { GPU_KEY } from '../src/gpu/routes';
 import {
   BOOKORBIT_ADMIN_KEY,
   BOOKORBIT_PERSONAL_KEY,
@@ -94,6 +95,7 @@ describe('buildMocks', () => {
         'oidc',
         'truenas',
         'glances',
+        'gpu',
         'audible',
         'anilist',
         'bookorbit',
@@ -1182,6 +1184,22 @@ describe('faux fournisseur OpenID Connect', () => {
       payload: 'grant_type=authorization_code&code=x',
     });
     expect(wrong.statusCode).toBe(401);
+  });
+});
+
+describe('faux gpu-dashboard', () => {
+  it('exige la clé, sert la version et les cartes', async () => {
+    const get = (url: string, headers: Record<string, string> = {}) =>
+      app.inject({ method: 'GET', url: `/gpu${url}`, headers });
+    const auth = { 'x-api-key': GPU_KEY };
+    expect((await get('/healthz')).statusCode).toBe(200);
+    expect((await get('/api/v1/gpus')).statusCode).toBe(401);
+    expect((await get('/api/v1/version', auth)).json()).toEqual({ version: '0.2.1' });
+    expect((await get('/api/v1/gpus', auth)).json()).toMatchObject({
+      gpus: [{ id: '0000:09:00.0', power: null }],
+      warnings: [],
+    });
+    expect((await app.inject({ method: 'POST', url: '/gpu/__reset' })).statusCode).toBe(200);
   });
 });
 

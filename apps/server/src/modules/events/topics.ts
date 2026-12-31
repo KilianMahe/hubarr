@@ -41,6 +41,7 @@ import { EMPTY_GLUETUN } from '../../integrations/torrents/gluetun';
 import { gluetunClient } from '../torrents/clients';
 import { torrentSummary } from '../torrents/live';
 import { GLANCES_OVERVIEW_KEY } from '../glances/routes';
+import { GPU_OVERVIEW_KEY } from '../gpu/routes';
 import { HOST_OVERVIEW_KEY } from '../host/routes';
 import { TRUENAS_OVERVIEW_KEY } from '../truenas/routes';
 import { sharedUsenetQueue } from '../usenet/routes';
@@ -105,6 +106,7 @@ export function sharedKeysFor(url: string): string[] | 'all' {
   if (path.startsWith('/api/truenas/')) return [TRUENAS_OVERVIEW_KEY];
   if (path.startsWith('/api/hote/')) return [HOST_OVERVIEW_KEY];
   if (path.startsWith('/api/glances/')) return [GLANCES_OVERVIEW_KEY];
+  if (path.startsWith('/api/gpu/')) return [GPU_OVERVIEW_KEY];
   const queue = /^\/api\/medias\/([^/]+)\/(films|series)\//.exec(path);
   if (queue?.[1] && queue[2])
     return [`queue.${queue[2] === 'films' ? 'radarr' : 'sonarr'}.${queue[1]}`];

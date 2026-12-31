@@ -109,6 +109,8 @@ for (const [name, path, ready] of [
   ['Glances', '/glances', 'glances-widgets'],
   ['Glances, processus', '/glances?onglet=processes', 'glances-processes-summary'],
   ['Glances, alertes', '/glances?onglet=alerts', 'glances-alerts-events'],
+  // Vikunja #308.
+  ['Carte graphique', '/gpu', 'gpu-usage'],
   // Ticket #459.
   ['Audible', '/audible', 'audible-follows'],
   ['Audible, sorties', '/audible?onglet=releases', 'audible-releases'],

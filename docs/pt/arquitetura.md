@@ -115,31 +115,33 @@ O **resumo semanal** (`modules/weekly-digest`) tem o seu próprio temporizador, 
 
 SQLite em modo WAL em `HUBARR_DATA_DIR` (`/data/hubarr.db`). Tabelas principais:
 
-| Tabela                  | Conteúdo                                                                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `user`                  | Contas: e-mail, hash argon2id, função, nome, avatar, preferências de apresentação                                                                                        |
-| `user_permission`       | Acesso de uma conta que não é de administrador: serviço, instância Radarr/Sonarr, nível (`read`, `write`)                                                                |
-| `session`               | Sessões: hash SHA-256 do token, dados, expiração deslizante                                                                                                              |
-| `oidc_request`          | Contas de início de sessão único a aguardar a aprovação de um administrador: emissor, sujeito, nome, e-mail, última tentativa                                            |
-| `setting`               | Definições chave-valor em JSON validado (preferências, painel, estado da configuração)                                                                                   |
-| `service_instance`      | Uma linha por serviço ou instância: tipo, slug, nome, URL, credenciais, opções, predefinição, ativação, ordem                                                            |
-| `watchlist_item`        | Lista para ver do TMDB e respetivas notas                                                                                                                                |
-| `anime_mapping`         | Correspondências AniList → TVDB memorizadas no separador Temporada de anime (globais, todas as instâncias do Sonarr), com títulos e temporada                            |
-| `notification_channel`  | Canais de notificação (ntfy, Discord, Pushover, webhook): nome, definições com os respetivos segredos, eventos e prioridades                                             |
-| `notification_log`      | Notificações enviadas nos últimos 30 dias, por canal (estado, motivo de uma falha)                                                                                       |
-| `push_subscription`     | Subscrições web push dos navegadores: conta, endereço push, chaves do navegador, eventos assinalados, última entrega                                                     |
-| `service_sample`        | Verificações de monitorização das últimas 48 horas (alvo, hora, sucesso, latência)                                                                                       |
-| `truenas_metric`        | Medições do TrueNAS (CPU, memória, temperatura), uma por verificação de monitorização, guardadas durante 7 dias                                                          |
-| `host_metric`           | Medições da máquina que executa o Hubarr (CPU, carga, memória, temperatura, rede, contentor do Hubarr), uma por verificação de monitorização, guardadas durante 48 horas |
-| `host_metric_hourly`    | Médias horárias de `host_metric`, guardadas durante 30 dias                                                                                                              |
-| `glances_metric`        | Medições da máquina lidas pelo Glances (CPU, carga, memória, temperatura, rede, todos os contentores), uma por verificação de monitorização, guardadas durante 48 horas  |
-| `glances_metric_hourly` | Médias horárias de `glances_metric`, guardadas durante 30 dias                                                                                                           |
-| `audible_follow`        | Séries e livros da Audible acompanhados por cada conta: tipo, ASIN, mercado, título, última verificação e o seu erro                                                     |
-| `audible_book`          | Volumes conhecidos de cada acompanhamento: ASIN, número, data de lançamento, capa, lançamento já notificado                                                              |
-| `stalled_download`      | Transferências vistas como bloqueadas: primeira deteção, notificada, ignorada, ação automática realizada                                                                 |
-| `storage_sample`        | Ocupação dos volumes (volume, nome, origem, bytes usados e totais), uma leitura por hora, guardadas durante 90 dias                                                      |
-| `service_sample_hourly` | Verificações de monitorização com mais de 48 horas, resumidas por hora, guardadas durante 90 dias                                                                        |
-| `audit_log`             | Registo de atividade: conta, ação, alvo, serviço, resultado, endereço IP, detalhes permitidos (90 dias)                                                                  |
+| Tabela                  | Conteúdo                                                                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`                  | Contas: e-mail, hash argon2id, função, nome, avatar, preferências de apresentação                                                                                           |
+| `user_permission`       | Acesso de uma conta que não é de administrador: serviço, instância Radarr/Sonarr, nível (`read`, `write`)                                                                   |
+| `session`               | Sessões: hash SHA-256 do token, dados, expiração deslizante                                                                                                                 |
+| `oidc_request`          | Contas de início de sessão único a aguardar a aprovação de um administrador: emissor, sujeito, nome, e-mail, última tentativa                                               |
+| `setting`               | Definições chave-valor em JSON validado (preferências, painel, estado da configuração)                                                                                      |
+| `service_instance`      | Uma linha por serviço ou instância: tipo, slug, nome, URL, credenciais, opções, predefinição, ativação, ordem                                                               |
+| `watchlist_item`        | Lista para ver do TMDB e respetivas notas                                                                                                                                   |
+| `anime_mapping`         | Correspondências AniList → TVDB memorizadas no separador Temporada de anime (globais, todas as instâncias do Sonarr), com títulos e temporada                               |
+| `notification_channel`  | Canais de notificação (ntfy, Discord, Pushover, webhook): nome, definições com os respetivos segredos, eventos e prioridades                                                |
+| `notification_log`      | Notificações enviadas nos últimos 30 dias, por canal (estado, motivo de uma falha)                                                                                          |
+| `push_subscription`     | Subscrições web push dos navegadores: conta, endereço push, chaves do navegador, eventos assinalados, última entrega                                                        |
+| `service_sample`        | Verificações de monitorização das últimas 48 horas (alvo, hora, sucesso, latência)                                                                                          |
+| `truenas_metric`        | Medições do TrueNAS (CPU, memória, temperatura), uma por verificação de monitorização, guardadas durante 7 dias                                                             |
+| `host_metric`           | Medições da máquina que executa o Hubarr (CPU, carga, memória, temperatura, rede, contentor do Hubarr), uma por verificação de monitorização, guardadas durante 48 horas    |
+| `host_metric_hourly`    | Médias horárias de `host_metric`, guardadas durante 30 dias                                                                                                                 |
+| `glances_metric`        | Medições da máquina lidas pelo Glances (CPU, carga, memória, temperatura, rede, todos os contentores), uma por verificação de monitorização, guardadas durante 48 horas     |
+| `glances_metric_hourly` | Médias horárias de `glances_metric`, guardadas durante 30 dias                                                                                                              |
+| `gpu_metric`            | Medições de cada placa gráfica lida pelo gpu-dashboard (utilização, vídeo, memória, temperatura, consumo), uma por verificação da monitorização, guardadas durante 48 horas |
+| `gpu_metric_hourly`     | Médias horárias de `gpu_metric`, guardadas durante 30 dias                                                                                                                  |
+| `audible_follow`        | Séries e livros da Audible acompanhados por cada conta: tipo, ASIN, mercado, título, última verificação e o seu erro                                                        |
+| `audible_book`          | Volumes conhecidos de cada acompanhamento: ASIN, número, data de lançamento, capa, lançamento já notificado                                                                 |
+| `stalled_download`      | Transferências vistas como bloqueadas: primeira deteção, notificada, ignorada, ação automática realizada                                                                    |
+| `storage_sample`        | Ocupação dos volumes (volume, nome, origem, bytes usados e totais), uma leitura por hora, guardadas durante 90 dias                                                         |
+| `service_sample_hourly` | Verificações de monitorização com mais de 48 horas, resumidas por hora, guardadas durante 90 dias                                                                           |
+| `audit_log`             | Registo de atividade: conta, ação, alvo, serviço, resultado, endereço IP, detalhes permitidos (90 dias)                                                                     |
 
 As migrações SQL (Drizzle) são executadas **no arranque**, após uma cópia `hubarr.db.bak`. O servidor recusa-se a arrancar com uma base de dados mais recente do que ele próprio (downgrade) ou com uma base de dados estranha.
 

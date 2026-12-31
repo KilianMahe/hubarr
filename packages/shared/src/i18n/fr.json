@@ -107,7 +107,8 @@
       "books": "Livres",
       "weekly_digest": "Résumé de la semaine",
       "glances": "Glances",
-      "audible": "Audible"
+      "audible": "Audible",
+      "gpu": "Carte graphique"
     },
     "mobile": {
       "more": "Plus",
@@ -900,7 +901,8 @@
           "bookorbit_stats": "Série de jours de lecture, temps de lecture de la semaine et lecture par jour de votre compte BookOrbit (clé personnelle du Profil).",
           "audiobookshelf_recent": "Livres audio récemment ajoutés à Audiobookshelf.",
           "audiobookshelf_listening": "Livres audio en cours d’écoute sur Audiobookshelf.",
-          "audiobookshelf_stats": "Série de jours d’écoute, temps d’écoute de la semaine et écoute par jour de votre compte Audiobookshelf (clé personnelle du Profil)."
+          "audiobookshelf_stats": "Série de jours d’écoute, temps d’écoute de la semaine et écoute par jour de votre compte Audiobookshelf (clé personnelle du Profil).",
+          "gpu": "Utilisation, mémoire, température, encodage et décodage vidéo de chaque carte."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Aperçu"
@@ -1148,6 +1150,14 @@
       "week": "7 derniers jours",
       "daily": "Écoute par jour · {days} j",
       "daily_label": "Écoute par jour sur 30 jours : {days}"
+    },
+    "gpu": {
+      "title": "Carte graphique",
+      "cta": "Détails",
+      "unreachable": "Mesures de la carte graphique indisponibles.",
+      "usage_short": "GPU",
+      "memory_short": "VRAM",
+      "temperature_short": "Temp."
     }
   },
   "tautulli": {
@@ -1669,7 +1679,8 @@
         "glances": "Système et conteneurs (via Glances)",
         "audible": "Suivi des sorties de livres audio (catalogue public, sans clé)",
         "bookorbit": "Bibliothèque de lecture : ebooks et livres audio (via BookOrbit)",
-        "audiobookshelf": "Bibliothèque de livres audio (via Audiobookshelf, en lecture)"
+        "audiobookshelf": "Bibliothèque de livres audio (via Audiobookshelf, en lecture)",
+        "gpu": "Cartes graphiques (via gpu-dashboard)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Afficher dans le menu latéral",
@@ -2347,6 +2358,10 @@
         "github_release": {
           "label": "Nouvelle release GitHub",
           "hint": "Un dépôt suivi dans Releases GitHub a publié une nouvelle release."
+        },
+        "gpu_alert": {
+          "label": "Alerte de la carte graphique",
+          "hint": "Température au-dessus du seuil (page Carte graphique)."
         }
       },
       "saved": "Canal enregistré",
@@ -8378,6 +8393,10 @@
       "github_release": {
         "title": "{repo} {tag} publiée",
         "message": "{name}\nNouvelle release de {repo} sur GitHub."
+      },
+      "gpu_alert": {
+        "title": "Alerte de la carte graphique",
+        "message": "{message}"
       }
     },
     "actions": {
@@ -8410,6 +8429,9 @@
     "link": {
       "audible": "Ouvrir sur Audible",
       "github": "Ouvrir sur GitHub"
+    },
+    "gpu": {
+      "temperature": "{name} à {value} °C depuis {minutes} min (seuil {threshold} °C)."
     }
   },
   "monitoring": {
@@ -10305,6 +10327,59 @@
         "importing": "Import en cours",
         "import_failed": "Échec de l'import"
       }
+    }
+  },
+  "gpu": {
+    "title": "Carte graphique",
+    "driver": "Pilote {version}",
+    "empty": {
+      "title": "Aucune carte graphique",
+      "text": "gpu-dashboard répond, mais n'a trouvé aucune carte sur le serveur."
+    },
+    "error": {
+      "title": "Mesures indisponibles",
+      "network": "gpu-dashboard ne répond pas : vérifiez son adresse et que son conteneur tourne.",
+      "timeout": "gpu-dashboard a mis trop de temps à répondre.",
+      "auth": "gpu-dashboard a refusé la clé d'API.",
+      "protocol": "gpu-dashboard a envoyé une réponse inattendue.",
+      "stale": "gpu-dashboard répond, mais ne lit plus les cartes depuis plusieurs minutes : consultez les journaux de son conteneur."
+    },
+    "usage": "Utilisation",
+    "encoder": "Encodage",
+    "decoder": "Décodage",
+    "video": "Vidéo",
+    "memory": {
+      "title": "Mémoire vidéo",
+      "used": "Utilisée",
+      "free": "Libre",
+      "total": "Totale"
+    },
+    "state": {
+      "title": "État"
+    },
+    "temperature": "Température",
+    "fan": "Ventilateur",
+    "power": "Consommation",
+    "clock_core": "Fréquence GPU",
+    "clock_memory": "Fréquence mémoire",
+    "unit": {
+      "rpm": "{value} tr/min",
+      "watts": "{value} W",
+      "megahertz": "{value} MHz"
+    },
+    "power_of": "{value} W sur {limit} W",
+    "card": "Carte affichée",
+    "metric": {
+      "utilization": "Utilisation",
+      "video": "Vidéo",
+      "memory": "Mémoire",
+      "temperature": "Température",
+      "power": "Consommation"
+    },
+    "settings": {
+      "title": "Réglages de la carte graphique",
+      "description": "Une notification « Alerte de la carte graphique » part quand une carte reste au-dessus de cette température pendant la durée choisie.",
+      "saved": "Réglages de la carte graphique enregistrés"
     }
   }
 }

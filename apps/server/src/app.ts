@@ -104,6 +104,7 @@ import {
 import { PlexLanguageService } from './modules/plex-languages/service';
 import { OrphanService } from './modules/orphans/service';
 import { glancesRoutes } from './modules/glances/routes';
+import { gpuRoutes } from './modules/gpu/routes';
 import { AnimeSeasonProgressStore } from './modules/anime-season/progress';
 import { animeSeasonRoutes } from './modules/anime-season/routes';
 import { audibleRoutes } from './modules/audible/routes';
@@ -112,6 +113,7 @@ import { AudibleService } from './modules/audible/service';
 import { AudiobookAutoSearch } from './modules/audiobooks/auto-search';
 import { AudiobookImportWatcher } from './modules/audiobooks/watcher';
 import { GlancesService } from './modules/glances/service';
+import { GpuService } from './modules/gpu/service';
 import { hostRoutes } from './modules/host/routes';
 import { HostService } from './modules/host/service';
 import { trueNasRoutes } from './modules/truenas/routes';
@@ -193,6 +195,8 @@ declare module 'fastify' {
     host: HostService;
     /** Machine lue par Glances : aperçu, conteneurs, mesures (ticket #398). */
     glances: GlancesService;
+    /** Cartes graphiques lues par gpu-dashboard : aperçu, mesures, alertes (Vikunja #308). */
+    gpu: GpuService;
     /** Prévision du stockage : relevé horaire des volumes, tendance, notification (lot 38). */
     storage: StorageForecaster;
     /** Résumé de la semaine : envoi hebdomadaire de la notification (lot 39). */
@@ -360,6 +364,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
   app.decorate('glances', new GlancesService(app, options.now ? { now: options.now } : {}));
+  app.decorate('gpu', new GpuService(app, options.now ? { now: options.now } : {}));
   app.decorate('storage', new StorageForecaster(app, options.now ? { now: options.now } : {}));
   app.decorate('downloadsDone', new DownloadCompletionTracker(app));
   app.decorate('stalled', new StalledWatcher(app, options.now ? { now: options.now } : {}));
@@ -494,6 +499,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   void app.register(trueNasRoutes);
   void app.register(hostRoutes);
   void app.register(glancesRoutes);
+  void app.register(gpuRoutes);
   void app.register(audibleRoutes);
   void app.register(audiobooksAdminRoutes);
   void app.register(logsRoutes);

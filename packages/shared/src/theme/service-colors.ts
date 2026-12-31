@@ -42,6 +42,7 @@ export const SERVICE_COLORS: Record<ServiceId, { dark: string; light: string }> 
   tmdb: { dark: '#22d3ee', light: '#0e7490' },
   truenas: { dark: '#38bdf8', light: '#0369a1' },
   glances: { dark: '#34d399', light: '#047857' },
+  gpu: { dark: '#a3e635', light: '#4d7c0f' },
   audible: { dark: '#fb923c', light: '#c2410c' },
 };
 

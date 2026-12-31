@@ -66,6 +66,8 @@ export const dashboardPageSchema = z.object({
     truenas: z.boolean(),
     /** Glances (ticket #398) : machine du widget « Charge du serveur » sans TrueNAS. */
     glances: z.boolean().optional(),
+    /** gpu-dashboard (Vikunja #308) : widget « Carte graphique ». */
+    gpu: z.boolean().optional(),
     /** BookOrbit (#507) : widgets « Livres récents », « Lecture en cours » et tuile des Indicateurs. */
     bookorbit: z.boolean().optional(),
     /**

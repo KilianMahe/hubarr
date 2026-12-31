@@ -25,6 +25,7 @@ import AudiobookshelfListeningCard from './cards/AudiobookshelfListeningCard.vue
 import AudiobookshelfRecentCard from './cards/AudiobookshelfRecentCard.vue';
 import BookorbitReadingCard from './cards/BookorbitReadingCard.vue';
 import BookorbitRecentCard from './cards/BookorbitRecentCard.vue';
+import GpuCard from './cards/GpuCard.vue';
 import DisksCard from './cards/DisksCard.vue';
 import DownloadsCard from './cards/DownloadsCard.vue';
 import HealthCard from './cards/HealthCard.vue';
@@ -283,6 +284,12 @@ export const HOME_WIDGET_DEFS: Record<HomeWidgetId, HomeWidgetDef> = {
     labelKey: 'dashboard.audiobookshelf.listening_title',
     available: (c) => c.audiobookshelf === true,
   },
+  // Vikunja #308 : cartes graphiques lues par gpu-dashboard, réservé aux admins comme leur page.
+  gpu: {
+    component: GpuCard,
+    labelKey: 'dashboard.gpu.title',
+    available: (c) => c.gpu === true,
+  },
   // #619 : statistiques d'écoute (onglet « Mon Audiobookshelf ») : clé personnelle du compte.
   audiobookshelf_stats: {
     component: personalStats('audiobookshelf'),
@@ -357,6 +364,7 @@ export const HOME_WIDGET_GROUP: Record<HomeWidgetId, HomeWidgetGroup> = {
   notifications: 'monitoring',
   storage_forecast: 'monitoring',
   server_load: 'monitoring',
+  gpu: 'monitoring',
   bookorbit_recent: 'books',
   bookorbit_reading: 'books',
   bookorbit_stats: 'books',
@@ -384,7 +392,7 @@ export const HOME_WIDGET_GROUP_SERVICES: Record<HomeWidgetGroup, readonly Servic
   books: ['bookorbit', 'audiobookshelf'],
   requests: ['seerr'],
   discover: ['tmdb'],
-  monitoring: ['truenas'],
+  monitoring: ['truenas', 'gpu'],
 };
 
 /**

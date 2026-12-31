@@ -4,6 +4,18 @@ All notable changes to Hubarr are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-31
+
+### Added
+
+- **Graphics card**: a new page for administrators shows the graphics cards of a server read by [gpu-dashboard](https://github.com/KilianMahe/gpu-dashboard) (NVIDIA, AMD and Intel): usage, video encoding and decoding, video memory, temperature, fan, power and clocks, with a history over 24 hours, 7 days or 30 days. Set it up in **Settings → External services → gpu-dashboard**.
+- Dashboard: a **Graphics card** widget, for administrators.
+- Notifications: a **Graphics card alert** is sent when a card stays above the temperature you choose (85 °C for 10 minutes by default).
+
+### Fixed
+
+- Settings, **External services**: the name and the description of a service are no longer stuck together, and the bottom of the letters of the description is no longer cut off.
+
 ## [2.12.0] - 2026-12-30
 
 ### Added
@@ -692,7 +704,8 @@ First public release.
 - Bilingual **documentation** embedded and served at `/docs`: user guide, service pages, functional overview, technical architecture.
 - Single **Docker image** published on Docker Hub (`naroner/hubarr`): the server never runs as root, file ownership configurable (`PUID`, `PGID`), health check; database migrations at startup with a prior backup; the installed PWA only updates with the image.
 
-[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.12.0...main
+[Unreleased]: https://github.com/KilianMahe/hubarr/compare/v2.13.0...main
+[2.13.0]: https://github.com/KilianMahe/hubarr/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/KilianMahe/hubarr/compare/v2.11.2...v2.12.0
 [2.11.2]: https://github.com/KilianMahe/hubarr/compare/v2.11.1...v2.11.2
 [2.11.1]: https://github.com/KilianMahe/hubarr/compare/v2.11.0...v2.11.1

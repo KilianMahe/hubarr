@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Tuiles de jauge des widgets de l'accueil (TrueNAS, Carte graphique) : titre,
+   sous-titre, visuel (anneau ou donut) puis liste. Tout est sous
+   `.gauge-tiles`, pour passer devant les styles `scoped` du donut. */
+/* Tuiles bordées comme les indicateurs ; autant par ligne que la largeur le permet. */
+.gauge-tiles {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+.gauge-tiles .gauge-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+  padding: 12px 16px 16px;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 12px;
+}
+.gauge-tiles .gauge-tile__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.gauge-tiles .gauge-tile__subtitle {
+  margin: 2px 0 12px;
+  font-size: 0.75rem;
+}
+/* Visuel puis liste, le tout centré dans la place restante (tuiles d'une même
+   ligne de même hauteur). */
+.gauge-tiles .gauge-tile__visual {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: auto 0;
+}
+.gauge-tiles .gauge-tile__gauge {
+  align-self: center;
+}
+/* Tuile large : visuel à gauche, liste à droite (case de deux rangées). */
+@container (min-width: 230px) {
+  .gauge-tiles .gauge-tile__visual {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+  .gauge-tiles .gauge-tile__visual > .gauge-facts {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .gauge-tiles .gauge-tile__donut {
+    align-items: center;
+  }
+  .gauge-tiles .gauge-tile__donut .donut__legend {
+    flex: 1 1 auto;
+  }
+}
+/* Donut et légende empilés : la tuile est étroite. */
+.gauge-tiles .gauge-tile__donut {
+  align-items: stretch;
+}
+.gauge-tiles .gauge-tile__donut svg {
+  align-self: center;
+}
+.gauge-tiles .gauge-tile__donut .donut__legend {
+  /* La base de 140 px de la légende deviendrait sa hauteur en colonne. */
+  flex: none;
+  font-size: 0.75rem;
+}
+/* Liste au format de la légende du donut : libellé à gauche, valeur à droite. */
+.gauge-tiles .gauge-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.75rem;
+}
+.gauge-tiles .gauge-facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.gauge-tiles .gauge-facts dt {
+  flex: none;
+}
+.gauge-tiles .gauge-facts dd {
+  min-width: 0;
+  margin: 0 0 0 auto;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -83,6 +83,8 @@ export const HOME_EXTRA_WIDGETS = [
   'audiobookshelf_listening',
   // Statistiques d'écoute (#619, Audiobookshelf).
   'audiobookshelf_stats',
+  // Carte graphique (Vikunja #308, gpu-dashboard, admins).
+  'gpu',
 ] as const;
 
 /**
@@ -134,6 +136,7 @@ export const HOME_ADMIN_WIDGETS = [
   'reclaimable',
   'indexer_stats',
   'server_load',
+  'gpu',
 ] as const satisfies readonly HomeWidgetId[];
 
 export function isHomeAdminWidget(id: HomeWidgetId): boolean {
@@ -228,6 +231,7 @@ export const HOME_WIDGET_SIZES: Record<HomeWidgetId, HomeWidgetSize> = {
   audiobookshelf_listening: size([4, 12, 6], [1, 4, 2], ROW),
   // Comme les statistiques de lecture de BookOrbit.
   audiobookshelf_stats: size([4, 12, 6], [1, 4, 2]),
+  gpu: size([3, 12, 6], [1, 4, 2], COMPACT),
 };
 
 const homeWidgetSchema = z.enum(HOME_WIDGETS);

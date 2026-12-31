@@ -671,6 +671,45 @@ export const glancesMetricsHourly = sqliteTable('glances_metric_hourly', {
 });
 
 /**
+ * Mesures des cartes graphiques lues par gpu-dashboard (Vikunja #308), une par
+ * carte (adresse PCI) et par passage du monitoring : utilisation, encodage,
+ * décodage et moteur vidéo (%), mémoire (octets), température (°C),
+ * consommation (W). Gardées 48 h, puis cumulées par heure
+ * (`gpu_metric_hourly`), gardées 30 jours.
+ */
+const gpuMetricColumns = {
+  utilization: real('utilization'),
+  encoder: real('encoder'),
+  decoder: real('decoder'),
+  video: real('video'),
+  memoryUsed: integer('memory_used'),
+  temperature: real('temperature'),
+  power: real('power'),
+};
+
+export const gpuMetrics = sqliteTable(
+  'gpu_metric',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    gpu: text('gpu').notNull(),
+    ...gpuMetricColumns,
+  },
+  (table) => [index('gpu_metric_at_idx').on(table.at)],
+);
+
+export const gpuMetricsHourly = sqliteTable(
+  'gpu_metric_hourly',
+  {
+    gpu: text('gpu').notNull(),
+    hour: integer('hour').notNull(),
+    samples: integer('samples').notNull(),
+    ...gpuMetricColumns,
+  },
+  (table) => [primaryKey({ columns: [table.gpu, table.hour] })],
+);
+
+/**
  * Occupation des volumes (lot 38) : une mesure par heure et par volume
  * (`arr:<point de montage>`, `truenas:<pool>`), gardée 90 jours.
  */

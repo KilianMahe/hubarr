@@ -8,7 +8,7 @@
 //   BookOrbit, même principe), Audible ; Maintenance pour les
 //   admins (onglets Nettoyage et Fichiers orphelins) ;
 // - PIPELINE : Téléchargements (page unifiée), Indexeurs, Sous-titres, Activité ;
-// - INFRASTRUCTURE : TrueNAS, Glances et Hôte (admins) ; Services (page Monitoring, compteur des
+// - INFRASTRUCTURE : TrueNAS, Glances, Carte graphique et Hôte (admins) ; Services (page Monitoring, compteur des
 //   services qui répondent) pour les admins.
 // Un groupe qui ne garde qu'une entrée devient un lien direct vers elle.
 // Chaque compte peut ensuite réordonner et masquer sections et entrées de son
@@ -36,6 +36,7 @@ import {
   msHomeFill,
   msInbox,
   msLibraryMusic,
+  msMemory,
   msMenuBook,
   msMonitorHeart,
   msMovie,
@@ -375,9 +376,12 @@ export function buildDrawerSections(
   // Machine lue par Glances (admins, service configuré, ticket #398).
   const glances =
     options.admin === true ? single('glances', 'sidebar.nav.glances', msViewModule) : null;
+  // Cartes graphiques lues par gpu-dashboard (admins, service configuré, Vikunja #308).
+  const gpu = options.admin === true ? single('gpu', 'sidebar.nav.gpu', msMemory) : null;
   const infrastructureShown = present([
     single('truenas', 'sidebar.nav.truenas', msDns),
     glances,
+    gpu,
     host,
     monitoring,
   ]);

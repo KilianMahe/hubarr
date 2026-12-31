@@ -78,6 +78,7 @@ export default {
           { text: 'Collegare Seerr', link: '/seerr' },
           { text: 'Collegare TrueNAS', link: '/truenas' },
           { text: 'Collegare Glances', link: '/glances' },
+          { text: 'Collegare gpu-dashboard', link: '/gpu-dashboard' },
         ],
       },
       {

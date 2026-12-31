@@ -18,6 +18,7 @@
 // - Relevé horaire de l'occupation des volumes (`app.storage`, lot 38).
 // - Mesures de l'hôte et leurs alertes (`app.host`, ticket #397).
 // - Mesures de la machine lue par Glances (`app.glances`, ticket #398).
+// - Mesures et alertes des cartes graphiques (`app.gpu`, Vikunja #308).
 
 import {
   INSTANCE_TYPES,
@@ -260,6 +261,8 @@ export class ServiceMonitor {
     await this.#step('host', () => app.host.tick());
     // Mesures de la machine lue par Glances (ticket #398).
     await this.#step('glances', () => app.glances.tick());
+    // Mesures et alertes des cartes graphiques lues par gpu-dashboard (Vikunja #308).
+    await this.#step('gpu', () => app.gpu.tick());
     // Relevé horaire des volumes et prévision du stockage (lot 38).
     await this.#step('storage', () => app.storage.tick());
   }

@@ -44,7 +44,7 @@ Une stack média compte vite une dizaine de services, chacun avec son interface,
 | Demandes | **Seerr** (Jellyseerr, Overseerr) |
 | Activité | **Tautulli** (Plex), **Tracearr**, **Emby**, **Jellyfin**, **Plex** |
 | Découverte | **TMDB** (tendances, fiches, collections, watchlist) |
-| Infrastructure | **TrueNAS** (processeur, mémoire, réseau, pools ZFS), **Glances** (ressources et conteneurs d’une machine) |
+| Infrastructure | **TrueNAS** (processeur, mémoire, réseau, pools ZFS), **Glances** (ressources et conteneurs d’une machine), [**gpu-dashboard**](https://github.com/KilianMahe/gpu-dashboard) (cartes graphiques d’un serveur) |
 
 ## Fonctionnalités
 

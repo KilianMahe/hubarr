@@ -393,6 +393,7 @@ export * from './schemas/search';
 export * from './schemas/dashboard';
 export * from './schemas/home-layout';
 export * from './schemas/glances';
+export * from './schemas/gpu';
 export * from './schemas/book-groups';
 export * from './schemas/bookorbit';
 export * from './schemas/audiobookshelf';

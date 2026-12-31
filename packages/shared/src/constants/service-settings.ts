@@ -254,6 +254,14 @@ export const SERVICE_SETTINGS = {
     toggleable: true,
     testable: true,
   },
+  // gpu-dashboard (Vikunja #308) : clé d'API de `GPU_DASHBOARD_API_KEY`.
+  gpu: {
+    label: 'gpu-dashboard',
+    fields: [URL('http://192.168.1.10:7090'), API_KEY()],
+    required: ['url', 'apiKey'],
+    toggleable: true,
+    testable: true,
+  },
   // Audible (#459) : catalogue public, ni URL ni clé ; marché par défaut et
   // intervalle du relevé dans les réglages propres au service (`audible`).
   audible: {
@@ -307,7 +315,7 @@ export const SETTINGS_SERVICE_GROUPS = [
     labelKey: 'admin.services.group.monitoring',
     ids: ['tautulli', 'tracearr', 'emby', 'jellyfin', 'plex', 'bazarr'],
   },
-  { labelKey: 'admin.services.group.infrastructure', ids: ['truenas', 'glances'] },
+  { labelKey: 'admin.services.group.infrastructure', ids: ['truenas', 'glances', 'gpu'] },
 ] as const satisfies readonly { labelKey: string; ids: readonly ServiceId[] }[];
 
 /**

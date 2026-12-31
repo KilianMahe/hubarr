@@ -20,6 +20,7 @@ export const NOTIFICATION_EVENTS = [
   'auto_action',
   'truenas_alert',
   'host_alert',
+  'gpu_alert',
   'seerr_request',
   'bookorbit_request',
   'bookorbit_request_available',
@@ -122,6 +123,14 @@ export const NOTIFICATION_EVENT_SPECS: Record<NotificationEvent, NotificationEve
   // Page Hôte (ticket #397) : processeur, mémoire ou température au-dessus du
   // seuil pendant N minutes, volume presque plein.
   host_alert: {
+    priority: 4,
+    enabled: true,
+    severity: 'warning',
+    tags: ['warning'],
+    repeatMinutes: 6 * 60,
+  },
+  // Page Carte graphique (Vikunja #308) : température au-dessus du seuil pendant N minutes.
+  gpu_alert: {
     priority: 4,
     enabled: true,
     severity: 'warning',

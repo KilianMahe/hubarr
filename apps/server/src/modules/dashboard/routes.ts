@@ -287,6 +287,7 @@ export const dashboardRoutes: FastifyPluginAsync<DashboardRoutesOptions> = async
           ),
           truenas: configured('truenas'),
           glances: configured('glances'),
+          gpu: configured('gpu'),
           bookorbit: configured('bookorbit'),
           myBookorbit: personalStatsAvailable(
             instance.db,

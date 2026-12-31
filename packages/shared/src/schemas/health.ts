@@ -38,6 +38,7 @@ export const HEALTH_FLAT_SERVICES = [
   'bazarr',
   'truenas',
   'glances',
+  'gpu',
 ] as const satisfies readonly ServiceId[];
 
 /**

@@ -78,6 +78,7 @@ export default {
           { text: 'Ligar o Seerr', link: '/seerr' },
           { text: 'Ligar o TrueNAS', link: '/truenas' },
           { text: 'Ligar o Glances', link: '/glances' },
+          { text: 'Ligar o gpu-dashboard', link: '/gpu-dashboard' },
         ],
       },
       {

@@ -8,7 +8,7 @@
 // - BIBLIOTHÈQUES : Films, Séries, Musique, Livres, Audible (une ligne par instance),
 //   Maintenance pour les admins ;
 // - PIPELINE : Téléchargements, Indexeurs, Sous-titres, Activité ;
-// - INFRASTRUCTURE : TrueNAS, Glances, Hôte et Services (admins).
+// - INFRASTRUCTURE : TrueNAS, Glances, Carte graphique, Hôte et Services (admins).
 // Le menu du compte (préférence `sidebar`, ticket #408) s'applique comme sur
 // PC : sections dans l'ordre choisi, entrées réordonnées, sections et entrées
 // masquées retirées. Une section vide disparaît. Les services non activés,

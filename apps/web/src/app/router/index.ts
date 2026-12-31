@@ -1154,6 +1154,13 @@ export const routes: RouteRecordRaw[] = [
           titleKey: 'glances.title',
         },
       },
+      // Carte graphique (Vikunja #308, admins) : cartes lues par gpu-dashboard.
+      {
+        path: 'gpu',
+        name: 'gpu',
+        component: () => import('../../features/gpu/GpuView.vue'),
+        meta: { serviceIndex: true, service: 'gpu', requiresAdmin: true, titleKey: 'gpu.title' },
+      },
       // Activité (lot 9 de la refonte Cinéma) : une seule page à onglets pour
       // Tracearr, Tautulli, Plex, Emby et Jellyfin, et « Mon BookOrbit »
       // (#527) (`activity-nav.ts`) ; la vue ramène un onglet fermé au compte au premier qu'il peut voir.

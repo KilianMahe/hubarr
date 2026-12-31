@@ -44,6 +44,7 @@ describe('gabarits des widgets', () => {
       'indexer_stats',
       'server_load',
       'request_tracking',
+      'gpu',
       // Listes avec un rendu S, L par défaut (tickets #587 et #588).
       'plex',
       'storage_forecast',

@@ -82,6 +82,7 @@ export const MENU_ENTRY_KEY: Record<ServiceId | (typeof INTERNAL_FEATURES)[numbe
   bazarr: 'sidebar.nav.subtitles',
   truenas: 'sidebar.nav.truenas',
   glances: 'sidebar.nav.glances',
+  gpu: 'sidebar.nav.gpu',
   // BookOrbit : pages de la famille Livres (#508), widgets de l'accueil (#507).
   bookorbit: 'sidebar.nav.books',
   // Audiobookshelf (#616) : famille Livres, comme BookOrbit.

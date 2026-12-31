@@ -34,6 +34,8 @@ export const SETTING_KEYS = {
   host: 'host',
   /** Page Glances (`modules/glances`) : nom affiché, interfaces masquées. */
   glances: 'glances',
+  /** Seuil des alertes des cartes graphiques (`modules/gpu`). */
+  gpu: 'gpu',
   /** Service Audible (`modules/audible`, #459) : marché par défaut, intervalle du relevé. */
   audible: 'audible',
   /** Chaîne « Livres audio » (`modules/audiobooks`, #510) : tag Prowlarr, client, catégories, langues. */

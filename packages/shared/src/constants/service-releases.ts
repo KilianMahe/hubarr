@@ -36,6 +36,7 @@ export const SERVICE_RELEASE_SOURCES: Partial<Record<ServiceId, ReleaseSource>> 
   seerr: { repo: 'seerr-team/seerr' },
   tracearr: { repo: 'connorgallopo/Tracearr' },
   glances: { repo: 'nicolargo/glances' },
+  gpu: { repo: 'KilianMahe/gpu-dashboard' },
   bookorbit: { repo: 'bookorbit/bookorbit' },
   audiobookshelf: { repo: 'advplyr/audiobookshelf' },
 };

@@ -39,6 +39,8 @@ export const NOTIFICATION_EVENT_AUDIENCE: Record<NotificationEvent, Notification
   truenas_alert: { services: ['truenas'], level: 'read' },
   // Machine qui héberge Hubarr : supervision.
   host_alert: 'admin',
+  // Cartes graphiques (page réservée aux admins) : supervision.
+  gpu_alert: 'admin',
   seerr_request: { services: ['seerr'], level: 'write' },
   // Demandes de livres BookOrbit (#509) : nouvelles pour qui peut décider, disponibles pour les lecteurs.
   bookorbit_request: { services: ['bookorbit'], level: 'write' },

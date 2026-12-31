@@ -48,6 +48,7 @@ const WIDGETS: [id: string, w: number, hMin: number, hMax: number, m: MobileSize
   ['indexer_stats', 6, 1, 5, ['s', 'm', 'l']],
   ['request_tracking', 6, 1, 5, ['s', 'm', 'l']],
   ['server_load', 6, 1, 4, ['s', 'm', 'l']],
+  ['gpu', 6, 1, 4, ['s', 'm', 'l']],
   ['bookorbit_recent', 6, 2, 3, ['m', 'l']],
   ['bookorbit_reading', 6, 1, 4, ['m', 'l']],
   ['bookorbit_stats', 6, 1, 4, ['m', 'l']],

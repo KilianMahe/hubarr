@@ -32,6 +32,8 @@ export const SERVICES = {
   tmdb: { family: 'others', multiInstance: false },
   truenas: { family: 'others', multiInstance: false },
   glances: { family: 'others', multiInstance: false },
+  // Cartes graphiques lues par gpu-dashboard (Vikunja #308).
+  gpu: { family: 'others', multiInstance: false },
   // Catalogue public d'Audible (#459) : sans URL ni clé, suivis par compte.
   audible: { family: 'others', multiInstance: false },
 } as const satisfies Record<string, { family: ServiceFamily; multiInstance: boolean }>;

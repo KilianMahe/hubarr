@@ -33,6 +33,9 @@ import {
 import { vFit } from '../../../app/fit';
 import { isOneRow, useWidgetSize } from '../widget-size';
 import DashCard from './DashCard.vue';
+import MeterRails from './MeterRails.vue';
+import type { MeterRail } from './meter-rails';
+import './gauge-tiles.css';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -57,23 +60,13 @@ const memory = computed<DonutSegment[]>(() => {
 
 const size = useWidgetSize();
 const compact = computed(() => isOneRow(size.value));
-interface Rail {
-  key: string;
-  label: string;
-  /** Nom accessible et infobulle, quand le libellé court ne suffit pas. */
-  title?: string;
-  percent: number | null;
-  /** Teinte d'alerte au-delà des seuils (`meterTone`) ; sinon la couleur principale. */
-  alert?: boolean;
-}
-
 /** Rails de la case compacte : processeur, mémoire utilisée et pool le plus rempli (%). */
 const rails = computed(() => {
   const value = data.value;
   if (!value) return [];
   const { used, total } = value.memory;
   const fullest = fullestPool(value.pools);
-  const list: Rail[] = [
+  const list: (Omit<MeterRail, 'color'> & { alert?: boolean })[] = [
     { key: 'cpu', label: t('dashboard.truenas.cpu'), percent: value.cpu.usage },
     {
       key: 'ram',
@@ -87,6 +80,7 @@ const rails = computed(() => {
       label: t('dashboard.truenas.disk'),
       ...(fullest && { title: t('dashboard.truenas.disk_pool', { pool: fullest.pool.name }) }),
       percent: fullest?.percent ?? null,
+      // Teinte d'alerte au-delà des seuils (`meterTone`) ; sinon la couleur principale.
       alert: true,
     });
   }
@@ -183,53 +177,28 @@ function statusText(status: string): string {
     <p v-if="data && data.error !== null" class="dash-card__empty text-body-medium text-muted">
       {{ t('dashboard.truenas.unreachable') }}
     </p>
-    <ul v-else-if="data && compact" class="nas-rails" data-test="truenas-mini">
-      <li
-        v-for="rail in rails"
-        :key="rail.key"
-        :title="rail.title"
-        :data-test="`truenas-rail-${rail.key}`"
-      >
-        <span class="nas-rails__label">{{ rail.label }}</span>
-        <span
-          class="nas-rails__track"
-          v-bind="
-            rail.percent === null
-              ? {}
-              : {
-                  role: 'meter',
-                  'aria-valuemin': 0,
-                  'aria-valuemax': 100,
-                  'aria-valuenow': rail.percent,
-                }
-          "
-          :aria-label="rail.title ?? rail.label"
-          ><span
-            :class="`bg-${rail.color}`"
-            :data-tone="rail.color"
-            :style="{ width: `${rail.percent ?? 0}%` }"
-        /></span>
-        <span class="nas-rails__value num">{{
-          rail.percent === null ? '—' : `${rail.percent} %`
-        }}</span>
-      </li>
-    </ul>
-    <div v-else-if="data" v-fit class="nas-tiles">
-      <section class="nas-tile" data-test="truenas-cpu">
-        <h3 class="nas-tile__title">{{ t('truenas.cpu.title') }}</h3>
-        <p v-if="data.system?.model" class="nas-tile__subtitle text-muted text-truncate">
+    <MeterRails
+      v-else-if="data && compact"
+      :rails="rails"
+      test-prefix="truenas-rail"
+      data-test="truenas-mini"
+    />
+    <div v-else-if="data" v-fit class="gauge-tiles">
+      <section class="gauge-tile" data-test="truenas-cpu">
+        <h3 class="gauge-tile__title">{{ t('truenas.cpu.title') }}</h3>
+        <p v-if="data.system?.model" class="gauge-tile__subtitle text-muted text-truncate">
           {{ data.system.model }}
         </p>
-        <div class="nas-tile__visual">
+        <div class="gauge-tile__visual">
           <RingGauge
             :value="data.cpu.usage"
             :label="t('truenas.cpu.average')"
             :caption="t('truenas.cpu.average')"
             :tone="meterTone(data.cpu.usage)"
             :size="96"
-            class="nas-tile__gauge"
+            class="gauge-tile__gauge"
           />
-          <dl class="nas-facts" data-test="truenas-cpu-facts">
+          <dl class="gauge-facts" data-test="truenas-cpu-facts">
             <div v-for="fact in cpuFacts" :key="fact.key">
               <dt class="text-muted">{{ fact.label }}</dt>
               <dd class="num" :title="fact.value">{{ fact.value }}</dd>
@@ -238,9 +207,9 @@ function statusText(status: string): string {
         </div>
       </section>
 
-      <section class="nas-tile" data-test="truenas-memory">
-        <h3 class="nas-tile__title">{{ t('truenas.memory.title') }}</h3>
-        <p class="nas-tile__subtitle text-muted text-truncate">
+      <section class="gauge-tile" data-test="truenas-memory">
+        <h3 class="gauge-tile__title">{{ t('truenas.memory.title') }}</h3>
+        <p class="gauge-tile__subtitle text-muted text-truncate">
           <span class="num">{{
             data.memory.total === null ? '—' : format.bytes(data.memory.total)
           }}</span>
@@ -250,7 +219,7 @@ function statusText(status: string): string {
           v-if="memory.length > 0"
           :segments="memory"
           :size="96"
-          class="nas-tile__visual nas-tile__donut"
+          class="gauge-tile__visual gauge-tile__donut"
         />
         <p v-else class="text-body-small text-muted mb-0">
           {{ t('truenas.memory.unavailable') }}
@@ -260,25 +229,25 @@ function statusText(status: string): string {
       <section
         v-for="pool in data.pools"
         :key="pool.name"
-        class="nas-tile"
+        class="gauge-tile"
         data-test="truenas-pool"
       >
-        <h3 class="nas-tile__title text-truncate">{{ pool.name }}</h3>
+        <h3 class="gauge-tile__title text-truncate">{{ pool.name }}</h3>
         <StatusDot
           :label="statusText(pool.status)"
           :color="poolTone(pool)"
-          class="nas-tile__subtitle text-body-small"
+          class="gauge-tile__subtitle text-body-small"
         />
-        <div class="nas-tile__visual">
+        <div class="gauge-tile__visual">
           <RingGauge
             :value="poolUsedPercent(pool)"
             :label="t('truenas.pool.used')"
             :caption="t('truenas.pool.used_short')"
             :tone="meterTone(poolUsedPercent(pool))"
             :size="96"
-            class="nas-tile__gauge"
+            class="gauge-tile__gauge"
           />
-          <dl class="nas-facts" data-test="truenas-pool-facts">
+          <dl class="gauge-facts" data-test="truenas-pool-facts">
             <div v-for="fact in poolFacts(pool)" :key="fact.key">
               <dt class="text-muted">{{ fact.label }}</dt>
               <dd class="num" :class="{ 'text-warning': fact.warn }" :title="fact.value">
@@ -291,137 +260,3 @@ function statusText(status: string): string {
     </div>
   </DashCard>
 </template>
-
-<style scoped>
-.nas-rails {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nas-rails li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-}
-.nas-rails__label {
-  flex: none;
-  /* « Disque » : le plus long des trois libellés. */
-  width: 40px;
-  color: rgb(var(--v-theme-muted));
-}
-.nas-rails__track {
-  flex: 1 1 auto;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(var(--v-theme-track));
-}
-.nas-rails__track > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-}
-.nas-rails__value {
-  flex: none;
-  min-width: 36px;
-  font-weight: 600;
-  text-align: right;
-}
-/* Tuiles bordées comme les indicateurs ; autant par ligne que la largeur le permet. */
-.nas-tiles {
-  display: grid;
-  flex: 1 1 auto;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
-}
-.nas-tile {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  container-type: inline-size;
-  padding: 12px 16px 16px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 12px;
-}
-.nas-tile__title {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.nas-tile__subtitle {
-  margin: 2px 0 12px;
-  font-size: 0.75rem;
-}
-/* Visuel puis liste, le tout centré dans la place restante (tuiles d'une même
-   ligne de même hauteur). */
-.nas-tile__visual {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: auto 0;
-}
-.nas-tile__gauge {
-  align-self: center;
-}
-/* Tuile large : visuel à gauche, liste à droite (case de deux rangées). */
-@container (min-width: 230px) {
-  .nas-tile__visual {
-    flex-direction: row;
-    align-items: center;
-    gap: 16px;
-  }
-  .nas-tile__visual > .nas-facts {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .nas-tile__donut {
-    align-items: center;
-  }
-  .nas-tile__donut :deep(.donut__legend) {
-    flex: 1 1 auto;
-  }
-}
-/* Donut et légende empilés : la tuile est étroite. */
-.nas-tile__donut {
-  align-items: stretch;
-}
-.nas-tile__donut :deep(svg) {
-  align-self: center;
-}
-.nas-tile__donut :deep(.donut__legend) {
-  /* La base de 140 px de la légende deviendrait sa hauteur en colonne. */
-  flex: none;
-  font-size: 0.75rem;
-}
-/* Liste au format de la légende du donut : libellé à gauche, valeur à droite. */
-.nas-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  font-size: 0.75rem;
-}
-.nas-facts > div {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-.nas-facts dt {
-  flex: none;
-}
-.nas-facts dd {
-  min-width: 0;
-  margin: 0 0 0 auto;
-  overflow: hidden;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

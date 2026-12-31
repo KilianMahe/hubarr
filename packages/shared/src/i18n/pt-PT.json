@@ -107,7 +107,8 @@
       "books": "Livros",
       "weekly_digest": "Resumo semanal",
       "glances": "Glances",
-      "audible": "Audible"
+      "audible": "Audible",
+      "gpu": "Placa gráfica"
     },
     "mobile": {
       "more": "Mais",
@@ -900,7 +901,8 @@
           "bookorbit_stats": "Série de dias de leitura, tempo de leitura da semana e leitura por dia da sua conta BookOrbit (chave pessoal do Perfil).",
           "audiobookshelf_recent": "Audiolivros adicionados recentemente ao Audiobookshelf.",
           "audiobookshelf_listening": "Audiolivros em curso no Audiobookshelf.",
-          "audiobookshelf_stats": "Série de dias de audição, tempo de audição da semana e audição por dia da sua conta Audiobookshelf (chave pessoal do Perfil)."
+          "audiobookshelf_stats": "Série de dias de audição, tempo de audição da semana e audição por dia da sua conta Audiobookshelf (chave pessoal do Perfil).",
+          "gpu": "Utilização, memória, temperatura, codificação e descodificação de vídeo de cada placa."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Pré-visualizar"
@@ -1148,6 +1150,14 @@
       "week": "Últimos 7 dias",
       "daily": "Audição por dia · {days} d",
       "daily_label": "Audição por dia em 30 dias: {days}"
+    },
+    "gpu": {
+      "title": "Placa gráfica",
+      "cta": "Detalhes",
+      "unreachable": "Medições da placa gráfica indisponíveis.",
+      "usage_short": "GPU",
+      "memory_short": "VRAM",
+      "temperature_short": "Temp."
     }
   },
   "tautulli": {
@@ -1669,7 +1679,8 @@
         "glances": "Sistema e contentores (via Glances)",
         "audible": "Acompanhamento de lançamentos de audiolivros (catálogo público, sem chave)",
         "bookorbit": "Biblioteca de leitura: ebooks e audiolivros (via BookOrbit)",
-        "audiobookshelf": "Biblioteca de audiolivros (via Audiobookshelf, só leitura)"
+        "audiobookshelf": "Biblioteca de audiolivros (via Audiobookshelf, só leitura)",
+        "gpu": "Placas gráficas (via gpu-dashboard)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Mostrar na barra lateral",
@@ -2347,6 +2358,10 @@
         "github_release": {
           "label": "Nova release do GitHub",
           "hint": "Um repositório seguido em Releases do GitHub publicou uma nova release."
+        },
+        "gpu_alert": {
+          "label": "Alerta da placa gráfica",
+          "hint": "Temperatura acima do limiar (página Placa gráfica)."
         }
       },
       "saved": "Canal guardado",
@@ -8386,6 +8401,10 @@
       "github_release": {
         "title": "{repo} {tag} publicada",
         "message": "{name}\nNova release de {repo} no GitHub."
+      },
+      "gpu_alert": {
+        "title": "Alerta da placa gráfica",
+        "message": "{message}"
       }
     },
     "actions": {
@@ -8418,6 +8437,9 @@
     "link": {
       "audible": "Abrir na Audible",
       "github": "Abrir no GitHub"
+    },
+    "gpu": {
+      "temperature": "{name} a {value} °C durante {minutes} min (limiar {threshold} °C)."
     }
   },
   "monitoring": {
@@ -10313,6 +10335,59 @@
         "importing": "A importar",
         "import_failed": "Falha na importação"
       }
+    }
+  },
+  "gpu": {
+    "title": "Placa gráfica",
+    "driver": "Controlador {version}",
+    "empty": {
+      "title": "Nenhuma placa gráfica",
+      "text": "O gpu-dashboard responde, mas não encontrou nenhuma placa no servidor."
+    },
+    "error": {
+      "title": "Medições indisponíveis",
+      "network": "O gpu-dashboard não responde: verifique o endereço e se o contentor está a correr.",
+      "timeout": "O gpu-dashboard demorou demasiado a responder.",
+      "auth": "O gpu-dashboard recusou a chave de API.",
+      "protocol": "O gpu-dashboard enviou uma resposta inesperada.",
+      "stale": "O gpu-dashboard responde, mas não lê as placas há vários minutos: consulte os registos do contentor."
+    },
+    "usage": "Utilização",
+    "encoder": "Codificação",
+    "decoder": "Descodificação",
+    "video": "Vídeo",
+    "memory": {
+      "title": "Memória de vídeo",
+      "used": "Usada",
+      "free": "Livre",
+      "total": "Total"
+    },
+    "state": {
+      "title": "Estado"
+    },
+    "temperature": "Temperatura",
+    "fan": "Ventoinha",
+    "power": "Consumo",
+    "clock_core": "Frequência da GPU",
+    "clock_memory": "Frequência da memória",
+    "unit": {
+      "rpm": "{value} rpm",
+      "watts": "{value} W",
+      "megahertz": "{value} MHz"
+    },
+    "power_of": "{value} W de {limit} W",
+    "card": "Placa apresentada",
+    "metric": {
+      "utilization": "Utilização",
+      "video": "Vídeo",
+      "memory": "Memória",
+      "temperature": "Temperatura",
+      "power": "Consumo"
+    },
+    "settings": {
+      "title": "Definições da placa gráfica",
+      "description": "É enviada uma notificação “Alerta da placa gráfica” quando uma placa se mantém acima desta temperatura durante o tempo escolhido.",
+      "saved": "Definições da placa gráfica guardadas"
     }
   }
 }

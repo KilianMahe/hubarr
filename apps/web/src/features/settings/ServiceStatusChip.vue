@@ -63,6 +63,7 @@ const state = computed((): { key: string; kind: StatusKind } | null => {
 <style scoped>
 .service-state {
   font-size: 0.8125rem;
+  line-height: 1.4;
 }
 /* Très petit écran : le point seul (le libellé reste lu, R2). */
 @media (max-width: 599px) {

@@ -107,7 +107,8 @@
       "books": "Bücher",
       "weekly_digest": "Wochenbericht",
       "glances": "Glances",
-      "audible": "Audible"
+      "audible": "Audible",
+      "gpu": "Grafikkarte"
     },
     "mobile": {
       "more": "Mehr",
@@ -900,7 +901,8 @@
           "bookorbit_stats": "Lese-Serie, Lesezeit der Woche und Lesezeit pro Tag deines BookOrbit-Kontos (persönlicher Schlüssel im Profil).",
           "audiobookshelf_recent": "Zuletzt zu Audiobookshelf hinzugefügte Hörbücher.",
           "audiobookshelf_listening": "Hörbücher, die auf Audiobookshelf gerade gehört werden.",
-          "audiobookshelf_stats": "Hör-Serie, Hörzeit der Woche und Hörzeit pro Tag deines Audiobookshelf-Kontos (persönlicher Schlüssel im Profil)."
+          "audiobookshelf_stats": "Hör-Serie, Hörzeit der Woche und Hörzeit pro Tag deines Audiobookshelf-Kontos (persönlicher Schlüssel im Profil).",
+          "gpu": "Auslastung, Speicher, Temperatur, Videokodierung und -dekodierung jeder Karte."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Vorschau"
@@ -1148,6 +1150,14 @@
       "week": "Letzte 7 Tage",
       "daily": "Hörzeit pro Tag · {days} T",
       "daily_label": "Hörzeit pro Tag über 30 Tage: {days}"
+    },
+    "gpu": {
+      "title": "Grafikkarte",
+      "cta": "Details",
+      "unreachable": "Messwerte der Grafikkarte nicht verfügbar.",
+      "usage_short": "GPU",
+      "memory_short": "VRAM",
+      "temperature_short": "Temp."
     }
   },
   "tautulli": {
@@ -1669,7 +1679,8 @@
         "glances": "System und Container (über Glances)",
         "audible": "Hörbuch-Veröffentlichungen verfolgen (öffentlicher Katalog, ohne Schlüssel)",
         "bookorbit": "Lesebibliothek: E-Books und Hörbücher (über BookOrbit)",
-        "audiobookshelf": "Hörbuchbibliothek (über Audiobookshelf, nur Lesen)"
+        "audiobookshelf": "Hörbuchbibliothek (über Audiobookshelf, nur Lesen)",
+        "gpu": "Grafikkarten (über gpu-dashboard)"
       },
       "sidebar_toggle": "Menü",
       "sidebar_toggle_title": "In der Seitenleiste anzeigen",
@@ -2347,6 +2358,10 @@
         "github_release": {
           "label": "Neues GitHub-Release",
           "hint": "Ein unter GitHub-Releases verfolgtes Repository hat ein neues Release veröffentlicht."
+        },
+        "gpu_alert": {
+          "label": "Grafikkarten-Warnung",
+          "hint": "Temperatur über dem Schwellenwert (Seite Grafikkarte)."
         }
       },
       "saved": "Kanal gespeichert",
@@ -8378,6 +8393,10 @@
       "github_release": {
         "title": "{repo} {tag} veröffentlicht",
         "message": "{name}\nNeues Release von {repo} auf GitHub."
+      },
+      "gpu_alert": {
+        "title": "Grafikkarten-Warnung",
+        "message": "{message}"
       }
     },
     "actions": {
@@ -8410,6 +8429,9 @@
     "link": {
       "audible": "Bei Audible öffnen",
       "github": "Auf GitHub öffnen"
+    },
+    "gpu": {
+      "temperature": "{name} bei {value} °C seit {minutes} Min. (Schwelle {threshold} °C)."
     }
   },
   "monitoring": {
@@ -10305,6 +10327,59 @@
         "importing": "Wird importiert",
         "import_failed": "Import fehlgeschlagen"
       }
+    }
+  },
+  "gpu": {
+    "title": "Grafikkarte",
+    "driver": "Treiber {version}",
+    "empty": {
+      "title": "Keine Grafikkarte",
+      "text": "gpu-dashboard antwortet, hat aber keine Karte auf dem Server gefunden."
+    },
+    "error": {
+      "title": "Messwerte nicht verfügbar",
+      "network": "gpu-dashboard antwortet nicht: Prüfe die Adresse und ob der Container läuft.",
+      "timeout": "gpu-dashboard antwortet zu langsam.",
+      "auth": "gpu-dashboard hat den API-Schlüssel abgelehnt.",
+      "protocol": "gpu-dashboard hat eine unerwartete Antwort gesendet.",
+      "stale": "gpu-dashboard antwortet, liest die Karten aber seit mehreren Minuten nicht mehr: Prüfe die Protokolle des Containers."
+    },
+    "usage": "Auslastung",
+    "encoder": "Kodierung",
+    "decoder": "Dekodierung",
+    "video": "Video",
+    "memory": {
+      "title": "Videospeicher",
+      "used": "Belegt",
+      "free": "Frei",
+      "total": "Gesamt"
+    },
+    "state": {
+      "title": "Zustand"
+    },
+    "temperature": "Temperatur",
+    "fan": "Lüfter",
+    "power": "Leistungsaufnahme",
+    "clock_core": "GPU-Takt",
+    "clock_memory": "Speichertakt",
+    "unit": {
+      "rpm": "{value} U/min",
+      "watts": "{value} W",
+      "megahertz": "{value} MHz"
+    },
+    "power_of": "{value} W von {limit} W",
+    "card": "Angezeigte Karte",
+    "metric": {
+      "utilization": "Auslastung",
+      "video": "Video",
+      "memory": "Speicher",
+      "temperature": "Temperatur",
+      "power": "Leistung"
+    },
+    "settings": {
+      "title": "Grafikkarten-Einstellungen",
+      "description": "Eine Benachrichtigung „Grafikkarten-Warnung“ wird gesendet, wenn eine Karte die gewählte Dauer über dieser Temperatur bleibt.",
+      "saved": "Grafikkarten-Einstellungen gespeichert"
     }
   }
 }

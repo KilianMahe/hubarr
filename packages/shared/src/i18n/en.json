@@ -107,7 +107,8 @@
       "books": "Books",
       "weekly_digest": "Weekly digest",
       "glances": "Glances",
-      "audible": "Audible"
+      "audible": "Audible",
+      "gpu": "Graphics card"
     },
     "mobile": {
       "more": "More",
@@ -900,7 +901,8 @@
           "bookorbit_stats": "Reading streak, reading time this week and reading per day of your BookOrbit account (personal key in your Profile).",
           "audiobookshelf_recent": "Audiobooks recently added to Audiobookshelf.",
           "audiobookshelf_listening": "Audiobooks in progress on Audiobookshelf.",
-          "audiobookshelf_stats": "Listening streak, listening time this week and listening per day of your Audiobookshelf account (personal key in your Profile)."
+          "audiobookshelf_stats": "Listening streak, listening time this week and listening per day of your Audiobookshelf account (personal key in your Profile).",
+          "gpu": "Usage, memory, temperature, video encoding and decoding of each card."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Preview"
@@ -1148,6 +1150,14 @@
       "week": "Last 7 days",
       "daily": "Listening per day · {days} d",
       "daily_label": "Listening per day over 30 days: {days}"
+    },
+    "gpu": {
+      "title": "Graphics card",
+      "cta": "Details",
+      "unreachable": "Graphics card measures unavailable.",
+      "usage_short": "GPU",
+      "memory_short": "VRAM",
+      "temperature_short": "Temp."
     }
   },
   "tautulli": {
@@ -1669,7 +1679,8 @@
         "glances": "System and containers (via Glances)",
         "audible": "Audiobook release tracking (public catalog, no key)",
         "bookorbit": "Reading library: ebooks and audiobooks (via BookOrbit)",
-        "audiobookshelf": "Audiobook library (via Audiobookshelf, read only)"
+        "audiobookshelf": "Audiobook library (via Audiobookshelf, read only)",
+        "gpu": "Graphics cards (via gpu-dashboard)"
       },
       "sidebar_toggle": "Menu",
       "sidebar_toggle_title": "Show in sidebar",
@@ -2347,6 +2358,10 @@
         "github_release": {
           "label": "New GitHub release",
           "hint": "A repository followed in GitHub releases published a new release."
+        },
+        "gpu_alert": {
+          "label": "Graphics card alert",
+          "hint": "Temperature above the threshold (Graphics card page)."
         }
       },
       "saved": "Channel saved",
@@ -8378,6 +8393,10 @@
       "github_release": {
         "title": "{repo} {tag} released",
         "message": "{name}\nNew release of {repo} on GitHub."
+      },
+      "gpu_alert": {
+        "title": "Graphics card alert",
+        "message": "{message}"
       }
     },
     "actions": {
@@ -8410,6 +8429,9 @@
     "link": {
       "audible": "Open on Audible",
       "github": "Open on GitHub"
+    },
+    "gpu": {
+      "temperature": "{name} at {value} °C for {minutes} min (threshold {threshold} °C)."
     }
   },
   "monitoring": {
@@ -10305,6 +10327,59 @@
         "importing": "Importing",
         "import_failed": "Import failed"
       }
+    }
+  },
+  "gpu": {
+    "title": "Graphics card",
+    "driver": "Driver {version}",
+    "empty": {
+      "title": "No graphics card",
+      "text": "gpu-dashboard answers, but found no card on the server."
+    },
+    "error": {
+      "title": "Measures unavailable",
+      "network": "gpu-dashboard does not answer: check its address and that its container is running.",
+      "timeout": "gpu-dashboard took too long to answer.",
+      "auth": "gpu-dashboard refused the API key.",
+      "protocol": "gpu-dashboard sent an unexpected answer.",
+      "stale": "gpu-dashboard answers, but has not read the cards for several minutes: check the logs of its container."
+    },
+    "usage": "Usage",
+    "encoder": "Encoding",
+    "decoder": "Decoding",
+    "video": "Video",
+    "memory": {
+      "title": "Video memory",
+      "used": "Used",
+      "free": "Free",
+      "total": "Total"
+    },
+    "state": {
+      "title": "Status"
+    },
+    "temperature": "Temperature",
+    "fan": "Fan",
+    "power": "Power draw",
+    "clock_core": "Core clock",
+    "clock_memory": "Memory clock",
+    "unit": {
+      "rpm": "{value} rpm",
+      "watts": "{value} W",
+      "megahertz": "{value} MHz"
+    },
+    "power_of": "{value} W of {limit} W",
+    "card": "Card shown",
+    "metric": {
+      "utilization": "Usage",
+      "video": "Video",
+      "memory": "Memory",
+      "temperature": "Temperature",
+      "power": "Power"
+    },
+    "settings": {
+      "title": "Graphics card settings",
+      "description": "A “Graphics card alert” notification is sent when a card stays above this temperature for the chosen duration.",
+      "saved": "Graphics card settings saved"
     }
   }
 }

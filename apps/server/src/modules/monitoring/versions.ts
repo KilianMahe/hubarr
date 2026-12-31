@@ -5,7 +5,7 @@
 // Bazarr, `settings/about` de Seerr, `app/version` de qBittorrent,
 // `session-get` de Transmission, `daemon.get_version` de Deluge, `version` de
 // SABnzbd et NZBGet, `get_tautulli_info`, `System/Info` d'Emby et de Jellyfin, racine de
-// Plex, `/api/5/version` de Glances, `app-info` de BookOrbit, `/status`
+// Plex, `/api/5/version` de Glances, `/api/v1/version` de gpu-dashboard, `app-info` de BookOrbit, `/status`
 // d'Audiobookshelf). TMDB et Gluetun n'en ont pas.
 //
 // Mise à jour : Radarr, Sonarr et Prowlarr la donnent (`/update` : entrée
@@ -114,6 +114,8 @@ export async function readVersion(
       return app.truenas.version();
     case 'glances':
       return app.glances.version();
+    case 'gpu':
+      return app.gpu.version();
     case 'tmdb':
     case 'gluetun':
     case 'audible':

@@ -424,13 +424,17 @@ const resultColor = computed(() => (result.value?.ok ? 'success' : 'error'));
 </template>
 
 <style scoped>
+/* Interligne explicite : celui du titre d'un volet (1) colle les deux lignes et coupe le bas des lettres. */
 .service-card__name {
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.35;
 }
 .service-card__subtitle {
+  margin-top: 2px;
   color: rgb(var(--v-theme-muted));
   font-size: 12px;
+  line-height: 1.4;
 }
 .service-card__form {
   display: flex;

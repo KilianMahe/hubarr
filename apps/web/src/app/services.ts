@@ -42,6 +42,7 @@ export const SERVICE_PAGES: Partial<Record<ServiceId, ServicePage>> = {
   seerr: { route: 'seerr', labelKey: 'sidebar.nav.jellyseerr' },
   truenas: { route: 'truenas' },
   glances: { route: 'glances' },
+  gpu: { route: 'gpu', labelKey: 'sidebar.nav.gpu' },
   audible: { route: 'audible' },
   // Livres : BookOrbit à côté de Chaptarr (#508), puis Audiobookshelf (#618).
   bookorbit: { route: 'bookorbit', labelKey: 'sidebar.nav.books' },

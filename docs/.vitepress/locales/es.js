@@ -78,6 +78,7 @@ export default {
           { text: 'Conectar Seerr', link: '/seerr' },
           { text: 'Conectar TrueNAS', link: '/truenas' },
           { text: 'Conectar Glances', link: '/glances' },
+          { text: 'Conectar gpu-dashboard', link: '/gpu-dashboard' },
         ],
       },
       {

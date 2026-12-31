@@ -107,7 +107,8 @@
       "books": "Libros",
       "weekly_digest": "Resumen semanal",
       "glances": "Glances",
-      "audible": "Audible"
+      "audible": "Audible",
+      "gpu": "Tarjeta gráfica"
     },
     "mobile": {
       "more": "Más",
@@ -900,7 +901,8 @@
           "bookorbit_stats": "Racha de lectura, tiempo de lectura de la semana y lectura por día de tu cuenta de BookOrbit (clave personal del Perfil).",
           "audiobookshelf_recent": "Audiolibros añadidos recientemente a Audiobookshelf.",
           "audiobookshelf_listening": "Audiolibros en curso en Audiobookshelf.",
-          "audiobookshelf_stats": "Racha de escucha, tiempo de escucha de la semana y escucha por día de tu cuenta de Audiobookshelf (clave personal del Perfil)."
+          "audiobookshelf_stats": "Racha de escucha, tiempo de escucha de la semana y escucha por día de tu cuenta de Audiobookshelf (clave personal del Perfil).",
+          "gpu": "Uso, memoria, temperatura, codificación y decodificación de vídeo de cada tarjeta."
         },
         "group_services": "{group} · {services}",
         "preview_short": "Vista previa"
@@ -1148,6 +1150,14 @@
       "week": "Últimos 7 días",
       "daily": "Escucha por día · {days} d",
       "daily_label": "Escucha por día en 30 días: {days}"
+    },
+    "gpu": {
+      "title": "Tarjeta gráfica",
+      "cta": "Detalles",
+      "unreachable": "Medidas de la tarjeta gráfica no disponibles.",
+      "usage_short": "GPU",
+      "memory_short": "VRAM",
+      "temperature_short": "Temp."
     }
   },
   "tautulli": {
@@ -1669,7 +1679,8 @@
         "glances": "Sistema y contenedores (vía Glances)",
         "audible": "Seguimiento de lanzamientos de audiolibros (catálogo público, sin clave)",
         "bookorbit": "Biblioteca de lectura: ebooks y audiolibros (vía BookOrbit)",
-        "audiobookshelf": "Biblioteca de audiolibros (vía Audiobookshelf, solo lectura)"
+        "audiobookshelf": "Biblioteca de audiolibros (vía Audiobookshelf, solo lectura)",
+        "gpu": "Tarjetas gráficas (vía gpu-dashboard)"
       },
       "sidebar_toggle": "Menú",
       "sidebar_toggle_title": "Mostrar en la barra lateral",
@@ -2347,6 +2358,10 @@
         "github_release": {
           "label": "Nueva release de GitHub",
           "hint": "Un repositorio seguido en Releases de GitHub ha publicado una nueva release."
+        },
+        "gpu_alert": {
+          "label": "Alerta de la tarjeta gráfica",
+          "hint": "Temperatura por encima del umbral (página Tarjeta gráfica)."
         }
       },
       "saved": "Canal guardado",
@@ -8378,6 +8393,10 @@
       "github_release": {
         "title": "{repo} {tag} publicada",
         "message": "{name}\nNueva release de {repo} en GitHub."
+      },
+      "gpu_alert": {
+        "title": "Alerta de la tarjeta gráfica",
+        "message": "{message}"
       }
     },
     "actions": {
@@ -8410,6 +8429,9 @@
     "link": {
       "audible": "Abrir en Audible",
       "github": "Abrir en GitHub"
+    },
+    "gpu": {
+      "temperature": "{name} a {value} °C durante {minutes} min (umbral {threshold} °C)."
     }
   },
   "monitoring": {
@@ -10305,6 +10327,59 @@
         "importing": "Importando",
         "import_failed": "Importación fallida"
       }
+    }
+  },
+  "gpu": {
+    "title": "Tarjeta gráfica",
+    "driver": "Controlador {version}",
+    "empty": {
+      "title": "Ninguna tarjeta gráfica",
+      "text": "gpu-dashboard responde, pero no ha encontrado ninguna tarjeta en el servidor."
+    },
+    "error": {
+      "title": "Medidas no disponibles",
+      "network": "gpu-dashboard no responde: comprueba su dirección y que su contenedor esté en marcha.",
+      "timeout": "gpu-dashboard ha tardado demasiado en responder.",
+      "auth": "gpu-dashboard ha rechazado la clave de API.",
+      "protocol": "gpu-dashboard ha enviado una respuesta inesperada.",
+      "stale": "gpu-dashboard responde, pero no lee las tarjetas desde hace varios minutos: consulta los registros de su contenedor."
+    },
+    "usage": "Uso",
+    "encoder": "Codificación",
+    "decoder": "Decodificación",
+    "video": "Vídeo",
+    "memory": {
+      "title": "Memoria de vídeo",
+      "used": "Usada",
+      "free": "Libre",
+      "total": "Total"
+    },
+    "state": {
+      "title": "Estado"
+    },
+    "temperature": "Temperatura",
+    "fan": "Ventilador",
+    "power": "Consumo",
+    "clock_core": "Frecuencia de la GPU",
+    "clock_memory": "Frecuencia de la memoria",
+    "unit": {
+      "rpm": "{value} rpm",
+      "watts": "{value} W",
+      "megahertz": "{value} MHz"
+    },
+    "power_of": "{value} W de {limit} W",
+    "card": "Tarjeta mostrada",
+    "metric": {
+      "utilization": "Uso",
+      "video": "Vídeo",
+      "memory": "Memoria",
+      "temperature": "Temperatura",
+      "power": "Consumo"
+    },
+    "settings": {
+      "title": "Ajustes de la tarjeta gráfica",
+      "description": "Se envía una notificación «Alerta de la tarjeta gráfica» cuando una tarjeta se mantiene por encima de esta temperatura durante el tiempo elegido.",
+      "saved": "Ajustes de la tarjeta gráfica guardados"
     }
   }
 }

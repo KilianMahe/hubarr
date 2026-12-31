@@ -50,6 +50,8 @@ export const TRUENAS_KEY = '1-e2etruenaskey';
 export const ZPOOL_CLEAR_TOKEN = 'e2e-zpool-clear-token';
 /** Mot de passe du faux Glances (`e2e/mocks/src/glances/routes.ts`), utilisateur par défaut. */
 export const GLANCES_PASSWORD = 'e2e-glances-pass';
+/** Clé du faux gpu-dashboard (`e2e/mocks/src/gpu/routes.ts`). */
+export const GPU_KEY = 'e2e-gpu-dashboard-key-000';
 /** Clés du faux BookOrbit (`e2e/mocks/src/bookorbit/fixtures.ts`) : lecture seule, écriture. */
 export const BOOKORBIT_READ_KEY = 'bok_e2eReadOnlyKey000000000000000000000000000000';
 export const BOOKORBIT_WRITE_KEY = 'bok_e2eReadWriteKey00000000000000000000000000000';
