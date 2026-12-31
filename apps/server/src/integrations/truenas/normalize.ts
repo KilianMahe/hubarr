@@ -164,6 +164,28 @@ const dateOf = (value: unknown): string | null => {
   return ms === null ? null : new Date(ms).toISOString();
 };
 
+/**
+ * Texte brut d'une alerte : TrueNAS la rédige en HTML (`<br>`, listes `<ul>`),
+ * réduit ici à des lignes et des puces, sans jamais être injecté.
+ */
+function alertText(value: unknown): string | null {
+  const html = text(value);
+  if (html === null) return null;
+  return text(
+    html
+      .replace(/\s*<li(?:\s[^>]*)?>\s*/gi, '\n• ')
+      .replace(/<br\s*\/?>|<\/?(?:p|div|ul|ol)(?:\s[^>]*)?>/gi, '\n')
+      .replace(/<\/?[a-z][^>]*>/gi, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#0?39;|&#x27;|&apos;/gi, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/[ \t]*\n\s*/g, '\n'),
+  );
+}
+
 export function normalizeAlerts(raw: unknown): TrueNasAlert[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -177,7 +199,7 @@ export function normalizeAlerts(raw: unknown): TrueNasAlert[] {
         level: (TRUENAS_ALERT_LEVELS as readonly string[]).includes(level)
           ? (level as TrueNasAlertLevel)
           : 'INFO',
-        message: text(alert.formatted) ?? text(alert.text) ?? text(alert.klass) ?? '',
+        message: alertText(alert.formatted) ?? alertText(alert.text) ?? text(alert.klass) ?? '',
         at: dateOf(alert.datetime),
         // `alert.dismiss` attend l'`uuid` : sans lui, pas de bouton « Ignorer ».
         dismissable: uuid !== null && alert.dismissable !== false,

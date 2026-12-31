@@ -134,7 +134,9 @@ const RESULTS: Record<string, (state: State) => unknown> = {
     {
       uuid: 'a1',
       level: 'WARNING',
-      formatted: 'Le certificat « truenas_default » expire dans 20 jours.',
+      // HTML, comme les alertes du vrai TrueNAS.
+      formatted:
+        'Des certificats expirent bientôt.<br>Certificats concernés :<ul><li>« truenas_default » dans 20 jours</li></ul>',
       klass: 'CertificateExpiring',
       dismissed: state.dismissed.has('a1'),
       datetime: { $date: Date.UTC(2026, 10, 30, 8) },

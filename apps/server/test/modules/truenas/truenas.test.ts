@@ -179,6 +179,21 @@ describe('normalisation', () => {
     ]);
   });
 
+  it('alertes : HTML de TrueNAS réduit à des lignes et des puces', () => {
+    const messageOf = (formatted: string) =>
+      normalizeAlerts([{ uuid: 'a', formatted }])[0]?.message;
+    expect(
+      messageOf(
+        'Pool tank state is DEGRADED: One or more devices are faulted.<br>The following devices are not healthy:<ul><li>Disk ST12000 ABC is FAULTED</li><li>Disk ST12000 DEF is FAULTED</li></ul>',
+      ),
+    ).toBe(
+      'Pool tank state is DEGRADED: One or more devices are faulted.\nThe following devices are not healthy:\n• Disk ST12000 ABC is FAULTED\n• Disk ST12000 DEF is FAULTED',
+    );
+    expect(messageOf('Tâche &quot;a &amp; b&quot; : 3 < 5<br/>\n<b>Échec</b>')).toBe(
+      'Tâche "a & b" : 3 < 5\nÉchec',
+    );
+  });
+
   it('temps réel 25.04+ : threads, températures, mémoire, interfaces', () => {
     expect(
       normalizeRealtime({

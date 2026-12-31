@@ -387,6 +387,8 @@ const chartEmpty = computed(() => {
 }
 .truenas__alert-message {
   font-size: var(--hb-text-body);
+  /* Lignes et puces du message (`normalizeAlerts`). */
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 .truenas__alert-level {

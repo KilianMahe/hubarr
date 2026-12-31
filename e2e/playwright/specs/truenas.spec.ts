@@ -44,7 +44,10 @@ test('TrueNAS : jauges, pools, alertes, seuils, repli 24.10', async ({ page, isM
   await expect(page.locator('[data-pool="apps"]').getByTestId('pool-last-scrub')).not.toHaveText(
     '—',
   );
-  await expect(page.getByTestId('truenas-alerts')).toContainText('truenas_default');
+  // Alerte rédigée en HTML : lignes et puces, sans balises.
+  await expect(page.locator('[data-alert="a1"] .truenas__alert-message')).toHaveText(
+    /^Des certificats expirent bientôt\.\s+Certificats concernés :\s+• « truenas_default » dans 20 jours$/,
+  );
 
   // Détail des disques : modèle, numéro de série, température.
   const disks = page.getByTestId('truenas-disks');
